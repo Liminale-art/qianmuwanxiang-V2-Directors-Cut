@@ -3,7 +3,7 @@
 // 连接本身就是 ST 原生的「连接配置」（Connection Profiles）；密钥写进 ST 的密钥库，连接只记密钥的编号（secret-id），千幕不存密钥。
 // 千幕只存自己的整理（settings.apiSwitch）：置顶、分组、最近使用、每条连接获取到的模型列表。
 // 外观不跟千幕主题：入口、快选与面板是一套固定的简洁样式，颜色取自 ST 当前主题（--SmartTheme*）。
-import {readProfiles, normalizeSwitchState, arrangeProfiles, togglePinned, moveToGroup, markUsed, checkProfileName, presetNames, setModels, forgetProfile, ensureGroup, newGroupId, cleanModels} from './features/chat/qianmu-chat-api-switch.js';
+import {readProfiles, normalizeSwitchState, arrangeProfiles, togglePinned, moveToGroup, markUsed, checkProfileName, presetNames, setModels, forgetProfile, ensureGroup, newGroupId, cleanModels, toggleCollapsed} from './features/chat/qianmu-chat-api-switch.js';
 
 export const API_QUICK_STYLESHEET = new URL('./qianmu-api-quick.css', import.meta.url);
 const text = value => (typeof value === 'string' ? value.trim() : '');
@@ -96,6 +96,31 @@ export function quickList(profiles, rawState, activeId = '') {
     return [...active, ...pinned, ...rest];
 }
 
+// 此刻的主 API 与它选中的预设名。
+export function presetState(context) {
+    let preset = '';
+    try { preset = text(context?.getPresetManager?.()?.getSelectedPresetName?.()); } catch (error) { console.warn('[千幕] 读不到当前预设名', error); }
+    return {mainApi: text(context?.mainApi), preset};
+}
+// 切连接时 ST 会把连接里的密钥设为当前，顺带发出「主 API 变了」；ST 的正则扩展听到后会弹
+// 「预设…包含被启用的正则，重新加载聊天」——其实正则没变（用户 11-29 定：快切时拦下这一条）。
+// 只拦这一种：带点按重载、标题里是切换前的预设名，而且主 API 与预设都没变。别的提示原样放行。返回放开的函数。
+export function muteRegexReloadNotice(toastr, readState) {
+    const original = toastr?.info;
+    if (typeof original !== 'function' || typeof readState !== 'function') return () => {};
+    const before = readState();
+    const escaped = before.preset.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    const wrapper = function (message, title, options, ...rest) {
+        const now = readState();
+        const notice = typeof options?.onclick === 'function' && String(message ?? '').includes('<u>')
+            && !!before.preset && (String(title ?? '').includes(before.preset) || String(title ?? '').includes(escaped));
+        if (notice && now.mainApi === before.mainApi && now.preset === before.preset) return undefined;
+        return original.call(this, message, title, options, ...rest);
+    };
+    toastr.info = wrapper;
+    return () => { if (toastr.info === wrapper) toastr.info = original; };
+}
+
 function tagsOf(item) {
     return [item.api && sourceLabel(item.api), item.model, item.preset && `预设 ${item.preset}`].filter(Boolean);
 }
@@ -185,9 +210,13 @@ export function createApiQuick({getContext, getOwner, save, notify = () => {}, c
         if (![...node.options].some(option => option.value === id)) throw new Error('ST 的连接列表里没有这一条，请重开页面');
         const context = ctx(), type = context.eventTypes?.CONNECTION_PROFILE_LOADED || 'connection_profile_loaded';
         const loaded = new Promise(resolve => { const timer = setTimeout(resolve, 10000); context.eventSource?.once?.(type, () => { clearTimeout(timer); resolve(); }); });
-        node.value = id;
-        node.dispatchEvent(new Event('change'));
-        await loaded;
+        const release = muteRegexReloadNotice(globalThis.toastr, () => presetState(ctx()));
+        try {
+            node.value = id;
+            node.dispatchEvent(new Event('change'));
+            await loaded;
+            await new Promise(resolve => setTimeout(resolve, 600));   // 密钥轮换引发的「主 API 变了」处理是异步的，多等一会儿再放开
+        } finally { release(); }
         write(markUsed(state(), id));
     }
     async function pick(id) {
@@ -268,7 +297,13 @@ export function createApiQuick({getContext, getOwner, save, notify = () => {}, c
         const s = state(), arranged = arrangeProfiles(data.profiles, s, data.selected), pinnedIds = new Set(s.pinned);
         const form = id => (formState && formState.id === id ? (formState.kind === 'snapshot' ? snapshotHtml(formState) : formHtml(formState, s)) : '');
         const row = item => rowHtml(item, {active: item.id === data.selected, pinned: pinnedIds.has(item.id), open: item.id === openId && formState?.id !== item.id}) + form(item.id);
-        const block = (id, title, items, head = '') => `<section class="qm-apiq-group" data-group="${esc(id)}"><div class="qm-apiq-group-head"><h4>${esc(title)}</h4>${head}</div>${items.length ? items.map(row).join('') : '<p class="qm-apiq-empty">空</p>'}</section>`;
+        // 分组可折叠（折叠状态随千幕设置）；里面正开着表单的那一组照常展开。
+        const folded = new Set(s.collapsed);
+        const block = (id, title, items, head = '') => {
+            const shut = folded.has(id) && !items.some(item => formState?.id === item.id);
+            const fold = `<button type="button" class="qm-apiq-group-fold" data-group="${esc(id)}" aria-expanded="${!shut}" title="${shut ? '展开' : '收起'}"><i class="fa-solid fa-chevron-${shut ? 'right' : 'down'}" aria-hidden="true"></i><h4>${esc(title)}</h4><span class="qm-apiq-count">${items.length}</span></button>`;
+            return `<section class="qm-apiq-group${shut ? ' is-folded' : ''}" data-group="${esc(id)}"><div class="qm-apiq-group-head">${fold}${head}</div>${shut ? '' : items.length ? items.map(row).join('') : '<p class="qm-apiq-empty">空</p>'}</section>`;
+        };
         const groupHead = group => `<span class="qm-apiq-acts">${iconButton('qm-apiq-group-rename', '改组名', 'fa-pen', ` data-group="${esc(group.id)}"`)}${iconButton('qm-apiq-group-del', '删除分组', 'fa-trash', ` data-group="${esc(group.id)}"`)}</span>`;
         return `<div class="qm-apiq-tools"><button type="button" class="qm-apiq-text qm-apiq-new">新建连接</button><button type="button" class="qm-apiq-text qm-apiq-group-add">新建分组</button><button type="button" class="qm-apiq-text qm-apiq-snapshot">将当前ST设置存为方案</button></div>
             ${form('')}
@@ -629,6 +664,8 @@ export function createApiQuick({getContext, getOwner, save, notify = () => {}, c
             if (target.closest('.qm-apiq-copy')) { await secrets(); startForm(id, {copy: true}); return; }
             if (target.closest('.qm-apiq-del')) { await deleteProfile(id); return; }
             if (target.closest('.qm-apiq-snapshot')) { await secrets(); startSnapshot(); return; }
+            const fold = target.closest('.qm-apiq-group-fold');
+            if (fold) { write(toggleCollapsed(state(), fold.dataset.group)); renderPanel(); return; }
             if (target.closest('.qm-apiq-group-add')) {
                 readForm();
                 const name = text(await prompt('新建分组', '分组名：', '') || '');
@@ -646,7 +683,7 @@ export function createApiQuick({getContext, getOwner, save, notify = () => {}, c
             if (drop2) {
                 const group = state().groups.find(item => item.id === drop2.dataset.group);
                 if (!group || !await confirm('删除分组', `删除分组「${group.name}」？里面的连接不会删，回到「最近使用」。`)) return;
-                write({...state(), groups: state().groups.filter(item => item.id !== group.id)}); renderPanel();
+                write({...state(), groups: state().groups.filter(item => item.id !== group.id), collapsed: state().collapsed.filter(item => item !== group.id)}); renderPanel();
             }
         } catch (error) { notify(error?.message || '操作没有完成', 'warning'); renderPanel(); }
     }

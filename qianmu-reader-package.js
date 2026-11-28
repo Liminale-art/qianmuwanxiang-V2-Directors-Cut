@@ -1,9 +1,10 @@
 // Reader packs contain original media, unlike the smaller configuration-only package.
-// v6（现行）：zip，每本书一个目录（书架条目、正文记录、封面、插图、对话与记忆、检索资料、笔记 annotations.json），另有 prefs.json
+// v6（现行）：zip，每本书一个目录（书架条目、正文记录、封面、插图、对话与记忆、检索资料、笔记 annotations.json；S2 起的新书另有
+// 排版文档 docs/、脚注表 footnotes.json、样式 css/、字体 fonts/、原书文件 source/），另有 prefs.json
 // 与 shared/（语音、认不出属于哪本书的条目、检索记录）。逐条以 Blob 写入，不拼成一份大 JSON，也不转 base64。v1–v5 的单个 JSON
 // 照常能恢复；它们的笔记还在书架条目的 notes 里，恢复时经 notesFromLegacy 换成笔记记录（与开书时的一次性换算同一条路）。
 import {parseBoundedJson,base64DecodedLength} from './qianmu-json-input.js';
-import {buildZip,isStoragePack,readZipDirectory,zipEntryBlob} from './qianmu-storage-transfer.js?v=1.59.631';
+import {buildZip,isStoragePack,readZipDirectory,zipEntryBlob} from './qianmu-storage-transfer.js?v=1.59.632';
 export const COREAD_PACKAGE_LIMITS = Object.freeze({bytes:256*1048576,depth:40,nodes:500000});
 // v6 每个条目各自的上限（JSON 解析前按目录里记的大小先拦）。向量条目数字多，节点上限放宽，字节上限不变。
 export const COREAD_ZIP_LIMITS = Object.freeze({json:64*1048576,media:512*1048576,depth:40,nodes:8000000});
@@ -57,6 +58,46 @@ export async function buildCoreadPackage({bookMetas, prefs, blobStore, check = (
       const mime = item.blob.type || 'image/*', file = mediaName(`${dir}images/${target.length + 1}`, mime);
       target.push({key:String(item.key), file, mime}); put(file, item.blob); counts.images++;
     };
+    // S2 起的新书：排版文档 docs/、脚注表 footnotes.json、样式 css/、字体 fonts/、原书文件 source/（方案 7）。
+    const addBookParts = async (id, entry, dir) => {
+      if (typeof blobStore.listDocs === 'function') {
+        category = '书籍排版';
+        for (const {key, value} of await list(() => blobStore.listDocs(id))) {
+          const part = key.slice(id.length + 2);
+          if (/^d\d+$/.test(part) && isRecord(value) && typeof value.xhtml === 'string') {
+            const {xhtml, ...docMeta} = value, file = `${dir}docs/${part.slice(1)}.xhtml`;
+            (entry.docs ||= []).push({key:part, file, meta:docMeta}); put(file, new Blob([xhtml], {type:'application/xhtml+xml'}), true);
+          } else if (part === 'notes' && isRecord(value)) { entry.footnotes = `${dir}footnotes.json`; put(entry.footnotes, asJson(value), true); }
+          else if (part === 'legacy' && isRecord(value)) { entry.legacy = `${dir}legacy.json`; put(entry.legacy, asJson(value), true); }
+          else throw Error('invalid reader doc');
+        }
+      }
+      if (typeof blobStore.listAssets === 'function') {
+        category = '书内样式与字体';
+        for (const {key, value} of await list(() => blobStore.listAssets(id))) {
+          const m = /^(css|font)::(\d+)$/.exec(key.slice(id.length + 2));
+          if (!m || !isRecord(value)) throw Error('invalid reader asset');
+          if (m[1] === 'css' && typeof value.text === 'string') {
+            const file = `${dir}css/${m[2]}.css`;
+            (entry.css ||= []).push({n:Number(m[2]), file}); put(file, new Blob([value.text], {type:'text/css'}), true);
+          } else if (m[1] === 'font' && isBlob(value.blob)) {
+            const ext = /^[a-z0-9]{1,5}$/.test(String(value.ext || '')) ? value.ext : 'bin', file = `${dir}fonts/${m[2]}.${ext}`;
+            (entry.fonts ||= []).push({n:Number(m[2]), file, mime:value.blob.type || 'font/ttf', family:String(value.family || ''), weight:String(value.weight || 'normal'), style:String(value.style || 'normal'), ext});
+            put(file, value.blob);
+          } else throw Error('invalid reader asset');
+        }
+      }
+      if (typeof blobStore.getSource === 'function') {
+        category = '原书文件';
+        const source = await read(() => blobStore.getSource(id));
+        if (isRecord(source) && isBlob(source.blob)) {
+          const name = String(source.name || 'book').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(-120) || 'book';
+          const file = `${dir}source/${name}`;
+          entry.source = {file, name:String(source.name || name), type:String(source.type || source.blob.type || ''), size:source.blob.size, sha256:String(source.sha256 || ''), importedAt:Number(source.importedAt) || 0};
+          put(file, source.blob);
+        }
+      }
+    };
     for (const [index, meta] of bookMetas.entries()) {
       category = '书籍原件';
       if (!meta?.id) throw Error('missing book identity');
@@ -73,7 +114,9 @@ export async function buildCoreadPackage({bookMetas, prefs, blobStore, check = (
       const {notes:_frozen, ...shelfEntry} = meta;
       put(entry.meta, asJson(entry.annotations ? shelfEntry : meta), true);
       if (isRecord(rec) && typeof rec.fullText === 'string') {
-        const {meta:_meta, savedAt:_saved, ...body} = rec;
+        // 新书（format 2）的 meta 里有语言、标识符、出版方，随记录一起走；旧书的 meta 与书架条目重复，照旧不带。
+        const {meta:_meta, savedAt:_saved, ...rest} = rec;
+        const body = rec.format === 2 && isRecord(rec.meta) ? {...rest, meta:rec.meta} : rest;
         entry.book = `${dir}book.json`;
         put(entry.book, asJson({...body, fullText:rec.fullText, chapters:Array.isArray(rec.chapters) ? rec.chapters : [], sig:rec.sig || '', comicDescriptions:isRecord(rec.comicDescriptions) ? rec.comicDescriptions : {}}), true);
         counts.books++;
@@ -84,6 +127,7 @@ export async function buildCoreadPackage({bookMetas, prefs, blobStore, check = (
           entry.cover = {file:mediaName(`${dir}cover`, mime), mime}; put(entry.cover.file, cover);
         } else if (meta.hasCover) skipped.push({id:meta.id, title, part:'cover'});
       } else skipped.push({id:meta.id, title, part:'text'});
+      await addBookParts(meta.id, entry, dir);
       for (const item of images) if (ownerOfImage(item?.key, ids) === meta.id) addImage(item, entry.images, dir);
       for (const key of chatKeys) if (ownerOfBucket(key, ids) === meta.id) await addChat(key, entry.chats, dir);
       for (const key of vectorKeys) if (ownerOfBucket(key, ids) === meta.id) await addVectors(key, entry.vectors, dir);
@@ -166,6 +210,7 @@ export async function openCoreadZipPackage(file) {
     return parseBoundedJson(await blob.text(), {maxBytes:limits.json, maxDepth:limits.depth, maxNodes:limits.nodes, label});
   };
   const readMedia = (name, type) => zipEntryBlob(file, entries.get(name), {type, maxBytes:limits.media});
+  const readText = async name => (await zipEntryBlob(file, entries.get(name), {maxBytes:limits.json})).text();
   // 语音写入是同步取下一条的；语音一律不压缩存，直接切片。
   const sliceMedia = (name, type) => {
     const entry = entries.get(name);
@@ -189,6 +234,36 @@ export async function openCoreadZipPackage(file) {
       if (kind && (typeof item.mime !== 'string' || !mediaPattern(kind).test(item.mime))) fail('媒体类型无效');
     }
   };
+  // S2 起的新书条目：都可缺（旧包没有），有就必须完整、编号不重复、媒体类型对。
+  const checkBookParts = (book, fail) => {
+    if (book.docs !== undefined) {
+      if (!Array.isArray(book.docs)) fail('排版文档格式无效');
+      const keys = new Set();
+      for (const doc of book.docs) {
+        if (!isRecord(doc) || typeof doc.key !== 'string' || !/^d\d{1,5}$/.test(doc.key) || keys.has(doc.key)) fail('排版文档编号无效');
+        keys.add(doc.key);
+        if (!present(doc.file, limits.json) || !isRecord(doc.meta)) fail('排版文档缺失或过大');
+      }
+    }
+    if (book.footnotes != null && !present(book.footnotes, limits.json)) fail('脚注表缺失');
+    if (book.legacy != null && !present(book.legacy, limits.json)) fail('旧版正文缺失');
+    const numbered = (list, label, check) => {
+      if (list === undefined) return;
+      if (!Array.isArray(list)) fail(`${label}格式无效`);
+      const seenN = new Set();
+      for (const item of list) {
+        if (!isRecord(item) || !Number.isSafeInteger(item.n) || item.n < 1 || seenN.has(item.n)) fail(`${label}编号无效`);
+        seenN.add(item.n);
+        check(item);
+      }
+    };
+    numbered(book.css, '书内样式', item => { if (!present(item.file, limits.json)) fail('书内样式缺失或过大'); });
+    numbered(book.fonts, '书内字体', item => {
+      if (!present(item.file, limits.media)) fail('书内字体缺失或过大');
+      if (typeof item.mime !== 'string' || !/^(?:font\/[\w.+-]+|application\/(?:font-[\w.+-]+|x-font-[\w.+-]+|vnd\.ms-opentype|octet-stream))$/i.test(item.mime)) fail('书内字体媒体类型无效');
+    });
+    if (book.source != null && (!isRecord(book.source) || !present(book.source.file, limits.media) || typeof book.source.name !== 'string')) fail('原书文件缺失或过大');
+  };
   const books = [];
   for (const [index, ref] of manifest.books.entries()) {
     const fail = message => { throw Error(`伴读书籍第 ${index + 1} 项${message}；未写入内容，请保留原包。`); };
@@ -204,6 +279,7 @@ export async function openCoreadZipPackage(file) {
     checkList(book.images, 'images', 'image', fail);
     checkList(book.chats, 'chats', '', fail);
     checkList(book.vectors, 'vectors', '', fail);
+    checkBookParts(book, fail);
     books.push(book);
   }
   let shared = {images:[], chats:[], vectors:[], audio:[], retrievalLogs:null};
@@ -223,7 +299,7 @@ export async function openCoreadZipPackage(file) {
     try { prefs = await readJson(manifest.prefs, '伴读设置'); if (!isRecord(prefs)) throw Error('invalid prefs'); }
     catch (_) { prefs = undefined; prefsUnreadable = true; }
   }
-  return {type:'qianmu-coread', version:6, books, prefs, prefsUnreadable, shared, skipped:Array.isArray(manifest.skipped) ? manifest.skipped : [], zip:{readJson, readMedia, sliceMedia}};
+  return {type:'qianmu-coread', version:6, books, prefs, prefsUnreadable, shared, skipped:Array.isArray(manifest.skipped) ? manifest.skipped : [], zip:{readJson, readMedia, readText, sliceMedia}};
 }
 
 // Read-only structural preflight. Reject a broken later entry before any overwrite.
@@ -299,8 +375,38 @@ async function restoreBookNotes({bookId, record, legacy, chapters, blobStore, no
   return true;
 }
 
-async function applyCoreadZipPackage(data, {blobStore, coread, isPlainObject, warn, check, onBookIndexed, progress, notesFromLegacy, onNotesRestored}) {
-  const {readJson, readMedia, sliceMedia} = data.zip;
+// 排版文档在恢复前先试解析一次（渲染时还会再净化）；解析不了的书整本跳过，书记录不写。
+export function defaultCheckXhtml(xhtml) {
+  const Parser = globalThis.DOMParser;
+  if (typeof Parser !== 'function') return true;
+  const doc = new Parser().parseFromString(`<body xmlns="http://www.w3.org/1999/xhtml">${xhtml}</body>`, 'application/xhtml+xml');
+  return !doc.getElementsByTagName('parsererror').length;
+}
+
+// 一本书的附属条目：排版文档、脚注表、样式、字体、原书文件。都写成功才写书记录。
+async function restoreBookParts(book, {readJson, readMedia, readText}, blobStore, check, checkXhtml) {
+  const id = book.id;
+  if (!book.docs && !book.footnotes && !book.css && !book.fonts && !book.source && !book.legacy) return;
+  if (typeof blobStore.putReaderDoc !== 'function') throw TypeError('reader doc store unavailable');
+  for (const doc of book.docs || []) {
+    const xhtml = await readText(doc.file);
+    if (!checkXhtml(xhtml)) throw TypeError('reader doc does not parse');
+    check();
+    await blobStore.putReaderDoc(`${id}::${doc.key}`, {...doc.meta, xhtml});
+  }
+  if (book.footnotes) { const value = await readJson(book.footnotes, '伴读脚注'); if (!isRecord(value)) throw TypeError('footnotes invalid'); await blobStore.putReaderDoc(`${id}::notes`, value); }
+  if (book.legacy) { const value = await readJson(book.legacy, '伴读旧版正文'); if (!isRecord(value)) throw TypeError('legacy invalid'); await blobStore.putReaderDoc(`${id}::legacy`, value); }
+  for (const item of book.css || []) { check(); await blobStore.putReaderAsset(`${id}::css::${item.n}`, {text:await readText(item.file)}); }
+  for (const item of book.fonts || []) { check(); await blobStore.putReaderAsset(`${id}::font::${item.n}`, {blob:await readMedia(item.file, item.mime), family:String(item.family || ''), weight:String(item.weight || 'normal'), style:String(item.style || 'normal'), ext:String(item.ext || '')}); }
+  if (book.source) {
+    const blob = await readMedia(book.source.file, book.source.type || 'application/octet-stream');
+    check();
+    await blobStore.putReaderSource(id, {blob, name:book.source.name, type:String(book.source.type || ''), size:blob.size, sha256:String(book.source.sha256 || ''), importedAt:Number(book.source.importedAt) || Date.now()});
+  }
+}
+
+async function applyCoreadZipPackage(data, {blobStore, coread, isPlainObject, warn, check, onBookIndexed, progress, notesFromLegacy, onNotesRestored, checkXhtml = defaultCheckXhtml}) {
+  const {readJson, readMedia, readText, sliceMedia} = data.zip;
   const attempt = async (label, work) => {
     check();
     try { await work(); check(); } catch (e) { check(); progress.failed++; warn(label, e); }
@@ -332,7 +438,10 @@ async function applyCoreadZipPackage(data, {blobStore, coread, isPlainObject, wa
         if (!isPlainObject(rec) || typeof rec.fullText !== 'string' || (rec.chapters !== undefined && !Array.isArray(rec.chapters)) || (rec.comicDescriptions !== undefined && !isPlainObject(rec.comicDescriptions))) throw TypeError('book record is invalid');
         const cover = book.cover ? await readMedia(book.cover.file, book.cover.mime) : null;
         check();
-        await blobStore.putBookWithCover(book.id, {...rec, meta:{...meta, mode:meta.mode || 'text'}, chapters:rec.chapters || [], sig:typeof rec.sig === 'string' ? rec.sig : '', comicDescriptions:rec.comicDescriptions || {}}, cover);
+        await restoreBookParts(book, {readJson, readMedia, readText}, blobStore, check, checkXhtml);
+        check();
+        const recordMeta = rec.format === 2 && isPlainObject(rec.meta) ? {...rec.meta, title:meta.title ?? rec.meta.title, author:meta.author ?? rec.meta.author} : {...meta, mode:meta.mode || 'text'};
+        await blobStore.putBookWithCover(book.id, {...rec, meta:recordMeta, chapters:rec.chapters || [], sig:typeof rec.sig === 'string' ? rec.sig : '', comicDescriptions:rec.comicDescriptions || {}}, cover);
         progress.ok++;
         if (cover) progress.coverOk++;
         check();
@@ -393,8 +502,8 @@ async function applyCoreadZipPackage(data, {blobStore, coread, isPlainObject, wa
   return progress;
 }
 
-export async function applyCoreadPackageData(data, {blobStore, coread, isPlainObject, base64ToBlob, warn, check = () => {}, onBookIndexed = () => {}, progress = createCoreadImportProgress(), notesFromLegacy = null, onNotesRestored = () => {}}) {
-  if (data?.version === 6 && data.zip) return applyCoreadZipPackage(data, {blobStore, coread, isPlainObject, warn, check, onBookIndexed, progress, notesFromLegacy, onNotesRestored});
+export async function applyCoreadPackageData(data, {blobStore, coread, isPlainObject, base64ToBlob, warn, check = () => {}, onBookIndexed = () => {}, progress = createCoreadImportProgress(), notesFromLegacy = null, onNotesRestored = () => {}, checkXhtml = defaultCheckXhtml}) {
+  if (data?.version === 6 && data.zip) return applyCoreadZipPackage(data, {blobStore, coread, isPlainObject, warn, check, onBookIndexed, progress, notesFromLegacy, onNotesRestored, checkXhtml});
   check();
   for (const b of data.books) {
     check();

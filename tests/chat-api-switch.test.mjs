@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
-  readProfiles, normalizeSwitchState, arrangeProfiles, togglePinned, moveToGroup, markUsed, checkProfileName, patchProfile,
+  readProfiles, normalizeSwitchState, arrangeProfiles, togglePinned, moveToGroup, markUsed, checkProfileName, patchProfile, toggleCollapsed,
 } from '../features/chat/qianmu-chat-api-switch.js';
 
 const raw = () => ({ profiles: [
@@ -100,4 +100,15 @@ test('a typed group name joins the existing group or creates a new one; empty me
   assert.equal(made.id, 'g2'); assert.deepEqual(made.state.groups.map((g) => g.name), ['工作', '新组']);
   assert.deepEqual(moveToGroup(made.state, 'a', made.id).groups.map((g) => g.ids), [[], ['a']]);
   assert.equal(ensureGroup(base, '  ').id, '');
+});
+
+test('groups can be folded: the fold state is kept, toggled per group and survives normalisation', () => {
+  let state = normalizeSwitchState({ groups: [{ id: 'g1', name: '甲', ids: [] }], collapsed: ['g1', 'g1', '', 3, 'others'] });
+  assert.deepEqual(state.collapsed, ['g1', 'others']);
+  state = toggleCollapsed(state, 'pinned');
+  assert.deepEqual(state.collapsed, ['g1', 'others', 'pinned']);
+  state = toggleCollapsed(state, 'g1');
+  assert.deepEqual(state.collapsed, ['others', 'pinned']);
+  assert.deepEqual(normalizeSwitchState({}).collapsed, []);
+  assert.deepEqual(toggleCollapsed(state, '').collapsed, ['others', 'pinned']);
 });

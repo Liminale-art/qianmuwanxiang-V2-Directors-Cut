@@ -5,6 +5,12 @@
 export * from './qianmu-reader-comic.js';
 export * from './features/reader/qianmu-reader-model.js';
 export * from './features/reader/qianmu-reader-notes.js';
+// S2 新导入：EPUB／TXT → 预览 → 书记录 v2 与各附属仓条目；目录抽屉的行；导入预览表单。
+export { importFormatOf, analyzeTxtImport, resplitTxtImport, txtPreview, buildTxtBook, analyzeEpubImport, epubPreview, buildEpubBook, shelfEntryOf, projectionSignature } from './features/reader/qianmu-reader-import.js';
+export { createReaderImportClient } from './features/reader/qianmu-reader-import-client.js';
+export { tocDisplayRows } from './features/reader/qianmu-reader-units.js';
+export { importPreviewMarkup, readImportPreview, bindImportPreview } from './features/reader/qianmu-reader-import-view.js';
+export { runReaderImport } from './features/reader/qianmu-reader-import-flow.js';
 
 /* ============================================================
    一、TXT 编码嗅探

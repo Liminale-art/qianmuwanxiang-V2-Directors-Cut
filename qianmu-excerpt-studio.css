@@ -230,6 +230,50 @@
 .qm-xs-hexrow input { flex: 1; height: 30px; padding: 0 8px; border: 1px solid var(--xs-line); border-radius: 7px; background: var(--xs-soft); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
 .qm-xs-swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
 .qm-xs-swatch { aspect-ratio: 1; width: 100%; padding: 0; border: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(127, 127, 127, .45); }
+/* 色盘格子：最后两格是「加进当前色」「删除」；删除时每格带一道斜线，点哪格去掉哪格。 */
+.qm-xs-swatches.is-saved { padding-top: 8px; border-top: 1px solid var(--xs-line); }
+.qm-xs-swatch-tool { aspect-ratio: 1; width: 100%; min-width: 0; height: auto; padding: 0; border: 1px dashed var(--xs-line); border-radius: 50%; }
+.qm-xs-swatch-tool .qm-xs-icon { width: 14px; height: 14px; }
+.qm-xs-swatch-tool[aria-pressed="true"] { border-style: solid; border-color: var(--xs-accent); color: var(--xs-accent); }
+.qm-xs-swatches.is-removing .qm-xs-swatch { background-image: linear-gradient(135deg, transparent 44%, rgba(224, 87, 79, .95) 44% 56%, transparent 56%) !important; }
+/* 颜色项旁边的取色；在画面上取色时画面是十字准星。 */
+.qm-xs-paint { display: inline-flex; align-items: center; gap: 4px; justify-self: start; }
+.qm-xs-drop { width: 30px; min-width: 30px; height: 30px; padding: 0; color: var(--xs-muted); }
+.qm-xs-drop .qm-xs-icon { width: 16px; height: 16px; }
+.qm-xs-drop[aria-pressed="true"] { color: var(--xs-accent); background: color-mix(in srgb, var(--xs-accent) 14%, transparent); }
+.qm-xs.is-picking .qm-xs-canvas, .qm-xs.is-picking .qm-xs-canvas * { cursor: crosshair !important; }
+.qm-xs-hexrow .qm-xs-drop { flex: none; }
+/* 渐变：类型与两端、角度、色条（色标是下面的小圆点），再下面是选中色标的不透明度。 */
+.qm-xs-grad { display: flex; flex-direction: column; gap: 8px; }
+.qm-xs-grad-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: space-between; }
+.qm-xs-gbar { position: relative; height: 22px; margin: 0 8px 12px; border-radius: 6px; cursor: copy; touch-action: none;
+    background: repeating-conic-gradient(#c8c8c8 0 25%, #fff 0 50%) 0 0 / 10px 10px; box-shadow: inset 0 0 0 1px rgba(127, 127, 127, .45); }
+.qm-xs-gbar-fill { position: absolute; inset: 0; border-radius: inherit; }
+.qm-xs-gbar-stops { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+.qm-xs-gstop {
+    position: absolute; top: 100%; width: 16px; height: 16px; margin: 0; padding: 0; transform: translate(-50%, -6px);
+    border: 2px solid #fff; border-radius: 50%; background: var(--c, #000); box-shadow: 0 0 0 1px rgba(0, 0, 0, .45); cursor: ew-resize; touch-action: none;
+}
+.qm-xs-gstop.is-on { box-shadow: 0 0 0 2px var(--xs-accent); }
+.qm-xs-gstop.is-away { opacity: .3; }
+/* 线型、形状等纯图标的分段按钮 */
+.qm-xs-seg.is-icons { gap: 2px; }
+.qm-xs-seg.is-icons .qm-xs-btn { width: 32px; min-width: 32px; height: 30px; padding: 0; border: 1px solid var(--xs-line); border-radius: 7px; background: var(--xs-soft); }
+.qm-xs-seg.is-icons .qm-xs-btn[aria-pressed="true"] { border-color: var(--xs-accent); background: var(--xs-accent); color: #fff; }
+.qm-xs-seg.is-icons .qm-xs-icon { width: 17px; height: 17px; }
+/* 形状菜单：上面六种形状，下面是导入过的蒙版（右上角的小叉去掉）与「导入」。 */
+.qm-xs-shapes { display: flex; flex-direction: column; gap: 8px; }
+.qm-xs-shape-grid { display: grid; grid-template-columns: repeat(6, 38px); gap: 4px; }
+.qm-xs-shape-grid .qm-xs-btn { width: 38px; height: 38px; padding: 0; }
+.qm-xs-shape-grid.is-masks { padding-top: 8px; border-top: 1px solid var(--xs-line); }
+.qm-xs-mask-tile { position: relative; }
+.qm-xs-mask-use { width: 38px; height: 38px; }
+.qm-xs-mask-face { display: block; width: 24px; height: 24px; background: currentColor;
+    -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+.qm-xs-mask-remove { position: absolute; top: -4px; right: -4px; width: 16px !important; min-width: 16px; height: 16px !important; padding: 0; border-radius: 50%;
+    background: var(--xs-bg) !important; box-shadow: 0 0 0 1px var(--xs-line); opacity: .8; }
+.qm-xs-mask-remove .qm-xs-icon { width: 10px; height: 10px; }
+.qm-xs-mask-add { border: 1px dashed var(--xs-line) !important; }
 
 .qm-xs-tpl-editor { position: absolute; left: 0; top: 0; z-index: 20; display: flex; flex-direction: column; width: 100%; height: 100%; background: var(--xs-bg); }
 .qm-xs-tpl-head { display: flex; align-items: center; gap: 8px; flex: none; height: 50px; padding: 0 12px; border-bottom: 1px solid var(--xs-line); }

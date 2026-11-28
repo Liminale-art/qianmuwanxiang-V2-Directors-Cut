@@ -2,6 +2,8 @@
 // 导出时把同一棵节点序列化进 SVG 的 foreignObject 再画到画布上——所见即所得，竖排、两端对齐、模板 CSS 都由浏览器排。
 // 正文在各页正文框之间流动：逐框用真实排版量出能放下多少字（二分），排不下就加续页。
 import {PAGE_WIDTH, MAX_PAGES, PAGE_BREAK, pageHeight} from './qianmu-excerpt-doc.js';
+import {shapePath, rowSegments, wrapObstacles, boxesOverlap} from './qianmu-excerpt-shape.js';
+import {gradientCss, svgGradient, dashArray, featherMaskUrl} from './qianmu-excerpt-paint.js';
 
 export const BASE_CSS = `
 .page{position:relative;width:${PAGE_WIDTH}px;margin:0;overflow:hidden;background:var(--paper);color:var(--ink);font-size:24px;line-height:1.6;box-sizing:border-box;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;font-kerning:normal;isolation:isolate}
@@ -32,6 +34,11 @@ export const BASE_CSS = `
 .qm-dialog.is-bubble .qm-say{max-width:84%;align-self:flex-start;padding:.45em .8em;border-radius:.9em;background:color-mix(in srgb,currentColor 8%,transparent)}
 .qm-dialog.is-bubble .qm-say.is-user{align-self:flex-end}
 .qm-dialog.is-bubble .qm-who{display:block;margin-bottom:.15em;font-size:.72em;opacity:.75}
+.qm-shape{overflow:visible}
+.qm-stroke{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.qm-image.qm-empty.is-shaped{border:0}
+.qm-body p.qm-seg{position:absolute;margin:0;text-indent:0}
+.qm-body p.qm-seg.is-first{text-indent:inherit}
 `;
 
 export const FONT_STACKS = Object.freeze({
@@ -48,7 +55,41 @@ function fontFamily(key, families) {
     return family ? `"${String(family).replace(/["\\]/g, '')}",${FONT_STACKS.serif}` : '';
 }
 
-export function elementCss(element, {families, z = 1} = {}) {
+const BOXES = new Set(['rect', 'ellipse', 'image', 'shape']);
+const isDashed = p => p.dashStyle === 'dash' || p.dashStyle === 'dot';
+// 描边由框里的 SVG 画（CSS 边框画不出间隙可调的虚线、渐变与非矩形）：形状元素总是；矩形、圆用了新线型或渐变描边时；图片框非矩形或同上时。
+export function svgStroke(element) {
+    const p = element.props || {};
+    if (element.kind === 'shape') return element.shape?.type !== 'mask';
+    if (element.kind === 'rect' || element.kind === 'ellipse') return isDashed(p) || !!p.strokeGrad;
+    if (element.kind === 'image') return !!element.shape || isDashed(p) || !!p.strokeGrad;
+    return false;
+}
+export function strokeWidthOf(element) {
+    const p = element.props || {};
+    if (p.strokeWidth !== undefined) return p.strokeWidth;
+    return element.kind === 'image' ? (p.stroke ? 3 : 0) : 2;
+}
+const quoteUrl = url => `url("${String(url).replace(/["\\\n]/g, '')}")`;
+// 裁形与羽化：返回加到行内样式里的几项。图片框只裁形；形状、矩形、圆可以羽化（形状内模糊的边缘渐隐）。
+function clipCss(element, ctx) {
+    const p = element.props || {}, w = Math.max(1, element.w), h = Math.max(1, element.h);
+    const feather = element.kind === 'image' ? 0 : p.feather || 0;
+    const mask = url => [`-webkit-mask-image:${url}`, `mask-image:${url}`, '-webkit-mask-size:100% 100%', 'mask-size:100% 100%', '-webkit-mask-repeat:no-repeat', 'mask-repeat:no-repeat'];
+    if (element.kind === 'shape' && element.shape?.type === 'mask') {
+        const src = ctx.imageSrc?.(element.shape.mask.id) || '';
+        if (!src) return [];
+        if (feather > 0 && src.startsWith('data:')) return mask(quoteUrl(featherMaskUrl({maskSrc: src, w, h, feather, inset: feather / 2})));
+        return mask(quoteUrl(src));
+    }
+    const shape = element.kind === 'shape' || element.kind === 'image' ? element.shape : element.kind === 'ellipse' ? {type: 'ellipse'} : null;
+    // 形状内模糊（不论羽化）走蒙版：浏览器的 backdrop-filter 不按 clip-path 裁。
+    if (feather > 0 || shape && element.kind === 'shape' && p.blur > 0) return mask(quoteUrl(featherMaskUrl({path: shapePath(shape, w, h, feather / 2), w, h, feather})));
+    if (shape && element.kind !== 'ellipse') return [`clip-path:path('${shapePath(shape, w, h)}')`];
+    return [];
+}
+export function elementCss(element, ctx = {}) {
+    const {families, z = 1} = ctx;
     const p = element.props || {};
     const parts = [`left:${element.x}px`, `top:${element.y}px`, `width:${element.w}px`, `height:${element.h}px`, `z-index:${z}`];
     if (element.base) parts.push(element.base);
@@ -67,12 +108,30 @@ export function elementCss(element, {families, z = 1} = {}) {
     if (p.opacity !== undefined) parts.push(`opacity:${p.opacity}`);
     if (p.blend) parts.push(`mix-blend-mode:${p.blend}`);
     if (p.rotate) parts.push(`transform:rotate(${p.rotate}deg)`);
-    if (element.kind === 'rect' || element.kind === 'ellipse' || element.kind === 'image') {
-        if (p.fill) parts.push(`background:${p.fill === 'none' ? 'transparent' : p.fill}`);
-        if (p.stroke) parts.push(`border-color:${p.stroke}`, 'border-style:' + (p.dash ? 'dashed' : 'solid'));
-        else if (p.dash) parts.push('border-style:dashed');
-        if (p.strokeWidth !== undefined) parts.push(`border-width:${p.strokeWidth}px`, `border-style:${p.dash ? 'dashed' : 'solid'}`);
-        if (p.radius !== undefined && element.kind !== 'ellipse') parts.push(`border-radius:${p.radius}px`);
+    // 文字渐变：背景裁到字形（正文按行环绕时由每一行各自画，见 buildElement）。
+    if (p.colorGrad && (element.kind === 'text' || element.kind === 'body') && !ctx.segmented) {
+        parts.push(`background-image:${gradientCss(p.colorGrad, p.color || ctx.ink)}`, '-webkit-background-clip:text', 'background-clip:text', 'color:transparent', '-webkit-text-fill-color:transparent');
+    }
+    if (BOXES.has(element.kind)) {
+        const solid = p.fill && p.fill !== 'none' ? p.fill : '';
+        const fill = p.fillGrad && element.kind !== 'image' ? gradientCss(p.fillGrad, solid || ctx.ink) : '';
+        const blurred = element.kind !== 'image' && p.blur > 0 ? ctx.blurImages?.get?.(element.id) : null;
+        if (blurred) {
+            // 出图：模糊好的底图垫在填充下面（编辑页里这一层是浏览器的 backdrop-filter）。
+            const layers = [fill || (solid ? `linear-gradient(${solid},${solid})` : ''), `${quoteUrl(blurred)} 0 0/100% 100% no-repeat`].filter(Boolean);
+            parts.push(`background:${layers.join(',')}`);
+        } else if (fill) parts.push(`background:${fill}`);
+        else if (p.fill) parts.push(`background:${p.fill === 'none' ? 'transparent' : p.fill}`);
+        if (!blurred && element.kind !== 'image' && p.blur > 0) parts.push(`-webkit-backdrop-filter:blur(${p.blur}px)`, `backdrop-filter:blur(${p.blur}px)`);
+        if (svgStroke(element)) { if (element.kind !== 'shape') parts.push('border-style:none'); }
+        else if (element.kind !== 'shape') {
+            const dash = !p.dashStyle && p.dash === true;
+            if (p.stroke) parts.push(`border-color:${p.stroke}`, 'border-style:' + (dash ? 'dashed' : 'solid'));
+            else if (dash) parts.push('border-style:dashed');
+            if (p.strokeWidth !== undefined) parts.push(`border-width:${p.strokeWidth}px`, `border-style:${dash ? 'dashed' : 'solid'}`);
+        }
+        if (p.radius !== undefined && (element.kind === 'rect' || element.kind === 'image' && !element.shape)) parts.push(`border-radius:${p.radius}px`);
+        parts.push(...clipCss(element, ctx));
     }
     return parts.join(';');
 }
@@ -108,14 +167,60 @@ export function fillParagraphs(document, box, paragraphs, cont) {
     }));
 }
 
+// 框里画描边的 SVG：矩形（含圆角）、圆、其余形状的路径，描边整条落在框里。
+function strokeSvg(document, element, ink) {
+    const p = element.props || {}, width = strokeWidthOf(element);
+    if (!(width > 0)) return null;
+    const w = Math.max(1, element.w), h = Math.max(1, element.h), half = width / 2;
+    const mark = svg(document, 'svg', {class: 'qm-stroke', width: w, height: h, viewBox: `0 0 ${w} ${h}`});
+    let shape;
+    if (element.kind === 'ellipse') shape = svg(document, 'ellipse', {cx: w / 2, cy: h / 2, rx: Math.max(0, w / 2 - half), ry: Math.max(0, h / 2 - half)});
+    else if (element.kind === 'rect' || element.kind === 'image' && !element.shape) {
+        const radius = Math.max(0, Math.min(p.radius ?? 0, Math.min(w, h) / 2) - half);
+        shape = svg(document, 'rect', {x: half, y: half, width: Math.max(0, w - width), height: Math.max(0, h - width), rx: radius, ry: radius});
+    } else shape = svg(document, 'path', {d: shapePath(element.shape, w, h, half)});
+    let paint = p.stroke || 'currentColor';
+    if (p.strokeGrad) {
+        const id = `qmg-${element.id}-s`, defs = svg(document, 'defs', {});
+        defs.append(svgGradient(document, id, p.strokeGrad, p.stroke || ink, w, h));
+        mark.append(defs); paint = `url(#${id})`;
+    }
+    const attrs = {fill: 'none', stroke: paint, 'stroke-width': width, 'stroke-linejoin': 'round'};
+    const dash = dashArray(p.dashStyle, width, p.dashGap) || (!p.dashStyle && p.dash ? {array: `${width * 4} ${width * 3}`, cap: 'butt'} : null);
+    if (dash) { attrs['stroke-dasharray'] = dash.array; attrs['stroke-linecap'] = dash.cap; }
+    for (const [key, value] of Object.entries(attrs)) shape.setAttribute(key, String(value));
+    mark.append(shape);
+    return mark;
+}
+
+// 正文按行环绕：每一行是一段（左右各一段时同一行两段），位置与宽度在排版时量好；两端对齐的行（不是段末）撑满。
+function fillSegments(document, node, doc, element, slice, ctx) {
+    const p = element.props || {}, grad = p.colorGrad ? gradientCss(p.colorGrad, p.color || ctx.ink) : '';
+    node.replaceChildren(...slice.lines.map(line => {
+        const seg = document.createElement('p');
+        seg.className = `qm-seg${line.first ? ' is-first' : ''}`;
+        // 宽度多留 1px：同样的字、同样的宽在浏览器里是一行，留一点免得小数取整时末字掉到下一行。
+        let style = `left:${line.x}px;top:${line.y}px;width:${line.w + 1}px`;
+        if (line.j) style += ';text-align-last:justify';
+        // 文字渐变铺满整个正文框：每段用同一张渐变，按自己的位置错开。
+        if (grad) style += `;background-image:${grad};background-size:${element.w}px ${element.h}px;background-position:${-line.x}px ${-line.y}px;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent`;
+        seg.setAttribute('style', style);
+        const text = doc.body.slice(line.start, line.end);
+        if (text) seg.textContent = text; else seg.append(document.createElement('br'));
+        return seg;
+    }));
+}
+
 export function buildElement(document, doc, page, element, layoutPage, ctx, z) {
     const node = document.createElement('div');
     const vertical = element.vertical ? ' qm-v' : '';
-    const empty = element.kind === 'image' && !element.image ? ' qm-empty' : '';
+    const empty = element.kind === 'image' && !element.image ? ` qm-empty${element.shape ? ' is-shaped' : ''}` : '';
     const look = element.kind === 'dialog' ? (element.look === 'bubble' ? ' is-bubble' : ' is-script') : '';
     node.className = `qm-el qm-${element.kind}${vertical}${empty}${look}${element.cls ? ` ${element.cls}` : ''}${element.hidden ? ' qm-hidden' : ''}`;
     node.dataset.id = element.id;
-    node.setAttribute('style', elementCss(element, {families: ctx.families, z}));
+    const slice = element.kind === 'body' ? layoutPage?.slices?.[element.id] : null;
+    const style = {families: ctx.families, z, ink: doc.ink, imageSrc: ctx.imageSrc, blurImages: ctx.blurImages, segmented: !!slice?.lines};
+    node.setAttribute('style', elementCss(element, style));
     if (element.kind === 'text') node.textContent = element.text;
     else if (element.kind === 'dialog') {
         (element.lines || []).forEach((line, index) => {
@@ -127,8 +232,8 @@ export function buildElement(document, doc, page, element, layoutPage, ctx, z) {
             node.append(say);
         });
     } else if (element.kind === 'body') {
-        const slice = layoutPage?.slices?.[element.id];
-        if (slice) { const {paragraphs, cont} = bodyParagraphs(doc.body, slice.start, slice.end); if (slice.end > slice.start) fillParagraphs(document, node, paragraphs, cont); }
+        if (slice?.lines) fillSegments(document, node, doc, element, slice, style);
+        else if (slice) { const {paragraphs, cont} = bodyParagraphs(doc.body, slice.start, slice.end); if (slice.end > slice.start) fillParagraphs(document, node, paragraphs, cont); }
     } else if (element.kind === 'image') {
         if (element.image) {
             const src = ctx.imageSrc?.(element.image.id);
@@ -142,16 +247,29 @@ export function buildElement(document, doc, page, element, layoutPage, ctx, z) {
         } else {
             const mark = svg(document, 'svg', {viewBox: `0 0 ${Math.max(1, element.w)} ${Math.max(1, element.h)}`, preserveAspectRatio: 'none'});
             const stroke = {stroke: 'currentColor', 'stroke-width': 1.2, 'vector-effect': 'non-scaling-stroke'};
+            if (element.shape) mark.append(svg(document, 'path', {d: shapePath(element.shape, element.w, element.h, 1), fill: 'none', ...stroke, 'stroke-width': 3}));
             mark.append(svg(document, 'line', {x1: 0, y1: 0, x2: element.w, y2: element.h, ...stroke}), svg(document, 'line', {x1: element.w, y1: 0, x2: 0, y2: element.h, ...stroke}));
             node.append(mark);
         }
+        if (svgStroke(element)) { const mark = strokeSvg(document, element, doc.ink); if (mark) node.append(mark); }
+    } else if ((element.kind === 'rect' || element.kind === 'ellipse' || element.kind === 'shape') && svgStroke(element)) {
+        const mark = strokeSvg(document, element, doc.ink);
+        if (mark) node.append(mark);
     } else if (element.kind === 'line') {
         const p = element.props || {}, width = p.strokeWidth ?? 1.5;
         const w = Math.max(element.w, 0), h = Math.max(element.h, 0);
         const mark = svg(document, 'svg', {width: Math.max(1, w), height: Math.max(1, h)});
         const [y1, y2] = element.dir === -1 ? [h, 0] : [0, h];
-        const attrs = {x1: 0, y1, x2: w, y2, stroke: p.stroke || 'currentColor', 'stroke-width': width, 'stroke-linecap': 'butt'};
-        if (p.dash) attrs['stroke-dasharray'] = `${width * 4} ${width * 3}`;
+        let paint = p.stroke || 'currentColor';
+        if (p.strokeGrad) {
+            const id = `qmg-${element.id}-s`, defs = svg(document, 'defs', {});
+            defs.append(svgGradient(document, id, p.strokeGrad, p.stroke || doc.ink, Math.max(1, w), Math.max(1, h)));
+            mark.append(defs); paint = `url(#${id})`;
+        }
+        const attrs = {x1: 0, y1, x2: w, y2, stroke: paint, 'stroke-width': width, 'stroke-linecap': 'butt'};
+        const dash = dashArray(p.dashStyle, width, p.dashGap);
+        if (dash) { attrs['stroke-dasharray'] = dash.array; attrs['stroke-linecap'] = dash.cap; }
+        else if (!p.dashStyle && p.dash) attrs['stroke-dasharray'] = `${width * 4} ${width * 3}`;
         mark.append(svg(document, 'line', attrs));
         node.append(mark);
     }
@@ -174,7 +292,7 @@ export function buildGrain(document, doc, ctx) {
 }
 
 // 一页的节点树。ctx：families（字体库 id → 已注册的字体名）、imageSrc（图片 id → 地址）、grainTile（纸色, 颗粒 → {src, size}）、
-// omitHidden（导出时隐藏的元素不进图；编辑页里留着节点、只是不显示，好在图层里点选）。
+// omitHidden（导出时隐藏的元素不进图；编辑页里留着节点、只是不显示，好在图层里点选）、blurImages（出图时：模糊元素 id → 模糊好的底图）。
 export function buildPage(document, doc, page, layoutPage, ctx = {}) {
     const height = layoutPage?.h || pageHeight(doc);
     const root = document.createElement('div');
@@ -196,7 +314,9 @@ export function buildPage(document, doc, page, layoutPage, ctx = {}) {
         holder.innerHTML = page.decor;
         root.append(holder.content);
     }
-    page.elements.forEach((element, index) => { if (!(element.hidden && ctx.omitHidden)) root.append(buildElement(document, doc, page, element, layoutPage, ctx, index + 1)); });
+    // below：只画这一层以下的元素（出图时合成形状内模糊用）。
+    const below = Number.isInteger(ctx.below) ? ctx.below : Infinity;
+    page.elements.forEach((element, index) => { if (index < below && !(element.hidden && ctx.omitHidden)) root.append(buildElement(document, doc, page, element, layoutPage, ctx, index + 1)); });
     return root;
 }
 
@@ -327,7 +447,8 @@ export function createMeasurer(document, css) {
     page.className = 'page'; page.style.height = '20000px';
     shadow.append(style, page);
     document.body.append(host);
-    let box = null;
+    let box = null, metrics = null;
+    const paragraph = (text, className = '') => { const p = document.createElement('p'); if (className) p.className = className; p.textContent = text; return p; };
     return {
         prepare(doc, element, ctx) {
             page.style.setProperty('--paper', doc.paper); page.style.setProperty('--ink', doc.ink);
@@ -335,6 +456,7 @@ export function createMeasurer(document, css) {
             box = buildElement(document, doc, {elements: [element]}, element, {slices: {}}, ctx, 1);
             box.style.top = '0px';
             page.append(box);
+            metrics = null;
             return box;
         },
         // 按框面积与字号粗估能放多少字，只作试排起点。
@@ -348,9 +470,88 @@ export function createMeasurer(document, css) {
             return vertical ? box.scrollWidth <= box.clientWidth + 1 : box.scrollHeight <= box.clientHeight + 1;
         },
         fill(paragraphs, cont) { fillParagraphs(document, box, paragraphs, cont); },
+        // 按行环绕要的尺寸：一行多高（两段之间的段距另算）、框的内宽内高、对齐方式、字号。量一次记到下次 prepare。
+        metrics() {
+            if (metrics) return metrics;
+            const first = paragraph('国'), second = paragraph('国');
+            box.replaceChildren(first, second);
+            const a = first.getBoundingClientRect(), b = second.getBoundingClientRect(), computed = box.ownerDocument.defaultView.getComputedStyle(box);
+            metrics = {lh: a.height || 1, gap: Math.max(0, b.top - a.bottom), width: box.clientWidth, height: box.clientHeight,
+                align: computed.textAlign, size: Number.parseFloat(computed.fontSize) || 24, indent: Number.parseFloat(computed.textIndent) || 0};
+            box.replaceChildren();
+            return metrics;
+        },
+        // 一段字依次排进宽度各不相同的几行：框里先放一列靠右的空浮动块（每行一块、一行高），把第 k 行挤成 widths[k] 宽，
+        // 让浏览器照常断行（标点禁则、西文不拆词、首行缩进都由它管），再按字的位置读出每行在哪里断。返回每行的结束位置。
+        breakLines(text, widths, {cont = false} = {}) {
+            const {lh, width, size} = this.metrics();
+            const spacers = widths.map(w => {
+                const node = document.createElement('div');
+                node.style.cssText = `float:right;clear:right;width:${Math.max(0, width - w)}px;height:${lh}px`;
+                return node;
+            });
+            const room = widths.reduce((sum, w) => sum + w, 0);
+            let feed = Math.min(text.length, Math.ceil(room / Math.max(4, size * 0.45)) + 32);
+            for (;;) {
+                const p = paragraph(text.slice(0, feed), cont ? 'qm-cont' : '');
+                box.replaceChildren(...spacers, p);
+                const node = p.firstChild, length = feed, range = document.createRange(), top = p.getBoundingClientRect().top;
+                const rowOf = index => {
+                    range.setStart(node, index); range.setEnd(node, index + 1);
+                    const rect = range.getBoundingClientRect();
+                    return Math.floor(((rect.top + rect.bottom) / 2 - top) / lh);
+                };
+                const ends = [];
+                let low = 0;
+                for (let row = 0; row < widths.length; row++) {
+                    if (!length || rowOf(length - 1) <= row) { ends.push(length); break; }
+                    // 第一个落到下一行的字
+                    let a = low, b = length - 1;
+                    while (a < b) { const middle = (a + b) >> 1; if (rowOf(middle) > row) b = middle; else a = middle + 1; }
+                    ends.push(a); low = a;
+                }
+                box.replaceChildren();
+                // 喂进去的字刚好在这些行里排完、后面其实还有：多喂一些再量（行尾断在哪儿要看后面的字）。
+                if (ends.at(-1) >= length && length < text.length) { feed = Math.min(text.length, feed * 2 + 64); continue; }
+                return ends;
+            }
+        },
         dispose() { host.remove(); },
     };
 }
+
+// 按行环绕排一个正文框：从上往下一行一行地，每行去掉图片占住的部分（左右各剩一段就两段都排），段与段之间空出段距。
+// obstacles 是页面坐标里的环绕图片（见 wrapObstacles）。返回排进的字数与每一段的位置、宽度、字的区间。
+function wrapFit(measurer, doc, element, ctx, start, limit, obstacles) {
+    measurer.prepare(doc, element, ctx);
+    const body = doc.body, m = measurer.metrics(), minWidth = Math.max(m.size * 2 + Math.max(0, m.indent || 0), 24);   // 至少放得下缩进加两个字
+    const local = obstacles.map(item => ({gap: item.gap, points: item.points.map(([x, y]) => [x - element.x, y - element.y])}));
+    const lines = [];
+    let pos = start, y = 0;
+    while (pos < limit) {
+        let end = body.indexOf('\n', pos);
+        if (end < 0 || end > limit) end = limit;
+        const cont = pos === start && start > 0 && body[start - 1] !== '\n' && body[start - 1] !== PAGE_BREAK;
+        const slots = [];
+        for (let top = y; top + m.lh <= m.height + 1; top += m.lh) for (const segment of rowSegments(m.width, top, top + m.lh, local, minWidth)) slots.push({...segment, y: top});
+        if (!slots.length) break;
+        const text = body.slice(pos, end);
+        const ends = text ? measurer.breakLines(text, slots.map(slot => slot.w), {cont}) : [0];
+        let from = 0;
+        ends.forEach((to, index) => {
+            const slot = slots[index], last = to >= text.length;
+            lines.push({x: slot.x, y: r2(slot.y), w: slot.w, start: pos + from, end: pos + to, first: index === 0 && !cont, last,
+                j: m.align === 'justify' && !last});
+            from = to;
+        });
+        if (from < text.length) { pos += from; break; }
+        pos = end;
+        y = slots[ends.length - 1].y + m.lh + m.gap;
+        if (pos < limit && body[pos] === '\n') pos++; else break;
+    }
+    return {count: pos - start, lines};
+}
+const r2 = value => Math.round(value * 100) / 100;
 
 // 量一个框放得下多少字：从估计值（上次这框排到的字数，或按字号与框面积估）起步，先倍增找到上下界再二分。
 // 每次试排只摆约一框的字，比从「剩下的全部」开始二分省得多；结果与逐个二分相同。
@@ -389,17 +590,36 @@ function fitCount(measurer, doc, element, ctx, start, limit, hint) {
     return adjustBreak(body, start, low);
 }
 
-function flowPage(measurer, doc, bodies, ctx, pos, segmentEnd, hints) {
+// 横排正文框碰到开了环绕的图片时按行环绕排（wrapFit），其余照旧整框试排（fitCount）。
+function flowPage(measurer, doc, bodies, ctx, pos, segmentEnd, hints, obstacles = []) {
     const slices = {};
     let cursor = pos;
     for (const element of bodies) {
         if (doc.body[cursor] === '\n' && cursor < segmentEnd) cursor++;
+        const near = element.vertical || typeof measurer.breakLines !== 'function' ? [] : obstacles.filter(item => boxesOverlap(item.box, element));
+        if (near.length) {
+            const {count, lines} = wrapFit(measurer, doc, element, ctx, cursor, segmentEnd, near);
+            slices[element.id] = {start: cursor, end: cursor + count, lines};
+            cursor += count;
+            continue;
+        }
         const count = fitCount(measurer, doc, element, ctx, cursor, segmentEnd, hints?.get(element.id));
         hints?.set(element.id, count);
         slices[element.id] = {start: cursor, end: cursor + count};
         cursor += count;
     }
     return {slices, cursor};
+}
+const flowBodies = page => page.elements.filter(element => element.kind === 'body' && !element.hidden).sort((a, b) => a.flow - b.flow);
+
+// 拖动环绕图片（或环绕图片旁的正文框）时只重排这一页：从这一页原来的起点排起，后面的页等松手后整份重排。
+export function relayoutPage(doc, layout, pageId, {measurer, ctx = {}, hints = null}) {
+    const page = doc.pages.find(item => item.id === pageId), entry = layout?.pages?.find(item => item.id === pageId);
+    if (!page || !entry) return null;
+    const breakAt = doc.body.indexOf(PAGE_BREAK, entry.start);
+    const segmentEnd = breakAt < 0 ? doc.body.length : breakAt;
+    entry.slices = flowPage(measurer, doc, flowBodies(page), ctx, entry.start, segmentEnd, hints, wrapObstacles(page)).slices;
+    return entry;
 }
 
 // 排整份稿：返回每页的高度与各正文框分到的正文区间；需要时在 doc.pages 末尾补续页、去掉排空的自动续页。
@@ -417,13 +637,13 @@ export function layoutDoc(doc, {measurer, ctx = {}, makePage, hints = null}) {
         }
         const page = doc.pages[index];
         // 隐藏的正文框不分正文，字流到下一个框。
-        const bodies = page.elements.filter(element => element.kind === 'body' && !element.hidden).sort((a, b) => a.flow - b.flow);
+        const bodies = flowBodies(page);
         const breakAt = body.indexOf(PAGE_BREAK, pos);
         const segmentEnd = breakAt < 0 ? body.length : breakAt;
         const startedAt = pos;
         let slices = {};
         if (bodies.length) {
-            const flowed = flowPage(measurer, doc, bodies, ctx, pos, segmentEnd, hints);
+            const flowed = flowPage(measurer, doc, bodies, ctx, pos, segmentEnd, hints, wrapObstacles(page));
             slices = flowed.slices; pos = flowed.cursor;
             if (pos >= segmentEnd && segmentEnd < body.length) pos = segmentEnd + 1;
             else if (pos === startedAt && pos < body.length) stuck = true;
@@ -506,7 +726,8 @@ export function pageSvg(document, pageNode, css, width, height) {
 }
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
-export async function svgToPng(document, markup, width, height, signal) {
+// 把一页的 SVG 画到画布上（用完由调用方把画布宽高置 0 释放）。
+export async function svgToCanvas(document, markup, width, height, signal) {
     const view = document.defaultView;
     const image = new view.Image();
     image.decoding = 'sync';
@@ -515,13 +736,35 @@ export async function svgToPng(document, markup, width, height, signal) {
     if (signal?.aborted) throw new DOMException('已停止', 'AbortError');
     const canvas = document.createElement('canvas');
     canvas.width = width; canvas.height = height;
-    const context = canvas.getContext('2d');
-    try {
-        // SVG 里的内嵌字体在部分浏览器（Safari）第一次画时还没就绪：画一次、稍等、清掉再画。
-        context.drawImage(image, 0, 0, width, height);
-        await pause(120);
-        context.clearRect(0, 0, width, height);
-        context.drawImage(image, 0, 0, width, height);
-        return await new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('图片生成失败')), 'image/png'));
-    } finally { canvas.width = canvas.height = 0; }
+    const context = canvas.getContext('2d', {willReadFrequently: true});
+    // SVG 里的内嵌字体在部分浏览器（Safari）第一次画时还没就绪：画一次、稍等、清掉再画。
+    context.drawImage(image, 0, 0, width, height);
+    await pause(120);
+    if (signal?.aborted) { canvas.width = canvas.height = 0; throw new DOMException('已停止', 'AbortError'); }
+    context.clearRect(0, 0, width, height);
+    context.drawImage(image, 0, 0, width, height);
+    return canvas;
+}
+export async function svgToPng(document, markup, width, height, signal) {
+    const canvas = await svgToCanvas(document, markup, width, height, signal);
+    try { return await canvasToPng(canvas); } finally { canvas.width = canvas.height = 0; }
+}
+export function canvasToPng(canvas) {
+    return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('图片生成失败')), 'image/png'));
+}
+
+// 一页画成画布：有形状内模糊时，从下往上逐个先画出它下面的画面、取那一块模糊后垫进这个元素，最后整页再画一次。
+// context 同 buildPage；返回的画布由调用方释放。
+export async function renderPageCanvas(document, doc, page, info, context, css, {signal, blurRegion} = {}) {
+    const width = PAGE_WIDTH, height = Math.round(info.h);
+    const blurImages = new Map();
+    const blurred = page.elements.map((element, index) => ({element, index}))
+        .filter(({element}) => (element.kind === 'rect' || element.kind === 'ellipse' || element.kind === 'shape') && element.props?.blur > 0 && !element.hidden);
+    for (const {element, index} of blurred) {
+        if (typeof blurRegion !== 'function') break;
+        const under = await svgToCanvas(document, pageSvg(document, buildPage(document, doc, page, info, {...context, blurImages, below: index}), css, width, height), width, height, signal);
+        try { blurImages.set(element.id, blurRegion(document, under, element, element.props.blur)); }
+        finally { under.width = under.height = 0; }
+    }
+    return svgToCanvas(document, pageSvg(document, buildPage(document, doc, page, info, {...context, blurImages}), css, width, height), width, height, signal);
 }

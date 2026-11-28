@@ -2,6 +2,8 @@
 // 纯数据与校验，不碰 DOM。正文是收藏原文的副本，在这里怎么改都不回写收藏。
 import {PAGE_WIDTH, ELEMENT_KINDS, BUILTIN_TEMPLATES, parseExcerptTemplate, resolveFields, hasFieldToken,
     sanitizeCss, sanitizeClass, sanitizeDecor, normalizeHex} from './qianmu-excerpt-template.js';
+import {normalizeShape, normalizeWrap, FRAME_SHAPES, FREE_SHAPES} from './qianmu-excerpt-shape.js';
+import {normalizeGradient, DASH_STYLES, BLUR_LIMITS} from './qianmu-excerpt-paint.js';
 
 export {PAGE_WIDTH};
 export const MAX_PAGE_HEIGHT = 15000;       // iOS 画布面积上限约 1678 万像素，1080 宽时留一点余量
@@ -84,6 +86,11 @@ export function normalizeProps(raw) {
     if (typeof raw.italic === 'boolean') props.italic = raw.italic;
     if (typeof raw.dash === 'boolean') props.dash = raw.dash;
     if (BLEND_SET.has(raw.blend)) props.blend = raw.blend;
+    // 第三批：线型与间隙、渐变（填充 fillGrad、文字 colorGrad、描边 strokeGrad）、形状内模糊与羽化。没写时与旧稿一样。
+    if (DASH_STYLES.includes(raw.dashStyle)) props.dashStyle = raw.dashStyle;
+    number('dashGap', 0, 200);
+    for (const key of ['fillGrad', 'colorGrad', 'strokeGrad']) { const grad = normalizeGradient(raw[key]); if (grad) props[key] = grad; }
+    number('blur', 0, BLUR_LIMITS.blur); number('feather', 0, BLUR_LIMITS.feather);
     return props;
 }
 
@@ -131,7 +138,15 @@ export function normalizeElement(raw, pageH = 1440) {
     if (element.kind === 'dialog') { element.look = raw.look === 'bubble' ? 'bubble' : 'script'; element.lines = normalizeLines(raw.lines); }
     if (element.kind === 'body') element.flow = Math.round(clamp(raw.flow, 0, 999, 0));
     if (element.kind === 'line') element.dir = raw.dir === -1 ? -1 : 1;
-    if (element.kind === 'image') element.image = normalizeImage(raw.image);
+    if (element.kind === 'image') {
+        element.image = normalizeImage(raw.image);
+        // 图框形状（不写是矩形）与正文环绕（不写是不环绕）。
+        const shape = normalizeShape(raw.shape, FRAME_SHAPES);
+        if (shape && shape.type !== 'rect') element.shape = shape;
+        const wrap = normalizeWrap(raw.wrap);
+        if (wrap) element.wrap = wrap;
+    }
+    if (element.kind === 'shape') element.shape = normalizeShape(raw.shape, FREE_SHAPES) || {type: 'star', sides: 5};
     if (element.kind !== 'line') { element.w = Math.max(element.w, 4); element.h = Math.max(element.h, 4); }
     return element;
 }
@@ -321,7 +336,17 @@ export function makeContinuationPage(doc) {
 export function cloneDoc(doc) { return structuredClone(doc); }
 
 // ── 设置里的书摘成图资料（随账户）：上次的版式按入口分开（正文收藏 last／伴读 lastReader），方案与自建模板共用 ──
-export const SCHEME_LIMIT = 50, TEMPLATE_LIMIT = 30;
+export const SCHEME_LIMIT = 50, TEMPLATE_LIMIT = 30, SWATCH_LIMIT = 32, MASK_LIMIT = 40;
+// 色盘格子：没存过时是 null（用默认色）；存过就是用户的那一组（可以是空的）。
+export const DEFAULT_SWATCHES = Object.freeze(['#000000', '#ffffff', '#d8211e', '#b5322a', '#8b584a', '#527c69', '#5c79d3', '#7b65a7']);
+function normalizeSwatches(raw) {
+    return Array.isArray(raw) ? [...new Set(raw.map(value => normalizeHex(value)).filter(Boolean))].slice(0, SWATCH_LIMIT) : null;
+}
+// 导入的蒙版形状：图在本机成图存储里（与插图同一处），这里只记编号与尺寸。
+function normalizeMasks(raw) {
+    const seen = new Set();
+    return (Array.isArray(raw) ? raw : []).map(item => normalizeShape({type: 'mask', mask: item}, ['mask'])?.mask).filter(item => item && !seen.has(item.id) && seen.add(item.id)).slice(0, MASK_LIMIT);
+}
 export function normalizeStudioSettings(raw) {
     const value = isRecord(raw) ? raw : {};
     const last = normalizeScheme(value.last), lastReader = normalizeScheme(value.lastReader);
@@ -333,5 +358,5 @@ export function normalizeStudioSettings(raw) {
         if (!isRecord(item) || typeof item.source !== 'string' || !parseExcerptTemplate(item.source).ok) return null;
         return {id: typeof item.id === 'string' && /^[\w-]{1,48}$/.test(item.id) ? item.id : newId('t'), source: item.source.slice(0, 200_000), updatedAt: Number(item.updatedAt) || 0};
     }).filter(Boolean);
-    return {last, lastReader, schemes, templates};
+    return {last, lastReader, schemes, templates, swatches: normalizeSwatches(value.swatches), masks: normalizeMasks(value.masks)};
 }

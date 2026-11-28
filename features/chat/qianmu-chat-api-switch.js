@@ -33,8 +33,15 @@ export function normalizeSwitchState(raw) {
     const ids = cleanModels(list);
     if (text(id) && ids.length) models[text(id)] = ids;
   }
-  return { pinned, groups, recent, models };
+  // 折叠起来的分组：用户分组的 id，或 'pinned'（置顶）、'others'（最近使用）。
+  const collapsed = [...new Set((Array.isArray(source.collapsed) ? source.collapsed : []).map(text).filter(Boolean))].slice(0, 200);
+  return { pinned, groups, recent, models, collapsed };
 }
+export const toggleCollapsed = (rawState, key) => {
+  const state = normalizeSwitchState(rawState), id = text(key);
+  if (!id) return state;
+  return { ...state, collapsed: state.collapsed.includes(id) ? state.collapsed.filter(item => item !== id) : [...state.collapsed, id] };
+};
 
 export const MODEL_LIST_CAP = 500;
 // 模型列表：去空、去重，最多 MODEL_LIST_CAP 条。

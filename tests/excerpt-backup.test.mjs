@@ -109,3 +109,13 @@ test('dropExcerptDrafts opens and closes a store for the named account and ignor
   assert.equal(await dropExcerptDrafts({namespace: '', keys: ['k'], createStore}), 0);
   assert.deepEqual(calls, [['st-user:a', {keys: ['k'], startsWith: ''}], 'close']);
 });
+
+test('settings merge restores the palette only when this device is on defaults, and joins the mask library by id', () => {
+  const incoming = { swatches: ['#112233'], masks: [{ id: 'm1', w: 10, h: 10 }, { id: 'm2', w: 5, h: 5 }] };
+  const fresh = mergeExcerptStudioSettings({ swatches: null, masks: [{ id: 'm2', w: 5, h: 5 }] }, incoming);
+  assert.deepEqual(fresh.swatches, ['#112233']);
+  assert.deepEqual(fresh.masks.map(item => item.id), ['m2', 'm1']);
+  const kept = mergeExcerptStudioSettings({ swatches: ['#ffffff'] }, incoming, { masks: 1 });
+  assert.deepEqual(kept.swatches, ['#ffffff']);
+  assert.deepEqual(kept.masks.map(item => item.id), ['m1']);
+});

@@ -1,7 +1,7 @@
 // 书摘成图稿的备份：当前账户的成图稿、插图与背景原图，加上设置里的方案与自建模板（它们引用同一批图）。
 // 文件是 zip：manifest.json（第一个条目，不压缩，带类型标记）、drafts/<n>.json、images/<n>、studio.json。
 // 恢复按条合并：同键的稿只有备份里更新（savedAt 更晚）才替换；图按编号补缺；方案与模板补进本机没有的。
-import {buildZip, readZipDirectory, zipEntryBlob} from './qianmu-storage-transfer.js?v=1.59.631';
+import {buildZip, readZipDirectory, zipEntryBlob} from './qianmu-storage-transfer.js?v=1.59.632';
 import {parseBoundedJson} from './qianmu-json-input.js';
 import {createExcerptStore} from './features/excerpt/qianmu-excerpt-store.js';
 
@@ -36,7 +36,7 @@ export async function exportExcerptBackup({store, studio = null, guard = async (
         files.push({name: file, blob: json(value), deflate: true});
     }
     const settings = record(studio) ? studio : null;
-    const hasSettings = !!settings && ['last', 'lastReader'].some(key => settings[key]) || ['schemes', 'templates'].some(key => settings?.[key]?.length);
+    const hasSettings = !!settings && ['last', 'lastReader', 'swatches'].some(key => settings[key]) || ['schemes', 'templates', 'masks'].some(key => settings?.[key]?.length);
     if (!drafts.length && !images.length && !hasSettings) return null;
     if (hasSettings) files.push({name: 'studio.json', blob: json(settings), deflate: true});
     const manifest = {type: EXCERPT_BACKUP_TYPE, version: 1, exportedAt: now().toISOString(), studio: hasSettings ? 'studio.json' : null, drafts, images};
@@ -69,7 +69,7 @@ export async function readExcerptBackup(file) {
 }
 
 // 方案、自建模板：补进本机没有的（模板同号时留较新的），不超过上限；「上次的版式」本机没有时才用备份的。
-export function mergeExcerptStudioSettings(local, incoming, {schemes: schemeLimit = 50, templates: templateLimit = 30} = {}) {
+export function mergeExcerptStudioSettings(local, incoming, {schemes: schemeLimit = 50, templates: templateLimit = 30, masks: maskLimit = 40} = {}) {
     const base = record(local) ? structuredClone(local) : {};
     if (!record(incoming)) return base;
     for (const key of ['last', 'lastReader']) if (!base[key] && record(incoming[key])) base[key] = structuredClone(incoming[key]);
@@ -86,7 +86,15 @@ export function mergeExcerptStudioSettings(local, incoming, {schemes: schemeLimi
         if (at >= 0) { if (Number(item.updatedAt) > Number(templates[at]?.updatedAt || 0)) templates[at] = structuredClone(item); }
         else if (templates.length < templateLimit) templates.push(structuredClone(item));
     }
-    return {...base, schemes, templates};
+    // 色盘：本机还是默认（null）时才用包里的；蒙版库按 id 合并，至多 maskLimit 个（蒙版图本身随成图稿的图一起恢复）。
+    if (base.swatches == null && Array.isArray(incoming.swatches)) base.swatches = structuredClone(incoming.swatches);
+    const masks = Array.isArray(base.masks) ? base.masks : [];
+    const maskIds = new Set(masks.map(item => item?.id));
+    for (const item of Array.isArray(incoming.masks) ? incoming.masks : []) {
+        if (!record(item) || maskIds.has(item.id) || masks.length >= maskLimit) continue;
+        masks.push(structuredClone(item)); maskIds.add(item.id);
+    }
+    return {...base, schemes, templates, masks};
 }
 
 export async function restoreExcerptBackup(pack, {store, studio = null, guard = async () => {}, warn = () => {}}) {

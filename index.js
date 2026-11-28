@@ -7,7 +7,7 @@ import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, 
 import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOptions, recentInterludeHint } from './qianmu-creative-runtime.js?v=1.59.484';
 import { readGagaMemoryContext } from './qianmu-memory-context.js?v=1.59.448';
 import {resolveImageAccountNamespace} from './qianmu-account-identity.js';
-import { inspectAccountFiles, cleanAccountFiles } from './qianmu-account-file-cleanup.js?v=1.59.631';
+import { inspectAccountFiles, cleanAccountFiles } from './qianmu-account-file-cleanup.js?v=1.59.632';
 import {createYimuCompanionBridge, offerLinkUpdate, runLink, formatReadLabel} from './qianmu-yimu-companion.js';
 import {captureForeignAccountOriginals,persistStoryboardGatewayImage,storyboardImageExtension} from './qianmu-storyboard-result-inbox.js';
 import {drainStoryboardDeliveries} from './qianmu-storyboard-delivery-drain.js';
@@ -20,7 +20,7 @@ import {attachSettingsPersistence} from './qianmu-settings-persistence.js?v=1.59
 import {createSettingsSidecars} from './qianmu-settings-sidecars.js?v=1.59.529';
 import {createReaderChatSync} from './qianmu-reader-chat-sync.js?v=1.59.531';
 import {createTtsFavoritesSync} from './qianmu-tts-favorites-sync.js?v=1.59.531';
-import {createReaderCoverSync} from './qianmu-reader-cover-sync.js?v=1.59.631';
+import {createReaderCoverSync} from './qianmu-reader-cover-sync.js?v=1.59.632';
 import {createReaderNotesSync} from './qianmu-reader-notes-sync.js';
 import {scheduleQianmuIdlePreload} from './qianmu-idle-preload.js?v=1.59.484';
 globalThis.qianmuPerf ||= createPerfProbe();
@@ -32,15 +32,15 @@ import {readBuiltinFont} from './qianmu-font-builtins.js';
 import {scanTtsFloor,followTextOrder} from './features/tts/qianmu-tts-floor-ui.js?v=1.59.484';
 import {clearRichProseRuns,proseLayoutTargets,prepareRichProseRuns,clearProseBreakMarks,changedProseRoots,syncDropCap,dropCapStart,dropCapLines,setDropCapRaise,clearDropCapRaise} from './qianmu-prose-rich-compat.js?v=1.59.414';
 import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from './qianmu-hive-commands.js?v=1.59.477';
-import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './qianmu-usage-tracker.js?v=1.59.631';
-import { openUsagePanel } from './qianmu-usage-view.js?v=1.59.631';
-import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.631';
-import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.631';
-import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './qianmu-quick-dial.js?v=1.59.631';
-import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './qianmu-storage-card.js?v=1.59.631';
-import { createStorageDialogs, runStorageExport, runStorageImport } from './qianmu-storage-transfer.js?v=1.59.631';
+import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './qianmu-usage-tracker.js?v=1.59.632';
+import { openUsagePanel } from './qianmu-usage-view.js?v=1.59.632';
+import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.632';
+import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.632';
+import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './qianmu-quick-dial.js?v=1.59.632';
+import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './qianmu-storage-card.js?v=1.59.632';
+import { createStorageDialogs, runStorageExport, runStorageImport } from './qianmu-storage-transfer.js?v=1.59.632';
 import { modelCacheText } from './qianmu-model-response.js?v=1.59.452';
-import { createStorageLibraryTransfer } from './qianmu-storage-library-transfer.js?v=1.59.631';
+import { createStorageLibraryTransfer } from './qianmu-storage-library-transfer.js?v=1.59.632';
 import {renderQianmuStMenuEntry} from './qianmu-st-menu-entry.js?v=1.59.484';
 import {QIANMU_DETACHED_OWNED_SELECTOR,isQianmuOwnedDockDescriptor} from './qianmu-hive-ownership.js';
 import {completeStoryboardParagraphs} from './qianmu-storyboard-complete-context.js';
@@ -73,11 +73,11 @@ import { captureDirectorSaveSnapshot, confirmDirectorSave } from './qianmu-direc
 import { createChatWriteGuard } from './features/chat/qianmu-chat-write-guard.js?v=1.59.477';
 import { forgetChatSettings, renameChatSettings } from './features/chat/qianmu-chat-scoped-settings.js?v=1.59.527';
 import { createChatSaveFollowup } from './features/chat/qianmu-chat-save-followup.js?v=1.59.521';
-import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.631';
+import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.632';
 import { createApiQuick } from './qianmu-api-quick.js';
 import { sceneTurns, canContinue, buildContinueMessages, flattenContinueMessages, renderTheaterTurns, lengthLine, normalizeWordCount, THEATER_TURN_INPUT_LIMIT } from './features/theater/qianmu-theater-continue.js';
 import { ensureToastLiquid } from './qianmu-toast-liquid.js';
-import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.631';
+import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.632';
 // Refresh only pure world labels; stateful helpers (notably uid) retain their shared module identity.
 import { heatTier, geoRelationLabel } from './qianmu-storyboard-utils.js?v=1.59.456';
 import { stCurrentPresetName, stCurrentPresetEntries, stPresetNames, stPresetEntries, stWorldBookEntries, stWorldBookNames, groupPresetNames } from './qianmu-st-context-sources.js?v=1.59.450';
@@ -108,7 +108,7 @@ import { createConfigUndoAction } from './qianmu-config-undo-action.js';
 import { preserveCapturedPlanArchives, preserveCapturedSnapshotArchives } from './qianmu-plan-archive-write.js';
 import {migrateGallerySnapshots} from './features/gallery/qianmu-gallery-snapshot-migration.js';
 import {createGalleryShotReader} from './features/gallery/qianmu-gallery-shot-reader.js';
-import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './qianmu-storage-backup-view.js?v=1.59.631';
+import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './qianmu-storage-backup-view.js?v=1.59.632';
 import { createStorageCleanupSession } from './qianmu-storage-cleanup-session.js';
 import { readQianmuLatestRelease, showQianmuUpdateGuide } from './qianmu-release-version.js';
 import { storyboardTagContent, storyboardTagText, validateStoryboardTagContent, createStoryboardTagIndex, searchStoryboardTags } from './qianmu-tags.js';
@@ -351,7 +351,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.631';
+const VERSION = '1.59.632';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -29658,6 +29658,8 @@ async function coreadHandleImportFile(file, refillBookId = '') {
   const isComic = /\.(cbz|zip)$/i.test(nameLower) || file.type === 'application/zip';
   if (!isEpub && !isMobi && !isTxt && !isComic) { toast('不支持的格式。请选 EPUB / MOBI / TXT / CBZ。', 'warning'); return; }
   const baseName = String(file.name || '').replace(/\.(txt|text|epub|mobi|azw3?|prc|cbz|zip)$/i, '').trim();
+  // 新书的 EPUB 与 TXT 走新导入（预览、书记录 v2、原书文件）；漫画 EPUB、MOBI、CBZ 与补正文仍走下面的旧解析。
+  if (!refillBookId && (isEpub || isTxt) && await coreadImportNewBook(file, isEpub ? 'epub' : 'txt')) return;
   try {
       const buf = await file.arrayBuffer();
       let text = '', title = baseName, author = '', preChapters = null, cover = null, parsedImages = null;
@@ -29720,6 +29722,27 @@ async function coreadHandleImportFile(file, refillBookId = '') {
           : '读取或解析文件失败。';
     toast(msg, 'error');
   }
+}
+
+// S2 新导入（EPUB、TXT）：流程在阅读块的 runReaderImport 里，这里只注入宿主能力。true＝已处理，false＝交回旧解析（漫画 EPUB）。
+async function coreadImportNewBook(file, format) {
+  if (coreadImportNewBook.busy) { toast('正在导入另一本书。', 'info'); return true; }
+  if (!blobStore.blobStoreAvailable()) { toast('当前环境不支持本地存储（IndexedDB），无法导入书籍。', 'error'); return true; }
+  coreadImportNewBook.busy = true;
+  try {
+    const model = await ensureCoreadReaderRuntime(), context = ctx();
+    return await model.runReaderImport(file, format, {
+      blobStore, coread, collections: coreadCollections, saveSettings, renderModal, toast, uid,
+      requestCover: (id) => readerCoverSync.request(id),
+      warn: (message, error) => console.warn(`[${MODULE_NAME}] ${message}`, error),
+      popup: async (wrap) => {
+        if (!context.Popup || !context.POPUP_TYPE) { toast('无法打开导入预览。', 'error'); return false; }
+        const result = await new context.Popup(wrap, context.POPUP_TYPE.CONFIRM, '', { okButton: '导入', cancelButton: '取消', wide: true }).show();
+        return result === true || String(result) === '1';
+      },
+    });
+  } catch (error) { console.warn(`[${MODULE_NAME}] import book failed`, error); toast('读取或解析文件失败。', 'error'); return true; }
+  finally { coreadImportNewBook.busy = false; }
 }
 
 let coreadRefillChooserCleanup = null;
@@ -30130,7 +30153,9 @@ async function coreadOpenBook(bookId, { isCurrent = () => true } = {}) {
   meta.lastReadAt = Date.now();
   if (readerView) { coreadStopDialog(); coreadStopAssistant(false); coreadComicStop(); coreadSaveProgress({ summarize: false, flush: true }); }
   saveSettings();
-  readerContentCache = { bookId, fullText: rec.fullText || '', chapters: rec.chapters, projection: reader.createProjection(rec.chapters), sig: rec.sig || '', comicDescriptions: isPlainObject(rec.comicDescriptions) ? rec.comicDescriptions : {} };
+  readerContentCache = { bookId, fullText: rec.fullText || '', chapters: rec.chapters, projection: reader.createProjection(rec.chapters), sig: rec.sig || '', comicDescriptions: isPlainObject(rec.comicDescriptions) ? rec.comicDescriptions : {},
+    // 新书（format 2）：目录树与单元另存，标题行已在投影里（旧渲染器不再另加标题）
+    ...(rec.format === 2 && Array.isArray(rec.units) && rec.units.length === rec.chapters.length ? { format: 2, units: rec.units, toc: Array.isArray(rec.toc) ? rec.toc : [] } : {}) };
   void coreadComicLoad(bookId);
   const startCh = Number.isInteger(meta.lastChapterIndex) ? meta.lastChapterIndex : 0;
   const chapterIndex = Math.max(0, Math.min(startCh, rec.chapters.length - 1)), chapterLength = readerContentCache.projection.lengthOf(chapterIndex);
@@ -30649,8 +30674,9 @@ function readerTextHtml(text, start, end, quotes) {
 // 每段带 data-off：它在本章正文里的起点，选区据此换回位置。划线 hiList 是章内区间 [{id, from, to, hlStyle, color}]，
 // 按区间包 <mark>，所以同一句话出现几次也只亮划过的那一处；pick 是旧划线另外几处待挑的位置，只画虚线。
 const READER_HL_STYLES = new Set(['mark', 'wavy', 'underline']);
-function buildReaderParagraphs(text, hiList) {
+function buildReaderParagraphs(text, hiList, figs = null) {
   const s = String(text || '');
+  let fig = 0;   // 新书：投影里的〔图〕行按顺序对应单元的独立图（units[i].figs）
   const marks = (hiList || [])
     .filter((h) => h && Number.isFinite(h.from) && Number.isFinite(h.to) && h.to > h.from)
     .sort((a, b) => a.from - b.from || (b.to - b.from) - (a.to - a.from));
@@ -30662,6 +30688,7 @@ function buildReaderParagraphs(text, hiList) {
     // 书内插图占位符 ⟦img:n⟧ → 图片位（懒加载 IndexedDB blob·失败静默移除）
     const imgM = /^⟦img:(\d+)⟧$/.exec(p);
     if (imgM) { out += `<figure class="sd-reader-inline-fig" data-off="${off}"><img class="sd-reader-inline-img" data-img="${htmlEscape(imgM[1])}" alt="插图" loading="lazy"></figure>`; continue; }
+    if (figs && fig < figs.length && reader?.IMAGE_LINE?.test(p)) { out += `<figure class="sd-reader-inline-fig" data-off="${off}"><img class="sd-reader-inline-img" data-img="${htmlEscape(String(figs[fig++]))}" alt="插图" loading="lazy"></figure>`; continue; }
     const quotes = readerQuoteRanges(p);
     // 重叠的划线：先开始的占位，后一条从它结束处接着画，不嵌套 <mark>。
     let cursor = 0, html = '';
@@ -30681,6 +30708,13 @@ function buildReaderParagraphs(text, hiList) {
     out += `<p data-off="${off}">${html}</p>`;
   }
   return out || '<p class="sd-reader-blank">（本章无正文）</p>';
+}
+
+// 一章的正文 HTML。旧书在前面加标题（标题不在投影里）；新书（format 2）的标题行就是投影第一行，不再另加。
+function readerArticleHtml(ci, hiList) {
+  const cache = readerContentCache, chapter = cache?.chapters?.[ci] || { title: '', content: '' };
+  if (cache?.format === 2) return buildReaderParagraphs(chapter.content, hiList, cache.units?.[ci]?.figs || null);
+  return `<h2 class="sd-reader-h2">${htmlEscape(chapter.title || '')}</h2>${buildReaderParagraphs(chapter.content, hiList)}`;
 }
 
 // 颜色白名单：只接受 #rgb / #rrggbb，挡注入。空/非法 → ''（回落主题色）。
@@ -30706,7 +30740,7 @@ function buildReaderStage() {
   const chHi = coreadChapterMarks(ci);
   const bookmarked = notesSource.notes.some((n) => n.kind === 'bookmark' && n.ch === ci);
   const bodyStyle = `font-size:${c.fontSizePx || 19}px;line-height:${c.lineHeight || 1.9};text-align:${c.justify ? 'justify' : 'left'};--sd-rd-para:${c.paraSpacing || 1}em;--sd-rd-px:${widthToPad(Math.max(28, Math.min(66, c.contentWidthRem || 42)))}%;`;
-  const paras = buildReaderParagraphs(chapter.content, chHi);
+  const paras = readerArticleHtml(ci, chHi);
   const widthRem = Math.max(28, Math.min(66, c.contentWidthRem || 42));
   let activePanel = COREAD_READER_PANELS.has(readerView.activePanel) ? readerView.activePanel : '';
   if (readerView.dialogPinned && !activePanel) activePanel = 'dialog';
@@ -30743,7 +30777,6 @@ function buildReaderStage() {
       <!-- 正文：点空白切换底栏显隐 -->
       <div class="sd-reader-body" style="${bodyStyle}">
         <article class="sd-reader-article" style="max-width:${widthRem}rem">
-          <h2 class="sd-reader-h2">${htmlEscape(chapter.title || '')}</h2>
           ${paras}
         </article>
       </div>
@@ -30795,7 +30828,8 @@ function buildReaderStage() {
         </div>
         <div class="sd-reader-panel-body">
           <div class="sd-reader-ptab sd-reader-ptab-toc">
-            ${cache.chapters.map((ch, i) => `<button class="sd-reader-toc-item ${i === ci ? 'active' : ''}" data-ch="${i}">${htmlEscape(ch.title || ('第 ' + (i + 1) + ' 节'))}</button>`).join('')}
+            ${cache.format === 2 ? reader.tocDisplayRows(cache).map((row, i, rows) => `<button class="sd-reader-toc-item${row.unit === ci && rows.findIndex((r) => r.unit === ci) === i ? ' active' : ''}${row.untoc ? ' is-untoc' : ''}" data-ch="${row.unit}" data-off="${row.off}" style="--depth:${Math.min(4, row.depth)}">${htmlEscape(row.label)}${row.untoc ? '<em>未加入目录</em>' : ''}</button>`).join('')
+              : cache.chapters.map((ch, i) => `<button class="sd-reader-toc-item ${i === ci ? 'active' : ''}" data-ch="${i}">${htmlEscape(ch.title || ('第 ' + (i + 1) + ' 节'))}</button>`).join('')}
           </div>
           <div class="sd-reader-ptab sd-reader-ptab-notes" hidden>
             <div class="sd-reader-notes-view">${renderReaderNotes(notesSource)}</div>
@@ -32119,7 +32153,9 @@ function bindReaderStageEvents(stageRoot) {
   // 目录跳章
   stageRoot.querySelectorAll('.sd-reader-toc-item').forEach((el) => el.addEventListener('click', () => {
     readerView.chapterIndex = Number(el.dataset.ch) || 0;
-    readerView.scrollRatio = 0;
+    // 新书的目录项带单元内偏移：旧渲染器只能按比例落位（精确到字要等新阅读视图）
+    const unitLength = readerContentCache?.projection?.lengthOf(readerView.chapterIndex) || 0;
+    readerView.scrollRatio = unitLength ? Math.max(0, Math.min(1, (Number(el.dataset.off) || 0) / unitLength)) : 0;
     coreadSaveProgress(); refreshReaderPortal();
   }));
   // 笔记/书签：定位 + 编辑 + 删除（事件委托·列表重渲后仍生效·原地不关抽屉）
@@ -33630,7 +33666,7 @@ function updateReaderArticle(stageRoot) {
   const chapter = readerContentCache.chapters[ci] || { title: '', content: '' };
   const notesSource = coreadReaderNotes();
   const article = root.querySelector('.sd-reader-article');
-  if (article) { article.innerHTML = `<h2 class="sd-reader-h2">${htmlEscape(chapter.title || '')}</h2>${buildReaderParagraphs(chapter.content, coreadChapterMarks(ci))}`; loadInlineImages(root); }
+  if (article) { article.innerHTML = readerArticleHtml(ci, coreadChapterMarks(ci)); loadInlineImages(root); }
   // 笔记/书签列表同步（若抽屉开着，内容不至于过时）
   const nv = root.querySelector('.sd-reader-notes-view');
   if (nv) { nv.innerHTML = renderReaderNotes(notesSource); applyQianmuIcons(nv); }

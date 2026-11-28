@@ -5,8 +5,169 @@
 // 阅读记录、忆幕 confirmedReadTo 都用它，所以旧书的坐标不变。区别只在于：这里打开书时算一次前缀和，
 // 之后按需切片，不再每存一次读位就把全书拼成一个字符串。
 // 纯函数，不碰 DOM、不读设置。
+//
+// 新书（S2 起）：投影由 projectBlocks 从净化后的文档树推出（方案 2.4 的六条规则）；导入时生成投影与日后渲染时
+// 建映射表用的是同一个遍历，所以两边逐字一致。树只走抽象接口（nodeType、localName、attributes、childNodes、data）。
+import { ELEMENT, TEXT, CDATA, nameOf, attrOf, childrenOf } from './qianmu-reader-tree.js';
 
 const textOf = chapter => String(chapter?.content || '');   // 与 computeVisibleWindow 同一取法（0、null 都当空）
+
+/* ---------- 新书的投影 ---------- */
+
+// 规则 2：这些块之间插一个虚拟换行。
+export const PROJECTION_BLOCKS = new Set(['p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'dt', 'dd', 'blockquote', 'pre', 'figure', 'figcaption',
+  'tr', 'section', 'article', 'aside', 'header', 'footer', 'nav', 'main', 'ul', 'ol', 'dl', 'table', 'thead', 'tbody', 'tfoot', 'caption', 'hr', 'body']);
+const WRAPPERS = new Set(['div', 'section', 'article', 'main', 'body']);
+const SKIPPED = new Set(['rt', 'rp']);
+const HEADINGS = new Set(['h1', 'h2', 'h3']);
+const IMAGE_TOKEN = '〔图〕';
+export const IMAGE_LINE = /^〔图(?:：[^\n]*)?〕$/;
+
+const isText = node => node && (node.nodeType === TEXT || node.nodeType === CDATA);
+const dataOf = node => String(node.data ?? node.nodeValue ?? '');
+
+/** 投影里不出现的节点：注音、被隐藏的脚注体、注号、hidden、千幕自己的界面节点。 */
+export function isProjectionSkipped(node) {
+  if (!node || node.nodeType !== ELEMENT) return false;
+  if (SKIPPED.has(nameOf(node))) return true;
+  return attrOf(node, 'data-qm-noteref') != null || attrOf(node, 'data-qm-note') != null
+    || attrOf(node, 'hidden') != null || attrOf(node, 'data-qm-ui') != null;
+}
+
+/** 有意义的 alt：不空、不是文件名或「封面」「图片」之类的泛称、不超过 40 字。 */
+export function meaningfulAlt(alt) {
+  const s = String(alt || '').replace(/\s+/g, ' ').trim();
+  if (!s || s.length > 40) return '';
+  if (/\.(?:jpe?g|png|gif|svg|webp|bmp|avif)$/i.test(s) || /^[\w-]*\d+[\w-]*$/.test(s)) return '';
+  if (/^(?:cover(?: image)?|image|img|picture|pic|photo|figure|插图|图片|图像|封面|配图)$/i.test(s)) return '';
+  return s;
+}
+
+/**
+ * 文档的顶层块：从根开始，只有一个子元素的包装层（div、section、article、main）一路往下钻，
+ * 到第一层有多个子节点的容器为止；它的子节点里块元素各成一块，相邻的行内节点（文字、span、图）合成一块。
+ * 返回 { chain: [钻过的包装元素], blocks: [[节点…]] }。拆单元（parts.from/to）按这里的下标。
+ */
+export function topBlocks(root) {
+  const chain = [];
+  let container = root;
+  for (let guard = 0; guard < 32; guard++) {
+    const kids = childrenOf(container).filter(n => !(isText(n) && !dataOf(n).trim()));
+    if (kids.length !== 1 || kids[0].nodeType !== ELEMENT || !WRAPPERS.has(nameOf(kids[0])) || isProjectionSkipped(kids[0])) break;
+    container = kids[0];
+    chain.push(container);
+  }
+  const blocks = [];
+  let inline = null;
+  for (const node of childrenOf(container)) {
+    if (isText(node)) { if (!dataOf(node)) continue; (inline ||= []).push(node); continue; }
+    if (node.nodeType !== ELEMENT) continue;
+    if (PROJECTION_BLOCKS.has(nameOf(node))) { if (inline) { blocks.push(inline); inline = null; } blocks.push([node]); }
+    else (inline ||= []).push(node);
+  }
+  if (inline) blocks.push(inline);
+  return { chain, blocks };
+}
+
+// 块里只有一张图、没有字（被跳过的节点不算）：这张图独立成块。结果按节点缓存。
+function soloImageOf(nodes, cache) {
+  const key = nodes.length === 1 ? nodes[0] : null;
+  if (key && cache.has(key)) return cache.get(key);
+  let images = 0, text = false;
+  const scan = list => {
+    for (const n of list) {
+      if (text || images > 1) return;
+      if (isText(n)) { if (dataOf(n).trim()) text = true; continue; }
+      if (n.nodeType !== ELEMENT || isProjectionSkipped(n)) continue;
+      if (nameOf(n) === 'img') { images++; continue; }
+      scan(childrenOf(n));
+    }
+  };
+  scan(nodes);
+  const solo = images === 1 && !text;
+  if (key) cache.set(key, solo);
+  return solo;
+}
+
+/**
+ * 投影一组块（方案 2.4）。blocks 是 topBlocks 的块（每块一个节点数组）。
+ * 返回 { text, ids: Map<id, 偏移>, blockStarts: [每块起点], figs: [独立成块的图号，按出现顺序] }。
+ * 虚拟字符：块与块之间一个 \n（不重复、首尾不加）；br 一个 \n；同一行的单元格之间一个空格。
+ */
+export function projectBlocks(blocks) {
+  let out = '', pendingBreak = false, pendingCell = false;
+  const ids = new Map(), blockStarts = [], figs = [];
+  const soloCache = new WeakMap();
+  const nextPos = () => out.length + (pendingBreak && out.length && !out.endsWith('\n') ? 1 : 0) + (!pendingBreak && pendingCell && out.length ? 1 : 0);
+  const emit = text => {
+    if (!text) return;
+    if (pendingBreak && out.length && !out.endsWith('\n')) out += '\n';
+    else if (!pendingBreak && pendingCell && out.length) out += ' ';
+    pendingBreak = false; pendingCell = false;
+    out += text;
+  };
+  const brk = () => { if (out.length) pendingBreak = true; pendingCell = false; };
+  const image = (node, solo) => {
+    const n = Number(attrOf(node, 'data-qm-img')) || 0;
+    const alt = attrOf(node, 'alt') || '';
+    if (solo) {
+      brk(); emit(meaningfulAlt(alt) ? `〔图：${meaningfulAlt(alt)}〕` : IMAGE_TOKEN); brk();
+      if (n) figs.push(n);
+      return;
+    }
+    const a = alt.replace(/\s+/g, '');
+    if (a && a.length <= 2) emit(a);   // 生僻字图：alt 是一两个字时计入
+  };
+  const walk = (nodes, solo) => {
+    for (const node of nodes) {
+      if (isText(node)) { emit(dataOf(node)); continue; }
+      if (node.nodeType !== ELEMENT || isProjectionSkipped(node)) continue;
+      const name = nameOf(node);
+      const id = attrOf(node, 'id');
+      if (id && !ids.has(id)) ids.set(id, nextPos());
+      if (name === 'br') { if (out.length) { out += '\n'; pendingBreak = false; pendingCell = false; } continue; }
+      if (name === 'img') { image(node, solo); continue; }
+      if (name === 'figure') { brk(); walk(childrenOf(node), true); brk(); continue; }
+      if (PROJECTION_BLOCKS.has(name)) {
+        brk();
+        walk(childrenOf(node), solo || soloImageOf([node], soloCache));
+        if (name === 'tr') pendingCell = false;
+        brk();
+        continue;
+      }
+      walk(childrenOf(node), solo);
+      if (name === 'td' || name === 'th') { if (!pendingBreak) pendingCell = true; }
+    }
+  };
+  for (const block of blocks) {
+    brk();
+    blockStarts.push(nextPos());
+    walk(block, soloImageOf(block, soloCache));
+  }
+  return { text: out, ids, blockStarts, figs };
+}
+
+/** 一个块的类别：标题（h1–h3，或 epub:type／role 为 chapter、title）供续篇判断与按标题生成目录。 */
+export function blockHeading(nodes) {
+  for (const node of nodes) {
+    if (isText(node)) { if (dataOf(node).trim()) return null; continue; }
+    if (node.nodeType !== ELEMENT || isProjectionSkipped(node)) continue;
+    const name = nameOf(node);
+    if (HEADINGS.has(name)) return { level: Number(name[1]), text: plainText([node]) };
+    const type = `${attrOf(node, 'data-qm-type') || ''} ${attrOf(node, 'role') || ''}`;
+    if (/\b(?:chapter|title|doc-chapter|doc-title)\b/.test(type) && PROJECTION_BLOCKS.has(name)) return { level: 2, text: plainText([node]) };
+    // 往里找第一个有字的子孙：路上遇到标题就算
+    const inner = blockHeading(childrenOf(node));
+    if (inner) return inner;
+    if (plainText([node]).trim()) return null;
+  }
+  return null;
+}
+
+/** 一组节点的投影文字压成一行（标题、目录项用）。 */
+export function plainText(nodes) {
+  return projectBlocks([nodes]).text.replace(/\s+/g, ' ').trim();
+}
 
 /** 旧书（只有 chapters）的单元：一章一单元，start 是前缀和。 */
 export function legacyUnits(chapters) {

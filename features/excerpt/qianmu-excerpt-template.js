@@ -4,7 +4,7 @@
 
 export const PAGE_WIDTH = 1080;
 export const TEMPLATE_SOURCE_LIMIT = 200_000;
-export const ELEMENT_KINDS = Object.freeze(['text', 'body', 'image', 'rect', 'ellipse', 'line', 'dialog']);
+export const ELEMENT_KINDS = Object.freeze(['text', 'body', 'image', 'rect', 'ellipse', 'line', 'dialog', 'shape']);
 const KIND_SET = new Set(ELEMENT_KINDS);
 
 const VOID = new Set(['br', 'hr', 'wbr', 'meta', 'link', 'img', 'input', 'source', 'col', 'area', 'base', 'embed', 'param', 'track']);
@@ -192,6 +192,11 @@ function readElement(node, kind, height) {
     if (kind === 'text' || kind === 'body' || kind === 'dialog') element.vertical = 'data-vertical' in node.attrs || /writing-mode\s*:\s*vertical/i.test(base);
     if (kind === 'dialog' && node.attrs['data-look'] === 'bubble') element.look = 'bubble';
     if (kind === 'line') element.dir = node.attrs['data-dir'] === 'up' ? -1 : 1;
+    // 形状与图框形状：data-shape="triangle|polygon|heart|star"（图片框另可 ellipse），多边形、星形用 data-sides。
+    if ((kind === 'shape' || kind === 'image') && node.attrs['data-shape']) {
+        element.shape = {type: String(node.attrs['data-shape']).trim().toLowerCase()};
+        if (node.attrs['data-sides']) element.shape.sides = Number(node.attrs['data-sides']);
+    }
     return element;
 }
 
@@ -506,6 +511,8 @@ export const TEMPLATE_GUIDE = `千幕书摘模板说明（可以整段交给 AI 
                       伴读里另有 {{book}} 书名、{{author}} 作者、{{note}} 这条摘录的笔记（{{char}} 是书友）。
    data-qm="image"    图片框，留空时是叉线框，点一下选图。
    data-qm="rect" / data-qm="ellipse"   矩形、圆形。
+   data-qm="shape"    形状：data-shape="triangle"（三角）/"polygon"（多边形，data-sides="6" 边数）/"heart"（心形）/"star"（星形，data-sides 角数）。
+                      图片框也可写 data-shape（另可 "ellipse"），把图裁成这个形状。
    data-qm="line"     线条：从框的左上连到右下；高为 0 是横线，宽为 0 是竖线；加 data-dir="up" 改为左下连到右上。
    data-qm="dialog"   书友对话（伴读）：选入的对话一句一行；加 data-look="bubble" 为气泡样式，默认是「名字：话」。
                       每句是 .qm-say（书友 .is-friend／你 .is-user），名字 .qm-who，话 .qm-line，句距用变量 --qm-gap。

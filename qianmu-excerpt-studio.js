@@ -2,11 +2,13 @@
 // 选中框、手柄与小工具条在外层。所有改动只作用于这份成图稿，不回写收藏原文。
 import {PAGE_WIDTH, RATIOS, PAGE_BREAK, pageHeight, normalizeDoc, normalizeBody, normalizeElement, createDoc, createDocFromScheme,
     schemeFromDoc, setRatio, makeContinuationPage, normalizeStudioSettings, builtinTemplate, newId, normalizeLines, normalizeCustomRatio, GRAIN_SIZES,
-    SCHEME_LIMIT, TEMPLATE_LIMIT, BLEND_MODES} from './features/excerpt/qianmu-excerpt-doc.js';
+    SCHEME_LIMIT, TEMPLATE_LIMIT, BLEND_MODES, DEFAULT_SWATCHES, SWATCH_LIMIT, MASK_LIMIT} from './features/excerpt/qianmu-excerpt-doc.js';
 import {BUILTIN_TEMPLATES, parseExcerptTemplate, TEMPLATE_GUIDE, TEMPLATE_STARTER, normalizeHex} from './features/excerpt/qianmu-excerpt-template.js';
-import {BASE_CSS, FONT_STACKS, buildPage, buildElement, buildGrain, pageStyle, elementCss, createGrainTiles, fillParagraphs, createMeasurer, layoutDoc, embedFonts,
-    pageSvg, svgToPng, blobToDataUrl, imageGeometry} from './features/excerpt/qianmu-excerpt-render.js';
+import {BASE_CSS, FONT_STACKS, buildPage, buildElement, buildGrain, pageStyle, elementCss, createGrainTiles, fillParagraphs, bodyParagraphs, createMeasurer, layoutDoc,
+    relayoutPage, embedFonts, blobToDataUrl, imageGeometry, renderPageCanvas, canvasToPng, svgStroke, strokeWidthOf} from './features/excerpt/qianmu-excerpt-render.js';
 import {createExcerptStore, prepareImage, imageIdsOf} from './features/excerpt/qianmu-excerpt-store.js';
+import {FRAME_SHAPES, SIDES, WRAP_GAP, maskIdsOf, wrapObstacles} from './features/excerpt/qianmu-excerpt-shape.js';
+import {normalizeGradient, gradientCss, sampleGradient, prepareMask, blurRegion, BLUR_LIMITS, GRADIENT_STOPS} from './features/excerpt/qianmu-excerpt-paint.js';
 
 export {excerptFields} from './features/excerpt/qianmu-excerpt-template.js';
 export const EXCERPT_STUDIO_STYLESHEET = new URL('./qianmu-excerpt-studio.css', import.meta.url);
@@ -17,6 +19,7 @@ const EDITOR_CSS = `
 .qm-editing{overflow:visible!important;outline:2px solid #4a8cff!important;outline-offset:2px;cursor:text;user-select:text!important;-webkit-user-select:text!important}
 .qm-cropping{overflow:visible!important;outline:2px dashed #4a8cff;outline-offset:2px}
 .qm-cropping>img{opacity:.6}
+.qm-editing{caret-color:#4a8cff}
 `;
 
 const ICONS = {
@@ -63,9 +66,26 @@ const ICONS = {
     move: '<path d="M12 3v18M3 12h18M9.5 5.5 12 3l2.5 2.5M9.5 18.5 12 21l2.5-2.5M5.5 9.5 3 12l2.5 2.5M18.5 9.5 21 12l-2.5 2.5"/>',
     drop: '<path d="M12 3.5s6 6.3 6 10.4a6 6 0 0 1-12 0C6 9.8 12 3.5 12 3.5z"/>',
     body: '<path d="M5 6h14M5 10h14M5 14h14M5 18h9"/>',
+    shapes: '<rect x="3.5" y="10.5" width="9" height="9" rx="1"/><circle cx="16" cy="8" r="4.5"/>',
+    triangle: '<path d="M12 4.5 20.5 19h-17z"/>',
+    polygon: '<path d="m12 3.5 7.4 4.25v8.5L12 20.5l-7.4-4.25v-8.5z"/>',
+    heart: '<path d="M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.6 4.2 4.2 0 0 1 19.5 10C19.5 15.4 12 20 12 20z"/>',
+    star: '<path d="m12 3.5 2.6 5.6 6 .6-4.5 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6-4.5-4.1 6-.6z"/>',
+    mask: '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M7 16c2-6 4-8 5-8s3 2 5 8z" fill="currentColor" stroke="none"/>',
+    upload: '<path d="M12 16V5M7 10l5-5 5 5M5 20h14"/>',
+    eyedrop: '<path d="m14.5 6.5 3 3M4 20l1.2-3.8L14 7.4a2 2 0 0 1 2.8 0l-.2-.2a2 2 0 0 1 0 2.8l-8.8 8.8z"/><path d="m13 5 6 6"/>',
+    solid: '<path d="M4 12h16"/>',
+    dashed: '<path d="M3 12h4M10 12h4M17 12h4"/>',
+    dotted: '<path d="M4 12h.01M9.3 12h.01M14.7 12h.01M20 12h.01" stroke-width="3"/>',
 };
-const KIND_LABEL = {text: '文本框', body: '正文框', image: '图片框', line: '线条', rect: '矩形', ellipse: '圆形', dialog: '书友对话'};
-const KIND_ICON = {text: 'text', body: 'body', image: 'image', line: 'line', rect: 'rect', ellipse: 'ellipse', dialog: 'talk'};
+// 形状菜单与属性页「形状」一行：前两个是各自的元素（rect / ellipse），其余是 kind: shape。
+const SHAPE_ITEMS = [['rect', '矩形', 'rect'], ['ellipse', '圆形', 'ellipse'], ['triangle', '三角形', 'triangle'], ['polygon', '多边形', 'polygon'],
+    ['heart', '心形', 'heart'], ['star', '五角星', 'star']];
+const SHAPE_LABEL = {triangle: '三角形', polygon: '多边形', heart: '心形', star: '星形', mask: '蒙版形状'};
+const KIND_LABEL = {text: '文本框', body: '正文框', image: '图片框', line: '线条', rect: '矩形', ellipse: '圆形', dialog: '书友对话', shape: '形状'};
+const KIND_ICON = {text: 'text', body: 'body', image: 'image', line: 'line', rect: 'rect', ellipse: 'ellipse', dialog: 'talk', shape: 'shapes'};
+const kindLabel = element => element.kind === 'shape' ? SHAPE_LABEL[element.shape?.type] || KIND_LABEL.shape : KIND_LABEL[element.kind];
+const kindIcon = element => element.kind === 'shape' ? element.shape?.type || 'shapes' : KIND_ICON[element.kind];
 const TEXT_KINDS = new Set(['text', 'body', 'dialog']);
 const BLEND_LABEL = {normal: '正常', multiply: '正片叠底', screen: '滤色', overlay: '叠加', darken: '变暗', lighten: '变亮', 'color-dodge': '颜色减淡',
     'color-burn': '颜色加深', 'hard-light': '强光', 'soft-light': '柔光', difference: '差值', exclusion: '排除', hue: '色相', saturation: '饱和度', color: '颜色', luminosity: '明度'};
@@ -90,7 +110,9 @@ function hsvRgb({h, s, v}) {
 function cssColorHex(value) {
     const match = /rgba?\(([^)]+)\)/.exec(String(value || ''));
     if (!match) return normalizeHex(value, '');
-    return rgbHex(match[1].split(/[\s,/]+/).slice(0, 3).map(Number));
+    const parts = match[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+    if (parts.length > 3 && parts[3] === 0) return '';
+    return rgbHex(parts.slice(0, 3));
 }
 function safeName(value) { return Array.from(String(value || '').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '').trim()).slice(0, 40).join('') || '书摘'; }
 // settings：{read, write} 账户设置里的书摘成图资料；fonts：异步取字体库提供者（list/family/faces/release）；
@@ -109,7 +131,9 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     let scale = 1, zoom = 0, measurer = null, measurerCss = null, relayoutToken = 0;
     let fontProvider = null, fontList = [], exportJob = null, pickTarget = null, popClose = null, swept = false;
     let saveTimer = null, lastTimer = null, thumbTimer = null, statusTimer = null;
-    const families = new Map(), fontFailed = new Set(), imageUrls = new Map(), recentColors = [];
+    // picking：正在从画面取色（没有屏幕取色器的浏览器）；wrapFrame：拖动时下一帧的环绕重排。
+    let picking = null, wrapFrame = 0;
+    const families = new Map(), fontFailed = new Set(), imageUrls = new Map(), recentColors = [], maskPreviews = new Map();
 
     const make = (tag, className, text) => {
         const node = document.createElement(tag);
@@ -166,9 +190,10 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     const dialogueButton = button('书友对话', 'talk', () => addElement('dialog'));
     dialogueButton.hidden = true;
     const insertGroup = make('div', 'qm-xs-tool-group');
+    const shapeTool = button('形状', 'shapes', event => openShapeMenu(event.currentTarget));
+    shapeTool.setAttribute('aria-haspopup', 'menu');
     insertGroup.append(button('文本框', 'text', () => addElement('text')), button('图片框', 'image', () => addElement('image')),
-        button('线条', 'line', () => addElement('line')), button('矩形', 'rect', () => addElement('rect')),
-        button('圆形', 'ellipse', () => addElement('ellipse')), dialogueButton);
+        button('线条', 'line', () => addElement('line')), shapeTool, dialogueButton);
     const pageTool = button('页面设置', 'page', () => { commitEditing(); select(null); showTab('props', true); }, {className: 'qm-xs-tool-end'});
     tools.append(selectTool, multiTool, make('i', 'qm-xs-sep'), insertGroup, pageTool);
     const panel = make('aside', 'qm-xs-panel'), panelHead = make('div', 'qm-xs-panel-head'), tabList = make('div', 'qm-xs-tabs');
@@ -190,7 +215,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     const editor = make('section', 'qm-xs-tpl-editor'); editor.hidden = true;
     const imageInput = make('input'); imageInput.type = 'file'; imageInput.accept = 'image/*'; imageInput.hidden = true;
     const templateInput = make('input'); templateInput.type = 'file'; templateInput.accept = '.html,.htm,.txt,text/html,text/plain'; templateInput.hidden = true;
-    dialog.append(top, tools, stageWrap, panel, strip, pop, editor, imageInput, templateInput);
+    const maskInput = make('input'); maskInput.type = 'file'; maskInput.accept = 'image/*'; maskInput.hidden = true;
+    dialog.append(top, tools, stageWrap, panel, strip, pop, editor, imageInput, templateInput, maskInput);
     // 编辑页里的按键与输入不传给 ST（免得触发 ST 的快捷键）。
     for (const type of ['keyup', 'keypress', 'beforeinput', 'input', 'change', 'paste', 'cut', 'copy', 'click', 'wheel']) dialog.addEventListener(type, event => event.stopPropagation());
     // ── 状态、撤销与保存 ──────────────────────────────────────────────────
@@ -248,8 +274,19 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     };
     const findElement = id => findIn(doc, id);
     const pageOf = id => doc?.pages.find(page => page.elements.some(item => item.id === id)) || null;
+    // 会改变正文分页的元素：正文框（改大小；页上有环绕图片时挪动也算）与开了环绕的图片框。
+    const isWrapImage = element => element?.kind === 'image' && !!element.wrap;
+    const pageWraps = page => !!page?.elements.some(item => isWrapImage(item) && !item.hidden);
+    function flowAffected(ids, moveOnly = false) {
+        return ids.some(id => {
+            const element = findElement(id);
+            if (!element) return false;
+            if (isWrapImage(element)) return true;
+            return element.kind === 'body' && (!moveOnly || pageWraps(pageOf(id)));
+        });
+    }
     const edit = (id, mutate, options = {}) => change(value => { const element = findIn(value, id); if (element) mutate(element); },
-        {reflow: findElement(id)?.kind === 'body', paint: {element: id}, ...options});
+        {reflow: flowAffected([id]), paint: {element: id}, ...options});
     function restore(value) {
         doc = JSON.parse(value); lastKey = ''; cropping = null;
         const page = currentPage();
@@ -305,11 +342,15 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             setStatus(`${fontList.find(font => font.id === id)?.name || '所选字体'}在这台设备上不可用`);
         }));
     }
+    // 插图用 blob 地址；蒙版形状用 data: 地址（羽化时蒙版要放进 SVG 图里，那里读不到 blob 地址）。
     async function ensureImages() {
-        const ids = imageIdsOf(doc).filter(id => !imageUrls.has(id));
+        const masks = new Set(maskIdsOf(doc));
+        const ids = [...new Set(imageIdsOf(doc))].filter(id => !imageUrls.has(id));
         await Promise.all(ids.map(async id => {
-            try { const record = await store.getImage(id); imageUrls.set(id, record?.blob ? URL.createObjectURL(record.blob) : ''); }
-            catch { imageUrls.set(id, ''); }
+            try {
+                const record = await store.getImage(id);
+                imageUrls.set(id, record?.blob ? masks.has(id) ? await blobToDataUrl(record.blob) : URL.createObjectURL(record.blob) : '');
+            } catch (error) { console.warn('[千幕] 书摘图片读不出', id, error); imageUrls.set(id, ''); }
         }));
     }
     const grainTile = (paper, size) => grainTiles.get(paper, size);
@@ -597,7 +638,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     function restyleNode(element) {
         const node = nodeOf(element.id), page = currentPage();
         if (!node || !page) return;
-        node.setAttribute('style', elementCss(element, {families, z: page.elements.indexOf(element) + 1}));
+        node.setAttribute('style', elementCss(element, {families, z: page.elements.indexOf(element) + 1, ink: doc.ink, imageSrc: id => imageUrls.get(id) || '',
+            segmented: !!currentLayout().slices[element.id]?.lines}));
     }
     // 整组缩放：各元素在组框里的相对位置与大小按组框的伸缩换算（字号不变，与单个框缩放一样）。
     function scaleGroup(origs, from, to) {
@@ -611,8 +653,19 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         }
     }
     const touchScroll = event => ({type: 'scroll', sx: event.clientX, sy: event.clientY, left: stage.scrollLeft, top: stage.scrollTop, pointer: event.pointerId});
+    // 拖动环绕图片、或页上有环绕图片时拖正文框：每帧最多重排一次这一页（只排这一页的正文框），松手后整份重排。
+    function scheduleLiveWrap() { if (!wrapFrame) wrapFrame = requestAnimationFrame(liveWrap); }
+    function liveWrap() {
+        wrapFrame = 0;
+        const page = currentPage();
+        if (!doc || !page || !measurer || !drag) return;
+        try { relayoutPage(doc, layout, page.id, {measurer, ctx: editorContext(), hints: layoutHints}); }
+        catch (error) { console.warn('[千幕] 书摘环绕重排失败', error); return; }
+        for (const element of page.elements) if (element.kind === 'body') refreshNode(element);
+    }
     canvas.addEventListener('pointerdown', event => {
         if (!doc || event.button > 0 || exportJob) return;
+        if (picking) { event.preventDefault(); void pickAt(event); return; }
         closePop();
         const handle = event.target.closest?.('[data-handle]');
         const additive = event.shiftKey || event.ctrlKey || event.metaKey || tool === 'multi';
@@ -636,7 +689,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (handle && isMulti()) {
             const movable = pickedElements().filter(item => !posLocked(item));
             drag = {type: 'group', handle: handle.dataset.handle, start: point(event), box: boundsOf(movable), origs: new Map(movable.map(item => [item.id, renderedBox(item)])),
-                before: snapshot(), moved: false, pointer: event.pointerId};
+                before: snapshot(), moved: false, pointer: event.pointerId, wrapLive: flowAffected(movable.map(item => item.id), true)};
             capture(); event.preventDefault();
             return;
         }
@@ -652,12 +705,12 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             drag = {type: 'pan', id, start: point(event), orig: structuredClone(element), before: snapshot(), moved: false, wasSelected, pointer: event.pointerId};
         } else if (handle) {
             drag = {type: element.kind === 'line' ? 'line' : 'resize', id, handle: handle.dataset.handle, start: point(event), orig: structuredClone(element),
-                before: snapshot(), moved: false, wasSelected, pointer: event.pointerId};
+                before: snapshot(), moved: false, wasSelected, pointer: event.pointerId, wrapLive: flowAffected([id], true)};
         } else {
             // 拖动：选中的里面位置没锁的一起走；都锁住时触屏上当作滚动画面。
             const movable = pickedElements().filter(item => !posLocked(item));
             drag = movable.length ? {type: 'move', id, start: point(event), box: boundsOf(movable), origs: new Map(movable.map(item => [item.id, {x: item.x, y: item.y}])),
-                exclude: new Set(picks), before: snapshot(), moved: false, wasSelected, additive, pointer: event.pointerId}
+                exclude: new Set(picks), before: snapshot(), moved: false, wasSelected, additive, pointer: event.pointerId, wrapLive: flowAffected(movable.map(item => item.id), true)}
                 : event.pointerType === 'touch' ? touchScroll(event) : {type: 'click', id, start: point(event), moved: false, wasSelected, additive, pointer: event.pointerId};
         }
         capture();
@@ -681,6 +734,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
                 const node = nodeOf(id);
                 if (node) { node.style.left = `${element.x}px`; node.style.top = `${element.y}px`; }
             }
+            if (drag.wrapLive) scheduleLiveWrap();
             renderOverlay(); positionMini();
             return;
         }
@@ -689,6 +743,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             resizeTo(to, drag.box, drag.handle, dx, dy, event.shiftKey);
             scaleGroup(drag.origs, drag.box, to);
             for (const id of drag.origs.keys()) { const element = findElement(id); if (element) refreshNode(element); }
+            if (drag.wrapLive) scheduleLiveWrap();
             renderOverlay(); positionMini();
             return;
         }
@@ -698,12 +753,15 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (drag.type === 'resize') resizeTo(element, o, drag.handle, dx, dy, event.shiftKey || element.kind === 'image' && !!element.image && drag.handle.length === 2 && event.altKey);
         else if (drag.type === 'line') lineTo(element, o, drag.handle, p, event.shiftKey);
         else if (drag.type === 'pan') panTo(element, o, dx, dy);
-        refreshNode(element); renderOverlay(); positionMini();
+        refreshNode(element);
+        if (drag.wrapLive && drag.type === 'resize') scheduleLiveWrap();
+        renderOverlay(); positionMini();
     });
     function endDrag(event, cancelled) {
         const state = drag;
         if (!state || event.pointerId !== state.pointer) return;
         drag = null; guides = [];
+        cancelAnimationFrame(wrapFrame); wrapFrame = 0;
         try { canvas.releasePointerCapture(event.pointerId); } catch { /* 已释放 */ }
         if (state.type === 'scroll') return;
         if (cancelled && state.moved) { restore(state.before); return; }
@@ -712,7 +770,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             // 改了正文框的大小才要重排；只是挪动不影响分页。
             const ids = state.origs ? [...state.origs.keys()] : [state.id];
             const resized = state.type !== 'move' && ids.some(id => findElement(id)?.kind === 'body');
-            if (resized) void relayout(); else { renderOverlay(); positionMini(); scheduleThumbs(currentPage()?.id); }
+            if (resized || state.wrapLive) void relayout(); else { renderOverlay(); positionMini(); scheduleThumbs(currentPage()?.id); }
             renderPanelGeometry();
             return;
         }
@@ -744,6 +802,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     }, {passive: false});
     stage.addEventListener('pointerdown', event => {
         if (event.target !== stage && event.target !== sheet) return;
+        if (picking) { endPick(); return; }
         commitEditing(); closePop();
         if (cropping) toggleCrop(cropping);
         if (tool !== 'multi' && !event.shiftKey) select(null);
@@ -765,7 +824,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         }
         if (event.key === 'Escape') {
             event.preventDefault();
-            if (!pop.hidden) closePop();
+            if (picking) endPick();
+            else if (!pop.hidden) closePop();
             else if (!editor.hidden) editor.hidden = true;
             else if (editing) commitEditing();
             else if (cropping) toggleCrop(cropping);
@@ -789,7 +849,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             if (!ids.length) return;
             const [mx, my] = {arrowleft: [-step, 0], arrowright: [step, 0], arrowup: [0, -step], arrowdown: [0, step]}[key];
             change(value => { for (const id of ids) { const item = findIn(value, id); if (item) { item.x = round(item.x + mx); item.y = round(item.y + my); } } },
-                {key: `${ids.join(',')}:nudge`, reflow: false, paint: {elements: ids, restyle: true}});
+                {key: `${ids.join(',')}:nudge`, reflow: flowAffected(ids, true), paint: {elements: ids, restyle: true}});
             renderPanelGeometry();
         }
     });
@@ -847,6 +907,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         // 对话里名字不可改，只改每一句的话。
         if (element.kind === 'dialog') for (const who of node.querySelectorAll('.qm-who')) who.setAttribute('contenteditable', 'false');
         if (slice && slice.end <= slice.start) fillParagraphs(document, node, [''], false);
+        // 按行环绕的正文改字时先摊回成段（改完重排再环绕）。
+        else if (slice?.lines) { const {paragraphs, cont} = bodyParagraphs(doc.body, slice.start, slice.end); fillParagraphs(document, node, paragraphs, cont); }
         node.setAttribute('contenteditable', 'true'); node.spellcheck = false;
         node.classList.add('qm-editing');
         node.addEventListener('focusout', onEditBlur); node.addEventListener('paste', onEditPaste); node.addEventListener('beforeinput', onEditBeforeInput);
@@ -891,12 +953,13 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         line: {w: 420, h: 0, props: {strokeWidth: 2}},
         rect: {w: 340, h: 220},
         ellipse: {w: 280, h: 280},
+        shape: {w: 300, h: 300},
         dialog: {w: 760, h: 260, props: {size: 26}},
     };
-    function addElement(kind) {
+    function addElement(kind, extra = {}) {
         if (!doc || exportJob) return;
         commitEditing();
-        const page = currentPage(), base = DEFAULTS[kind];
+        const page = currentPage(), base = {...structuredClone(DEFAULTS[kind]), ...extra};
         const visibleTop = stage.scrollTop / scale, visibleH = Math.min(pageH, stage.clientHeight / scale);
         const element = normalizeElement({kind, ...structuredClone(base), src: null, x: (PAGE_WIDTH - base.w) / 2, y: clamp(visibleTop + (visibleH - base.h) / 2, 0, pageH - base.h),
             ...(kind === 'dialog' ? {lines: content?.lines?.length ? content.lines : (content?.dialogue?.messages || []).slice(-4)} : {})}, pageH);
@@ -911,7 +974,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         const page = currentPage(), ids = new Set(picks);
         if (!page || !ids.size) return;
         commitEditing();
-        const reflow = pickedElements().some(item => item.kind === 'body');
+        const reflow = pickedElements().some(item => item.kind === 'body' || isWrapImage(item));
         dropPicks();
         change(() => { page.elements = page.elements.filter(item => !ids.has(item.id)); }, {reflow});
         renderPanel(); renderMini(); renderLayers();
@@ -929,7 +992,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         // 按页面上的先后插回去，每个副本紧跟在原件上面一层。
         copies.sort((a, b) => page.elements.indexOf(b[0]) - page.elements.indexOf(a[0]));
         change(() => { for (const [element, copy] of copies) page.elements.splice(page.elements.indexOf(element) + 1, 0, copy); },
-            {reflow: copies.some(([, copy]) => copy.kind === 'body')});
+            {reflow: copies.some(([, copy]) => copy.kind === 'body' || isWrapImage(copy))});
         setPicks(copies.reverse().map(([, copy]) => copy.id));
     }
     // 层级：多选时各自上移／下移一层（相对次序不变），置顶／置底整组一起。
@@ -986,7 +1049,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (!elements.length) return;
         if (flag === 'hidden' && editing && ids.includes(editing.id)) commitEditing();
         if (flag === 'hidden' && cropping && ids.includes(cropping)) toggleCrop(cropping);
-        const reflow = flag === 'hidden' && elements.some(item => item.kind === 'body');
+        const reflow = flag === 'hidden' && elements.some(item => item.kind === 'body' || isWrapImage(item));
         change(next => {
             for (const id of ids) {
                 const item = findIn(next, id);
@@ -995,6 +1058,70 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             }
         }, {reflow, keepName: flag !== 'hidden', paint: {elements: elements.map(item => item.id)}}).then(() => { renderPanel(); renderMini(); renderLayers(); });
     }
+    // ── 形状菜单：矩形、圆、三角、多边形、心形、五角星，下面是导入过的黑白蒙版 ──
+    async function maskUrl(id) {
+        if (imageUrls.get(id)?.startsWith('data:')) return imageUrls.get(id);
+        const record = await store.getImage(id);
+        const url = record?.blob ? await blobToDataUrl(record.blob) : '';
+        if (url) imageUrls.set(id, url);
+        return url;
+    }
+    const maskPreviewJobs = new Map();
+    function maskPreview(id) {
+        if (!maskPreviewJobs.has(id)) maskPreviewJobs.set(id, (async () => {
+            const record = await store.getImage(id);
+            const url = record?.blob ? URL.createObjectURL(record.blob) : '';
+            maskPreviews.set(id, url);
+            return url;
+        })().catch(error => { console.warn('[千幕] 蒙版预览读不出', id, error); return ''; }));
+        return maskPreviewJobs.get(id);
+    }
+    async function addShape(type, mask = null) {
+        if (!doc || exportJob) return;
+        if (type === 'rect' || type === 'ellipse') { addElement(type); return; }
+        if (type !== 'mask') { addElement('shape', {shape: {type, ...sidesOf(type)}}); return; }
+        try { if (!await maskUrl(mask.id)) { setStatus('这个蒙版在本机找不到了'); return; } }
+        catch (error) { console.warn('[千幕] 蒙版读不出', error); setStatus('这个蒙版读不出'); return; }
+        const w = 320, h = Math.round(clamp(320 * mask.h / Math.max(1, mask.w), 40, 960));
+        addElement('shape', {w, h, shape: {type: 'mask', mask: {id: mask.id, w: mask.w, h: mask.h}}, props: {fill: doc.ink}});
+    }
+    function openShapeMenu(anchor) {
+        if (!doc || exportJob) return;
+        const box = make('div', 'qm-xs-shapes'), grid = make('div', 'qm-xs-shape-grid');
+        grid.setAttribute('role', 'menu');
+        for (const [type, label, iconName] of SHAPE_ITEMS) grid.append(button(label, iconName, () => { closePop(); void addShape(type); }));
+        const masks = make('div', 'qm-xs-shape-grid is-masks');
+        for (const mask of readSettings().masks) {
+            const tile = make('div', 'qm-xs-mask-tile'), face = make('span', 'qm-xs-mask-face');
+            const use = button('蒙版形状', '', () => { closePop(); void addShape('mask', mask); }, {className: 'qm-xs-mask-use'});
+            use.append(face);
+            void maskPreview(mask.id).then(url => { if (url) face.style.setProperty('--m', `url("${url}")`); });
+            const remove = button('从形状菜单里去掉', 'close', () => {
+                if (writeSettings(state => { state.masks = state.masks.filter(item => item.id !== mask.id); })) tile.remove();
+            }, {className: 'qm-xs-mask-remove'});
+            tile.append(use, remove);
+            masks.append(tile);
+        }
+        masks.append(button('导入黑白蒙版', 'upload', () => { closePop(); maskInput.value = ''; maskInput.click(); }, {className: 'qm-xs-mask-add'}));
+        box.append(grid, masks);
+        openPop(anchor, box);
+    }
+    maskInput.addEventListener('change', async () => {
+        const file = maskInput.files?.[0];
+        maskInput.value = '';
+        if (!file || !doc || !store) return;
+        setStatus('正在读入蒙版…', true);
+        try {
+            const prepared = await prepareMask(file, {document});
+            const id = newId('img');
+            await store.putImage(id, prepared.blob, prepared.w, prepared.h);
+            const mask = {id, w: prepared.w, h: prepared.h};
+            imageUrls.set(id, await blobToDataUrl(prepared.blob));
+            writeSettings(state => { state.masks = [mask, ...state.masks.filter(item => item.id !== id)].slice(0, MASK_LIMIT); });
+            setStatus('');
+            if (doc) await addShape('mask', mask);
+        } catch (error) { console.warn('[千幕] 蒙版没能读入', error); setStatus(error?.message || '蒙版没能读入'); }
+    });
     function pickImage(target) {
         if (exportJob) return;
         pickTarget = target; imageInput.value = ''; imageInput.click();
@@ -1033,8 +1160,9 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         pop.hidden = true; pop.replaceChildren();
         const done = popClose; popClose = null; done?.();
     }
+    // 在画面上取色时浮层留着（取到的色要填回去）。
     dialog.addEventListener('pointerdown', event => {
-        if (!pop.hidden && !pop.contains(event.target) && !event.target.closest?.('.qm-xs-color')) closePop();
+        if (!pop.hidden && !picking && !pop.contains(event.target) && !event.target.closest?.('.qm-xs-color')) closePop();
     }, true);
     function menuRow(label, action, {current: isNow = false, extra = []} = {}) {
         const row = make('div', `qm-xs-menu-row${isNow ? ' is-current' : ''}`);
@@ -1076,38 +1204,238 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             openPop(anchor, box, () => { if (!settled) { settled = true; resolve(false); } });
         });
     }
-    // 取色盘：与千幕主题强调色同一种取法——饱和度明度面板＋色相条＋HEX，圆点显示当前所取的色。
-    function openColorPicker(anchor, value, onValue, {allowNone = false} = {}) {
-        let hex = normalizeHex(value, '#000000'), hsv = rgbHsv(hexRgb(hex)), picked = false;
+    // ── 取色：有屏幕取色器的浏览器直接取屏幕上的色；没有时在画面上点一下，按导出的画法把这一页画一遍、读那一点 ──
+    function endPick() {
+        if (!picking) return;
+        const was = picking; picking = null;
+        dialog.classList.remove('is-picking');
+        was.trigger?.setAttribute('aria-pressed', 'false');
+        void was.raster.then(node => { if (node) node.width = node.height = 0; }, error => console.warn('[千幕] 取色用的画面没画好', error));
+    }
+    async function rasterForPick() {
+        const page = currentPage(), info = currentLayout(), images = new Map();
+        for (const id of new Set(imageIdsOf(doc))) {
+            const record = await store.getImage(id);
+            if (record?.blob) images.set(id, await blobToDataUrl(record.blob));
+        }
+        const context = {families: new Map(), imageSrc: id => images.get(id) || '', grainTile, omitHidden: true};
+        return renderPageCanvas(document, doc, page, info, context, `${BASE_CSS}\n${doc.template.css}`, {blurRegion});
+    }
+    function startPagePick(onHex, trigger) {
+        endPick();
+        picking = {onHex, trigger, raster: rasterForPick()};
+        const state = picking;
+        state.raster.catch(error => { console.warn('[千幕] 画面取色没成', error); if (picking === state) { setStatus('这一页没能取色'); endPick(); } });
+        dialog.classList.add('is-picking'); trigger?.setAttribute('aria-pressed', 'true');
+    }
+    async function pickColor(onHex, trigger) {
+        if (!doc || exportJob) return;
+        if (typeof view.EyeDropper === 'function') {
+            try {
+                const result = await new view.EyeDropper().open();
+                const hex = cssColorHex(result?.sRGBHex);
+                if (hex) onHex(hex);
+            } catch (error) {
+                if (error?.name === 'AbortError') return;
+                console.warn('[千幕] 屏幕取色没成，改在画面上取', error);
+                startPagePick(onHex, trigger);
+            }
+            return;
+        }
+        startPagePick(onHex, trigger);
+    }
+    async function pickAt(event) {
+        const state = picking, p = point(event);
+        try {
+            const raster = await state.raster;
+            if (picking !== state) return;
+            const x = clamp(Math.floor(p.x), 0, raster.width - 1), y = clamp(Math.floor(p.y), 0, raster.height - 1);
+            const [r, g, b] = raster.getContext('2d', {willReadFrequently: true}).getImageData(x, y, 1, 1).data;
+            state.onHex(rgbHex([r, g, b]));
+        } catch (error) { console.warn('[千幕] 画面取色没成', error); setStatus('这一页没能取色'); }
+        finally { if (picking === state) endPick(); }
+    }
+    // ── 色盘格子（随账户，可增删）──
+    const savedSwatches = () => readSettings().swatches ?? [...DEFAULT_SWATCHES];
+    function saveSwatches(list) { return writeSettings(state => { state.swatches = list.slice(0, SWATCH_LIMIT); }); }
+    // 刚切到渐变时的起始样子：从当前颜色渐到换了色相的一个颜色。
+    function defaultGradient(base) {
+        const hsv = rgbHsv(hexRgb(base));
+        const other = rgbHex(hsvRgb({h: (hsv.h + 60) % 360, s: Math.max(hsv.s, 0.5), v: Math.max(hsv.v, 0.65)}));
+        return {mode: 'color', ends: 'one', angle: 90, stops: [{at: 0, color: base, alpha: 1}, {at: 1, color: other, alpha: 1}]};
+    }
+    // 取色盘：饱和度明度面板＋色相条＋HEX（旁边是取色）；能用渐变的项上面多一排「纯色／渐变」。
+    // 渐变：颜色／透明度、单边／双端、角度，色条上点一下加色标，拖动挪位置，往上下拖远或按删除键去掉（至少两个）。
+    // state：{solid, grad}；onValue 收到同样形状的新值。
+    function openColorPicker(anchor, state, onValue, {allowNone = false, gradient = false} = {}) {
+        let solid = state.solid || '', grad = state.grad ? structuredClone(state.grad) : null, mode = grad ? 'grad' : 'solid', sel = 0, picked = false, removing = false;
+        const base = () => normalizeHex(solid, '') || doc?.ink || '#222222';
+        // 当前改的是哪一个颜色：纯色；渐变「颜色」时是选中的色标；渐变「透明度」时是底色。
+        const targetHex = () => mode === 'grad' && grad.mode === 'color' ? grad.stops[sel].color : base();
+        let hex = targetHex(), hsv = rgbHsv(hexRgb(hex));
         const box = make('div', 'qm-xs-picker');
+        const modeSeg = gradient ? segmented([{value: 'solid', label: '纯色'}, {value: 'grad', label: '渐变'}], mode, value => {
+            if (value === mode) return;
+            mode = value;
+            if (mode === 'grad') { grad ??= defaultGradient(base()); sel = Math.min(sel, grad.stops.length - 1); }
+            else solid = normalizeHex(solid, '') || (solid === 'none' ? 'none' : base());
+            syncTarget(); refresh(); emit();
+        }) : null;
+        // 渐变一组
+        const gbox = make('div', 'qm-xs-grad');
+        const kindSeg = make('div', 'qm-xs-grad-row');
+        const typeSeg = segmented([{value: 'color', label: '颜色'}, {value: 'alpha', label: '透明度'}], grad?.mode || 'color', value => {
+            grad.mode = value;
+            if (value === 'alpha' && grad.stops.every(stop => stop.alpha === 1)) grad.stops[grad.stops.length - 1].alpha = 0;
+            syncTarget(); refresh(); emit();
+        });
+        const endsSeg = segmented([{value: 'one', label: '单边'}, {value: 'both', label: '双端'}], grad?.ends || 'one', value => { grad.ends = value; refresh(); emit(); });
+        kindSeg.append(typeSeg, endsSeg);
+        const angle = slider({value: grad?.angle ?? 90, min: 0, max: 360, step: 1, unit: '°', label: '角度'}, value => { grad.angle = value; refresh(); emit(); });
+        const bar = make('div', 'qm-xs-gbar'), barFill = make('div', 'qm-xs-gbar-fill'), handles = make('div', 'qm-xs-gbar-stops');
+        bar.append(barFill, handles); bar.setAttribute('aria-label', '渐变色条');
+        const alpha = slider({value: 100, min: 0, max: 100, step: 1, unit: '%', label: '色标不透明度'}, value => { grad.stops[sel].alpha = value / 100; refresh(); emit(); });
+        gbox.append(kindSeg, angle, bar, alpha);
+        // 纯色一组
         const sv = make('div', 'qm-xs-sv'), marker = make('i');
         sv.append(marker); sv.setAttribute('role', 'slider'); sv.setAttribute('aria-label', '饱和度与明度'); sv.tabIndex = 0;
         const hue = make('input', 'qm-xs-hue'); hue.type = 'range'; hue.min = '0'; hue.max = '360'; hue.step = '1'; hue.setAttribute('aria-label', '色相');
         const hexRow = make('div', 'qm-xs-hexrow'), dot = make('span', 'qm-xs-dot'), hexInput = make('input');
         hexInput.maxLength = 7; hexInput.spellcheck = false; hexInput.setAttribute('aria-label', 'HEX 色值');
-        hexRow.append(dot, hexInput);
-        const swatches = make('div', 'qm-xs-swatches');
-        const palette = [...new Set([...recentColors, doc?.paper, doc?.ink, '#000000', '#ffffff', '#d8211e', '#b5322a', '#8b584a', '#527c69', '#5c79d3', '#7b65a7'].filter(Boolean))].slice(0, 16);
+        const dropper = button('取色', 'eyedrop', event => pickColor(next => { setTarget(next); paint(true); }, event.currentTarget), {className: 'qm-xs-drop'});
+        hexRow.append(dot, hexInput, dropper);
+        const recent = make('div', 'qm-xs-swatches'), saved = make('div', 'qm-xs-swatches is-saved');
         if (allowNone) {
             const none = make('button', 'qm-xs-swatch is-none'); none.type = 'button'; none.title = '无'; none.setAttribute('aria-label', '无');
-            none.addEventListener('click', () => { picked = true; onValue('none'); dot.classList.add('is-none'); });
-            swatches.append(none);
+            none.addEventListener('click', () => {
+                if (mode === 'grad') { mode = 'solid'; modeSeg?.querySelectorAll('button').forEach(node => node.setAttribute('aria-pressed', String(node.textContent === '纯色'))); }
+                solid = 'none'; picked = true; refresh(); onValue({solid: 'none', grad: null}); dot.classList.add('is-none');
+            });
+            recent.append(none);
         }
-        for (const color of palette) {
-            const swatch = make('button', 'qm-xs-swatch'); swatch.type = 'button'; swatch.title = color; swatch.style.background = color;
-            swatch.addEventListener('click', () => { hex = color; hsv = rgbHsv(hexRgb(hex)); paint(true); });
-            swatches.append(swatch);
+        const swatch = (color, onClick, className = '') => {
+            const node = make('button', `qm-xs-swatch${className}`); node.type = 'button'; node.title = color; node.setAttribute('aria-label', color); node.style.background = color;
+            node.addEventListener('click', () => onClick(color, node));
+            return node;
+        };
+        const choose = color => { setTarget(color); paint(true); };
+        for (const color of [...new Set([...recentColors, doc?.paper, doc?.ink].filter(Boolean))].slice(0, 8)) recent.append(swatch(color, choose));
+        function renderSaved() {
+            const list = savedSwatches();
+            saved.classList.toggle('is-removing', removing);
+            saved.replaceChildren(...list.map(color => swatch(color, (value, node) => {
+                if (!removing) { choose(value); return; }
+                if (saveSwatches(savedSwatches().filter(item => item !== value))) node.remove();
+            })));
+            const add = button('把当前颜色加进色盘', 'plus', () => {
+                const current = targetHex();
+                const next = [...savedSwatches().filter(item => item !== current), current];
+                if (next.length > SWATCH_LIMIT) { setStatus(`色盘最多 ${SWATCH_LIMIT} 格`); return; }
+                if (saveSwatches(next)) renderSaved();
+            }, {className: 'qm-xs-swatch-tool'});
+            const remove = button(removing ? '删完了' : '删除色盘里的颜色', removing ? 'check' : 'minus', () => { removing = !removing; renderSaved(); }, {className: 'qm-xs-swatch-tool'});
+            remove.setAttribute('aria-pressed', String(removing));
+            saved.append(add, remove);
         }
-        box.append(sv, hue, hexRow, swatches);
-        function paint(emit) {
+        renderSaved();
+        box.append(...(modeSeg ? [modeSeg] : []), gbox, sv, hue, hexRow, recent, saved);
+        function setTarget(next) {
+            if (mode === 'grad' && grad.mode === 'color') grad.stops[sel].color = next; else solid = next;
+            hex = next; hsv = rgbHsv(hexRgb(hex));
+        }
+        function syncTarget() { hex = targetHex(); hsv = rgbHsv(hexRgb(hex)); }
+        function emit() {
+            picked = true;
+            if (mode === 'grad') onValue({solid: solid === 'none' ? 'none' : normalizeHex(solid, ''), grad: normalizeGradient(grad)});
+            else onValue({solid, grad: null});
+        }
+        // 色条：色标位置照存的（双端时出图对称到另一半），底下垫棋盘格看透明。
+        function paintBar() {
+            const preview = gradientCss({...grad, ends: 'one', angle: 90}, base());
+            barFill.style.background = preview;
+            if (handles.children.length !== grad.stops.length) {
+                handles.replaceChildren(...grad.stops.map((stop, index) => {
+                    const node = make('button', 'qm-xs-gstop'); node.type = 'button';
+                    node.setAttribute('aria-label', `色标 ${index + 1}`);
+                    node.addEventListener('pointerdown', event => startStopDrag(event, node));
+                    node.addEventListener('keydown', event => stopKey(event, node));
+                    return node;
+                }));
+            }
+            grad.stops.forEach((stop, index) => {
+                const node = handles.children[index];
+                node.style.left = `${stop.at * 100}%`;
+                node.style.setProperty('--c', grad.mode === 'alpha' ? base() : stop.color);
+                node.classList.toggle('is-on', index === sel);
+                node.dataset.index = String(index);
+            });
+        }
+        const sortStops = () => {
+            const chosen = grad.stops[sel];
+            grad.stops.sort((a, b) => a.at - b.at);
+            sel = grad.stops.indexOf(chosen);
+        };
+        function startStopDrag(event, node) {
+            event.preventDefault(); event.stopPropagation();
+            sel = Number(node.dataset.index); syncTarget(); refresh();
+            const rect = bar.getBoundingClientRect(), pointer = event.pointerId, startY = event.clientY;
+            try { node.setPointerCapture(pointer); } catch (error) { console.warn('[千幕] 色标没能接住拖动', error); }
+            let away = false;
+            const move = moveEvent => {
+                if (moveEvent.pointerId !== pointer) return;
+                away = grad.stops.length > GRADIENT_STOPS.min && Math.abs(moveEvent.clientY - startY) > 36;
+                node.classList.toggle('is-away', away);
+                grad.stops[sel].at = Math.round(clamp((moveEvent.clientX - rect.left) / rect.width, 0, 1) * 1000) / 1000;
+                sortStops(); paintBar(); emit();
+            };
+            const up = upEvent => {
+                if (upEvent.pointerId !== pointer) return;
+                node.removeEventListener('pointermove', move); node.removeEventListener('pointerup', up); node.removeEventListener('pointercancel', up);
+                if (away) { grad.stops.splice(sel, 1); sel = Math.max(0, sel - 1); syncTarget(); refresh(); emit(); }
+            };
+            node.addEventListener('pointermove', move); node.addEventListener('pointerup', up); node.addEventListener('pointercancel', up);
+        }
+        function stopKey(event, node) {
+            sel = Number(node.dataset.index);
+            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                event.preventDefault();
+                grad.stops[sel].at = Math.round(clamp(grad.stops[sel].at + (event.key === 'ArrowLeft' ? -0.01 : 0.01), 0, 1) * 1000) / 1000;
+                sortStops(); refresh(); emit(); handles.children[sel]?.focus();
+            } else if ((event.key === 'Delete' || event.key === 'Backspace') && grad.stops.length > GRADIENT_STOPS.min) {
+                event.preventDefault(); grad.stops.splice(sel, 1); sel = Math.max(0, sel - 1); syncTarget(); refresh(); emit();
+            }
+        }
+        bar.addEventListener('pointerdown', event => {
+            if (event.target.closest('.qm-xs-gstop') || grad.stops.length >= GRADIENT_STOPS.max) return;
+            const rect = bar.getBoundingClientRect(), at = Math.round(clamp((event.clientX - rect.left) / rect.width, 0, 1) * 1000) / 1000;
+            grad.stops.push({at, ...sampleGradient(grad, at)});
+            sel = grad.stops.length - 1; sortStops(); syncTarget(); refresh(); emit();
+        });
+        function refresh() {
+            const inGrad = mode === 'grad';
+            gbox.hidden = !inGrad;
+            if (inGrad) {
+                for (const [seg, value] of [[typeSeg, grad.mode], [endsSeg, grad.ends]]) {
+                    for (const node of seg.children) node.setAttribute('aria-pressed', String(node.textContent === {color: '颜色', alpha: '透明度', one: '单边', both: '双端'}[value]));
+                }
+                for (const input of angle.querySelectorAll('input')) input.value = String(grad.angle);
+                const value = Math.round(grad.stops[sel].alpha * 100);
+                alpha.querySelector('input[type=range]').value = String(value); alpha.querySelector('input[type=number]').value = String(value);
+                paintBar();
+            }
+            paint(false);
+        }
+        function paint(send) {
             sv.style.backgroundImage = `linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,hsl(${hsv.h} 100% 50%))`;
             marker.style.left = `${hsv.s * 100}%`; marker.style.top = `${(1 - hsv.v) * 100}%`;
             hue.value = String(Math.round(hsv.h));
-            dot.style.background = hex; dot.classList.remove('is-none');
+            dot.style.background = hex; dot.classList.toggle('is-none', mode === 'solid' && solid === 'none');
             if (document.activeElement !== hexInput) hexInput.value = hex;
-            if (emit) { picked = true; onValue(hex); }
+            if (mode === 'grad') paintBar();
+            if (send) emit();
         }
-        const fromHsv = () => { hex = rgbHex(hsvRgb(hsv)); paint(true); };
+        // 拖饱和度明度或色相时保留手上的 hsv（灰色换回色相会丢）。
+        const fromHsv = () => { const keep = hsv; setTarget(rgbHex(hsvRgb(hsv))); hsv = keep; paint(true); };
         let pointer = null;
         const track = event => {
             const rect = sv.getBoundingClientRect();
@@ -1120,14 +1448,33 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         hue.addEventListener('input', () => { hsv = {...hsv, h: Number(hue.value)}; fromHsv(); });
         hexInput.addEventListener('input', () => {
             const next = normalizeHex(hexInput.value.startsWith('#') ? hexInput.value : `#${hexInput.value}`);
-            if (next) { hex = next; hsv = rgbHsv(hexRgb(hex)); paint(true); }
+            if (next) { setTarget(next); paint(true); }
         });
-        paint(false);
-        if (value === 'none') dot.classList.add('is-none');
+        refresh();
         openPop(anchor, box, () => {
-            if (picked && hex) { recentColors.splice(recentColors.indexOf(hex) >>> 0, recentColors.includes(hex) ? 1 : 0); recentColors.unshift(hex); recentColors.length = Math.min(recentColors.length, 8); }
+            const used = picked ? targetHex() : '';
+            if (used) { recentColors.splice(recentColors.indexOf(used) >>> 0, recentColors.includes(used) ? 1 : 0); recentColors.unshift(used); recentColors.length = Math.min(recentColors.length, 8); }
         });
     }
+    // 颜色项：圆点＋色值（点开取色盘），旁边是取色。state：{solid, grad}，没开渐变的项 grad 总是 null。
+    function paintControl(state, onValue, options = {}) {
+        const wrap = make('div', 'qm-xs-paint'), node = make('button', 'qm-xs-color'), dot = make('span', 'qm-xs-dot'), label = make('span', 'qm-xs-hex');
+        node.type = 'button';
+        const show = () => {
+            const none = !state.grad && state.solid === 'none';
+            dot.classList.toggle('is-none', none);
+            dot.style.background = state.grad ? `${gradientCss(state.grad, normalizeHex(state.solid, '') || doc?.ink || '#222222')},repeating-conic-gradient(#c8c8c8 0 25%,#fff 0 50%) 0 0/8px 8px`
+                : none ? '' : state.solid;
+            label.textContent = state.grad ? '渐变' : none ? '无' : state.solid;
+        };
+        show();
+        node.append(dot, label);
+        const set = next => { state = next; show(); onValue(next); };
+        node.addEventListener('click', () => openColorPicker(node, state, set, options));
+        wrap.append(node, button('取色', 'eyedrop', event => pickColor(hex => set({solid: hex, grad: null}), event.currentTarget), {className: 'qm-xs-drop'}));
+        return wrap;
+    }
+    const colorControl = (value, onValue, options = {}) => paintControl({solid: value, grad: null}, next => onValue(next.solid), options);
     // ── 属性面板 ──────────────────────────────────────────────────────────
     // 行加到 rowTarget：平时是面板本身，样式、位置两组各在一个 fieldset 里，锁住时整组停用。
     let rowTarget = panelBody;
@@ -1175,18 +1522,6 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         }
         return wrap;
     }
-    function colorControl(value, onValue, options = {}) {
-        const node = make('button', 'qm-xs-color'), dot = make('span', 'qm-xs-dot'), label = make('span', 'qm-xs-hex');
-        node.type = 'button';
-        const show = next => {
-            dot.classList.toggle('is-none', next === 'none'); dot.style.background = next === 'none' ? '' : next;
-            label.textContent = next === 'none' ? '无' : next;
-        };
-        show(value);
-        node.append(dot, label);
-        node.addEventListener('click', () => openColorPicker(node, value, next => { value = next; show(next); onValue(next); }, options));
-        return node;
-    }
     function computedOf(element) {
         const node = nodeOf(element.id);
         const style = node ? view.getComputedStyle(node) : null;
@@ -1203,19 +1538,133 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             // 隐藏的元素读不到样式，按它自己记的值或 1。
             opacity: style && !element.hidden ? Number(style.opacity) : element.props?.opacity ?? 1, nameColor: cssColorHex(style?.getPropertyValue('--qm-who')) || '',
             blend: style && !element.hidden && BLEND_MODES.includes(style.mixBlendMode) ? style.mixBlendMode : element.props?.blend || 'normal',
+            ...(svgStroke(element) ? {stroke: element.props?.stroke || cssColorHex(style?.color) || doc.ink, strokeWidth: strokeWidthOf(element)} : {}),
         };
     }
-    // 改样式：ids 里样式没锁的一起改。只改样式的项（不改框里内容）只换行内样式；线条的样子画在 SVG 里，要重建。
-    const CONTENT_PROPS = new Set(['stroke', 'strokeWidth', 'dash']);
-    function setStyle(ids, key, value, reflow) {
+    // 改样式：ids 里样式没锁的一起改。patch 是 {键: 值}（undefined 表示去掉），也可以是按元素给 patch 的函数。
+    // 只改 CSS 的项只换行内样式；描边画在 SVG 里的（线条、形状、用了新线型或渐变的框）和按行环绕的正文换文字渐变时要重建这个框。
+    const STROKE_KEYS = new Set(['stroke', 'strokeWidth', 'dash', 'dashStyle', 'dashGap', 'strokeGrad', 'radius']);
+    function setStyles(ids, patch, reflow = false) {
         const targets = ids.map(findElement).filter(item => item && !styleLocked(item));
         if (!targets.length) return Promise.resolve();
-        const restyle = targets.every(item => item.kind !== 'line' || !CONTENT_PROPS.has(key));
-        const apply = item => { if (value === undefined) delete item.props[key]; else item.props[key] = value; };
-        return change(next => { for (const target of targets) { const item = findIn(next, target.id); if (item) apply(item); } },
-            {key: `${targets.map(item => item.id).join(',')}:${key}`, reflow, paint: {elements: targets.map(item => item.id), restyle}});
+        const patches = new Map(targets.map(item => [item.id, typeof patch === 'function' ? patch(item) : patch]));
+        const keys = [...new Set([...patches.values()].flatMap(Object.keys))];
+        const apply = (item, values) => { for (const [key, value] of Object.entries(values)) { if (value === undefined) delete item.props[key]; else item.props[key] = value; } };
+        const restyle = targets.every(item => {
+            const values = patches.get(item.id), after = {...item, props: {...item.props, ...values}};
+            return Object.keys(values).every(key => !(STROKE_KEYS.has(key) && (item.kind === 'line' || svgStroke(item) || svgStroke(after)))
+                && !(key === 'colorGrad' && item.kind === 'body' && currentLayout().slices[item.id]?.lines));
+        });
+        return change(next => { for (const target of targets) { const item = findIn(next, target.id); if (item) apply(item, patches.get(target.id)); } },
+            {key: `${targets.map(item => item.id).join(',')}:${keys.join('+')}`, reflow, paint: {elements: targets.map(item => item.id), restyle}});
     }
+    const setStyle = (ids, key, value, reflow) => setStyles(ids, {[key]: value}, reflow);
     const setProp = (element, key, reflow) => value => setStyle([element.id], key, value, reflow);
+    // 矩形、圆、图片框的描边从 CSS 边框改由 SVG 画时，把模板类给的粗细、颜色、圆角记下来，样子不跳。
+    function strokeBake(item) {
+        if (item.kind !== 'rect' && item.kind !== 'ellipse' && item.kind !== 'image') return {};
+        const c = computedOf(item), p = item.props, out = {};
+        if (p.strokeWidth === undefined) out.strokeWidth = c.strokeWidth || 2;
+        if (p.stroke === undefined) out.stroke = c.stroke;
+        if (p.radius === undefined && item.kind !== 'ellipse' && !item.shape && c.radius) out.radius = c.radius;
+        return out;
+    }
+    // 颜色项改成纯色或渐变：渐变存在 gradKey，纯色仍记在 key（透明度渐变用它当底色）。
+    function setPaint(ids, key, gradKey, {solid, grad}) {
+        return setStyles(ids, item => ({[key]: solid || undefined, [gradKey]: grad || undefined, ...(grad && key === 'stroke' ? strokeBake(item) : {})}), false);
+    }
+    const paintRow = (label, element, key, gradKey, fallback, options = {}) => row(label, paintControl({solid: element.props[key] || fallback, grad: element.props[gradKey] || null},
+        next => setPaint([element.id], key, gradKey, next), {gradient: true, ...options}));
+    function iconSegmented(options, value, onValue) {
+        const wrap = make('div', 'qm-xs-seg is-icons');
+        for (const [key, label, iconName] of options) {
+            const node = button(label, iconName, () => {
+                for (const other of wrap.children) other.setAttribute('aria-pressed', 'false');
+                node.setAttribute('aria-pressed', 'true'); onValue(key);
+            });
+            node.setAttribute('aria-pressed', String(key === value));
+            wrap.append(node);
+        }
+        return wrap;
+    }
+    // ── 形状、图框、线型、模糊、环绕 ──────────────────────────────────────
+    const sidesOf = type => type === 'polygon' ? {sides: 6} : type === 'star' ? {sides: 5} : {};
+    function setShapeType(id, type) {
+        const element = findElement(id);
+        if (!element || styleLocked(element)) return;
+        if (element.kind === 'image') {
+            edit(id, item => { if (type === 'rect') delete item.shape; else if (item.shape?.type !== type) item.shape = {type, ...sidesOf(type)}; }).then(renderPanel);
+            return;
+        }
+        const kind = type === 'rect' || type === 'ellipse' ? type : 'shape';
+        if (element.kind === kind && (kind !== 'shape' || element.shape.type === type)) return;
+        const c = computedOf(element);
+        edit(id, item => {
+            if (item.kind !== 'shape' && kind === 'shape') {
+                // 换成别的形状：模板类画的是矩形框，把它给的填充与描边记到元素上再去掉类。
+                item.props.fill ??= c.fill; item.props.stroke ??= c.stroke; item.props.strokeWidth ??= c.strokeWidth;
+                item.cls = ''; item.base = '';
+            }
+            item.kind = kind;
+            if (kind === 'shape') item.shape = {type, ...sidesOf(type)}; else delete item.shape;
+        }, {reflow: false}).then(() => { renderPanel(); renderLayers(); });
+    }
+    function shapeRow(element) {
+        const current = element.kind === 'shape' ? element.shape.type : element.kind === 'image' ? element.shape?.type || 'rect' : element.kind;
+        const items = element.kind === 'image' ? SHAPE_ITEMS.filter(([type]) => FRAME_SHAPES.includes(type)) : SHAPE_ITEMS;
+        row('形状', iconSegmented(items, current, type => setShapeType(element.id, type)));
+        const shape = element.kind === 'shape' || element.kind === 'image' ? element.shape : null;
+        if (shape?.type === 'polygon' || shape?.type === 'star') {
+            row(shape.type === 'star' ? '角数' : '边数', slider({value: shape.sides, min: SIDES.min, max: SIDES.max, step: 1, label: shape.type === 'star' ? '角数' : '边数'},
+                value => edit(element.id, item => { if (item.shape) item.shape = {...item.shape, sides: Math.round(value)}; }, {key: `${element.id}:sides`})));
+        }
+    }
+    function fillRow(element, c) { paintRow('填充', element, 'fill', 'fillGrad', c.fill, {allowNone: true}); }
+    function dashRows(element, width) {
+        const p = element.props, style = p.dashStyle || (p.dash ? 'dash' : 'solid');
+        row('线型', iconSegmented([['solid', '实线', 'solid'], ['dash', '方块虚线', 'dashed'], ['dot', '圆点虚线', 'dotted']], style,
+            value => setStyles([element.id], item => ({dashStyle: value, dash: undefined, ...(value === 'solid' ? {} : strokeBake(item))}), false).then(renderPanel)));
+        if (style !== 'solid') {
+            row('间隙', slider({value: p.dashGap ?? width * 2, min: 0, max: 120, step: 1, unit: 'px', label: '间隙'},
+                value => setStyles([element.id], item => ({dashGap: value, ...(item.props.dashStyle ? {} : {dashStyle: 'dash', dash: undefined}), ...strokeBake(item)}), false)));
+        }
+    }
+    function strokeRows(element, c, {radius = false} = {}) {
+        const p = element.props;
+        paintRow('描边', element, 'stroke', 'strokeGrad', c.stroke);
+        row('粗细', slider({value: p.strokeWidth ?? c.strokeWidth, min: 0, max: 40, step: 0.5, unit: 'px', digits: 1}, setProp(element, 'strokeWidth', false)));
+        if (radius) row('圆角', slider({value: p.radius ?? c.radius, min: 0, max: 400, step: 1, unit: 'px'}, setProp(element, 'radius', false)));
+        dashRows(element, p.strokeWidth ?? (c.strokeWidth || 2));
+    }
+    // 形状内模糊：模糊的是形状下面的画面；羽化让整个形状的边缘渐隐。第一次开模糊时把模板类给的填充记下来（出图时垫在模糊上面）。
+    function blurRows(element, c) {
+        const p = element.props;
+        row('模糊', slider({value: p.blur ?? 0, min: 0, max: BLUR_LIMITS.blur, step: 1, unit: 'px', label: '模糊'},
+            value => setStyles([element.id], item => ({blur: value || undefined, ...(value && item.props.fill === undefined && c.fill !== 'none' ? {fill: c.fill} : {})}), false)));
+        row('羽化', slider({value: p.feather ?? 0, min: 0, max: 200, step: 1, unit: 'px', label: '羽化'}, value => setStyle([element.id], 'feather', value || undefined, false)));
+    }
+    function wrapRows(element) {
+        row('环绕', segmented([{value: false, label: '不环绕'}, {value: true, label: '环绕'}], !!element.wrap, value => edit(element.id, item => {
+            if (value) item.wrap = {gap: item.wrap?.gap ?? WRAP_GAP.initial}; else delete item.wrap;
+        }, {reflow: true}).then(renderPanel)));
+        if (element.wrap) {
+            row('间距', slider({value: element.wrap.gap, min: WRAP_GAP.min, max: WRAP_GAP.max, step: 1, unit: 'px', label: '环绕间距'},
+                value => edit(element.id, item => { if (item.wrap) item.wrap = {gap: Math.round(value)}; }, {key: `${element.id}:wrapgap`, reflow: true})));
+        }
+    }
+    function shapePanel(element) {
+        const c = computedOf(element);
+        shapeRow(element);
+        fillRow(element, c);
+        if (element.shape?.type !== 'mask') strokeRows(element, c, {radius: element.kind === 'rect'});
+        blurRows(element, c);
+    }
+    function imagePanel(element) {
+        const c = computedOf(element);
+        shapeRow(element);
+        strokeRows(element, c, {radius: !element.shape});
+        wrapRows(element);
+    }
     function renderPanel() {
         if (panelTab !== 'props') { propsDirty = true; panelShows = null; return; }
         propsDirty = false;
@@ -1226,14 +1675,14 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         const element = elements[0];
         panelShows = element ? element.id : 'page';
         if (!element) { pagePanel(); return; }
-        propsHead(KIND_LABEL[element.kind], [element]);
+        propsHead(kindLabel(element), [element]);
         // 内容（选图、裁切、选对话）不受样式锁；样式与位置各一组。
         if (element.kind === 'image') imageContent(element);
         if (element.kind === 'dialog') row('对话', textButton(`选择对话（${element.lines.length} 句）`, event => openDialoguePicker(event.currentTarget, element.id)));
         group(styleLocked(element));
         if (element.kind === 'text' || element.kind === 'body') textPanel(element);
         else if (element.kind === 'dialog') dialogPanel(element);
-        else if (element.kind === 'image') strokeRows(element, computedOf(element), {radius: true});
+        else if (element.kind === 'image') imagePanel(element);
         else if (element.kind === 'line') linePanel(element);
         else shapePanel(element);
         row('', textButton('恢复模板样式', () => edit(element.id, item => { item.props = {}; }).then(renderPanel), 'is-wide'));
@@ -1335,7 +1784,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             row('段距', slider({value: p.gap ?? c.gap, min: 0, max: 3, step: 0.05, unit: 'em', digits: 2}, setProp(element, 'gap', true)));
             row('缩进', slider({value: p.indent ?? c.indent, min: 0, max: 4, step: 0.5, unit: 'em', digits: 1}, setProp(element, 'indent', true)));
         }
-        row('颜色', colorControl(p.color || c.color, setProp(element, 'color', false)));
+        paintRow('颜色', element, 'color', 'colorGrad', c.color);
         row('对齐', segmented([{value: 'left', label: '左'}, {value: 'center', label: '中'}, {value: 'right', label: '右'}, {value: 'justify', label: '两端'}],
             p.align || c.align, setProp(element, 'align', reflow)));
         row('粗细', segmented([{value: 300, label: '细'}, {value: 400, label: '常规'}, {value: 500, label: '中'}, {value: 700, label: '粗'}],
@@ -1370,13 +1819,13 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             row('字号', slider({value: p.size ?? c.size, min: 8, max: 240, step: 1, unit: 'px'}, value => setStyle(ids, 'size', value, reflow)));
             row('行高', slider({value: p.lh ?? c.lh, min: 0.8, max: 3.2, step: 0.05, unit: '倍', digits: 2}, value => setStyle(ids, 'lh', value, reflow)));
             row('字距', slider({value: p.ls ?? c.ls, min: -0.2, max: 1.5, step: 0.01, unit: 'em', digits: 2}, value => setStyle(ids, 'ls', value, reflow)));
-            row('颜色', colorControl(p.color || c.color, value => setStyle(ids, 'color', value, false)));
+            row('颜色', colorControl(p.color || c.color, value => setPaint(ids, 'color', 'colorGrad', {solid: value, grad: null})));
         } else {
-            if (texts.length) { const first = texts[0]; row('文字色', colorControl(first.props.color || computedOf(first).color, value => setStyle(texts.map(item => item.id), 'color', value, false))); }
-            const shapes = elements.filter(item => item.kind === 'rect' || item.kind === 'ellipse');
-            if (shapes.length) row('填充', colorControl(shapes[0].props.fill || computedOf(shapes[0]).fill, value => setStyle(shapes.map(item => item.id), 'fill', value, false), {allowNone: true}));
-            const stroked = elements.filter(item => item.kind === 'rect' || item.kind === 'ellipse' || item.kind === 'image' || item.kind === 'line');
-            if (stroked.length) { const first = stroked[0]; row('描边', colorControl(first.props.stroke || (first.kind === 'line' ? doc.ink : computedOf(first).stroke), value => setStyle(stroked.map(item => item.id), 'stroke', value, false))); }
+            if (texts.length) { const first = texts[0]; row('文字色', colorControl(first.props.color || computedOf(first).color, value => setPaint(texts.map(item => item.id), 'color', 'colorGrad', {solid: value, grad: null}))); }
+            const shapes = elements.filter(item => item.kind === 'rect' || item.kind === 'ellipse' || item.kind === 'shape');
+            if (shapes.length) row('填充', colorControl(shapes[0].props.fill || computedOf(shapes[0]).fill, value => setPaint(shapes.map(item => item.id), 'fill', 'fillGrad', {solid: value, grad: null}), {allowNone: true}));
+            const stroked = elements.filter(item => item.kind === 'rect' || item.kind === 'ellipse' || item.kind === 'image' || item.kind === 'line' || item.kind === 'shape' && item.shape?.type !== 'mask');
+            if (stroked.length) { const first = stroked[0]; row('描边', colorControl(first.props.stroke || (first.kind === 'line' ? doc.ink : computedOf(first).stroke), value => setPaint(stroked.map(item => item.id), 'stroke', 'strokeGrad', {solid: value, grad: null}))); }
         }
         const movable = elements.filter(item => !posLocked(item));
         group(!movable.length);
@@ -1410,14 +1859,6 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         openPop(anchor, box);
         list.querySelector('input:checked')?.closest('label')?.scrollIntoView?.({block: 'center'});
     }
-    function strokeRows(element, c, {fill = false, radius = false} = {}) {
-        const p = element.props;
-        if (fill) row('填充', colorControl(p.fill || c.fill, setProp(element, 'fill', false), {allowNone: true}));
-        row('描边', colorControl(p.stroke || c.stroke, setProp(element, 'stroke', false)));
-        row('粗细', slider({value: p.strokeWidth ?? c.strokeWidth, min: 0, max: 40, step: 0.5, unit: 'px', digits: 1}, setProp(element, 'strokeWidth', false)));
-        if (radius) row('圆角', slider({value: p.radius ?? c.radius, min: 0, max: 400, step: 1, unit: 'px'}, setProp(element, 'radius', false)));
-        row('虚线', segmented([{value: false, label: '实线'}, {value: true, label: '虚线'}], p.dash === true, setProp(element, 'dash', false)));
-    }
     function imageContent(element) {
         const buttons = make('div', 'qm-xs-inline');
         buttons.append(textButton(element.image ? '换图' : '选图', () => pickImage(element.id)));
@@ -1429,12 +1870,11 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (element.image) row('缩放', slider({value: element.image.zoom, min: 1, max: 6, step: 0.01, unit: '倍', digits: 2},
             value => edit(element.id, item => { item.image.zoom = value; }, {key: `${element.id}:zoom`, reflow: false})));
     }
-    function shapePanel(element) { strokeRows(element, computedOf(element), {fill: true, radius: element.kind === 'rect'}); }
     function linePanel(element) {
         const p = element.props;
-        row('颜色', colorControl(p.stroke || doc.ink, setProp(element, 'stroke', false)));
+        paintRow('颜色', element, 'stroke', 'strokeGrad', doc.ink);
         row('粗细', slider({value: p.strokeWidth ?? 1.5, min: 0.5, max: 30, step: 0.5, unit: 'px', digits: 1}, setProp(element, 'strokeWidth', false)));
-        row('虚线', segmented([{value: false, label: '实线'}, {value: true, label: '虚线'}], p.dash === true, setProp(element, 'dash', false)));
+        dashRows(element, p.strokeWidth ?? 1.5);
     }
     function geoFields(read, onValue) {
         const grid = make('div', 'qm-xs-geo');
@@ -1463,7 +1903,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             if (!from) return;
             const to = {...from, [key]: key === 'w' || key === 'h' ? Math.max(12, value) : value};
             const origs = new Map(elements.map(item => [item.id, renderedBox(item)]));
-            const reflow = (key === 'w' || key === 'h') && elements.some(item => item.kind === 'body');
+            const reflow = (key === 'w' || key === 'h') && elements.some(item => item.kind === 'body') || flowAffected(ids, true);
             change(() => scaleGroup(origs, from, to), {reflow, paint: {elements: ids}}).then(renderPanelGeometry);
         }));
     }
@@ -1490,7 +1930,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             const bodies = page.elements.filter(item => item.kind === 'body');
             return bodies.length > 1 ? `${KIND_LABEL.body} ${element.flow + 1}` : KIND_LABEL.body;
         }
-        return KIND_LABEL[element.kind];
+        return kindLabel(element);
     }
     function renderLayers() {
         if (panelTab !== 'layers' || !doc) { layersKey = ''; return; }
@@ -1498,7 +1938,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (!page) { layersBody.replaceChildren(); layersKey = ''; return; }
         const elements = pickedElements();
         const key = JSON.stringify([page.id, picks, exportJob ? 1 : 0, page.elements.map(item => [item.id, item.kind, item.hidden, item.lock.pos, item.lock.style,
-            item.kind === 'text' ? item.text.slice(0, 24) : item.flow ?? 0, item.props.opacity ?? null, item.props.blend ?? null])]);
+            item.kind === 'text' ? item.text.slice(0, 24) : item.flow ?? 0, item.props.opacity ?? null, item.props.blend ?? null, item.shape?.type ?? null])]);
         if (key === layersKey) return;
         layersKey = key;
         const bar = make('div', 'qm-xs-layer-bar'), primary = findElement(selected);
@@ -1519,7 +1959,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             const item = make('div', `qm-xs-layer${on ? ' is-on' : ''}${element.hidden ? ' is-hidden' : ''}`);
             const main = make('button', 'qm-xs-layer-main'); main.type = 'button';
             item.setAttribute('role', 'listitem'); main.setAttribute('aria-pressed', String(on));
-            main.append(icon(KIND_ICON[element.kind]), make('span', 'qm-xs-layer-name', layerName(element, page)));
+            main.append(icon(kindIcon(element)), make('span', 'qm-xs-layer-name', layerName(element, page)));
             main.addEventListener('click', event => {
                 commitEditing();
                 if (event.shiftKey || event.ctrlKey || event.metaKey || tool === 'multi') togglePick(element.id); else select(element.id);
@@ -1775,9 +2215,10 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             for (let index = 0; index < doc.pages.length; index++) {
                 stopped();
                 setStatus(`正在导出 ${index + 1}/${doc.pages.length}`, true);
-                const page = doc.pages[index], info = layoutFor(page), height = Math.round(info.h);
-                const markup = pageSvg(document, buildPage(document, doc, page, info, context), css, PAGE_WIDTH, height);
-                const blob = await svgToPng(document, markup, PAGE_WIDTH, height, signal);
+                const page = doc.pages[index], info = layoutFor(page);
+                const drawn = await renderPageCanvas(document, doc, page, info, context, css, {signal, blurRegion});
+                let blob;
+                try { blob = await canvasToPng(drawn); } finally { drawn.width = drawn.height = 0; }
                 stopped();
                 if (typeof verifyAccount === 'function' && await verifyAccount({signal, isCurrent: () => exportJob === job}) === false) throw new Error('账户已变化');
                 stopped();
@@ -1909,9 +2350,10 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     async function sweep() {
         try {
             const state = readSettings();
-            const keep = [...imageIdsOf(state.last), ...imageIdsOf(state.lastReader), ...state.schemes.flatMap(item => imageIdsOf(item.scheme)), ...imageIdsOf(doc)];
+            const keep = [...imageIdsOf(state.last), ...imageIdsOf(state.lastReader), ...state.schemes.flatMap(item => imageIdsOf(item.scheme)), ...imageIdsOf(doc),
+                ...imageIdsOf({masks: state.masks})];
             await store.sweepImages(keep);
-        } catch { /* 清理失败不影响编辑，下次打开再清 */ }
+        } catch (error) { console.warn('[千幕] 书摘成图图片整理没完成，下次打开再清', error); }
     }
     // input：{key 稿件键, stamp 原文更新标记, body 原文, fields 占位字段, scope, dialogue, lines, filename}
     async function open(input) {
@@ -1961,8 +2403,9 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (dialog.open) dialog.close();
         dialog.remove();
         editor.hidden = true; editor.replaceChildren();
-        for (const url of imageUrls.values()) if (url) URL.revokeObjectURL(url);
-        imageUrls.clear(); families.clear(); fontFailed.clear();
+        for (const url of [...imageUrls.values(), ...maskPreviews.values()]) if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
+        imageUrls.clear(); maskPreviews.clear(); families.clear(); fontFailed.clear();
+        endPick(); cancelAnimationFrame(wrapFrame); wrapFrame = 0;
         measurer?.dispose(); measurer = null; measurerCss = null;
         try { fontProvider?.release?.(); } catch { /* 字体库已关 */ }
         fontProvider = null; fontList = [];

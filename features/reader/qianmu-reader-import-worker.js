@@ -1,0 +1,23 @@
+// 伴读导入的 Worker：纯 CPU 的活放这里（TXT 编码试解与分章、各规则命中计数、SHA-256），主线程不卡。
+// 只引入不碰 DOM 的叶子模块。消息：{id, op, payload} → {id, ok, value} | {id, ok:false, error}。
+import { analyzeTxtBuffer, splitTxtUnits } from './qianmu-reader-txt.js';
+import { sha256Hex } from './qianmu-reader-media.js';
+
+// 传 File／Blob 时 Worker 自己读：主线程不必为了发消息把整本书复制一遍。
+const bytesOf = async (blob, buffer) => new Uint8Array(blob ? await blob.arrayBuffer() : buffer);
+
+const OPS = {
+  'txt-analyze': async ({ blob, buffer, encoding, rule, custom, fallbackChars }) => analyzeTxtBuffer(await bytesOf(blob, buffer), { encoding, rule, custom, fallbackChars }),
+  'txt-split': ({ projection, rule, custom, fallbackChars }) => splitTxtUnits(projection, { rule, custom, fallbackChars }),
+  sha256: async ({ blob, buffer }) => sha256Hex(await bytesOf(blob, buffer)),
+};
+
+self.onmessage = async event => {
+  const { id, op, payload } = event.data || {};
+  try {
+    if (!OPS[op]) throw new Error(`unknown op ${op}`);
+    self.postMessage({ id, ok: true, value: await OPS[op](payload || {}) });
+  } catch (error) {
+    self.postMessage({ id, ok: false, error: { message: String(error?.message || error), name: String(error?.name || 'Error') } });
+  }
+};

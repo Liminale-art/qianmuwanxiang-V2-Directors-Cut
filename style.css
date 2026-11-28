@@ -5950,6 +5950,30 @@ body.sd-qm-modal-open #qr--buttons { display: none !important; }
 }
 .sd-reader-toc-item:hover { background: var(--sd-glass-weak); }
 .sd-reader-toc-item.active { color: var(--sd-accent); font-weight: 600; }
+/* 新书的目录树：按层级缩进；没进目录的单元带一个小标记 */
+.sd-reader-toc-item[style*="--depth"] { padding-left: calc(12px + var(--depth, 0) * 1.1em); }
+.sd-reader-toc-item em, .sd-reader-intake-row em { font-style: normal; font-size: .78em; color: var(--sd-muted); margin-left: .6em; }
+.sd-reader-toc-item.is-untoc { color: var(--sd-muted); }
+
+/* 导入预览 */
+.sd-reader-intake { display: flex; flex-direction: column; gap: 8px; text-align: left; min-width: min(460px, 100%); }
+.sd-reader-intake-field { display: flex; align-items: center; gap: 10px; margin: 0; }
+.sd-reader-intake-field > span { flex: 0 0 3em; color: var(--SmartThemeBodyColor, inherit); opacity: .75; font-size: .9em; }
+.sd-reader-intake-field > input, .sd-reader-intake-field > select { flex: 1; min-width: 0; margin: 0; }
+.sd-reader-intake-custom { display: flex; flex-wrap: wrap; gap: 6px; padding-left: calc(3em + 10px); }
+.sd-reader-intake-custom[hidden], .sd-reader-intake-custom [hidden] { display: none !important; }
+.sd-reader-intake-custom select, .sd-reader-intake-custom input { margin: 0; width: auto; min-width: 0; }
+.sd-reader-intake-simple { display: flex; gap: 6px; flex: 1; min-width: 0; }
+.sd-reader-intake-simple input { flex: 1 1 4em; }
+.sd-reader-intake-regex { flex: 1 1 12em; }
+.sd-reader-intake-error { color: var(--sd-danger, #c0392b); font-size: .85em; padding-left: calc(3em + 10px); }
+.sd-reader-intake-stats { font-size: .88em; opacity: .8; }
+.sd-reader-intake-toc { list-style: none; margin: 0; padding: 6px 0; max-height: 40vh; overflow-y: auto; border-top: 1px solid var(--SmartThemeBorderColor, rgba(127,127,127,.25)); }
+.sd-reader-intake-row { padding: 4px 0 4px calc(var(--depth, 0) * 1.1em); font-size: .9em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sd-reader-intake-row.is-untoc > span { opacity: .7; }
+.sd-reader-intake-warn { margin: 0; padding-left: 1.2em; font-size: .82em; opacity: .8; }
+/* 导入中：书架的加号外圈显示读到第几个文件 */
+#story-director-modal .sd-reader-import-fab.sd-reader-import-busy { background-image: conic-gradient(rgba(255,255,255,.45) var(--sd-import-p, 0%), transparent 0); pointer-events: none; }
 .sd-reader-panel-empty { padding: 28px 16px; text-align: center; color: var(--sd-muted); font-size: .85em; line-height: 1.7; }
 .sd-reader-note-item { position: relative; padding: 11px 12px; border: 1px solid var(--sd-hairline); border-radius: 11px; background: var(--sd-glass-weak); margin: 7px 2px; }
 .sd-reader-note-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }

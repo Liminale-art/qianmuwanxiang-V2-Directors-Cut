@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { sourceOptions, secretKeyFor, buildProfile, quickList, rowHtml, copyProfile, copyName, snapshotItems, applySnapshotChoice } from '../qianmu-api-quick.js';
+import { sourceOptions, secretKeyFor, buildProfile, quickList, rowHtml, copyProfile, copyName, snapshotItems, applySnapshotChoice, muteRegexReloadNotice, presetState } from '../qianmu-api-quick.js';
 
 const KEYS = { CUSTOM: 'api_key_custom', OPENAI: 'api_key_openai', MAKERSUITE: 'api_key_makersuite', CLAUDE: 'api_key_claude' };
 
@@ -102,4 +102,23 @@ test('the quick switch no longer follows the Qianmu theme: no portal theme mount
   assert.match(css, /--SmartThemeBodyColor/); assert.match(css, /--SmartThemeBlurTintColor/); assert.match(css, /--SmartThemeBorderColor/);
   assert.match(quick, />新建连接<\/button><button[^>]*>新建分组<\/button><button[^>]*>将当前ST设置存为方案<\/button>/);
   assert.doesNotMatch(quick, />＋|当前连接<\/h4>|<datalist/);
+});
+
+test('while switching, only ST’s "preset has regex, reload chat" notice is muted, and only if API and preset stayed the same', () => {
+  const shown = [];
+  const toastr = { info(message, title) { shown.push(title); return 'toast'; } };
+  let current = { mainApi: 'openai', preset: '甲<预设>' };
+  const release = muteRegexReloadNotice(toastr, () => current);
+  const reload = () => {};
+  assert.equal(toastr.info('Reload the chat<br><u>Click here</u>', "Preset '甲&lt;预设&gt;' contains enabled regex scripts", { onclick: reload }), undefined);
+  assert.equal(toastr.info('API set to custom, trying to connect..'), 'toast');
+  assert.equal(toastr.info('<u>x</u>', 'Preset 乙', { onclick: reload }), 'toast', 'another preset name passes');
+  current = { mainApi: 'openai', preset: '乙' };
+  assert.equal(toastr.info('Reload<br><u>now</u>', "Preset '甲<预设>' contains enabled regex scripts", { onclick: reload }), 'toast', 'preset changed: the notice is real');
+  release();
+  assert.equal(toastr.info('Reload<br><u>now</u>', "Preset '甲<预设>'", { onclick: reload }), 'toast', 'released');
+  assert.equal(typeof toastr.info, 'function');
+  assert.deepEqual(presetState({ mainApi: 'openai', getPresetManager: () => ({ getSelectedPresetName: () => ' P ' }) }), { mainApi: 'openai', preset: 'P' });
+  assert.deepEqual(presetState({}), { mainApi: '', preset: '' });
+  const noop = muteRegexReloadNotice(undefined, () => current); noop();
 });

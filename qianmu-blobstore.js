@@ -414,6 +414,22 @@ export function createReaderPackageReader({check = () => {}} = {}) {
       };
     });
   };
+  // 某本书在某个附属仓里的全部条目（键以 `${bookId}::` 开头）：[{key, value}]，同一事务里读完。
+  const scanPrefix = async (name, bookId) => {
+    check();
+    if (!blobStoreAvailable()) throw new Error('伴读存储不可用，未读取备份原件。');
+    const db = await openDB();
+    check();
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(name, 'readonly'), result = [];
+      const failure = event => event?.target?.error || transaction.error || new Error('伴读原件读取未能完成。');
+      transaction.onerror = event => reject(failure(event));
+      transaction.onabort = event => reject(failure(event));
+      transaction.oncomplete = () => { try { check(); resolve(result); } catch (error) { reject(error); } };
+      const request = transaction.objectStore(name).openCursor(IDBKeyRange.bound(`${bookId}::`, `${bookId}::￿`));
+      request.onsuccess = () => { const cursor = request.result; if (!cursor) return; result.push({ key: String(cursor.key), value: cursor.value }); cursor.continue(); };
+    });
+  };
   return {
     getBook: key => get(STORE_BOOKS, key), getCover: key => get(STORE_COVERS, key),
     listBookIds: () => scan(STORE_BOOKS, key => key, true),
@@ -422,6 +438,9 @@ export function createReaderPackageReader({check = () => {}} = {}) {
     listReaderImages: () => scan(STORE_IMAGES, (key, blob) => ({key:String(key), blob})),
     listReaderVectorKeys: () => scan(STORE_VECTORS, key => key, true),
     getReaderNotes: key => get(STORE_READER_NOTES, key),
+    getSource: key => get(STORE_READER_SOURCES, key),
+    listDocs: bookId => scanPrefix(STORE_READER_DOCS, bookId),
+    listAssets: bookId => scanPrefix(STORE_READER_ASSETS, bookId),
     listAudio: () => scan(STORE_AUDIO, (key, value) => ({key,blob:value?.blob,meta:value?.meta || {},createdAt:value?.createdAt || 0})),
     listRetLog: async () => (await scan(STORE_RETLOG, (id, value) => ({id,...(value || {})}))).sort((a,b)=>(b.at || 0)-(a.at || 0)),
   };
@@ -466,6 +485,9 @@ export function createReaderPackageWriter({check = () => {}} = {}) {
     putReaderVectors: (key, record) => put(STORE_VECTORS, key, {...record, updatedAt:Date.now()}),
     // 恢复出来的笔记算作此刻写入：账户里较旧的一份进冲突留底，不把刚恢复的覆盖掉。
     putReaderNotes: (key, record) => put(STORE_READER_NOTES, String(key), {...record, updatedAt:Date.now()}),
+    putReaderDoc: (key, value) => put(STORE_READER_DOCS, String(key), value),
+    putReaderAsset: (key, value) => put(STORE_READER_ASSETS, String(key), value),
+    putReaderSource: (key, value) => put(STORE_READER_SOURCES, String(key), value),
     async bulkPutAudio(entries, {onProgress = () => {}} = {}) {
       check();
       if (!blobStoreAvailable()) throw new Error('伴读存储不可用，未导入音频。');
@@ -678,6 +700,72 @@ export async function deleteReaderBookData(bookId, { deleteMemory = false, archi
 export async function listBookIds() {
   return createReaderPackageReader().listBookIds();
 }
+
+// ── 伴读新导入（S2）：先写附属仓，书记录最后写；书记录写成才算导入成功 ──
+// docs：[[`${bookId}::d${i}` | `${bookId}::notes`, value]]；assets：[[`${bookId}::css::n` | `${bookId}::font::n`, value]]；
+// images：[{n, blob}]；source：{blob, name, type, size, sha256, importedAt}；cover：Blob | null。
+// 中途失败：已写的附属条目按书的键前缀删掉（书记录还没写，这本书从没出现过），再把错误抛给调用方。
+const IMPORT_IMAGE_BATCH = 24;
+function putAll(db, storeName, entries) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error(`${storeName} write failed`));
+    tx.onabort = () => reject(tx.error || new Error(`${storeName} write aborted`));
+    const target = tx.objectStore(storeName);
+    for (const [key, value] of entries) target.put(value, key);
+  });
+}
+async function removeImportedParts(db, bookId) {
+  await new Promise((resolve, reject) => {
+    const stores = [STORE_READER_DOCS, STORE_READER_ASSETS, STORE_IMAGES, STORE_READER_SOURCES, STORE_COVERS];
+    const tx = db.transaction([STORE_BOOKS, ...stores], 'readwrite');
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('import cleanup aborted'));
+    const check = tx.objectStore(STORE_BOOKS).getKey(bookId);
+    check.onsuccess = () => {
+      if (check.result !== undefined) return;   // 书记录在：不是这次导入半途留下的，不动
+      const range = IDBKeyRange.bound(`${bookId}::`, `${bookId}::￿`);
+      for (const name of [STORE_READER_DOCS, STORE_READER_ASSETS, STORE_IMAGES]) tx.objectStore(name).delete(range);
+      tx.objectStore(STORE_READER_SOURCES).delete(bookId);
+      tx.objectStore(STORE_COVERS).delete(bookId);
+    };
+  });
+}
+export async function writeImportedBook(bookId, { record, docs = [], assets = [], images = [], source = null, cover = null }, { onProgress = () => {} } = {}) {
+  if (typeof bookId !== 'string' || !bookId || !record || record.format !== 2) throw new TypeError('书记录无效');
+  const prefix = `${bookId}::`;
+  if ([...docs, ...assets].some(([key]) => typeof key !== 'string' || !key.startsWith(prefix))) throw new TypeError('附属条目的键不属于这本书');
+  const db = await openDB();
+  try {
+    if (docs.length) await putAll(db, STORE_READER_DOCS, docs);
+    if (assets.length) await putAll(db, STORE_READER_ASSETS, assets);
+    for (let i = 0; i < images.length; i += IMPORT_IMAGE_BATCH) {
+      await putAll(db, STORE_IMAGES, images.slice(i, i + IMPORT_IMAGE_BATCH).map(({ n, blob }) => [imageKey(bookId, n), blob]));
+      onProgress({ images: Math.min(images.length, i + IMPORT_IMAGE_BATCH), total: images.length });
+    }
+    if (source) await putAll(db, STORE_READER_SOURCES, [[bookId, source]]);
+    if (cover) await putAll(db, STORE_COVERS, [[bookId, cover]]);
+    await putAll(db, STORE_BOOKS, [[bookId, { ...record, savedAt: Date.now() }]]);
+  } catch (error) {
+    try { await removeImportedParts(db, bookId); }
+    catch (cleanupError) { console.warn('[qianmu] reader import cleanup failed', cleanupError); }
+    throw error;
+  }
+  return bookId;
+}
+
+export async function getReaderDoc(key) {
+  const s = await store(STORE_READER_DOCS, 'readonly');
+  return reqP(s.get(String(key)));
+}
+
+export async function getReaderSource(bookId) {
+  const s = await store(STORE_READER_SOURCES, 'readonly');
+  return reqP(s.get(String(bookId)));
+}
+
 
 // ── 伴读：封面图 ─────────────────────────────────────────────
 

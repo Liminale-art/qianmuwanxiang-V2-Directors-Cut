@@ -106,8 +106,13 @@ export function imageIdsOf(value) {
     if (!value || typeof value !== 'object') return ids;
     if (value.bg?.image) ids.push(value.bg.image);
     for (const layout of [...(value.pages || []), value.restLayout, value.first, value.rest]) {
-        for (const element of layout?.elements || []) if (element?.image?.id) ids.push(element.image.id);
+        for (const element of layout?.elements || []) {
+            if (element?.image?.id) ids.push(element.image.id);
+            if (element?.shape?.mask?.id) ids.push(element.shape.mask.id);   // 导入蒙版做的形状
+        }
     }
+    // 设置里的蒙版库（形状菜单里导入过的蒙版）
+    for (const mask of Array.isArray(value.masks) ? value.masks : []) if (typeof mask?.id === 'string') ids.push(mask.id);
     return ids;
 }
 
