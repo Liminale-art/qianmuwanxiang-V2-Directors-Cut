@@ -674,9 +674,31 @@ test('items with raw read through ST formatting inside a mes_text container; oth
     assert.equal(body.innerHTML, '<div class="bar">HP 10</div>');
     assert.deepEqual(calls[0], ['<status>HP 10</status>', {charName: '角色甲', source: raw.source}]);
     click(f, '返回收藏列表'); click(f, '阅读收藏：plain');
-    assert.deepEqual(text(f).children.map(node => [node.tagName, node.textContent]), [['P', '甲'], ['P', '乙']]);
+    const plain = text(f).children;
+    assert.deepEqual(plain.map(node => node.className), ['mes_text qm-collection-plain'], 'plain items read in the same mes_text container so floor typography reaches them');
+    assert.deepEqual(plain[0].children.map(node => [node.tagName, node.textContent]), [['P', '甲'], ['P', '乙']]);
     click(f, '返回收藏列表'); click(f, '阅读收藏：broken');
-    assert.deepEqual(text(f).children.map(node => node.textContent), ['纯文本'], 'a formatter failure falls back to plain text');
+    assert.deepEqual(text(f).children[0].children.map(node => node.textContent), ['纯文本'], 'a formatter failure falls back to plain text');
+});
+
+test('the reader drops the <q> element marks as ST does inside .mes, and shares the floor typography rules', async () => {
+    const panelCss = await readFile(new URL('../qianmu-text-collection-panel.css', import.meta.url), 'utf8');
+    // ST keeps the source quote characters inside <q>; its `.mes q:before/after {content: ''}` does not reach a reader outside .mes.
+    assert.match(panelCss, /\.qm-collection-panel \.mes_text q::before, \.qm-collection-panel \.mes_text q::after \{ content: ''; \}/);
+    assert.match(panelCss, /body:not\(\.sd-prose-layout\) \.qm-collection-panel \.qm-collection-text > \.qm-collection-plain \{/, 'plain items keep the old look only while typography is off');
+    const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
+    const start = css.indexOf('html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text');
+    assert.ok(start > 0);
+    const prose = css.slice(start, css.indexOf('#story-director-input-button {', start));
+    for (const rule of ['text-indent: var(--sd-prose-indent) !important', 'line-height: var(--sd-prose-line-height) !important', 'margin-block: 0 var(--sd-prose-paragraph-gap) !important',
+        'letter-spacing: var(--sd-prose-letter-spacing, normal) !important', 'font-size: var(--sd-prose-font-size) !important', 'text-align: justify !important',
+        'font-size: calc(var(--sd-prose-drop-scale) * 1em) !important', 'height: var(--sd-prose-paragraph-gap) !important', 'width: var(--sd-prose-indent) !important']) {
+        const at = prose.indexOf(rule);
+        assert.ok(at > 0, rule);
+        const selector = prose.slice(prose.lastIndexOf('}', at) + 1, prose.indexOf('{', prose.lastIndexOf('}', at) + 1));
+        assert.match(selector, /:is\(#chat \.mes(?::not\(\[is_user="true"\]\))?, \.qm-collection-text\) \.mes_text/, `${rule} reaches the reader through the floor selector`);
+    }
+    assert.doesNotMatch(prose, /(?<!:is\()#chat \.mes \.mes_text(?!\[data-sd-prose-expanded| ?\[data-sd-prose-mixed="1"\] > \.sd-prose-run\[data-sd-prose-expanded)/, 'only the chat-column width expansion stays chat-only');
 });
 
 test('editing a raw item edits its source and re-derives the plain text on save', async t => {

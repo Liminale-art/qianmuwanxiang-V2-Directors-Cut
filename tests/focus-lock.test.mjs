@@ -99,7 +99,7 @@ test('focus passes its current admission through to the asynchronous book opener
   assert.equal(await c.focusClockEnterReading(),false);assert.equal(checked,true);
 });
 test('the reader timer suspends only the portal and does not reset identity or dialogue owner',()=>{
-  const {c,calls}=focusFixture();const view={bookId:'book',companionAvatar:'A',chapterIndex:2,scrollRatio:.7};c.readerView=view;
+  const {c,calls}=focusFixture();const view={bookId:'book',companionAvatar:'A',chapterIndex:2,offset:7};c.readerView=view;
   c.focusClockShowPanel();assert.equal(c.readerView,view);assert.equal(c.activeTab,'focus');assert.ok(calls.includes('unmount'));
   assert.doesNotMatch(section('focusClockShowPanel'),/coreadCloseReader|readerView = null|coreadLoadDialog/);
 });

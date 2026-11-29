@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
-import {isRichProse, syncRichProseRuns, clearRichProseRuns, proseLayoutTargets, prepareRichProseRuns, clearProseBreakMarks, changedProseRoots, syncDropCap, dropCapStart} from '../qianmu-prose-rich-compat.js';
+import {isRichProse, syncRichProseRuns, clearRichProseRuns, proseLayoutTargets, prepareRichProseRuns, clearProseBreakMarks, changedProseRoots, syncDropCap, dropCapStart, markProseBreaks, markDropCaps, layoutProseRoot} from '../qianmu-prose-rich-compat.js';
 
 const css=await readFile(new URL('../style.css',import.meta.url),'utf8');
 
@@ -212,16 +212,83 @@ test('CSS formats only owned prose runs within mixed messages',()=>{
 });
 
 test('split-break formatting reaches ordinary mixed prose but never the sibling card',()=>{
-  class Element {}
-  const proseBreak={dataset:{},nextSibling:null,closest:()=>null,after:(...nodes)=>{assert.equal(nodes.length,2);}};
-  const cardBreak={dataset:{}};
-  const run={querySelectorAll:()=>[proseBreak]},message={querySelectorAll:()=>[cardBreak]};
-  const context=vm.createContext({Element,document:{createElement:()=>({dataset:{},setAttribute(){}})},
-    proseLayoutSettings:()=>({active:true,splitBreaks:true}),proseLayoutMessageRoots:()=>[message],proseLayoutTargets:()=>[run],proseLayoutClearBreakMarks:()=>{throw Error('must not clear active mixed prose');}});
-  vm.runInContext(section('proseLayoutMarkBreaks'),context);
-  context.proseLayoutMarkBreaks({});
+  let added=null;
+  const proseBreak={dataset:{},nextSibling:null,closest:()=>null,after:(...nodes)=>{added=nodes;}};
+  const cardBreak={dataset:{},nextSibling:null,closest:()=>null,after:()=>{throw Error('card breaks stay untouched');}};
+  const run={nodeType:1,dataset:{sdProseRun:'1'},classList:{contains:name=>name==='sd-prose-run'},querySelectorAll:()=>[proseBreak]};
+  const card={nodeType:1,dataset:{},classList:{contains:()=>false},querySelectorAll:()=>[cardBreak]};
+  const created=[];
+  const message={dataset:{sdProseMixed:'1'},children:[run,card],ownerDocument:{createElement:()=>{const node={dataset:{},setAttribute(){}};created.push(node);return node;}},
+    querySelectorAll:()=>{throw Error('must not clear active mixed prose');}};
+  markProseBreaks(message,true);
   assert.equal(proseBreak.dataset.sdProseBreak,'1');
   assert.equal(cardBreak.dataset.sdProseBreak,undefined);
+  assert.deepEqual(added,created);
+  assert.deepEqual(added.map(node=>[node.dataset.sdProseGap,node.dataset.sdProseIndent]),[['1',undefined],[undefined,'1']]);
+  let cleared=0;
+  markProseBreaks({querySelectorAll:()=>{cleared++;return [];}},false);
+  assert.equal(cleared,3,'turning split breaks off clears the owned spacers and br marks');
+});
+
+test('chat floors hand split breaks and drop caps to the shared marker with the chat-only conditions',()=>{
+  const calls=[];
+  const user={closest:()=>({getAttribute:()=> 'true'})},reply={closest:()=>({getAttribute:()=>null})};
+  const context=vm.createContext({proseLayoutSettings:()=>({active:true,splitBreaks:false,dropCap:true}),proseLayoutMessageRoots:()=>[reply,user],
+    markProseBreaks:(message,on)=>calls.push(['breaks',message,on]),markDropCaps:rows=>calls.push(['drop',rows])});
+  vm.runInContext(section('proseLayoutMarkBreaks')+section('proseLayoutMarkDropCap'),context);
+  context.proseLayoutMarkBreaks({});context.proseLayoutMarkDropCap({});
+  assert.deepEqual(calls[0],['breaks',reply,false]);assert.deepEqual(calls[1],['breaks',user,false]);
+  assert.equal(calls[2][0],'drop');
+  assert.deepEqual(calls[2][1].map(row=>[row.message,row.on]),[[reply,true],[user,false]],'user floors never get a drop cap');
+});
+
+function measuredDom(lineTops){
+  const d=dom(),document=d.element('div').ownerDocument;
+  document.defaultView={getComputedStyle:(_node,pseudo)=>({fontSize:pseudo?'50px':'18px',fontStyle:'normal',fontWeight:'400',fontFamily:'serif'})};
+  document.createRange=()=>({selectNodeContents(){},setStart(){},setEndBefore(){},getClientRects:()=>lineTops.map(top=>({width:10,height:18,top}))});
+  document.createElement=(tag)=>tag==='canvas'?{getContext:()=>({font:'',measureText:()=>({actualBoundingBoxDescent:10})})}:d.element(tag);
+  return {d,document};
+}
+const styleOf=()=>{const values=new Map();return {getPropertyValue:name=>values.get(name)||'',setProperty:(name,value)=>values.set(name,value),removeProperty:name=>values.delete(name)};};
+
+test('drop cap marking measures once per paragraph: a one-line first paragraph sits on its line, a longer one drops',()=>{
+  const {d}=measuredDom([0]),message=d.element('div'),p=d.element('p');
+  message.style=styleOf();message.removeAttribute=()=>{};message.getAttribute=()=>'';
+  p.appendChild(d.text('「短句」'));message.appendChild(p);
+  markDropCaps([{message,on:true}]);
+  assert.equal(p.dataset.sdProseDrop,'1');assert.equal(p.dataset.sdProseDropLine,'1');
+  assert.equal(message.style.getPropertyValue('--sd-prose-drop-raise'),'3.20px','raise = ink ratio 0.1 × (50 − 18)');
+  const tall=measuredDom([0,30]),other=tall.d.element('div'),q=tall.d.element('p');
+  other.style=styleOf();other.removeAttribute=()=>{};other.getAttribute=()=>'';
+  q.appendChild(tall.d.text('两行的首段'));other.appendChild(q);
+  markDropCaps([{message:other,on:true}]);
+  assert.equal(q.dataset.sdProseDrop,'1');assert.equal(q.dataset.sdProseDropLine,undefined);
+  assert.equal(other.style.getPropertyValue('--sd-prose-drop-raise'),'');
+  markDropCaps([{message:other,on:false}]);
+  assert.equal(q.dataset.sdProseDrop,undefined,'off clears the mark');
+});
+
+test('a reading view outside the chat follows the typography switches applied on body',()=>{
+  const {d,document}=measuredDom([0,30]);
+  const classes=new Set();document.body={classList:{contains:name=>classes.has(name)}};
+  const message=d.element('div'),p=d.element('p'),card=d.element('div','np-min-card'),tail=d.element('p');
+  message.style=styleOf();message.removeAttribute=()=>{};message.getAttribute=()=>'';
+  p.appendChild(d.text('第一段正文'));card.appendChild(d.text('卡片'));tail.appendChild(d.text('尾段'));
+  [p,card,tail].forEach(node=>message.appendChild(node));
+  layoutProseRoot(message);
+  assert.deepEqual(message.childNodes,[p,card,tail],'typography off: nothing is marked or moved');
+  assert.equal(p.dataset.sdProseDrop,undefined);
+  classes.add('sd-prose-layout');
+  layoutProseRoot(message);
+  assert.equal(message.dataset.sdProseMixed,'1','cards split from prose exactly as on a floor');
+  assert.equal(message.childNodes[1],card);
+  assert.equal(p.dataset.sdProseDrop,undefined,'drop cap switch off');
+  classes.add('sd-prose-drop-cap');
+  layoutProseRoot(message);
+  assert.equal(p.dataset.sdProseDrop,'1');assert.equal(tail.dataset.sdProseDrop,undefined);
+  classes.delete('sd-prose-drop-cap');
+  layoutProseRoot(message);
+  assert.equal(p.dataset.sdProseDrop,undefined);
 });
 
 test('preparing a dynamically decorated floor clears old width once, then restores plain prose after card removal',()=>{

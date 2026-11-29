@@ -4,6 +4,7 @@ import {sameTextCollectionItem} from './qianmu-text-collection.js';
 import {createTextCollectionOrganizationView} from './qianmu-text-collection-organization-view.js?v=1.59.419';
 import {filterTextCollectionItems, textCollectionItemOrganization} from './qianmu-text-collection-organization.js';
 import {normalizeTextCollectionTagRules, textCollectionPlainText} from './qianmu-text-collection-markup.js';
+import {layoutProseRoot} from './qianmu-prose-rich-compat.js?v=1.59.414';
 
 // Isolated candidate: the caller owns the account lifetime, themed parent and
 // stylesheet. Closing this view does not dispose the collection's data session.
@@ -135,6 +136,14 @@ export function createTextCollectionPanel({parent, collection, isCurrent, copyTe
     listView.append(toolbar, rulesSheet, resumeDraft, list);
     const reader = make('article', 'qm-collection-text');
     reader.addEventListener('scroll', () => { if (route === 'read') readScroll = reader.scrollTop; });
+    let readBody = null, readWidth = 0;
+    const Resize = doc.defaultView?.ResizeObserver;
+    const readResize = typeof Resize === 'function' ? new Resize(entries => {
+        const width = Math.round(entries[entries.length - 1]?.contentRect?.width || 0);
+        if (width === readWidth) return;
+        readWidth = width; layoutRead();
+    }) : null;
+    readResize?.observe(reader);
     const editorControl = createTextCollectionEditor({document: doc, onChange: text => {
         if (!current() || !draft || busy()) return;
         if (hasRaw(draft)) draft.raw = text; else draft.text = text;
@@ -205,6 +214,11 @@ export function createTextCollectionPanel({parent, collection, isCurrent, copyTe
     }
     function plainParagraphs(text) {
         return displayText(text).split(/\n[\t ]*\n/).filter(value => value.trim()).map(value => make('p', '', value));
+    }
+    // 楼层排版里要靠脚本标记的几项（卡片与正文分块、换行整理、首字下沉）在阅读页同样跑一遍；首段是否只排一行随宽度变，宽度变了重量。
+    function layoutRead() {
+        if (route !== 'read' || !readBody?.isConnected) return;
+        try { layoutProseRoot(readBody); } catch (error) { console.warn('[Qianmu] Collection typography failed', error); }
     }
     function endSelection() { multi = false; selection.clear(); }
     function busy() { return pending || ['loading', 'refreshing', 'saving'].includes(snapshot?.phase); }
@@ -384,13 +398,19 @@ export function createTextCollectionPanel({parent, collection, isCurrent, copyTe
             if (key !== readKey) {
                 readKey = key;
                 // 带原文的条目按楼层的样子显示：ST 格式化结果放进 mes_text 容器，让正则自带的样式照样生效。
+                // 没有原文的条目同样放进 mes_text 容器：开着排版时两种条目都跟楼层同一套规则。
                 const html = hasRaw(item) ? formatted(item.raw, item) : null;
                 if (html !== null) {
-                    const body = make('div', 'mes_text qm-collection-raw');
-                    body.innerHTML = html;
-                    reader.replaceChildren(body);
-                } else reader.replaceChildren(...plainParagraphs(item.text));
+                    readBody = make('div', 'mes_text qm-collection-raw');
+                    readBody.innerHTML = html;
+                } else {
+                    readBody = make('div', 'mes_text qm-collection-plain');
+                    readBody.append(...plainParagraphs(item.text));
+                }
+                reader.replaceChildren(readBody);
             }
+            // 每次显示都按当前排版重标（关掉面板改过排版再打开同一条也对得上）。
+            layoutRead();
             reader.scrollTop = readScroll;
         }
         const readFloor = route === 'read' ? floorLookup()(item.source) : null;
@@ -539,6 +559,7 @@ export function createTextCollectionPanel({parent, collection, isCurrent, copyTe
     function dispose() {
         close(); disposed = true; draft = null; snapshot = null; selection.clear();
         organizeView.dispose(); loadedWindows.clear(); list.replaceChildren(); reader.replaceChildren(); editorControl.clear();
+        readResize?.disconnect(); readBody = null;
     }
     return Object.freeze({open, collect, close, dispose});
 }

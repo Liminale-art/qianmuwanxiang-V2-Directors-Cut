@@ -285,6 +285,8 @@ export function sanitizeCssValue(rawValue, ctx) {
     if (unit === 'vh') return `${lead}calc(var(--qm-vh)*${round(n)})`;
     if (unit === 'vw') return `${lead}calc(var(--qm-vw)*${round(n)})`;
     if (ctx.prop === 'font-size' && unit === 'px') return `${lead}calc(var(--qm-fs)*${round(n / 16)})`;
+    // 渲染时：小尺寸（≤64px，多是字形图、角标）跟着字号走，书是按 16px 正文排的
+    if (ctx.scalePx && unit === 'px' && Math.abs(n) <= 64 && n !== 0 && /^(?:min-|max-)?(?:width|height)$/.test(ctx.prop)) return `${lead}calc(var(--qm-fs)*${round(n / 16)})`;
     if (ctx.prop === 'font-size' && unit === 'pt') return `${lead}calc(var(--qm-fs)*${round(n / 12)})`;
     return m;
   });
@@ -363,6 +365,19 @@ function selectorInfoOf(selector, resolveUrl) {
   };
 }
 
+/**
+ * 只管一个文档的样式（文档里自带的 <style>）：每条选择器限在 .qm-html.<scope> 之下。
+ * scope 形如 qm-d5；渲染时这个文档的 qm-html 外层带同名类。
+ */
+export function scopeSelector(selector, scope) {
+  if (!scope || !/^qm-d\d{1,6}$/.test(scope)) return selector;
+  return selector.split(',').map(part => {
+    const p = part.trim();
+    if (/^\.qm-html(?=$|[\s>+~.:#[])/.test(p)) return p.replace(/^\.qm-html/, `.qm-html.${scope}`);
+    return `.qm-html.${scope} ${p}`;
+  }).join(',');
+}
+
 /* ---------- 整张表 ---------- */
 
 /** 抽出 @font-face：[{family, weight, style, src:[url…]}]（url 原样，由调用方解析成书内字体）。 */
@@ -398,7 +413,8 @@ function mapFontFamilies(value, familyMap) {
 }
 
 /**
- * 净化一张书内样式表。ctx: { resolveUrl(url) → 'qm-img:n' | null, familyMap: Map<小写原名, 新名>, warn(text) }
+ * 净化一张书内样式表。ctx: { resolveUrl(url) → 'qm-img:n' | null, familyMap: Map<小写原名, 新名>, warn(text), embeddedFontsOnly,
+ *   scope（只管一个文档时：qm-d<下标>）, scalePx（渲染时：≤64px 的宽高随字号缩放） }
  * 返回净化后的 CSS 串（@font-face 已抽走，由调用方注册字体）。
  */
 export function sanitizeBookCss(text, ctx = {}) {
@@ -409,10 +425,13 @@ export function sanitizeBookCss(text, ctx = {}) {
     for (const st of statements) {
       if (rules >= MAX_CSS_RULES) { truncated = true; break; }
       if (st.type === 'rule') {
-        const selector = sanitizeSelector(st.prelude);
-        if (!selector) { if (st.prelude.length > MAX_SELECTOR) longSelectors++; continue; }
-        const info = selectorInfoOf(selector, ctx.resolveUrl);
-        const decls = parseDeclarations(st.body).map(([p, v]) => (p === 'font-family' ? [p, mapFontFamilies(v, ctx.familyMap)] : [p, v]));
+        const plain = sanitizeSelector(st.prelude);
+        if (!plain) { if (st.prelude.length > MAX_SELECTOR) longSelectors++; continue; }
+        const selector = scopeSelector(plain, ctx.scope);
+        const info = { ...selectorInfoOf(plain, ctx.resolveUrl), scalePx: !!ctx.scalePx };
+        let decls = parseDeclarations(st.body).map(([p, v]) => (p === 'font-family' ? [p, mapFontFamilies(v, ctx.familyMap)] : [p, v]));
+        // 渲染时：只写了 serif 这类通用名、没带字体文件的 font-family 不要，正文用阅读字体（方案 5.7）
+        if (ctx.embeddedFontsOnly) decls = decls.filter(([p, v]) => p !== 'font-family' || /["']?qmf-[\w-]+/.test(v));
         const body = sanitizeDeclarations(decls, info);
         rules++;
         if (body) out += `${selector}{${body}}`;

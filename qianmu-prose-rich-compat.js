@@ -264,6 +264,84 @@ export function clearProseBreakMarks(root) {
   root.querySelectorAll?.('br[data-sd-prose-break="1"]').forEach((element) => element.removeAttribute('data-sd-prose-break'));
 }
 
+// 换行整理为段落：每个普通 <br> 后补一段段距与一段缩进占位（只增占位节点，不改原文）。
+export function markProseBreaks(message, on) {
+  if (!on) { clearProseBreakMarks(message); return; }
+  const doc = message.ownerDocument;
+  for (const text of proseLayoutTargets(message)) text.querySelectorAll('br').forEach((br) => {
+    if (br.closest('pre, code, table, thead, tbody, tr, ul, ol, svg, style, script')) return;
+    br.dataset.sdProseBreak = '1';
+    const next = br.nextSibling?.nodeType === 1 ? br.nextSibling : null;
+    if (next?.dataset.sdProseGap === '1') return;
+    const gap = doc.createElement('span');
+    gap.dataset.sdProseGap = '1';
+    gap.setAttribute('aria-hidden', 'true');
+    const indent = doc.createElement('span');
+    indent.dataset.sdProseIndent = '1';
+    indent.setAttribute('aria-hidden', 'true');
+    br.after(gap, indent);
+  });
+}
+
+// 汉字字形比基线往下伸，字越大伸得越多；按基线对齐时大字底会比小字底低。用画布量出这个字在当前字体里
+// 伸到基线下的比例，把大字抬回 (大字号 − 正文字号) × 比例。字体载入后清缓存重量。
+const dropInk = { context: null, cache: new Map() };
+export function clearDropCapInk() { dropInk.cache.clear(); }
+function dropCapRaise(paragraph, letter, size) {
+  const view = paragraph.ownerDocument.defaultView;
+  const capSize = Number.parseFloat(view.getComputedStyle(paragraph, '::first-letter').fontSize) || 0;
+  if (!letter || capSize <= size) return 0;
+  const style = view.getComputedStyle(paragraph), font = `${style.fontStyle} ${style.fontWeight} 100px ${style.fontFamily}`, key = `${font}\n${letter}`;
+  let ratio = dropInk.cache.get(key);
+  if (ratio === undefined) {
+    dropInk.context ||= paragraph.ownerDocument.createElement('canvas').getContext('2d');
+    if (!dropInk.context) return 0;
+    dropInk.context.font = font;
+    ratio = Math.min(0.4, Math.max(0, Number(dropInk.context.measureText(letter).actualBoundingBoxDescent) || 0) / 100);
+    if (dropInk.cache.size > 200) dropInk.cache.clear();
+    dropInk.cache.set(key, ratio);
+  }
+  return ratio * (capSize - size);
+}
+
+// 首字下沉落在每层第一段真有字的正文上；须在换行整理之后跑。rows: [{message, on}]。
+// 首段（到第一个换行为止）在当前宽度只排一行时，下沉两行会在下面空出一行：改为坐在这一行上、
+// 字底与小字字底对齐。先量完全部，再统一写，避免逐段读写交替。抬高量写在 .mes_text 上由段落继承——
+// 段落自己带 style 属性会被当成正则作者的卡片挤出正文块。
+export function markDropCaps(rows) {
+  const marked = [];
+  for (const { message, on } of rows) {
+    const paragraph = syncDropCap(message, on ? proseLayoutTargets(message) : null);
+    if (paragraph) marked.push({ message, paragraph });
+  }
+  const measured = marked.map(({ message, paragraph }) => {
+    const start = dropCapStart(paragraph);
+    if (!start) return { message, paragraph, single: false, raise: 0 };
+    const size = Number.parseFloat(paragraph.ownerDocument.defaultView.getComputedStyle(paragraph).fontSize) || 16;
+    const single = dropCapLines(paragraph, start, size) <= 1;
+    return { message, paragraph, single, raise: single ? dropCapRaise(paragraph, start.letter, size) : 0 };
+  });
+  for (const { message, paragraph, single, raise } of measured) {
+    if (single) {
+      if (paragraph.dataset.sdProseDropLine !== '1') paragraph.dataset.sdProseDropLine = '1';
+      setDropCapRaise(message, `${raise.toFixed(2)}px`);
+    } else {
+      if (paragraph.dataset.sdProseDropLine === '1') delete paragraph.dataset.sdProseDropLine;
+      clearDropCapRaise(message);
+    }
+  }
+}
+
+// 聊天以外按楼层样子显示正文的容器（正文收藏的阅读页）：跟楼层吃同一套排版。开关取自 body 上已生效的
+// 排版类名——样式表也只认这几个类，所以两边总是一致。排版关着时什么都不标（新渲染的容器本来就没有标记）。
+export function layoutProseRoot(message) {
+  const classes = message?.ownerDocument?.body?.classList;
+  if (!classes?.contains('sd-prose-layout')) return;
+  prepareRichProseRuns([message], () => {});
+  markProseBreaks(message, classes.contains('sd-prose-split-breaks'));
+  markDropCaps([{ message, on: classes.contains('sd-prose-drop-cap') }]);
+}
+
 export function changedProseRoots(mutations, layout) {
   const roots = new Set();
   for (const mutation of mutations) {

@@ -39,7 +39,7 @@ assert.match(session, /function start[\s\S]*clock.reconcile\(\{ prepareVoice: fa
 assert.match(source, /activity: 'task'[\s\S]*bookId: ''/, '专注时钟必须支持普通任务与伴读两种活动');
 assert.match(view, /data-focus-activity="reading"[\s\S]*sd-focus-book[\s\S]*进入阅读/, '伴读模式必须能够绑定并打开具体书籍');
 assert.match(session, /progressStart:[\s\S]*progressEnd:/, '伴读专注完成记录必须保存阅读进度变化');
-assert.match(source, /sd-reader-focus-btn[\s\S]*sd-reader-focus-mini/, '阅读页必须提供专注时钟入口与实时剩余时间');
+assert.match(await readFile(new URL('../features/reader/qianmu-reader-stage-view.js', import.meta.url), 'utf8'), /sd-reader-focus-btn[\s\S]*sd-reader-focus-mini/, '阅读页必须提供专注时钟入口与实时剩余时间');
 assert.match(source, /已有另一段专注正在进行/, '阅读页不得擅自覆盖正在进行的其他书籍专注');
 assert.match(source, /const returnTab = activeTab === 'focus' \? 'focus' : 'coread'[\s\S]*activeTab = 'coread'/, '从专注进入阅读器时必须切到伴读路由，防止计时重渲染卸载阅读页');
 assert.match(source, /const returnTab = readerView\?\.returnTab === 'focus'[\s\S]*activeTab = returnTab/, '退出阅读器必须能够回到原专注页');

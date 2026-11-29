@@ -430,7 +430,7 @@ function textFixture({cap = 100, readPos = 250, slices = [], length = 400} = {})
     coreadScheduleStage: () => {},
     reader, console, MODULE_NAME: 'fixture', AbortController, DOMException,
     readerDialog: {bookId: 'book', bucket: 'A::book', loaded: true, cursor: 0, summaryFloor: 0, slices, messages: []},
-    readerView: {bookId: 'book', chapterIndex: 0, scrollRatio: 0}, readerContentCache: {bookId: 'book', chapters},
+    readerView: {bookId: 'book', chapterIndex: 0, offset: 0}, readerContentCache: {bookId: 'book', chapters},
     coreadDistilling: false, coreadDistillAbort: false, coreadDistillCtl: null, coreadMemoryWrites: 0, coreadAutoTextInFlight: false,
     coreadVectorStates: new Map(), companionCharName: () => '书友', coreadUserName: () => '我', coreadSummarySystemPrompt: () => '规则',
     coreadMemory: () => state.memory, coreadBookMeta: () => ({title: '书', mode: 'text'}), coreadDialogBucket: () => 'A::book',

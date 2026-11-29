@@ -228,7 +228,8 @@ export async function parseEpubBook(buffer, options = {}) {
     if (!html) { warnings.push(`「${d.href}」无法读取，已跳过`); docs.push({ ...d, root: { nodeType: 1, localName: 'body', attributes: [], childNodes: [] }, lang: '', dir: '', htmlClass: '', bodyClass: '' }); continue; }
     const head = findFirst(html, 'head');
     for (const link of findAll(head, 'link')) if (/\bstylesheet\b/i.test(attrOf(link, 'rel') || '') && attrOf(link, 'href')) await addCssFile(d.path, attrOf(link, 'href'));
-    for (const style of findAll(head, 'style')) cssSources.push({ base: d.path, text: textContentOf(style) });
+    // 文档里自带的 <style> 只管这一个文档（渲染时 qm-html 上带 qm-d<下标>），免得封面页的 body{text-align:center} 把全书都居中
+    for (const style of findAll(head, 'style')) cssSources.push({ base: d.path, text: textContentOf(style), scope: d.index });
     const body = findFirst(html, 'body') || html;
     const result = await sanitizeBookDocumentAsync(body, {
       doc: d.index, mode: 'import',
@@ -243,7 +244,7 @@ export async function parseEpubBook(buffer, options = {}) {
       resolveImage: src => imageFor(d.path, src),
       resolveCssUrl: url => { const n = imageFor(d.path, url); return n ? `qm-img:${n}` : null; },
     }, pause);
-    for (const text of result.styles) cssSources.push({ base: d.path, text });
+    for (const text of result.styles) cssSources.push({ base: d.path, text, scope: d.index });
     for (const w of result.warnings) if (!warnings.includes(w)) warnings.push(w);
     const cls = el => String(attrOf(el, 'class') || '').split(/\s+/).filter(w => /^[A-Za-z0-9_-]{1,64}$/.test(w)).slice(0, 16).join(' ');
     docs.push({ ...d, root: result.root, lang: attrOf(html, 'xml:lang') || attrOf(html, 'lang') || '', dir: attrOf(html, 'dir') || '', htmlClass: cls(html), bodyClass: cls(body) });
@@ -298,7 +299,7 @@ export async function parseEpubBook(buffer, options = {}) {
   const css = [];
   for (const src of cssSources) {
     const text = sanitizeBookCss(src.text, {
-      familyMap,
+      familyMap, scope: Number.isInteger(src.scope) ? `qm-d${src.scope}` : '',
       resolveUrl: url => { const n = imageFor(src.base, url); return n ? `qm-img:${n}` : null; },
       warn: w => { if (!warnings.includes(w)) warnings.push(w); },
     });

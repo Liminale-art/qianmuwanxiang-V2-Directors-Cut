@@ -761,6 +761,11 @@ export async function getReaderDoc(key) {
   return reqP(s.get(String(key)));
 }
 
+export async function getReaderAsset(key) {
+  const s = await store(STORE_READER_ASSETS, 'readonly');
+  return reqP(s.get(String(key)));
+}
+
 export async function getReaderSource(bookId) {
   const s = await store(STORE_READER_SOURCES, 'readonly');
   return reqP(s.get(String(bookId)));

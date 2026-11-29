@@ -7,8 +7,12 @@ const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
 
 assert.match(css, /\.sd-reader-hl-underline\s*\{[^}]*text-decoration-line:\s*underline\s*!important[^}]*text-decoration-style:\s*solid\s*!important/, '直线划线必须使用不可被 mark 边框吞掉的文字装饰线');
 
-const stage = source.slice(source.indexOf('function buildReaderStage'), source.indexOf('function renderSummaryApiCard'));
-assert.match(stage, /sd-reader-toc[^>]*data-reader-panel="toc"[^>]*style="height:\$\{listDrawerH\}px[\s\S]*sd-reader-toc-grip/, '目录、笔记和书签共用抽屉必须有固定可调高度');
+// S3：外壳标记在 features/reader/qianmu-reader-stage-view.js，划线工具条在 -tools.js；index.js 只算值、接线
+const stageView = await readFile(new URL('../features/reader/qianmu-reader-stage-view.js', import.meta.url), 'utf8');
+const readerTools = await readFile(new URL('../features/reader/qianmu-reader-tools.js', import.meta.url), 'utf8');
+const stageHost = source.slice(source.indexOf('function buildReaderStage'), source.indexOf('function renderSummaryApiCard'));
+const stage = stageHost + stageView;
+assert.match(stageView, /sd-reader-toc[^>]*data-reader-panel="toc"[^>]*style="height:\$\{m\.listDrawerH\}px[\s\S]*sd-reader-toc-grip/, '目录、笔记和书签共用抽屉必须有固定可调高度');
 assert.doesNotMatch(stage, /sd-reader-export|sd-reader-import-data|导出阅读数据|导入阅读数据/, '阅读页设置不得保留重复的导入导出按钮');
 assert.match(stage, /data-act="highlight"[^>]*><i class="fa-solid fa-underline"/, '划线主按钮必须使用明确的下划线图标');
 assert.match(stage, /data-act="copy" title="复制文字"><i class="fa-solid fa-copy"><\/i><\/button>[\s\S]*data-act="image" title="摘录成图"/, '选区工具必须以纯图标提供复制与摘录成图');
@@ -42,7 +46,8 @@ for (const [name, body] of noteFns) {
   assert.doesNotMatch(body, /meta\??\.notes/, `${name} no longer reads or writes the frozen meta.notes`);
 }
 assert.match(noteFns.find(([n]) => n === 'coreadAddHighlight')[1], /from: place \? start \+ place\.from : null, to: place \? start \+ place\.to : null[\s\S]*coreadNotesCommit\(view\)/, '新划线按选区存全局位置');
-assert.match(stage, /const chHi = coreadChapterMarks\(ci\);[\s\S]*renderReaderNotes\(notesSource\)[\s\S]*renderReaderMarks\(notesSource\)/, '阅读台从笔记记录取划线与列表');
+assert.match(stageHost, /const notesSource = coreadReaderNotes\(\);[\s\S]*notes: renderReaderNotes\(notesSource\), marks: renderReaderMarks\(notesSource\)/, '阅读台从笔记记录取列表');
+assert.match(source.slice(source.indexOf('function refreshReaderPortal'), source.indexOf('function coreadReaderTypography')), /marks: coreadChapterMarks\(readerView\.chapterIndex\)/, '书视图从笔记记录取本章划线');
 const commit = source.slice(source.indexOf('function coreadNotesCommit'), source.indexOf('// 账户取回或删掉了某几本书的笔记'));
 assert.match(commit, /meta\.noteCount = count|coreadSyncNoteCount\(view\)/);assert.doesNotMatch(commit, /saveSettings\(\)/, '改一条笔记不再上传整份设置（条数变了才由 coreadSyncNoteCount 存）');
 
@@ -62,9 +67,10 @@ const binding = source.slice(source.indexOf('function bindReaderStageEvents'), s
 assert.match(binding, /sd-reader-note-pickjump, \.sd-reader-note-keep, \.sd-reader-note-drop[\s\S]*coreadPickCandidate\(stageRoot, pickBtn\)/, '未定位里的三个按钮接通');
 assert.match(binding, /bindReaderListGrip[\s\S]*sd-reader-note-favorite[\s\S]*sd-reader-note-copy[\s\S]*sd-reader-note-image/, '阅读器必须接通抽屉高度记忆与笔记操作');
 assert.match(binding, /stageRoot\.addEventListener\('click'[\s\S]*sd-reader-note-tools-toggle[\s\S]*row\.hidden = true/, '点笔记菜单外任意位置必须自动收起菜单');
-assert.match(binding, /sel\.isCollapsed[\s\S]*!pendingMark[\s\S]*hideTools\(\)/, '用户取消正文选区时必须立即收起划线工具');
-assert.match(binding, /toolInteracting[\s\S]*pointerdown[\s\S]*pointerup/, '划线工具必须用交互锁保护选区且不得再吞掉 iOS 点击');
-assert.doesNotMatch(binding, /tools\.addEventListener\('pointerdown',\s*\(e\)[^]*e\.preventDefault/, '划线工具不得阻止 pointerdown 导致 iOS 点击失效');
+assert.match(binding, /reader\.bindReaderTools\(stageRoot, bodyEl, \(\) => readerBookView/, '划线工具条随外壳绑定');
+assert.match(readerTools, /if \(!sel\) \{[\s\S]*!pendingMark[\s\S]*hideTools\(\)/, '用户取消正文选区时必须立即收起划线工具');
+assert.match(readerTools, /toolInteracting[\s\S]*pointerdown[\s\S]*pointerup/, '划线工具必须用交互锁保护选区且不得再吞掉 iOS 点击');
+assert.doesNotMatch(readerTools, /tools\.addEventListener\('pointerdown',\s*\(e\)[^]*e\.preventDefault/, '划线工具不得阻止 pointerdown 导致 iOS 点击失效');
 assert.doesNotMatch(binding, /q\('\.sd-reader-export'\)|q\('\.sd-reader-import-data'\)/, '阅读页不得继续绑定已移除的导入导出入口');
 
 assert.match(css, /\.sd-reader-toc\s*\{[^}]*max-height:\s*82%/, '目录抽屉必须限制高度并让正文区保持可用');

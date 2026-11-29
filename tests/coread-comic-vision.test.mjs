@@ -61,8 +61,9 @@ assert.doesNotMatch(source, /sd-reader-import-input[^>]*multiple|sd-reader-refil
 assert.match(source, /comicPages \/ parsed\.chapters\.length >= \.8/, '图片型 EPUB 必须自动进入漫画阅读模式');
 assert.match(source, /!text && parsed\.pageCount && parsed\.images/, '图片型 MOBI 必须自动进入漫画阅读模式');
 assert.match(source, /mode:\s*'comic'[\s\S]*pageCount/, '漫画必须保存独立模式和页数');
-assert.match(source, /sd-reader-comic-mode/, '漫画阅读页必须有独立布局');
-assert.match(css, /\.sd-reader-comic-mode \.sd-reader-inline-img/, '漫画图片必须使用独立阅读样式');
+assert.match(await readFile(new URL('../features/reader/qianmu-reader-stage-view.js', import.meta.url), 'utf8'), /sd-reader-comic-mode/, '漫画阅读页必须有独立布局');
+// S3 起正文在书视图的影子根里，漫画页的样子写在影子根的底层样式（qm-comic）
+assert.match(await readFile(new URL('../features/reader/qianmu-reader-typography.js', import.meta.url), 'utf8'), /\.qm-comic \.qm-fig img\{max-height:none/, '漫画图片必须使用独立阅读样式');
 
 // 视觉识别严格止于当前页；默认直接保存，开了「每批先让我看一眼」才弹校对。行为测试见 coread-comic-memory.test.mjs。
 const analyze = source.slice(source.indexOf('// ── 漫画识图 ──'), source.indexOf('// 发送/生成分离'));
@@ -75,7 +76,7 @@ assert.match(source, /if \(meta\.mode === 'comic'\) return \{ ok: false, reason:
 assert.match(source, /if \(coreadBookMeta\(id\)\?\.mode === 'comic'\) return;/, '漫画不得触发自动正文蒸馏');
 
 // 图片对话：本地存储、可移除预览，书友与幕伴助手共用视觉模型但消息池仍隔离。
-assert.match(source, /sd-reader-dialog-send[\s\S]*sd-reader-dialog-image-input sd-reader-native-file[\s\S]*accept="image\/\*"[\s\S]*multiple/, '伴读输入框必须保留 iOS 兼容的原生多图控件');
+assert.match(await readFile(new URL('../features/reader/qianmu-reader-stage-view.js', import.meta.url), 'utf8'), /sd-reader-dialog-send[\s\S]*sd-reader-dialog-image-input sd-reader-native-file[\s\S]*accept="image\/\*"[\s\S]*multiple/, '伴读输入框必须保留 iOS 兼容的原生多图控件');
 assert.match(source, /coreadPersistPendingChatImages[\s\S]*putReaderImage/, '发送前必须将图片保存到本书本地媒体仓');
 assert.match(source, /coreadAppendAssistantMessage\(text, imageIds\)[\s\S]*coreadAppendUserMessage\(text, imageIds\)/, '图片必须能分别发给幕伴助手或书友');
 assert.doesNotMatch(source, /看看这张图。/, '纯图片气泡不得自动附加占位文字');

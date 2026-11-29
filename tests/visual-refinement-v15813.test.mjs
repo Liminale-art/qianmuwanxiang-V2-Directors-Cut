@@ -35,7 +35,9 @@ assert.match(styles, /#qianmu-storage-cleanup-layer \{[\s\S]*height: 100dvh !imp
 assert.match(source, /<h3>快捷盘<\/h3>\s*<div class="sd-widget-toggle-row"[^>]*>[\s\S]*>轮盘<\/span>[\s\S]*>蜂巢格<\/span>/, 'widget controls must use one active-label row');
 assert.match(focusView, /sd-focus-reset"[^>]*><i class="fa-solid fa-arrow-rotate-left"><\/i>/, 'focus reset must carry the local reset icon, including when strong lock disables the button');
 assert.match(styles, /\.sd-focus-sound-preview \{[^}]*border-radius: 9px !important/, 'focus sound preview must use a square control');
-assert.match(source, /dialogTipSeen: false[\s\S]*sd-reader-send-tip[\s\S]*长按邀请 AI 回应/, 'Coread must provide a one-time send gesture tip');
+// S3：阅读页外壳的标记在 features/reader/qianmu-reader-stage-view.js，index.js 只传 tipSeen
+assert.match(source, /dialogTipSeen: false[\s\S]*tipSeen: !!c\.dialogTipSeen/, 'Coread must provide a one-time send gesture tip');
+assert.match(await readFile(new URL('../features/reader/qianmu-reader-stage-view.js', import.meta.url), 'utf8'), /!m\.tipSeen \? '<div class="sd-reader-send-tip"[\s\S]*长按邀请 AI 回应/, 'Coread must provide a one-time send gesture tip');
 assert.match(styles, /#story-director-modal \.sd-dm \.sd-dm-bar \{[^}]*height: 34px;/, 'the storage visualization must use the taller readable bar');
 assert.doesNotMatch(styles, /\.sd-storage-ios-bar/, 'the retired storage bar leaves no styles behind');
 

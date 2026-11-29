@@ -4,10 +4,12 @@ import { readFile } from 'node:fs/promises';
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const centerView = await readFile(new URL('../qianmu-reader-center-view.js', import.meta.url), 'utf8');
 const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
+// 阅读页外壳的标记 S3 起在 features/reader/qianmu-reader-stage-view.js
+const stageView = await readFile(new URL('../features/reader/qianmu-reader-stage-view.js', import.meta.url), 'utf8');
 
-assert.equal((source.match(/class="sd-reader-dialog-center"/g) || []).length, 1, '对话抽屉必须只有一个伴读中心入口');
-assert.doesNotMatch(source, /class="sd-reader-dialog-(?:apiconf|setup|more)"/, '旧 API、设定和记忆分散入口必须移除');
-assert.ok(source.includes('fa-book-open-reader"></i> 伴读中心'), '统一全屏页标题必须为伴读中心');
+assert.equal(((source + stageView).match(/class="sd-reader-dialog-center"/g) || []).length, 1, '对话抽屉必须只有一个伴读中心入口');
+assert.doesNotMatch(source + stageView, /class="sd-reader-dialog-(?:apiconf|setup|more)"/, '旧 API、设定和记忆分散入口必须移除');
+assert.ok(stageView.includes('fa-book-open-reader"></i> 伴读中心'), '统一全屏页标题必须为伴读中心');
 assert.match(source, /\['setup',[\s\S]*\['records',[\s\S]*\['inject',[\s\S]*\['api',/, '伴读中心必须提供四个直接 tab');
 const centerStatus = centerView.slice(centerView.indexOf('function renderCoreadCenterStatusView'), centerView.indexOf('function renderCoreadSpoilerGuardView'));
 const spoilerGuard = centerView.slice(centerView.indexOf('function renderCoreadSpoilerGuardView'), centerView.indexOf('function renderCoreadGuideView'));

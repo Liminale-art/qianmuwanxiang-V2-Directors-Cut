@@ -278,10 +278,15 @@ export function buildElement(document, doc, page, element, layoutPage, ctx, z) {
 
 export const pageStyle = (doc, height) => `--paper:${doc.paper};--ink:${doc.ink};height:${height}px`;
 
-// 纸面杂色层：一块可平铺的小图（按纸色、颗粒大小生成一次），浓淡用整层透明度调，编辑页与导出同一张图。
+// 纸面杂色层：几块边长互质的平铺小图叠在同一个层上（按纸色、颗粒大小生成一次），浓淡用整层透明度调，编辑页与导出同一组图。
+// tile.layers：[{src, w, h, x, y}]（显示尺寸与起点，页面 px，最上层在前）；旧的单块 {src, size} 也认。
 export function grainStyle(doc, ctx) {
     const amount = doc.grain?.amount || 0, tile = amount > 0 ? ctx.grainTile?.(doc.paper, doc.grain.size) : null;
-    return tile ? `background-image:url("${tile.src}");background-size:${tile.size}px ${tile.size}px;opacity:${Math.round(amount) / 100}` : '';
+    if (!tile) return '';
+    const layers = tile.layers || [{src: tile.src, w: tile.size, h: tile.size, x: 0, y: 0}];
+    const list = pick => layers.map(pick).join(',');
+    return `background-image:${list(layer => `url("${layer.src}")`)};background-size:${list(layer => `${layer.w}px ${layer.h}px`)};`
+        + `background-position:${list(layer => `${layer.x}px ${layer.y}px`)};opacity:${Math.round(amount) / 100}`;
 }
 export function buildGrain(document, doc, ctx) {
     const css = grainStyle(doc, ctx);
@@ -350,67 +355,142 @@ function seeded(seed) {
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
 }
-export const grainTileSize = size => Math.min(560, Math.round(200 * (0.7 + size * 0.25)));
-// 生成一块可无缝平铺的颗粒图（同一颗粒大小的图案固定，换纸色只换颜色）；返回 PNG 的 data: 地址与边长。
-export function renderGrainTile(document, paper, size) {
-    const k = 0.7 + size * 0.25, tile = grainTileSize(size);
+// 新杂色（1.59.633 起）：旧的是一块方图平铺，小颗粒铺满整页时看得出一格一格。现在是几块边长各不相同的质数尺寸小图叠在一起，
+// 每块随机错开起点，任何两块的接缝都不对齐，整体不重复：八块细颗粒、一块稀疏的杂质与纤维、一块放大显示的云絮
+// （纸面淡淡的深浅不匀）。颗粒按格子直接写像素（比逐个画矩形快），杂质与纤维仍用画笔。总用量与旧的单块图同样的每平方像素密度。
+const MOTTLE_SCALE = 6;
+// [宽, 高]（页面 px），都是质数。细颗粒分到八块小图里，每块只占颗粒的八分之一：任何一块的周期上相关都很弱，单块里的颗粒也认不出来。
+// 显眼的杂质与长纤维单放一块稀疏的大图；云絮是低分辨率图，放大 MOTTLE_SCALE 倍显示。
+// 尺寸挑过：1500 px 以内，任意两块的整数倍都不落在 4 px 以内（几块同时对齐会叠出一处明显的重复）。
+const GRAIN_DIMS = Object.freeze({
+    fine: Object.freeze([[101, 109], [107, 113], [137, 167], [149, 173], [163, 179], [181, 193], [191, 199], [197, 211]]),
+    sparse: [349, 373], mottle: [167, 151],
+});
+export const GRAIN_PERIODS = Object.freeze([...GRAIN_DIMS.fine, GRAIN_DIMS.sparse, GRAIN_DIMS.mottle.map(value => value * MOTTLE_SCALE)]);
+const grainK = size => 0.7 + size * 0.25;
+function hslRgb(text) {
+    const [h, s, l] = /hsl\(([\d.]+) ([\d.]+)% ([\d.]+)%\)/.exec(text).slice(1).map(Number);
+    const c = (1 - Math.abs(2 * l / 100 - 1)) * s / 100, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l / 100 - c / 2;
+    const rgb = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+    return rgb.map(value => Math.round((value + m) * 255));
+}
+// 一块颗粒图。density：颗粒格（边长约 k）里撒多少粒（按格数的比例）；三成用浅色（反向）。
+function grainLayer(document, w, h, k, seed, colors, {density = 0, blobs = 0, specks = 0, fibres = 0, longFibres = 0} = {}) {
     const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = tile;
-    const context = canvas.getContext('2d');
-    const random = seeded(0x51ed27 + size * 7919), {main, minor} = grainColors(paper);
-    const between = (a, b) => a + random() * (b - a);
-    // 靠边的颗粒在对边再画一次，平铺时接得上。
+    canvas.width = w; canvas.height = h;
+    const context = canvas.getContext('2d'), image = context.createImageData(w, h), data = image.data;
+    const random = seeded(seed), between = (a, b) => a + random() * (b - a);
+    const [main, minor] = [hslRgb(colors.main), hslRgb(colors.minor)];
+    const put = (x0, y0, x1, y1, rgb, alpha) => {
+        const a = Math.round(alpha * 255);
+        for (let y = y0; y < y1; y++) {
+            const row = ((y % h + h) % h) * w;
+            for (let x = x0; x < x1; x++) {
+                const at = (row + (x % w + w) % w) * 4;
+                if (data[at + 3] >= a) continue;
+                data[at] = rgb[0]; data[at + 1] = rgb[1]; data[at + 2] = rgb[2]; data[at + 3] = a;
+            }
+        }
+    };
+    // 颗粒落在格子上（格子按整数份切，首尾相接，平铺时接得上），随机撒 density×格数 粒；多数一格，少数横或竖连两格。
+    const gw = Math.max(1, Math.round(w / k)), gh = Math.max(1, Math.round(h / k));
+    const cx = index => Math.floor(index * w / gw), cy = index => Math.floor(index * h / gh);
+    for (let count = Math.round(density * gw * gh); count > 0; count--) {
+        const i = Math.floor(random() * gw), j = Math.floor(random() * gh), shape = random(), wide = shape < 0.12 ? 2 : 1, tall = shape > 0.9 ? 2 : 1;
+        put(cx(i), cy(j), cx(i + wide), cy(j + tall), random() < 0.3 ? minor : main, between(0.08, 0.3));
+    }
+    // 稍大的浅斑：近似圆形的一小团。
+    for (let index = 0; index < blobs; index++) {
+        const x = random() * w, y = random() * h, r = k * between(0.7, 1.6), rgb = random() < 0.4 ? minor : main, alpha = between(0.07, 0.22);
+        for (let dy = -Math.ceil(r); dy <= Math.ceil(r); dy++) {
+            const half = Math.sqrt(Math.max(0, r * r - dy * dy));
+            if (half > 0.35) put(Math.round(x - half), Math.round(y + dy), Math.round(x + half), Math.round(y + dy) + 1, rgb, alpha);
+        }
+    }
+    context.putImageData(image, 0, 0);
+    // 靠边的杂质、纤维在对边再画一次。
     const wrapped = (x, y, reach, draw) => {
-        for (const dx of [0, -tile, tile]) for (const dy of [0, -tile, tile]) {
-            if (dx && (dx < 0 ? x < tile - reach : x > reach)) continue;
-            if (dy && (dy < 0 ? y < tile - reach : y > reach)) continue;
+        for (const dx of [0, -w, w]) for (const dy of [0, -h, h]) {
+            if (dx && (dx < 0 ? x < w - reach : x > reach)) continue;
+            if (dy && (dy < 0 ? y < h - reach : y > reach)) continue;
             draw(x + dx, y + dy);
         }
     };
-    const dot = (x, y, r) => { context.beginPath(); context.arc(x, y, r, 0, Math.PI * 2); context.fill(); };
-    // 细密的纸面颗粒
-    for (let index = 0; index < 5200; index++) {
-        const x = random() * tile, y = random() * tile, w = k * between(0.7, 1.3);
-        context.fillStyle = random() < 0.3 ? minor : main; context.globalAlpha = between(0.08, 0.3);
-        wrapped(x, y, w, (px, py) => context.fillRect(px, py, w, w));
+    context.fillStyle = colors.main; context.lineCap = 'round';
+    for (let index = 0; index < specks; index++) {
+        const x = random() * w, y = random() * h, r = k * between(0.8, 1.8);
+        context.globalAlpha = between(0.3, 0.55);
+        wrapped(x, y, r, (px, py) => { context.beginPath(); context.arc(px, py, r, 0, Math.PI * 2); context.fill(); });
     }
-    // 稍大的浅斑
-    for (let index = 0; index < 380; index++) {
-        const x = random() * tile, y = random() * tile, r = k * between(0.7, 1.6);
-        context.fillStyle = random() < 0.4 ? minor : main; context.globalAlpha = between(0.07, 0.22);
-        wrapped(x, y, r, (px, py) => dot(px, py, r));
-    }
-    // 少量深一点的杂质
-    for (let index = 0; index < 26; index++) {
-        const x = random() * tile, y = random() * tile, r = k * between(0.8, 1.8);
-        context.fillStyle = main; context.globalAlpha = between(0.3, 0.55);
-        wrapped(x, y, r, (px, py) => dot(px, py, r));
-    }
-    // 短纤维
-    context.lineCap = 'round';
-    for (let index = 0; index < 60; index++) {
-        const x = random() * tile, y = random() * tile, length = k * between(6, 22), angle = random() * Math.PI, bend = between(-0.5, 0.5) * length;
-        const ex = Math.cos(angle) * length, ey = Math.sin(angle) * length;
-        context.strokeStyle = random() < 0.5 ? minor : main; context.globalAlpha = between(0.07, 0.2); context.lineWidth = k * between(0.45, 0.9);
-        wrapped(x, y, length + Math.abs(bend), (px, py) => {
+    // 纤维：多数是短而弯的一小段，少数是又长又淡、带两道弯的长丝。
+    const fibre = long => {
+        const x = random() * w, y = random() * h, length = k * (long ? between(40, 110) : between(6, 22)), angle = random() * Math.PI;
+        const bend1 = between(-0.5, 0.5) * length * (long ? 0.4 : 1), bend2 = long ? between(-0.25, 0.25) * length : 0;
+        const ex = Math.cos(angle) * length, ey = Math.sin(angle) * length, nx = -Math.sin(angle), ny = Math.cos(angle);
+        context.strokeStyle = random() < 0.5 ? colors.minor : colors.main;
+        context.globalAlpha = long ? between(0.05, 0.12) : between(0.07, 0.2);
+        context.lineWidth = k * (long ? between(0.35, 0.6) : between(0.45, 0.9));
+        wrapped(x, y, length + Math.abs(bend1) + Math.abs(bend2), (px, py) => {
             context.beginPath(); context.moveTo(px, py);
-            context.quadraticCurveTo(px + ex / 2 - Math.sin(angle) * bend, py + ey / 2 + Math.cos(angle) * bend, px + ex, py + ey);
+            context.bezierCurveTo(px + ex / 3 + nx * bend1, py + ey / 3 + ny * bend1, px + ex * 2 / 3 + nx * bend2, py + ey * 2 / 3 + ny * bend2, px + ex, py + ey);
             context.stroke();
         });
-    }
+    };
+    for (let index = 0; index < fibres; index++) fibre(false);
+    for (let index = 0; index < longFibres; index++) fibre(true);
     const src = canvas.toDataURL('image/png');
     canvas.width = canvas.height = 0;
-    return {src, size: tile};
+    return src;
 }
-// 按（纸色, 颗粒）缓存几块，拖动元素、改字都不会重画。
-export function createGrainTiles(document, limit = 6) {
+// 云絮：两层平滑噪声（格点按宽高整数份取，首尾相接），放大显示后是纸面淡淡的深浅不匀，颜色用颗粒的深色。
+function mottleLayer(document, w, h, seed, color) {
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const context = canvas.getContext('2d'), image = context.createImageData(w, h), data = image.data, random = seeded(seed), rgb = hslRgb(color);
+    const smooth = t => t * t * (3 - 2 * t);
+    const octave = (nx, ny) => {
+        const grid = Float32Array.from({length: nx * ny}, () => random()), at = (i, j) => grid[(j % ny) * nx + (i % nx)];
+        return (u, v) => {
+            const x = u * nx, y = v * ny, i = Math.floor(x), j = Math.floor(y), fx = smooth(x - i), fy = smooth(y - j);
+            const top = at(i, j) + (at(i + 1, j) - at(i, j)) * fx, bottom = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * fx;
+            return top + (bottom - top) * fy;
+        };
+    };
+    const coarse = octave(5, 4), fine = octave(13, 11);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const at = (y * w + x) * 4, value = coarse(x / w, y / h) * 0.65 + fine(x / w, y / h) * 0.35;
+        data[at] = rgb[0]; data[at + 1] = rgb[1]; data[at + 2] = rgb[2];
+        data[at + 3] = Math.round(Math.max(0, value - 0.45) * 0.14 * 255);
+    }
+    context.putImageData(image, 0, 0);
+    const src = canvas.toDataURL('image/png');
+    canvas.width = canvas.height = 0;
+    return src;
+}
+// 一种纸色与颗粒大小的整组图：{layers: [{src, w, h, x, y}]}（最上层在前；显示尺寸与起点，页面 px）。图案只随颗粒大小变，换纸色只换颜色。
+export function renderGrainTiles(document, paper, size) {
+    const k = grainK(size), colors = grainColors(paper), cell = (200 * k) ** 2;
+    const per = (count, [w, h]) => Math.round(count * w * h / cell);
+    const seed = index => 0x51ed27 + size * 7919 + index * 15485863;
+    const place = seeded(0x9e3779b1 + size * 104729);
+    const at = (src, w, h) => ({src, w, h, x: -Math.round(place() * w), y: -Math.round(place() * h)});
+    const {fine, sparse, mottle} = GRAIN_DIMS, share = 0.13 / fine.length;
+    const layers = [
+        at(grainLayer(document, sparse[0], sparse[1], k, seed(9), colors, {specks: per(26, sparse), fibres: per(12, sparse), longFibres: per(4, sparse)}), ...sparse),
+        ...fine.map((dims, index) => at(grainLayer(document, dims[0], dims[1], k, seed(index + 1), colors, {density: share, blobs: per(380 / fine.length, dims), fibres: per(48 / fine.length, dims)}), ...dims)).reverse(),
+        at(mottleLayer(document, mottle[0], mottle[1], seed(8), colors.main), mottle[0] * MOTTLE_SCALE, mottle[1] * MOTTLE_SCALE),
+    ];
+    return {layers};
+}
+// 按（纸色, 颗粒）缓存，拖动元素、改字都不会重画；一种纸色的八档颗粒都留得住（一组约 80KB），来回拖颗粒滑杆只画一遍。
+export function createGrainTiles(document, limit = 10) {
     const tiles = new Map();
     return {
         get(paper, size) {
             const key = `${paper}|${size}`;
             let tile = tiles.get(key);
             if (tile) { tiles.delete(key); tiles.set(key, tile); return tile; }
-            tile = renderGrainTile(document, paper, size);
+            tile = renderGrainTiles(document, paper, size);
             tiles.set(key, tile);
             while (tiles.size > limit) tiles.delete(tiles.keys().next().value);
             return tile;

@@ -3,46 +3,47 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 
-function fixture(){
-  const frames=[],timers=new Map(),saved=[];let id=0;
-  const context=vm.createContext({readerView:{chapterIndex:1,scrollRatio:.6},readerScrollSaveTimer:null,
-    requestAnimationFrame:cb=>frames.push(cb),clearTimeout:key=>timers.delete(key),setTimeout:cb=>{timers.set(++id,cb);return id;},
-    coreadSaveProgress:()=>saved.push(context.readerView.scrollRatio)});
-  vm.runInContext(section('bindCoreadReadingPosition'),context);
-  const body={isConnected:true,scrollHeight:1500,clientHeight:500,scrollTop:0,addEventListener:(name,fn)=>body.scroll=fn};
-  context.bindCoreadReadingPosition(body);
-  return {context,body,frames,timers,saved};
+// S3：读位由书视图报来（页首那个字、看到的最后一个字），不再是滚动比例。lastOffset 是真源，
+// lastScrollRatio = 偏移 / 本章长度 只是派生值（回退到旧版时它按比例落位）。
+import * as model from '../features/reader/qianmu-reader-model.js';
+function fixture({meta={id:'b',lastChapterIndex:1,lastOffset:0}}={}){
+  const timers=new Map(),saved=[];let id=0;
+  const chapters=[{content:'a'.repeat(100)},{content:'b'.repeat(200)},{content:'c'.repeat(50)}];
+  const projection=model.createProjection(chapters);
+  const context=vm.createContext({readerView:{bookId:'b',chapterIndex:1,offset:40,seenTo:null},readerLocationTimer:null,readerContentCache:{bookId:'b',chapters,projection},
+    reader:model,coreadBookMeta:()=>meta,coread:()=>({}),readerLog:null,readerDialog:{loaded:false},nowMs:()=>1,Date,
+    clearTimeout:key=>timers.delete(key),setTimeout:cb=>{timers.set(++id,cb);return id;},
+    coreadQueueSave:()=>saved.push('queue'),coreadFlushSave:()=>saved.push('flush'),coreadMaybeAutoDistillText:()=>{},coreadComicAuto:async()=>{}});
+  vm.runInContext(['coreadReaderLocated','coreadSaveProgress','coreadReadAt','coreadReadPos','coreadProjectionOf'].map(section).join('\n'),context);
+  return {context,timers,saved,meta,projection};
 }
 
-test('restoration lands before first paint and ignores its synthetic scroll event',()=>{
-  const e=fixture();assert.equal(e.body.scrollTop,600);e.body.scroll();
-  assert.equal(e.timers.size,0);e.frames.shift()();assert.equal(e.context.readerView.scrollRatio,.6);
+test('the view reports the first visible and the last seen character; the save waits until the position settles', () => {
+  const e=fixture();
+  e.context.coreadReaderLocated({start:{ch:1,off:60},end:{ch:1,off:120}});
+  e.context.coreadReaderLocated({start:{ch:1,off:70},end:{ch:1,off:130}});
+  assert.equal(e.context.readerView.offset,70);assert.equal(e.context.readerView.seenTo,130);
+  assert.equal(e.timers.size,1,'one pending save for a burst of positions');
+  [...e.timers.values()][0]();
+  assert.equal(e.meta.lastOffset,70,'lastOffset is the first visible character');
+  assert.equal(e.meta.lastScrollRatio,70/200,'the ratio is only derived from the offset');
+  assert.equal(e.meta.progress,Math.round((100+130)/350*100),'progress follows the last seen character, the spoiler waterline');
+  assert.deepEqual(e.saved,['queue']);
 });
-test('detached old reader scroll, animation and debounce cannot reset the new companion position',()=>{
-  const e=fixture();e.body.scrollTop=650;e.body.scroll();const timer=[...e.timers.values()][0];
-  e.body.isConnected=false;e.context.readerView={chapterIndex:1,scrollRatio:.8};e.body.scrollTop=0;
-  e.body.scroll();e.frames.forEach(f=>f());timer();
-  assert.equal(e.context.readerView.scrollRatio,.8);assert.equal(e.saved.length,0);
+test('a position from another chapter (a late report after a chapter change) is ignored', () => {
+  const e=fixture();e.context.coreadReaderLocated({start:{ch:0,off:5},end:{ch:0,off:9}});
+  assert.equal(e.context.readerView.offset,40);assert.equal(e.timers.size,0);
 });
-test('chapter changes invalidate callbacks even when the same view object is reused',()=>{
-  const e=fixture();e.body.scrollTop=650;e.body.scroll();const timer=[...e.timers.values()][0];
-  e.context.readerView.chapterIndex=2;e.context.readerView.scrollRatio=.3;e.body.scrollTop=0;e.body.scroll();
-  e.frames.forEach(f=>f());timer();assert.equal(e.context.readerView.scrollRatio,.3);assert.equal(e.saved.length,0);
+test('read position: open book uses what is on screen, a closed book its stored offset, an old book its ratio once', () => {
+  const e=fixture();
+  assert.equal(e.context.coreadReadAt('b',e.projection),140,'before the view reports: the page start');
+  e.context.readerView.seenTo=180;assert.equal(e.context.coreadReadAt('b',e.projection),280);
+  e.context.readerView=null;e.meta.lastOffset=33;assert.equal(e.context.coreadReadAt('b',e.projection),133);
+  delete e.meta.lastOffset;e.meta.lastScrollRatio=.5;assert.equal(e.context.coreadReadAt('b',e.projection),200,'legacy ratio: round(length × ratio)');
 });
-test('hidden or zero-overflow layouts do not turn a real reading position into zero',()=>{
-  const e=fixture();e.frames.shift()();e.body.clientHeight=0;e.body.scrollTop=0;e.body.scroll();
-  assert.equal(e.context.readerView.scrollRatio,.6);e.body.clientHeight=e.body.scrollHeight;e.body.scroll();
-  assert.equal(e.context.readerView.scrollRatio,.6);assert.equal(e.timers.size,0);
-});
-test('post-layout restoration uses the frozen ratio and genuine scrolling wins over pending restoration',()=>{
-  const e=fixture();e.body.scrollHeight=2500;e.frames.shift()();assert.equal(e.body.scrollTop,1200);
-  const f=fixture();f.body.scrollTop=720;f.body.scroll();f.frames.shift()();
-  assert.equal(f.body.scrollTop,720);assert.equal(f.context.readerView.scrollRatio,.72);
-  [...f.timers.values()][0]();assert.deepEqual(f.saved,[.72]);
-});
-test('rebinding a reader cancels the old scheduled save',()=>{
-  const e=fixture();e.body.scrollTop=720;e.body.scroll();assert.equal(e.timers.size,1);
-  e.context.bindCoreadReadingPosition({...e.body,addEventListener:()=>{}});assert.equal(e.timers.size,0);
+test('offsets beyond the chapter are clamped before they are stored', () => {
+  const e=fixture();e.context.readerView.offset=999;e.context.coreadSaveProgress({summarize:false});
+  assert.equal(e.meta.lastOffset,200);assert.equal(e.meta.lastScrollRatio,1);
 });
 
 // 阅读中写设置节流：每次 saveSettings 都会把整份 ST 设置传上去。滚动 30 秒最多 6 次；页面藏起时攒着的那次立刻写。

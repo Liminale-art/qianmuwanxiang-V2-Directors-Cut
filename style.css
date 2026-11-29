@@ -1409,8 +1409,8 @@ html[data-qm-toast-stack="8"] body #toast-container > div:nth-child(n+9) { displ
 }
 
 /* 富卡保留整条消息的原生宽度，正文只在各自的段落区域内套用排版。 */
-html body.sd-prose-layout #chat .mes .mes_text:not([data-sd-prose-mixed="1"]):not(:has(style, .np-min-card, [data-sd-prose-exempt], > :is(div, section, article, p):is([class], [style]):not(.sd-prose-run))),
-html body.sd-prose-layout #chat .mes .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] {
+html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text:not([data-sd-prose-mixed="1"]):not(:has(style, .np-min-card, [data-sd-prose-exempt], > :is(div, section, article, p):is([class], [style]):not(.sd-prose-run))),
+html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] {
   --sd-prose-auto-side-padding: clamp(12px, 2.2vw, 24px);
   box-sizing: border-box !important;
   width: min(var(--sd-prose-content-width), 100%) !important;
@@ -1429,11 +1429,14 @@ html body.sd-prose-layout #chat .mes .mes_text[data-sd-prose-mixed="1"] > .sd-pr
   line-height: var(--sd-prose-line-height) !important;
   text-indent: var(--sd-prose-indent) !important;
 }
-/* 引用（引号内文字）单独的字号；没设过时与正文字号相同。 */
-html body.sd-prose-layout #chat .mes .mes_text q { font-size: var(--sd-prose-quote-font-size, var(--sd-prose-font-size)) !important; }
+/* 引用（引号内文字）单独的字号；没设过时与正文字号相同。只给正文块里的引号：卡片、状态栏挤在正文块之外（见上），
+   正文块里再嵌着的代码、表格、折叠面板、自带 class／style 的块（正则作者的面板）里的引号保持原样。
+   行内带样式的注释（span）算正文，照常跟着引用字号。 */
+html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text:not([data-sd-prose-mixed="1"]):not(:has(style, .np-min-card, [data-sd-prose-exempt], > :is(div, section, article, p):is([class], [style]):not(.sd-prose-run))) q:not(.mes_text :is(pre, code, table, details, fieldset, figure, svg, .np-min-card, [data-sd-prose-exempt], :is(div, section, article, aside, header, footer, nav, ul, ol, li, dl, blockquote)[style], :is(div, section, article, aside, header, footer, nav)[class]:not(.sd-prose-run)) q),
+html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] q:not(.mes_text :is(pre, code, table, details, fieldset, figure, svg, .np-min-card, [data-sd-prose-exempt], :is(div, section, article, aside, header, footer, nav, ul, ol, li, dl, blockquote)[style], :is(div, section, article, aside, header, footer, nav)[class]:not(.sd-prose-run)) q) { font-size: var(--sd-prose-quote-font-size, var(--sd-prose-font-size)) !important; }
 @media screen and (max-width: 720px) {
-  html body.sd-prose-layout #chat .mes .mes_text:not([data-sd-prose-mixed="1"]):not(:has(style, .np-min-card, [data-sd-prose-exempt], > :is(div, section, article, p):is([class], [style]):not(.sd-prose-run))),
-  html body.sd-prose-layout #chat .mes .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] {
+  html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text:not([data-sd-prose-mixed="1"]):not(:has(style, .np-min-card, [data-sd-prose-exempt], > :is(div, section, article, p):is([class], [style]):not(.sd-prose-run))),
+  html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] {
     --sd-prose-auto-side-padding: clamp(1px, .4vw, 2px);
     width: min(var(--sd-prose-content-width), var(--sd-prose-mobile-content-width, 100%), 100%) !important;
   }
@@ -1446,26 +1449,26 @@ html body.sd-prose-layout #chat .mes .mes_text q { font-size: var(--sd-prose-quo
     margin-right: calc(0px - var(--sd-prose-expand-right, 0px)) !important;
   }
 }
-html body.sd-prose-layout #chat .mes .mes_text:not([data-sd-prose-mixed="1"]):not(:has(style, .np-min-card, [data-sd-prose-exempt], > :is(div, section, article, p):is([class], [style]):not(.sd-prose-run))) > p,
-html body.sd-prose-layout #chat .mes .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] > p {
+html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text:not([data-sd-prose-mixed="1"]):not(:has(style, .np-min-card, [data-sd-prose-exempt], > :is(div, section, article, p):is([class], [style]):not(.sd-prose-run))) > p,
+html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] > p {
   margin-block: 0 var(--sd-prose-paragraph-gap) !important;
   font-size: inherit !important;
   line-height: inherit !important;
   text-indent: var(--sd-prose-indent) !important;
 }
-html body.sd-prose-layout #chat .mes .mes_text:not([data-sd-prose-mixed="1"]):not(:has(style, .np-min-card, [data-sd-prose-exempt], > :is(div, section, article, p):is([class], [style]):not(.sd-prose-run))) > p:last-child,
-html body.sd-prose-layout #chat .mes .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] > p:last-child { margin-block-end: 0 !important; }
-html body.sd-prose-layout #chat .mes .mes_text:not([data-sd-prose-mixed="1"]):not(:has(style, .np-min-card, [data-sd-prose-exempt], > :is(div, section, article, p):is([class], [style]):not(.sd-prose-run))) :is(pre, code, blockquote, ul, ol, li, table, thead, tbody, tr, th, td),
-html body.sd-prose-layout #chat .mes .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] :is(pre, code, blockquote, ul, ol, li, table, thead, tbody, tr, th, td) { text-indent: 0 !important; }
-html body.sd-prose-justify #chat .mes .mes_text:not([data-sd-prose-mixed="1"]):not(:has(style, .np-min-card, [data-sd-prose-exempt], > :is(div, section, article, p):is([class], [style]):not(.sd-prose-run))),
-html body.sd-prose-justify #chat .mes .mes_text:not([data-sd-prose-mixed="1"]):not(:has(style, .np-min-card, [data-sd-prose-exempt], > :is(div, section, article, p):is([class], [style]):not(.sd-prose-run))) > p,
-html body.sd-prose-justify #chat .mes .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"],
-html body.sd-prose-justify #chat .mes .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] > p { text-align: justify !important; text-justify: inter-character !important; }
+html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text:not([data-sd-prose-mixed="1"]):not(:has(style, .np-min-card, [data-sd-prose-exempt], > :is(div, section, article, p):is([class], [style]):not(.sd-prose-run))) > p:last-child,
+html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] > p:last-child { margin-block-end: 0 !important; }
+html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text:not([data-sd-prose-mixed="1"]):not(:has(style, .np-min-card, [data-sd-prose-exempt], > :is(div, section, article, p):is([class], [style]):not(.sd-prose-run))) :is(pre, code, blockquote, ul, ol, li, table, thead, tbody, tr, th, td),
+html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] :is(pre, code, blockquote, ul, ol, li, table, thead, tbody, tr, th, td) { text-indent: 0 !important; }
+html body.sd-prose-justify :is(#chat .mes, .qm-collection-text) .mes_text:not([data-sd-prose-mixed="1"]):not(:has(style, .np-min-card, [data-sd-prose-exempt], > :is(div, section, article, p):is([class], [style]):not(.sd-prose-run))),
+html body.sd-prose-justify :is(#chat .mes, .qm-collection-text) .mes_text:not([data-sd-prose-mixed="1"]):not(:has(style, .np-min-card, [data-sd-prose-exempt], > :is(div, section, article, p):is([class], [style]):not(.sd-prose-run))) > p,
+html body.sd-prose-justify :is(#chat .mes, .qm-collection-text) .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"],
+html body.sd-prose-justify :is(#chat .mes, .qm-collection-text) .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] > p { text-align: justify !important; text-justify: inter-character !important; }
 /* 首字下沉：脚本在每层角色回复里挑出第一段真有字的正文（跳过空段落；包在 <content> 之类外层标签里的也算），
    标上 data-sd-prose-drop；卡片、状态栏、用户楼层和其余段落都不受影响。下沉两行：字身高度 = 两行字的上沿到下沿，随行高与字号自动算。
    先缩进、再下沉：首行缩进放在下沉字之前（下沉字的左外边距），下沉字与后面的小字之间不留缝，第二行起排在下沉字右侧。 */
-html body.sd-prose-layout.sd-prose-drop-cap #chat .mes:not([is_user="true"]) .mes_text:not([data-sd-prose-mixed="1"]):not(:has(style, .np-min-card, [data-sd-prose-exempt], > :is(div, section, article, p):is([class], [style]):not(.sd-prose-run))) p[data-sd-prose-drop="1"],
-html body.sd-prose-layout.sd-prose-drop-cap #chat .mes:not([is_user="true"]) .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] p[data-sd-prose-drop="1"] {
+html body.sd-prose-layout.sd-prose-drop-cap :is(#chat .mes:not([is_user="true"]), .qm-collection-text) .mes_text:not([data-sd-prose-mixed="1"]):not(:has(style, .np-min-card, [data-sd-prose-exempt], > :is(div, section, article, p):is([class], [style]):not(.sd-prose-run))) p[data-sd-prose-drop="1"],
+html body.sd-prose-layout.sd-prose-drop-cap :is(#chat .mes:not([is_user="true"]), .qm-collection-text) .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] p[data-sd-prose-drop="1"] {
   --sd-prose-drop-lines: 2;
   /* 下沉字号 ÷ 正文字号。 */
   --sd-prose-drop-scale: calc((var(--sd-prose-drop-lines) - 1) * var(--sd-prose-line-height) + 1);
@@ -1473,10 +1476,10 @@ html body.sd-prose-layout.sd-prose-drop-cap #chat .mes:not([is_user="true"]) .me
   text-indent: 0 !important;
 }
 /* 段首、首字之前的换行（及换行整理补的段距与缩进占位）收起，否则首行是空行，::first-letter 落空。 */
-html body.sd-prose-layout.sd-prose-drop-cap #chat .mes:not([is_user="true"]) .mes_text:not([data-sd-prose-mixed="1"]):not(:has(style, .np-min-card, [data-sd-prose-exempt], > :is(div, section, article, p):is([class], [style]):not(.sd-prose-run))) p[data-sd-prose-drop="1"] [data-sd-prose-lead="1"],
-html body.sd-prose-layout.sd-prose-drop-cap #chat .mes:not([is_user="true"]) .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] p[data-sd-prose-drop="1"] [data-sd-prose-lead="1"] { display: none !important; }
-html body.sd-prose-layout.sd-prose-drop-cap #chat .mes:not([is_user="true"]) .mes_text:not([data-sd-prose-mixed="1"]):not(:has(style, .np-min-card, [data-sd-prose-exempt], > :is(div, section, article, p):is([class], [style]):not(.sd-prose-run))) p[data-sd-prose-drop="1"]::first-letter,
-html body.sd-prose-layout.sd-prose-drop-cap #chat .mes:not([is_user="true"]) .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] p[data-sd-prose-drop="1"]::first-letter {
+html body.sd-prose-layout.sd-prose-drop-cap :is(#chat .mes:not([is_user="true"]), .qm-collection-text) .mes_text:not([data-sd-prose-mixed="1"]):not(:has(style, .np-min-card, [data-sd-prose-exempt], > :is(div, section, article, p):is([class], [style]):not(.sd-prose-run))) p[data-sd-prose-drop="1"] [data-sd-prose-lead="1"],
+html body.sd-prose-layout.sd-prose-drop-cap :is(#chat .mes:not([is_user="true"]), .qm-collection-text) .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] p[data-sd-prose-drop="1"] [data-sd-prose-lead="1"] { display: none !important; }
+html body.sd-prose-layout.sd-prose-drop-cap :is(#chat .mes:not([is_user="true"]), .qm-collection-text) .mes_text:not([data-sd-prose-mixed="1"]):not(:has(style, .np-min-card, [data-sd-prose-exempt], > :is(div, section, article, p):is([class], [style]):not(.sd-prose-run))) p[data-sd-prose-drop="1"]::first-letter,
+html body.sd-prose-layout.sd-prose-drop-cap :is(#chat .mes:not([is_user="true"]), .qm-collection-text) .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] p[data-sd-prose-drop="1"]::first-letter {
   float: left;
   font-size: calc(var(--sd-prose-drop-scale) * 1em) !important;
   line-height: 1 !important;
@@ -1487,14 +1490,14 @@ html body.sd-prose-layout.sd-prose-drop-cap #chat .mes:not([is_user="true"]) .me
 }
 /* 首段只排一行（短句、或当前屏宽一行就排完）：不往下沉，坐在这一行上，字底与小字字底对齐；
    --sd-prose-drop-raise 由脚本按字形量出，抵掉大字比小字多伸到基线下的那一截。 */
-html body.sd-prose-layout.sd-prose-drop-cap #chat .mes:not([is_user="true"]) .mes_text:not([data-sd-prose-mixed="1"]):not(:has(style, .np-min-card, [data-sd-prose-exempt], > :is(div, section, article, p):is([class], [style]):not(.sd-prose-run))) p[data-sd-prose-drop="1"][data-sd-prose-drop-line="1"]::first-letter,
-html body.sd-prose-layout.sd-prose-drop-cap #chat .mes:not([is_user="true"]) .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] p[data-sd-prose-drop="1"][data-sd-prose-drop-line="1"]::first-letter {
+html body.sd-prose-layout.sd-prose-drop-cap :is(#chat .mes:not([is_user="true"]), .qm-collection-text) .mes_text:not([data-sd-prose-mixed="1"]):not(:has(style, .np-min-card, [data-sd-prose-exempt], > :is(div, section, article, p):is([class], [style]):not(.sd-prose-run))) p[data-sd-prose-drop="1"][data-sd-prose-drop-line="1"]::first-letter,
+html body.sd-prose-layout.sd-prose-drop-cap :is(#chat .mes:not([is_user="true"]), .qm-collection-text) .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] p[data-sd-prose-drop="1"][data-sd-prose-drop-line="1"]::first-letter {
   float: none;
   vertical-align: var(--sd-prose-drop-raise, 0px);
   margin: 0 0 0 calc(var(--sd-prose-indent, 0em) / var(--sd-prose-drop-scale)) !important;
 }
-html body.sd-prose-split-breaks #chat .mes .mes_text [data-sd-prose-gap="1"] { display: block !important; width: 100% !important; height: var(--sd-prose-paragraph-gap) !important; overflow: hidden !important; line-height: 0 !important; pointer-events: none !important; }
-html body.sd-prose-split-breaks #chat .mes .mes_text [data-sd-prose-indent="1"] { display: inline-block !important; width: var(--sd-prose-indent) !important; height: 0 !important; overflow: hidden !important; pointer-events: none !important; }
+html body.sd-prose-split-breaks :is(#chat .mes, .qm-collection-text) .mes_text [data-sd-prose-gap="1"] { display: block !important; width: 100% !important; height: var(--sd-prose-paragraph-gap) !important; overflow: hidden !important; line-height: 0 !important; pointer-events: none !important; }
+html body.sd-prose-split-breaks :is(#chat .mes, .qm-collection-text) .mes_text [data-sd-prose-indent="1"] { display: inline-block !important; width: var(--sd-prose-indent) !important; height: 0 !important; overflow: hidden !important; pointer-events: none !important; }
 
 #story-director-input-button {
   flex: 0 0 auto;

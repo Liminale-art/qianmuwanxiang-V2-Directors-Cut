@@ -172,7 +172,7 @@ test('host metadata view uses the current settings owner and does not open books
     const settings={enabled:true,coread:{books:[]}},host={characters:[{avatar:'A.png',name:'Same name'}],characterId:0,chatId:'A chat',chatMetadata:{integrity:'proof'},extensionSettings:{fixture:settings}};
     const c=vm.createContext({settings,initialized:true,MODULE_NAME:'fixture',ctx:()=>host,isRuntimeOwner:()=>true,
         formatReadLabel,coreadPersonaChoices:()=>[{key:'user',name:'USER'}],coreadHostPersona:()=>({key:'user',name:'USER'}),
-        readerView:{bookId:'book',companionScope:'scope',chapterIndex:1,scrollRatio:0.5},readerContentCache:{bookId:'book',chapters:[{content:'12345'},{content:'1234567890'}]},
+        readerView:{bookId:'book',companionScope:'scope',chapterIndex:1,offset:5},readerContentCache:{bookId:'book',chapters:[{content:'12345'},{content:'1234567890'}]},
         blobStore:{getBook(){throw Error('must not open a book');}},reader,coread:()=>settings.coread,coreadBookMeta:()=>null});
     vm.runInContext(body+'\n'+readPositionSource,c);
     let state=c.coreadYimuState();assert.equal(state.boundaries.book.readTo,10);assert.equal(state.boundaries.book.label,'第2章 · 67%');assert.equal(state.currentKey,'scope::book');assert.equal(state.available,true);
@@ -187,7 +187,7 @@ test('native companion generation consumes an optional link but never persists i
     const calls=[], extra=[], c=vm.createContext({coreadCompanion:()=>({chatCtxEnabled:false,presets:[],visiblePercent:15,visibleCharsBefore:6000}),
         coreadCompanionCharacter:()=>({avatar:'A.png',name:'Alice'}),coreadPersona:()=>({key:'user',name:'Reader'}),
         coreadResolveCompanionMacro:async text=>text||'',coreadBookMeta:()=>({title:'Book'}),readerContentCache:{bookId:'book',chapters:[]},
-        readerView:{bookId:'book',chapterIndex:0,scrollRatio:0,companionScope:'scope'},reader,coread:()=>({}),
+        readerView:{bookId:'book',chapterIndex:0,offset:0,companionScope:'scope'},reader,coread:()=>({}),
         coreadChatCompanionWb:()=>({worldBooks:[]}),cleanContextText:text=>text,coreadMemory:()=>({}),coreadDialogBucket:()=> 'scope::book',
         yimuCompanionBridge:{consume:async(request,...rest)=>{calls.push(request);extra.push(rest);return {active:true,text:'Bound story memory'};}},
         blobStore:{putReaderChat(){throw Error('a consumed link cannot create companion memories');},getBook(){throw Error('unexpected book read');}}});

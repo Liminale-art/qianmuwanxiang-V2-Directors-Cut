@@ -342,7 +342,7 @@ function comicFixture({ pages = 12, current = 0, pagesPerBatch = 3, stored = nul
     coreadScheduleStage: () => {},
     reader, console, MODULE_NAME: 'fixture', AbortController, Date: { now: () => ++clock }, Promise,
     COREAD_SAVE_FAILED: '记忆未能保存，请重试', COREAD_MEMORY_BUSY: '正在整理记忆，请稍候',
-    readerView: { bookId: 'book', chapterIndex: current, scrollRatio: 0 },
+    readerView: { bookId: 'book', chapterIndex: current, offset: 0 },
     readerContentCache: { bookId: 'book', chapters, comicDescriptions: legacy },
     readerDialog: { bookId: 'book', bucket: 'A::book', loaded: true, cursor: 0, summaryFloor: 0, slices: [], messages: [] },
     coreadComicVisionBusy: false, coreadComicVisionAbort: null, coreadComicFill: null, coreadComicWrite: Promise.resolve(),
@@ -644,7 +644,8 @@ test('wiring: progress saves trigger follow-reading, the reply can carry the cur
   const replyBlock = index.slice(index.indexOf('// 「带上当前页」'), index.indexOf('// 「带上当前页」') + 900);
   assert.match(replyBlock, /coreadComicConfig\(\)\.sendCurrentPage && imageUrls\.length < 8/);
   assert.match(replyBlock, /coreadVisionApiConn\(\)[\s\S]*preparingView\.chapterIndex[\s\S]*pageAttached = true[\s\S]*comicPageHinted[\s\S]*callCoreadVisionModel\(dialogSystemPrompt, pageAttached \? `\$\{userPrompt\}[\s\S]{0,40}最后一张图是你们正在看的这一页/);
-  assert.match(index, /class="sd-reader-inbtn sd-reader-dialog-page\$\{coreadComicConfig\(\)\.sendCurrentPage \? ' active' : ''\}" title="带上当前页"/);
+  assert.match(await read('features/reader/qianmu-reader-stage-view.js'), /class="sd-reader-inbtn sd-reader-dialog-page\$\{m\.comicSendPage \? ' active' : ''\}" title="带上当前页"/);
+  assert.match(section('buildReaderStage'), /comicSendPage: comicMode && coreadComicConfig\(\)\.sendCurrentPage/);
   assert.match(css, /\.sd-reader-dialog-input\.is-assistant \.sd-reader-dialog-page \{ display: none; \}/);
   assert.match(section('callCoreadVisionModel'), /onUsage: opts\.onUsage/); assert.match(section('callCoreadVisionModel'), /if \(state\?\.usage\) opts\.onUsage\?\.\(state\.usage\)/);
   assert.match(proxy, /if \(accumulator\.snapshot\(\)\.usage\) onUsage\?\.\(accumulator\.snapshot\(\)\.usage\)/); assert.match(proxy, /if \(result\.usage\) onUsage\?\.\(result\.usage\)/);

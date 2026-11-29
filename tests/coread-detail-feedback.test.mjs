@@ -22,7 +22,10 @@ assert.match(createCoreadPanelFixture().renderReaderVoiceClips(), /声音抽屉�
 assert.match(source, /支持 EPUB、MOBI、TXT/, '空书架必须提示可导入格式');
 assert.match(source, /sd-reader-noteedit-quote'\)\.textContent = text;/, '长笔记摘录必须完整显示，不得按字符截断');
 assert.doesNotMatch(source, /text:\s*String\(text \|\| ''\)\.slice\(/, '新建摘录不得截断用户选择的长文本');
-assert.match(source, /const pointOffset = [\s\S]*const selectionRange = [\s\S]*coreadAddHighlight\(text, 'mark', range\)/, '跨段长文本必须保留完整摘录，并按选区两端的位置划线');
+// S3：选区由书视图按投影偏移换出（view.selection），工具条在 features/reader/qianmu-reader-tools.js
+const tools = readFileSync(new URL('../features/reader/qianmu-reader-tools.js', import.meta.url), 'utf8'), view = readFileSync(new URL('../features/reader/qianmu-reader-view.js', import.meta.url), 'utf8');
+assert.match(view, /selection\(\) \{[\s\S]*pointToOffset\(cur\.map, r\.startContainer[\s\S]*pointToOffset\(cur\.map, r\.endContainer[\s\S]*text: text\.slice\(from, to\)/, '跨段长文本必须保留完整摘录，并按选区两端的位置划线');
+assert.match(tools, /pendingRange = \{ from: sel\.from, to: sel\.to \}[\s\S]*deps\.addHighlight\(text, 'mark', range\)/, '划线按选区区间存位置');
 assert.doesNotMatch(source, /selectionSegments/, '划线不再按逐段文字匹配');
 
 const library = source.slice(source.indexOf('function sortedLibraryBooks'), source.indexOf('function bindReaderStageEvents'));

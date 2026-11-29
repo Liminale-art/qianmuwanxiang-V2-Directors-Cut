@@ -356,7 +356,10 @@ export function normalizeStudioSettings(raw) {
     }).filter(Boolean);
     const templates = (Array.isArray(value.templates) ? value.templates : []).slice(0, TEMPLATE_LIMIT).map(item => {
         if (!isRecord(item) || typeof item.source !== 'string' || !parseExcerptTemplate(item.source).ok) return null;
-        return {id: typeof item.id === 'string' && /^[\w-]{1,48}$/.test(item.id) ? item.id : newId('t'), source: item.source.slice(0, 200_000), updatedAt: Number(item.updatedAt) || 0};
+        // group：模板菜单里的分组名（自建模板可以分组；没写的在「我的模板」组）。
+        const group = shortString(item.group, 20).trim();
+        return {id: typeof item.id === 'string' && /^[\w-]{1,48}$/.test(item.id) ? item.id : newId('t'), source: item.source.slice(0, 200_000), updatedAt: Number(item.updatedAt) || 0,
+            ...(group ? {group} : {})};
     }).filter(Boolean);
     return {last, lastReader, schemes, templates, swatches: normalizeSwatches(value.swatches), masks: normalizeMasks(value.masks)};
 }

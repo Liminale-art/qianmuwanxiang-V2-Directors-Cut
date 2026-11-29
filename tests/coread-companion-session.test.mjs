@@ -99,18 +99,18 @@ test('memory work in progress keeps its original companion and book until stoppe
 
 test('ordinary opening preserves shared book position with a selected companion and no ST chat open',async()=>{
   const e=fixture();e.context.coreadSelectCompanion('a.png');await e.context.coreadOpenBook('book');
-  e.context.readerView.chapterIndex=2;e.context.readerView.scrollRatio=.65;e.context.coreadSaveProgress();e.context.readerView=null;
+  e.context.readerView.chapterIndex=2;e.context.readerView.offset=3;e.context.coreadSaveProgress();e.context.readerView=null;
   e.context.coreadSelectCompanion('b.png');e.host.characterId=undefined;e.host.chatId='';await e.context.coreadOpenBook('book');
-  assert.equal(e.context.readerView.companionAvatar,'b.png');assert.equal(e.context.readerView.chapterIndex,2);assert.equal(e.context.readerView.scrollRatio,.65);
+  assert.equal(e.context.readerView.companionAvatar,'b.png');assert.equal(e.context.readerView.chapterIndex,2);assert.equal(e.context.readerView.offset,3);
   assert.notEqual(e.context.coreadDialogBucket('book'),'old-chat::book');assert.equal(e.host.characterId,undefined);
 });
 
 test('one book has one reading position regardless of obsolete companion progress snapshots',async()=>{
   const e=fixture();e.books[0].companionProgress=[{scope:'old-chat',chapterIndex:0,scrollRatio:0}];
-  e.context.coreadSelectCompanion('a.png');await e.context.coreadOpenBook('book');e.context.readerView.chapterIndex=2;e.context.readerView.scrollRatio=.7;e.context.coreadSaveProgress();e.context.readerView=null;
-  e.context.coreadSelectCompanion('b.png');await e.context.coreadOpenBook('book');assert.equal(e.context.readerView.chapterIndex,2);assert.equal(e.context.readerView.scrollRatio,.7);
-  e.context.readerView.scrollRatio=.8;e.context.coreadSaveProgress();e.context.readerView=null;
-  e.context.coreadSelectCompanion('a.png');await e.context.coreadOpenBook('book');assert.equal(e.context.readerView.chapterIndex,2);assert.equal(e.context.readerView.scrollRatio,.8);
+  e.context.coreadSelectCompanion('a.png');await e.context.coreadOpenBook('book');e.context.readerView.chapterIndex=2;e.context.readerView.offset=2;e.context.coreadSaveProgress();e.context.readerView=null;
+  e.context.coreadSelectCompanion('b.png');await e.context.coreadOpenBook('book');assert.equal(e.context.readerView.chapterIndex,2);assert.equal(e.context.readerView.offset,2);
+  e.context.readerView.offset=4;e.context.coreadSaveProgress();e.context.readerView=null;
+  e.context.coreadSelectCompanion('a.png');await e.context.coreadOpenBook('book');assert.equal(e.context.readerView.chapterIndex,2);assert.equal(e.context.readerView.offset,4);
   assert.equal(e.books[0].companionProgress[0].chapterIndex,0,'legacy snapshots are retained, not rewritten');
 });
 
@@ -204,10 +204,10 @@ test('USER selection changes persona macros and session scope, not the ST person
 });
 
 test('in-reader switching preserves position, isolates identities, and protects unsubmitted text',async()=>{
-  const e=fixture();await e.context.coreadOpenBook('book');Object.assign(e.dialog(),{loaded:true,bucket:e.context.coreadDialogBucket('book')});e.context.readerView.scrollRatio=.6;
+  const e=fixture();await e.context.coreadOpenBook('book');Object.assign(e.dialog(),{loaded:true,bucket:e.context.coreadDialogBucket('book')});e.context.readerView.offset=1;
   e.context.document.querySelector=()=>({value:'unfinished'});assert.equal(await e.context.coreadApplyIdentityChoice('char','b.png'),false);
   assert.equal(e.context.readerView.companionAvatar,'a.png');e.context.document.querySelector=()=>null;
-  assert.equal(await e.context.coreadApplyIdentityChoice('char','b.png'),true);assert.equal(e.context.readerView.scrollRatio,.6);assert.equal(e.host.characterId,0);
+  assert.equal(await e.context.coreadApplyIdentityChoice('char','b.png'),true);assert.equal(e.context.readerView.offset,1);assert.equal(e.host.characterId,0);
 });
 
 test('a deleted explicit USER is not replaced by the host default',async()=>{
@@ -255,10 +255,10 @@ test('same-book companion archives round-trip separately while the reading posit
   assert.equal(records.get(aBucket).readBoundary.readTo,100);
   await e.context.coreadApplyIdentityChoice('char','b.png');await e.context.coreadLoadDialog('book');
   assert.equal(e.dialog().slices.length,0);assert.equal(e.dialog().messages.length,0);const bBucket=e.dialog().bucket;
-  e.context.readerView.chapterIndex=2;e.context.readerView.scrollRatio=.8;e.context.coreadSaveProgress({summarize:false});
+  e.context.readerView.chapterIndex=2;e.context.readerView.offset=4;e.context.coreadSaveProgress({summarize:false});
   e.dialog().messages=[{text:'B chapter three'}];e.dialog().slices=[reader.normalizeCoreadSlice({id:'same-id',summary:'B only',src:'text',coveredTo:800},{bookId:'book',bucket:bBucket,boundary:{readTo:800,chapterIndex:2,progress:80}})];
   await e.context.coreadApplyIdentityChoice('char','a.png');await e.context.coreadLoadDialog('book');
-  assert.equal(e.context.readerView.chapterIndex,2);assert.equal(e.context.readerView.scrollRatio,.8);
+  assert.equal(e.context.readerView.chapterIndex,2);assert.equal(e.context.readerView.offset,4);
   assert.equal(e.dialog().messages[0].text,'A chapter one');assert.equal(e.dialog().slices[0].summary,'A only');
   assert.equal(e.dialog().slices[0].provenance.readTo,100);assert.equal(e.dialog().slices[0].provenance.bucket,aBucket);
   assert.equal(records.get(bBucket).slices[0].provenance.readTo,800);
@@ -292,7 +292,7 @@ test('restoring a reading lock preserves its companion identity without reviving
   e.context.focusClockActiveLock=()=>({activity:'reading',bookId:'book',reader:{avatar:'a.png',scope:session.scope,persona:{key:'',name:'User',description:'User desc'}}});
   e.host.characterId=1;e.host.chatId='another';await e.context.coreadOpenBook('book');
   assert.equal(e.context.readerView.companionAvatar,'a.png');assert.equal(e.context.readerView.companionScope,session.scope);
-  assert.equal(e.context.readerView.chapterIndex,2);assert.equal(e.context.readerView.scrollRatio,.8);assert.equal(e.host.characterId,1);
+  assert.equal(e.context.readerView.chapterIndex,2);assert.equal(e.context.readerView.offset,4);assert.equal(e.host.characterId,1);
   assert.equal(e.state.companionOverrideAvatar,undefined);
 });
 

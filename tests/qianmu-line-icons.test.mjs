@@ -121,7 +121,7 @@ for (const action of ['fa-rotate', 'fa-rotate-right', 'image-regenerate']) {
     assert.notEqual(body, ICONSAX_ICON_MARKUP['refresh-arrow-02'].bold, 'refresh never adopts Bold artwork');
   }
 }
-assert.match(indexSource, /data-style="wavy"[^\n]*data-qm-icon="underline-wave"/);
+assert.match(await readFile(new URL('features/reader/qianmu-reader-stage-view.js', rootUrl), 'utf8'), /data-style="wavy"[^\n]*data-qm-icon="underline-wave"/);   // S3：阅读页外壳标记搬出 index.js
 assert.equal(ICONSAX_GLYPH_NAMES[semanticName(resolveQianmuIcon('fa-wave-square'))], 'sound', 'unrelated injection status retains its own waveform');
 assert.match(ICONSAX_ICON_MARKUP.firstline.outline, /d="M14 4.5H21"/);
 assert.match(ICONSAX_ICON_MARKUP.firstline.bold, /d="M7.92 3.5H5.08/, 'the supplied firstline family keeps its upper-left solid rounded square');

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {BUILTIN_TEMPLATES, parseExcerptTemplate, sanitizeCss, sanitizeDecor, excerptFields, resolveFields, TEMPLATE_STARTER} from '../features/excerpt/qianmu-excerpt-template.js';
 import {createDoc, createDocFromScheme, schemeFromDoc, normalizeScheme, normalizeDoc, setRatio, pageHeight, normalizeBody,
     makeContinuationPage, normalizeStudioSettings, builtinTemplate, normalizeCustomRatio, normalizeGrain, PAGE_BREAK, MAX_PAGE_HEIGHT, MIN_PAGE_HEIGHT} from '../features/excerpt/qianmu-excerpt-doc.js';
-import {layoutDoc, adjustBreak, embedFonts, elementCss, imageGeometry, grainColors, grainStyle} from '../features/excerpt/qianmu-excerpt-render.js';
+import {layoutDoc, adjustBreak, embedFonts, elementCss, imageGeometry, grainColors, grainStyle, GRAIN_PERIODS} from '../features/excerpt/qianmu-excerpt-render.js';
 
 const fields = excerptFields({charName: '沈砚', userName: '阿遥', floor: 42, sentAt: '2023-5-20 @21h 05m 10s 1ms'});
 
@@ -149,10 +149,25 @@ test('paper grain is stored with the doc and scheme, clamped, and its colour fol
     assert.ok(lightness(dark.main) > 30, 'lighter specks on dark paper');
     assert.match(light.main, /^hsl\(4\d\.\d /, 'specks keep the paper hue');
     const calls = [];
-    const ctx = {grainTile: (paper, size) => { calls.push([paper, size]); return {src: 'data:image/png;base64,AA', size: 300}; }};
+    const ctx = {grainTile: (paper, size) => { calls.push([paper, size]); return {layers: [{src: 'data:image/png;base64,AA', w: 101, h: 109, x: -7, y: -3}, {src: 'data:image/png;base64,BB', w: 107, h: 113, x: 0, y: -50}]}; }};
     assert.equal(grainStyle({...doc, grain: {amount: 0, size: 3}}, ctx), '');
-    assert.match(grainStyle(doc, ctx), /background-size:300px 300px;opacity:0.35/);
+    assert.equal(grainStyle(doc, ctx), 'background-image:url("data:image/png;base64,AA"),url("data:image/png;base64,BB");background-size:101px 109px,107px 113px;'
+        + 'background-position:-7px -3px,0px -50px;opacity:0.35');
     assert.deepEqual(calls, [[doc.paper, 5]]);
+});
+
+test('paper grain tiles never line up: prime sides, no two multiples within 4px up to 1500px', () => {
+    const sides = GRAIN_PERIODS.slice(0, -1).flat();     // 最后一项是放大显示的云絮（平滑，不算）
+    const isPrime = n => { for (let d = 2; d * d <= n; d++) if (n % d === 0) return false; return n > 1; };
+    assert.ok(sides.every(isPrime), 'every grain tile side is prime');
+    for (const axis of [0, 1]) {
+        const list = GRAIN_PERIODS.slice(0, -1).map(dims => dims[axis]);
+        assert.equal(new Set(list).size, list.length);
+        for (const p of list) for (const q of list) {
+            if (p === q) continue;
+            for (let a = 1; a * p <= 1500; a++) for (let b = 1; b * q <= 1500; b++) assert.ok(Math.abs(a * p - b * q) >= 4, `${a}×${p} vs ${b}×${q}`);
+        }
+    }
 });
 
 test('layout name: template name on a new doc, scheme name when started from a scheme, kept through storage', () => {

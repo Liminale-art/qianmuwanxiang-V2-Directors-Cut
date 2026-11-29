@@ -488,6 +488,204 @@ const NIGHT = `<style>
   <div data-qm="text" data-vertical class="v-cap" style="left:1030px;top:1180px;width:24px;height:200px">第{{floor}}层 · {{user}}</div>
 </section>`;
 
+// 第二组七套（11-29 用户给的版式参照）：只取版式与字的安排，画面全用排版台自己的元素（图片框、色块、线、字）重画；
+// 固定的字用古诗句，不带参照里的任何文字、品牌与人名。两个入口（正文收藏、伴读）都能用，占位只用两边都有的。
+
+// 三联：左上角两行小标题，下面一条三张并排、左右出血的图，再下面是正文。
+const TRIPTYCH = `<style>
+.page { font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif; }
+.tri-title { font-size: 40px; line-height: 1.4; letter-spacing: .12em; }
+.tri-meta { font-size: 19px; letter-spacing: .14em; opacity: .6; }
+.tri-cap { font-size: 16px; letter-spacing: .1em; opacity: .55; }
+.tri-text { font-size: 25px; line-height: 1.95; text-align: justify; }
+.tri-ph { color: #cbc7bf; }
+</style>
+<section data-page="first" data-name="三联 · 留白" data-height="1350" data-paper="#f4f2ec" data-ink="#3a3636">
+  <div data-qm="text" class="tri-title" style="left:100px;top:240px;width:560px;height:116px">空山新雨后
+天气晚来秋</div>
+  <div data-qm="text" data-field="date" class="tri-meta" style="left:100px;top:384px;width:560px;height:28px">{{date}}</div>
+  <div data-qm="image" class="tri-ph" style="left:0px;top:500px;width:322px;height:400px"></div>
+  <div data-qm="image" class="tri-ph" style="left:370px;top:500px;width:340px;height:400px"></div>
+  <div data-qm="image" class="tri-ph" style="left:758px;top:500px;width:322px;height:400px"></div>
+  <div data-qm="text" data-field="pair" class="tri-cap" style="left:758px;top:918px;width:300px;height:24px">{{pair}}</div>
+  <div data-qm="body" class="tri-text" style="left:110px;top:990px;width:680px;height:280px"></div>
+</section>
+<section data-page="rest" data-height="1350">
+  <div data-qm="text" class="tri-meta" style="left:100px;top:110px;width:560px;height:28px">空山新雨后</div>
+  <div data-qm="body" class="tri-text" style="left:110px;top:200px;width:680px;height:1070px"></div>
+</section>`;
+
+// 晒蓝：整页深蓝、浅蓝的字，正中一张带细框的图，下面诗句标题与正文。
+const CYANOTYPE = `<style>
+.page { font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif; }
+.cy-label { font-size: 18px; letter-spacing: .5em; text-align: center; opacity: .72; }
+.cy-mat { color: #c7d8e8; }
+.cy-ph { color: #8fb0cc; }
+.cy-title { font-size: 46px; line-height: 1.3; letter-spacing: .22em; text-align: center; }
+.cy-sub { font-size: 25px; letter-spacing: .32em; text-align: center; opacity: .75; }
+.cy-text { font-size: 24px; line-height: 1.9; text-align: justify; }
+</style>
+<section data-page="first" data-name="晒蓝 · 单色" data-height="1440" data-paper="#1b5c98" data-ink="#c7d8e8">
+  <div data-qm="text" data-field="date" class="cy-label" style="left:140px;top:118px;width:800px;height:28px">{{date}}</div>
+  <div data-qm="rect" class="cy-mat" style="left:318px;top:196px;width:444px;height:552px"></div>
+  <div data-qm="image" class="cy-ph" style="left:342px;top:220px;width:396px;height:504px"></div>
+  <div data-qm="text" class="cy-title" style="left:120px;top:800px;width:840px;height:64px">春潮带雨晚来急</div>
+  <div data-qm="text" class="cy-sub" style="left:120px;top:880px;width:840px;height:40px">野渡无人舟自横</div>
+  <div data-qm="body" class="cy-text" style="left:150px;top:972px;width:780px;height:330px"></div>
+  <div data-qm="text" data-field="pair" class="cy-label" style="left:140px;top:1352px;width:800px;height:28px">{{pair}}</div>
+</section>
+<section data-page="rest" data-height="1440">
+  <div data-qm="text" data-field="date" class="cy-label" style="left:140px;top:118px;width:800px;height:28px">{{date}}</div>
+  <div data-qm="body" class="cy-text" style="left:150px;top:200px;width:780px;height:1100px"></div>
+  <div data-qm="text" data-field="pair" class="cy-label" style="left:140px;top:1352px;width:800px;height:28px">{{pair}}</div>
+</section>`;
+
+// 专栏：顶上两行大标题，下面一条三格——左边一块色块（压着月/日）、两张图，再下面正文与出处。
+const COLUMN = `<style>
+.page { font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif; }
+.col-head { font-size: 58px; line-height: 1.3; font-weight: 700; letter-spacing: .04em; }
+.col-deck { font-size: 20px; letter-spacing: .1em; opacity: .7; }
+.col-rule { color: #33343a; opacity: .35; }
+.col-block { background: #5d5f66; border: 0; }
+.col-num { font-size: 64px; line-height: 1; color: #f6f2ee; letter-spacing: .02em; }
+.col-ph { color: #bdb9b2; }
+.col-text { font-size: 23px; line-height: 1.9; text-align: justify; }
+.col-note { font-size: 16px; letter-spacing: .1em; opacity: .55; }
+</style>
+<section data-page="first" data-name="专栏 · 三格" data-height="1350" data-paper="#f6f2ee" data-ink="#33343a">
+  <div data-qm="text" class="col-head" style="left:100px;top:110px;width:880px;height:160px">大漠孤烟直
+长河落日圆</div>
+  <div data-qm="text" class="col-deck" style="left:100px;top:300px;width:880px;height:30px">{{pair}} · {{date}}</div>
+  <div data-qm="line" class="col-rule" style="left:100px;top:360px;width:880px;height:0px"></div>
+  <div data-qm="rect" class="col-block" style="left:0px;top:420px;width:312px;height:400px"></div>
+  <div data-qm="text" data-field="md" class="col-num" style="left:40px;top:700px;width:250px;height:88px">{{md}}</div>
+  <div data-qm="image" class="col-ph" style="left:352px;top:420px;width:336px;height:400px"></div>
+  <div data-qm="image" class="col-ph" style="left:728px;top:420px;width:352px;height:400px"></div>
+  <div data-qm="body" class="col-text" style="left:108px;top:880px;width:790px;height:330px"></div>
+  <div data-qm="text" class="col-note" style="left:108px;top:1256px;width:600px;height:24px">《使至塞上》</div>
+</section>
+<section data-page="rest" data-height="1350">
+  <div data-qm="text" class="col-deck" style="left:100px;top:100px;width:880px;height:30px">{{pair}} · {{date}}</div>
+  <div data-qm="line" class="col-rule" style="left:100px;top:150px;width:880px;height:0px"></div>
+  <div data-qm="body" class="col-text" style="left:108px;top:200px;width:790px;height:1010px"></div>
+  <div data-qm="text" class="col-note" style="left:108px;top:1256px;width:600px;height:24px">《使至塞上》</div>
+</section>`;
+
+// 胶片：深色片基，上下两排片孔，中间一格浅色画框，框里诗句、小图与正文；片边印着月/日。
+const filmHoles = (y, count = 12, pitch = 88, w = 46, h = 30) => {
+    const left = Math.round((PAGE_WIDTH - ((count - 1) * pitch + w)) / 2);
+    return Array.from({length: count}, (_, index) => `<rect x="${left + index * pitch}" y="${y}" width="${w}" height="${h}" rx="6"></rect>`).join('');
+};
+const FILM = `<style>
+.page { font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif; }
+.film-holes { position: absolute; left: 0; top: 0; }
+.film-holes rect { fill: #ebe3da; }
+.film-frame { background: #ece5dd; border: 0; border-radius: 6px; }
+.film-edge { font-size: 17px; letter-spacing: .32em; color: #d9a35b; }
+.film-title { font-size: 44px; line-height: 1.38; letter-spacing: .08em; }
+.film-meta { font-size: 18px; letter-spacing: .1em; opacity: .6; }
+.film-ph { color: #b8afa5; }
+.film-text { font-size: 24px; line-height: 1.95; text-align: justify; }
+</style>
+<section data-page="first" data-name="胶片 · 一帧" data-height="1350" data-paper="#26211d" data-ink="#2c2622">
+  <svg class="film-holes" width="1080" height="1350" viewBox="0 0 1080 1350">${filmHoles(50)}${filmHoles(1270)}</svg>
+  <div data-qm="text" data-field="md" class="film-edge" style="left:56px;top:14px;width:400px;height:26px">{{md}}</div>
+  <div data-qm="rect" class="film-frame" style="left:60px;top:110px;width:960px;height:1130px"></div>
+  <div data-qm="text" class="film-title" style="left:120px;top:186px;width:520px;height:130px">孤舟蓑笠翁
+独钓寒江雪</div>
+  <div data-qm="text" data-field="date" class="film-meta" style="left:120px;top:340px;width:520px;height:28px">{{date}}</div>
+  <div data-qm="image" class="film-ph" style="left:680px;top:186px;width:280px;height:330px"></div>
+  <div data-qm="body" class="film-text" style="left:120px;top:580px;width:840px;height:600px"></div>
+</section>
+<section data-page="rest" data-height="1350">
+  <svg class="film-holes" width="1080" height="1350" viewBox="0 0 1080 1350">${filmHoles(50)}${filmHoles(1270)}</svg>
+  <div data-qm="text" data-field="md" class="film-edge" style="left:56px;top:14px;width:400px;height:26px">{{md}}</div>
+  <div data-qm="rect" class="film-frame" style="left:60px;top:110px;width:960px;height:1130px"></div>
+  <div data-qm="body" class="film-text" style="left:120px;top:180px;width:840px;height:1000px"></div>
+</section>`;
+
+// 画报：页眉两头各一行小字，下面一张留边的大图，图下左边两行诗句、右边时刻，再下面两栏正文，页脚出处与月/日。
+const PICTORIAL = `<style>
+.page { font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif; }
+.pic-run { font-size: 17px; letter-spacing: .08em; }
+.pic-run.r, .pic-foot.r { text-align: right; }
+.pic-ph { color: #c2bab0; }
+.pic-cap { font-size: 22px; line-height: 1.5; font-weight: 600; letter-spacing: .06em; }
+.pic-time { font-size: 15px; letter-spacing: .08em; text-align: right; opacity: .6; }
+.pic-rule { color: #2b2a28; opacity: .3; }
+.pic-text { font-size: 21px; line-height: 1.85; text-align: justify; }
+.pic-foot { font-size: 15px; letter-spacing: .08em; opacity: .55; }
+</style>
+<section data-page="first" data-name="画报 · 大图" data-height="1350" data-paper="#f1eae0" data-ink="#2b2a28">
+  <div data-qm="text" data-field="pair" class="pic-run" style="left:72px;top:68px;width:520px;height:26px">{{pair}}</div>
+  <div data-qm="text" data-field="date" class="pic-run r" style="left:588px;top:68px;width:420px;height:26px">{{date}}</div>
+  <div data-qm="image" class="pic-ph" style="left:72px;top:136px;width:936px;height:500px"></div>
+  <div data-qm="text" class="pic-cap" style="left:72px;top:664px;width:420px;height:70px">采菊东篱下
+悠然见南山</div>
+  <div data-qm="text" class="pic-time" style="left:708px;top:668px;width:300px;height:22px">{{weekday}} {{time}}</div>
+  <div data-qm="line" class="pic-rule" style="left:72px;top:770px;width:936px;height:0px"></div>
+  <div data-qm="body" class="pic-text" style="left:72px;top:800px;width:446px;height:380px"></div>
+  <div data-qm="body" class="pic-text" style="left:562px;top:800px;width:446px;height:380px"></div>
+  <div data-qm="text" class="pic-foot" style="left:72px;top:1252px;width:420px;height:22px">《饮酒·其五》</div>
+  <div data-qm="text" data-field="md" class="pic-foot r" style="left:808px;top:1252px;width:200px;height:22px">{{md}}</div>
+</section>
+<section data-page="rest" data-height="1350">
+  <div data-qm="text" data-field="pair" class="pic-run" style="left:72px;top:68px;width:520px;height:26px">{{pair}}</div>
+  <div data-qm="text" data-field="date" class="pic-run r" style="left:588px;top:68px;width:420px;height:26px">{{date}}</div>
+  <div data-qm="body" class="pic-text" style="left:72px;top:136px;width:446px;height:1044px"></div>
+  <div data-qm="body" class="pic-text" style="left:562px;top:136px;width:446px;height:1044px"></div>
+  <div data-qm="text" class="pic-foot" style="left:72px;top:1252px;width:420px;height:22px">《饮酒·其五》</div>
+  <div data-qm="text" data-field="md" class="pic-foot r" style="left:808px;top:1252px;width:200px;height:22px">{{md}}</div>
+</section>`;
+
+// 素笺：灰绿的纸，一切居中——小字日期、两行粗体诗句、两人名、窄窄一栏正文、页脚月/日。
+const CENTERED = `<style>
+.page { font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif; }
+.cen-label { font-size: 17px; letter-spacing: .4em; text-align: center; opacity: .75; }
+.cen-title { font-size: 64px; line-height: 1.36; font-weight: 700; letter-spacing: .06em; text-align: center; }
+.cen-sub { font-size: 20px; letter-spacing: .25em; text-align: center; opacity: .7; }
+.cen-text { font-size: 22px; line-height: 1.95; text-align: justify; }
+.cen-foot { font-size: 16px; letter-spacing: .3em; text-align: center; opacity: .6; }
+</style>
+<section data-page="first" data-name="素笺 · 居中" data-height="1620" data-paper="#c9c7bb" data-ink="#34352e">
+  <div data-qm="text" data-field="date" class="cen-label" style="left:240px;top:270px;width:600px;height:26px">{{date}}</div>
+  <div data-qm="text" class="cen-title" style="left:90px;top:496px;width:900px;height:184px">人生若只如初见
+何事秋风悲画扇</div>
+  <div data-qm="text" data-field="pair" class="cen-sub" style="left:240px;top:740px;width:600px;height:30px">{{pair}}</div>
+  <div data-qm="body" class="cen-text" style="left:204px;top:830px;width:672px;height:400px"></div>
+  <div data-qm="text" data-field="md" class="cen-foot" style="left:340px;top:1300px;width:400px;height:24px">· {{md}} ·</div>
+</section>
+<section data-page="rest" data-height="1620">
+  <div data-qm="text" data-field="date" class="cen-label" style="left:240px;top:200px;width:600px;height:26px">{{date}}</div>
+  <div data-qm="body" class="cen-text" style="left:204px;top:300px;width:672px;height:1000px"></div>
+  <div data-qm="text" data-field="md" class="cen-foot" style="left:340px;top:1380px;width:400px;height:24px">· {{md}} ·</div>
+</section>`;
+
+// 空谷：大片留白，左上一个只描边的大字，两行诗句，一道细长的线，下面正文，页脚两人名与日期。
+const HAIRLINE = `<style>
+.page { font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif; }
+.hl-glyph { font-size: 230px; line-height: 1; color: transparent; -webkit-text-stroke: 1.3px #b3a89c; }
+.hl-head { font-size: 34px; line-height: 1.5; letter-spacing: .16em; }
+.hl-rule { color: #8a8076; }
+.hl-text { font-size: 22px; line-height: 2; text-align: justify; }
+.hl-foot { font-size: 15px; letter-spacing: .2em; text-align: center; opacity: .7; }
+</style>
+<section data-page="first" data-name="空谷 · 细线" data-height="1620" data-paper="#f7f1ea" data-ink="#5e564e">
+  <div data-qm="text" class="hl-glyph" style="left:150px;top:320px;width:300px;height:290px">空</div>
+  <div data-qm="text" class="hl-head" style="left:150px;top:690px;width:600px;height:110px">人闲桂花落
+夜静春山空</div>
+  <div data-qm="line" class="hl-rule" style="left:150px;top:860px;width:780px;height:0px"></div>
+  <div data-qm="body" class="hl-text" style="left:150px;top:920px;width:720px;height:400px"></div>
+  <div data-qm="text" class="hl-foot" style="left:240px;top:1460px;width:600px;height:22px">{{pair}} · {{date}}</div>
+</section>
+<section data-page="rest" data-height="1620">
+  <div data-qm="line" class="hl-rule" style="left:150px;top:200px;width:780px;height:0px"></div>
+  <div data-qm="body" class="hl-text" style="left:150px;top:260px;width:720px;height:1060px"></div>
+  <div data-qm="text" class="hl-foot" style="left:240px;top:1460px;width:600px;height:22px">{{pair}} · {{date}}</div>
+</section>`;
+
+// group：模板菜单里的分组。内置的都在「千幕」组；用户自建的在各自的组里（见 normalizeStudioSettings）。
+export const BUILTIN_GROUP = '千幕';
 export const BUILTIN_TEMPLATES = Object.freeze([
     Object.freeze({id: 'builtin:book', source: BOOK}),
     Object.freeze({id: 'builtin:magazine', source: MAGAZINE}),
@@ -495,6 +693,13 @@ export const BUILTIN_TEMPLATES = Object.freeze([
     Object.freeze({id: 'builtin:poem', source: POEM}),
     Object.freeze({id: 'builtin:night', source: NIGHT}),
     Object.freeze({id: 'builtin:coread', source: COREAD, scope: 'reader'}),
+    Object.freeze({id: 'builtin:triptych', source: TRIPTYCH}),
+    Object.freeze({id: 'builtin:cyanotype', source: CYANOTYPE}),
+    Object.freeze({id: 'builtin:column', source: COLUMN}),
+    Object.freeze({id: 'builtin:film', source: FILM}),
+    Object.freeze({id: 'builtin:pictorial', source: PICTORIAL}),
+    Object.freeze({id: 'builtin:centered', source: CENTERED}),
+    Object.freeze({id: 'builtin:hairline', source: HAIRLINE}),
 ]);
 
 // 交给自建模板的人（或交给 AI 代写）的说明与底版。
@@ -535,4 +740,14 @@ export const TEMPLATE_STARTER = `<style>
 </section>
 <section data-page="rest">
   <div data-qm="body" class="text" style="left:140px;top:140px;width:800px;height:1180px"></div>
+</section>`;
+
+// 新建模板时编辑框是空的，灰色的占位字就是写法说明与一个最小的例子（一输入就消失）。
+export const TEMPLATE_PLACEHOLDER = `${TEMPLATE_GUIDE}
+
+例：
+<style>.text { font-size: 28px; line-height: 1.9; }</style>
+<section data-page="first" data-name="我的模板" data-height="1440" data-paper="#f6f1e9" data-ink="#2a2522">
+  <div data-qm="text" style="left:120px;top:150px;width:840px;height:80px">{{pair}}</div>
+  <div data-qm="body" class="text" style="left:140px;top:300px;width:800px;height:1000px"></div>
 </section>`;

@@ -1,0 +1,97 @@
+// 阅读视图影子根里的样式（方案 5.7）：三层 @layer qm-base, qm-book, qm-user。
+// qm-base 是千幕的底子（版心、图片规则、注号、旧书与漫画的样子）；qm-book 是书的 CSS（已净化）；qm-user 是用户覆盖，
+// 改字号、行距只换 qm-user 这一张表。纯函数，只出 CSS 串，不碰 DOM、不读设置。
+
+const clamp = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
+
+/**
+ * 当前生效的排版值（R3 的设置面板算好用户值后也从这里过）。book：{ styled }，styled＝新书有自己的样式。
+ * 返回 { fontSize, lineHeight, paraSpacing, justify, styled, comic }。
+ */
+export function readerTypography(coread = {}, book = {}) {
+  return {
+    fontSize: clamp(coread.fontSizePx, 10, 40, 19),
+    lineHeight: clamp(coread.lineHeight, 1, 3.2, 1.9),
+    paraSpacing: clamp(coread.paraSpacing, 0, 4, 1),
+    justify: !!coread.justify,
+    styled: !!book.styled,
+    comic: !!book.comic,
+  };
+}
+
+// 正文段落：不在标题、引用、诗（pre）、表格、图注、居中块里的 p、li、dd。
+const BODY_PARAS = ':where(p, li, dd):not(:where(h1, h2, h3, h4, h5, h6, blockquote, pre, table, figure, .qm-center) *)';
+
+/** 用户覆盖层（qm-user）。 */
+export function typographyCss(t) {
+  const fs = `${clamp(t.fontSize, 10, 40, 19)}px`, lh = String(clamp(t.lineHeight, 1, 3.2, 1.9)), para = `${clamp(t.paraSpacing, 0, 4, 1)}em`;
+  const vars = `.qm-book-root{--qm-fs:${fs};--qm-lh:${lh};--qm-para:${para};}`;
+  // 旧书、TXT 与新书里排不出原样的单元（.qm-legacy）：没有书的样式，每一项直接用用户值（与从前的阅读页相同）
+  const legacy = `.qm-legacy p{margin:0 0 var(--qm-para);text-indent:2em;line-height:var(--qm-lh);text-align:${t.justify ? 'justify' : 'left'};}`;
+  if (!t.styled) return `@layer qm-user{${vars}${legacy}}`;
+  return `@layer qm-user{${vars}${legacy}`
+    + '.qm-body{font-size:var(--qm-fs);}'
+    + `.qm-body ${BODY_PARAS}{line-height:var(--qm-lh);margin-block:0 var(--qm-para);}`
+    + (t.justify ? `.qm-body ${BODY_PARAS}:not(.qm-al){text-align:justify;text-justify:inter-character;}` : '')
+    // 正文用主题字色；书给整页铺的底色不要（深色配色下会成一块白）
+    + '.qm-html,.qm-body,.qm-body :where(*){color:inherit !important;}'
+    + '.qm-html,.qm-body{background:transparent !important;}'
+    + '}';
+}
+
+/** 千幕底子（qm-base），连同层的先后次序。 */
+export function baseCss() {
+  return '@layer qm-base, qm-book, qm-user;'
+    + '@layer qm-base{'
+    + ':host{display:block;}'
+    + '.qm-book-root{all:initial;display:block;position:relative;color:inherit;font-family:inherit;font-size:var(--qm-fs);line-height:var(--qm-lh);overflow-wrap:break-word;-webkit-text-size-adjust:100%;text-size-adjust:100%;}'
+    + '.qm-unit{display:block;}'
+    + '[data-qm-note],[hidden]{display:none !important;}'
+    + '[data-qm-noteref]{cursor:pointer;}'
+    + 'a[role=link]{color:var(--sd-accent,currentColor);cursor:pointer;text-decoration:none;}'
+    + 'img{max-width:100%;}'
+    + 'img.qm-sized{contain:size;contain-intrinsic-size:var(--qm-w) var(--qm-h);aspect-ratio:var(--qm-ar);height:auto;}'
+    + 'img.qm-solo{display:block;margin:0 auto;object-fit:contain;max-height:calc(var(--qm-vh,8px)*85);}'
+    + 'img.qm-glyph{height:1em;width:auto;vertical-align:-0.12em;}'
+    + '.qm-cover img{width:100%;max-height:none;}'
+    + '.qm-legacy .qm-title{font-size:1.3em;font-weight:600;margin:0 0 1.2em;line-height:1.4;}'
+    + '.qm-legacy .qm-blank{color:var(--sd-muted,inherit);font-style:italic;text-indent:0;}'
+    + '.qm-fig{margin:1.4em 0;text-align:center;text-indent:0;}'
+    + '.qm-legacy .qm-fig img{border-radius:8px;box-shadow:0 2px 12px rgba(0,0,0,.14);max-height:calc(var(--qm-vh,8px)*78);}'
+    + '.qm-comic .qm-title{display:none;}'
+    + '.qm-comic .qm-fig{margin:0 auto;min-height:calc(var(--qm-vh,8px)*45);display:flex;align-items:flex-start;justify-content:center;}'
+    + '.qm-comic .qm-fig img{max-height:none;border-radius:4px;box-shadow:0 8px 32px rgba(0,0,0,.2);}'
+    + '.qm-q{font-family:var(--qm-quote-ff,inherit);font-weight:var(--qm-quote-fw,inherit);font-style:var(--qm-quote-fst,inherit);}'
+    + '.qm-hl-layer{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;}'
+    + '.qm-hl-box{position:absolute;pointer-events:none;border-radius:2px;}'
+    + '}';
+}
+
+export const HIGHLIGHT_STYLES = new Set(['mark', 'wavy', 'underline']);
+const hexOf = c => (/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(c || '')) ? String(c).toLowerCase() : '');
+
+/** 一条划线落到哪一组（样式×颜色）。pick：旧划线待挑的位置，只画虚线。 */
+export function highlightGroup(mark, fallbackColor = '#d8a657') {
+  if (Number.isInteger(mark?.pick)) return { style: 'pick', color: '' , key: 'pick' };
+  const style = HIGHLIGHT_STYLES.has(mark?.hlStyle) ? mark.hlStyle : 'mark';
+  const color = hexOf(mark?.color) || hexOf(fallbackColor) || '#d8a657';
+  return { style, color, key: `${style}-${color.slice(1)}` };
+}
+
+/** 一组划线的画法（::highlight() 与退路色块共用）。 */
+export function highlightPaint(group) {
+  if (group.style === 'pick') return { decoration: 'underline dashed var(--sd-muted,#888)', background: '' };
+  if (group.style === 'wavy') return { decoration: `underline wavy ${group.color}`, background: '' };
+  if (group.style === 'underline') return { decoration: `underline solid ${group.color}`, background: '' };
+  return { decoration: '', background: `color-mix(in srgb, ${group.color} 32%, transparent)` };
+}
+
+/** ::highlight() 规则（写进影子根）。names：组 key → 注册名。 */
+export function highlightCss(groups) {
+  let css = '';
+  for (const { name, group } of groups) {
+    const paint = highlightPaint(group);
+    css += `::highlight(${name}){${paint.background ? `background-color:${paint.background};` : ''}${paint.decoration ? `text-decoration:${paint.decoration};text-underline-offset:3px;` : ''}}`;
+  }
+  return css;
+}

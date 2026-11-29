@@ -30,7 +30,7 @@ test('only the reader underline action adopts the drawing; generic sound stays u
   assert.deepEqual(Object.entries(ICONSAX_GLYPH_NAMES).filter(([, name]) => name === 'qianmu-underline-wave').map(([semantic]) => semantic), ['underline-wave']);
   assert.equal(ICONSAX_GLYPH_NAMES['wave-sine'], 'sound');
   assert.notEqual(qianmuIconMarkup('fa-wave-square'), qianmuIconMarkup('underline-wave'));
-  const entry = await readFile(new URL('../index.js', import.meta.url), 'utf8');
+  const entry = await readFile(new URL('../features/reader/qianmu-reader-stage-view.js', import.meta.url), 'utf8');
   assert.match(entry, /data-style="wavy"[^\n]*data-qm-icon="underline-wave"/);
   const notices = await readFile(new URL('../THIRD_PARTY_NOTICES.md', import.meta.url), 'utf8');
   assert.match(notices, /单线波浪下划线图标为千幕原创轮廓/);

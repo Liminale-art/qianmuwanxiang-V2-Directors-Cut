@@ -93,49 +93,65 @@ function soloImageOf(nodes, cache) {
  * 投影一组块（方案 2.4）。blocks 是 topBlocks 的块（每块一个节点数组）。
  * 返回 { text, ids: Map<id, 偏移>, blockStarts: [每块起点], figs: [独立成块的图号，按出现顺序] }。
  * 虚拟字符：块与块之间一个 \n（不重复、首尾不加）；br 一个 \n；同一行的单元格之间一个空格。
+ * hooks（渲染时建映射表用，导入时不传；传不传投影都一样）：
+ *   text(node, start)            每个计入的文本节点与它在投影里的起点
+ *   atom(node, start, length)    计了字的图（〔图〕、alt）
+ *   image(node, solo)            每张图（solo：独立成块）
+ *   span(node, enter, exit)      每个元素（含被跳过的）内容的起止
  */
-export function projectBlocks(blocks) {
+export function projectBlocks(blocks, hooks = null) {
   let out = '', pendingBreak = false, pendingCell = false;
   const ids = new Map(), blockStarts = [], figs = [];
   const soloCache = new WeakMap();
   const nextPos = () => out.length + (pendingBreak && out.length && !out.endsWith('\n') ? 1 : 0) + (!pendingBreak && pendingCell && out.length ? 1 : 0);
   const emit = text => {
-    if (!text) return;
+    if (!text) return -1;
     if (pendingBreak && out.length && !out.endsWith('\n')) out += '\n';
     else if (!pendingBreak && pendingCell && out.length) out += ' ';
     pendingBreak = false; pendingCell = false;
+    const at = out.length;
     out += text;
+    return at;
   };
   const brk = () => { if (out.length) pendingBreak = true; pendingCell = false; };
   const image = (node, solo) => {
     const n = Number(attrOf(node, 'data-qm-img')) || 0;
     const alt = attrOf(node, 'alt') || '';
+    hooks?.image?.(node, !!solo);
+    let token = '';
     if (solo) {
-      brk(); emit(meaningfulAlt(alt) ? `〔图：${meaningfulAlt(alt)}〕` : IMAGE_TOKEN); brk();
+      token = meaningfulAlt(alt) ? `〔图：${meaningfulAlt(alt)}〕` : IMAGE_TOKEN;
+      brk(); const at = emit(token); brk();
       if (n) figs.push(n);
+      hooks?.atom?.(node, at, token.length);
       return;
     }
     const a = alt.replace(/\s+/g, '');
-    if (a && a.length <= 2) emit(a);   // 生僻字图：alt 是一两个字时计入
+    if (a && a.length <= 2) { const at = emit(a); hooks?.atom?.(node, at, a.length); }   // 生僻字图：alt 是一两个字时计入
   };
   const walk = (nodes, solo) => {
     for (const node of nodes) {
-      if (isText(node)) { emit(dataOf(node)); continue; }
-      if (node.nodeType !== ELEMENT || isProjectionSkipped(node)) continue;
+      if (isText(node)) { const at = emit(dataOf(node)); if (at >= 0) hooks?.text?.(node, at); continue; }
+      if (node.nodeType !== ELEMENT) continue;
+      if (isProjectionSkipped(node)) { if (hooks?.span) { const at = nextPos(); hooks.span(node, at, at); } continue; }
       const name = nameOf(node);
       const id = attrOf(node, 'id');
-      if (id && !ids.has(id)) ids.set(id, nextPos());
-      if (name === 'br') { if (out.length) { out += '\n'; pendingBreak = false; pendingCell = false; } continue; }
-      if (name === 'img') { image(node, solo); continue; }
-      if (name === 'figure') { brk(); walk(childrenOf(node), true); brk(); continue; }
+      const enter = nextPos();
+      if (id && !ids.has(id)) ids.set(id, enter);
+      if (name === 'br') { if (out.length) { out += '\n'; pendingBreak = false; pendingCell = false; } hooks?.span?.(node, enter, out.length); continue; }
+      if (name === 'img') { image(node, solo); hooks?.span?.(node, enter, out.length); continue; }
+      if (name === 'figure') { brk(); const inner = nextPos(); walk(childrenOf(node), true); hooks?.span?.(node, inner, out.length); brk(); continue; }
       if (PROJECTION_BLOCKS.has(name)) {
         brk();
+        const inner = nextPos();
         walk(childrenOf(node), solo || soloImageOf([node], soloCache));
         if (name === 'tr') pendingCell = false;
+        hooks?.span?.(node, inner, out.length);
         brk();
         continue;
       }
       walk(childrenOf(node), solo);
+      hooks?.span?.(node, enter, out.length);
       if (name === 'td' || name === 'th') { if (!pendingBreak) pendingCell = true; }
     }
   };
