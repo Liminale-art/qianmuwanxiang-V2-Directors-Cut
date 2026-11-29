@@ -8,7 +8,7 @@ const bytesOf = async (blob, buffer) => new Uint8Array(blob ? await blob.arrayBu
 
 const OPS = {
   'txt-analyze': async ({ blob, buffer, encoding, rule, custom, fallbackChars }) => analyzeTxtBuffer(await bytesOf(blob, buffer), { encoding, rule, custom, fallbackChars }),
-  'txt-split': ({ projection, rule, custom, fallbackChars }) => splitTxtUnits(projection, { rule, custom, fallbackChars }),
+  'txt-split': ({ projection, rule, custom, fallbackChars, overrides }) => splitTxtUnits(projection, { rule, custom, fallbackChars, overrides }),
   sha256: async ({ blob, buffer }) => sha256Hex(await bytesOf(blob, buffer)),
 };
 

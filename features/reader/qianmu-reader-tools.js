@@ -90,6 +90,9 @@ export function bindReaderTools(stageRoot, bodyEl, view, deps) {
 
   // 父级：划线 → 展开样式级；笔记 → 建划线(荧光默认)并即开笔记
   lvMain.querySelector('[data-act="highlight"]').onclick = () => { showLevel('styles'); requestAnimationFrame(place); };
+  // 目录编辑时（TXT）：选中的那一行设为章名
+  const headingBtn = lvMain.querySelector('[data-act="heading"]');
+  if (headingBtn) headingBtn.onclick = () => { const range = pendingRange; hideTools(); clearSelection(); if (range) deps.markHeading?.(range); };
   lvMain.querySelector('[data-act="note"]').onclick = () => {
     const text = pendingText, range = pendingRange; hideTools(); clearSelection();
     if (text) { const id = deps.addHighlight(text, 'mark', range); deps.refresh(); if (id) deps.openNoteDialog(id); }

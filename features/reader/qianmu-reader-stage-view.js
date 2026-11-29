@@ -12,16 +12,19 @@ export function renderReaderTocRows(rows, ci, esc) {
 
 const hidden = (open) => (open ? ' aria-hidden="false"' : ' hidden inert aria-hidden="true"');
 
-// 设置抽屉里的「翻页」「方向」两行（S4）：m.readerMode paged|scroll，m.writingMode book|horizontal|vertical-rl|vertical-lr。
+// 设置抽屉里的「翻页」「方向」两行（S4）与「注释」「繁简」两行（S5，注释一行只在有原书样式的新书里出）：m.readerMode paged|scroll，m.writingMode book|horizontal|vertical-rl|vertical-lr。
 // 竖排只在分页时生效，滚动时「方向」一行变灰。漫画不出这两行。
 const READER_MODE_OPTS = [['paged', '分页'], ['scroll', '滚动']];
 const WRITING_MODE_OPTS = [['book', '跟随书'], ['horizontal', '横排'], ['vertical-rl', '竖排'], ['vertical-lr', '竖排左起']];
+const ZH_OPTS = [['', '原文'], ['t2s', '简体'], ['s2t', '繁体'], ['s2tw', '台湾'], ['s2hk', '香港']];
 export function renderReaderLayoutRows(m, esc) {
   if (m.comicMode) return '';
   const mode = m.readerMode === 'scroll' ? 'scroll' : 'paged', writing = WRITING_MODE_OPTS.some(([v]) => v === m.writingMode) ? m.writingMode : 'book';
   const seg = (opts, attr, current, off) => opts.map(([v, label]) => `<button type="button" data-${attr}="${v}" class="${v === current ? 'active' : ''}"${off ? ' disabled' : ''}>${esc(label)}</button>`).join('');
   return `<div class="sd-reader-typo-row sd-reader-layout-row"><span>翻页</span><div class="sd-reader-preset-seg">${seg(READER_MODE_OPTS, 'reader-mode', mode, false)}</div></div>
-          <div class="sd-reader-typo-row sd-reader-layout-row"><span>方向</span><div class="sd-reader-preset-seg sd-reader-writing-seg">${seg(WRITING_MODE_OPTS, 'writing-mode', writing, mode === 'scroll')}</div></div>`;
+          <div class="sd-reader-typo-row sd-reader-layout-row"><span>方向</span><div class="sd-reader-preset-seg sd-reader-writing-seg">${seg(WRITING_MODE_OPTS, 'writing-mode', writing, mode === 'scroll')}</div></div>
+          ${m.styled ? `<div class="sd-reader-typo-row sd-reader-typo-checks"><span>注释</span><label><input type="checkbox" class="sd-reader-shownotes"${m.showNotes ? ' checked' : ''}> <span>章末也显示</span></label></div>` : ''}
+          <div class="sd-reader-typo-row sd-reader-zh-row"><span>繁简</span><div class="sd-reader-preset-seg">${ZH_OPTS.map(([v, label]) => `<button type="button" data-zh="${v}" class="${v === (m.zhConvert || '') ? 'active' : ''}">${esc(label)}</button>`).join('')}</div></div>`;
 }
 
 export function renderReaderStageView(m, parts, esc) {
@@ -55,6 +58,7 @@ export function renderReaderStageView(m, parts, esc) {
           <button data-act="copy" title="复制文字"><i class="fa-solid fa-copy"></i></button>
           <button data-act="image" title="摘录成图"><i class="fa-solid fa-image"></i></button>
           <button data-act="assistant" title="问幕伴小助手"><i class="fa-regular fa-lightbulb"></i></button>
+          <button data-act="heading" title="设为章名" hidden><i class="fa-solid fa-heading"></i></button>
         </div>
         <div class="sd-reader-hltools-lv sd-reader-hltools-styles" hidden>
           <button data-back title="返回"><i class="fa-solid fa-chevron-left"></i></button>

@@ -21,6 +21,14 @@
 - 固定版本、官方 npm 归档与文件 SHA-256 见 `vendor/zip-js-2.24.0/VENDOR.json`。
 - 随发行包离线提供，无 CDN、运行时下载或额外安装；支持原生压缩及包内纯 JavaScript 回退。
 
+## OpenCC 词典数据
+
+伴读繁简转换用的字形数据，由 `scripts/generate-opencc-data.mjs` 从 OpenCC `ver.1.4.2` 的 `data/dictionary/*.txt` 生成；只保留每条的第一个候选，并滤掉键值长度（UTF-16）不等的词条。只在阅读页选用繁简转换时按需加载。
+
+- 上游：https://github.com/BYVoid/OpenCC
+- 许可：Apache-2.0；完整许可与修改说明随包保留于 `vendor/opencc-data-1.4.2/LICENSE`、`NOTICE`。
+- 来源文件 SHA-256、保留与滤掉的条数见 `vendor/opencc-data-1.4.2/VENDOR.json`。
+
 ## Iconsax
 
 Icons by [Iconsax](https://iconsax.io/). Copyright Iconsax. Free License (proprietary), not MIT.

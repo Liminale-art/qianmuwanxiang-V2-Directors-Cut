@@ -49,7 +49,7 @@ function fixture() {
   const context = vm.createContext({
     document, reader, console, readerView: { bookId: 'b', chapterIndex: 0, offset: 0, activePanel: '' },
     readerContentCache: { bookId: 'b', chapters, projection: model.createProjection(chapters) },
-    readerBookView: null, readerTools: null, readerLocationTimer: null, readerPortalNode: null, readerPanelObserver: null, readerPanelObservedPortal: null, readerPanelRepairQueued: false,
+    readerBookView: null, readerTools: null, readerLocationTimer: null, readerZh: null, coreadZh: s => s, readerPortalNode: null, readerPanelObserver: null, readerPanelObservedPortal: null, readerPanelRepairQueued: false,
     inlineImageUrls: new Map(), URL, clearTimeout() {}, setTimeout() { return 0; }, requestAnimationFrame() { return 0; }, cancelAnimationFrame() {},
     focusClockLockGuard: null, MODULE_NAME: 'fixture', blobStore: {}, coreadBookMeta: () => ({ id: 'b', title: '书', progress: 3 }), coread: () => ({}),
     coreadChapterMarks: () => [], coreadSetReaderActivePanel() {}, loadInlineImages() {}, buildReaderStage: () => '<div></div>',

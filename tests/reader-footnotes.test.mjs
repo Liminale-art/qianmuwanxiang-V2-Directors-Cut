@@ -1,11 +1,12 @@
-// 注释识别（方案 4.3，识别部分；弹窗在 S5）。
+// 注释识别（方案 4.3）与 S5 弹窗要防的五类坑。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseXml } from './helpers/xml-tree.mjs';
 import { sanitizeBookDocument } from '../features/reader/qianmu-reader-sanitize.js';
 import { detectFootnotes } from '../features/reader/qianmu-reader-footnotes.js';
-import { topBlocks, projectBlocks } from '../features/reader/qianmu-reader-model.js';
-import { serializeChildren } from '../features/reader/qianmu-reader-tree.js';
+import { topBlocks, projectBlocks, blockHeading } from '../features/reader/qianmu-reader-model.js';
+import { serializeChildren, makeElement, makeText } from '../features/reader/qianmu-reader-tree.js';
+import { POP_CSS } from '../features/reader/qianmu-reader-footnote-pop.js';
 
 const NS = 'xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"';
 function docsOf(...bodies) {
@@ -80,4 +81,66 @@ test('mutually pointing anchors: the in-text ref is the noteref, the note side i
   const html = serializeChildren(docs[0].root);
   assert.equal((html.match(/data-qm-noteref/g) || []).length, 1);
   assert.match(html, /<a id="d0-r9" data-qm-link="d0#d0-n9" data-qm-noteref="n1">/);
+});
+
+/* ── S5：参照阅读器修过的五类坑 ── */
+
+test('pitfall 1: a noteref inside a heading is recognised; the heading title and projection leave the marker out', () => {
+  const docs = docsOf('<h2 id="c1">第一章<a epub:type="noteref" href="#n1" id="r1"><sup>1</sup></a></h2><p>正文。</p><aside epub:type="footnote" id="n1"><p>章名的注。</p></aside>');
+  const result = detectFootnotes(docs);
+  assert.equal(result.count, 1);
+  const { blocks } = topBlocks(docs[0].root);
+  assert.equal(blockHeading(blocks[0]).text, '第一章');
+  assert.equal(text(docs[0]), '第一章\n正文。');
+  assert.match(serializeChildren(docs[0].root), /<h2 id="d0-c1">第一章<a [^>]*data-qm-noteref="n1"/);
+});
+
+test('pitfall 2: more than a thousand endnotes, four-digit markers included, each gets its own key', () => {
+  const N = 1200;
+  const refs = Array.from({ length: N }, (_, i) => `<a id="r${i + 1}" href="d1.xhtml#e${i + 1}">[${i + 1}]</a>`).join('、');
+  const notes = Array.from({ length: N }, (_, i) => `<p id="e${i + 1}"><a href="d0.xhtml#r${i + 1}">[${i + 1}]</a> 尾注 ${i + 1}。</p>`).join('');
+  const docs = docsOf(`<p>正文${refs}。</p>`, notes);
+  const result = detectFootnotes(docs);
+  assert.equal(result.count, N);
+  assert.equal(new Set(Object.values(result.refs)).size, N);
+  const last = result.notes[result.refs[`d1#d1-e${N}`]];
+  assert.equal(last.kind, 'endnote');
+  assert.match(last.html, new RegExp(`尾注 ${N}。`));
+  assert.ok(result.refs['d1#d1-e1000'], 'the 1000th endnote is a note');
+  assert.equal(/\[\d+\]/.test(text(docs[0])), false);          // 注号都不进投影
+});
+
+test('pitfall 3: an image noteref keeps its image inside the ref (shown as a glyph), the note text comes from the target', () => {
+  const docs = docsOf(`<p>卦<sup><a epub:type="noteref" href="#fn-9"><img src="note.png" alt="注释全文" class="epub-footnote"/></a></sup>辞。</p>
+    <aside epub:type="footnote" id="fn-9"><ol class="duokan-footnote-content"><li class="duokan-footnote-item" id="fn-9i">图注的正文。</li></ol></aside>`);
+  const result = detectFootnotes(docs);
+  assert.equal(result.count, 1);
+  const html = serializeChildren(docs[0].root);
+  assert.match(html, /<a [^>]*data-qm-noteref="n1"[^>]*><img data-qm-img="1"/);
+  assert.match(Object.values(result.notes)[0].html, /图注的正文。/);
+  assert.equal(text(docs[0]), '卦辞。');
+});
+
+test('pitfall 4: line breaks and non-collapsing spaces inside a note survive into the stored note', () => {
+  const docs = docsOf('<p>甲<a epub:type="noteref" href="#n4">4</a>乙</p><aside epub:type="footnote" id="n4"><p>　　第一行<br/>第二行&#160;&#160;两格</p></aside>');
+  const note = Object.values(detectFootnotes(docs).notes)[0];
+  assert.match(note.html, /<br\/>/);
+  assert.ok(note.html.includes('　　第一行'), 'full-width indent kept');
+  assert.ok(note.html.includes('第二行  两格'), 'non-breaking spaces kept');
+  assert.match(POP_CSS, /white-space:pre-wrap/);
+});
+
+test('pitfall 5: note text colour follows the theme, above the book layer', () => {
+  // 书把注释写死成黑字（在 @layer qm-book 里）；弹窗的规则不进任何层，所以压过它
+  assert.equal(/@layer/.test(POP_CSS), false);
+  assert.match(POP_CSS, /\.qm-fn,\.qm-fn :where\(\*\)\{color:inherit !important;background:transparent !important;\}/);
+});
+
+test('showing referenced notes at the unit end is visual only: the projection does not change', () => {
+  const docs = docsOf('<p>正文<a epub:type="noteref" href="#n1">1</a>。</p><aside epub:type="footnote" id="n1"><p>注文。</p></aside>');
+  detectFootnotes(docs);
+  const before = text(docs[0]);
+  const { blocks } = topBlocks(docs[0].root);
+  const copy = makeElement('div', [{ name: 'class', value: 'qm-endnotes' }, { name: 'data-qm-ui', value: '' }], [makeElement('p', [], [makeText('注文。')])]);
+  assert.equal(projectBlocks([...blocks, [copy]]).text, before);
 });

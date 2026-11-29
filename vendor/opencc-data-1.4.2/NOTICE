@@ -1,0 +1,7 @@
+OpenCC conversion data
+Copyright (c) Carbo Kuo and contributors (https://github.com/BYVoid/OpenCC)
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Modified: the files in this directory are generated from OpenCC ver.1.4.2 data/dictionary/*.txt by
+scripts/generate-opencc-data.mjs. Only the first candidate of each entry is kept, and entries whose key and
+value differ in UTF-16 length have been removed.

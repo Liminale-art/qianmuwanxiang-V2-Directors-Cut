@@ -19,6 +19,10 @@ export { bindReaderTools } from './features/reader/qianmu-reader-tools.js';
 export { readerTypography } from './features/reader/qianmu-reader-typography.js';
 // S4 分页与滚动：这本书此刻怎么排（分页／滚动、横竖、翻页方向）。
 export { readerLayout } from './features/reader/qianmu-reader-paginator.js';
+// S5 繁简：只换显示，数据按需载入。
+export { zhConverter, ZH_MODES } from './features/reader/qianmu-reader-opencc.js';
+// S5 目录手动修正：目录树升降删、按标题重建，TXT 按行定章／卷／正文后重新分章（坐标经全局位置换算）。
+export { applyReaderTocEdit, txtLineAt, tocEditToggle, bindTocEditor } from './features/reader/qianmu-reader-toc-edit.js';
 
 /* ============================================================
    一、TXT 编码嗅探

@@ -14,6 +14,7 @@ import { mapBlocks, legacyUnitTree, remapNodes, wrapQuotes, toDom, offsetToPoint
 import { baseCss, typographyCss, highlightCss, highlightGroup, highlightPaint } from './qianmu-reader-typography.js';
 import { imageNaturalSize, safeImageBlob } from './qianmu-reader-media.js';
 import { sameLayout, pageGeometry, sameGeometry, pageCount, pageOf, pageTransform, pageRange, tapTurn, keyTurn, swipeTurn, wheelTurn, windowPlan, layoutCss, releasableImages } from './qianmu-reader-paginator.js';
+import { createFootnotePop } from './qianmu-reader-footnote-pop.js';
 
 const XHTML = 'http://www.w3.org/1999/xhtml';
 const CACHE_DOCS = 5;
@@ -55,7 +56,9 @@ const modalOpen = () => {
  *   marksFor(ch)                   某单元要画的划线 [{id, from, to, hlStyle, color, pick?}]（单元内偏移）
  *   onLocation({start, end, page?, pages?})   位置变了（翻页、滚动停一帧、换章、重排后）；start.ch 可能已是相邻单元
  *   onError(error)                 渲染退路时记一笔
- * 注号（S5 接弹窗）：bindNoteRefs(view, onNoteRef)。
+ *   showNotes                      被引用而藏起的注释在单元末尾另排一份（只是显示，不进映射表）
+ *   convert                        繁简转换函数（等长；只换显示，映射表与选区仍是原文）
+ * 注号（S5）：点注号在外壳上弹出注释（qianmu-reader-footnote-pop.js）。
  */
 export function createBookView(opts) {
   const { book, store } = opts;
@@ -98,6 +101,8 @@ export function createBookView(opts) {
   const faces = [];
   const stats = { lastRenderMs: 0, lastLandMs: 0, lastTurnMs: 0, lastCrossMs: 0, lastPrefetchMs: 0, crossPrefetched: null };
   const paged = () => layout.mode === 'paged';
+  let bookCss = '', showNotes = !!opts.showNotes, zh = typeof opts.convert === 'function' ? opts.convert : null, pop = null;
+  const origText = new WeakMap();   // 转换过的文本节点 → 原文（换转换方式、关掉转换时从原文再算）
 
   /* ── 书级资源：样式与字体 ── */
 
@@ -128,7 +133,7 @@ export function createBookView(opts) {
     const urls = new Map();
     await Promise.all(refs.map(async n => { cssImages.add(n); urls.set(n, await imageUrl(n)); }));
     css = css.replace(/url\(qm-img:(\d+)\)/g, (m, n) => (urls.get(Number(n)) ? `url("${urls.get(Number(n))}")` : 'none'));
-    if (!destroyed) bookSheet.set(`@layer qm-book{${css}}`);
+    if (!destroyed) { bookCss = `@layer qm-book{${css}}`; bookSheet.set(bookCss); }
   })().catch(onError);
   (async () => {
     if (!book.styled || typeof FontFace !== 'function' || !document.fonts) return;
@@ -203,6 +208,8 @@ export function createBookView(opts) {
     const map = mapBlocks(domBlocks);
     const expect = String(chapters[ch]?.content || '');
     if (map.text !== expect) throw new Error(`reader unit ${ch} projection mismatch (${map.text.length} vs ${expect.length})`);
+    // 注号里的图（图片角标）不计字、不在映射表里，但要显示：一并交给图片加载
+    for (const img of el.querySelectorAll('[data-qm-noteref] img[data-qm-img]')) map.images.push({ node: img, solo: false, ref: true });
     await inlineStyleImages(el);
     return { ch, el, map, styled: true };
   }
@@ -232,7 +239,46 @@ export function createBookView(opts) {
     const end = document.createElement('div');
     end.className = 'qm-end'; end.setAttribute('data-qm-ui', ''); end.setAttribute('aria-hidden', 'true');
     built.el.appendChild(end);
-    return { ...built, end, items: built.map.items, page: 0, pages: 1, painted: [] };
+    const made = { ...built, end, items: built.map.items, page: 0, pages: 1, painted: [], noteImages: [] };
+    endNotes(made);
+    convertUnit(made);
+    return made;
+  }
+
+  // 「章末也显示」：被引用而藏起的注释体另抄一份排在单元末尾（data-qm-ui，映射表早已建好，所以坐标不变）。
+  // 抄本去掉 id 与隐藏标记，仍按原文档的类名包一层，书的样式照样作用。
+  function endNotes(unit) {
+    unit.el.querySelector(':scope > .qm-endnotes')?.remove();
+    unit.noteImages = [];
+    if (!showNotes || !unit.styled) return;
+    const hiddenNotes = [...unit.el.querySelectorAll('[data-qm-note]')];
+    if (!hiddenNotes.length) return;
+    const block = document.createElement('div');
+    block.className = 'qm-endnotes'; block.setAttribute('data-qm-ui', '');
+    for (const note of hiddenNotes) {
+      const html = document.createElement('div'), body = document.createElement('div');
+      html.className = note.closest('.qm-html')?.className || 'qm-html';
+      body.className = note.closest('.qm-body')?.className || 'qm-body';
+      const copy = note.cloneNode(true);
+      // 原件已经转换过的字：抄本记下同一份原文，免得在转换后的字上再转一次
+      const a = document.createTreeWalker(note, NodeFilter.SHOW_TEXT), b = document.createTreeWalker(copy, NodeFilter.SHOW_TEXT);
+      for (let s = a.nextNode(), d = b.nextNode(); s && d; s = a.nextNode(), d = b.nextNode()) { const o = origText.get(s); if (o !== undefined) origText.set(d, o); }
+      for (const n of [copy, ...copy.querySelectorAll('[id], [data-qm-note]')]) { n.removeAttribute('id'); n.removeAttribute('data-qm-note'); }
+      for (const img of copy.querySelectorAll('img[data-qm-img]')) { delete img.dataset.qmLoading; img.removeAttribute('src'); unit.noteImages.push({ node: img, solo: false }); }
+      body.appendChild(copy); html.appendChild(body); block.appendChild(html);
+    }
+    unit.end.before(block);
+  }
+
+  // 繁简只换显示：文本节点按原文转换（等长，映射表的偏移照旧有效）；原文记在 origText 里
+  function convertUnit(unit) {
+    const walker = document.createTreeWalker(unit.el, NodeFilter.SHOW_TEXT);
+    for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+      let orig = origText.get(t);
+      if (orig === undefined) { if (!zh) continue; orig = t.data; origText.set(t, orig); }
+      const next = zh ? zh(orig) : orig;
+      if (next.length === orig.length && next !== t.data) t.data = next;
+    }
   }
 
   /* ── 图片 ── */
@@ -269,22 +315,25 @@ export function createBookView(opts) {
     }
     for (const unit of units) watchImages(unit);
   }
+  const imagesOf = unit => [...(unit.map.images || []), ...(unit.noteImages || [])];
   function watchImages(unit) {
-    for (const { node: img } of unit.map.images || []) {
+    for (const { node: img } of imagesOf(unit)) {
       if (img.dataset.qmLoading) continue;
       if (imageObserver) imageObserver.observe(img); else void loadImage(img);
     }
   }
   function prepareImages(unit) {
     unit.images = new Set();
-    for (const { node: img, solo } of unit.map.images || []) {
+    for (const { node: img, solo, ref } of imagesOf(unit)) {
       const n = Number(img.getAttribute('data-qm-img')) || 0;
       unit.images.add(n);
       const size = book.images?.[n] || sizes.get(n);
       img.classList.add(solo ? 'qm-solo' : 'qm-inl');
       img.setAttribute('decoding', 'async');
       if (size?.w && size?.h) applySize(img, size);
-      if (!solo && size && size.w <= 200 && size.h <= 200 && !img.hasAttribute('width') && !img.hasAttribute('height')) img.classList.add('qm-glyph');
+      // 图片注号：原图不超过 200×200、没写尺寸时显示成一个字高（尺寸还不知道时也按角标处理）
+      const small = size ? size.w <= 200 && size.h <= 200 : !!ref;
+      if (!solo && small && !img.hasAttribute('width') && !img.hasAttribute('height')) img.classList.add('qm-glyph');
     }
     watchImages(unit);
   }
@@ -316,7 +365,7 @@ export function createBookView(opts) {
   }
   function removeUnit(unit) {
     if (!unit) return;
-    for (const { node } of unit.map.images || []) imageObserver?.unobserve(node);
+    for (const { node } of imagesOf(unit)) imageObserver?.unobserve(node);
     unit.el.remove();
     units = units.filter(u => u !== unit);
     releaseImages(unit);
@@ -873,6 +922,7 @@ export function createBookView(opts) {
     const my = ++token;
     pending = my;
     cancelIdle(prefetchHandle); prefetchHandle = null;
+    pop?.close();
     try {
       if (!marksFor && Array.isArray(target.marks)) marks = target.marks;
       let unit = unitOf(ch);
@@ -896,16 +946,39 @@ export function createBookView(opts) {
     return true;
   }
 
+  /* ── 注释弹窗、复制原文 ── */
+
+  const makePop = () => createFootnotePop({
+    shell: scroller.closest('.sd-reader-stage') || article.parentElement || article, scroller,
+    loadNotes: () => store.doc(`${book.id}::notes`),
+    css: () => [baseCss(), bookCss, typographyCss(typo)],
+    image: imageUrl, convert: () => zh, onError,
+    writing: () => (paged() && geo?.vertical ? layout.writing : 'horizontal-tb'),
+  });
+  const unbindRefs = bindNoteRefs({ host }, (key, ref) => { clearSelection(); void pop?.open(key, ref); });
+  // 开着繁简转换时，复制的仍是原文（映射表里的字）
+  const onCopy = event => {
+    if (!zh || !event.clipboardData) return;
+    const sel = selectionOf();
+    if (!sel) return;
+    event.clipboardData.setData('text/plain', sel.text);
+    event.preventDefault();
+  };
+  document.addEventListener('copy', onCopy, true);
+
   return {
     id, host, stats, bookId: book.id,
     /** 挂到外壳的 article 里（开书、换配色方案重建外壳时各一次）；scroller 是滚动容器 .sd-reader-body。 */
     mount(nextArticle, nextScroller) {
+      pop?.destroy(); pop = null;
       listen(scroller, false);
       if (scroller && scroller !== nextScroller) scroller.classList.remove('sd-reader-paged');
       if (probe) { probe.remove(); probe = null; }
       article = nextArticle; scroller = nextScroller;
       article.appendChild(host);
       listen(scroller, true);
+      pop = makePop();
+      if (book.styled) idle(() => { if (!destroyed) pop?.prefetch(); });
       applyLayoutClasses();
       observeSizes();
       probeQuoteFont();
@@ -927,6 +1000,7 @@ export function createBookView(opts) {
     /** 换分页／滚动或横竖（readerLayout 的结果）：当前单元留着，按锚点落回；相邻单元摘掉再补。 */
     setLayout(next) {
       if (!next || sameLayout(next, layout)) return false;
+      pop?.close();
       measureTurn();
       layout = next;
       cancelIdle(prefetchHandle); prefetchHandle = null;
@@ -955,6 +1029,30 @@ export function createBookView(opts) {
       if (land()) { repaintFallback(); reportAnchored(); }
       return now() - t0;
     },
+    /** 「章末也显示」开关：挂着的单元就地加上或去掉末尾那份注释，按锚点落回。 */
+    setShowNotes(on) {
+      if (!!on === showNotes) return false;
+      showNotes = !!on;
+      pop?.close();
+      measureTurn();
+      for (const unit of units) { endNotes(unit); convertUnit(unit); if (unit.noteImages.length) { prepareImages(unit); } }
+      dropNeighbors();
+      if (land()) { repaintFallback(); reportAnchored(); }
+      return true;
+    },
+    /** 换繁简转换（fn 为 null 是原文）：文本节点按原文重算，划线重画，按锚点落回。 */
+    setConvert(fn) {
+      const next = typeof fn === 'function' ? fn : null;
+      if (next === zh) return false;
+      zh = next;
+      pop?.close();
+      measureTurn();
+      for (const unit of units) convertUnit(unit);
+      if (cur) { land(); paint(); reportAnchored(); }
+      return true;
+    },
+    /** 调试与实测：注释弹窗。 */
+    footnotes: () => pop,
     /** 重画划线：有 marksFor 时按它取各单元的划线（list 不用），否则 list 是当前单元的。 */
     setMarks(list) { if (!marksFor) marks = Array.isArray(list) ? list : []; paint(); },
     /** 点中的划线：比较各条的矩形，取范围最小的那条；待挑的位置不算。 */
@@ -993,6 +1091,8 @@ export function createBookView(opts) {
       if (turnFrame) cancelAnimationFrame(turnFrame);
       cancelIdle(prefetchHandle); clearTimeout(neighborTimer);
       listen(scroller, false);
+      pop?.destroy(); pop = null; unbindRefs();
+      document.removeEventListener('copy', onCopy, true);
       wheelOn?.removeEventListener('wheel', onWheel); wheelOn = null;
       scroller?.classList.remove('sd-reader-paged');
       window.removeEventListener('keydown', onKey, true);
@@ -1009,15 +1109,19 @@ export function createBookView(opts) {
   };
 }
 
-// S5 接注释弹窗时从这里接：影子根里点了注号（data-qm-noteref）→ onNoteRef(key, el)。
+// 影子根里点了注号（data-qm-noteref，含标题里的、图片角标）→ onNoteRef(key, el)。在影子根上接、接了就不再往外传，
+// 所以先于外壳正文上的「点左右翻页、点中间收放底栏」；键盘上回车、空格同样打开。
 export function bindNoteRefs(view, onNoteRef) {
   const root = view.host.shadowRoot;
   const handler = event => {
+    if (event.type === 'keydown' && event.key !== 'Enter' && event.key !== ' ') return;
     const ref = event.target?.closest?.('[data-qm-noteref]');
     if (!ref) return;
     event.stopPropagation();
+    if (event.type === 'keydown') event.preventDefault();
     onNoteRef(ref.getAttribute('data-qm-noteref'), ref);
   };
   root.addEventListener('click', handler);
-  return () => root.removeEventListener('click', handler);
+  root.addEventListener('keydown', handler);
+  return () => { root.removeEventListener('click', handler); root.removeEventListener('keydown', handler); };
 }

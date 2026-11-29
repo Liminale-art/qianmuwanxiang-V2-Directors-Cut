@@ -27,7 +27,7 @@ const noteChapter = (n) => Number(n?.ch ?? n?.chapterIndex) || 0;
 // 「未定位」：旧划线在正文里找不到原处（from 为 null）。还没有 from 字段的旧形状照常算作有位置。
 const noteUnplaced = (n) => n?.from === null;
 
-export function renderCoreadNotesPanelView(allNotes, {noteSearch, noteFilter}, htmlEscape) {
+export function renderCoreadNotesPanelView(allNotes, {noteSearch, noteFilter}, htmlEscape, zh = (s) => s) {
   const notes = (allNotes || []).filter((n) => n.kind === 'highlight');
   if (!notes.length) return '<div class="sd-reader-panel-empty">还没有笔记。选中正文后可划线、记录想法或保存摘录。</div>';
   const search = String(noteSearch || '').trim().toLowerCase();
@@ -56,7 +56,7 @@ export function renderCoreadNotesPanelView(allNotes, {noteSearch, noteFilter}, h
         <button class="sd-reader-note-edit" data-note="${htmlEscape(n.id)}" title="${isNote ? '编辑笔记' : '加笔记'}"><i class="fa-solid fa-pen"></i></button>
         <button class="sd-reader-note-del" data-note="${htmlEscape(n.id)}" title="删除"><i class="fa-solid fa-trash"></i></button>
       </div>
-      <div class="sd-reader-note-text">${htmlEscape(n.text || '')}</div>
+      <div class="sd-reader-note-text">${htmlEscape(zh(n.text || ''))}</div>
       ${isNote ? `<div class="sd-reader-note-anno">${htmlEscape(n.annotation)}</div>` : ''}
       ${tags.length ? `<div class="sd-reader-note-tags">${tags.map((tag) => `<span>#${htmlEscape(tag)}</span>`).join('')}</div>` : ''}
     </article>`;
@@ -73,7 +73,7 @@ export function renderCoreadNotesPanelView(allNotes, {noteSearch, noteFilter}, h
         <button class="sd-reader-note-keep" data-note="${htmlEscape(n.id)}" data-pick="${index}" title="留下这一处"><i class="fa-solid fa-check"></i></button>
         <button class="sd-reader-note-drop" data-note="${htmlEscape(n.id)}" data-pick="${index}" title="不要这一处"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <div class="sd-reader-note-text">${htmlEscape(n.text || '')}</div>
+      <div class="sd-reader-note-text">${htmlEscape(zh(n.text || ''))}</div>
     </article>`;
   };
   const cards = ordered.filter((n) => !noteUnplaced(n)).map((n) => card(n, true)).join('');
@@ -85,7 +85,7 @@ export function renderCoreadNotesPanelView(allNotes, {noteSearch, noteFilter}, h
     </div><div class="sd-reader-notes-list">${cards}</div>${loose ? `<div class="sd-reader-notes-group">未定位</div><div class="sd-reader-notes-list sd-reader-notes-loose">${loose}</div>` : ''}<div class="sd-reader-notes-none"${visible ? ' hidden' : ''}>没有符合条件的记录。</div>`;
 }
 
-export function renderCoreadMarksPanelView(allNotes, htmlEscape) {
+export function renderCoreadMarksPanelView(allNotes, htmlEscape, zh = (s) => s) {
   const marks = (allNotes || []).filter((n) => n.kind === 'bookmark');
   if (!marks.length) return '<div class="sd-reader-panel-empty">还没有书签。阅读时点右上角书签图标添加。</div>';
   return marks.slice().reverse().map((n) => `
@@ -94,6 +94,6 @@ export function renderCoreadMarksPanelView(allNotes, htmlEscape) {
         <button class="sd-reader-note-jump" data-ch="${noteChapter(n)}" title="跳转"><i class="fa-solid fa-bookmark"></i> 第${noteChapter(n) + 1}节</button>
         <button class="sd-reader-note-del" data-note="${htmlEscape(n.id)}" title="删除"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      ${n.text ? `<div class="sd-reader-note-text">${htmlEscape(n.text)}</div>` : ''}
+      ${n.text ? `<div class="sd-reader-note-text">${htmlEscape(zh(n.text))}</div>` : ''}
     </div>`).join('');
 }

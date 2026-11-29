@@ -65,7 +65,7 @@ export function baseCss() {
     + '.qm-hl-layer{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;}'
     + '.qm-hl-box{position:absolute;pointer-events:none;border-radius:2px;}'
     + '.qm-end{display:block;height:0;margin:0;padding:0;}'
-    // 滚动：单元依次往下排，章与章之间空出一段
+    + '.qm-endnotes{display:block;margin-top:2.4em;padding-top:.8em;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent);font-size:.9em;}'    // 滚动：单元依次往下排，章与章之间空出一段
     + '.qm-scroll>.qm-unit+.qm-unit{margin-top:3em;}'
     // 分页（方案 5.4）：页框只露一栏；单元是多栏容器，栏宽＝页宽（竖排是页高），多出的栏沿行内方向排，翻页只改 transform。
     // 藏着的相邻单元 visibility:hidden，排完再 content-visibility:hidden 冻住（改字号时不跟着重排）。

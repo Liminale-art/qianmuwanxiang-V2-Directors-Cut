@@ -5886,6 +5886,16 @@ body.sd-qm-modal-open #qr--buttons { display: none !important; }
   background: var(--sd-folder-head); border: 1px solid var(--sd-hairline); border-radius: 12px;
   box-shadow: 0 8px 28px rgba(0,0,0,.3);
 }
+/* 注释弹窗（features/reader/qianmu-reader-footnote-pop.js）：锚在注号旁（JS 设 left/top），窄屏或放大后是底部抽屉 */
+.sd-reader-fnpop {
+  position: absolute; z-index: 12; box-sizing: border-box; display: flex; align-items: flex-start; gap: 2px;
+  padding: 10px 12px; background: var(--sd-folder-head); color: var(--sd-text);
+  border: 1px solid var(--sd-hairline); border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.28);
+}
+.sd-reader-fnpop.is-sheet { border-radius: 14px 14px 0 0; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+.sd-reader-fnpop-body { flex: 1; min-width: 0; overflow: auto; overscroll-behavior: contain; }
+.sd-reader-fnpop-back { flex: none; background: transparent; border: 0; color: var(--sd-muted); cursor: pointer; padding: 2px 6px 2px 0; }
+.sd-reader-fnpop-back:hover { color: var(--sd-accent); }
 /* 阅读器内大量元素用 display:flex/grid 布局，会盖过 [hidden] 自带的 display:none。
    一条作用域兜底：portal 内任何带 hidden 属性的元素一律真隐藏。
    依赖它的：划线浮窗三级(hltools-lv)、目录/笔记/书签三页(ptab)、笔记编辑浮层(noteoverlay)。
@@ -5959,6 +5969,17 @@ body.sd-qm-modal-open #qr--buttons { display: none !important; }
 .sd-reader-toc-item[style*="--depth"] { padding-left: calc(12px + var(--depth, 0) * 1.1em); }
 .sd-reader-toc-item em, .sd-reader-intake-row em { font-style: normal; font-size: .78em; color: var(--sd-muted); margin-left: .6em; }
 .sd-reader-toc-item.is-untoc { color: var(--sd-muted); }
+/* 目录编辑（S5）：顶上一行钮，每行末尾三个小图标 */
+.sd-reader-tocedit-bar { display: flex; justify-content: flex-end; gap: 6px; padding: 2px 4px 4px; }
+.sd-reader-tocedit-bar button { background: transparent; border: 0; color: var(--sd-muted); cursor: pointer; font: inherit; font-size: .8em; padding: 4px 8px; border-radius: 8px; }
+.sd-reader-tocedit-bar button:hover { color: var(--sd-accent); background: var(--sd-glass-weak); }
+.sd-reader-tocedit-row { display: flex; align-items: center; gap: 2px; padding: 5px 6px 5px calc(12px + var(--depth, 0) * 1.1em); font-size: .86em; border-radius: 8px; }
+.sd-reader-tocedit-row:hover { background: var(--sd-glass-weak); }
+.sd-reader-tocedit-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-reader-tocedit-row em { font-style: normal; font-size: .78em; color: var(--sd-muted); flex: none; }
+.sd-reader-tocedit-row button { flex: none; background: transparent; border: 0; color: var(--sd-muted); cursor: pointer; width: 28px; height: 28px; border-radius: 7px; }
+.sd-reader-tocedit-row button:hover { color: var(--sd-accent); background: var(--sd-glass); }
+.sd-reader-tocedit-row.is-missing span { color: var(--sd-muted); }
 
 /* 导入预览 */
 .sd-reader-intake { display: flex; flex-direction: column; gap: 8px; text-align: left; min-width: min(460px, 100%); }

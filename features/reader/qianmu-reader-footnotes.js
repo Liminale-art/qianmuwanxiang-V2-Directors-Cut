@@ -11,7 +11,8 @@ import { normalizeWhitespace } from './qianmu-reader-sanitize.js';
 
 const NOTE_CLASSES = new Set(['duokan-footnote', 'footnote', 'noteref', 'qqreader-footnote', 'fn', 'note-ref', 'zhu']);
 const CONTAINER_CLASSES = new Set(['duokan-footnote-item', 'duokan-footnote-content', 'footnotes', 'footnote']);
-const MARKER = /^(?:\[?\d{1,3}\]?|[①-⑳]|注\d+|\*)$/;
+// 注号文字：[1]、①、注1、*。数字到四位：上千条尾注的书第 1000 条起也要认得出来。
+const MARKER = /^(?:\[?\d{1,4}\]?|[①-⑳]|注\d+|\*)$/;
 const BACKLINK_TEXT = /^(?:↩|↩︎|返回|回到正文|↑|\^|back)$/i;
 
 const words = (el, name) => String(attrOf(el, name) || '').toLowerCase().split(/\s+/).filter(Boolean);

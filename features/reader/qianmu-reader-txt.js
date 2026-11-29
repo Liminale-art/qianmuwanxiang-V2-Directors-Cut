@@ -267,7 +267,7 @@ export function titleCuts(analysis, ruleId) {
  * 把规整后的全文分成单元。返回 { units: [{title, kind, start, length}], toc, rule, stats, hierarchy }。
  * rule：'auto' | 规则 id | 'custom' | 'length'（按字数）。单元首尾相接、覆盖全文（重新分章不动坐标）。
  */
-export function splitTxtUnits(projection, { rule = 'auto', custom = null, fallbackChars = 2400 } = {}) {
+export function splitTxtUnits(projection, { rule = 'auto', custom = null, fallbackChars = 2400, overrides = null } = {}) {
   const text = String(projection || '');
   const lineStarts = [], lines = [];
   for (let pos = 0; pos <= text.length;) {
@@ -279,7 +279,21 @@ export function splitTxtUnits(projection, { rule = 'auto', custom = null, fallba
   }
   const analysis = analyzeTitleRules(lines, { totalChars: text.length, custom });
   const chosen = rule === 'auto' ? pickTitleRule(analysis.stats) : (rule === 'length' ? null : rule);
-  const { cuts, hierarchy } = titleCuts(analysis, chosen);
+  let { cuts, hierarchy } = titleCuts(analysis, chosen);
+  // 手动修正（S5）：按整行文字把某几行定为章、卷或正文；文字对不上的行记进 missing（「找不到原位置」）
+  const fixes = txtOverrides(overrides), missing = [];
+  if (fixes.length) {
+    const want = new Map(fixes.map(o => [o.line, o.as])), found = new Set(), byIndex = new Map(cuts.map(c => [c.index, c]));
+    lines.forEach((raw, index) => {
+      const line = raw.trim(), as = want.get(line);
+      if (!as) return;
+      found.add(line);
+      if (as === 'body') byIndex.delete(index); else byIndex.set(index, { index, title: line, kind: as, seq: null });
+    });
+    for (const o of fixes) if (!found.has(o.line)) missing.push(o.line);
+    cuts = [...byIndex.values()].sort((a, b) => a.index - b.index);
+    hierarchy = cuts.some(c => c.kind === 'volume');
+  }
   let units = [];
   if (cuts.length) {
     const first = lineStarts[cuts[0].index];
@@ -318,8 +332,18 @@ export function splitTxtUnits(projection, { rule = 'auto', custom = null, fallba
   });
   return {
     units: units.map(u => ({ title: u.title, kind: u.kind, start: u.start, length: u.length })),
-    toc, rule: chosen || 'length', stats: analysis.stats, hierarchy,
+    toc, rule: chosen || 'length', stats: analysis.stats, hierarchy, missing,
   };
+}
+
+/** 手动修正表：[{line, as:'chapter'|'volume'|'body'}]，同一行只留最后一次；格式不对的丢掉。 */
+export function txtOverrides(list) {
+  const byLine = new Map();
+  for (const o of Array.isArray(list) ? list : []) {
+    const line = typeof o?.line === 'string' ? o.line.trim() : '';
+    if (line && line.length <= 200 && ['chapter', 'volume', 'body'].includes(o.as)) { byLine.delete(line); byLine.set(line, o.as); }
+  }
+  return [...byLine].map(([line, as]) => ({ line, as }));
 }
 
 // 按字数切：在行首处切，单元首尾相接。标题「第 N 节」。
