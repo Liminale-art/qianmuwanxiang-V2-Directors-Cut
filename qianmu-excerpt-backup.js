@@ -1,9 +1,10 @@
 // 书摘成图稿的备份：当前账户的成图稿、插图与背景原图，加上设置里的方案与自建模板（它们引用同一批图）。
 // 文件是 zip：manifest.json（第一个条目，不压缩，带类型标记）、drafts/<n>.json、images/<n>、studio.json。
 // 恢复按条合并：同键的稿只有备份里更新（savedAt 更晚）才替换；图按编号补缺；方案与模板补进本机没有的。
-import {buildZip, readZipDirectory, zipEntryBlob} from './qianmu-storage-transfer.js?v=1.59.633';
+import {buildZip, readZipDirectory, zipEntryBlob} from './qianmu-storage-transfer.js?v=1.59.634';
 import {parseBoundedJson} from './qianmu-json-input.js';
 import {createExcerptStore} from './features/excerpt/qianmu-excerpt-store.js';
+import {safeImageBlob} from './features/reader/qianmu-reader-media.js';
 
 export const EXCERPT_BACKUP_TYPE = 'qianmu-excerpt-studio';
 const LIMITS = Object.freeze({json: 16 * 1048576, image: 64 * 1048576, depth: 40, nodes: 2000000});
@@ -103,7 +104,9 @@ export async function restoreExcerptBackup(pack, {store, studio = null, guard = 
     for (const item of manifest.images) {
         await guard();
         try {
-            const blob = await zipEntryBlob(file, entries.get(item.file), {type: typeof item.mime === 'string' && /^image\/[\w.+-]+$/.test(item.mime) ? item.mime : 'image/png', maxBytes: LIMITS.image});
+            // 包里写的类型不可信（可以写成 image/svg+xml）：按文件头重新封，认不出的图不恢复
+            const blob = await safeImageBlob(await zipEntryBlob(file, entries.get(item.file), {maxBytes: LIMITS.image}));
+            if (!blob) throw new TypeError('excerpt image type not recognised');
             if (await store.importImage(item.id, {blob, w: item.w, h: item.h})) result.images++;
         } catch (error) { result.failed++; warn('excerpt image restore failed', error); }
     }

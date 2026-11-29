@@ -772,6 +772,10 @@ export async function getReaderSource(bookId) {
 }
 
 
+// 封面、书内插图、伴读对话图显示前先过这一道（按文件头重新封成位图类型，认不出的为 null）：
+// 库里的 Blob 可能来自书或备份包，类型不可信；带 SVG／HTML 类型的同源 blob: 地址单独打开会执行脚本。
+export { safeImageBlob } from './features/reader/qianmu-reader-media.js';
+
 // ── 伴读：封面图 ─────────────────────────────────────────────
 
 export async function putCover(bookId, blob) {

@@ -7,6 +7,7 @@ import {BUILTIN_TEMPLATES, BUILTIN_GROUP, parseExcerptTemplate, TEMPLATE_GUIDE, 
 import {BASE_CSS, FONT_STACKS, buildPage, buildElement, buildGrain, pageStyle, elementCss, createGrainTiles, fillParagraphs, bodyParagraphs, createMeasurer, layoutDoc,
     relayoutPage, embedFonts, blobToDataUrl, imageGeometry, renderPageCanvas, canvasToPng, svgStroke, strokeWidthOf} from './features/excerpt/qianmu-excerpt-render.js';
 import {createExcerptStore, prepareImage, imageIdsOf} from './features/excerpt/qianmu-excerpt-store.js';
+import {safeImageBlob} from './features/reader/qianmu-reader-media.js';
 import {FRAME_SHAPES, SIDES, WRAP_GAP, maskIdsOf, wrapObstacles} from './features/excerpt/qianmu-excerpt-shape.js';
 import {normalizeGradient, gradientCss, sampleGradient, prepareMask, blurRegion, BLUR_LIMITS, GRADIENT_STOPS} from './features/excerpt/qianmu-excerpt-paint.js';
 
@@ -364,8 +365,9 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         const ids = [...new Set(imageIdsOf(doc))].filter(id => !imageUrls.has(id));
         await Promise.all(ids.map(async id => {
             try {
-                const record = await store.getImage(id);
-                imageUrls.set(id, record?.blob ? masks.has(id) ? await blobToDataUrl(record.blob) : URL.createObjectURL(record.blob) : '');
+                // 显示前按文件头重新封成位图类型（备份包恢复的图类型不可信）
+                const blob = await safeImageBlob((await store.getImage(id))?.blob);
+                imageUrls.set(id, blob ? masks.has(id) ? await blobToDataUrl(blob) : URL.createObjectURL(blob) : '');
             } catch (error) { console.warn('[千幕] 书摘图片读不出', id, error); imageUrls.set(id, ''); }
         }));
     }
@@ -1087,8 +1089,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     const maskPreviewJobs = new Map();
     function maskPreview(id) {
         if (!maskPreviewJobs.has(id)) maskPreviewJobs.set(id, (async () => {
-            const record = await store.getImage(id);
-            const url = record?.blob ? URL.createObjectURL(record.blob) : '';
+            const blob = await safeImageBlob((await store.getImage(id))?.blob);
+            const url = blob ? URL.createObjectURL(blob) : '';
             maskPreviews.set(id, url);
             return url;
         })().catch(error => { console.warn('[千幕] 蒙版预览读不出', id, error); return ''; }));

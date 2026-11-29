@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseXml } from './helpers/xml-tree.mjs';
 import { sanitizeBookDocument, sanitizerAllowlist, ALLOWED_ELEMENTS } from '../features/reader/qianmu-reader-sanitize.js';
-import { sanitizeBookCss, sanitizeInlineStyle, sanitizeSelector, MAX_CSS_RULES } from '../features/reader/qianmu-reader-css.js';
+import { sanitizeBookCss, sanitizeInlineStyle, sanitizeSelector, MAX_CSS_RULES, CSS_LIMITS, createCssBudget } from '../features/reader/qianmu-reader-css.js';
 import { serializeChildren, makeElement, makeText } from '../features/reader/qianmu-reader-tree.js';
 import { VECTORS } from './helpers/reader-xss-vectors.mjs';
 
@@ -166,6 +166,67 @@ test('inline style attributes use the same declaration allowlist', () => {
   assert.equal(sanitizeInlineStyle('white-space:pre', 'pre'), 'white-space:pre');
   assert.equal(sanitizeInlineStyle('white-space:pre', 'p'), '');
   assert.equal(sanitizeSelector('p:has(a)'), null);
+});
+
+test('negative margins and indents: exponents, math with subtraction or negative factors and unknown units are dropped; the -2em floor holds', () => {
+  for (const decl of ['margin-left:-1e5px', 'margin-top:calc(0px - 100000px)', 'margin-top:calc(1px*-99999)', 'text-indent:-1e3em', 'margin-left:-100vmin',
+    'margin-left:min(-9999px, 0px)', 'text-indent:clamp(-9999px, 1px, 2px)', 'margin-left:calc(var(--qm-fs)*-999)']) {
+    assert.equal(sanitizeBookCss(`p{${decl}}`), '', decl);
+    assert.equal(sanitizeInlineStyle(decl), '', `inline ${decl}`);
+  }
+  assert.equal(sanitizeBookCss('p{margin:-99999px;text-indent:-2em}'), 'p{margin:-2em;text-indent:-2em}');
+  // rem 换算出的负值，渲染时再净化照样收
+  const out = sanitizeBookCss('p{text-indent:-1.5rem;margin-left:-3rem}');
+  assert.equal(out, 'p{text-indent:calc(var(--qm-fs)*-1.5);margin-left:-2em}');
+  assert.equal(sanitizeBookCss(out), out);
+  assert.equal(sanitizeBookCss('p{margin:0 auto;margin-top:calc(1em + 2px)}'), 'p{margin:0 auto;margin-top:calc(1em + 2px)}');
+});
+
+test('unbalanced brackets in a selector or value drop that rule or declaration, and the rest of the sheet survives', () => {
+  assert.equal(sanitizeBookCss('p[title{color:red}q{color:blue}'), 'q{color:blue}');
+  assert.equal(sanitizeBookCss('p{width:calc(1px}q{color:blue}'), 'q{color:blue}');
+  assert.equal(sanitizeBookCss('p{width:calc(1px))}q{color:blue}'), 'q{color:blue}');
+  assert.equal(sanitizeBookCss('p:not(.a{color:red}q{color:blue}'), '');
+  assert.equal(sanitizeBookCss('@supports ((display:flex){p{color:red}}q{color:blue}'), '', 'an unclosed prelude ends this sheet, never leaks into the next');
+  assert.equal(sanitizeSelector('a[title="(["] b'), 'a[title="(["] b', 'brackets inside strings do not count');
+});
+
+test('book CSS cannot reach the reader’s own nodes or escape a document’s scope', () => {
+  for (const sel of ['.qm-book-root', '.qm-hl-layer', 'div.qm-unit p', '.QM-book-root', '[data-qm-noteref]', 'p[ data-qm-ui]', '::highlight(qm-hl-1-x)',
+    '.qm-html ~ *', '.qm-html + .qm-html', 'html ~ p', 'body+p', '.qm-body.x ~ p', ':is(.qm-html) ~ p']) assert.equal(sanitizeSelector(sel), null, sel);
+  assert.equal(sanitizeSelector('html > body p'), '.qm-html > .qm-body p');
+  assert.equal(sanitizeSelector('.qm-html.qm-d5 p'), '.qm-html.qm-d5 p', 'the scoped form read back at render time');
+  assert.equal(sanitizeSelector('.qm-body > p + p'), '.qm-body > p + p');
+  assert.equal(sanitizeBookCss(':is(a,b) q, [title="a,b"] p{color:red}', { scope: 'qm-d5' }), '.qm-html.qm-d5 :is(a,b) q,.qm-html.qm-d5 [title="a,b"] p{color:red}', 'only top-level commas split the list');
+});
+
+test('CSS budget per book: rules and bytes add up across sheets; an over-budget sheet is dropped whole with a warning', () => {
+  const warnings = [], budget = createCssBudget();
+  const sheet = Array.from({ length: 4000 }, (_, i) => `.c${i}{color:red}`).join('');
+  let kept = 0;
+  for (let i = 0; i < 6; i++) kept += (sanitizeBookCss(sheet, { budget, warn: w => warnings.push(w) }).match(/\{/g) || []).length;
+  assert.equal(kept, CSS_LIMITS.bookRules);
+  assert.ok(warnings.some(w => /全书样式规则/.test(w)));
+  const big = `p{color:red}${' '.repeat(CSS_LIMITS.bookBytes)}`;
+  assert.equal(sanitizeBookCss(big, { warn: w => warnings.push(w) }), '');
+  assert.ok(warnings.some(w => /全书样式超过/.test(w)));
+  assert.equal(sanitizeBookCss('p{color:red}', { budget: createCssBudget() }), 'p{color:red}', 'a fresh budget per book');
+});
+
+test('pathological values finish fast: no quadratic scan, length caps drop whole values and inline styles', () => {
+  // 取五次里最快的一次（热身后、不受全量测试并行时的抢占影响）
+  const time = fn => { let best = Infinity; for (let i = 0; i < 5; i++) { const t0 = performance.now(); fn(); best = Math.min(best, performance.now() - t0); } return best; };
+  const ident = 'a'.repeat(CSS_LIMITS.value - 10);
+  assert.ok(time(() => { for (let i = 0; i < 100; i++) sanitizeInlineStyle(`color:${ident}`); }) < 50, '100 near-limit identifiers');
+  assert.ok(time(() => sanitizeInlineStyle(`color:${'a'.repeat(1e6)}`)) < 50, 'an overlong inline style');
+  assert.equal(sanitizeInlineStyle(`color:${'a'.repeat(1e6)}`), null);
+  assert.equal(sanitizeInlineStyle(Array.from({ length: CSS_LIMITS.inlineDecls + 1 }, () => 'color:red').join(';')), null);
+  assert.equal(sanitizeInlineStyle(`color:${'a'.repeat(CSS_LIMITS.value + 1)}`), '');
+  const sheet = Array.from({ length: 200 }, (_, i) => `.c${i}{color:${'a'.repeat(1999)};background-color:${'b('.repeat(500)}}`).join('');
+  assert.ok(time(() => sanitizeBookCss(sheet)) < 50, 'a sheet of long values');
+  const doc = makeElement('body', [], [makeElement('p', [], Array.from({ length: 2000 }, () => makeElement('span', [{ name: 'style', value: `color:${'a'.repeat(1999)}` }], [makeText('x')])))]);
+  const warnings = [];
+  assert.ok(time(() => warnings.push(...sanitizeBookDocument(doc, { doc: 0 }).warnings)) < 50, '2,000 long inline styles');
 });
 
 test('the published allowlist matches what the sanitizer builds', () => {

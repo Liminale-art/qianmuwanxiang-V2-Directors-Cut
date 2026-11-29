@@ -64,6 +64,18 @@ export function baseCss() {
     + '.qm-q{font-family:var(--qm-quote-ff,inherit);font-weight:var(--qm-quote-fw,inherit);font-style:var(--qm-quote-fst,inherit);}'
     + '.qm-hl-layer{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;}'
     + '.qm-hl-box{position:absolute;pointer-events:none;border-radius:2px;}'
+    + '.qm-end{display:block;height:0;margin:0;padding:0;}'
+    // 滚动：单元依次往下排，章与章之间空出一段
+    + '.qm-scroll>.qm-unit+.qm-unit{margin-top:3em;}'
+    // 分页（方案 5.4）：页框只露一栏；单元是多栏容器，栏宽＝页宽（竖排是页高），多出的栏沿行内方向排，翻页只改 transform。
+    // 藏着的相邻单元 visibility:hidden，排完再 content-visibility:hidden 冻住（改字号时不跟着重排）。
+    + '.qm-paged{overflow:hidden;overflow:clip;overflow-clip-margin:12px;}'
+    + '.qm-paged>.qm-unit{position:absolute;left:0;top:0;box-sizing:border-box;width:var(--qm-page-w);height:var(--qm-page-h);column-width:var(--qm-col-w);column-gap:var(--qm-gap);column-fill:auto;}'
+    + '.qm-paged>.qm-unit:not(.qm-off){will-change:transform;}'
+    + '.qm-paged>.qm-unit.qm-off{visibility:hidden;pointer-events:none;}'
+    + '.qm-paged>.qm-unit.qm-frozen{content-visibility:hidden;}'
+    + '.qm-paged :is(figure,.qm-fig,img.qm-solo){break-inside:avoid;}'
+    + '.qm-paged .qm-cover img{width:auto;max-width:100%;max-height:var(--qm-page-h);}'
     + '}';
 }
 

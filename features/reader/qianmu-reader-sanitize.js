@@ -45,7 +45,7 @@ function cleanText(value, max = 2000) {
 function classWords(value, keep = []) {
   const words = [];
   for (const word of String(value || '').split(/\s+/)) {
-    if (/^[A-Za-z0-9_-]{1,64}$/.test(word) && !words.includes(word) && !/^qm-/.test(word)) words.push(word);
+    if (/^[A-Za-z0-9_-]{1,64}$/.test(word) && !words.includes(word) && !/^qm-/i.test(word)) words.push(word);
     if (words.length >= 16) break;
   }
   return [...keep, ...words].join(' ');
@@ -70,7 +70,7 @@ function* sanitizeSteps(source, ctx = {}) {
   const doc = Number(ctx.doc) || 0;
   const limits = { ...SANITIZE_LIMITS, ...(ctx.limits || {}) };
   const warnings = [], styles = [], ids = new Set();
-  let nodes = 0, overNodes = false, overDepth = false;
+  let nodes = 0, overNodes = false, overDepth = false, overStyles = 0;
   const root = makeElement('body', [], []);
 
   const appendText = (parent, data) => {
@@ -112,7 +112,8 @@ function* sanitizeSteps(source, ctx = {}) {
       }
       switch (an) {
         case 'id': {
-          if (mode === 'import') { const id = prefixedId(doc, v); if (!ids.has(id)) { ids.add(id); out.push({ name: 'id', value: id }); } }
+          // 空 id 不收（以前会成 d3-，读回再净化时又被丢掉，两次结果不一致）
+          if (mode === 'import') { const id = safeId(v) ? prefixedId(doc, v) : ''; if (id && !ids.has(id)) { ids.add(id); out.push({ name: 'id', value: id }); } }
           else if (ID_RE.test(v) && !ids.has(v)) { ids.add(v); out.push({ name: 'id', value: v }); }
           break;
         }
@@ -134,7 +135,7 @@ function* sanitizeSteps(source, ctx = {}) {
         case 'width': case 'height':
           if (SIZE_ON.has(outName) && /^\d{1,5}$/.test(v.trim())) out.push({ name: an, value: String(Number(v)) });
           break;
-        case 'style': style = sanitizeInlineStyle(v, outName, ctx.resolveCssUrl); break;
+        case 'style': style = sanitizeInlineStyle(v, outName, ctx.resolveCssUrl); if (style == null) { overStyles++; style = ''; } break;
         case 'role': {
           const words = String(v).toLowerCase().split(/\s+/).filter(w => /^doc-[a-z]{1,30}$/.test(w)).slice(0, 4).join(' ');
           if (words) out.push({ name: 'role', value: words });
@@ -249,6 +250,7 @@ function* sanitizeSteps(source, ctx = {}) {
   normalizeWhitespace(root);
   if (overNodes) warnings.push(`有文档超过 ${limits.nodes} 个节点，多出的部分只保留了文字`);
   if (overDepth) warnings.push(`有文档嵌套超过 ${limits.depth} 层，更深的部分只保留了文字`);
+  if (overStyles) warnings.push('有元素的内联样式过长，未收');
   return { root, warnings, styles, ids };
 }
 

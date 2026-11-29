@@ -9,7 +9,7 @@ const plain=value=>!!value&&typeof value==='object'&&!Array.isArray(value);
 function source(){
   const empty=async()=>[];
   return {getBook:async()=>({fullText:'prose',chapters:[]}),getCover:async()=>undefined,listReaderChatKeys:async()=>['role::a','role::b'],
-    getReaderChat:async key=>({messages:[key]}),listReaderImages:async()=>[{key:'a::1',blob:new Blob(['img'],{type:'image/png'})}],listReaderVectorKeys:empty,
+    getReaderChat:async key=>({messages:[key]}),listReaderImages:async()=>[{key:'a::1',blob:new Blob([Uint8Array.of(0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A),'img'],{type:'image/png'})}],listReaderVectorKeys:empty,
     getReaderVectors:async()=>({}),listAudio:empty,listRetLog:empty};
 }
 const pack=()=>buildCoreadPackage({bookMetas:[{id:'a',title:'甲'},{id:'b',title:'乙'}],prefs:{fontSize:18},blobStore:source()});

@@ -2,6 +2,7 @@
 // 类比 features/tts/qianmu-tts.js：不碰 DOM、不读 settings、不依赖 index.js，纯函数 + 数据。
 // 仅负责把「一段文本/一个文件」变成可阅读的章节结构 + 可召回的切片，召回打分另由调用方组合。
 // 漫画识图的纯逻辑单独成文件，随本模块一并按需载入；坐标投影与笔记形状也一样。
+import { sniffImageType } from './features/reader/qianmu-reader-media.js';
 export * from './qianmu-reader-comic.js';
 export * from './features/reader/qianmu-reader-model.js';
 export * from './features/reader/qianmu-reader-notes.js';
@@ -16,6 +17,8 @@ export { renderReaderStageView, renderReaderTocRows } from './features/reader/qi
 export { createBookView, bindNoteRefs } from './features/reader/qianmu-reader-view.js';
 export { bindReaderTools } from './features/reader/qianmu-reader-tools.js';
 export { readerTypography } from './features/reader/qianmu-reader-typography.js';
+// S4 分页与滚动：这本书此刻怎么排（分页／滚动、横竖、翻页方向）。
+export { readerLayout } from './features/reader/qianmu-reader-paginator.js';
 
 /* ============================================================
    一、TXT 编码嗅探
@@ -1081,12 +1084,10 @@ async function injectImagePlaceholders(html, fileFull, zip, imgRegistry, images)
       if (f) {
         try {
           const bytes = await f.async('uint8array');
-          if (bytes && bytes.length) {
+          // 类型只看文件头（扩展名、清单都不信）；SVG 等认不出的不收
+          const mime = bytes && bytes.length ? mobiImageType(bytes) : '';
+          if (mime) {
             n = images.length + 1;
-            const mime = /\.png$/i.test(path) ? 'image/png'
-              : /\.gif$/i.test(path) ? 'image/gif'
-                : /\.webp$/i.test(path) ? 'image/webp'
-                  : /\.svg$/i.test(path) ? 'image/svg+xml' : 'image/jpeg';
             images.push({ n, bytes, mime });
             imgRegistry.set(path, n);
           }
@@ -1262,10 +1263,8 @@ async function extractEpubCover(zip, opfPath, opf, manifest, hrefOf) {
   try {
     const bytes = await f.async('uint8array');
     if (!bytes || !bytes.length) return null;
-    const href = hrefOf(coverId);
-    const mime = manifest[coverId]?.type
-      || (/\.png$/i.test(href) ? 'image/png' : /\.gif$/i.test(href) ? 'image/gif' : /\.webp$/i.test(href) ? 'image/webp' : 'image/jpeg');
-    return { bytes, mime };
+    const mime = mobiImageType(bytes);
+    return mime ? { bytes, mime } : null;
   } catch (_) { return null; }
 }
 
@@ -1284,12 +1283,8 @@ export async function parseComicArchive(arrayBuffer, JSZip) {
     const file = zipFile(zip, name);
     if (!file) continue;
     const bytes = await file.async('uint8array');
-    if (!bytes?.length) continue;
-    const mime = /\.png$/i.test(name) ? 'image/png'
-      : /\.webp$/i.test(name) ? 'image/webp'
-        : /\.gif$/i.test(name) ? 'image/gif'
-          : /\.avif$/i.test(name) ? 'image/avif'
-            : 'image/jpeg';
+    const mime = bytes?.length ? mobiImageType(bytes) : '';
+    if (!mime) continue;
     images.push({ n: index + 1, bytes, mime, name });
   }
   if (!images.length) throw new Error('COMIC_NO_IMAGES');
@@ -1462,14 +1457,9 @@ export function parseMobi(arrayBuffer) {
   return { title, author: author || '', text, ...media };
 }
 
+// 图的类型只看文件头（与新导入同一个判断）；MOBI、旧 EPUB 路径、CBZ 都用它，SVG、HTML 等认不出的返回 ''。
 function mobiImageType(bytes) {
-  if (!bytes || bytes.length < 4) return '';
-  if (bytes[0] === 0xFF && bytes[1] === 0xD8) return 'image/jpeg';
-  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47) return 'image/png';
-  const head = String.fromCharCode(...bytes.subarray(0, Math.min(6, bytes.length)));
-  if (head === 'GIF87a' || head === 'GIF89a') return 'image/gif';
-  if (head.slice(0, 4) === 'RIFF' && bytes.length >= 12 && String.fromCharCode(...bytes.subarray(8, 12)) === 'WEBP') return 'image/webp';
-  return '';
+  return sniffImageType(bytes);
 }
 
 // 把经典 MOBI 的 <img recindex="00001"> 页序转成与 EPUB/CBZ 相同的占位符章节。

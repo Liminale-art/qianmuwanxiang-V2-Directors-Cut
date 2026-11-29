@@ -6,7 +6,14 @@
 
 const MAX_SELECTOR = 512;
 export const MAX_CSS_RULES = 5000;
+// 上限：超出的整条（整个内联样式、整张表）不收并记警告，不在词中间截断。全书的预算跨表累计（见 createCssBudget）。
+export const CSS_LIMITS = Object.freeze({ value: 1024, inlineStyle: 4096, inlineDecls: 64, bookBytes: 4 * 1048576, bookRules: 20000 });
 const OUR_VARS = new Set(['--qm-fs', '--qm-vh', '--qm-vw']);
+
+/** 一本书的样式预算：导入时、渲染时各建一个，依次传给每张表的 sanitizeBookCss（ctx.budget）。 */
+export function createCssBudget() {
+  return { bytes: CSS_LIMITS.bookBytes, rules: CSS_LIMITS.bookRules };
+}
 
 // 允许的属性（值另有规则的在 VALUE_RULES 里）。
 export const CSS_PROPERTIES = new Set([
@@ -62,20 +69,18 @@ const SUPPORTS_COND = /^[\w\s():.,%#-]*$/;
 // 去掉字符串外的注释与 <!-- -->；遇到未闭合的字符串、注释时把剩下的截掉（坏样式不补救）。
 function stripComments(text) {
   const s = String(text || '').replace(/\u0000/g, '');
-  let out = '', i = 0;
+  if (!/\/\*|<!--|-->|["']/.test(s)) return s;   // 常见情形：没有注释、没有字符串
+  // 按段拼接，不逐字 +=（大表上快一个数量级）
+  let out = '', from = 0, i = 0;
   while (i < s.length) {
     const c = s[i];
-    if (c === '"' || c === "'") {
-      const end = stringEnd(s, i);
-      if (end < 0) return out;
-      out += s.slice(i, end + 1); i = end + 1; continue;
-    }
-    if (c === '/' && s[i + 1] === '*') { const end = s.indexOf('*/', i + 2); if (end < 0) return out; out += ' '; i = end + 2; continue; }
-    if (s.startsWith('<!--', i)) { out += ' '; i += 4; continue; }
-    if (s.startsWith('-->', i)) { out += ' '; i += 3; continue; }
-    out += c; i++;
+    if (c === '"' || c === "'") { const end = stringEnd(s, i); if (end < 0) return out + s.slice(from, i); i = end + 1; continue; }
+    if (c === '/' && s[i + 1] === '*') { const end = s.indexOf('*/', i + 2); out += s.slice(from, i); if (end < 0) return out; out += ' '; i = from = end + 2; continue; }
+    if (c === '<' && s.startsWith('<!--', i)) { out += `${s.slice(from, i)} `; i = from = i + 4; continue; }
+    if (c === '-' && s.startsWith('-->', i)) { out += `${s.slice(from, i)} `; i = from = i + 3; continue; }
+    i++;
   }
-  return out;
+  return out + s.slice(from);
 }
 
 // s[i] 是引号：返回配对引号下标；换行或到结尾都算未闭合（返回 -1）。
@@ -90,12 +95,71 @@ function stringEnd(s, i) {
   return -1;
 }
 
+/** 字符串外的 ()、[]、{} 是否配对（顺序也对）。净化后的输出拼在一起前都要过这一关，免得一处坏括号吞掉后面的样式。 */
+export function bracketsBalanced(s) {
+  const stack = [];
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === '"' || c === "'") { const end = stringEnd(s, i); if (end < 0) return false; i = end; continue; }
+    if (c === '(' || c === '[' || c === '{') stack.push(c);
+    else if (c === ')' || c === ']' || c === '}') { if (stack.pop() !== { ')': '(', ']': '[', '}': '{' }[c]) return false; }
+  }
+  return stack.length === 0;
+}
+
+const isIdentStart = c => (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c >= 0x80;
+const isIdentChar = c => isIdentStart(c) || (c >= 48 && c <= 57) || c === 45;
+const isSpace = c => c === 32 || c === 9 || c === 10 || c === 13 || c === 12;
+
+/**
+ * 值里的函数：一遍线性扫描（以前的回溯正则在长标识符上是平方级）。函数名不在白名单里、url( 不闭合、
+ * url 解析不到书内图时返回 null；否则函数名统一小写，url(...) 换成 onUrl 给的占位。文字里的字符串已换成占位。
+ */
+function rewriteFunctions(text, onUrl) {
+  let out = '', i = 0;
+  const n = text.length;
+  while (i < n) {
+    const c = text.charCodeAt(i);
+    const next = i + 1 < n ? text.charCodeAt(i + 1) : 0;
+    if (!(isIdentStart(c) || (c === 45 && (isIdentStart(next) || next === 45)))) { out += text[i]; i++; continue; }
+    let j = i + 1;
+    while (j < n && isIdentChar(text.charCodeAt(j))) j++;
+    let k = j;
+    while (k < n && isSpace(text.charCodeAt(k))) k++;
+    if (text[k] !== '(') { out += text.slice(i, j); i = j; continue; }
+    const name = text.slice(i, j).toLowerCase();
+    if (!CSS_FUNCTIONS.has(name)) return null;
+    if (name === 'url') {
+      const close = text.indexOf(')', k + 1);
+      if (close < 0) return null;
+      const target = onUrl(text.slice(k + 1, close).trim());
+      if (target == null) return null;
+      out += `url(${target})`; i = close + 1; continue;
+    }
+    out += `${name}(`; i = k + 1;
+  }
+  return out;
+}
+
+// 外边距、首行缩进里的负值：一律换成有上限的普通长度。指数写法、数学函数里的减法或负因子量不出大小，整条不收；
+// 唯一放行的是自己由 rem 换算出的 calc(var(--qm-fs)*-N)（N 不超过 2，渲染时再净化读回的就是这种）。
+function negativeLengthsBounded(text) {
+  if (/\d\.?\d*e[+-]?\d/i.test(text)) return false;
+  const rest = text.replace(/calc\(var\(--qm-fs\)\*(-?\d*\.?\d+)\)/g, (m, num) => (Number(num) >= -2 ? ' 0 ' : m));
+  if (/\b(?:calc|min|max|clamp)\(/.test(rest) && rest.replace(/var\(--qm-[a-z]+\)/g, '').includes('-')) return false;
+  for (const m of rest.matchAll(/-(\d*\.?\d+)([a-z%]*)/gi)) if (toEm(-Number(m[1]), m[2].toLowerCase()) == null) return false;
+  return true;
+}
+
 // 从 i 起找到本层的 '{'、';' 或 '}'（跳过字符串与括号）。
+// 两个扫描都用正则跳到下一个要紧的字符（原生搜索），不逐字走 JS 循环；仍是线性。
+const SCAN_SPECIAL = /["'(){};]/g, BLOCK_SPECIAL = /["'{}]/g;
 function scanTo(s, i, stops) {
   let paren = 0;
-  for (let j = i; j < s.length; j++) {
-    const c = s[j];
-    if (c === '"' || c === "'") { const end = stringEnd(s, j); if (end < 0) return -1; j = end; continue; }
+  SCAN_SPECIAL.lastIndex = i;
+  for (let m = SCAN_SPECIAL.exec(s); m; m = SCAN_SPECIAL.exec(s)) {
+    const j = m.index, c = s[j];
+    if (c === '"' || c === "'") { const end = stringEnd(s, j); if (end < 0) return -1; SCAN_SPECIAL.lastIndex = end + 1; continue; }
     if (c === '(') paren++;
     else if (c === ')') paren = Math.max(0, paren - 1);
     else if (paren === 0 && stops.includes(c)) return j;
@@ -106,9 +170,10 @@ function scanTo(s, i, stops) {
 // s[i] 是 '{'：返回配对 '}' 的下标（-1 未闭合）。
 function blockEnd(s, i) {
   let depth = 0;
-  for (let j = i; j < s.length; j++) {
-    const c = s[j];
-    if (c === '"' || c === "'") { const end = stringEnd(s, j); if (end < 0) return -1; j = end; continue; }
+  BLOCK_SPECIAL.lastIndex = i;
+  for (let m = BLOCK_SPECIAL.exec(s); m; m = BLOCK_SPECIAL.exec(s)) {
+    const j = m.index, c = s[j];
+    if (c === '"' || c === "'") { const end = stringEnd(s, j); if (end < 0) return -1; BLOCK_SPECIAL.lastIndex = end + 1; continue; }
     if (c === '{') depth++;
     else if (c === '}') { depth--; if (depth === 0) return j; }
   }
@@ -209,7 +274,7 @@ function toEm(n, unit) {
  */
 export function sanitizeCssValue(rawValue, ctx) {
   let value = String(rawValue).replace(/!\s*important\s*$/i, '').trim();
-  if (!value || value.length > 2000) return null;
+  if (!value || value.length > CSS_LIMITS.value) return null;
   // 尖括号、花括号、分号在值里只可能来自拼接攻击（存下的样式哪怕被放进 <style> 也拆不开标签）
   if (/[<>{};\u0000]/.test(value)) return null;
   if (/javascript:|vbscript:|expression\s*\(|-moz-binding|behavior/i.test(value)) return null;
@@ -217,26 +282,20 @@ export function sanitizeCssValue(rawValue, ctx) {
   if (!masked) return null;
   let text = masked.text;
   if (text.includes('\\')) return null;                         // 字符串外的转义可拼出 url(、expression( 等，整条不收
+  if (!bracketsBalanced(text)) return null;                     // 不配对的括号会吞掉后面的规则
   // 函数：名字在白名单内；url 只认书内资源并改写成占位
-  let failed = false;
-  text = text.replace(/(-?[A-Za-z][\w-]*)\s*\(/g, (m, name) => {
-    const fn = name.toLowerCase();
-    if (!CSS_FUNCTIONS.has(fn)) failed = true;
-    return `${fn}(`;
+  let failed = false, hasUrl = false;
+  text = rewriteFunctions(text, arg => {
+    hasUrl = true;
+    let raw = arg;
+    const sm = /^\u0000(\d+)\u0000$/.exec(raw);
+    if (sm) raw = masked.strings[Number(sm[1])].slice(1, -1);
+    else if (/\u0000/.test(raw)) return null;
+    const target = typeof ctx.resolveUrl === 'function' ? ctx.resolveUrl(raw) : null;
+    return target && /^qm-img:\d+$/.test(target) ? target : null;
   });
-  if (failed) return null;
-  if (/\burl\(/.test(text)) {
-    if (!URL_PROPERTIES.has(ctx.prop)) return null;
-    text = text.replace(/\burl\(\s*([^)]*?)\s*\)/g, (m, arg) => {
-      let raw = arg;
-      const sm = /^\u0000(\d+)\u0000$/.exec(raw);
-      if (sm) raw = masked.strings[Number(sm[1])].slice(1, -1);
-      const target = typeof ctx.resolveUrl === 'function' ? ctx.resolveUrl(raw) : null;
-      if (!target || !/^qm-img:\d+$/.test(target)) { failed = true; return m; }
-      return `url(${target})`;
-    });
-    if (failed) return null;
-  }
+  if (text == null || (hasUrl && !URL_PROPERTIES.has(ctx.prop))) return null;
+  if (/^(margin|text-indent)/.test(ctx.prop) && !negativeLengthsBounded(text)) return null;
   // url 之外的字符串只在几种属性里有意义（内容、引号、字体名、着重号）
   if (/\u0000\d+\u0000/.test(text) && !/^(content|quotes|font-family|text-emphasis|text-emphasis-style)$/.test(ctx.prop)) return null;
   // var 只认千幕自己的变量，不许带回退值
@@ -301,7 +360,9 @@ export function sanitizeCssValue(rawValue, ctx) {
       if (unit === '%' ? n > 2.5 : (toEm(n, unit) ?? Infinity) > 0.5) return null;
     }
   }
-  return masked.restore(text).trim();
+  const out = masked.restore(text).trim();
+  // 换算会把值拉长；超过上限的导入时就不收，渲染时读回的值才不会被同一条上限丢掉（两次净化结果一致）
+  return out.length > CSS_LIMITS.value ? null : out;
 }
 
 // 盒模型简写在正文容器上展开成四边，以便逐边限宽。
@@ -329,9 +390,17 @@ export function sanitizeDeclarations(decls, selectorInfo = {}) {
   return out.join(';');
 }
 
-/** 元素 style 属性：没有选择器，不许 content，white-space 的 pre 只在 pre 元素上。 */
+/**
+ * 元素 style 属性：没有选择器，不许 content，white-space 的 pre 只在 pre 元素上。
+ * 长于 CSS_LIMITS.inlineStyle 或多于 CSS_LIMITS.inlineDecls 条声明的整个不收，返回 null（调用方记警告）。
+ */
 export function sanitizeInlineStyle(text, tag = '', resolveUrl = null) {
-  return sanitizeDeclarations(parseDeclarations(String(text || '')), { pseudo: false, pre: tag === 'pre', rootBox: false, resolveUrl });
+  const source = String(text || '');
+  if (source.length > CSS_LIMITS.inlineStyle) return null;
+  const decls = parseDeclarations(source);
+  if (decls.length > CSS_LIMITS.inlineDecls) return null;
+  const out = sanitizeDeclarations(decls, { pseudo: false, pre: tag === 'pre', rootBox: false, resolveUrl });
+  return out.length > CSS_LIMITS.inlineStyle ? null : out;
 }
 
 /* ---------- 选择器 ---------- */
@@ -343,20 +412,45 @@ export function sanitizeInlineStyle(text, tag = '', resolveUrl = null) {
 export function sanitizeSelector(raw) {
   const selector = String(raw || '').trim();
   if (!selector || selector.length > MAX_SELECTOR) return null;
-  if (/[\\<{}@;\u0000]|:host|::?part\b|::?slotted\b|::?cue\b|:has\(/i.test(selector)) return null;
+  if (/[\\<{}@;\u0000]|:host|::?part\b|::?slotted\b|::?cue\b|::?highlight\b|:has\(/i.test(selector)) return null;
   const masked = maskStrings(selector);
   if (!masked) return null;
   let text = masked.text;
+  if (!bracketsBalanced(text)) return null;
+  // 影子根里千幕自己的节点（qm-book-root、划线层、单元外壳、data-qm-* 标记）书的样式碰不到
+  if (/\[\s*data-qm-/i.test(text)) return null;
   text = text.replace(/:root\b/gi, '.qm-html');
   text = text.replace(/(^|[\s>+~,(])(html|body)(?=$|[\s>+~,.:#[)])/gi, (m, lead, name) => `${lead}.qm-${name.toLowerCase()}`);
+  for (const m of text.matchAll(/(\.qm-html)?\.(-?[_a-zA-Z -￿][\w -￿-]*)/gi)) {
+    const cls = m[2];
+    if (!/^qm-/i.test(cls) || cls === 'qm-html' || cls === 'qm-body' || (m[1] && /^qm-d\d{1,6}$/.test(cls))) continue;
+    return null;
+  }
+  // .qm-html／.qm-body 后面接 ~ 或 +：够到别的文档的外壳，跳出单个文档的样式范围
+  if (/\.qm-(?:html|body)\b[^\s>+~,]*\s*[~+]/.test(text)) return null;
   text = text.replace(/#(-?[_a-zA-Z -￿][\w -￿-]*)/g, (m, id) => `[id$="-${id}"]`);
   return masked.restore(text).replace(/\s+/g, ' ').trim();
 }
 
 const PSEUDO_RE = /::?(before|after)\b/i;
 
+// 选择器列表按顶层逗号切开（:is(a,b)、[title="a,b"] 里的逗号不算）。
+function splitSelectorList(selector) {
+  const parts = [];
+  let depth = 0, from = 0;
+  for (let i = 0; i < selector.length; i++) {
+    const c = selector[i];
+    if (c === '"' || c === "'") { const end = stringEnd(selector, i); if (end < 0) break; i = end; continue; }
+    if (c === '(' || c === '[') depth++;
+    else if (c === ')' || c === ']') depth--;
+    else if (c === ',' && depth === 0) { parts.push(selector.slice(from, i).trim()); from = i + 1; }
+  }
+  parts.push(selector.slice(from).trim());
+  return parts;
+}
+
 function selectorInfoOf(selector, resolveUrl) {
-  const parts = selector.split(',').map(p => p.trim());
+  const parts = splitSelectorList(selector);
   return {
     pseudo: parts.every(p => PSEUDO_RE.test(p)),
     pre: parts.every(p => /(^|[\s>+~])pre(?=$|[\s.:#[])/i.test(p)),
@@ -371,8 +465,7 @@ function selectorInfoOf(selector, resolveUrl) {
  */
 export function scopeSelector(selector, scope) {
   if (!scope || !/^qm-d\d{1,6}$/.test(scope)) return selector;
-  return selector.split(',').map(part => {
-    const p = part.trim();
+  return splitSelectorList(selector).map(p => {
     if (/^\.qm-html(?=$|[\s>+~.:#[])/.test(p)) return p.replace(/^\.qm-html/, `.qm-html.${scope}`);
     return `.qm-html.${scope} ${p}`;
   }).join(',');
@@ -418,12 +511,21 @@ function mapFontFamilies(value, familyMap) {
  * 返回净化后的 CSS 串（@font-face 已抽走，由调用方注册字体）。
  */
 export function sanitizeBookCss(text, ctx = {}) {
-  let rules = 0, truncated = false, longSelectors = 0;
+  let rules = 0, truncated = false, bookTruncated = false, longSelectors = 0;
   const warn = typeof ctx.warn === 'function' ? ctx.warn : () => {};
+  const budget = ctx.budget || createCssBudget();
+  const source = String(text || '');
+  if (source.length > budget.bytes) {
+    // 整张表不收（不在规则中间截断）
+    warn(`全书样式超过 ${Math.round(CSS_LIMITS.bookBytes / 1048576)} MB，超出的样式表未收`);
+    return '';
+  }
+  budget.bytes -= source.length;
   const emitRules = (statements, depth) => {
     let out = '';
     for (const st of statements) {
       if (rules >= MAX_CSS_RULES) { truncated = true; break; }
+      if (budget.rules <= 0) { bookTruncated = true; break; }
       if (st.type === 'rule') {
         const plain = sanitizeSelector(st.prelude);
         if (!plain) { if (st.prelude.length > MAX_SELECTOR) longSelectors++; continue; }
@@ -433,7 +535,7 @@ export function sanitizeBookCss(text, ctx = {}) {
         // 渲染时：只写了 serif 这类通用名、没带字体文件的 font-family 不要，正文用阅读字体（方案 5.7）
         if (ctx.embeddedFontsOnly) decls = decls.filter(([p, v]) => p !== 'font-family' || /["']?qmf-[\w-]+/.test(v));
         const body = sanitizeDeclarations(decls, info);
-        rules++;
+        rules++; budget.rules--;
         if (body) out += `${selector}{${body}}`;
       } else if (st.type === 'at' && st.body != null && depth < 4) {
         if (st.name === 'media') {
@@ -441,7 +543,7 @@ export function sanitizeBookCss(text, ctx = {}) {
           const inner = emitRules(parseCssStatements(st.body), depth + 1);
           if (inner) out += `@media ${st.prelude.replace(/\s+/g, ' ').trim()}{${inner}}`;
         } else if (st.name === 'supports') {
-          if (!SUPPORTS_COND.test(st.prelude) || /url|var|expression|attr/i.test(st.prelude)) continue;
+          if (!SUPPORTS_COND.test(st.prelude) || !bracketsBalanced(st.prelude) || /url|var|expression|attr/i.test(st.prelude)) continue;
           const inner = emitRules(parseCssStatements(st.body), depth + 1);
           if (inner) out += `@supports ${st.prelude.replace(/\s+/g, ' ').trim()}{${inner}}`;
         }
@@ -450,8 +552,11 @@ export function sanitizeBookCss(text, ctx = {}) {
     }
     return out;
   };
-  const css = emitRules(parseCssStatements(text), 0);
+  const css = emitRules(parseCssStatements(source), 0);
   if (truncated) warn(`样式规则超过 ${MAX_CSS_RULES} 条，后面的未收`);
+  if (bookTruncated) warn(`全书样式规则超过 ${CSS_LIMITS.bookRules} 条，后面的未收`);
   if (longSelectors) warn(`有 ${longSelectors} 条选择器过长，未收`);
+  // 每张表单独把关：拼出来的括号不配对（不该发生）就整张不收，免得与别的表拼在一起时吞掉它们
+  if (!bracketsBalanced(css)) { warn('有样式表结构异常，未收'); return ''; }
   return css;
 }

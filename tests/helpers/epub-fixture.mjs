@@ -4,6 +4,7 @@
 import { BlobWriter, TextReader, Uint8ArrayReader, ZipWriter } from '../../vendor/zip-js-2.24.0/index-native.min.js';
 import { parseXmlOrNull } from './xml-tree.mjs';
 import { parseEpubBook } from '../../features/reader/qianmu-reader-epub.js';
+import { imageNaturalSize } from '../../features/reader/qianmu-reader-media.js';
 
 export const XHTML_HEAD = '<?xml version="1.0" encoding="utf-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">';
 export const xhtml = (body, { title = '未知', head = '' } = {}) => `${XHTML_HEAD}<head><title>${title}</title>${head}</head><body>${body}</body></html>`;
@@ -57,9 +58,22 @@ export function navOf(items, landmarks = []) {
   return xhtml(`<nav epub:type="toc">${render(items)}</nav>${marks}`, { title: '目录' });
 }
 
+/**
+ * node 里没有画布：SVG 转位图用这个替身（浏览器里是 rasterizeSvgImage，另有浏览器实测）。契约相同：
+ * 返回 4 倍像素的 PNG，w／h 是 SVG 的自然尺寸；记下收到的字节，测试可查。
+ */
+export function fakeRasterizeSvg(calls = []) {
+  return async bytes => {
+    calls.push(bytes);
+    const size = imageNaturalSize(bytes, 'image/svg+xml');
+    if (!size) throw new Error('SVG_NO_SIZE');
+    return { blob: new Blob([pngOf(size.w * 4, size.h * 4)], { type: 'image/png' }), w: size.w, h: size.h };
+  };
+}
+
 /** 用测试里的 XML 解析器跑解析（浏览器里是 DOMParser）。 */
 export function parseFixture(buffer, options = {}) {
-  return parseEpubBook(buffer, { parseXml: text => (text == null ? null : parseXmlOrNull(text)), pause: async () => {}, ...options });
+  return parseEpubBook(buffer, { parseXml: text => (text == null ? null : parseXmlOrNull(text)), pause: async () => {}, rasterizeSvg: fakeRasterizeSvg(), ...options });
 }
 
 export const filler = (seed, length) => {

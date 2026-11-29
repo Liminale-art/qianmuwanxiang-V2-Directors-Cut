@@ -85,7 +85,7 @@ test('excerpt drafts export and import through the real store for the current ac
   const { createExcerptStore } = await import('../features/excerpt/qianmu-excerpt-store.js');
   const idb = installMemoryIndexedDB(); t.after(() => idb.restore());
   const seed = createExcerptStore({ namespace: 'st-user:a' }), other = createExcerptStore({ namespace: 'st-user:b' });
-  await seed.saveDraft('item-1', { doc: {} }); await seed.putImage('img-1', new Blob(['png'], { type: 'image/png' }), 2, 3); await other.saveDraft('theirs', { doc: {} });
+  await seed.saveDraft('item-1', { doc: {} }); await seed.putImage('img-1', new Blob([Uint8Array.of(0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A), 'png'], { type: 'image/png' }), 2, 3); await other.saveDraft('theirs', { doc: {} });
   let studio = { schemes: [], templates: [] };
   const f = fixture({ excerptSettings: { read: () => studio, write: value => { studio = value; } } });
   await f.transfer.exports.excerpt();
@@ -97,7 +97,7 @@ test('excerpt drafts export and import through the real store for the current ac
   assert.deepEqual(f.notes.at(-1), ['success', '已导入 1 份成图稿、1 张图。']);
   const target = createExcerptStore({ namespace: 'st-user:c' });
   assert.ok(await target.loadDraft('item-1')); assert.equal(await target.loadDraft('theirs'), null);
-  assert.equal(await (await target.getImage('img-1')).blob.text(), 'png');
+  assert.equal(await (await target.getImage('img-1')).blob.slice(8).text(), 'png');
   const empty = fixture({ excerptSettings: { read: () => ({}), write() {} } }); empty.setNamespace('st-user:empty');
   await empty.transfer.exports.excerpt(); assert.deepEqual(empty.notes, [['info', '还没有成图稿。']]); assert.equal(empty.saved.length, 0);
   for (const store of [seed, other, target]) store.close();

@@ -2,13 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyCoreadPackageData,createCoreadImportProgress} from '../qianmu-reader-package.js';
 import {isPlainObject} from '../qianmu-storyboard-utils.js';
+// 解出的媒体是真 Blob；图片与封面按文件头认类型，所以带 PNG 文件头（包里写的类型不算数）
+const PNG=Uint8Array.of(0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A);
+const blobOf=(data,mime='')=>new Blob([PNG,String(data)],{type:mime});
 function fixture(fail=''){
   const calls=[],warnings=[],state={books:[{id:'old',title:'before'},{id:'untouched'}]};
   const blobStore=Object.fromEntries(['putBookWithCover','putReaderChat','putReaderImageByKey','putReaderVectors','bulkPutAudio','pushRetLog'].map(name=>[name,async(...args)=>{
     if(name==='bulkPutAudio')args[0]=Array.from(args[0]);
     calls.push([name,...args]);if(name===fail)throw Error('synthetic failure');return name==='bulkPutAudio'?{added:1}:undefined;
   }]));
-  const options={blobStore,coread:()=>state,isPlainObject,base64ToBlob:(data,mime)=>({data,mime}),warn:(...args)=>warnings.push(args)};
+  const options={blobStore,coread:()=>state,isPlainObject,base64ToBlob:blobOf,warn:(...args)=>warnings.push(args)};
   const data={books:[{meta:{id:'old',title:'updated'},fullText:'new content',coverB64:'cover'},{meta:{id:'new',title:'added'}}],
     chats:[{key:'chat::old',rec:{messages:['fixture']}}],images:[{key:'old::1',b64:'image'}],vectors:[{key:'chat::old',rec:{vecs:{}}}],
     audio:[{key:'audio',b64:'sound',meta:{source:'old'},createdAt:10}],retrievalLogs:[{id:2,at:20},{id:1,at:10}]};
@@ -19,7 +22,7 @@ test('the extracted writer retains store order, overwrite semantics, metadata an
   assert.deepEqual(result,{ok:2,coverOk:1,chatOk:1,imageOk:1,vectorOk:1,audioOk:1,logOk:2,failed:0,invalid:0,skipped:0,noText:0,prefsUnreadable:0});
   assert.deepEqual(e.calls.map(c=>c[0]),['putBookWithCover','putBookWithCover','putReaderChat','putReaderImageByKey','putReaderVectors','bulkPutAudio','pushRetLog','pushRetLog']);
   assert.deepEqual(e.state.books.map(b=>b.id),['new','old','untouched']);assert.equal(e.state.books[1].title,'updated');assert.equal(e.state.books[1].hasCover,true);
-  assert.equal(e.calls[0][2].fullText,'new content');assert.deepEqual(e.calls[0][3],{data:'cover',mime:'image/jpeg'});assert.equal(e.calls[1][3],null);assert.equal(e.calls[5][1][0].meta.source,'coread');
+  assert.equal(e.calls[0][2].fullText,'new content');assert.equal(e.calls[0][3].type,'image/png');assert.equal(await e.calls[0][3].slice(8).text(),'cover');assert.equal(e.calls[1][3],null);assert.equal(e.calls[5][1][0].meta.source,'coread');
   assert.deepEqual(e.calls.slice(-2).map(c=>c[1]),[{at:10},{at:20}]);assert.ok(e.calls.slice(-2).every(c=>c[2]===50));
 });
 test('moving the writer does not change existing independent failure or invalid-row behavior',async()=>{
@@ -31,7 +34,7 @@ test('moving the writer does not change existing independent failure or invalid-
 });
 
 test('cover decoding failure occurs before overwriting its book and does not claim saved metadata',async()=>{
-  const e=fixture();e.options.base64ToBlob=(data,mime)=>{if(data==='cover')throw Error('decode failed');return {data,mime};};
+  const e=fixture();e.options.base64ToBlob=(data,mime)=>{if(data==='cover')throw Error('decode failed');return blobOf(data,mime);};
   const result=await applyCoreadPackageData(e.data,e.options);
   assert.equal(result.ok,1);assert.equal(result.coverOk,0);assert.equal(result.failed,1);
   assert.equal(e.calls.some(call=>call[0]==='putBookWithCover'&&call[1]==='old'),false);
@@ -126,7 +129,7 @@ test('audio batch reports committed rows before interruption without losing prev
 test('audio is decoded only as the writer requests it, not all at once before the first commit',async()=>{
   const e=fixture(),events=[];let release;
   const data={books:[],audio:[{key:'a',b64:'a'},{key:'b',b64:'b'}]};
-  e.options.base64ToBlob=data=>{events.push('decode:'+data);return {data};};
+  e.options.base64ToBlob=data=>{events.push('decode:'+data);return blobOf(data);};
   e.options.blobStore.bulkPutAudio=async(entries,{onProgress})=>{
     assert.equal(Array.isArray(entries),false);let added=0;
     for(const entry of entries){events.push('write:'+entry.key);if(entry.key==='a')await new Promise(r=>release=r);onProgress({added:++added,skipped:0,failed:0});}
@@ -139,7 +142,7 @@ test('audio is decoded only as the writer requests it, not all at once before th
 
 test('lazy decoder failures remain counted alongside earlier and per-audio write failures',async()=>{
   const e=fixture('putBookWithCover');e.data.audio=[{key:'a',b64:'ok'},{key:'b',b64:'bad'},{key:'c',b64:'ok'}];
-  e.options.base64ToBlob=data=>{if(data==='bad')throw Error('decode failed');return {data};};
+  e.options.base64ToBlob=data=>{if(data==='bad')throw Error('decode failed');return blobOf(data);};
   e.options.blobStore.bulkPutAudio=async(entries,{onProgress})=>{
     const result={added:0,failed:0,skipped:0};for(const entry of entries){result[entry.key==='a'?'failed':'added']++;onProgress({...result});}return result;
   };
@@ -149,7 +152,7 @@ test('lazy decoder failures remain counted alongside earlier and per-audio write
 test('a scope change after one audio commit stops before decoding the next original',async()=>{
   const e=fixture(),decoded=[];let current=true;e.options.progress=createCoreadImportProgress();
   e.options.check=()=>{if(!current)throw Error('stale import');};
-  e.options.base64ToBlob=data=>{decoded.push(data);return {data};};
+  e.options.base64ToBlob=data=>{decoded.push(data);return blobOf(data);};
   e.options.blobStore.bulkPutAudio=async(entries,{onProgress})=>{for(const _ of entries){onProgress({added:1});current=false;}return {added:1};};
   await assert.rejects(applyCoreadPackageData({books:[],audio:[{key:'a',b64:'one'},{key:'b',b64:'two'}]},e.options),/stale import/);
   assert.deepEqual(decoded,['one']);assert.equal(e.options.progress.audioOk,1);

@@ -89,6 +89,7 @@
     "features/reader/qianmu-reader-anchor.js",
     "features/reader/qianmu-reader-typography.js",
     "features/reader/qianmu-reader-view.js",
+    "features/reader/qianmu-reader-paginator.js",
     "features/reader/qianmu-reader-tools.js",
     "features/reader/qianmu-reader-stage-view.js",
     "qianmu-api-quick.css",

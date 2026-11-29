@@ -24,8 +24,8 @@ assert.match(source, /sd-reader-noteedit-quote'\)\.textContent = text;/, '长笔
 assert.doesNotMatch(source, /text:\s*String\(text \|\| ''\)\.slice\(/, '新建摘录不得截断用户选择的长文本');
 // S3：选区由书视图按投影偏移换出（view.selection），工具条在 features/reader/qianmu-reader-tools.js
 const tools = readFileSync(new URL('../features/reader/qianmu-reader-tools.js', import.meta.url), 'utf8'), view = readFileSync(new URL('../features/reader/qianmu-reader-view.js', import.meta.url), 'utf8');
-assert.match(view, /selection\(\) \{[\s\S]*pointToOffset\(cur\.map, r\.startContainer[\s\S]*pointToOffset\(cur\.map, r\.endContainer[\s\S]*text: text\.slice\(from, to\)/, '跨段长文本必须保留完整摘录，并按选区两端的位置划线');
-assert.match(tools, /pendingRange = \{ from: sel\.from, to: sel\.to \}[\s\S]*deps\.addHighlight\(text, 'mark', range\)/, '划线按选区区间存位置');
+assert.match(view, /function selectionOf\(\) \{[\s\S]*pointToOffset\(unit\.map, r\.startContainer[\s\S]*pointToOffset\(unit\.map, r\.endContainer[\s\S]*text: text\.slice\(from, to\)/, '跨段长文本必须保留完整摘录，并按选区两端的位置划线');
+assert.match(tools, /pendingRange = \{ ch: sel\.ch, from: sel\.from, to: sel\.to \}[\s\S]*deps\.addHighlight\(text, 'mark', range\)/, '划线按选区区间存位置');
 assert.doesNotMatch(source, /selectionSegments/, '划线不再按逐段文字匹配');
 
 const library = source.slice(source.indexOf('function sortedLibraryBooks'), source.indexOf('function bindReaderStageEvents'));

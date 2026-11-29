@@ -7,12 +7,14 @@ const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
 
 class FakeZip {
   static async loadAsync() {
-    const image = (value) => ({ async: async () => Uint8Array.from([value]) });
+    // 图的类型按文件头认（扩展名不算数），所以每张图带上与扩展名相符的文件头
+    const heads = { jpg: [0xFF, 0xD8, 0xFF], png: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A], webp: [0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50] };
+    const image = (value, ext = 'jpg') => ({ async: async () => Uint8Array.from([...heads[ext], value]) });
     return {
       files: {
         '10.jpg': image(10),
-        '2.png': image(2),
-        'folder/1.webp': image(1),
+        '2.png': image(2, 'png'),
+        'folder/1.webp': image(1, 'webp'),
         '__MACOSX/3.jpg': image(3),
         '.hidden/4.jpg': image(4),
         'notes.txt': image(9),

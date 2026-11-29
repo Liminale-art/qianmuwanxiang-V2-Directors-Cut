@@ -5,10 +5,24 @@
 /** 目录抽屉的行（tocDisplayRows 的结果）；当前单元的第一行亮起。 */
 export function renderReaderTocRows(rows, ci, esc) {
   const first = rows.findIndex((r) => r.unit === ci);
-  return rows.map((row, i) => `<button class="sd-reader-toc-item${i === first ? ' active' : ''}${row.untoc ? ' is-untoc' : ''}" data-ch="${row.unit}" data-off="${row.off || 0}" style="--depth:${Math.min(4, row.depth || 0)}">${esc(row.label)}${row.untoc ? '<em>未加入目录</em>' : ''}</button>`).join('');
+  // unit／off 来自书记录的目录（备份包可改写）：只写整数，不把原值放进标记
+  const int = value => Math.max(0, Math.trunc(Number(value)) || 0);
+  return rows.map((row, i) => `<button class="sd-reader-toc-item${i === first ? ' active' : ''}${row.untoc ? ' is-untoc' : ''}" data-ch="${int(row.unit)}" data-off="${int(row.off)}" style="--depth:${Math.min(4, row.depth || 0)}">${esc(row.label)}${row.untoc ? '<em>未加入目录</em>' : ''}</button>`).join('');
 }
 
 const hidden = (open) => (open ? ' aria-hidden="false"' : ' hidden inert aria-hidden="true"');
+
+// 设置抽屉里的「翻页」「方向」两行（S4）：m.readerMode paged|scroll，m.writingMode book|horizontal|vertical-rl|vertical-lr。
+// 竖排只在分页时生效，滚动时「方向」一行变灰。漫画不出这两行。
+const READER_MODE_OPTS = [['paged', '分页'], ['scroll', '滚动']];
+const WRITING_MODE_OPTS = [['book', '跟随书'], ['horizontal', '横排'], ['vertical-rl', '竖排'], ['vertical-lr', '竖排左起']];
+export function renderReaderLayoutRows(m, esc) {
+  if (m.comicMode) return '';
+  const mode = m.readerMode === 'scroll' ? 'scroll' : 'paged', writing = WRITING_MODE_OPTS.some(([v]) => v === m.writingMode) ? m.writingMode : 'book';
+  const seg = (opts, attr, current, off) => opts.map(([v, label]) => `<button type="button" data-${attr}="${v}" class="${v === current ? 'active' : ''}"${off ? ' disabled' : ''}>${esc(label)}</button>`).join('');
+  return `<div class="sd-reader-typo-row sd-reader-layout-row"><span>翻页</span><div class="sd-reader-preset-seg">${seg(READER_MODE_OPTS, 'reader-mode', mode, false)}</div></div>
+          <div class="sd-reader-typo-row sd-reader-layout-row"><span>方向</span><div class="sd-reader-preset-seg sd-reader-writing-seg">${seg(WRITING_MODE_OPTS, 'writing-mode', writing, mode === 'scroll')}</div></div>`;
+}
 
 export function renderReaderStageView(m, parts, esc) {
   const panel = m.activePanel;
@@ -119,6 +133,7 @@ export function renderReaderStageView(m, parts, esc) {
             <div class="sd-reader-prog-half"><div class="sd-reader-prog-dur">${m.duration}</div><div class="sd-reader-prog-cap">阅读时长</div></div>
           </div>
           <div class="sd-reader-prog-page">${m.ci + 1} / ${m.total}</div>
+          <div class="sd-reader-prog-pages"></div>
           <div class="sd-reader-prog-ctl">
             <button class="sd-reader-prev" ${m.ci <= 0 ? 'disabled' : ''} title="上一章"><i class="fa-solid fa-backward-step"></i></button>
             <input type="range" class="sd-reader-prog-slider" min="0" max="${Math.max(0, m.total - 1)}" value="${m.ci}">
@@ -148,6 +163,7 @@ export function renderReaderStageView(m, parts, esc) {
             <div class="sd-reader-typo-row"><span>页宽</span><input type="range" class="sd-reader-width" min="28" max="66" step="1" value="${m.widthRem}"><b class="sd-reader-width-val">${m.widthRem}</b></div>
           </div>
           <div class="sd-reader-typo-row sd-reader-typo-checks"><label><input type="checkbox" class="sd-reader-justify"${m.justify ? ' checked' : ''}> <span>两端对齐</span></label></div>
+          ${renderReaderLayoutRows(m, esc)}
         </div>
       </div>
 

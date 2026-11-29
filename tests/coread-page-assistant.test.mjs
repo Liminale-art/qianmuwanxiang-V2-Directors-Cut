@@ -28,7 +28,7 @@ assert.match(css, /data-reader-panel="dialog"[^}]*> \.sd-reader-dialog[^}]*trans
 assert.match(panelState, /panel\.hidden = true[\s\S]*setAttribute\('inert'[\s\S]*style\.setProperty\('display', 'none', 'important'\)/, '非活动抽屉必须物理退出渲染树与交互树，不能只依靠位移');
 assert.match(source, /function currentReaderPortal\(\)[\s\S]*querySelectorAll\('\[id="sd-reader-portal"\]'\)[\s\S]*portals\[portals\.length - 1\][\s\S]*portal\.remove\(\)/, '必须主动收敛热更新或重复初始化留下的同名阅读 portal');
 assert.match(source, /function unmountReaderPortal\(\)[\s\S]*querySelectorAll\('\[id="sd-reader-portal"\]'\)\.forEach\(\(portal\) => portal\.remove\(\)\)/, '退出阅读必须删除全部同名 portal，而不是只删除第一个');
-assert.match(source, /function watchReaderPanelInvariant\([\s\S]*MutationObserver[\s\S]*coreadSetReaderActivePanel\(readerView\.activePanel \|\| ''\)/, '抽屉根节点遭旧事件或外部样式改写后必须自动恢复唯一活动态');
+assert.match(source, /function watchReaderPanelInvariant\([\s\S]*MutationObserver[\s\S]*coreadSetReaderActivePanel\(readerView\.activePanel \|\| '', \{ keepBar: true \}\)/, '抽屉根节点遭旧事件或外部样式改写后必须自动恢复唯一活动态');
 assert.match(source, /panelInputBlockedUntil = nowMs\(\) \+ 480[\s\S]*nowMs\(\) < Number\(readerView\.panelInputBlockedUntil/, '选区助手打开后的移动端幽灵点击窗口必须被拦截');
 assert.match(stageView, /const hidden = \(open\) => \(open \? ' aria-hidden="false"' : ' hidden inert aria-hidden="true"'\)[\s\S]*data-reader-panel="dialog"\$\{hidden\(panel === 'dialog'\)\}/, '初始 HTML 也必须把非活动对话抽屉隐藏并设为 inert');
 assert.match(source, /function coreadStopAssistant/);

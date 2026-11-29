@@ -102,7 +102,8 @@ export function stripXmlInvalid(text) {
   return out;
 }
 
-const escText = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// \r 也要写成字符引用：XML 解析读回时会把字面的 \r（含 \r\n）规整成 \n，pre 里的字就与投影对不上了
+const escText = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r/g, '&#13;');
 const escAttr = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/\t/g, '&#9;').replace(/\n/g, '&#10;').replace(/\r/g, '&#13;');
 const VOID = new Set(['br', 'hr', 'img', 'col', 'wbr']);
 

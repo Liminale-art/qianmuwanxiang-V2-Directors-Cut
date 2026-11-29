@@ -4,13 +4,15 @@
 import { openZipIndex, resolveBookHref } from './qianmu-reader-zip.js';
 import { ELEMENT, OPS_NS, nameOf, attrOf, childrenOf, textContentOf, serializeChildren, createSlicer } from './qianmu-reader-tree.js';
 import { sanitizeBookDocumentAsync, prefixedId } from './qianmu-reader-sanitize.js';
-import { sanitizeBookCss, collectFontFaces } from './qianmu-reader-css.js';
+import { sanitizeBookCss, collectFontFaces, createCssBudget } from './qianmu-reader-css.js';
 import { detectFootnotes } from './qianmu-reader-footnotes.js';
 import { buildUnits } from './qianmu-reader-units.js';
-import { imageNaturalSize, sniffImageType, deobfuscateFont, FONT_OBFUSCATION } from './qianmu-reader-media.js';
+import { imageNaturalSize, sniffImageType, looksLikeSvg, deobfuscateFont, FONT_OBFUSCATION } from './qianmu-reader-media.js';
 import { decodeTxtBytes } from './qianmu-reader-txt.js';
 
 export const EPUB_PARSER_VERSION = 1;
+// 单个文本文件（XHTML、OPF、NCX、CSS）解出的上限；整本书的累计上限见 ZIP_LIMITS
+export const EPUB_TEXT_MAX_BYTES = 64 * 1048576;
 const HTML_TYPES = /^(?:application\/xhtml\+xml|text\/html|application\/x-dtbook\+xml)$/i;
 const FONT_EXT = { 'font/ttf': 'ttf', 'font/otf': 'otf', 'font/woff': 'woff', 'font/woff2': 'woff2', 'application/font-sfnt': 'ttf', 'application/vnd.ms-opentype': 'otf', 'application/x-font-ttf': 'ttf', 'application/x-font-otf': 'otf', 'application/font-woff': 'woff' };
 
@@ -45,6 +47,8 @@ const LANDMARK_TYPE = { cover: 'cover', 'title-page': 'titlepage', titlepage: 't
  *   fontPrefix                                 书内字体的命名空间前缀（qmf-<书短号>）
  *   onProgress({done, total})                  逐个 spine 文档
  *   pause()                                    分片让出（默认每 12 ms 一次）
+ *   rasterizeSvg(bytes) → {blob, w, h}         SVG 图转成位图（浏览器里是 rasterizeSvgImage）；不给时 SVG 图不收
+ *   zipLimits                                  解压预算（默认 ZIP_LIMITS）
  * 返回 { kind:'comic' } 或完整的解析结果（见文末 return）。
  */
 export async function parseEpubBook(buffer, options = {}) {
@@ -53,10 +57,11 @@ export async function parseEpubBook(buffer, options = {}) {
   const pause = options.pause || createSlicer();
   const onProgress = options.onProgress || (() => {});
   const fontPrefix = options.fontPrefix || 'qmf';
+  const rasterizeSvg = typeof options.rasterizeSvg === 'function' ? options.rasterizeSvg : null;
   if (typeof parseXml !== 'function') throw new TypeError('parseXml is required');
   const warnings = [];
-  const zip = openZipIndex(buffer);
-  const readText = async path => { const bytes = await zip.read(path); return bytes ? decodeDocument(bytes) : null; };
+  const zip = openZipIndex(buffer, options.zipLimits);
+  const readText = async path => { const bytes = await zip.read(path, { maxBytes: EPUB_TEXT_MAX_BYTES }); return bytes ? decodeDocument(bytes) : null; };
 
   // ── container.xml → OPF ──
   let opfPath = '';
@@ -246,7 +251,8 @@ export async function parseEpubBook(buffer, options = {}) {
     }, pause);
     for (const text of result.styles) cssSources.push({ base: d.path, text, scope: d.index });
     for (const w of result.warnings) if (!warnings.includes(w)) warnings.push(w);
-    const cls = el => String(attrOf(el, 'class') || '').split(/\s+/).filter(w => /^[A-Za-z0-9_-]{1,64}$/.test(w)).slice(0, 16).join(' ');
+    // qm- 开头的类名是千幕自己的（外壳、单元、划线层），书里的一律不收
+    const cls = el => String(attrOf(el, 'class') || '').split(/\s+/).filter(w => /^[A-Za-z0-9_-]{1,64}$/.test(w) && !/^qm-/i.test(w)).slice(0, 16).join(' ');
     docs.push({ ...d, root: result.root, lang: attrOf(html, 'xml:lang') || attrOf(html, 'lang') || '', dir: attrOf(html, 'dir') || '', htmlClass: cls(html), bodyClass: cls(body) });
   }
   onProgress({ done: spineDocs.length, total: spineDocs.length });
@@ -297,9 +303,10 @@ export async function parseEpubBook(buffer, options = {}) {
     }
   }
   const css = [];
+  const cssBudget = createCssBudget();   // 全书共用一份：字节与规则数跨表累计
   for (const src of cssSources) {
     const text = sanitizeBookCss(src.text, {
-      familyMap, scope: Number.isInteger(src.scope) ? `qm-d${src.scope}` : '',
+      familyMap, scope: Number.isInteger(src.scope) ? `qm-d${src.scope}` : '', budget: cssBudget,
       resolveUrl: url => { const n = imageFor(src.base, url); return n ? `qm-img:${n}` : null; },
       warn: w => { if (!warnings.includes(w)) warnings.push(w); },
     });
@@ -310,16 +317,31 @@ export async function parseEpubBook(buffer, options = {}) {
     ? (css.find(c => /writing-mode:vertical-lr/.test(c.text)) ? 'vertical-lr' : 'vertical-rl') : 'horizontal-tb';
 
   // ── 图：字节、类型、自然尺寸 ──
+  // 类型只看文件头（清单里的 media-type 与扩展名都不信）；SVG 转成 PNG；认不出的不收，正文里的那张图不显示
   const imageList = [];
+  let unknownImages = 0, svgFailed = 0;
   for (const [path, n] of images) {
     const bytes = await zip.read(path);
     if (!bytes || !bytes.length) continue;
-    const mime = sniffImageType(bytes, path) || byPath.get(path)?.type || 'image/jpeg';
-    const size = imageNaturalSize(bytes, mime);
-    // 读一张就封成 Blob、放掉字节：一次性封几十 MB 会是一个长任务，也省一份内存
-    imageList.push({ n, blob: new Blob([bytes], { type: mime }), mime, href: path, w: size?.w || 0, h: size?.h || 0 });
+    const mime = sniffImageType(bytes);
+    if (mime) {
+      const size = imageNaturalSize(bytes, mime);
+      // 读一张就封成 Blob、放掉字节：一次性封几十 MB 会是一个长任务，也省一份内存
+      imageList.push({ n, blob: new Blob([bytes], { type: mime }), mime, href: path, w: size?.w || 0, h: size?.h || 0 });
+    } else if (looksLikeSvg(bytes) && rasterizeSvg) {
+      try {
+        const raster = await rasterizeSvg(bytes);
+        imageList.push({ n, blob: new Blob([raster.blob], { type: 'image/png' }), mime: 'image/png', href: path, w: raster.w, h: raster.h });
+      } catch (error) {
+        svgFailed++;
+        console.warn('[qianmu] reader import: svg image not converted', path, error);
+      }
+    } else if (looksLikeSvg(bytes)) svgFailed++;
+    else unknownImages++;
     await pause();
   }
+  if (svgFailed) warnings.push(`有 ${svgFailed} 张矢量图无法转换，已略过`);
+  if (unknownImages) warnings.push(`有 ${unknownImages} 张图认不出格式，已略过`);
   const coverImage = coverN != null ? imageList.find(i => i.n === coverN) : null;
 
   return {

@@ -87,9 +87,10 @@ test('§12 case 2/3: image noterefs are notes, the same class on a glyph image i
   assert.match(sheet, /\.c16\{height:auto;width:10px\}/);
   assert.match(sheet, /\.epub-footnote\{height:auto;width:11px\}/);
   assert.doesNotMatch(sheet, /fixed|z-index/);
-  // 图的自然尺寸来自文件头（SVG 的 pt 换成像素）
+  // 图的自然尺寸来自文件头（SVG 的 pt 换成像素）；SVG 存成 PNG，尺寸仍记自然尺寸
   const g0 = parsed.images.find(i => /g0\.svg$/.test(i.href));
   assert.deepEqual([g0.w, g0.h], [87, 116]);
+  assert.equal(g0.blob.type, 'image/png');
   assert.deepEqual(parsed.images.find(i => /fig\.png$/.test(i.href)).w, 900);
   assertPartition(parsed);
 });

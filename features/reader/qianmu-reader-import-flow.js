@@ -4,6 +4,7 @@
 import { analyzeEpubImport, epubPreview, buildEpubBook, analyzeTxtImport, resplitTxtImport, txtPreview, buildTxtBook, shelfEntryOf } from './qianmu-reader-import.js';
 import { createReaderImportClient } from './qianmu-reader-import-client.js';
 import { importPreviewMarkup, readImportPreview, bindImportPreview } from './qianmu-reader-import-view.js';
+import { rasterizeSvgImage } from './qianmu-reader-media.js';
 
 // 浏览器里的解析：XML 解析失败的返回 null（坏的 XHTML 由调用方改按 HTML 读）。DOMParser 出的文档不执行脚本、不加载资源。
 export const parseXmlDocument = text => {
@@ -25,7 +26,7 @@ function fabProgress(ratio) {
   if (shown == null) fabEl.style.removeProperty('--sd-import-p'); else fabEl.style.setProperty('--sd-import-p', `${shown}%`);
 }
 
-const ERRORS = { EPUB_DRM: '这本书有版权保护（DRM），无法导入。', NO_INFLATE: '当前浏览器内核过旧，无法解压 EPUB（缺 DecompressionStream）。请升级浏览器。', TXT_RULE_TIMEOUT: '分章规则太慢，已停止，请换一条规则。' };
+const ERRORS = { EPUB_DRM: '这本书有版权保护（DRM），无法导入。', EPUB_TOO_LARGE: '这个 EPUB 解压后过大（单个文件或总量超出上限），已停止导入。', NO_INFLATE: '当前浏览器内核过旧，无法解压 EPUB（缺 DecompressionStream）。请升级浏览器。', TXT_RULE_TIMEOUT: '分章规则太慢，已停止，请换一条规则。' };
 let client = null;
 
 /**
@@ -44,7 +45,7 @@ export async function runReaderImport(file, format, host) {
     const custom = reader.txtRules && typeof reader.txtRules === 'object' ? reader.txtRules : null;
     let preview, build, onChange = null;
     if (format === 'epub') {
-      const parsed = await analyzeEpubImport(await file.arrayBuffer(), { parseXml: parseXmlDocument, parseHtml: parseHtmlDocument, fontPrefix: `qmf-${bookId.slice(-8)}`, onProgress: ({ done, total }) => fabProgress(total ? done / total : 0) });
+      const parsed = await analyzeEpubImport(await file.arrayBuffer(), { parseXml: parseXmlDocument, parseHtml: parseHtmlDocument, rasterizeSvg: rasterizeSvgImage, fontPrefix: `qmf-${bookId.slice(-8)}`, onProgress: ({ done, total }) => fabProgress(total ? done / total : 0) });
       if (parsed.kind === 'comic') return false;
       preview = epubPreview(parsed, file);
       build = (form, source) => buildEpubBook(parsed, bookId, { title: form.title || preview.title, author: form.author, source });

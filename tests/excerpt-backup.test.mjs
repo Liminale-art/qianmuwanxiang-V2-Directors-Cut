@@ -55,8 +55,9 @@ test('a backup round-trips drafts, images and the studio schemes into another de
   const {open} = setup(t), source = open('st-user:a');
   await source.saveDraft('item-1', {doc: doc('img-1'), stamp: 's'});
   await source.saveDraft('reader:book:n1', {doc: doc('img-2')});
-  await source.putImage('img-1', new Blob(['first'], {type: 'image/png'}), 100, 50);
-  await source.putImage('img-2', new Blob(['second'], {type: 'image/jpeg'}), 80, 60);
+  // 恢复时图的类型按文件头认，所以夹具带真的文件头
+  await source.putImage('img-1', new Blob([Uint8Array.of(0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A), 'first'], {type: 'image/png'}), 100, 50);
+  await source.putImage('img-2', new Blob([Uint8Array.of(0xFF, 0xD8, 0xFF), 'second'], {type: 'image/jpeg'}), 80, 60);
   const studio = {last: null, schemes: [{id: 's1', name: '方案甲', scheme: realScheme()}], templates: [{id: 't1', source: BUILTIN_TEMPLATES[0].source, updatedAt: 5}]};
   const result = await exportExcerptBackup({store: source, studio, now: () => new Date('2026-11-29T00:00:00.000Z')});
   assert.equal(result.drafts, 2); assert.equal(result.images, 2);
@@ -75,9 +76,23 @@ test('a backup round-trips drafts, images and the studio schemes into another de
   assert.deepEqual(saved.schemes.map(item => item.name), ['本机', '方案甲']); assert.deepEqual(saved.templates.map(item => item.id), ['t1']);
   assert.deepEqual((await target.loadDraft('item-1')).doc, local.doc, 'the newer local draft wins');
   assert.deepEqual((await target.loadDraft('reader:book:n1')).doc, doc('img-2'));
-  assert.equal(await (await target.getImage('img-2')).blob.text(), 'second'); assert.equal((await target.getImage('img-1')).w, 100);
+  assert.equal(await (await target.getImage('img-2')).blob.slice(3).text(), 'second'); assert.equal((await target.getImage('img-2')).blob.type, 'image/jpeg'); assert.equal((await target.getImage('img-1')).w, 100);
   assert.equal(excerptRestoreText(merged), '已导入 1 份成图稿、2 张图；1 份本机的更新，未替换。');
   assert.equal(excerptRestoreText({...merged, failed: 2}), '已导入 1 份成图稿、2 张图；1 份本机的更新，未替换；2 项未能导入。');
+});
+
+test('a backup cannot restore an SVG or HTML image; a raster image takes its type from its bytes', async t => {
+  const {open} = setup(t), source = open('st-user:a');
+  await source.saveDraft('item-1', {doc: doc('img-1')});
+  await source.putImage('img-1', new Blob(['<svg xmlns="http://www.w3.org/2000/svg"><script>parent.alert(1)</script></svg>'], {type: 'image/svg+xml'}), 10, 10);
+  await source.putImage('img-2', new Blob([Uint8Array.of(0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A), 'png'], {type: 'image/svg+xml'}), 10, 10);
+  await source.putImage('img-3', new Blob(['<!doctype html><script>parent.alert(1)</script>'], {type: 'image/png'}), 10, 10);
+  const {blob} = await exportExcerptBackup({store: source, studio: null});
+  const target = open('st-user:b');
+  const merged = await restoreExcerptBackup(await readExcerptBackup(new File([blob], 'qianmu-excerpt-drafts-1.zip')), {store: target});
+  assert.equal(merged.images, 1); assert.equal(merged.failed, 2);
+  assert.equal(await target.getImage('img-1'), null); assert.equal(await target.getImage('img-3'), null);
+  assert.equal((await target.getImage('img-2')).blob.type, 'image/png');
 });
 
 test('an empty account exports nothing; a broken backup is refused before writing', async t => {

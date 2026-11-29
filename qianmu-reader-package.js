@@ -4,11 +4,15 @@
 // 与 shared/（语音、认不出属于哪本书的条目、检索记录）。逐条以 Blob 写入，不拼成一份大 JSON，也不转 base64。v1–v5 的单个 JSON
 // 照常能恢复；它们的笔记还在书架条目的 notes 里，恢复时经 notesFromLegacy 换成笔记记录（与开书时的一次性换算同一条路）。
 import {parseBoundedJson,base64DecodedLength} from './qianmu-json-input.js';
-import {buildZip,isStoragePack,readZipDirectory,zipEntryBlob} from './qianmu-storage-transfer.js?v=1.59.633';
+import {buildZip,isStoragePack,readZipDirectory,zipEntryBlob} from './qianmu-storage-transfer.js?v=1.59.634';
+import {safeImageBlob} from './features/reader/qianmu-reader-media.js';
 export const COREAD_PACKAGE_LIMITS = Object.freeze({bytes:256*1048576,depth:40,nodes:500000});
 // v6 每个条目各自的上限（JSON 解析前按目录里记的大小先拦）。向量条目数字多，节点上限放宽，字节上限不变。
 export const COREAD_ZIP_LIMITS = Object.freeze({json:64*1048576,media:512*1048576,depth:40,nodes:8000000});
 
+// 备份包里写的图片类型不可信（可以写成 image/svg+xml、text/html）：一律按文件头重新封，认不出的图不恢复。
+const imageOf = async blob => { const safe = await safeImageBlob(blob); if (!safe) throw TypeError('image type not recognised'); return safe; };
+const coverOf = async (blob, warn) => { const safe = await safeImageBlob(blob); if (!safe && blob) warn('reader cover skipped', TypeError('cover type not recognised')); return safe; };
 const isRecord = value => !!value && typeof value === 'object' && !Array.isArray(value);
 const isBlob = value => !!value && typeof value.slice === 'function' && Number.isSafeInteger(value.size);
 const asJson = value => new Blob([JSON.stringify(value)], {type:'application/json'});
@@ -412,7 +416,7 @@ async function applyCoreadZipPackage(data, {blobStore, coread, isPlainObject, wa
     try { await work(); check(); } catch (e) { check(); progress.failed++; warn(label, e); }
   };
   const restoreBuckets = async ({images = [], chats = [], vectors = []}) => {
-    for (const item of images) await attempt('import reader image failed', async () => { await blobStore.putReaderImageByKey(item.key, await readMedia(item.file, item.mime)); progress.imageOk++; });
+    for (const item of images) await attempt('import reader image failed', async () => { await blobStore.putReaderImageByKey(item.key, await imageOf(await readMedia(item.file, item.mime))); progress.imageOk++; });
     for (const item of chats) await attempt('import chat failed', async () => {
       const rec = await readJson(item.file, '伴读对话');
       if (!isPlainObject(rec)) throw TypeError('chat record is not an object');
@@ -436,7 +440,7 @@ async function applyCoreadZipPackage(data, {blobStore, coread, isPlainObject, wa
       if (book.book) {
         const rec = await readJson(book.book, '伴读正文');
         if (!isPlainObject(rec) || typeof rec.fullText !== 'string' || (rec.chapters !== undefined && !Array.isArray(rec.chapters)) || (rec.comicDescriptions !== undefined && !isPlainObject(rec.comicDescriptions))) throw TypeError('book record is invalid');
-        const cover = book.cover ? await readMedia(book.cover.file, book.cover.mime) : null;
+        const cover = book.cover ? await coverOf(await readMedia(book.cover.file, book.cover.mime), warn) : null;
         check();
         await restoreBookParts(book, {readJson, readMedia, readText}, blobStore, check, checkXhtml);
         check();
@@ -510,7 +514,7 @@ export async function applyCoreadPackageData(data, {blobStore, coread, isPlainOb
     if (!b?.meta?.id) { progress.invalid++; continue; }
     let indexed = false;
     try {
-      const cover = b.coverB64 ? base64ToBlob(b.coverB64, b.coverMime || 'image/jpeg') : null;
+      const cover = b.coverB64 ? await coverOf(base64ToBlob(b.coverB64, 'image/jpeg'), warn) : null;
       // Keep import-time book metadata with its original if the later shelf handoff fails.
       // This is not live reading state or proof of ownership; the shelf remains authoritative.
       await blobStore.putBookWithCover(b.meta.id, { meta: { ...b.meta, mode: b.meta.mode || 'text' }, fullText: b.fullText || '', chapters: b.chapters || [], sig: b.sig || '', comicDescriptions: isPlainObject(b.comicDescriptions) ? b.comicDescriptions : {} }, cover);
@@ -544,7 +548,7 @@ export async function applyCoreadPackageData(data, {blobStore, coread, isPlainOb
     for (const item of data.images) {
       check();
       if (!item?.key || !item.b64) { progress.invalid++; continue; }
-      try { await blobStore.putReaderImageByKey(item.key, base64ToBlob(item.b64, item.mime || 'image/*')); progress.imageOk++; check(); } catch (e) { check(); progress.failed++; warn(`import reader image failed`, e); }
+      try { await blobStore.putReaderImageByKey(item.key, await imageOf(base64ToBlob(item.b64, 'image/jpeg'))); progress.imageOk++; check(); } catch (e) { check(); progress.failed++; warn(`import reader image failed`, e); }
     }
   }
   if (Array.isArray(data.vectors)) {

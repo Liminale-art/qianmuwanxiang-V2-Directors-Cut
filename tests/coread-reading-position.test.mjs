@@ -7,15 +7,16 @@ import {storyboardFunctionSource as section} from './helpers/storyboard-form-fix
 // lastScrollRatio = 偏移 / 本章长度 只是派生值（回退到旧版时它按比例落位）。
 import * as model from '../features/reader/qianmu-reader-model.js';
 function fixture({meta={id:'b',lastChapterIndex:1,lastOffset:0}}={}){
-  const timers=new Map(),saved=[];let id=0;
+  const timers=new Map(),saved=[],painted=[];let id=0;const pagesEl={textContent:''};
   const chapters=[{content:'a'.repeat(100)},{content:'b'.repeat(200)},{content:'c'.repeat(50)}];
   const projection=model.createProjection(chapters);
   const context=vm.createContext({readerView:{bookId:'b',chapterIndex:1,offset:40,seenTo:null},readerLocationTimer:null,readerContentCache:{bookId:'b',chapters,projection},
     reader:model,coreadBookMeta:()=>meta,coread:()=>({}),readerLog:null,readerDialog:{loaded:false},nowMs:()=>1,Date,
     clearTimeout:key=>timers.delete(key),setTimeout:cb=>{timers.set(++id,cb);return id;},
-    coreadQueueSave:()=>saved.push('queue'),coreadFlushSave:()=>saved.push('flush'),coreadMaybeAutoDistillText:()=>{},coreadComicAuto:async()=>{}});
+    coreadQueueSave:()=>saved.push('queue'),coreadFlushSave:()=>saved.push('flush'),coreadMaybeAutoDistillText:()=>{},coreadComicAuto:async()=>{},
+    coreadPaintReaderShell:()=>painted.push(context.readerView.chapterIndex),document:{querySelector:sel=>(sel.endsWith('.sd-reader-prog-pages')?pagesEl:null)}});
   vm.runInContext(['coreadReaderLocated','coreadSaveProgress','coreadReadAt','coreadReadPos','coreadProjectionOf'].map(section).join('\n'),context);
-  return {context,timers,saved,meta,projection};
+  return {context,timers,saved,meta,projection,painted,pagesEl};
 }
 
 test('the view reports the first visible and the last seen character; the save waits until the position settles', () => {
@@ -30,9 +31,17 @@ test('the view reports the first visible and the last seen character; the save w
   assert.equal(e.meta.progress,Math.round((100+130)/350*100),'progress follows the last seen character, the spoiler waterline');
   assert.deepEqual(e.saved,['queue']);
 });
-test('a position from another chapter (a late report after a chapter change) is ignored', () => {
-  const e=fixture();e.context.coreadReaderLocated({start:{ch:0,off:5},end:{ch:0,off:9}});
-  assert.equal(e.context.readerView.offset,40);assert.equal(e.timers.size,0);
+// S4：翻页跨进相邻单元、滚动接上下一章时，书视图报来的 start.ch 就是新的一章（晚到的旧位置由书视图自己压住，见 reader-paginator）。
+test('a position in the next unit moves the chapter in place; the waterline may already sit in the unit after it', () => {
+  const e=fixture();
+  e.context.coreadReaderLocated({start:{ch:2,off:5},end:{ch:2,off:30},page:1,pages:4});
+  assert.equal(e.context.readerView.chapterIndex,2);assert.deepEqual(e.painted,[2],'the shell repaints title and TOC in place');
+  assert.equal(e.context.readerView.offset,5);assert.equal(e.pagesEl.textContent,'2 / 4','page indicator in the progress drawer');
+  e.context.coreadReaderLocated({start:{ch:0,off:90},end:{ch:1,off:20}});
+  assert.equal(e.context.readerView.chapterIndex,0);assert.equal(e.pagesEl.textContent,'','scroll mode: no page indicator');
+  assert.equal(e.context.coreadReadAt('b',e.projection),120,'the last seen character in the next unit is the waterline');
+  e.context.coreadReaderLocated({start:{ch:0,off:95},end:{ch:0,off:99}});
+  assert.deepEqual(e.painted,[2,0],'same chapter: no repaint');
 });
 test('read position: open book uses what is on screen, a closed book its stored offset, an old book its ratio once', () => {
   const e=fixture();

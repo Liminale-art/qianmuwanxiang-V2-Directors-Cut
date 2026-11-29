@@ -5796,7 +5796,9 @@ body.sd-qm-modal-open #qr--buttons { display: none !important; }
 .sd-theater-portal .sd-theater-fs-body:has(.sd-theater-fs-frame) { padding: 0; }
 
 /* 正文：占满 topbar 以下全部空间；底栏浮于其上，不预留空位 */
-.sd-reader-body { flex: 1; min-height: 0; overflow-y: auto; padding: 26px var(--sd-rd-px, 6%) 84px; -webkit-overflow-scrolling: touch; }
+.sd-reader-body { flex: 1; min-height: 0; overflow-y: auto; padding: 26px var(--sd-rd-px, 6%) 84px; -webkit-overflow-scrolling: touch; overflow-anchor: none; }
+/* 分页：正文不滚，书视图按页框高（滚动容器内框）排栏、点两侧或滑动翻页 */
+.sd-reader-body.sd-reader-paged { overflow: hidden; overscroll-behavior: contain; }
 /* 对话图钉固定：对话抽屉常驻底部，正文给出 padding 让全文可滚于其上 */
 .sd-reader-dialog-pinned[data-reader-panel="dialog"] .sd-reader-body { padding-bottom: calc(var(--sd-rd-dialogh, 300px) + 24px); }
 .sd-reader-article { margin: 0 auto; }
@@ -6108,6 +6110,8 @@ body.sd-qm-modal-open #qr--buttons { display: none !important; }
 .sd-reader-prog-dur { font-size: 1.5em; font-weight: 700; color: var(--sd-text); line-height: 1.3; }
 .sd-reader-prog-cap { font-size: .74em; color: var(--sd-muted); margin-top: 6px; }
 .sd-reader-prog-page { text-align: center; font-size: .82em; color: var(--sd-muted); font-variant-numeric: tabular-nums; }
+.sd-reader-prog-pages { text-align: center; font-size: .74em; color: var(--sd-muted); font-variant-numeric: tabular-nums; margin-top: -4px; }
+.sd-reader-prog-pages:empty { display: none; }
 .sd-reader-prog-ctl { display: flex; align-items: center; gap: 10px; }
 .sd-reader-prog-ctl button { background: transparent; border: 0; color: var(--sd-muted); cursor: pointer; font-size: 1em; padding: 6px; flex: 0 0 auto; }
 .sd-reader-prog-ctl button:disabled { opacity: .3; cursor: default; }
@@ -6632,6 +6636,7 @@ details.sd-reader-mcard > summary.sd-reader-mcard-head .sd-reader-inj-tag { marg
 /* 间距预设段控 + 自定义钮 */
 .sd-reader-preset-seg { flex: 1; min-width: 0; display: flex; gap: 4px; background: var(--sd-glass-weak); border-radius: 9px; padding: 3px; }
 .sd-reader-preset-seg button { flex: 1; min-width: 0; background: transparent; border: 0; color: var(--sd-muted); cursor: pointer; font: inherit; font-size: .86em; padding: 6px; border-radius: 7px; }
+.sd-reader-preset-seg button:disabled { opacity: .4; cursor: default; }
 .sd-reader-preset-seg button.active { background: var(--sd-folder-head); color: var(--sd-accent); font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
 .sd-reader-preset-custom { flex: 0 0 auto; width: 34px; height: 34px; background: var(--sd-glass-weak); border: 1px solid var(--sd-hairline); color: var(--sd-muted); cursor: pointer; border-radius: 8px; }
 .sd-reader-preset-custom.active { color: var(--sd-accent); border-color: var(--sd-accent); }

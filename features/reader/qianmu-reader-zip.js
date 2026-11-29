@@ -1,16 +1,40 @@
 // 读 zip（EPUB）：中央目录 → 本地头 → stored／deflate（浏览器原生 DecompressionStream）。
 // 导入开头建一次索引：解码后的精确路径与小写路径各一张 Map，不再每次查文件都遍历全部条目。不碰 DOM，Worker 里也能用。
+// 解压有上限（防 zip 炸弹）：单个条目、整本书累计解出的字节各有预算，边解边数，超了立即停，导入报 EPUB_TOO_LARGE。
 
-async function inflateRaw(bytes) {
+// 预算按真书放宽：六七十 MB 的漫画 EPUB 照常能导入；单个 XHTML 由调用方另给更小的上限。
+export const ZIP_LIMITS = Object.freeze({ entryBytes: 128 * 1048576, totalBytes: 512 * 1048576 });
+
+const tooLarge = () => Object.assign(new Error('EPUB_TOO_LARGE'), { code: 'EPUB_TOO_LARGE' });
+
+async function inflateRaw(bytes, maxBytes) {
   if (typeof DecompressionStream === 'undefined') throw new Error('NO_INFLATE');
   // 直接把视图塞进流里（new Blob([bytes]) 会先同步复制一份）
   const source = new ReadableStream({ start(controller) { controller.enqueue(bytes); controller.close(); } });
-  const stream = source.pipeThrough(new DecompressionStream('deflate-raw'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  const reader = source.pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) { await reader.cancel(); throw tooLarge(); }
+    chunks.push(value);
+  }
+  if (chunks.length === 1) return chunks[0];
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const chunk of chunks) { out.set(chunk, at); at += chunk.byteLength; }
+  return out;
 }
 
-/** 打开 zip。返回 { names, has(path), get(path) → 条目, read(path) → Uint8Array, size(path) }。路径不分大小写兜底。 */
-export function openZipIndex(buffer) {
+/**
+ * 打开 zip。返回 { names, has(path), get(path) → 条目, read(path, {maxBytes}) → Uint8Array, size(path) }。路径不分大小写兜底。
+ * limits: { entryBytes（单个条目解出的上限）, totalBytes（这个 zip 累计解出的上限，每次 read 都算） }
+ */
+export function openZipIndex(buffer, limits = {}) {
+  const budget = { ...ZIP_LIMITS, ...limits };
+  let used = 0;
   const buf = buffer instanceof ArrayBuffer ? buffer : buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
   const bytes = new Uint8Array(buf), dv = new DataView(buf), n = bytes.length;
   let eocd = -1;
@@ -43,13 +67,19 @@ export function openZipIndex(buffer) {
   return {
     names, get, has: path => !!get(path),
     size: path => get(path)?.size ?? 0,
-    async read(path) {
+    async read(path, { maxBytes = budget.entryBytes } = {}) {
       const entry = get(path);
       if (!entry) return null;
+      // 目录里记的大小不可信（可以写小），只用来提前拦；真正的上限在边解边数里
+      const cap = Math.min(maxBytes, budget.entryBytes, budget.totalBytes - used);
+      if (entry.size > cap) throw tooLarge();
       const comp = raw(entry);
-      if (entry.method === 0) return comp;
-      if (entry.method === 8) return inflateRaw(comp);
-      throw new Error('EPUB_UNSUPPORTED_METHOD');
+      let out;
+      if (entry.method === 0) { if (comp.length > cap) throw tooLarge(); out = comp; }
+      else if (entry.method === 8) out = await inflateRaw(comp, cap);
+      else throw new Error('EPUB_UNSUPPORTED_METHOD');
+      used += out.byteLength;
+      return out;
     },
   };
 }

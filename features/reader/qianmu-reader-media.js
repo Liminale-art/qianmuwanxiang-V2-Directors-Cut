@@ -1,20 +1,84 @@
 // 导入要用的小工具：图片的自然尺寸（读文件头）、媒体类型嗅探、SHA-256、SHA-1、字体解混淆。
-// 不碰 DOM，Worker 里也能用。SHA-256 有 crypto.subtle 就用，没有（局域网 http 下）用已引入的 noble-hashes；
-// SHA-1 只为 EPUB 字体解混淆（IDPF 算法），自写，几十行。
+// 除 rasterizeSvgImage（只在主线程调用）外不碰 DOM，Worker 里也能用。SHA-256 有 crypto.subtle 就用，没有（局域网 http 下）
+// 用已引入的 noble-hashes；SHA-1 只为 EPUB 字体解混淆（IDPF 算法），自写，几十行。
 import { sha256 as nobleSha256 } from '../../vendor/noble-hashes-2.4.0/sha2.js';
 
 const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
 
-/** 文件头 → 媒体类型（认不出时按扩展名）。 */
-export function sniffImageType(bytes, name = '') {
-  if (bytes && bytes.length >= 4) {
-    if (bytes[0] === 0xFF && bytes[1] === 0xD8) return 'image/jpeg';
-    if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47) return 'image/png';
-    if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) return 'image/gif';
-    if (bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return 'image/webp';
+// 只认这几种位图。图的类型只看文件头，从不信清单里的 media-type、扩展名或备份包里写的类型：
+// 同源 blob: 地址若带着 image/svg+xml、text/html 之类的类型，单独打开就会在 ST 页面的源里执行脚本。
+export const RASTER_IMAGE_TYPES = Object.freeze(['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif', 'image/bmp']);
+const ascii = (bytes, from, to) => String.fromCharCode(...bytes.subarray(from, to));
+
+/** 文件头 → 位图类型；认不出（含 SVG、HTML、空）返回 ''。 */
+export function sniffImageType(bytes) {
+  if (!bytes || bytes.length < 4) return '';
+  if (bytes[0] === 0xFF && bytes[1] === 0xD8 && bytes[2] === 0xFF) return 'image/jpeg';
+  if (bytes.length >= 8 && bytes[0] === 0x89 && ascii(bytes, 1, 4) === 'PNG' && bytes[4] === 0x0D && bytes[5] === 0x0A && bytes[6] === 0x1A && bytes[7] === 0x0A) return 'image/png';
+  if (bytes.length >= 6 && /^GIF8[79]a$/.test(ascii(bytes, 0, 6))) return 'image/gif';
+  if (bytes.length >= 12 && ascii(bytes, 0, 4) === 'RIFF' && ascii(bytes, 8, 12) === 'WEBP') return 'image/webp';
+  if (bytes.length >= 12 && ascii(bytes, 4, 8) === 'ftyp' && /^avi[fs]$/.test(ascii(bytes, 8, 12))) return 'image/avif';
+  if (bytes.length >= 26 && bytes[0] === 0x42 && bytes[1] === 0x4D) return 'image/bmp';
+  return '';
+}
+
+/**
+ * 显示前的图：按文件头重新封一次，类型只会是 RASTER_IMAGE_TYPES 之一；认不出的返回 null（不显示）。
+ * 已存的书、备份包恢复的图都走这里，所以库里哪怕存着 SVG、HTML 或标错类型的 Blob，打开 blob: 地址也只会当图看。
+ */
+export async function safeImageBlob(blob) {
+  if (!blob || typeof blob.slice !== 'function' || !(blob.size > 0)) return null;
+  const type = sniffImageType(new Uint8Array(await blob.slice(0, 32).arrayBuffer()));
+  return type ? new Blob([blob], { type }) : null;
+}
+
+/** 字节是不是一个 SVG 文档（可带 BOM、XML 声明、注释、DOCTYPE）。 */
+export function looksLikeSvg(bytes) {
+  if (!bytes || bytes.length < 5) return false;
+  let head = new TextDecoder('utf-8').decode(bytes.subarray(0, Math.min(bytes.length, 4096))).replace(/^﻿/, '');
+  for (let i = 0; i < 16; i++) {
+    const next = head.replace(/^\s+/, '').replace(/^<\?[\s\S]*?\?>/, '').replace(/^<!--[\s\S]*?-->/, '').replace(/^<!DOCTYPE[^>[]*(?:\[[\s\S]*?\])?\s*>/i, '');
+    if (next === head) break;
+    head = next;
   }
-  const ext = String(name).toLowerCase().split('.').pop();
-  return { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', avif: 'image/avif', bmp: 'image/bmp' }[ext] || '';
+  return /^<(?:[\w-]+:)?svg[\s>/]/i.test(head);
+}
+
+export const SVG_RASTER = Object.freeze({ maxBytes: 8 * 1048576, scale: 4, smallScale: 8, maxEdge: 4096, maxPixels: 8e6, timeoutMs: 8000 });
+
+/**
+ * SVG → PNG（导入时、主线程）。SVG 只当 <img> 从 data: 地址载入（图片模式不执行脚本、不加载外部资源），
+ * 画到画布上存 PNG；以后就是一张普通位图，永不以 SVG 类型出现在同源地址上。
+ * 按自然尺寸的 4 倍画（≤64px 的字形图 8 倍），文字大小显示也清楚；返回 { blob, w, h }，w／h 是自然（CSS）尺寸。
+ */
+export async function rasterizeSvgImage(bytes, { document = globalThis.document, limits = SVG_RASTER } = {}) {
+  if (!document || typeof document.createElement !== 'function') throw new Error('SVG_RASTER_UNAVAILABLE');
+  if (!bytes || bytes.length > limits.maxBytes) throw new Error('SVG_TOO_LARGE');
+  const dataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error || new Error('SVG_READ_FAILED'));
+    reader.readAsDataURL(new Blob([bytes], { type: 'image/svg+xml' }));
+  });
+  const img = document.createElement('img');
+  img.decoding = 'async';
+  img.src = dataUrl;
+  let timer = 0;
+  try {
+    await Promise.race([img.decode(), new Promise((resolve, reject) => { timer = setTimeout(() => reject(new Error('SVG_RASTER_TIMEOUT')), limits.timeoutMs); })]);
+  } finally { clearTimeout(timer); }
+  const natural = svgSize(bytes);
+  const w = natural?.w || img.naturalWidth, h = natural?.h || img.naturalHeight;
+  if (!(w > 0 && h > 0)) throw new Error('SVG_NO_SIZE');
+  const edge = Math.max(w, h);
+  const scale = Math.min(edge <= 64 ? limits.smallScale : limits.scale, limits.maxEdge / edge, Math.sqrt(limits.maxPixels / (w * h)));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(w * scale)); canvas.height = Math.max(1, Math.round(h * scale));
+  try {
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve, reject) => canvas.toBlob(value => (value ? resolve(value) : reject(new Error('SVG_RASTER_FAILED'))), 'image/png'));
+    return { blob, w, h };
+  } finally { canvas.width = canvas.height = 0; img.removeAttribute('src'); }
 }
 
 // SVG 的尺寸：width／height（带单位时按 CSS 换算成像素），没有就取 viewBox。
@@ -64,6 +128,7 @@ export function imageNaturalSize(bytes, mime = '') {
       if (chunk === 'VP8X') return { w: 1 + (bytes[24] | bytes[25] << 8 | bytes[26] << 16), h: 1 + (bytes[27] | bytes[28] << 8 | bytes[29] << 16) };
       return null;
     }
+    if (type === 'image/bmp' && bytes.length >= 26) return { w: Math.abs(dv.getInt32(18, true)), h: Math.abs(dv.getInt32(22, true)) };
     if (type === 'image/svg+xml') return svgSize(bytes);
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;   // 截断的文件头：尺寸未知

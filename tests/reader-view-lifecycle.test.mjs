@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
 import { storyboardFunctionSource as section } from './helpers/storyboard-form-fixture.mjs';
 import * as model from '../features/reader/qianmu-reader-model.js';
+import { readerLayout } from '../features/reader/qianmu-reader-paginator.js';
 import { bindReaderTools } from '../features/reader/qianmu-reader-tools.js';
 import { renderReaderTocRows } from '../features/reader/qianmu-reader-stage-view.js';
 import { tocDisplayRows } from '../features/reader/qianmu-reader-units.js';
@@ -37,10 +38,10 @@ function fixture() {
   globalThis.document = document;   // 划线工具条模块在 node 这边跑，挂监听用的是全局 document
   const chapters = Array.from({ length: 12 }, (_, i) => ({ title: `第${i + 1}章`, content: '字'.repeat(100 + i) }));
   const reader = {
-    ...model, tocDisplayRows, renderReaderTocRows, bindReaderTools, comicStatus: () => ({ currentDescribed: false }),
+    ...model, tocDisplayRows, renderReaderTocRows, bindReaderTools, readerLayout, comicStatus: () => ({ currentDescribed: false }),
     readerTypography: () => ({ fontSize: 19 }),
     createBookView(opts) {
-      calls.create++;
+      calls.create++; calls.layout = opts.layout; calls.marksFor = typeof opts.marksFor;
       return { bookId: opts.book.id, mount: () => { calls.viewMount++; }, goTo: async target => { calls.goTo.push(target); return true; }, setMarks() {}, setTypography() {},
         destroy: () => { calls.destroyed++; }, selection: () => null, markAt: () => null, rangeRects: () => null, viewport: () => null, clearSelection() {} };
     },
@@ -70,7 +71,7 @@ function fixture() {
       addHighlight() {}, deleteNote() {}, findNote() {}, notePlainText() {}, copyText() {}, openExcerpt() {}, openAssistant() {}, openNoteDialog() {}, refresh() {}, setColor() {}, sanitizeHexColor: v => v, warn() {},
     });
   };
-  vm.runInContext(['refreshReaderPortal', 'coreadReaderTypography', 'coreadCreateBookView', 'coreadReaderLocated', 'coreadGoToChapter', 'coreadPaintReaderShell', 'unmountReaderPortal', 'detachReaderSelListener'].map(section).join('\n'), context);
+  vm.runInContext(['refreshReaderPortal', 'coreadReaderTypography', 'coreadReaderLayout', 'coreadCreateBookView', 'coreadReaderLocated', 'coreadGoToChapter', 'coreadPaintReaderShell', 'unmountReaderPortal', 'detachReaderSelListener'].map(section).join('\n'), context);
   return { context, calls, selectionListeners: () => (docListeners.get('selectionchange') || []).length };
 }
 
@@ -79,6 +80,8 @@ test('ten chapter changes: the shell is mounted once, the book view is created o
   e.context.refreshReaderPortal();
   assert.deepEqual([e.calls.mount, e.calls.create, e.calls.bind, e.selectionListeners()], [1, 1, 1, 1]);
   assert.deepEqual(plain(e.calls.goTo[0]), { ch: 0, off: 0, marks: [] });
+  assert.deepEqual(plain(e.calls.layout), { mode: 'paged', writing: 'horizontal-tb', rtl: false, continuous: true }, 'paged by default, also for books opened before S4');
+  assert.equal(e.calls.marksFor, 'function', 'the view asks for each mounted unit for its marks');
   for (let i = 1; i <= 10; i++) e.context.coreadGoToChapter(i, i === 5 ? 37 : 0);
   assert.equal(e.calls.mount, 1, 'mountReaderPortal is not called on chapter change');
   assert.equal(e.calls.create, 1); assert.equal(e.calls.bind, 1); assert.equal(e.selectionListeners(), 1, 'one selectionchange listener');
@@ -123,4 +126,19 @@ test('the real stage binding hangs the tools on the shell once and the old reade
   for (const gone of ['function buildReaderParagraphs', 'function bindCoreadReadingPosition', 'scrollRatio', "addEventListener('selectionchange'"]) assert.ok(!source.includes(gone), `${gone} is gone from index.js`);
   const changers = ['goPrevChapter', 'goNextChapter'].map(name => binding.slice(binding.indexOf(`const ${name}`), binding.indexOf('\n', binding.indexOf(`const ${name}`))));
   for (const line of changers) { assert.match(line, /coreadGoToChapter\(/); assert.doesNotMatch(line, /refreshReaderPortal/); }
+});
+
+test('a middle tap hides the bar and the panel watcher keeps it hidden; opening a drawer hides it, closing one shows it again', () => {
+  const stage = fakeElement('stage'); stage.dataset = {};
+  const portal = { querySelector: sel => (sel === '.sd-reader-stage' ? stage : null), querySelectorAll: () => [] };
+  const context = vm.createContext({ readerView: { activePanel: '', barHidden: false }, currentReaderPortal: () => portal, readerPanelObservedPortal: portal, watchReaderPanelInvariant() {}, COREAD_READER_PANELS: new Set(['toc', 'progress', 'dialog', 'typo']) });
+  vm.runInContext(section('coreadSetReaderActivePanel'), context);
+  context.readerView.barHidden = true; stage.classList.add('sd-reader-bar-hidden');   // 点中间收起底栏
+  context.coreadSetReaderActivePanel('', { keepBar: true });   // 监听到 class 变动后的校正
+  assert.equal(stage.classList.contains('sd-reader-bar-hidden'), true, 'the watcher must not undo the user’s tap');
+  context.coreadSetReaderActivePanel('toc');
+  assert.equal(stage.classList.contains('sd-reader-bar-hidden'), true);
+  context.coreadSetReaderActivePanel('');
+  assert.equal(stage.classList.contains('sd-reader-bar-hidden'), false, 'closing a drawer brings the bar back');
+  assert.equal(context.readerView.barHidden, false);
 });

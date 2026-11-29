@@ -4,7 +4,7 @@
 
 /**
  * stageRoot：阅读层 portal；bodyEl：滚动容器；view()：当前书视图；deps：
- *   addHighlight(text, style, {from, to}) → noteId   deleteNote(id)   findNote(id)   notePlainText(note)
+ *   addHighlight(text, style, {ch, from, to}) → noteId（ch：选区所在单元，滚动时可能不是当前章）   deleteNote(id)   findNote(id)   notePlainText(note)
  *   copyText(text)   openExcerpt(id)   openAssistant(text)   openNoteDialog(id)   refresh()（划线变了以后原地刷新）
  *   setColor(hex)    sanitizeHexColor(v)   warn(message, error)
  */
@@ -15,7 +15,7 @@ export function bindReaderTools(stageRoot, bodyEl, view, deps) {
   const lvStyles = tools.querySelector('.sd-reader-hltools-styles');
   const lvExist = tools.querySelector('.sd-reader-hltools-exist');
   let pendingText = '';    // 新选区文本
-  let pendingRange = null; // 新选区在本章里的区间 {from, to}，划线按它存位置
+  let pendingRange = null; // 新选区在它那个单元里的区间 {ch, from, to}，划线按它存位置
   let pendingMark = '';    // 已划线 noteId
   let anchorRange = null;  // 工具条跟着哪一段字（选区或划线）
   let level = 'main';
@@ -32,7 +32,7 @@ export function bindReaderTools(stageRoot, bodyEl, view, deps) {
   const place = () => {
     const v = view();
     if (!anchorRange || !v) return;
-    const rects = v.rangeRects(anchorRange.from, anchorRange.to);
+    const rects = v.rangeRects(anchorRange.from, anchorRange.to, anchorRange.ch);
     const port = v.viewport();
     const seen = (rects || []).filter((r) => port && r.bottom > port.top && r.top < port.bottom);
     if (!seen.length) { tools.hidden = true; return; }
@@ -70,14 +70,17 @@ export function bindReaderTools(stageRoot, bodyEl, view, deps) {
       if (!pendingMark) { pendingText = ''; pendingRange = null; hideTools(); }
       return;
     }
-    pendingText = sel.text.trim(); pendingRange = { from: sel.from, to: sel.to }; pendingMark = '';
-    showTools({ kind: 'sel', from: sel.from, to: sel.to }, 'main');
+    pendingText = sel.text.trim(); pendingRange = { ch: sel.ch, from: sel.from, to: sel.to }; pendingMark = '';
+    showTools({ kind: 'sel', ch: sel.ch, from: sel.from, to: sel.to }, 'main');
   };
   const scheduleSelect = (delay) => { if (selDebounce) clearTimeout(selDebounce); selDebounce = setTimeout(onSelect, delay); };
   const onMouseUp = () => scheduleSelect(30), onTouchEnd = () => scheduleSelect(120), onSelChange = () => scheduleSelect(140);
   bodyEl.addEventListener('mouseup', onMouseUp);
   bodyEl.addEventListener('touchend', onTouchEnd);
   bodyEl.addEventListener('scroll', follow, { passive: true });
+  // 分页翻过一页（书视图在滚动容器上发 qm-turn）：工具条收起
+  const onTurn = () => { pendingMark = ''; pendingText = ''; pendingRange = null; hideTools(); };
+  bodyEl.addEventListener('qm-turn', onTurn);
   document.addEventListener('selectionchange', onSelChange);
   // 不阻止 pointerdown（iOS 会因此吞掉 click）；改用短暂交互锁保护已缓存的选区。
   tools.addEventListener('pointerdown', () => { toolInteracting = true; });
@@ -138,7 +141,7 @@ export function bindReaderTools(stageRoot, bodyEl, view, deps) {
       const hit = view()?.markAt(event.clientX, event.clientY);
       if (!hit) return false;
       pendingMark = hit.id; pendingText = ''; pendingRange = null;
-      showTools({ kind: 'mark', from: hit.from, to: hit.to }, 'exist');
+      showTools({ kind: 'mark', ch: hit.ch, from: hit.from, to: hit.to }, 'exist');
       return true;
     },
     open: () => !tools.hidden,
@@ -151,6 +154,7 @@ export function bindReaderTools(stageRoot, bodyEl, view, deps) {
       bodyEl.removeEventListener('mouseup', onMouseUp);
       bodyEl.removeEventListener('touchend', onTouchEnd);
       bodyEl.removeEventListener('scroll', follow);
+      bodyEl.removeEventListener('qm-turn', onTurn);
     },
   };
 }
