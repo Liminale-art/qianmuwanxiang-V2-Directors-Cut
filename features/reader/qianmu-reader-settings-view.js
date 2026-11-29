@@ -2,6 +2,7 @@
 // 纯函数：m 由 qianmu-reader-settings.js 的 settingsModel() 算好，esc 是转义函数。控件靠 data-act／data-item 认，事件在那边委托。
 
 import { TYPE_ITEMS, SPACING_PRESETS } from './qianmu-reader-theme.js';
+import { renderComicQuick } from './qianmu-reader-comic-book.js';
 
 export const SHEET_PAGES = [['theme', '主题'], ['color', '配色'], ['type', '排版'], ['font', '字体']];
 const GROUPS = [['body', '正文'], ['head', '标题'], ['page', '页面'], ['other', '其他']];
@@ -40,11 +41,11 @@ function itemRow(item, m, esc, { label = item.label, disabled = false } = {}) {
   return `<div class="sd-reader-typo-row"><span>${esc(label)}${mark}</span>${seg(item.opts.map(([x, l]) => [x, esc(l)]), v, x => `data-act="set" data-item="${item.id}" data-v="${esc(String(x))}" data-k="s-${item.id}-${esc(String(x))}"`, disabled)}</div>`;
 }
 
-/** 设置抽屉：主题卡一排、字号、间距、翻页、「本书主题」「更多设置」；漫画只有主题卡与本书主题。 */
+/** 设置抽屉：主题卡一排、字号、间距、翻页、「本书主题」「更多设置」；漫画是主题卡、漫画几行（-comic-book.js）与本书主题。 */
 export function renderReaderQuick(m, esc) {
   const cards = `<div class="sd-reader-tcards">${m.themes.map(t => themeCard(t, m, esc)).join('')}</div>`;
   const book = m.hasBook ? `<button type="button" class="sd-reader-quick-btn${m.bookTheme ? ' active' : ''}" data-act="book-theme" data-k="q-book"${pressed(m.bookTheme)}>${icon('fa-book')}<span>本书主题</span></button>` : '';
-  if (m.comic) return `${cards}<div class="sd-reader-quick-foot">${book}</div>`;
+  if (m.comic) return `${cards}${renderComicQuick(m.comicView)}<div class="sd-reader-quick-foot">${book}</div>`;
   const font = TYPE_ITEMS.find(i => i.id === 'fontSizePx');
   return `${cards}
     ${itemRow(font, m, esc)}

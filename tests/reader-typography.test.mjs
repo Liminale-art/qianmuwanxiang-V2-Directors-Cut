@@ -37,14 +37,14 @@ test('books with their own styles: user values reach body paragraphs only; headi
   assert.match(css, /\.qm-legacy p\{/, 'units that fell back to the projection still look like old books');
 });
 
-test('layer order is declared once in the base sheet; the base styles images, notes, old books and comics', () => {
+test('layer order is declared once in the base sheet; the base styles images, notes and old books', () => {
   const css = baseCss();
   assert.ok(css.startsWith('@layer qm-base, qm-book, qm-user;'));
   assert.match(css, /\.qm-book-root\{all:initial;display:block;position:relative;color:inherit;font-family:inherit;font-size:var\(--qm-fs\)/, 'host styles do not leak in, except the inherited ink and reading font');
   assert.match(css, /\[data-qm-note\],\[hidden\]\{display:none !important;\}/, 'referenced note bodies stay hidden until the S5 popup');
   assert.match(css, /img\.qm-sized\{contain:size;contain-intrinsic-size:var\(--qm-w\) var\(--qm-h\);aspect-ratio:var\(--qm-ar\);height:auto;\}/, 'natural sizes are reserved before an image loads');
   assert.match(css, /img\.qm-glyph\{height:1em;width:auto;vertical-align:-0\.12em;\}/, 'an inline glyph image is one character high unless the book sizes it');
-  assert.match(css, /\.qm-comic \.qm-fig\{margin:0 auto;min-height:calc\(var\(--qm-vh,8px\)\*45\)/);
+  assert.doesNotMatch(css, /qm-comic/, 'comics have their own view (-comic-view.js)');
   assert.match(css, /\.qm-q\{font-family:var\(--qm-quote-ff,inherit\)/, 'the quote font of the font library is carried in by variables');
   assert.doesNotMatch(css, /url\(|@import|position:fixed|z-index/);
 });

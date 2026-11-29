@@ -7,10 +7,11 @@
 //   coread()            settings.coread
 //   book()              这本书的书目条目（coread.books 里那一条）
 //   ui                  会话里的界面状态（readerView）：sheetOpen、sheetPage、scopeOpen
-//   info()              { comic, styled, fonts:{ body, quote } }
+//   info()              { comic, comicView（漫画视图此刻的设置）, styled, fonts:{ body, quote } }
 //   save()              存设置
 //   apply({ type, layout })   书视图换排版／排法
 //   zh(mode)、showNotes(on)、closeDrawer()、prompt(title, label, value)、toast(text, level)
+//   comic(key, value)   漫画几行（写回这本书的 comicView，漫画视图按它重排）
 //   icons(root)、esc(s)、widthToPad(rem)、warn(message, error)
 // }
 
@@ -43,7 +44,7 @@ export function settingsModel(c, meta, { ui = {}, info = {}, shown = null, armed
   const sources = Object.fromEntries(TYPE_ITEMS.map(i => [i.id, typeSource(c, meta, i.id, theme)]));
   const sheet = normalizeReaderSheet(c.readerSheet);
   return {
-    comic: !!info.comic, styled: !!info.styled, fonts: info.fonts || {}, hasBook: !!meta,
+    comic: !!info.comic, comicView: info.comicView || null, styled: !!info.styled, fonts: info.fonts || {}, hasBook: !!meta,
     themes, builtinCount: READER_PAPERS.length, limit: THEME_LIMIT, theme, themeId: theme.id, bookTheme: bookThemeOn(c, meta), armed,
     type, sources, scope: normalizeTypeScope(c.typeScope), own: theme.own, preset: spacingPresetOf(type),
     readerMode: c.readerMode === 'scroll' ? 'scroll' : 'paged', zhConvert: c.zhConvert || '', showNotes: !!c.showNotes,
@@ -144,6 +145,9 @@ export function bindReaderSettings(stageRoot, host) {
     stageRoot.querySelector('.sd-reader-typo-btn')?.focus({ preventScroll: true });
   }
   if (sheet && ui.sheetOpen) { place(); repaint(); }   // 重建外壳（如换繁简）后设置窗照开着；配色页要量一次颜色
+  // 漫画几行要漫画视图此刻的设置（宽屏与否、自动选的条漫）：外壳先于视图建好，绑上时画一次，视图报变化（qm-comic-state）时再画
+  if (quick && host.info().comic) repaint();
+  stageRoot.addEventListener('qm-comic-state', () => repaint());
 
   let drag = null;
   const head = sheet?.querySelector('.sd-reader-sheet-head');
@@ -257,6 +261,7 @@ export function bindReaderSettings(stageRoot, host) {
       case 'copy': void copyType(); break;
       case 'paste': void pasteType(); break;
       case 'restore': restoreReaderTypeDefaults(cc, m); commit(); break;
+      case 'comic': host.comic?.(el.dataset.key, v); repaint(); break;
       default: break;
     }
   }
@@ -273,6 +278,9 @@ export function bindReaderSettings(stageRoot, host) {
       stageRoot.querySelectorAll(`[data-val="${el.dataset.item}"]`).forEach(b => { b.textContent = valueLabel(el.dataset.item, v); });
       stageRoot.querySelectorAll(`input[data-item="${el.dataset.item}"]`).forEach(i => { if (i !== el) i.value = String(v); });
       commit({ paint: false });
+    } else if (el.dataset.act === 'comic-range') {
+      host.comic?.(el.dataset.key, el.value);
+      stageRoot.querySelectorAll(`[data-comic-val="${el.dataset.key}"]`).forEach(b => { b.textContent = el.value; });
     } else if (el.dataset.act === 'opacity') {
       const opacity = Math.max(0.4, Math.min(1, Number(el.value) / 100));
       cc.readerSheet = { ...normalizeReaderSheet(cc.readerSheet), opacity };
@@ -295,6 +303,8 @@ export function bindReaderSettings(stageRoot, host) {
     if (!inScope(el)) return;
     const cc = c(), m = meta();
     if (el.type === 'checkbox' && el.dataset.item) { writeReaderType(cc, m, el.dataset.item, el.checked); commit(); }
+    else if (el.dataset.act === 'comic-check') { host.comic?.(el.dataset.key, el.checked); repaint(); }
+    else if (el.dataset.act === 'comic-range') repaint();
     else if (el.dataset.act === 'notes') { cc.showNotes = el.checked; host.save(); host.showNotes(cc.showNotes); }
     else if (el.type === 'range' || el.dataset.act === 'color') repaint();
   }

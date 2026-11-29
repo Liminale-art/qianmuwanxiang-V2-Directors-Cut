@@ -27,6 +27,10 @@ export { readerLayout } from './features/reader/qianmu-reader-paginator.js';
 export { zhConverter, ZH_MODES } from './features/reader/qianmu-reader-opencc.js';
 // S5 目录手动修正：目录树升降删、按标题重建，TXT 按行定章／卷／正文后重新分章（坐标经全局位置换算）。
 export { applyReaderTocEdit, txtLineAt, tocEditToggle, bindTocEditor } from './features/reader/qianmu-reader-toc-edit.js';
+// R4 漫画：翻页不重建（单双页、跨页、缩放、条漫、裁白边）；导入时的 ComicInfo、方向与各页尺寸；设置抽屉里的漫画几行。
+export { createComicView } from './features/reader/qianmu-reader-comic-view.js';
+export { writeComicView } from './features/reader/qianmu-reader-comic-layout.js';
+export { comicImportExtras, comicInfoMarkup } from './features/reader/qianmu-reader-comic-book.js';
 
 /* ============================================================
    一、TXT 编码嗅探
@@ -1248,7 +1252,9 @@ export async function parseEpub(arrayBuffer, JSZip) {
   //    再 id/href 含 cover 的图片项；取到就抽字节 + mime，交上层存 blob。
   const cover = await extractEpubCover(zip, opfPath, opf, manifest, hrefOf);
 
-  return { title, author, chapters, cover, images };
+  // 漫画按它定翻页方向（spine 的 page-progression-direction）
+  const pageProgression = (/<spine\b[^>]*\bpage-progression-direction\s*=\s*["'](rtl|ltr)["']/i.exec(opf) || [])[1]?.toLowerCase() || '';
+  return { title, author, chapters, cover, images, pageProgression };
 }
 
 // 找并读取 EPUB 封面图。返回 { bytes:Uint8Array, mime } 或 null。
@@ -1286,6 +1292,13 @@ export async function parseComicArchive(arrayBuffer, JSZip) {
     .filter((name) => !/(^|\/)__MACOSX\//i.test(name) && !/(^|\/)\./.test(name) && /\.(?:jpe?g|png|webp|gif|avif)$/i.test(name))
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
   if (!names.length) throw new Error('COMIC_NO_IMAGES');
+  // ComicInfo.xml（书名、系列、右开等）原样交上层解析；太大的不读
+  const infoName = Object.keys(zip.files || {}).find((name) => /(^|\/)ComicInfo\.xml$/i.test(name) && !/(^|\/)__MACOSX\//i.test(name));
+  let comicInfoXml = '';
+  if (infoName) {
+    try { const text = await zipFile(zip, infoName)?.async('string'); if (typeof text === 'string' && text.length <= 262144) comicInfoXml = text; }
+    catch (error) { console.warn('[qianmu] ComicInfo.xml unreadable', error); }
+  }
   const images = [];
   for (const [index, name] of names.entries()) {
     const file = zipFile(zip, name);
@@ -1303,6 +1316,7 @@ export async function parseComicArchive(arrayBuffer, JSZip) {
     images,
     cover: { bytes: first.bytes, mime: first.mime },
     pageCount: images.length,
+    comicInfoXml,
   };
 }
 
@@ -1376,6 +1390,7 @@ export function parseMobi(arrayBuffer) {
   let author = '';
   let extraFlags = 0;
   let firstImageIndex = 0;
+  let pageProgression = '';
 
   // MOBI 头识别（rec0 偏移 16 起 "MOBI"）
   const hasMobiHeader = rec0.length >= 20 && rec0[16] === 0x4D && rec0[17] === 0x4F && rec0[18] === 0x42 && rec0[19] === 0x49;
@@ -1413,6 +1428,7 @@ export function parseMobi(arrayBuffer) {
             const val = rec0.subarray(p + 8, p + len);
             if (type === 100 && !author) author = decodeBytes(val, encoding).trim();      // creator
             else if (type === 503 && !fullName) fullName = decodeBytes(val, encoding).trim(); // updated title
+            else if (type === 527) pageProgression = /rtl/i.test(decodeBytes(val, encoding)) ? 'rtl' : '';   // page-progression-direction
             p += len;
           }
         }
@@ -1462,7 +1478,7 @@ export function parseMobi(arrayBuffer) {
   // 书名兜底：EXTH/fullName 没有则从正文首个标题猜
   const title = (fullName || pickHtmlTitle(html) || '').trim();
   const media = extractMobiImages(html, firstImageIndex, recData, numRecords);
-  return { title, author: author || '', text, ...media };
+  return { title, author: author || '', text, pageProgression, ...media };
 }
 
 // 图的类型只看文件头（与新导入同一个判断）；MOBI、旧 EPUB 路径、CBZ 都用它，SVG、HTML 等认不出的返回 ''。

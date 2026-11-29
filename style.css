@@ -5691,6 +5691,12 @@ html[data-qm-theme-switching] [data-qm-theme] * {
 .sd-reader-bookedit-form, .sd-reader-fontcss-form, .sd-reader-collection-pick-form { display: flex; flex-direction: column; gap: 12px; text-align: left; }
 .sd-reader-bookedit-form label, .sd-reader-collection-pick-form label, .sd-reader-fontcss-form label { display: flex; flex-direction: column; gap: 6px; color: var(--sd-muted); font-size: .84em; }
 .sd-reader-bookedit-form input, .sd-reader-bookedit-form select, .sd-reader-collection-pick-form select, .sd-reader-fontcss-form input, .sd-reader-fontcss-form textarea { box-sizing: border-box; width: 100%; border: 1px solid var(--sd-border); border-radius: 9px; padding: 9px 11px; background: var(--sd-input-bg); color: var(--sd-text); font: inherit; }
+.sd-reader-comicinfo { font-size: .84em; color: var(--sd-muted); }
+.sd-reader-comicinfo dl { margin: 0; display: grid; gap: 4px; }
+.sd-reader-comicinfo dl > div { display: flex; gap: 10px; }
+.sd-reader-comicinfo dt { flex: 0 0 3em; }
+.sd-reader-comicinfo dd { margin: 0; color: var(--sd-text); min-width: 0; overflow-wrap: anywhere; }
+.sd-reader-comicinfo-summary { margin: 8px 0 0; line-height: 1.6; max-height: 9.6em; overflow: auto; white-space: pre-wrap; color: var(--sd-text); }
 .sd-reader-bookedit-form .sd-reader-bookedit-reimport { position: relative; flex-direction: row; align-self: flex-start; color: var(--sd-text); font-size: inherit; cursor: pointer; }
 .sd-reader-reimport { text-align: left; }
 .sd-reader-reimport-miss { margin: 8px 0 0; padding: 0 0 0 1.2em; max-height: 40vh; overflow: auto; font-size: .88em; }
@@ -5794,11 +5800,12 @@ body.sd-qm-modal-open #qr--buttons { display: none !important; }
   border-radius: 8px; display: none; box-shadow: 0 2px 12px rgba(0,0,0,.14);
 }
 .sd-reader-inline-img.sd-reader-inline-img-on { display: inline-block; }
-.sd-reader-comic-mode .sd-reader-body { padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
-.sd-reader-comic-mode .sd-reader-article { max-width: min(100%, 70rem) !important; }
-.sd-reader-comic-mode .sd-reader-h2 { display: none; }
-.sd-reader-comic-mode .sd-reader-inline-fig { margin: 0 auto; min-height: 45vh; display: flex; align-items: flex-start; justify-content: center; }
-.sd-reader-comic-mode .sd-reader-inline-img { max-height: none; border-radius: 4px; box-shadow: 0 8px 32px rgba(0,0,0,.2); }
+/* 漫画（R4）：漫画视图铺满正文区。翻页时正文不滚、手势（拖、捏合）由视图自己接；条漫原生上下滚，不让浏览器缩放 */
+.sd-reader-body.sd-reader-comic-paged { padding: 0; overflow: hidden; overscroll-behavior: contain; touch-action: none; }
+.sd-reader-body.sd-reader-comic-scroll { padding: 0; touch-action: pan-y; }
+.sd-reader-comic-paged .sd-reader-article, .sd-reader-comic-scroll .sd-reader-article { max-width: none !important; }
+.sd-reader-comic-paged .sd-reader-article, .sd-reader-comic-paged .sd-reader-comic { height: 100%; }
+.sd-reader-comic-mode .sd-reader-typo-inner { overflow-y: auto; min-height: 0; }
 /* 小图（自然宽 <260px）：不放大、也不撑列宽·按原尺寸居中·JS 量到后打 -small 标记 */
 .sd-reader-inline-img.sd-reader-inline-img-small { max-width: none; }
 

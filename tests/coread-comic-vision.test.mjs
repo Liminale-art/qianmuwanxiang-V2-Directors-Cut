@@ -64,8 +64,9 @@ assert.match(source, /comicPages \/ parsed\.chapters\.length >= \.8/, '图片型
 assert.match(source, /!text && parsed\.pageCount && parsed\.images/, '图片型 MOBI 必须自动进入漫画阅读模式');
 assert.match(source, /mode:\s*'comic'[\s\S]*pageCount/, '漫画必须保存独立模式和页数');
 assert.match(await readFile(new URL('../features/reader/qianmu-reader-stage-view.js', import.meta.url), 'utf8'), /sd-reader-comic-mode/, '漫画阅读页必须有独立布局');
-// S3 起正文在书视图的影子根里，漫画页的样子写在影子根的底层样式（qm-comic）
-assert.match(await readFile(new URL('../features/reader/qianmu-reader-typography.js', import.meta.url), 'utf8'), /\.qm-comic \.qm-fig img\{max-height:none/, '漫画图片必须使用独立阅读样式');
+// R4 起漫画走自己的视图（翻页不重建、单双页、缩放、条漫），页的样子写在漫画视图的影子根里
+assert.match(await readFile(new URL('../features/reader/qianmu-reader-comic-view.js', import.meta.url), 'utf8'), /\.qm-cv-pg img,\.qm-wt-pg img\{position:absolute/, '漫画图片必须使用独立阅读样式');
+assert.match(source, /if \(meta\?\.mode === 'comic'\) return reader\.createComicView\(/, '漫画开书走漫画视图');
 
 // 视觉识别严格止于当前页；默认直接保存，开了「每批先让我看一眼」才弹校对。行为测试见 coread-comic-memory.test.mjs。
 const analyze = source.slice(source.indexOf('// ── 漫画识图 ──'), source.indexOf('// 发送/生成分离'));

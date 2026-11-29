@@ -49,7 +49,7 @@ const modalOpen = () => {
 
 /**
  * opts:
- *   book   { id, chapters, units, format, styled, images, css, fonts, comic, writing, pageProgression }
+ *   book   { id, chapters, units, format, styled, images, css, fonts, writing, pageProgression }（漫画另走 -comic-view.js）
  *   store  { doc(key), asset(key), image(n) → Promise }
  *   typography                     readerTypography() 的结果
  *   layout                         readerLayout() 的结果（不给时按 S3：滚动、一次一个单元）
@@ -72,7 +72,6 @@ export function createBookView(opts) {
   const root = host.attachShadow({ mode: 'open' });
   const rootEl = document.createElement('div');
   rootEl.className = 'qm-book-root';
-  if (book.comic) rootEl.classList.add('qm-comic');
   const layer = document.createElement('div');
   layer.className = 'qm-hl-layer';
   layer.setAttribute('aria-hidden', 'true');

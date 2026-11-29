@@ -570,6 +570,25 @@ export async function getBook(bookId) {
   return reqP(s.get(bookId));
 }
 
+// 书记录上的附带几项（漫画的图片尺寸与裁边缓存 comicPages）：同一事务里读改写，不动正文与 savedAt。没有这本书时返回 false。
+export async function patchBookRecord(bookId, patch = {}) {
+  const db = await openDB();
+  const tx = db.transaction(STORE_BOOKS, 'readwrite'), target = tx.objectStore(STORE_BOOKS);
+  let found = false;
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve(found);
+    tx.onerror = () => reject(tx.error || new Error('书记录保存未完成'));
+    tx.onabort = () => reject(tx.error || new Error('书记录保存被中止'));
+    const request = target.get(bookId);
+    request.onsuccess = () => {
+      const current = request.result;
+      if (!current) return;
+      found = true;
+      target.put({ ...current, ...patch }, bookId);
+    };
+  });
+}
+
 // 编辑书名/作者只更新已存在的正文记录；不以弹窗打开时的旧副本覆盖新正文。
 // isCurrent 由调用方提供同步身份检查；updated 表示事务已提交，不代表当前 UI 仍归原编辑者所有。
 export async function updateBookMetadata(bookId, patch = {}, { isCurrent = () => true } = {}) {
