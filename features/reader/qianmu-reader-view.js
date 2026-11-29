@@ -11,7 +11,7 @@ import { sanitizeBookCss, createCssBudget } from './qianmu-reader-css.js';
 import { topBlocks } from './qianmu-reader-model.js';
 import { makeElement } from './qianmu-reader-tree.js';
 import { mapBlocks, legacyUnitTree, remapNodes, wrapQuotes, toDom, offsetToPoint, pointToOffset } from './qianmu-reader-anchor.js';
-import { baseCss, typographyCss, highlightCss, highlightGroup, highlightPaint } from './qianmu-reader-typography.js';
+import { baseCss, typographyCss, highlightCss, highlightGroup, highlightPaint, needsAligned } from './qianmu-reader-typography.js';
 import { imageNaturalSize, safeImageBlob } from './qianmu-reader-media.js';
 import { sameLayout, pageGeometry, sameGeometry, pageCount, pageOf, pageTransform, pageRange, tapTurn, keyTurn, swipeTurn, wheelTurn, windowPlan, layoutCss, releasableImages } from './qianmu-reader-paginator.js';
 import { createFootnotePop } from './qianmu-reader-footnote-pop.js';
@@ -346,10 +346,12 @@ export function createBookView(opts) {
     }
   };
 
-  // 书里写了居中、靠右的段落：两端对齐不作用在它们上面（方案 5.7）
+  // 书里写了居中、靠右的段落：两端对齐与缩进不作用在它们上面（方案 5.7）。量的时候根节点带 .qm-measure，用户的这两条先不生效
   const markAligned = unit => {
-    if (!unit?.styled || !typo.justify || unit.aligned) return;
+    if (!unit?.styled || !needsAligned(typo) || unit.aligned) return;
+    rootEl.classList.add('qm-measure');
     for (const p of unit.el.querySelectorAll('p, li, dd')) if (/^(center|right|end)$/.test(getComputedStyle(p).textAlign)) p.classList.add('qm-al');
+    rootEl.classList.remove('qm-measure');
     unit.aligned = true;
   };
 
@@ -765,7 +767,7 @@ export function createBookView(opts) {
   const onKey = event => {
     if (destroyed || !scroller || !host.isConnected || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
     const t = event.target;
-    if (t?.closest?.(EDITABLE) || t?.closest?.('.sd-reader-panel.open, .sd-reader-morepage:not([hidden]), .sd-reader-noteoverlay:not([hidden])')) return;
+    if (t?.closest?.(EDITABLE) || t?.closest?.('.sd-reader-panel.open, .sd-reader-sheet:not([hidden]), .sd-reader-morepage:not([hidden]), .sd-reader-noteoverlay:not([hidden])')) return;
     if (modalOpen()) return;   // ST 的弹窗、千幕面板盖在阅读层上面时不翻
     const dir = keyTurn(event.key, { shift: event.shiftKey, rtl: layout.rtl });
     if (!dir) return;
@@ -1025,7 +1027,7 @@ export function createBookView(opts) {
       measureTurn();
       dropNeighbors();                      // 先摘相邻单元，再换表：只重排当前这一个
       typoSheet.set(typographyCss(typo));   // 引用字体只在挂外壳时量一次：量外层样式会让整页重算一遍样式
-      if (cur && typo.justify) markAligned(cur);
+      if (cur && needsAligned(typo)) markAligned(cur);
       if (land()) { repaintFallback(); reportAnchored(); }
       return now() - t0;
     },

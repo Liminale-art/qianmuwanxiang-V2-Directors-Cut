@@ -10,6 +10,7 @@ import { readerLayout } from '../features/reader/qianmu-reader-paginator.js';
 import { bindReaderTools } from '../features/reader/qianmu-reader-tools.js';
 import { renderReaderTocRows } from '../features/reader/qianmu-reader-stage-view.js';
 import { tocDisplayRows } from '../features/reader/qianmu-reader-units.js';
+import { resolveReaderType } from '../features/reader/qianmu-reader-theme.js';
 
 const plain = value => JSON.parse(JSON.stringify(value));   // vm 里建的对象原型不同
 // 只够这几个函数用的假元素：querySelector 按选择器缓存子元素，事件按名字记着。
@@ -47,7 +48,7 @@ function fixture() {
     },
   };
   const context = vm.createContext({
-    document, reader, console, readerView: { bookId: 'b', chapterIndex: 0, offset: 0, activePanel: '' },
+    document, reader, console, resolveReaderType, readerView: { bookId: 'b', chapterIndex: 0, offset: 0, activePanel: '' },
     readerContentCache: { bookId: 'b', chapters, projection: model.createProjection(chapters) },
     readerBookView: null, readerTools: null, readerLocationTimer: null, readerZh: null, coreadZh: s => s, readerPortalNode: null, readerPanelObserver: null, readerPanelObservedPortal: null, readerPanelRepairQueued: false,
     inlineImageUrls: new Map(), URL, clearTimeout() {}, setTimeout() { return 0; }, requestAnimationFrame() { return 0; }, cancelAnimationFrame() {},
@@ -71,7 +72,7 @@ function fixture() {
       addHighlight() {}, deleteNote() {}, findNote() {}, notePlainText() {}, copyText() {}, openExcerpt() {}, openAssistant() {}, openNoteDialog() {}, refresh() {}, setColor() {}, sanitizeHexColor: v => v, warn() {},
     });
   };
-  vm.runInContext(['refreshReaderPortal', 'coreadReaderTypography', 'coreadReaderLayout', 'coreadCreateBookView', 'coreadReaderLocated', 'coreadGoToChapter', 'coreadPaintReaderShell', 'unmountReaderPortal', 'detachReaderSelListener'].map(section).join('\n'), context);
+  vm.runInContext(['refreshReaderPortal', 'coreadReaderType', 'coreadReaderTypography', 'coreadReaderLayout', 'coreadCreateBookView', 'coreadReaderLocated', 'coreadGoToChapter', 'coreadPaintReaderShell', 'unmountReaderPortal', 'detachReaderSelListener'].map(section).join('\n'), context);
   return { context, calls, selectionListeners: () => (docListeners.get('selectionchange') || []).length };
 }
 

@@ -52,11 +52,29 @@ test('current preset with an additional numeric release suffix joins its existin
 });
 
 test('version recognition retains genuine numeric series names before intervening words', () => {
-  const groups = groupPresetNames(['Claude-3.5-Sonnet-v2.0 5.5', 'Claude-3.5-Sonnet-v1.0', 'Claude-4.0-Sonnet-v1.0']);
-  assert.equal(groups.length, 2);
-  assert.equal(groups[0].base, 'Claude-3.5-Sonnet');
-  assert.equal(groups[0].items.length, 2);
-  assert.deepEqual(groups[1], { grouped: false, name: 'Claude-4.0-Sonnet-v1.0' });
+  const groups = groupPresetNames(['Model-3.5-Lite-v2.0 5.5', 'Model-3.5-Lite-v1.0', 'Model-4.0-Lite-v1.0']);
+  // One family (shared head “Model”), two series; the numeric series names stay in the row labels.
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].base, 'Model');
+  assert.equal(groups[0].family, true);
+  assert.deepEqual(groups[0].items.map(item => [item.label, item.versionText]),
+    [['Model-3.5-Lite', '2.0 5.5'], ['Model-3.5-Lite', '1.0'], ['Model-4.0-Lite', '1.0']]);
+});
+
+test('preset families group across bracket labels, shortened names and middle names', () => {
+  const rows = names => groupPresetNames(names).map(row => row.grouped ? [row.base, row.family, row.items.map(item => item.name)] : row.name);
+  // 【星河合唱】 and the shortened 【星河】 are one family; a bracket-only series name keeps its full version run.
+  assert.deepEqual(rows(['【星河合唱】4.0-v0.4.2', '其他预设', '【星河】简化版 1.0', '【星河合唱】4.0-v0.4.10']), [
+    ['星河', true, ['【星河合唱】4.0-v0.4.10', '【星河合唱】4.0-v0.4.2', '【星河】简化版 1.0']], '其他预设']);
+  // Middle names (plus／pro) and names without brackets join the same family.
+  assert.deepEqual(rows(['星河-plus v1.2', '星河-pro v2.0', '星河合唱', '星河-plus v1.3', '星河']), [
+    ['星河', true, ['星河-plus v1.3', '星河-plus v1.2', '星河-pro v2.0', '星河合唱', '星河']]]);
+  const bracketOnly = groupPresetNames(['[星河]-4.0-v0.4.2', '[星河]-4.0-v0.4.10'])[0];
+  assert.equal(bracketOnly.family, false);
+  assert.deepEqual(bracketOnly.items.map(item => item.versionText), ['4.0-v0.4.10', '4.0-v0.4.2']);
+  // Latin names keep their spaces; a one-letter or bare-number head never forms a family.
+  assert.deepEqual(rows(['My Preset A', 'My Preset B', 'v1.0', '1.2', 'Alpha | one', 'Alpha | two']),
+    ['My Preset A', 'My Preset B', 'v1.0', '1.2', ['Alpha', true, ['Alpha | one', 'Alpha | two']]]);
 });
 
 test('the current preset has one selectable row within its group and numeric-only count', () => {

@@ -2,7 +2,7 @@
 // 导出时把同一棵节点序列化进 SVG 的 foreignObject 再画到画布上——所见即所得，竖排、两端对齐、模板 CSS 都由浏览器排。
 // 正文在各页正文框之间流动：逐框用真实排版量出能放下多少字（二分），排不下就加续页。
 import {PAGE_WIDTH, MAX_PAGES, PAGE_BREAK, pageHeight} from './qianmu-excerpt-doc.js';
-import {shapePath, rowSegments, wrapObstacles, boxesOverlap} from './qianmu-excerpt-shape.js';
+import {shapePath} from './qianmu-excerpt-shape.js';
 import {gradientCss, svgGradient, dashArray, featherMaskUrl} from './qianmu-excerpt-paint.js';
 
 export const BASE_CSS = `
@@ -37,8 +37,6 @@ export const BASE_CSS = `
 .qm-shape{overflow:visible}
 .qm-stroke{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .qm-image.qm-empty.is-shaped{border:0}
-.qm-body p.qm-seg{position:absolute;margin:0;text-indent:0}
-.qm-body p.qm-seg.is-first{text-indent:inherit}
 `;
 
 export const FONT_STACKS = Object.freeze({
@@ -108,8 +106,8 @@ export function elementCss(element, ctx = {}) {
     if (p.opacity !== undefined) parts.push(`opacity:${p.opacity}`);
     if (p.blend) parts.push(`mix-blend-mode:${p.blend}`);
     if (p.rotate) parts.push(`transform:rotate(${p.rotate}deg)`);
-    // 文字渐变：背景裁到字形（正文按行环绕时由每一行各自画，见 buildElement）。
-    if (p.colorGrad && (element.kind === 'text' || element.kind === 'body') && !ctx.segmented) {
+    // 文字渐变：背景裁到字形。
+    if (p.colorGrad && (element.kind === 'text' || element.kind === 'body')) {
         parts.push(`background-image:${gradientCss(p.colorGrad, p.color || ctx.ink)}`, '-webkit-background-clip:text', 'background-clip:text', 'color:transparent', '-webkit-text-fill-color:transparent');
     }
     if (BOXES.has(element.kind)) {
@@ -193,24 +191,6 @@ function strokeSvg(document, element, ink) {
     return mark;
 }
 
-// 正文按行环绕：每一行是一段（左右各一段时同一行两段），位置与宽度在排版时量好；两端对齐的行（不是段末）撑满。
-function fillSegments(document, node, doc, element, slice, ctx) {
-    const p = element.props || {}, grad = p.colorGrad ? gradientCss(p.colorGrad, p.color || ctx.ink) : '';
-    node.replaceChildren(...slice.lines.map(line => {
-        const seg = document.createElement('p');
-        seg.className = `qm-seg${line.first ? ' is-first' : ''}`;
-        // 宽度多留 1px：同样的字、同样的宽在浏览器里是一行，留一点免得小数取整时末字掉到下一行。
-        let style = `left:${line.x}px;top:${line.y}px;width:${line.w + 1}px`;
-        if (line.j) style += ';text-align-last:justify';
-        // 文字渐变铺满整个正文框：每段用同一张渐变，按自己的位置错开。
-        if (grad) style += `;background-image:${grad};background-size:${element.w}px ${element.h}px;background-position:${-line.x}px ${-line.y}px;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent`;
-        seg.setAttribute('style', style);
-        const text = doc.body.slice(line.start, line.end);
-        if (text) seg.textContent = text; else seg.append(document.createElement('br'));
-        return seg;
-    }));
-}
-
 export function buildElement(document, doc, page, element, layoutPage, ctx, z) {
     const node = document.createElement('div');
     const vertical = element.vertical ? ' qm-v' : '';
@@ -219,7 +199,7 @@ export function buildElement(document, doc, page, element, layoutPage, ctx, z) {
     node.className = `qm-el qm-${element.kind}${vertical}${empty}${look}${element.cls ? ` ${element.cls}` : ''}${element.hidden ? ' qm-hidden' : ''}`;
     node.dataset.id = element.id;
     const slice = element.kind === 'body' ? layoutPage?.slices?.[element.id] : null;
-    const style = {families: ctx.families, z, ink: doc.ink, imageSrc: ctx.imageSrc, blurImages: ctx.blurImages, segmented: !!slice?.lines};
+    const style = {families: ctx.families, z, ink: doc.ink, imageSrc: ctx.imageSrc, blurImages: ctx.blurImages};
     node.setAttribute('style', elementCss(element, style));
     if (element.kind === 'text') node.textContent = element.text;
     else if (element.kind === 'dialog') {
@@ -232,8 +212,7 @@ export function buildElement(document, doc, page, element, layoutPage, ctx, z) {
             node.append(say);
         });
     } else if (element.kind === 'body') {
-        if (slice?.lines) fillSegments(document, node, doc, element, slice, style);
-        else if (slice) { const {paragraphs, cont} = bodyParagraphs(doc.body, slice.start, slice.end); if (slice.end > slice.start) fillParagraphs(document, node, paragraphs, cont); }
+        if (slice) { const {paragraphs, cont} = bodyParagraphs(doc.body, slice.start, slice.end); if (slice.end > slice.start) fillParagraphs(document, node, paragraphs, cont); }
     } else if (element.kind === 'image') {
         if (element.image) {
             const src = ctx.imageSrc?.(element.image.id);
@@ -527,8 +506,7 @@ export function createMeasurer(document, css) {
     page.className = 'page'; page.style.height = '20000px';
     shadow.append(style, page);
     document.body.append(host);
-    let box = null, metrics = null;
-    const paragraph = (text, className = '') => { const p = document.createElement('p'); if (className) p.className = className; p.textContent = text; return p; };
+    let box = null;
     return {
         prepare(doc, element, ctx) {
             page.style.setProperty('--paper', doc.paper); page.style.setProperty('--ink', doc.ink);
@@ -536,7 +514,6 @@ export function createMeasurer(document, css) {
             box = buildElement(document, doc, {elements: [element]}, element, {slices: {}}, ctx, 1);
             box.style.top = '0px';
             page.append(box);
-            metrics = null;
             return box;
         },
         // 按框面积与字号粗估能放多少字，只作试排起点。
@@ -550,88 +527,9 @@ export function createMeasurer(document, css) {
             return vertical ? box.scrollWidth <= box.clientWidth + 1 : box.scrollHeight <= box.clientHeight + 1;
         },
         fill(paragraphs, cont) { fillParagraphs(document, box, paragraphs, cont); },
-        // 按行环绕要的尺寸：一行多高（两段之间的段距另算）、框的内宽内高、对齐方式、字号。量一次记到下次 prepare。
-        metrics() {
-            if (metrics) return metrics;
-            const first = paragraph('国'), second = paragraph('国');
-            box.replaceChildren(first, second);
-            const a = first.getBoundingClientRect(), b = second.getBoundingClientRect(), computed = box.ownerDocument.defaultView.getComputedStyle(box);
-            metrics = {lh: a.height || 1, gap: Math.max(0, b.top - a.bottom), width: box.clientWidth, height: box.clientHeight,
-                align: computed.textAlign, size: Number.parseFloat(computed.fontSize) || 24, indent: Number.parseFloat(computed.textIndent) || 0};
-            box.replaceChildren();
-            return metrics;
-        },
-        // 一段字依次排进宽度各不相同的几行：框里先放一列靠右的空浮动块（每行一块、一行高），把第 k 行挤成 widths[k] 宽，
-        // 让浏览器照常断行（标点禁则、西文不拆词、首行缩进都由它管），再按字的位置读出每行在哪里断。返回每行的结束位置。
-        breakLines(text, widths, {cont = false} = {}) {
-            const {lh, width, size} = this.metrics();
-            const spacers = widths.map(w => {
-                const node = document.createElement('div');
-                node.style.cssText = `float:right;clear:right;width:${Math.max(0, width - w)}px;height:${lh}px`;
-                return node;
-            });
-            const room = widths.reduce((sum, w) => sum + w, 0);
-            let feed = Math.min(text.length, Math.ceil(room / Math.max(4, size * 0.45)) + 32);
-            for (;;) {
-                const p = paragraph(text.slice(0, feed), cont ? 'qm-cont' : '');
-                box.replaceChildren(...spacers, p);
-                const node = p.firstChild, length = feed, range = document.createRange(), top = p.getBoundingClientRect().top;
-                const rowOf = index => {
-                    range.setStart(node, index); range.setEnd(node, index + 1);
-                    const rect = range.getBoundingClientRect();
-                    return Math.floor(((rect.top + rect.bottom) / 2 - top) / lh);
-                };
-                const ends = [];
-                let low = 0;
-                for (let row = 0; row < widths.length; row++) {
-                    if (!length || rowOf(length - 1) <= row) { ends.push(length); break; }
-                    // 第一个落到下一行的字
-                    let a = low, b = length - 1;
-                    while (a < b) { const middle = (a + b) >> 1; if (rowOf(middle) > row) b = middle; else a = middle + 1; }
-                    ends.push(a); low = a;
-                }
-                box.replaceChildren();
-                // 喂进去的字刚好在这些行里排完、后面其实还有：多喂一些再量（行尾断在哪儿要看后面的字）。
-                if (ends.at(-1) >= length && length < text.length) { feed = Math.min(text.length, feed * 2 + 64); continue; }
-                return ends;
-            }
-        },
         dispose() { host.remove(); },
     };
 }
-
-// 按行环绕排一个正文框：从上往下一行一行地，每行去掉图片占住的部分（左右各剩一段就两段都排），段与段之间空出段距。
-// obstacles 是页面坐标里的环绕图片（见 wrapObstacles）。返回排进的字数与每一段的位置、宽度、字的区间。
-function wrapFit(measurer, doc, element, ctx, start, limit, obstacles) {
-    measurer.prepare(doc, element, ctx);
-    const body = doc.body, m = measurer.metrics(), minWidth = Math.max(m.size * 2 + Math.max(0, m.indent || 0), 24);   // 至少放得下缩进加两个字
-    const local = obstacles.map(item => ({gap: item.gap, points: item.points.map(([x, y]) => [x - element.x, y - element.y])}));
-    const lines = [];
-    let pos = start, y = 0;
-    while (pos < limit) {
-        let end = body.indexOf('\n', pos);
-        if (end < 0 || end > limit) end = limit;
-        const cont = pos === start && start > 0 && body[start - 1] !== '\n' && body[start - 1] !== PAGE_BREAK;
-        const slots = [];
-        for (let top = y; top + m.lh <= m.height + 1; top += m.lh) for (const segment of rowSegments(m.width, top, top + m.lh, local, minWidth)) slots.push({...segment, y: top});
-        if (!slots.length) break;
-        const text = body.slice(pos, end);
-        const ends = text ? measurer.breakLines(text, slots.map(slot => slot.w), {cont}) : [0];
-        let from = 0;
-        ends.forEach((to, index) => {
-            const slot = slots[index], last = to >= text.length;
-            lines.push({x: slot.x, y: r2(slot.y), w: slot.w, start: pos + from, end: pos + to, first: index === 0 && !cont, last,
-                j: m.align === 'justify' && !last});
-            from = to;
-        });
-        if (from < text.length) { pos += from; break; }
-        pos = end;
-        y = slots[ends.length - 1].y + m.lh + m.gap;
-        if (pos < limit && body[pos] === '\n') pos++; else break;
-    }
-    return {count: pos - start, lines};
-}
-const r2 = value => Math.round(value * 100) / 100;
 
 // 量一个框放得下多少字：从估计值（上次这框排到的字数，或按字号与框面积估）起步，先倍增找到上下界再二分。
 // 每次试排只摆约一框的字，比从「剩下的全部」开始二分省得多；结果与逐个二分相同。
@@ -670,19 +568,12 @@ function fitCount(measurer, doc, element, ctx, start, limit, hint) {
     return adjustBreak(body, start, low);
 }
 
-// 横排正文框碰到开了环绕的图片时按行环绕排（wrapFit），其余照旧整框试排（fitCount）。
-function flowPage(measurer, doc, bodies, ctx, pos, segmentEnd, hints, obstacles = []) {
+// 一页的正文框按 flow 顺序依次整框试排（fitCount）。
+function flowPage(measurer, doc, bodies, ctx, pos, segmentEnd, hints) {
     const slices = {};
     let cursor = pos;
     for (const element of bodies) {
         if (doc.body[cursor] === '\n' && cursor < segmentEnd) cursor++;
-        const near = element.vertical || typeof measurer.breakLines !== 'function' ? [] : obstacles.filter(item => boxesOverlap(item.box, element));
-        if (near.length) {
-            const {count, lines} = wrapFit(measurer, doc, element, ctx, cursor, segmentEnd, near);
-            slices[element.id] = {start: cursor, end: cursor + count, lines};
-            cursor += count;
-            continue;
-        }
         const count = fitCount(measurer, doc, element, ctx, cursor, segmentEnd, hints?.get(element.id));
         hints?.set(element.id, count);
         slices[element.id] = {start: cursor, end: cursor + count};
@@ -691,16 +582,6 @@ function flowPage(measurer, doc, bodies, ctx, pos, segmentEnd, hints, obstacles 
     return {slices, cursor};
 }
 const flowBodies = page => page.elements.filter(element => element.kind === 'body' && !element.hidden).sort((a, b) => a.flow - b.flow);
-
-// 拖动环绕图片（或环绕图片旁的正文框）时只重排这一页：从这一页原来的起点排起，后面的页等松手后整份重排。
-export function relayoutPage(doc, layout, pageId, {measurer, ctx = {}, hints = null}) {
-    const page = doc.pages.find(item => item.id === pageId), entry = layout?.pages?.find(item => item.id === pageId);
-    if (!page || !entry) return null;
-    const breakAt = doc.body.indexOf(PAGE_BREAK, entry.start);
-    const segmentEnd = breakAt < 0 ? doc.body.length : breakAt;
-    entry.slices = flowPage(measurer, doc, flowBodies(page), ctx, entry.start, segmentEnd, hints, wrapObstacles(page)).slices;
-    return entry;
-}
 
 // 排整份稿：返回每页的高度与各正文框分到的正文区间；需要时在 doc.pages 末尾补续页、去掉排空的自动续页。
 // hints：框 id → 上次排到的字数（同一张排版台里跨次复用，只用来加快试排）。
@@ -723,7 +604,7 @@ export function layoutDoc(doc, {measurer, ctx = {}, makePage, hints = null}) {
         const startedAt = pos;
         let slices = {};
         if (bodies.length) {
-            const flowed = flowPage(measurer, doc, bodies, ctx, pos, segmentEnd, hints, wrapObstacles(page));
+            const flowed = flowPage(measurer, doc, bodies, ctx, pos, segmentEnd, hints);
             slices = flowed.slices; pos = flowed.cursor;
             if (pos >= segmentEnd && segmentEnd < body.length) pos = segmentEnd + 1;
             else if (pos === startedAt && pos < body.length) stuck = true;

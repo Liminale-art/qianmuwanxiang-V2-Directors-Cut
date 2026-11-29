@@ -7,7 +7,7 @@ import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, 
 import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOptions, recentInterludeHint } from './qianmu-creative-runtime.js?v=1.59.484';
 import { readGagaMemoryContext } from './qianmu-memory-context.js?v=1.59.448';
 import {resolveImageAccountNamespace} from './qianmu-account-identity.js';
-import { inspectAccountFiles, cleanAccountFiles } from './qianmu-account-file-cleanup.js?v=1.59.636';
+import { inspectAccountFiles, cleanAccountFiles } from './qianmu-account-file-cleanup.js?v=1.59.637';
 import {createYimuCompanionBridge, offerLinkUpdate, runLink, formatReadLabel} from './qianmu-yimu-companion.js';
 import {captureForeignAccountOriginals,persistStoryboardGatewayImage,storyboardImageExtension} from './qianmu-storyboard-result-inbox.js';
 import {drainStoryboardDeliveries} from './qianmu-storyboard-delivery-drain.js';
@@ -20,7 +20,7 @@ import {attachSettingsPersistence} from './qianmu-settings-persistence.js?v=1.59
 import {createSettingsSidecars} from './qianmu-settings-sidecars.js?v=1.59.529';
 import {createReaderChatSync} from './qianmu-reader-chat-sync.js?v=1.59.531';
 import {createTtsFavoritesSync} from './qianmu-tts-favorites-sync.js?v=1.59.531';
-import {createReaderCoverSync} from './qianmu-reader-cover-sync.js?v=1.59.636';
+import {createReaderCoverSync} from './qianmu-reader-cover-sync.js?v=1.59.637';
 import {createReaderNotesSync} from './qianmu-reader-notes-sync.js';
 import {scheduleQianmuIdlePreload} from './qianmu-idle-preload.js?v=1.59.484';
 globalThis.qianmuPerf ||= createPerfProbe();
@@ -32,15 +32,15 @@ import {readBuiltinFont} from './qianmu-font-builtins.js';
 import {scanTtsFloor,followTextOrder} from './features/tts/qianmu-tts-floor-ui.js?v=1.59.484';
 import {clearRichProseRuns,proseLayoutTargets,prepareRichProseRuns,clearProseBreakMarks,changedProseRoots,syncDropCap,markProseBreaks,markDropCaps,clearDropCapInk} from './qianmu-prose-rich-compat.js?v=1.59.414';
 import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from './qianmu-hive-commands.js?v=1.59.477';
-import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './qianmu-usage-tracker.js?v=1.59.636';
-import { openUsagePanel } from './qianmu-usage-view.js?v=1.59.636';
-import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.636';
-import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.636';
-import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './qianmu-quick-dial.js?v=1.59.636';
-import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './qianmu-storage-card.js?v=1.59.636';
-import { createStorageDialogs, runStorageExport, runStorageImport } from './qianmu-storage-transfer.js?v=1.59.636';
+import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './qianmu-usage-tracker.js?v=1.59.637';
+import { openUsagePanel } from './qianmu-usage-view.js?v=1.59.637';
+import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.637';
+import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.637';
+import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './qianmu-quick-dial.js?v=1.59.637';
+import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './qianmu-storage-card.js?v=1.59.637';
+import { createStorageDialogs, runStorageExport, runStorageImport } from './qianmu-storage-transfer.js?v=1.59.637';
 import { modelCacheText } from './qianmu-model-response.js?v=1.59.452';
-import { createStorageLibraryTransfer } from './qianmu-storage-library-transfer.js?v=1.59.636';
+import { createStorageLibraryTransfer } from './qianmu-storage-library-transfer.js?v=1.59.637';
 import {renderQianmuStMenuEntry} from './qianmu-st-menu-entry.js?v=1.59.484';
 import {QIANMU_DETACHED_OWNED_SELECTOR,isQianmuOwnedDockDescriptor} from './qianmu-hive-ownership.js';
 import {completeStoryboardParagraphs} from './qianmu-storyboard-complete-context.js';
@@ -48,7 +48,7 @@ import {buildStoryboardReadingShots,storyboardProseParagraphs,resolveStoryboardP
 import {selectedGalleryKeywords,galleryTagsMatch,toggleGalleryTag} from './features/gallery/qianmu-gallery-keywords.js';
 import { createReaderLog, readerSummary } from './features/reader/qianmu-reader-log.js';
 import { renderReaderShell, renderReaderHome, renderReaderStats, readerPageOf, moveHomeCard, toggleHomeCard } from './features/reader/qianmu-reader-home-view.js';
-import { READER_PAPERS, readerPaperOf, readerPaperVars, normalizeReaderThemes, applyReaderTheme, sameReaderTheme, saveReaderTheme } from './features/reader/qianmu-reader-theme.js';
+import { readerPaperOf, readerPaperVars, resolveReaderType } from './features/reader/qianmu-reader-theme.js';
 import { SHELF_SORTS, SHELF_SEARCH_FIELDS, parseShelfSort, shelfSortFor, flipShelfSort, sortShelfBooks, normalizeTags, shelfTags, tagColor, applyTagEdits, bookSearchFields, matchBook, searchCounts } from './features/reader/qianmu-reader-shelf.js';
 import {summarizeGalleryRecords} from './features/gallery/qianmu-gallery-summary.js?v=1.59.441';
 import {captureGalleryViewGuard} from './features/gallery/qianmu-gallery-inspector.js?v=1.59.440';
@@ -73,11 +73,11 @@ import { captureDirectorSaveSnapshot, confirmDirectorSave } from './qianmu-direc
 import { createChatWriteGuard } from './features/chat/qianmu-chat-write-guard.js?v=1.59.477';
 import { forgetChatSettings, renameChatSettings } from './features/chat/qianmu-chat-scoped-settings.js?v=1.59.527';
 import { createChatSaveFollowup } from './features/chat/qianmu-chat-save-followup.js?v=1.59.521';
-import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.636';
+import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.637';
 import { createApiQuick } from './qianmu-api-quick.js';
 import { sceneTurns, canContinue, buildContinueMessages, flattenContinueMessages, renderTheaterTurns, lengthLine, normalizeWordCount, THEATER_TURN_INPUT_LIMIT } from './features/theater/qianmu-theater-continue.js';
 import { ensureToastLiquid } from './qianmu-toast-liquid.js';
-import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.636';
+import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.637';
 // Refresh only pure world labels; stateful helpers (notably uid) retain their shared module identity.
 import { heatTier, geoRelationLabel } from './qianmu-storyboard-utils.js?v=1.59.456';
 import { stCurrentPresetName, stCurrentPresetEntries, stPresetNames, stPresetEntries, stWorldBookEntries, stWorldBookNames, groupPresetNames } from './qianmu-st-context-sources.js?v=1.59.450';
@@ -108,7 +108,7 @@ import { createConfigUndoAction } from './qianmu-config-undo-action.js';
 import { preserveCapturedPlanArchives, preserveCapturedSnapshotArchives } from './qianmu-plan-archive-write.js';
 import {migrateGallerySnapshots} from './features/gallery/qianmu-gallery-snapshot-migration.js';
 import {createGalleryShotReader} from './features/gallery/qianmu-gallery-shot-reader.js';
-import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './qianmu-storage-backup-view.js?v=1.59.636';
+import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './qianmu-storage-backup-view.js?v=1.59.637';
 import { createStorageCleanupSession } from './qianmu-storage-cleanup-session.js';
 import { readQianmuLatestRelease, showQianmuUpdateGuide } from './qianmu-release-version.js';
 import { storyboardTagContent, storyboardTagText, validateStoryboardTagContent, createStoryboardTagIndex, searchStoryboardTags } from './qianmu-tags.js';
@@ -351,7 +351,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.636';
+const VERSION = '1.59.637';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -1258,21 +1258,27 @@ const DEFAULT_SETTINGS = Object.freeze({
     tagColors: {},                  // 标签自选的颜色 { 标签: '#rrggbb' }；没选的按名字取色
     libSort: 'addedAt-desc',        // 排序：title/author/progress/addedAt × asc/desc
     libTags: [],                    // 当前标签筛选
-    // 阅读排版（阅读器跟随千幕主题与字体，不单选）
+    // 阅读排版的全局值（各项与「排版生效范围」见 features/reader/qianmu-reader-theme.js 的 TYPE_ITEMS）
     fontSizePx: 19,
     lineHeight: 1.9,
     paraSpacing: 1.0,               // 段间距（em 倍率）
+    letterSpacing: 0,               // 字距（em）
+    indent: 'book',                 // 缩进：book（跟随书）| 0–4 字
+    headAlign: 'book',              // 标题对齐：book | start | center
+    headSize: 'book',               // 标题字号：book | 正文字号的倍数
+    bookFonts: true,                // 使用书籍字体
     contentWidthRem: 42,            // 正文宽度（rem，滑动条 28–66）
     justify: false,                 // 两端对齐
     readerMode: 'paged',            // 阅读方式：paged（分页，点两侧翻页）| scroll
     writingMode: 'book',            // 排版方向：book（跟随书）| horizontal | vertical-rl | vertical-lr（竖排只在分页时生效）
     showNotes: false,               // 注释章末也显示
-    zhConvert: '',                  // 繁简：'' | t2s | s2t | s2tw | s2hk
-    spacingPreset: 'normal',        // 间距预设：compact | normal | loose | custom
+    zhConvert: '',                  // 繁简：'' | t2s | s2t
     hlColor: '',                    // 划线颜色（空＝跟随主题强调色）；新划线快照此色
-    readerPaper: 'follow',          // 阅读页配色：follow（跟随千幕）| white | cream | green | mist | night | custom
-    readerPaperCustom: null,        // 自定配色 { paper, ink }
-    readerThemes: [],               // 主题方案：配色＋字号行距段距页宽两端对齐存成一套（features/reader/qianmu-reader-theme.js）
+    readerPaper: 'follow',          // 当前主题 id：内置 follow | white | cream | green | mist | night，或自建主题的 id
+    readerThemes: [],               // 自建主题 [{ id, name, paper, ink, type, own }]（features/reader/qianmu-reader-theme.js）
+    readerThemeTweaks: {},          // 内置主题上的改动（颜色、主题上的排版值）
+    typeScope: null,                // 排版生效范围 { def, items }
+    readerSheet: null,              // 设置窗的位置与不透明度
     fallbackChapterChars: 2400,     // 分章失败时的字数兜底
     voiceCacheLimit: 100,           // 伴读语音条缓存上限（条），用户可自定义
     bgCustom: '',                   // 阅读背景自定义 CSS（DIY，1B 接线）
@@ -30401,13 +30407,15 @@ async function coreadTocEdit(op) {
     refreshReaderPortal();
   } catch (error) { console.warn(`[${MODULE_NAME}] toc edit`, error); toast('目录没能改好，请重试。', 'warning'); }
 }
+// 此刻生效的排版值：按「排版生效范围」取全局或当前主题（本书主题优先）上的值
+function coreadReaderType() { return resolveReaderType(coread(), coreadBookMeta(readerView?.bookId)); }
 function coreadReaderTypography() {
-  return reader.readerTypography(coread(), { styled: !!readerContentCache?.styled, comic: coreadBookMeta(readerView?.bookId)?.mode === 'comic' });
+  return reader.readerTypography(coreadReaderType(), { styled: !!readerContentCache?.styled, comic: coreadBookMeta(readerView?.bookId)?.mode === 'comic' });
 }
 // 分页或滚动、横竖（features/reader/qianmu-reader-paginator.js）；漫画走自己的路
 function coreadReaderLayout() {
   const cache = readerContentCache;
-  return reader.readerLayout(coread(), { comic: coreadBookMeta(readerView?.bookId)?.mode === 'comic', writing: cache?.writing, pageProgression: cache?.pageProgression });
+  return reader.readerLayout({ readerMode: coread().readerMode, writingMode: coreadReaderType().writingMode }, { comic: coreadBookMeta(readerView?.bookId)?.mode === 'comic', writing: cache?.writing, pageProgression: cache?.pageProgression });
 }
 function coreadCreateBookView() {
   const cache = readerContentCache, bookId = readerView.bookId;
@@ -30450,8 +30458,8 @@ function coreadPaintReaderShell() {
   const page = root.querySelector('.sd-reader-prog-page'); if (page) page.textContent = `${ci + 1} / ${total}`;
   const slider = root.querySelector('.sd-reader-prog-slider'); if (slider) slider.value = String(ci);
   const pct = root.querySelector('.sd-reader-prog-pct'); if (pct) pct.firstChild.textContent = String(Math.max(0, Math.min(100, meta?.progress || 0)));
-  root.querySelectorAll('.sd-reader-prev, .sd-reader-pageturn-prev').forEach((b) => { b.disabled = ci <= 0; });
-  root.querySelectorAll('.sd-reader-next, .sd-reader-pageturn-next').forEach((b) => { b.disabled = ci >= total - 1; });
+  root.querySelectorAll('.sd-reader-prev').forEach((b) => { b.disabled = ci <= 0; });
+  root.querySelectorAll('.sd-reader-next').forEach((b) => { b.disabled = ci >= total - 1; });
   const scan = root.querySelector('.sd-reader-comic-scan'); if (scan && cache.comic) scan.classList.toggle('active', reader.comicStatus(cache.comic, ci).currentDescribed);
   coreadPaintBookmark(root);
 }
@@ -30651,88 +30659,35 @@ function buildReaderStage() {
   let activePanel = COREAD_READER_PANELS.has(readerView.activePanel) ? readerView.activePanel : '';
   if (readerView.dialogPinned && !activePanel) activePanel = 'dialog';
   readerView.activePanel = activePanel;
-  const comicMode = meta.mode === 'comic', assistantMode = !!readerView.assistantOpen, paperTone = readerPaperOf(c), focusState = focusClockState();
+  const comicMode = meta.mode === 'comic', assistantMode = !!readerView.assistantOpen, paperTone = readerPaperOf(c, meta), focusState = focusClockState();
   const focusLinked = focusState.activity === 'reading' && (focusState.status === 'idle' ? focusState.bookId === meta.id : focusState.sessionBookId === meta.id);
-  const focusRunning = focusLinked && focusState.status !== 'idle', widthRem = Math.max(28, Math.min(66, c.contentWidthRem || 42));
+  const focusRunning = focusLinked && focusState.status !== 'idle', widthRem = coreadReaderType().contentWidthRem;
   return reader.renderReaderStageView({
     activePanel, barHidden: !!(readerView.barHidden || activePanel), pinned: !!readerView.dialogPinned, comicMode,
-    paperId: paperTone?.id || '', paperVars: readerPaperVars(c), drawerH: Math.max(180, Math.min(520, c.dialogHeight || 300)), listDrawerH: Math.max(220, Math.min(620, c.drawerHeight || 320)),
+    paperId: paperTone?.id || '', paperVars: readerPaperVars(c, meta), drawerH: Math.max(180, Math.min(520, c.dialogHeight || 300)), listDrawerH: Math.max(220, Math.min(620, c.drawerHeight || 320)),
     bookmarked: notesSource.notes.some((n) => n.kind === 'bookmark' && n.ch === ci), title: coreadZh(cache.chapters[ci]?.title || meta.title),
     focusLinked, focusRunning, focusMiniText: focusRunning ? focusClockFormat(focusClockRemainingMs(focusState)) : '专注',
     comicPageAnalyzed: comicMode && !!cache.comic && reader.comicStatus(cache.comic, ci).currentDescribed, comicBusy: coreadComicVisionBusy, comicSendPage: comicMode && coreadComicConfig().sendCurrentPage,
     bodyPad: widthToPad(widthRem), widthRem, ci, total, hlColor: sanitizeHexColor(c.hlColor) || '#d8a657',
     dTab: readerView.dialogTab === 'voice' ? 'voice' : 'chat', assistantMode, assistantBusy: readerAssistantBusy, dialogBusy, tipSeen: !!c.dialogTipSeen, quote: readerAssistant.quote || '',
     pct: Math.max(0, Math.min(100, meta.progress || 0)), duration: formatReadDuration(meta.readMs),
-    fontSize: c.fontSizePx || 19, preset: c.spacingPreset || 'normal', lineHeight: c.lineHeight || 1.9, paraSpacing: c.paraSpacing || 1, justify: !!c.justify,
-    readerMode: c.readerMode, writingMode: c.writingMode, styled: !!cache.styled, showNotes: !!c.showNotes, zhConvert: c.zhConvert || '',
   }, {
+    ...reader.renderReaderSettings(c, meta, { ui: readerView, info: coreadReaderSettingsInfo() }, htmlEscape),
     toc: reader.tocEditToggle(cache) + reader.renderReaderTocRows(reader.tocDisplayRows(cache), ci, (s) => htmlEscape(coreadZh(s))),
     notes: renderReaderNotes(notesSource), marks: renderReaderMarks(notesSource),
     chat: assistantMode ? renderReaderAssistantMessages() : renderReaderDialogMessages(), voice: renderReaderVoiceClips(),
-    pendingImages: coreadPendingImagesHtml(), themeRows: renderReaderThemeRows(c), center: renderCompanionMoreBody(),
+    pendingImages: coreadPendingImagesHtml(), center: renderCompanionMoreBody(),
   }, htmlEscape);
 }
 
-// 阅读设置里的配色与方案两行。配色：跟随千幕、几种纸色、自定（展开纸色与字色）；方案：存着的整套，点一下换上，＋存当前。
-function renderReaderThemeRows(c) {
-  const tone = readerPaperOf(c), current = tone?.id || 'follow';
-  const swatch = (item) => {
-    const active = item.id === current ? ' active' : '';
-    const face = item.paper ? `<span class="sd-reader-paper-face" style="background:${item.paper};color:${item.ink}">文</span>`
-      : item.id === 'custom' ? '<span class="sd-reader-paper-face is-icon"><i class="fa-solid fa-palette"></i></span>' : '<span class="sd-reader-paper-face is-icon">幕</span>';
-    return `<button type="button" class="sd-reader-paper-opt${active}" data-paper="${item.id}" title="${htmlEscape(item.name)}" aria-label="${htmlEscape(item.name)}" aria-pressed="${!!active}">${face}<small>${htmlEscape(item.name)}</small></button>`;
-  };
-  const custom = readerPaperOf({ ...c, readerPaper: 'custom' });
-  const themes = normalizeReaderThemes(c.readerThemes);
-  return `<div class="sd-reader-typo-row sd-reader-paper-row"><span>配色</span><div class="sd-reader-paper-list">${READER_PAPERS.map(swatch).join('')}</div></div>
-          <div class="sd-reader-typo-row sd-reader-paper-custom"${current === 'custom' ? '' : ' hidden'}><span></span>
-            <label>纸<input type="color" class="sd-reader-paper-color" data-part="paper" value="${custom.paper}"></label>
-            <label>字<input type="color" class="sd-reader-paper-color" data-part="ink" value="${custom.ink}"></label></div>
-          <div class="sd-reader-typo-row sd-reader-theme-row"><span>方案</span><div class="sd-reader-theme-list">${themes.map((t) => `<button type="button" class="sd-reader-theme-opt${sameReaderTheme(c, t) ? ' active' : ''}" data-theme="${htmlEscape(t.id)}"${t.paper !== 'follow' ? ` style="--rd-chip:${readerPaperOf({ readerPaper: t.paper, readerPaperCustom: t.custom })?.paper}"` : ''}>${htmlEscape(t.name)}</button>`).join('')}
-            <button type="button" class="sd-reader-theme-save" title="存为方案" aria-label="存为方案"><i class="fa-solid fa-plus"></i></button>
-            ${themes.length ? '<button type="button" class="sd-reader-theme-manage" title="管理方案" aria-label="管理方案"><i class="fa-solid fa-pen"></i></button>' : ''}</div></div>`;
-}
-
-// 配色就地换：只改阅读层根节点上的标记与两个颜色变量，不重画、不动滚动位置。
-function applyReaderPaperInPlace(stageRoot) {
-  const stage = stageRoot.querySelector('.sd-reader-stage') || stageRoot, tone = readerPaperOf(coread());
-  if (tone) { stage.dataset.paper = tone.id; stage.style.setProperty('--rd-paper', tone.paper); stage.style.setProperty('--rd-ink', tone.ink); }
-  else { delete stage.dataset.paper; stage.style.removeProperty('--rd-paper'); stage.style.removeProperty('--rd-ink'); }
-  stageRoot.querySelectorAll('.sd-reader-paper-opt').forEach((b) => { const on = b.dataset.paper === (tone?.id || 'follow'); b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
-  const customRow = stageRoot.querySelector('.sd-reader-paper-custom'); if (customRow) customRow.hidden = tone?.id !== 'custom';
-}
-
-// 排版或配色变了以后，哪个方案正好对得上就点亮哪个。
-function syncReaderThemeChips(stageRoot) {
-  const themes = normalizeReaderThemes(coread().readerThemes);
-  stageRoot.querySelectorAll('.sd-reader-theme-opt').forEach((b) => b.classList.toggle('active', !!themes.find((t) => t.id === b.dataset.theme && sameReaderTheme(coread(), t))));
-}
-
-// 管理方案：改名、删除（再点撤回），确定后一次改完。
-async function coreadManageReaderThemes() {
-  const themes = normalizeReaderThemes(coread().readerThemes);
-  const context = ctx(), Popup = context.Popup;
-  if (!themes.length || !Popup || !context.POPUP_TYPE) return false;
-  const wrap = document.createElement('div');
-  wrap.className = 'sd-reader-tagedit';
-  wrap.innerHTML = themes.map((t) => `<div class="sd-reader-tagedit-row sd-reader-themeedit-row" data-theme="${htmlEscape(t.id)}">
-      <input type="text" class="text_pole sd-reader-tagedit-name" maxlength="16" value="${htmlEscape(t.name)}" aria-label="名字">
-      <button type="button" class="sd-reader-tagedit-del" title="删除" aria-label="删除" aria-pressed="false"><i class="fa-solid fa-trash"></i></button>
-    </div>`).join('');
-  wrap.querySelectorAll('.sd-reader-tagedit-del').forEach((button) => button.addEventListener('click', () => {
-    const row = button.closest('.sd-reader-tagedit-row'), removed = !row.classList.contains('is-removed');
-    row.classList.toggle('is-removed', removed); button.setAttribute('aria-pressed', String(removed));
-    button.innerHTML = `<i class="fa-solid ${removed ? 'fa-rotate-left' : 'fa-trash'}"></i>`;
-  }));
-  let result;
-  try { result = await new Popup(wrap, context.POPUP_TYPE.CONFIRM, '', { okButton: '确定', cancelButton: '取消' }).show(); }
-  catch (error) { console.warn(`[${MODULE_NAME}] reader theme manager failed`, error); return false; }
-  if (result !== true && String(result) !== '1') return false;
-  const rows = new Map([...wrap.querySelectorAll('.sd-reader-tagedit-row')].map((row) => [row.dataset.theme, row]));
-  coread().readerThemes = normalizeReaderThemes(themes.filter((t) => !rows.get(t.id)?.classList.contains('is-removed'))
-    .map((t) => ({ ...t, name: String(rows.get(t.id)?.querySelector('.sd-reader-tagedit-name')?.value || '').trim() || t.name })));
-  saveSettings();
-  return true;
+// 设置抽屉与设置窗要的书的情况；字体只显示千幕字体库此刻用在正文、引用上的那一款
+function coreadReaderSettingsInfo() {
+  const names = { body: '', quote: '' };
+  try {
+    const lib = fontLibrary.read();
+    for (const key of ['body', 'quote']) if (lib[key]?.enabled) names[key] = lib.fonts.find((font) => font.id === lib[key].fontId)?.name || '';
+  } catch (error) { console.warn(`[${MODULE_NAME}] reader font names`, error); }
+  return { comic: coreadBookMeta(readerView?.bookId)?.mode === 'comic', styled: !!readerContentCache?.styled, fonts: names };
 }
 
 // 胶囊左右滑开关（替代方框勾选）：checkbox + 轨道 + 滑块，纯 CSS 动画。
@@ -31987,80 +31942,16 @@ function bindReaderStageEvents(stageRoot) {
   q('.sd-reader-prev')?.addEventListener('click', goPrevChapter);
   q('.sd-reader-next')?.addEventListener('click', goNextChapter);
   // 边缘翻页箭头（复用上下章逻辑·不触发底栏收放）
-  q('.sd-reader-pageturn-prev')?.addEventListener('click', (e) => { e.stopPropagation(); goPrevChapter(); });
-  q('.sd-reader-pageturn-next')?.addEventListener('click', (e) => { e.stopPropagation(); goNextChapter(); });
 
-  // ── 排版调节：只换书视图里的用户覆盖层，按页首那个字落回原处，不重渲染 ──
   const bodyEl = q('.sd-reader-body');
-  const article = q('.sd-reader-article');
-  const retype = () => readerBookView?.setTypography(coreadReaderTypography());
-  const typoInput = (sel, apply, label) => q(sel)?.addEventListener('input', (e) => {
-    apply(Number(e.target.value)); saveSettings(); retype();
-    const v = q(`${sel}-val`); if (v) v.textContent = label();
+  // ── 设置抽屉与设置窗（features/reader/qianmu-reader-settings.js）：改排版只换书视图的覆盖层或排法，按页首那个字落回 ──
+  reader.bindReaderSettings(stageRoot, {
+    coread, book: () => coreadBookMeta(readerView.bookId), ui: readerView, info: coreadReaderSettingsInfo, save: saveSettings,
+    apply: ({ type, layout }) => { if (layout) readerBookView?.setLayout(coreadReaderLayout()); if (type) readerBookView?.setTypography(coreadReaderTypography()); },
+    zh: coreadSetZh, showNotes: (on) => readerBookView?.setShowNotes(on), closeDrawer: () => coreadSetReaderActivePanel(''),
+    prompt: (title, label, value) => coreadPromptText(title, label, value), toast, icons: applyQianmuIcons, esc: htmlEscape, widthToPad,
+    warn: (message, error) => console.warn(`[${MODULE_NAME}] ${message}`, error),
   });
-  typoInput('.sd-reader-font', (n) => { coread().fontSizePx = n || 19; }, () => String(coread().fontSizePx));
-  typoInput('.sd-reader-lh', (n) => { coread().lineHeight = n || 1.9; coread().spacingPreset = 'custom'; }, () => coread().lineHeight.toFixed(1));
-  typoInput('.sd-reader-para', (n) => { coread().paraSpacing = n || 1; coread().spacingPreset = 'custom'; }, () => coread().paraSpacing.toFixed(1));
-  q('.sd-reader-width')?.addEventListener('input', (e) => {
-    const w = Number(e.target.value) || 42;
-    coread().contentWidthRem = w; saveSettings();
-    if (article) article.style.maxWidth = `${w}rem`;
-    if (bodyEl) bodyEl.style.setProperty('--sd-rd-px', `${widthToPad(w)}%`);   // 窄屏靠内边距生效；书视图量到尺寸变了自己落回锚点
-    const v = q('.sd-reader-width-val'); if (v) v.textContent = String(w);
-  });
-  q('.sd-reader-justify')?.addEventListener('change', (e) => { coread().justify = !!e.target.checked; saveSettings(); retype(); });
-  // 翻页（分页／滚动）与方向：原地改按钮，书视图按锚点换排法
-  stageRoot.querySelectorAll('.sd-reader-layout-row button').forEach((btn) => btn.addEventListener('click', () => {
-    if (btn.dataset.readerMode) coread().readerMode = btn.dataset.readerMode; else coread().writingMode = btn.dataset.writingMode;
-    saveSettings();
-    const c = coread(), scroll = c.readerMode === 'scroll';
-    stageRoot.querySelectorAll('.sd-reader-layout-row button').forEach((b) => { b.classList.toggle('active', b.dataset.readerMode ? b.dataset.readerMode === (scroll ? 'scroll' : 'paged') : b.dataset.writingMode === (c.writingMode || 'book')); if (b.dataset.writingMode) b.disabled = scroll; });
-    readerBookView?.setLayout(coreadReaderLayout());
-  }));
-  stageRoot.querySelectorAll('.sd-reader-zh-row button').forEach((btn) => btn.addEventListener('click', () => void coreadSetZh(btn.dataset.zh)));
-  q('.sd-reader-shownotes')?.addEventListener('change', (e) => { coread().showNotes = !!e.target.checked; saveSettings(); readerBookView?.setShowNotes(coread().showNotes); });
-  // 间距预设：紧凑 / 适中 / 宽松 → 一键套行距+段距；自定义钮展开独立滑块
-  stageRoot.querySelectorAll('.sd-reader-preset-row .sd-reader-preset-seg button').forEach((btn) => btn.addEventListener('click', () => {
-    applySpacingPreset(btn.dataset.preset, stageRoot);
-  }));
-  q('.sd-reader-preset-custom')?.addEventListener('click', () => {
-    const wrap = q('.sd-reader-custom-wrap');
-    const open = wrap?.classList.toggle('open');
-    coread().spacingPreset = open ? 'custom' : (coread().spacingPreset === 'custom' ? 'normal' : coread().spacingPreset);
-    q('.sd-reader-preset-custom')?.classList.toggle('active', !!open);
-    if (!open) applySpacingPreset(coread().spacingPreset, stageRoot);
-    saveSettings();
-  });
-  // 配色与方案
-  stageRoot.querySelectorAll('.sd-reader-paper-opt').forEach((btn) => btn.addEventListener('click', () => {
-    const c = coread();
-    if (btn.dataset.paper === 'custom' && !c.readerPaperCustom) { const tone = readerPaperOf(c) || readerPaperOf({ readerPaper: 'custom' }); c.readerPaperCustom = { paper: tone.paper, ink: tone.ink }; }
-    c.readerPaper = btn.dataset.paper; saveSettings(); applyReaderPaperInPlace(stageRoot);
-    stageRoot.querySelectorAll('.sd-reader-paper-color').forEach((input) => { input.value = readerPaperOf({ ...c, readerPaper: 'custom' })[input.dataset.part]; });
-  }));
-  stageRoot.querySelectorAll('.sd-reader-paper-color').forEach((input) => {
-    input.addEventListener('input', () => {
-      const c = coread(), base = readerPaperOf({ ...c, readerPaper: 'custom' });
-      c.readerPaperCustom = { paper: base.paper, ink: base.ink, [input.dataset.part]: input.value };
-      c.readerPaper = 'custom'; applyReaderPaperInPlace(stageRoot);
-    });
-    input.addEventListener('change', () => { saveSettings(); syncReaderThemeChips(stageRoot); });
-  });
-  stageRoot.querySelectorAll('.sd-reader-theme-opt').forEach((btn) => btn.addEventListener('click', () => {
-    const theme = normalizeReaderThemes(coread().readerThemes).find((t) => t.id === btn.dataset.theme);
-    if (!theme || sameReaderTheme(coread(), theme)) return;
-    applyReaderTheme(coread(), theme); saveSettings(); refreshReaderPortal();
-  }));
-  q('.sd-reader-theme-save')?.addEventListener('click', async () => {
-    const c = coread(), list = normalizeReaderThemes(c.readerThemes);
-    const name = await coreadPromptText('存为方案', '方案名字', `方案 ${list.length + 1}`, { okButton: '保存' });
-    if (name == null || !String(name).trim() || !readerView) return;
-    c.readerThemes = saveReaderTheme(list, c, name, uid('rdt')); saveSettings(); refreshReaderPortal();
-  });
-  q('.sd-reader-theme-manage')?.addEventListener('click', async () => { if (await coreadManageReaderThemes() && readerView) refreshReaderPortal(); });
-  // 字号、间距、页宽、对齐动过以后，重新看哪个方案对得上
-  q('.sd-reader-typo-inner')?.addEventListener('input', () => syncReaderThemeChips(stageRoot));
-  q('.sd-reader-typo-inner')?.addEventListener('click', () => setTimeout(() => syncReaderThemeChips(stageRoot), 0));
   // 对话抽屉：开合 + 拖拽调高 + 图钉固定（占位·1B 接入对话内容）
   q('.sd-reader-dialog-btn')?.addEventListener('click', () => togglePanel('.sd-reader-dialog'));
   bindDialogGrip(q('.sd-reader-dialog'), q('.sd-reader-dialog-grip'));
@@ -33203,22 +33094,6 @@ function bindDialogGrip(panel, grip) {
   };
   grip.addEventListener('mousedown', onDown);
   grip.addEventListener('touchstart', onDown, { passive: false });
-}
-
-// 间距预设 → 行距/段距数值；同步滑块与正文（不重建 portal）
-function applySpacingPreset(preset, stageRoot) {
-  const map = { compact: { lh: 1.5, para: 0.6 }, normal: { lh: 1.9, para: 1.0 }, loose: { lh: 2.3, para: 1.6 } };
-  const p = map[preset]; if (!p) return;
-  const c = coread();
-  c.spacingPreset = preset; c.lineHeight = p.lh; c.paraSpacing = p.para; saveSettings();
-  readerBookView?.setTypography(coreadReaderTypography());
-  stageRoot.querySelectorAll('.sd-reader-preset-row .sd-reader-preset-seg button').forEach((b) => b.classList.toggle('active', b.dataset.preset === preset));
-  stageRoot.querySelector('.sd-reader-preset-custom')?.classList.remove('active');
-  stageRoot.querySelector('.sd-reader-custom-wrap')?.classList.remove('open');
-  const lh = stageRoot.querySelector('.sd-reader-lh'); if (lh) lh.value = String(p.lh);
-  const pa = stageRoot.querySelector('.sd-reader-para'); if (pa) pa.value = String(p.para);
-  const lhv = stageRoot.querySelector('.sd-reader-lh-val'); if (lhv) lhv.textContent = p.lh.toFixed(1);
-  const pav = stageRoot.querySelector('.sd-reader-para-val'); if (pav) pav.textContent = p.para.toFixed(1);
 }
 
 // 原地重画划线 + 笔记/书签列表（不重建 portal·不丢滚动位置·划线/取消/记笔记后调用）

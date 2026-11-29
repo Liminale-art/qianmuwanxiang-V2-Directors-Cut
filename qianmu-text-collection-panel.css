@@ -70,6 +70,9 @@ body:not(.sd-prose-layout) .qm-collection-panel .qm-collection-text > .qm-collec
 body.sd-prose-layout .qm-collection-panel .qm-collection-plain > p { text-align: start; }
 /* ST 只在 .mes 里去掉 <q> 自带的引号（原文的引号已在 q 里面）；阅读页不在 .mes 里，同样去掉，否则引号会出现两遍。 */
 .qm-collection-panel .mes_text q::before, .qm-collection-panel .mes_text q::after { content: ''; }
+/* 阅读页照常滚动，只是不显示滚动条。 */
+.qm-collection-panel .qm-collection-text { scrollbar-width: none; }
+.qm-collection-panel .qm-collection-text::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .qm-collection-panel .qm-collection-editor { display: block; border: 0; border-radius: 8px; background: var(--sd-input-bg, #8881); outline: none; box-shadow: none; }
 .qm-collection-panel .qm-collection-editor:focus { outline: none; box-shadow: none; }
 .qm-collection-panel .qm-collection-editor > :is(p, div) { min-height: 1.55em; }

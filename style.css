@@ -1022,8 +1022,9 @@ html body #zmer-universal-toast-theme-layer { z-index: 2147483646 !important; }
 #story-director-floor-nav .qm-regex-preset-current { flex: 0 1 auto; min-width: 0; margin-left: auto; padding: 2px 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-radius: var(--qm-button-radius, 7px); background: color-mix(in srgb, var(--sd-primary) 12%, transparent); color: var(--sd-primary); font-size: var(--qm-type-caption); font-weight: 600; }
 #story-director-floor-nav .qm-regex-preset-group-caret { flex: none; font-size: .72em; color: var(--sd-muted); transition: transform .15s ease; }
 #story-director-floor-nav .qm-regex-preset-group-head[aria-expanded="true"] .qm-regex-preset-group-caret { transform: rotate(90deg); }
-#story-director-floor-nav .qm-regex-preset-dir { display: none; flex-direction: column; gap: 1px; min-width: 0; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--sd-hairline); }
+#story-director-floor-nav .qm-regex-preset-dir { display: none; flex-direction: column; gap: 1px; min-width: 0; max-height: min(52vh, 420px); margin-top: 6px; padding-top: 6px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; border-top: 1px solid var(--sd-hairline); }
 #story-director-floor-nav .qm-regex-preset-box.is-open > .qm-regex-preset-dir { display: flex; }
+#story-director-floor-nav .qm-regex-preset-dir > * { flex: none; }
 #story-director-floor-nav .qm-regex-preset-group { display: flex; flex-direction: column; min-width: 0; }
 #story-director-floor-nav .qm-regex-preset-group-head { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; min-height: 32px; margin: 0; padding: 0 8px; border: 0; border-radius: var(--qm-button-radius, 7px); background: transparent; color: var(--sd-text); font-size: var(--qm-type-body); text-align: left; cursor: pointer; }
 #story-director-floor-nav .qm-regex-preset-group-label { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
@@ -1057,7 +1058,7 @@ html body #zmer-universal-toast-theme-layer { z-index: 2147483646 !important; }
 #story-director-floor-nav .qm-regex-preset-group-row > .qm-regex-preset-group-head { flex: 1 1 auto; }
 #story-director-floor-nav .qm-regex-preset-group-pick { flex: none; display: inline-flex; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
 #story-director-floor-nav .qm-regex-preset-group-pick:focus-visible { outline: 2px solid var(--sd-primary); outline-offset: 2px; border-radius: 4px; }
-#story-director-floor-nav .qm-regex-preset-pickbar { margin-top: 6px; }
+#story-director-floor-nav .qm-regex-preset-pickbar { position: sticky; bottom: 0; z-index: 1; flex: none; margin-top: 6px; }
 #story-director-floor-nav .qm-regex-preset-pickbar .qm-regex-selact[data-armed] { color: #fff; background: var(--sd-danger, #d9534f); }
 @media (prefers-reduced-motion: reduce) {
   #story-director-floor-nav .qm-regex-preset-group-caret,
@@ -5735,29 +5736,6 @@ body.sd-qm-modal-open #qr--buttons { display: none !important; }
   --sd-pre: color-mix(in srgb, var(--rd-ink) 7%, var(--rd-paper));
   background: var(--rd-paper); color: var(--rd-ink);
 }
-.sd-reader-paper-list, .sd-reader-theme-list { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.sd-reader-paper-opt {
-  display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 0; border: 0; background: transparent; color: var(--sd-muted); cursor: pointer; font: inherit;
-}
-.sd-reader-paper-opt small { font-size: 10.5px; line-height: 1.2; white-space: nowrap; }
-.sd-reader-paper-face {
-  width: 30px; height: 30px; border-radius: 50%; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
-  font-size: 13px; border: 1px solid var(--sd-border); box-shadow: 0 1px 3px rgba(0, 0, 0, .12);
-}
-.sd-reader-paper-face.is-icon { background: var(--sd-glass); color: var(--sd-text); }
-.sd-reader-paper-opt.active { color: var(--sd-accent); }
-.sd-reader-paper-opt.active .sd-reader-paper-face { outline: 2px solid var(--sd-accent); outline-offset: 2px; }
-.sd-reader-paper-custom[hidden] { display: none !important; }
-.sd-reader-paper-custom label { display: inline-flex; align-items: center; gap: 6px; color: var(--sd-muted); font-size: .86em; margin-right: 10px; }
-.sd-reader-paper-color { width: 30px; height: 26px; padding: 0; border: 1px solid var(--sd-border); border-radius: 7px; background: none; cursor: pointer; }
-.sd-reader-theme-opt, .sd-reader-theme-save, .sd-reader-theme-manage {
-  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; cursor: pointer;
-  border: 1px solid var(--sd-border); background: var(--sd-glass-weak); color: var(--sd-text); font: inherit; font-size: .84em;
-}
-.sd-reader-theme-opt[style*="--rd-chip"]::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--rd-chip); border: 1px solid var(--sd-border); }
-.sd-reader-theme-opt.active { border-color: var(--sd-accent); color: var(--sd-accent); background: var(--sd-glass); }
-.sd-reader-theme-save, .sd-reader-theme-manage { width: 28px; padding: 0; justify-content: center; color: var(--sd-muted); }
-.sd-reader-themeedit-row { grid-template-columns: minmax(0, 1fr) 34px; }
 
 /* 阅读器按钮：portal 挂在 body 上、不在 #story-director-modal 作用域内，故 .sd-btn 那套主样式够不着→
    会回落浏览器默认(浅字浅底/看不清)。这里把同款规则镜像到 portal 作用域，复用 portal 已复制的主题变量，
@@ -5823,24 +5801,6 @@ body.sd-qm-modal-open #qr--buttons { display: none !important; }
 .sd-reader-comic-mode .sd-reader-inline-img { max-height: none; border-radius: 4px; box-shadow: 0 8px 32px rgba(0,0,0,.2); }
 /* 小图（自然宽 <260px）：不放大、也不撑列宽·按原尺寸居中·JS 量到后打 -small 标记 */
 .sd-reader-inline-img.sd-reader-inline-img-small { max-width: none; }
-
-/* 左右翻页箭头：贴底栏上方·左右两端·半透明圆钮·随底栏隐现·首末章禁用淡出 */
-.sd-reader-pageturn {
-  position: absolute; bottom: 60px; z-index: 4;
-  width: 42px; height: 42px; display: inline-flex; align-items: center; justify-content: center;
-  border: 1px solid var(--sd-hairline); border-radius: 12px; cursor: pointer;
-  background: color-mix(in srgb, var(--sd-folder-head) 82%, transparent); color: var(--sd-muted);
-  font-size: 1.05em; transition: opacity .2s, color .16s, background .16s;
-}
-.sd-reader-pageturn-prev { left: 12px; }
-.sd-reader-pageturn-next { right: 12px; }
-/* 对话图钉固定时对话抽屉常驻底部，翻页钮抬到抽屉上方 */
-.sd-reader-dialog-pinned[data-reader-panel="dialog"] .sd-reader-pageturn { bottom: calc(var(--sd-rd-dialogh, 300px) + 16px); }
-.sd-reader-pageturn:hover:not(:disabled) { color: var(--sd-text); background: var(--sd-folder-head); }
-.sd-reader-pageturn:disabled { opacity: .28; cursor: default; }
-/* 隐操作栏时翻页钮一并淡出（沉浸阅读）；正文点击已由 body 处理 */
-.sd-reader-bar-hidden .sd-reader-pageturn { opacity: 0; pointer-events: none; }
-.sd-reader-bar-hidden .sd-reader-pageturn:disabled { opacity: 0; }
 
 /* 幕伴小助手与书友对话共用抽屉，只切换消息层与输入语义，不再占用阅读页悬浮空间。 */
 .sd-reader-assistant-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px 12px 18px; scrollbar-width: none; }
@@ -6665,8 +6625,83 @@ details.sd-reader-mcard > summary.sd-reader-mcard-head .sd-reader-inj-tag { marg
 .sd-reader-preset-seg button.active { background: var(--sd-folder-head); color: var(--sd-accent); font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
 .sd-reader-preset-custom { flex: 0 0 auto; width: 34px; height: 34px; background: var(--sd-glass-weak); border: 1px solid var(--sd-hairline); color: var(--sd-muted); cursor: pointer; border-radius: 8px; }
 .sd-reader-preset-custom.active { color: var(--sd-accent); border-color: var(--sd-accent); }
-.sd-reader-custom-wrap { display: none; flex-direction: column; gap: 14px; }
-.sd-reader-custom-wrap.open { display: flex; }
+
+/* 阅读设置（R3，features/reader/qianmu-reader-settings*.js）：主题卡、抽屉底部两键、设置窗。圆角跟外观（纸间为直角） */
+.sd-reader-tcards { display: flex; gap: 10px; overflow-x: auto; padding: 4px 4px 6px; margin: 0 -4px; scrollbar-width: none; }
+.sd-reader-tcards::-webkit-scrollbar { display: none; }
+.sd-reader-tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 14px 6px; padding: 4px 2px; }
+.sd-reader-tcard { flex: 0 0 auto; min-width: 52px; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 0; border: 0; background: transparent; color: var(--sd-muted); cursor: pointer; font: inherit; }
+.sd-reader-tcard small { font-size: 10.5px; line-height: 1.2; max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-reader-tcard-face {
+  position: relative; width: 42px; height: 54px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: var(--qm-card-radius, 8px); background: var(--tc-paper); color: var(--tc-ink); border: 1px solid var(--sd-border);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .12); font-size: 15px;
+}
+.sd-reader-tcard.is-follow .sd-reader-tcard-face { background: var(--sd-glass); color: var(--sd-text); }
+.sd-reader-tcard.active { color: var(--sd-accent); }
+.sd-reader-tcard.active .sd-reader-tcard-face { outline: 2px solid var(--sd-accent); outline-offset: 2px; }
+.sd-reader-tcard-book { position: absolute; right: -7px; bottom: -7px; width: 18px; height: 18px; border-radius: 50%; background: var(--sd-accent); color: var(--sd-folder-head); display: flex; align-items: center; justify-content: center; font-size: 10px; }
+.sd-reader-quick-foot { display: flex; gap: 8px; }
+.sd-reader-quick-btn, .sd-reader-tool {
+  flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 12px; min-width: 0;
+  border: 1px solid var(--sd-hairline); background: var(--sd-glass-weak); color: var(--sd-text); font: inherit; font-size: .86em;
+  border-radius: var(--qm-button-radius, 9px); cursor: pointer;
+}
+.sd-reader-quick-btn > i:last-child:not(:first-child) { margin-left: auto; color: var(--sd-muted); }
+.sd-reader-quick-btn.active, .sd-reader-tool.active { color: var(--sd-accent); border-color: var(--sd-accent); }
+.sd-reader-tool { height: 34px; font-size: .84em; }
+.sd-reader-tool:disabled { opacity: .4; cursor: default; }
+.sd-reader-tool.is-armed { color: var(--sd-danger, #c0392b); border-color: currentColor; }
+.sd-reader-sheet {
+  position: absolute; z-index: 12; left: var(--sheet-x, 24px); top: var(--sheet-y, 64px); width: min(360px, calc(100% - 16px));
+  max-height: calc(100% - var(--sheet-y, 64px) - 12px); display: flex; flex-direction: column; box-sizing: border-box;
+  background: var(--sd-folder-head); color: var(--sd-text); border: 1px solid var(--sd-hairline); border-radius: var(--qm-card-radius, 14px);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .26); opacity: var(--sheet-alpha, 1); transition: opacity .15s;
+}
+.sd-reader-sheet[hidden] { display: none !important; }
+.sd-reader-sheet.is-dragging { transition: none; user-select: none; }
+.sd-reader-sheet-head { display: flex; align-items: center; gap: 6px; padding: 8px 8px 7px 10px; border-bottom: 1px solid var(--sd-hairline); cursor: move; touch-action: none; }
+.sd-reader-sheet-grip { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 32px; color: var(--sd-muted); opacity: .6; }
+.sd-reader-sheet-tabs { flex: 1; min-width: 0; display: flex; gap: 2px; }
+.sd-reader-sheet-tabs button, .sd-reader-anchors button {
+  flex: 1; min-width: 0; background: transparent; border: 0; color: var(--sd-muted); font: inherit; font-size: .88em; padding: 7px 4px;
+  border-radius: var(--qm-button-radius, 8px); cursor: pointer;
+}
+.sd-reader-sheet-tabs button.active { background: var(--sd-glass-weak); color: var(--sd-accent); font-weight: 600; }
+.sd-reader-sheet-close { flex: 0 0 auto; width: 32px; height: 32px; border: 0; background: transparent; color: var(--sd-muted); cursor: pointer; border-radius: var(--qm-button-radius, 8px); }
+.sd-reader-sheet-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 14px; overscroll-behavior: contain; }
+.sd-reader-sheet .sd-reader-typo-row > span:first-child { width: 56px; display: inline-flex; align-items: center; gap: 4px; }
+.sd-reader-sheet .sd-reader-typo-checks > .sd-reader-src { margin-left: 4px; }
+.sd-reader-sheet-title { font-weight: 600; color: var(--sd-text); font-size: .92em; }
+.sd-reader-sheet-group { display: flex; flex-direction: column; gap: 12px; scroll-margin-top: 44px; }
+.sd-reader-sheet-group h4 { margin: 6px 0 0; font-size: .78em; font-weight: 600; color: var(--sd-muted); letter-spacing: .08em; }
+.sd-reader-anchors { position: sticky; top: -12px; z-index: 1; display: flex; gap: 2px; margin: 0 -14px; padding: 4px 10px; background: var(--sd-folder-head); border-block: 1px solid var(--sd-hairline); }
+.sd-reader-anchors button { font-size: .82em; padding: 5px 4px; }
+.sd-reader-sheet-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.sd-reader-src.is-theme { width: 6px; height: 6px; border-radius: 50%; background: var(--sd-accent); display: inline-block; flex: 0 0 auto; }
+.sd-reader-src.is-locked { color: var(--sd-accent); font-size: 10px; display: inline-flex; }
+.sd-reader-scope-row > span:first-child { width: auto !important; flex: 0 0 auto; }
+.sd-reader-scope-list { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--sd-glass-weak); border-radius: var(--qm-card-radius, 10px); }
+.sd-reader-scope-item { display: flex; align-items: center; gap: 8px; font-size: .82em; color: var(--sd-muted); }
+.sd-reader-scope-item > span { width: 60px; flex: 0 0 auto; }
+.sd-reader-scope-item .sd-reader-preset-seg { padding: 2px; }
+.sd-reader-scope-item .sd-reader-preset-seg button { padding: 4px; }
+.sd-reader-lock { flex: 0 0 auto; width: 28px; height: 28px; border: 0; background: transparent; color: var(--sd-muted); cursor: pointer; opacity: .45; border-radius: var(--qm-button-radius, 7px); }
+.sd-reader-lock.active { color: var(--sd-accent); opacity: 1; }
+.sd-reader-swatch { position: relative; flex: 0 0 auto; width: 46px; height: 28px; box-sizing: border-box; border-radius: var(--qm-button-radius, 8px); border: 1px solid var(--sd-border); background: var(--sw); overflow: hidden; cursor: pointer; }
+.sd-reader-swatch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.sd-reader-color-row code { color: var(--sd-text); font-size: .92em; }
+.sd-reader-font-row > b { width: auto !important; flex: 1; min-width: 0; text-align: left !important; font-weight: 500 !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) {
+  .sd-reader-sheet {
+    left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: min(68%, 560px); opacity: 1;
+    border-width: 1px 0 0; border-radius: var(--qm-card-radius, 16px) var(--qm-card-radius, 16px) 0 0; padding-bottom: env(safe-area-inset-bottom);
+    box-shadow: 0 -10px 36px rgba(0, 0, 0, .22);
+  }
+  .sd-reader-sheet-head { cursor: default; padding-left: 8px; }
+  .sd-reader-sheet-grip { display: none; }
+  .sd-reader-opacity-row { display: none !important; }
+}
 
 /* ---------- 专注时钟 ---------- */
 #story-director-modal .sd-focus-hero {

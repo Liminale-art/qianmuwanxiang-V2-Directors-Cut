@@ -4,7 +4,7 @@
   "upstream": "https://github.com/BYVoid/OpenCC",
   "tag": "ver.1.4.2",
   "license": "Apache-2.0",
-  "scope": "Generated from upstream data/dictionary/*.txt. Unequal-length entries filtered out (key and value must have the same UTF-16 length; first candidate only), so display-only conversion never changes text length. Glyph conversion only: regional vocabulary tables (TWPhrases, HKPhrases) and generated tables are not included.",
+  "scope": "Generated from upstream data/dictionary/*.txt. Unequal-length entries filtered out (key and value must have the same UTF-16 length; first candidate only), so display-only conversion never changes text length. Glyph conversion only: regional tables (TW/HK variants and phrases) and generated tables are not included.",
   "sources": {
     "TSCharacters.txt": {
       "bytes": 104516,
@@ -33,34 +33,6 @@
       "entries": 49238,
       "kept": 49227,
       "dropped": 11
-    },
-    "TWVariants.txt": {
-      "bytes": 986,
-      "sha256": "e187278e119c427ca561180ac5da5b20e9f8681190458f35c327ce499e95a6a5",
-      "entries": 41,
-      "kept": 41,
-      "dropped": 0
-    },
-    "TWVariantsPhrases.txt": {
-      "bytes": 1107,
-      "sha256": "36df033675a2e9152927fa8419f0732a061cb4909c5060f25a5cfc9b08ffff06",
-      "entries": 12,
-      "kept": 12,
-      "dropped": 0
-    },
-    "HKVariants.txt": {
-      "bytes": 1001,
-      "sha256": "e5cd4345303224587102f2c9e4d2b67d2b7e349c6ce9152e4a118f4656cf7302",
-      "entries": 66,
-      "kept": 66,
-      "dropped": 0
-    },
-    "HKVariantsPhrases.txt": {
-      "bytes": 7028,
-      "sha256": "e23019c35405065d7ea174fe7487e0bde064b1af56532b3986033c9bb98e555c",
-      "entries": 272,
-      "kept": 272,
-      "dropped": 0
     }
   },
   "files": {
@@ -73,16 +45,6 @@
       "bytes": 978913,
       "sha256": "7c831cbe10529772dc1ad0733b3dcf10bfb2414342e1e2c83a428f3a1d1995f3",
       "entries": 52396
-    },
-    "tw.js": {
-      "bytes": 688,
-      "sha256": "3a5deae23a92315124e518df2d036e687dec3628116038320ba0b74214760db8",
-      "entries": 53
-    },
-    "hk.js": {
-      "bytes": 6673,
-      "sha256": "9dd3d364f218c8455dcaf99d5927aac3708bb99a6175e080183fc09b5b954c82",
-      "entries": 338
     },
     "LICENSE": {
       "bytes": 9165,

@@ -4,17 +4,15 @@
 // 数据是 OpenCC 词典生成的等长词条（vendor/opencc-data-*/，scripts/generate-opencc-data.mjs 生成），
 // 所以转换前后每段文字长度不变，阅读视图的映射表、划线、选区不用另记偏移。
 // 转换：自写的最长前向匹配，只在一段文字（一个文本节点）里匹配，跨标签的词组自然退回逐字。
-// 按需加载：第一次选用前什么都不载；繁→简一块（约 36 KB），简→繁一块（约 1 MB），台湾、香港字形各一小块，
-// 选了哪种才载哪几块。
-export const ZH_MODES = Object.freeze(['', 't2s', 's2t', 's2tw', 's2hk']);
+// 按需加载：第一次选用前什么都不载；繁→简一块（约 36 KB），简→繁一块（约 1 MB），
+// 选了哪种才载哪一块。
+export const ZH_MODES = Object.freeze(['', 't2s', 's2t']);
 
 const CHUNKS = {
   t2s: () => import('../../vendor/opencc-data-1.4.2/t2s.js'),
   s2t: () => import('../../vendor/opencc-data-1.4.2/s2t.js'),
-  tw: () => import('../../vendor/opencc-data-1.4.2/tw.js'),
-  hk: () => import('../../vendor/opencc-data-1.4.2/hk.js'),
 };
-const PLAN = { t2s: ['t2s'], s2t: ['s2t'], s2tw: ['s2t', 'tw'], s2hk: ['s2t', 'hk'] };
+const PLAN = { t2s: ['t2s'], s2t: ['s2t'] };
 
 /** 打包的词条串 → 一级转换 { map, first }。first：词首码元 → 以它开头的最长词条长度。 */
 export function parseDict(packed) {
@@ -45,7 +43,7 @@ export function convertStage(stage, text) {
   return from ? out + s.slice(from) : s;
 }
 
-/** 多级依次转换（s2tw = s2t 再台湾字形）。长度变了（数据坏了）就退回原文，保住坐标。 */
+/** 多级依次转换。长度变了（数据坏了）就退回原文，保住坐标。 */
 export function makeConverter(stages) {
   return text => {
     const s = String(text ?? '');

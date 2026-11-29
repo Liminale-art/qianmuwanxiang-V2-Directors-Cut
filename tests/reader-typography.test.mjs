@@ -5,9 +5,10 @@ import { readerTypography, typographyCss, baseCss, highlightGroup, highlightCss,
 import { sanitizeBookCss } from '../features/reader/qianmu-reader-css.js';
 
 test('the resolved typography takes the reader settings, clamped, with the old defaults', () => {
-  assert.deepEqual(readerTypography({}, {}), { fontSize: 19, lineHeight: 1.9, paraSpacing: 1, justify: false, styled: false, comic: false });
+  const plain = { letterSpacing: 0, indent: 'book', headAlign: 'book', headSize: 'book', bookFonts: true };
+  assert.deepEqual(readerTypography({}, {}), { fontSize: 19, lineHeight: 1.9, paraSpacing: 1, justify: false, styled: false, comic: false, ...plain });
   assert.deepEqual(readerTypography({ fontSizePx: 26, lineHeight: 2.3, paraSpacing: 1.6, justify: true }, { styled: true }),
-    { fontSize: 26, lineHeight: 2.3, paraSpacing: 1.6, justify: true, styled: true, comic: false });
+    { fontSize: 26, lineHeight: 2.3, paraSpacing: 1.6, justify: true, styled: true, comic: false, ...plain });
   const wild = readerTypography({ fontSizePx: '999;}*{color:red', lineHeight: -4, paraSpacing: 'x' }, { comic: 1 });
   assert.deepEqual([wild.fontSize, wild.lineHeight, wild.paraSpacing, wild.comic], [19, 1, 1, true], 'non-numbers fall back, numbers are clamped');
 });
@@ -65,4 +66,24 @@ test('at render time a book font-family without an embedded font falls back to t
   assert.doesNotMatch(out, /h1\{/, 'a rule left with nothing is dropped');
   assert.match(out, /\.x\{font-family:"qmf-abcd1234-f1",serif\}/);
   assert.match(sanitizeBookCss(css), /p\{font-family:serif;text-indent:2em\}/, 'import keeps the book CSS as it was');
+});
+
+test('R3 items: letter spacing, indent, heading align and size, book fonts; nothing is emitted at their defaults', () => {
+  const t = readerTypography({ letterSpacing: 0.05, indent: 3, headAlign: 'center', headSize: 1.5, bookFonts: false }, { styled: true });
+  assert.deepEqual([t.letterSpacing, t.indent, t.headAlign, t.headSize, t.bookFonts], [0.05, 3, 'center', 1.5, false]);
+  const css = typographyCss(t);
+  assert.match(css, /:not\(:where\(h1, h2, h3, h4, h5, h6, blockquote, pre, table, figure, \.qm-center\) \*\)\{letter-spacing:0\.05em;\}/, 'letter spacing on body paragraphs only');
+  assert.match(css, /\.qm-book-root:not\(\.qm-measure\) \.qm-body [^{]+:not\(\.qm-al\)\{text-indent:3em;\}/, 'indent skips centred paragraphs and pauses while they are measured');
+  assert.match(css, /\.qm-body :where\(h1, h2, h3, h4, h5, h6\)\{text-align:center;\}/);
+  assert.match(css, /\.qm-body :where\(h1, h2\)\{font-size:calc\(var\(--qm-fs\) \* 1\.5\);\}\.qm-body :where\(h3, h4, h5, h6\)\{font-size:calc\(var\(--qm-fs\) \* 1\.2\);\}/);
+  assert.match(css, /\.qm-html,\.qm-body,\.qm-body :where\(\*\):not\(\.qm-q\)\{font-family:inherit;\}/, 'book fonts off: the reading font, quotes keep theirs');
+  assert.equal((css.match(/!important/g) || []).length, 2);
+  const plain = typographyCss(readerTypography({}, { styled: true }));
+  assert.doesNotMatch(plain.slice(plain.indexOf('.qm-body{')), /letter-spacing|text-indent|font-family|:where\(h1, h2\)\{/);
+  // 旧书与 TXT：缩进跟随书＝两字；标题一项落在 .qm-title 上
+  const legacy = typographyCss(readerTypography({ indent: 0, letterSpacing: 0.1, headAlign: 'start', headSize: 1.2 }, {}));
+  assert.match(legacy, /\.qm-legacy p\{margin:0 0 var\(--qm-para\);text-indent:0em;line-height:var\(--qm-lh\);text-align:left;letter-spacing:0\.1em;\}/);
+  assert.match(legacy, /\.qm-legacy \.qm-title\{text-align:start;font-size:calc\(var\(--qm-fs\) \* 1\.2\);\}/);
+  const wild = readerTypography({ indent: 'x;}', headAlign: 'left}', headSize: '9', letterSpacing: '1;' }, {});
+  assert.deepEqual([wild.indent, wild.headAlign, wild.headSize, wild.letterSpacing], [2, 'book', 3, 0], 'non-values fall back, numbers are clamped');
 });

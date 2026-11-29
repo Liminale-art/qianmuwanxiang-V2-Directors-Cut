@@ -598,9 +598,11 @@ export function mountChatRegexView({ root, actions, notify = () => {} }) {
       const head = el('button', 'qm-regex-preset-group-head'); head.type = 'button';
       head.dataset.key = `preset-group:${row.base}`;
       head.setAttribute('aria-expanded', String(open));
-      head.setAttribute('aria-label', `${row.base}：${row.items.length} 个版本`);
+      // family：同一家族下的几个系列（组名是共同前缀），行上显示各自的名字；否则是一个系列的各版本。
+      const countText = `${row.items.length} 个${row.family ? '' : '版本'}`;
+      head.setAttribute('aria-label', `${row.base}：${countText}`);
       const arrow = el('i', 'fa-solid fa-chevron-right qm-regex-preset-group-caret'); arrow.setAttribute('aria-hidden', 'true');
-      head.append(el('span', 'qm-regex-preset-group-label', row.base), el('span', 'qm-regex-preset-group-count', `${row.items.length} 个版本`), arrow);
+      head.append(el('span', 'qm-regex-preset-group-label', row.base), el('span', 'qm-regex-preset-group-count', countText), arrow);
       head.addEventListener('click', () => {
         const next = head.getAttribute('aria-expanded') !== 'true';
         presetOpen.set(key, next);
@@ -608,7 +610,7 @@ export function mountChatRegexView({ root, actions, notify = () => {} }) {
         if (next) group.classList?.add('is-open'); else group.classList?.remove('is-open');
       });
       const body = el('div', 'qm-regex-preset-group-body');
-      for (const item of row.items) body.append(option(item.name, item.versionText ? `v${item.versionText}` : '原版', row.base));
+      for (const item of row.items) body.append(option(item.name, item.versionText ? `v${item.versionText}` : row.family ? undefined : '原版', row.family ? item.label || item.name : row.base));
       if (picking) {
         // 整组勾选：组头前一个勾选框，点按把这一组的版本全勾上或全取消。
         const members = row.items.map(item => item.name), count = members.filter(name => presetPicked.has(name)).length;

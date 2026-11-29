@@ -186,5 +186,8 @@ export function releasableImages(gone, others, cssImages, created) {
 /** 影子根里与排法有关的规则（放进 qm-user 层，压过书自己的 writing-mode）。 */
 export function layoutCss(layout = {}) {
   const writing = VERTICAL.test(layout.writing || '') ? layout.writing : 'horizontal-tb';
-  return `@layer qm-user{.qm-unit{writing-mode:${writing};}.qm-unit :where(.qm-html,.qm-body){writing-mode:inherit;}}`;
+  // 竖排时图不能大过一页：书里常写死 width（如 900px），竖排时宽是块方向，max-width:100% 拦不住，
+  // 图会伸出页框左边被裁掉。放在底层并加 !important（层叠里底层的 !important 压过书的样式，含书自己的 !important），只限尺寸上限。
+  const cap = writing === 'horizontal-tb' ? '' : '@layer qm-base{.qm-paged img{max-width:var(--qm-page-w) !important;max-height:var(--qm-page-h) !important;}}';
+  return `${cap}@layer qm-user{.qm-unit{writing-mode:${writing};}.qm-unit :where(.qm-html,.qm-body){writing-mode:inherit;}}`;
 }

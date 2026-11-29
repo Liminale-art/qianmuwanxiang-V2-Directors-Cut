@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { parseDict, convertStage, zhConverter, ZH_MODES } from '../features/reader/qianmu-reader-opencc.js';
 
 const DIR = new URL('../vendor/opencc-data-1.4.2/', import.meta.url);
-const CHUNKS = ['t2s', 's2t', 'tw', 'hk'];
+const CHUNKS = ['t2s', 's2t'];
 
 test('every generated entry is key+value of equal UTF-16 length; VENDOR.json says unequal entries were dropped', async () => {
   const vendor = JSON.parse(await readFile(new URL('VENDOR.json', DIR), 'utf8'));
@@ -42,9 +42,6 @@ test('one-to-many characters are disambiguated by phrases (发→發／髮, 后�
   const t2s = await zhConverter('t2s');
   assert.equal(t2s('發展與頭髮'), '发展与头发');
   assert.equal(t2s('以後的皇后'), '以后的皇后');
-  const tw = await zhConverter('s2tw'), hk = await zhConverter('s2hk');
-  assert.equal(tw('头发').length, 2);
-  assert.equal(hk('以后').length, 2);
 });
 
 test('longest forward match within one string; phrases cut across strings fall back to characters', async () => {

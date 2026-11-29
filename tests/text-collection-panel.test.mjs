@@ -532,6 +532,9 @@ test('header returns are left of title, copy is reading-only and short reading s
     assert.match(css, /font-family: var\(--qm-body-font, var\(--qm-prose-font, var\(--sd-font, inherit\)\)\); font-size: var\(--sd-prose-font-size, var\(--qm-prose-size, 1em\)\); letter-spacing: var\(--qm-prose-letter-spacing, normal\); line-height: 1\.55; text-align: justify/);
     assert.match(css, /margin: 0 0 \.75em;[^}]*text-indent: 2em/);
     assert.doesNotMatch(css, /textarea\)[^}]*font-size: 16px/);
+    // 阅读页照常滚动，不显示滚动条（11-29 用户）
+    assert.match(css, /\.qm-collection-text \{ scrollbar-width: none; \}/);
+    assert.match(css, /\.qm-collection-text::-webkit-scrollbar \{ display: none;/);
 });
 
 test('a full-text capture lays the text out for editing without taking focus; tapping the text is what starts editing', async t => {

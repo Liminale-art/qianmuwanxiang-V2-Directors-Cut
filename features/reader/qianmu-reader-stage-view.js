@@ -12,21 +12,6 @@ export function renderReaderTocRows(rows, ci, esc) {
 
 const hidden = (open) => (open ? ' aria-hidden="false"' : ' hidden inert aria-hidden="true"');
 
-// 设置抽屉里的「翻页」「方向」两行（S4）与「注释」「繁简」两行（S5，注释一行只在有原书样式的新书里出）：m.readerMode paged|scroll，m.writingMode book|horizontal|vertical-rl|vertical-lr。
-// 竖排只在分页时生效，滚动时「方向」一行变灰。漫画不出这两行。
-const READER_MODE_OPTS = [['paged', '分页'], ['scroll', '滚动']];
-const WRITING_MODE_OPTS = [['book', '跟随书'], ['horizontal', '横排'], ['vertical-rl', '竖排'], ['vertical-lr', '竖排左起']];
-const ZH_OPTS = [['', '原文'], ['t2s', '简体'], ['s2t', '繁体'], ['s2tw', '台湾'], ['s2hk', '香港']];
-export function renderReaderLayoutRows(m, esc) {
-  if (m.comicMode) return '';
-  const mode = m.readerMode === 'scroll' ? 'scroll' : 'paged', writing = WRITING_MODE_OPTS.some(([v]) => v === m.writingMode) ? m.writingMode : 'book';
-  const seg = (opts, attr, current, off) => opts.map(([v, label]) => `<button type="button" data-${attr}="${v}" class="${v === current ? 'active' : ''}"${off ? ' disabled' : ''}>${esc(label)}</button>`).join('');
-  return `<div class="sd-reader-typo-row sd-reader-layout-row"><span>翻页</span><div class="sd-reader-preset-seg">${seg(READER_MODE_OPTS, 'reader-mode', mode, false)}</div></div>
-          <div class="sd-reader-typo-row sd-reader-layout-row"><span>方向</span><div class="sd-reader-preset-seg sd-reader-writing-seg">${seg(WRITING_MODE_OPTS, 'writing-mode', writing, mode === 'scroll')}</div></div>
-          ${m.styled ? `<div class="sd-reader-typo-row sd-reader-typo-checks"><span>注释</span><label><input type="checkbox" class="sd-reader-shownotes"${m.showNotes ? ' checked' : ''}> <span>章末也显示</span></label></div>` : ''}
-          <div class="sd-reader-typo-row sd-reader-zh-row"><span>繁简</span><div class="sd-reader-preset-seg">${ZH_OPTS.map(([v, label]) => `<button type="button" data-zh="${v}" class="${v === (m.zhConvert || '') ? 'active' : ''}">${esc(label)}</button>`).join('')}</div></div>`;
-}
-
 export function renderReaderStageView(m, parts, esc) {
   const panel = m.activePanel;
   const busy = m.assistantMode ? m.assistantBusy : m.dialogBusy;
@@ -45,10 +30,6 @@ export function renderReaderStageView(m, parts, esc) {
       <div class="sd-reader-body" style="--sd-rd-px:${m.bodyPad}%;">
         <article class="sd-reader-article" style="max-width:${m.widthRem}rem"></article>
       </div>
-
-      <!-- 左右翻页（边缘悬浮·随操作栏隐现·首末章禁用）：复用上下章逻辑 -->
-      <button class="sd-reader-pageturn sd-reader-pageturn-prev" ${m.ci <= 0 ? 'disabled' : ''} title="上一章" aria-label="上一章"><i class="fa-solid fa-chevron-left"></i></button>
-      <button class="sd-reader-pageturn sd-reader-pageturn-next" ${m.ci >= m.total - 1 ? 'disabled' : ''} title="下一章" aria-label="下一章"><i class="fa-solid fa-chevron-right"></i></button>
 
       <!-- 划线工具浮窗（选区/点划线后弹·跟随选区定位·父级 划线|笔记，划线展开样式+取色） -->
       <div class="sd-reader-hltools" hidden>
@@ -146,30 +127,12 @@ export function renderReaderStageView(m, parts, esc) {
         </div>
       </div>
 
-      <!-- 设置抽屉：字号 / 间距预设(+自定义) / 两端对齐 -->
+      <!-- 设置抽屉（快捷几行）与设置窗（主题／配色／排版／字体）：标记在 qianmu-reader-settings-view.js -->
       <div class="sd-reader-panel sd-reader-typo${panel === 'typo' ? ' open' : ''}" data-reader-panel="typo"${hidden(panel === 'typo')}>
         <div class="sd-reader-panel-grip"></div>
-        <div class="sd-reader-typo-inner">
-          ${parts.themeRows}
-          <div class="sd-reader-typo-row"><span>字号</span><input type="range" class="sd-reader-font" min="14" max="30" step="1" value="${m.fontSize}"><b class="sd-reader-font-val">${m.fontSize}</b></div>
-          <div class="sd-reader-typo-row sd-reader-preset-row">
-            <span>间距</span>
-            <div class="sd-reader-preset-seg">
-              <button data-preset="compact" class="${m.preset === 'compact' ? 'active' : ''}">紧凑</button>
-              <button data-preset="normal" class="${m.preset === 'normal' ? 'active' : ''}">适中</button>
-              <button data-preset="loose" class="${m.preset === 'loose' ? 'active' : ''}">宽松</button>
-            </div>
-            <button class="sd-reader-preset-custom ${m.preset === 'custom' ? 'active' : ''}" title="自定义间距"><i class="fa-solid fa-sliders"></i></button>
-          </div>
-          <div class="sd-reader-custom-wrap${m.preset === 'custom' ? ' open' : ''}">
-            <div class="sd-reader-typo-row"><span>行距</span><input type="range" class="sd-reader-lh" min="1.4" max="2.6" step="0.1" value="${m.lineHeight}"><b class="sd-reader-lh-val">${m.lineHeight.toFixed(1)}</b></div>
-            <div class="sd-reader-typo-row"><span>段距</span><input type="range" class="sd-reader-para" min="0.4" max="2.4" step="0.1" value="${m.paraSpacing}"><b class="sd-reader-para-val">${m.paraSpacing.toFixed(1)}</b></div>
-            <div class="sd-reader-typo-row"><span>页宽</span><input type="range" class="sd-reader-width" min="28" max="66" step="1" value="${m.widthRem}"><b class="sd-reader-width-val">${m.widthRem}</b></div>
-          </div>
-          <div class="sd-reader-typo-row sd-reader-typo-checks"><label><input type="checkbox" class="sd-reader-justify"${m.justify ? ' checked' : ''}> <span>两端对齐</span></label></div>
-          ${renderReaderLayoutRows(m, esc)}
-        </div>
+        <div class="sd-reader-typo-inner">${parts.quick}</div>
       </div>
+      ${parts.sheet}
 
       <!-- 笔记编辑浮层（脱离五抽屉体系·居中浮层·自带 z-index·永不牵出抽屉/底栏） -->
       <div class="sd-reader-noteoverlay" hidden>

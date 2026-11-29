@@ -56,18 +56,66 @@ function parsePresetVersionName(name) {
         if (!/^[\s._-]*$/.test(between)) break;
         match = previous;
     }
+    // Row label inside a group: the original name without its version run, so
+    // trailing labels such as “(试吃1)” still tell sibling rows apart.
+    let label = value;
     if (match) {
-        versionText = match[1];
-        version = versionText.split('.').map(Number);
+        const last = matches.at(-1), rest = value.slice(prefix.length).trim();
+        // The whole adjacent numeric run is the version (“4.0-v0.4.2”), so
+        // sibling builds that share the first number still sort and read apart.
+        const run = matches.slice(matches.indexOf(match));
+        versionText = run.length > 1
+            ? rest.slice(match.index, last.index + last[0].length).replace(/^[\s._-]*(?:v|ver|version|版本)?\s*/i, '').trim()
+            : match[1];
+        version = run.flatMap(item => item[1].split('.').map(Number));
+        label = `${prefix}${rest.slice(0, match.index).replace(/[\s._-]+$/, '')} ${rest.slice(last.index + last[0].length)}`.replace(/\s+/g, ' ').trim();
         // match.index points at the delimiter (or the beginning for a bare
         // version), so slicing there removes both the delimiter and an
         // optional “v / version / 版本” marker from the series base.
         body = body.slice(0, match.index).replace(/[\s._-]+$/, '').trim();
     }
     const core = body.replace(/[\s._·-]+$/, '').trim();
-    if (!core) return null;
+    // “【名】4.0-v0.4.2”: the bracket label is the series name itself.
+    if (!core && !(prefix.trim() && version)) return null;
     const key = `${prefix.trim()} ${core}`.trim().replace(/[\s._·-]+/g, ' ').toLocaleLowerCase();
-    return { name: value, base: `${prefix}${core}`.trim(), key, version, versionText };
+    return { name: value, base: `${prefix}${core}`.trim(), key, version, versionText, label: label || value };
+}
+
+// Family stem: what a person reads as “the same preset family”. A leading
+// bracket label wins (【星河合唱】…), otherwise the name's head: the leading
+// CJK run for CJK names, or the text before the first hard separator or
+// version number for Latin names (spaces stay part of a Latin name).
+const CJK_RUN = /^[㐀-鿿豈-﫿]+/u;
+function presetFamilyStem(name) {
+    const value = String(name || '').normalize('NFKC').trim();
+    const bracket = value.match(/^\s*(?:【([^】]*)】|\[([^\]]*)\])/);
+    let text = String(bracket ? (bracket[1] ?? bracket[2]) : value).trim();
+    const cjk = text.match(CJK_RUN);
+    if (cjk) text = cjk[0];
+    else {
+        text = text.split(/\s*[-_|/·、：:—–~+()（）【】[\]]\s*/)[0];
+        const number = text.search(/(?:^|\s)(?:v|ver|version)?\s*\d/i);
+        if (number >= 0) text = text.slice(0, number);
+        text = text.trim();
+    }
+    if (text.length < 2) return null;
+    return { text, key: text.toLocaleLowerCase(), cjk: !!cjk };
+}
+
+// Families whose stems contain one another are one family (【星河】 and
+// 【星河合唱】). The shorter stem needs two CJK characters or three Latin
+// characters, so a one-word prefix cannot swallow unrelated presets.
+function presetFamilyRoots(stems) {
+    const roots = new Map(), display = new Map();
+    for (const stem of [...stems.values()].sort((a, b) => a.key.length - b.key.length)) {
+        let root = stem.key;
+        for (const candidate of new Set(roots.values())) {
+            if (stem.key.startsWith(candidate) && candidate.length >= (CJK_RUN.test(candidate) ? 2 : 3)) { root = candidate; break; }
+        }
+        roots.set(stem.key, root);
+        if (!display.has(root)) display.set(root, stem.text);
+    }
+    return { roots, display };
 }
 
 const comparePresetVersions = (a, b) => {
@@ -79,53 +127,59 @@ const comparePresetVersions = (a, b) => {
 };
 
 /**
- * Return flat picker rows and version groups without changing the underlying
+ * Return flat picker rows and family groups without changing the underlying
  * preset names used for selection or context reads.  A grouped row is
- * `{grouped:true, base, items:[{name,versionText}]}`; singleton rows retain
- * `{grouped:false, name}`.  The function is exported so the grouping contract
- * can be checked without a DOM or live ST connection.
+ * `{grouped:true, base, family, items:[{name,label,version,versionText}]}`:
+ * `family:false` is one version series (base = series name), `family:true`
+ * holds several series of one family (base = the shared stem).  Singleton
+ * rows retain `{grouped:false, name}`.  Exported so the grouping contract can
+ * be checked without a DOM or live ST connection.
  */
 export function groupPresetNames(names) {
-    const rows = namesOnly(names).map((name, index) => {
-        const parsed = parsePresetVersionName(name);
-        return { name, index, parsed };
-    });
+    const rows = namesOnly(names).map((name, index) => ({ name, index, parsed: parsePresetVersionName(name), stem: presetFamilyStem(name) }));
+    const stems = new Map(rows.filter(row => row.stem).map(row => [row.stem.key, row.stem]));
+    const { roots, display } = presetFamilyRoots(stems);
+    const groupKey = row => row.stem ? `family:${roots.get(row.stem.key)}` : row.parsed ? `series:${row.parsed.key}` : '';
     const groups = new Map();
     for (const row of rows) {
-        if (!row.parsed) continue;
-        const key = row.parsed.key;
+        const key = groupKey(row);
+        if (!key) continue;
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push(row);
     }
     const groupedRows = new Set();
     const result = [];
     for (const row of rows) {
-        if (!row.parsed) {
-            result.push({ grouped: false, name: row.name });
-            continue;
-        }
-        const key = row.parsed.key;
-        const siblings = groups.get(key) || [];
-        // An unversioned base joins a group only when the same series has at
-        // least one explicit version. A lone unversioned or lone version stays
-        // as the original flat row.
-        if (siblings.length < 2 || !siblings.some(item => item.parsed.version)) {
+        const key = groupKey(row), siblings = groups.get(key) || [];
+        // A name with no family stem groups only by its version series, and
+        // only when that series has an explicit version. Lone rows stay flat.
+        if (siblings.length < 2 || (key.startsWith('series:') && !siblings.some(item => item.parsed.version))) {
             result.push({ grouped: false, name: row.name });
             continue;
         }
         if (groupedRows.has(key)) continue;
         groupedRows.add(key);
+        const series = new Map();
+        for (const item of siblings) {
+            const seriesKey = item.parsed?.key || `name:${item.name}`;
+            if (!series.has(seriesKey)) series.set(seriesKey, series.size);
+        }
+        const seriesOf = item => series.get(item.parsed?.key || `name:${item.name}`);
         const items = [...siblings].sort((a, b) => {
-            if (!a.parsed.version && !b.parsed.version) return a.index - b.index;
-            if (!a.parsed.version) return 1;
-            if (!b.parsed.version) return -1;
+            const bySeries = seriesOf(a) - seriesOf(b);
+            if (bySeries) return bySeries;
+            if (!a.parsed?.version && !b.parsed?.version) return a.index - b.index;
+            if (!a.parsed?.version) return 1;
+            if (!b.parsed?.version) return -1;
             return comparePresetVersions(a.parsed.version, b.parsed.version) || a.index - b.index;
         }).map(item => ({
             name: item.name,
-            version: item.parsed.version ? [...item.parsed.version] : [],
-            versionText: item.parsed.versionText,
+            label: item.parsed?.label || item.name,
+            version: item.parsed?.version ? [...item.parsed.version] : [],
+            versionText: item.parsed?.versionText || '',
         }));
-        result.push({ grouped: true, base: row.parsed.base, items });
+        const family = series.size > 1;
+        result.push({ grouped: true, base: family ? display.get(key.slice('family:'.length)) : row.parsed.base, family, items });
     }
     return result;
 }

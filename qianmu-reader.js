@@ -19,6 +19,8 @@ export { renderReaderStageView, renderReaderTocRows } from './features/reader/qi
 export { createBookView, bindNoteRefs } from './features/reader/qianmu-reader-view.js';
 export { bindReaderTools } from './features/reader/qianmu-reader-tools.js';
 export { readerTypography } from './features/reader/qianmu-reader-typography.js';
+// R3 阅读设置：设置抽屉的快捷几行与设置窗（主题／配色／排版／字体）。
+export { renderReaderSettings, bindReaderSettings } from './features/reader/qianmu-reader-settings.js';
 // S4 分页与滚动：这本书此刻怎么排（分页／滚动、横竖、翻页方向）。
 export { readerLayout } from './features/reader/qianmu-reader-paginator.js';
 // S5 繁简：只换显示，数据按需载入。

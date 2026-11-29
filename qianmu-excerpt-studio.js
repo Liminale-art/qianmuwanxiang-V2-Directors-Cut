@@ -4,11 +4,12 @@ import {PAGE_WIDTH, RATIOS, PAGE_BREAK, pageHeight, normalizeDoc, normalizeBody,
     schemeFromDoc, setRatio, makeContinuationPage, normalizeStudioSettings, builtinTemplate, newId, normalizeLines, normalizeCustomRatio, GRAIN_SIZES,
     SCHEME_LIMIT, TEMPLATE_LIMIT, BLEND_MODES, DEFAULT_SWATCHES, SWATCH_LIMIT, MASK_LIMIT} from './features/excerpt/qianmu-excerpt-doc.js';
 import {BUILTIN_TEMPLATES, BUILTIN_GROUP, parseExcerptTemplate, TEMPLATE_GUIDE, TEMPLATE_STARTER, TEMPLATE_PLACEHOLDER, normalizeHex} from './features/excerpt/qianmu-excerpt-template.js';
-import {BASE_CSS, FONT_STACKS, buildPage, buildElement, buildGrain, pageStyle, elementCss, createGrainTiles, fillParagraphs, bodyParagraphs, createMeasurer, layoutDoc,
-    relayoutPage, embedFonts, blobToDataUrl, imageGeometry, renderPageCanvas, canvasToPng, svgStroke, strokeWidthOf} from './features/excerpt/qianmu-excerpt-render.js';
+import {BASE_CSS, FONT_STACKS, buildPage, buildElement, buildGrain, pageStyle, elementCss, createGrainTiles, fillParagraphs, createMeasurer, layoutDoc,
+    embedFonts, blobToDataUrl, imageGeometry, renderPageCanvas, canvasToPng, svgStroke, strokeWidthOf} from './features/excerpt/qianmu-excerpt-render.js';
 import {createExcerptStore, prepareImage, imageIdsOf} from './features/excerpt/qianmu-excerpt-store.js';
 import {safeImageBlob} from './features/reader/qianmu-reader-media.js';
-import {FRAME_SHAPES, SIDES, WRAP_GAP, maskIdsOf, wrapObstacles} from './features/excerpt/qianmu-excerpt-shape.js';
+import {FRAME_SHAPES, SIDES, maskIdsOf, normalizeAngle, rotatePoint, rotatedBounds, angleFromCenter, resizeRotated, pinchDelta, pinchBox, pinchLine}
+    from './features/excerpt/qianmu-excerpt-shape.js';
 import {normalizeGradient, gradientCss, sampleGradient, prepareMask, blurRegion, BLUR_LIMITS, GRADIENT_STOPS} from './features/excerpt/qianmu-excerpt-paint.js';
 
 export {excerptFields} from './features/excerpt/qianmu-excerpt-template.js';
@@ -23,6 +24,7 @@ const EDITOR_CSS = `
 .qm-editing{caret-color:#4a8cff}
 `;
 
+// 图标：24 格、只用描边（线宽由样式表统一给），画在 3–21 之间；按钮与图形大小也由样式表统一。
 const ICONS = {
     close: '<path d="M6 6l12 12M18 6 6 18"/>',
     undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
@@ -79,7 +81,16 @@ const ICONS = {
     lockOn: '<rect x="5" y="10.5" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
     // 导入黑白蒙版：黑底方块里一个白圆（圆是挖空的，透出底色）。
     maskImport: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M5 4.5h14A1.5 1.5 0 0 1 20.5 6v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5zM12 7.6a4.4 4.4 0 1 0 0 8.8 4.4 4.4 0 1 0 0-8.8z"/>',
-    wrap: '<rect x="8.5" y="8.5" width="7" height="7" rx="1"/><path d="M3 5h18M3 19h18M3 9.5h3M3 14.5h3M18 9.5h3M18 14.5h3"/>',
+    hand: '<path d="M8.5 12V6.5a1.5 1.5 0 0 1 3 0V11M11.5 10.5V5a1.5 1.5 0 0 1 3 0v5.5M14.5 10.5V6.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-1a5.5 5.5 0 0 1-4.4-2.2L3.8 14.9a1.5 1.5 0 0 1 2.3-1.9l2.4 2.5V12"/>',
+    reset: '<path d="M5 12a7 7 0 1 0 2.05-4.95L5 9"/><path d="M5 5v4h4"/>',
+    alignLeft: '<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>',
+    alignCenter: '<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>',
+    alignRight: '<path d="M4 6h16M10 10h10M4 14h16M10 18h10"/>',
+    alignJustify: '<path d="M4 6h16M4 10h16M4 14h16M4 18h16"/>',
+    textH: '<path d="M5 7V5h8v2M9 5v8"/><path d="M4 18h15M16.5 15.5 19 18l-2.5 2.5"/>',
+    textV: '<path d="M11 7V5h8v2M15 5v8"/><path d="M6 4v15M3.5 16.5 6 19l2.5-2.5"/>',
+    swap: '<path d="M5 9h14M15.5 5.5 19 9l-3.5 3.5"/><path d="M19 15H5M8.5 11.5 5 15l3.5 3.5"/>',
+    caret: '<path d="m8 10 4 4 4-4"/>',
     folder: '<path d="M3.5 7.5V18a1.5 1.5 0 0 0 1.5 1.5h14a1.5 1.5 0 0 0 1.5-1.5V9.5A1.5 1.5 0 0 0 19 8h-7l-2-2.5H5A1.5 1.5 0 0 0 3.5 7z"/>',
 };
 // 形状菜单与属性页「形状」一行：前两个是各自的元素（rect / ellipse），其余是 kind: shape。
@@ -135,8 +146,10 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     let scale = 1, zoom = 0, measurer = null, measurerCss = null, relayoutToken = 0;
     let fontProvider = null, fontList = [], exportJob = null, pickTarget = null, popClose = null, popAnchor = null, swept = false;
     let saveTimer = null, lastTimer = null, thumbTimer = null, statusTimer = null;
-    // picking：正在从画面取色（没有屏幕取色器的浏览器）；wrapFrame：拖动时下一帧的环绕重排。
-    let picking = null, wrapFrame = 0;
+    // picking：正在从画面取色（没有屏幕取色器的浏览器）。
+    // pan：抓手平移画面（按住拖）；gesture：双指（缩放平移画面，或变换一指按住的那个元素）；touches：屏上的手指；spaceHand：按住空格临时抓手。
+    let picking = null, pan = null, gesture = null, spaceHand = false;
+    const touches = new Map();
     const families = new Map(), fontFailed = new Set(), imageUrls = new Map(), recentColors = [], maskPreviews = new Map();
 
     const make = (tag, className, text) => {
@@ -187,19 +200,21 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     const zoomBar = make('div', 'qm-xs-zoom');
     zoomBar.append(button('缩小', 'minus', () => zoomBy(0.8)), button('适应窗口', 'fit', () => { zoom = 0; fit(); }), button('放大', 'plus', () => zoomBy(1.25)));
     stageWrap.append(stage, zoomBar);
-    // 工具条：选择与多选是两种点选方式，其余按一下就在画面里加一个元素。以后的形状、取色等工具接在插入组后面。
+    // 工具条：选择、多选、抓手是三种点按方式，其余按一下就在画面里加一个元素。
     const tools = make('nav', 'qm-xs-tools'); tools.setAttribute('aria-label', '工具');
     const selectTool = button('选择', 'pointer', () => setTool('select'), {className: 'qm-xs-tool'});
     const multiTool = button('多选', 'multi', () => setTool(tool === 'multi' ? 'select' : 'multi'), {className: 'qm-xs-tool'});
     multiTool.title = '多选（Shift＋点选）';
+    const handTool = button('抓手', 'hand', () => setTool(tool === 'hand' ? 'select' : 'hand'), {className: 'qm-xs-tool'});
+    handTool.title = '抓手（按住空格）';
     const dialogueButton = button('书友对话', 'talk', () => addElement('dialog'));
     dialogueButton.hidden = true;
     const insertGroup = make('div', 'qm-xs-tool-group');
-    const shapeTool = button('形状', 'shapes', event => openShapeMenu(event.currentTarget));
+    const shapeTool = button('形状', 'shapes', event => openShapeMenu(event.currentTarget), {className: 'has-flyout'});
     shapeTool.setAttribute('aria-haspopup', 'menu');
     insertGroup.append(button('文本框', 'text', () => addElement('text')), button('图片框', 'image', () => addElement('image')),
         button('线条', 'line', () => addElement('line')), shapeTool, dialogueButton);
-    tools.append(selectTool, multiTool, make('i', 'qm-xs-sep'), insertGroup);
+    tools.append(selectTool, multiTool, handTool, make('i', 'qm-xs-sep'), insertGroup);
     const panel = make('aside', 'qm-xs-panel'), panelHead = make('div', 'qm-xs-panel-head'), tabList = make('div', 'qm-xs-tabs');
     tabList.setAttribute('role', 'tablist');
     // 手机上属性／图层是可收起的抽屉：再点一下已选的页签就收起，收起时点任一页签展开。
@@ -216,11 +231,12 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     tabList.append(propsTab, layersTab);
     const panelBody = make('div', 'qm-xs-panel-body'), layersBody = make('div', 'qm-xs-panel-body qm-xs-layers');
     panelBody.setAttribute('role', 'tabpanel'); layersBody.setAttribute('role', 'tabpanel');
-    // 页签栏右边：层级（置顶、上移、下移、置底，对选中的元素），手机上再加收起抽屉。
+    // 页签栏右边：恢复模板样式，层级（置顶、上移、下移、置底，对选中的元素），手机上再加收起抽屉。
     const arrangeBar = make('div', 'qm-xs-arrange');
+    const resetButton = button('恢复模板样式', 'reset', () => resetStyles());
     const arrangeButtons = [['top', '置于顶层', 'top'], ['up', '上移一层', 'up'], ['down', '下移一层', 'down'], ['bottom', '置于底层', 'bottom']]
         .map(([where, label, name]) => button(label, name, () => arrange(where)));
-    arrangeBar.append(...arrangeButtons);
+    arrangeBar.append(resetButton, ...arrangeButtons);
     const setCollapsed = on => { panel.classList.toggle('is-collapsed', on); collapseButton.setAttribute('aria-expanded', String(!on)); requestAnimationFrame(fit); };
     const collapseButton = button('收起', 'chevron', () => setCollapsed(!panel.classList.contains('is-collapsed')), {className: 'qm-xs-collapse'});
     collapseButton.setAttribute('aria-expanded', 'true');
@@ -289,17 +305,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     };
     const findElement = id => findIn(doc, id);
     const pageOf = id => doc?.pages.find(page => page.elements.some(item => item.id === id)) || null;
-    // 会改变正文分页的元素：正文框（改大小；页上有环绕图片时挪动也算）与开了环绕的图片框。
-    const isWrapImage = element => element?.kind === 'image' && !!element.wrap;
-    const pageWraps = page => !!page?.elements.some(item => isWrapImage(item) && !item.hidden);
-    function flowAffected(ids, moveOnly = false) {
-        return ids.some(id => {
-            const element = findElement(id);
-            if (!element) return false;
-            if (isWrapImage(element)) return true;
-            return element.kind === 'body' && (!moveOnly || pageWraps(pageOf(id)));
-        });
-    }
+    // 会改变正文分页的元素：正文框（改大小、改字的样式；只是挪动不影响分页）。
+    const flowAffected = ids => ids.some(id => findElement(id)?.kind === 'body');
     const edit = (id, mutate, options = {}) => change(value => { const element = findIn(value, id); if (element) mutate(element); },
         {reflow: flowAffected([id]), paint: {element: id}, ...options});
     function restore(value) {
@@ -437,8 +444,19 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         sheetOffset = null;
         positionMini();
     }
-    function zoomBy(factor) { zoom = clamp((zoom || scale) * factor, 0.08, 3); fit(); }
+    // 缩放画面：at（屏幕坐标）下的那一点留在原处；不给就以画面中心为准。
+    function zoomBy(factor, at = null) {
+        const before = canvas.getBoundingClientRect(), frame = stage.getBoundingClientRect();
+        const anchor = at || {x: frame.left + stage.clientWidth / 2, y: frame.top + stage.clientHeight / 2};
+        const p = {x: (anchor.x - before.left) / scale, y: (anchor.y - before.top) / scale};
+        zoom = clamp((zoom || scale) * factor, 0.08, 3); fit();
+        const after = canvas.getBoundingClientRect();
+        stage.scrollLeft += after.left + p.x * scale - anchor.x; stage.scrollTop += after.top + p.y * scale - anchor.y;
+    }
     const renderedBox = element => ({x: element.x, y: element.y, w: element.w, h: element.h});
+    // 旋转角（线条没有，靠两端定方向）；转过的元素在页面上占的外接框。
+    const turnOf = element => element?.kind === 'line' ? 0 : element?.props?.rotate || 0;
+    const visualBox = element => rotatedBounds(renderedBox(element), turnOf(element));
     // 选框、手柄与参考线的节点重复使用：拖动时只改位置，不反复增删（增删节点会惊动宿主页对整页的监听）。
     function overlayNode(key, className) {
         let node = overlayNodes.get(key);
@@ -456,19 +474,36 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     // 图层锁只有一把：锁住时位置与样式都锁（lock.pos 与 lock.style 一起设）。旧稿只锁了其中一样的，也当作锁住。
     const isLocked = element => element?.lock?.pos === true || element?.lock?.style === true;
     const posLocked = isLocked, styleLocked = isLocked;
-    // 一组框的外接矩形。
+    // 一组框（转过的按外接框）的外接矩形。
     function boundsOf(elements) {
         if (!elements.length) return null;
         let left = Infinity, topAt = Infinity, right = -Infinity, bottom = -Infinity;
         for (const element of elements) {
-            const box = renderedBox(element);
+            const box = visualBox(element);
             left = Math.min(left, box.x); topAt = Math.min(topAt, box.y); right = Math.max(right, box.x + box.w); bottom = Math.max(bottom, box.y + box.h);
         }
         return {x: left, y: topAt, w: right - left, h: bottom - topAt};
     }
     const selectionBox = () => boundsOf(pickedElements());
-    const frameStyle = box => `left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px`;
+    const frameStyle = (box, turn = 0) => `left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px${turn ? `;transform:rotate(${turn}deg)` : ''}`;
     const HANDLE_SPOTS = {nw: [0, 0], n: [.5, 0], ne: [1, 0], e: [1, .5], se: [1, 1], s: [.5, 1], sw: [0, 1], w: [0, .5]};
+    // 手柄在转过的框上的位置；光标按转过后的方向挑四种缩放光标之一。旋转手柄在上边中点再往上一段（不随缩放变长）。
+    const RESIZE_CURSORS = ['ns-resize', 'nesw-resize', 'ew-resize', 'nwse-resize'];
+    const ROTATE_REACH = 26;
+    function spotAt(box, turn, fx, fy, lift = 0) {
+        const [dx, dy] = rotatePoint([box.w * (fx - 0.5), box.h * (fy - 0.5) - lift], turn);
+        return {x: box.x + box.w / 2 + dx, y: box.y + box.h / 2 + dy};
+    }
+    function boxHandles(box, turn, rotatable) {
+        const parts = Object.entries(HANDLE_SPOTS).map(([name, [fx, fy]]) => {
+            const at = spotAt(box, turn, fx, fy), node = handleNode(name, at.x, at.y);
+            const angle = Math.atan2(fy - 0.5, fx - 0.5) * 180 / Math.PI + 90 + turn;
+            node.style.cursor = RESIZE_CURSORS[((Math.round(angle / 45) % 4) + 4) % 4];
+            return node;
+        });
+        if (rotatable) { const at = spotAt(box, turn, 0.5, 0, ROTATE_REACH / scale); parts.push(handleNode('rot', at.x, at.y)); }
+        return parts;
+    }
     function overlayParts() {
         const parts = guides.map((guide, index) => {
             const line = overlayNode(`g:${index}`, `qm-xs-guide is-${guide.axis}`);
@@ -481,7 +516,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             // 多选：每个元素一个细框，可移动的那几个外面一个组框带八个手柄（整组缩放）。
             for (const element of elements) {
                 const frame = overlayNode(`m:${element.id}`, `qm-xs-sel is-member${posLocked(element) ? ' is-locked' : ''}${element.hidden ? ' is-hidden' : ''}`);
-                frame.style.cssText = frameStyle(renderedBox(element));
+                frame.style.cssText = frameStyle(renderedBox(element), turnOf(element));
                 parts.push(frame);
             }
             const movable = elements.filter(element => !posLocked(element)), box = boundsOf(movable);
@@ -489,7 +524,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             const group = overlayNode('group', 'qm-xs-sel is-group');
             group.style.cssText = frameStyle(box);
             parts.push(group);
-            for (const [name, [fx, fy]] of Object.entries(HANDLE_SPOTS)) parts.push(handleNode(name, box.x + box.w * fx, box.y + box.h * fy));
+            parts.push(...boxHandles(box, 0, false));
             return parts;
         }
         const element = elements[0], box = renderedBox(element), locked = posLocked(element);
@@ -498,11 +533,12 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             if (!editing) parts.push(handleNode('a', box.x, y1), handleNode('b', box.x + box.w, y2));
             return parts;
         }
-        const frame = overlayNode('sel', `qm-xs-sel${locked ? ' is-locked' : ''}${element.hidden ? ' is-hidden' : ''}`);
-        frame.style.cssText = frameStyle(box);
+        const handles = !(editing || cropping || locked), turn = turnOf(element);
+        const frame = overlayNode('sel', `qm-xs-sel${locked ? ' is-locked' : ''}${element.hidden ? ' is-hidden' : ''}${handles ? ' has-rot' : ''}`);
+        frame.style.cssText = frameStyle(box, turn);
         parts.push(frame);
-        if (editing || cropping || locked) return parts;
-        for (const [name, [fx, fy]] of Object.entries(HANDLE_SPOTS)) parts.push(handleNode(name, box.x + box.w * fx, box.y + box.h * fy));
+        if (!handles) return parts;
+        parts.push(...boxHandles(box, turn, true));
         return parts;
     }
     function renderOverlay() {
@@ -550,8 +586,10 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         miniSize ??= {width: mini.offsetWidth || 160, height: mini.offsetHeight || 36};
         sheetOffset ??= {left: sheet.offsetLeft, top: sheet.offsetTop};
         const {width, height} = miniSize, sheetWidth = PAGE_WIDTH * scale;
-        let left = (box.x + box.w / 2) * scale - width / 2, topAt = box.y * scale - height - 10;
-        if (topAt < -sheetOffset.top + 4) topAt = (box.y + box.h) * scale + 10;
+        // 有旋转手柄时让开它（手柄在框外一截，转过以后可能朝上也可能朝下）。
+        const gap = 10 + (overlay.querySelector('.qm-xs-handle.is-rot') ? ROTATE_REACH + 10 : 0);
+        let left = (box.x + box.w / 2) * scale - width / 2, topAt = box.y * scale - height - gap;
+        if (topAt < -sheetOffset.top + 4) topAt = (box.y + box.h) * scale + gap;
         left = clamp(left, -sheetOffset.left + 4, Math.max(4, sheetWidth + sheetOffset.left - width - 4));
         mini.style.left = `${left}px`; mini.style.top = `${topAt}px`;
     }
@@ -573,13 +611,18 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         picks = next; selected = next.at(-1) ?? null;
         renderOverlay(); renderMini(); renderPanel(); renderLayers(); syncArrange();
     }
-    function syncArrange() { const off = !picks.length || !!exportJob; for (const node of arrangeButtons) node.disabled = off; }
+    function syncArrange() {
+        const off = !picks.length || !!exportJob;
+        for (const node of arrangeButtons) node.disabled = off;
+        resetButton.disabled = off || pickedElements().every(styleLocked);
+    }
     function select(id) { setPicks(id ? [id] : []); }
     function togglePick(id) { setPicks(picks.includes(id) ? picks.filter(item => item !== id) : [...picks, id]); }
     function setTool(next) {
-        tool = next === 'multi' ? 'multi' : 'select';
+        tool = next === 'multi' || next === 'hand' ? next : 'select';
         selectTool.setAttribute('aria-pressed', String(tool === 'select')); multiTool.setAttribute('aria-pressed', String(tool === 'multi'));
-        dialog.classList.toggle('is-multi', tool === 'multi');
+        handTool.setAttribute('aria-pressed', String(tool === 'hand'));
+        dialog.classList.toggle('is-multi', tool === 'multi'); dialog.classList.toggle('is-hand', tool === 'hand' || spaceHand);
     }
     // 吸附：box 是正在拖的框（或一组框的外接矩形），对齐页面中线、边缘与其余可见元素的边。
     function snapMove(box, x, y, exclude) {
@@ -658,8 +701,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     function restyleNode(element) {
         const node = nodeOf(element.id), page = currentPage();
         if (!node || !page) return;
-        node.setAttribute('style', elementCss(element, {families, z: page.elements.indexOf(element) + 1, ink: doc.ink, imageSrc: id => imageUrls.get(id) || '',
-            segmented: !!currentLayout().slices[element.id]?.lines}));
+        node.setAttribute('style', elementCss(element, {families, z: page.elements.indexOf(element) + 1, ink: doc.ink, imageSrc: id => imageUrls.get(id) || ''}));
     }
     // 整组缩放：各元素在组框里的相对位置与大小按组框的伸缩换算（字号不变，与单个框缩放一样）。
     function scaleGroup(origs, from, to) {
@@ -672,19 +714,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             element.w = round(Math.max(min, o.w * sx)); element.h = round(Math.max(min, o.h * sy));
         }
     }
-    const touchScroll = event => ({type: 'scroll', sx: event.clientX, sy: event.clientY, left: stage.scrollLeft, top: stage.scrollTop, pointer: event.pointerId});
-    // 拖动环绕图片、或页上有环绕图片时拖正文框：每帧最多重排一次这一页（只排这一页的正文框），松手后整份重排。
-    function scheduleLiveWrap() { if (!wrapFrame) wrapFrame = requestAnimationFrame(liveWrap); }
-    function liveWrap() {
-        wrapFrame = 0;
-        const page = currentPage();
-        if (!doc || !page || !measurer || !drag) return;
-        try { relayoutPage(doc, layout, page.id, {measurer, ctx: editorContext(), hints: layoutHints}); }
-        catch (error) { console.warn('[千幕] 书摘环绕重排失败', error); return; }
-        for (const element of page.elements) if (element.kind === 'body') refreshNode(element);
-    }
     canvas.addEventListener('pointerdown', event => {
-        if (!doc || event.button > 0 || exportJob) return;
+        if (!doc || event.button > 0 || exportJob || gesture) return;
         if (picking) { event.preventDefault(); void pickAt(event); return; }
         closePop();
         const handle = event.target.closest?.('[data-handle]');
@@ -697,10 +728,9 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         const capture = () => { try { canvas.setPointerCapture(event.pointerId); } catch { /* 指针已结束 */ } };
         if (!id) {
             if (cropping) toggleCrop(cropping);
-            if (!additive) select(null);
-            // 触屏在空白处拖动等于滚动画面（画布关掉了浏览器自带的触摸滚动）。
-            drag = event.pointerType === 'touch' ? touchScroll(event) : null;
-            if (drag) capture();
+            // 触屏在空白处拖动是平移画面（画布关掉了浏览器自带的触摸滚动），轻点才取消选中；鼠标点空白直接取消选中。
+            if (event.pointerType === 'touch') startPan(event, {clear: !additive});
+            else if (!additive) select(null);
             return;
         }
         const element = findElement(id);
@@ -709,7 +739,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (handle && isMulti()) {
             const movable = pickedElements().filter(item => !posLocked(item));
             drag = {type: 'group', handle: handle.dataset.handle, start: point(event), box: boundsOf(movable), origs: new Map(movable.map(item => [item.id, renderedBox(item)])),
-                before: snapshot(), moved: false, pointer: event.pointerId, wrapLive: flowAffected(movable.map(item => item.id), true)};
+                before: snapshot(), moved: false, pointer: event.pointerId};
             capture(); event.preventDefault();
             return;
         }
@@ -723,22 +753,25 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         }
         if (!handle && cropping === id) {
             drag = {type: 'pan', id, start: point(event), orig: structuredClone(element), before: snapshot(), moved: false, wasSelected, pointer: event.pointerId};
+        } else if (handle?.dataset.handle === 'rot') {
+            drag = {type: 'rotate', id, start: point(event), center: {x: element.x + element.w / 2, y: element.y + element.h / 2}, orig: structuredClone(element),
+                before: snapshot(), moved: false, wasSelected, pointer: event.pointerId};
         } else if (handle) {
             drag = {type: element.kind === 'line' ? 'line' : 'resize', id, handle: handle.dataset.handle, start: point(event), orig: structuredClone(element),
-                before: snapshot(), moved: false, wasSelected, pointer: event.pointerId, wrapLive: flowAffected([id], true)};
+                before: snapshot(), moved: false, wasSelected, pointer: event.pointerId};
         } else {
-            // 拖动：选中的里面位置没锁的一起走；都锁住时触屏上当作滚动画面。
+            // 拖动：选中的里面位置没锁的一起走；都锁住时触屏上当作平移画面。
             const movable = pickedElements().filter(item => !posLocked(item));
+            if (!movable.length && event.pointerType === 'touch') { startPan(event); event.preventDefault(); return; }
             drag = movable.length ? {type: 'move', id, start: point(event), box: boundsOf(movable), origs: new Map(movable.map(item => [item.id, {x: item.x, y: item.y}])),
-                exclude: new Set(picks), before: snapshot(), moved: false, wasSelected, additive, pointer: event.pointerId, wrapLive: flowAffected(movable.map(item => item.id), true)}
-                : event.pointerType === 'touch' ? touchScroll(event) : {type: 'click', id, start: point(event), moved: false, wasSelected, additive, pointer: event.pointerId};
+                exclude: new Set(picks), before: snapshot(), moved: false, wasSelected, additive, pointer: event.pointerId}
+                : {type: 'click', id, start: point(event), moved: false, wasSelected, additive, pointer: event.pointerId};
         }
         capture();
         event.preventDefault();
     });
     canvas.addEventListener('pointermove', event => {
         if (!drag || event.pointerId !== drag.pointer) return;
-        if (drag.type === 'scroll') { stage.scrollLeft = drag.left - (event.clientX - drag.sx); stage.scrollTop = drag.top - (event.clientY - drag.sy); return; }
         const p = point(event), dx = p.x - drag.start.x, dy = p.y - drag.start.y;
         if (!drag.moved && Math.hypot(dx * scale, dy * scale) < 4) return;
         if (drag.type === 'click') return;
@@ -754,7 +787,6 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
                 const node = nodeOf(id);
                 if (node) { node.style.left = `${element.x}px`; node.style.top = `${element.y}px`; }
             }
-            if (drag.wrapLive) scheduleLiveWrap();
             renderOverlay(); positionMini();
             return;
         }
@@ -763,40 +795,47 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             resizeTo(to, drag.box, drag.handle, dx, dy, event.shiftKey);
             scaleGroup(drag.origs, drag.box, to);
             for (const id of drag.origs.keys()) { const element = findElement(id); if (element) refreshNode(element); }
-            if (drag.wrapLive) scheduleLiveWrap();
             renderOverlay(); positionMini();
             return;
         }
         const element = findElement(drag.id);
         if (!element) return;
-        const o = drag.orig;
-        if (drag.type === 'resize') resizeTo(element, o, drag.handle, dx, dy, event.shiftKey || element.kind === 'image' && !!element.image && drag.handle.length === 2 && event.altKey);
-        else if (drag.type === 'line') lineTo(element, o, drag.handle, p, event.shiftKey);
-        else if (drag.type === 'pan') panTo(element, o, dx, dy);
+        const o = drag.orig, turn = turnOf(o);
+        if (drag.type === 'rotate') {
+            // 旋转手柄：绕中心转，按住 Shift 吸到 15° 的整数倍。只换行内样式，不重建框。
+            const next = normalizeAngle(angleFromCenter(drag.center, p), event.shiftKey ? 15 : 0);
+            if (next) element.props.rotate = next; else delete element.props.rotate;
+            restyleNode(element); renderOverlay(); positionMini(); renderPanelGeometry();
+            return;
+        }
+        if (drag.type === 'resize') {
+            const keep = event.shiftKey || element.kind === 'image' && !!element.image && drag.handle.length === 2 && event.altKey;
+            // 转过的框：在它自己的坐标里缩放，对边在页面上不动。
+            if (turn) Object.assign(element, resizeRotated(o, turn, dx, dy, (box, lx, ly) => resizeTo(box, renderedBox(o), drag.handle, lx, ly, keep)));
+            else resizeTo(element, o, drag.handle, dx, dy, keep);
+        } else if (drag.type === 'line') lineTo(element, o, drag.handle, p, event.shiftKey);
+        else if (drag.type === 'pan') { const [lx, ly] = rotatePoint([dx, dy], -turn); panTo(element, o, lx, ly); }
         refreshNode(element);
-        if (drag.wrapLive && drag.type === 'resize') scheduleLiveWrap();
         renderOverlay(); positionMini();
     });
+    // 拖完落定：进撤销记录；改了正文框的大小才要重排（只是挪动、转动不影响分页）。
+    function settleDrag(state) {
+        pushHistory(state.before); changed();
+        const ids = state.origs ? [...state.origs.keys()] : [state.id];
+        const resized = state.type !== 'move' && state.type !== 'rotate' && ids.some(id => findElement(id)?.kind === 'body');
+        if (resized) void relayout(); else { renderOverlay(); positionMini(); scheduleThumbs(currentPage()?.id); }
+        renderPanelGeometry();
+    }
     function endDrag(event, cancelled) {
         const state = drag;
         if (!state || event.pointerId !== state.pointer) return;
         drag = null; guides = [];
-        cancelAnimationFrame(wrapFrame); wrapFrame = 0;
         try { canvas.releasePointerCapture(event.pointerId); } catch { /* 已释放 */ }
-        if (state.type === 'scroll') return;
         if (cancelled && state.moved) { restore(state.before); return; }
-        if (state.moved) {
-            pushHistory(state.before); changed();
-            // 改了正文框的大小才要重排；只是挪动不影响分页。
-            const ids = state.origs ? [...state.origs.keys()] : [state.id];
-            const resized = state.type !== 'move' && ids.some(id => findElement(id)?.kind === 'body');
-            if (resized || state.wrapLive) void relayout(); else { renderOverlay(); positionMini(); scheduleThumbs(currentPage()?.id); }
-            renderPanelGeometry();
-            return;
-        }
+        if (state.moved) { settleDrag(state); return; }
         renderOverlay();
         const element = state.id && findElement(state.id);
-        if (!element || cancelled || state.type === 'group') return;
+        if (!element || cancelled || state.type === 'group' || state.type === 'rotate') return;
         // 在多选里点一下（没拖）其中一个：只留它。
         if (!state.additive && isMulti()) { select(element.id); return; }
         if (state.additive) return;
@@ -811,22 +850,137 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (EDITABLE.has(element.kind) && editing?.id !== id) startEdit(id);
         else if (element.kind === 'image' && element.image) toggleCrop(id);
     });
-    canvas.addEventListener('wheel', event => {
+    // 滚轮：取景时在图上滚是缩放图片；按住 Ctrl（⌘）滚是以指针处为中心缩放画面（触控板双指捏合也是这一路）。
+    stage.addEventListener('wheel', event => {
         const element = cropping && findElement(cropping);
         if (element && hit(event) === cropping) {
             event.preventDefault();
             remember(`${cropping}:zoom`);
             element.image.zoom = round(clamp(element.image.zoom * (event.deltaY < 0 ? 1.08 : 1 / 1.08), 1, 8));
             refreshNode(element); changed(); renderPanel();
-        } else if (event.ctrlKey || event.metaKey) { event.preventDefault(); zoomBy(event.deltaY < 0 ? 1.1 : 1 / 1.1); }
+        } else if (event.ctrlKey || event.metaKey) {
+            event.preventDefault();
+            zoomBy(Math.exp(clamp(-event.deltaY, -120, 120) * 0.001), {x: event.clientX, y: event.clientY});
+        }
     }, {passive: false});
+    // ── 画面：抓手平移、双指缩放 ──────────────────────────────────────────
+    // 抓手：工具条的「抓手」、按住空格、鼠标中键，或在纸外的空白处按住拖；触屏上一指在空白处（或锁住的元素上）拖也是平移。
+    // 点纸外（没拖）照旧取消选中。双指：一指正按着一个能动的元素时变换它（等比缩放、转动、跟着移动），否则缩放并平移画面。
+    const handActive = () => tool === 'hand' || spaceHand;
+    function startPan(event, {clear = false} = {}) {
+        pan = {pointer: event.pointerId, sx: event.clientX, sy: event.clientY, left: stage.scrollLeft, top: stage.scrollTop, moved: false, clear};
+        try { stage.setPointerCapture(event.pointerId); } catch (error) { console.warn('[千幕] 书摘画面没接住这次拖动', error); }
+    }
+    function endPan(event, cancelled) {
+        const state = pan; pan = null;
+        dialog.classList.remove('is-panning');
+        if (stage.hasPointerCapture?.(event.pointerId)) stage.releasePointerCapture(event.pointerId);
+        if (!state.moved && !cancelled && state.clear) select(null);
+    }
+    function startGesture() {
+        const ids = [...touches.keys()].slice(0, 2), [a, b] = ids.map(id => touches.get(id));
+        // 一指正拖着的东西先收住：拖的是单个能动的元素就改成双指变换它；别的（多选、手柄、端点、取景）按已拖的落定，再缩放画面。
+        const state = drag; drag = null; guides = [];
+        if (pan) { pan = null; dialog.classList.remove('is-panning'); }
+        const only = state?.type === 'move' && state.origs.size === 1 ? findElement([...state.origs.keys()][0]) : null;
+        if (only && !posLocked(only)) {
+            gesture = {type: 'layer', ids, a0: a, b0: b, id: only.id, orig: structuredClone(only), before: state.before, moved: state.moved, started: false};
+        } else {
+            if (state?.moved) settleDrag(state);
+            const rect = canvas.getBoundingClientRect(), mid = {x: (a.x + b.x) / 2, y: (a.y + b.y) / 2};
+            gesture = {type: 'view', ids, a0: a, b0: b, scale0: scale, anchor: {x: (mid.x - rect.left) / scale, y: (mid.y - rect.top) / scale}};
+        }
+        renderOverlay();
+    }
+    function moveGesture() {
+        const g = gesture, a = touches.get(g.ids[0]), b = touches.get(g.ids[1]);
+        if (!a || !b) return;
+        const delta = pinchDelta(g.a0, g.b0, a, b);
+        if (g.type === 'view') {
+            // 两指中点下的那一点跟着手指走。
+            zoom = clamp(g.scale0 * delta.scale, 0.08, 3); fit();
+            const rect = canvas.getBoundingClientRect();
+            stage.scrollLeft += rect.left + g.anchor.x * scale - (a.x + b.x) / 2;
+            stage.scrollTop += rect.top + g.anchor.y * scale - (a.y + b.y) / 2;
+            return;
+        }
+        const element = findElement(g.id);
+        if (!element) return;
+        // 刚放下第二指时的一点抖动不算数。
+        if (!g.started && Math.abs(delta.scale - 1) < 0.03 && Math.abs(delta.turn) < 3 && Math.hypot(delta.dx, delta.dy) < 6) return;
+        g.started = true; g.moved = true;
+        const o = g.orig, local = {...delta, dx: delta.dx / scale, dy: delta.dy / scale};
+        if (element.kind === 'line') Object.assign(element, pinchLine(o, local));
+        else {
+            const box = pinchBox(o, local);
+            Object.assign(element, {x: box.x, y: box.y, w: box.w, h: box.h});
+            // 转到正角（0°、±90°、180°）附近时吸上去。
+            let turn = normalizeAngle(turnOf(o) + delta.turn);
+            const square = normalizeAngle(turn, 90);
+            if (Math.abs(normalizeAngle(turn - square)) < 4) turn = square;
+            if (turn) element.props.rotate = turn; else delete element.props.rotate;
+        }
+        refreshNode(element); renderOverlay(); positionMini();
+    }
+    function endGesture(cancelled) {
+        const g = gesture; gesture = null;
+        if (g?.type !== 'layer') return;
+        if (cancelled && g.moved) { restore(g.before); return; }
+        if (g.moved) settleDrag({type: 'xform', id: g.id, before: g.before});
+    }
+    // 先于画布收到按下：数手指、接住抓手与纸外的拖动（这时画布不再收到这一下）。
     stage.addEventListener('pointerdown', event => {
-        if (event.target !== stage && event.target !== sheet) return;
-        if (picking) { endPick(); return; }
+        if (!doc || exportJob) return;
+        if (event.pointerType === 'touch') {
+            if (event.isPrimary) touches.clear();      // 第一指落下：清掉没收到抬起的旧记录
+            touches.set(event.pointerId, {x: event.clientX, y: event.clientY});
+            if (touches.size === 2 && !gesture) {
+                event.stopPropagation(); event.preventDefault();
+                try { stage.setPointerCapture(event.pointerId); } catch (error) { console.warn('[千幕] 书摘画面没接住第二指', error); }
+                startGesture();
+                return;
+            }
+            if (gesture || touches.size > 2) { event.stopPropagation(); event.preventDefault(); return; }
+        }
+        if (event.target.closest?.('.qm-xs-mini')) return;
+        const outside = event.target === stage || event.target === sheet;
+        if (picking) { if (outside) { event.preventDefault(); endPick(); } return; }
+        const hand = event.button === 1 || event.button === 0 && handActive();
+        if (!hand && !(outside && event.button === 0)) return;
+        // 按下时不让浏览器挪焦点（免得拖动时选中字），面板里正在改的输入框照常失焦、提交。
+        if (document.activeElement?.matches?.('input, textarea, select')) document.activeElement.blur();
+        event.stopPropagation(); event.preventDefault();
         commitEditing(); closePop();
-        if (cropping) toggleCrop(cropping);
-        if (tool !== 'multi' && !event.shiftKey) select(null);
+        if (outside && cropping) toggleCrop(cropping);
+        startPan(event, {clear: outside && !hand && tool !== 'multi' && !event.shiftKey});
+    }, true);
+    stage.addEventListener('pointermove', event => {
+        if (touches.has(event.pointerId)) touches.set(event.pointerId, {x: event.clientX, y: event.clientY});
+        if (gesture) { if (gesture.ids.includes(event.pointerId)) moveGesture(); return; }
+        if (!pan || event.pointerId !== pan.pointer) return;
+        const dx = event.clientX - pan.sx, dy = event.clientY - pan.sy;
+        if (!pan.moved && Math.hypot(dx, dy) < 4) return;
+        if (!pan.moved) { pan.moved = true; dialog.classList.add('is-panning'); }
+        stage.scrollLeft = pan.left - dx; stage.scrollTop = pan.top - dy;
     });
+    // 抬起在整个排版台上收（按下的元素被换掉时，抬起不一定落在画面里）。
+    const onLift = cancelled => event => {
+        touches.delete(event.pointerId);
+        if (gesture) { if (gesture.ids.includes(event.pointerId)) endGesture(cancelled); return; }
+        if (pan && event.pointerId === pan.pointer) endPan(event, cancelled);
+    };
+    dialog.addEventListener('pointerup', onLift(false));
+    dialog.addEventListener('pointercancel', onLift(true));
+    function setSpaceHand(on) {
+        if (spaceHand === on) return;
+        spaceHand = on;
+        dialog.classList.toggle('is-hand', on || tool === 'hand');
+    }
+    const onWindowBlur = () => setSpaceHand(false);
+    let pointerOnStage = false;
+    stage.addEventListener('pointerenter', () => { pointerOnStage = true; });
+    stage.addEventListener('pointerleave', () => { pointerOnStage = false; });
+    view?.addEventListener?.('blur', onWindowBlur);
     stage.addEventListener('scroll', () => { sheetOffset = null; positionMini(); }, {passive: true});
     let fitFrame = 0;
     const resizeObserver = view?.ResizeObserver ? new view.ResizeObserver(() => { cancelAnimationFrame(fitFrame); fitFrame = requestAnimationFrame(() => fit()); }) : null;
@@ -840,6 +994,13 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (preview) {
             if (event.key === 'Escape') { event.preventDefault(); closePreview(); }
             else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); turnPreview(event.key === 'ArrowLeft' ? -1 : 1); }
+            return;
+        }
+        // 按住空格：临时抓手。正在改字、焦点在输入框里时空格照常；焦点在按钮上时，指针在画面上才算抓手（否则照常按下按钮）。
+        if (event.key === ' ' && !editing && !event.target?.closest?.('input, select, textarea, [contenteditable="true"]')
+            && (pointerOnStage || !event.target?.closest?.('button'))) {
+            event.preventDefault();
+            if (!event.repeat) setSpaceHand(true);
             return;
         }
         if (event.key === 'Escape') {
@@ -869,10 +1030,11 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             if (!ids.length) return;
             const [mx, my] = {arrowleft: [-step, 0], arrowright: [step, 0], arrowup: [0, -step], arrowdown: [0, step]}[key];
             change(value => { for (const id of ids) { const item = findIn(value, id); if (item) { item.x = round(item.x + mx); item.y = round(item.y + my); } } },
-                {key: `${ids.join(',')}:nudge`, reflow: flowAffected(ids, true), paint: {elements: ids, restyle: true}});
+                {key: `${ids.join(',')}:nudge`, reflow: false, paint: {elements: ids, restyle: true}});
             renderPanelGeometry();
         }
     });
+    dialog.addEventListener('keyup', event => { if (event.key === ' ' && spaceHand) { event.preventDefault(); setSpaceHand(false); } });
     // ── 就地改字 ──────────────────────────────────────────────────────────
     const selectionFor = () => shadow.getSelection?.() || view.getSelection?.() || null;
     function readEditable(node) {
@@ -927,8 +1089,6 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         // 对话里名字不可改，只改每一句的话。
         if (element.kind === 'dialog') for (const who of node.querySelectorAll('.qm-who')) who.setAttribute('contenteditable', 'false');
         if (slice && slice.end <= slice.start) fillParagraphs(document, node, [''], false);
-        // 按行环绕的正文改字时先摊回成段（改完重排再环绕）。
-        else if (slice?.lines) { const {paragraphs, cont} = bodyParagraphs(doc.body, slice.start, slice.end); fillParagraphs(document, node, paragraphs, cont); }
         node.setAttribute('contenteditable', 'true'); node.spellcheck = false;
         node.classList.add('qm-editing');
         node.addEventListener('focusout', onEditBlur); node.addEventListener('paste', onEditPaste); node.addEventListener('beforeinput', onEditBeforeInput);
@@ -994,7 +1154,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         const page = currentPage(), ids = new Set(picks);
         if (!page || !ids.size) return;
         commitEditing();
-        const reflow = pickedElements().some(item => item.kind === 'body' || isWrapImage(item));
+        const reflow = pickedElements().some(item => item.kind === 'body');
         dropPicks();
         change(() => { page.elements = page.elements.filter(item => !ids.has(item.id)); }, {reflow});
         renderPanel(); renderMini(); renderLayers();
@@ -1012,7 +1172,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         // 按页面上的先后插回去，每个副本紧跟在原件上面一层。
         copies.sort((a, b) => page.elements.indexOf(b[0]) - page.elements.indexOf(a[0]));
         change(() => { for (const [element, copy] of copies) page.elements.splice(page.elements.indexOf(element) + 1, 0, copy); },
-            {reflow: copies.some(([, copy]) => copy.kind === 'body' || isWrapImage(copy))});
+            {reflow: copies.some(([, copy]) => copy.kind === 'body')});
         setPicks(copies.reverse().map(([, copy]) => copy.id));
     }
     // 层级：多选时各自上移／下移一层（相对次序不变），置顶／置底整组一起。
@@ -1036,6 +1196,14 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         const probe = [...page.elements];
         if (!arrangeList(probe, ids, where)) return;
         change(() => { arrangeList(page.elements, ids, where); }, {reflow: false});
+    }
+    // 恢复模板样式：清掉选中元素（样式没锁的）在这里改过的样式；旋转角留着（它跟位置一起算）。
+    function resetStyles() {
+        const ids = pickedElements().filter(item => !styleLocked(item)).map(item => item.id);
+        if (!ids.length || exportJob) return;
+        commitEditing();
+        change(value => { for (const id of ids) { const item = findIn(value, id); if (item) item.props = item.props.rotate ? {rotate: item.props.rotate} : {}; } },
+            {reflow: flowAffected(ids), paint: {elements: ids}}).then(() => { renderPanel(); renderLayers(); });
     }
     function goPage(index) {
         if (!doc || index === pageIndex) return;
@@ -1069,7 +1237,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (!elements.length) return;
         if (flag === 'hidden' && editing && ids.includes(editing.id)) commitEditing();
         if (flag === 'hidden' && cropping && ids.includes(cropping)) toggleCrop(cropping);
-        const reflow = flag === 'hidden' && elements.some(item => item.kind === 'body' || isWrapImage(item));
+        const reflow = flag === 'hidden' && elements.some(item => item.kind === 'body');
         change(next => {
             for (const id of ids) {
                 const item = findIn(next, id);
@@ -1507,17 +1675,19 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             onClose?.();
         });
     }
+    // 色点：纯色、渐变（垫棋盘格看透明）或「无」。
+    function paintDot(dot, state) {
+        const none = !state.grad && state.solid === 'none';
+        dot.classList.toggle('is-none', none);
+        dot.style.background = state.grad ? `${gradientCss(state.grad, normalizeHex(state.solid, '') || doc?.ink || '#222222')},repeating-conic-gradient(#c8c8c8 0 25%,#fff 0 50%) 0 0/8px 8px`
+            : none ? '' : state.solid;
+        return none;
+    }
     // 颜色项：圆点＋色值（点开取色盘），旁边是取色。state：{solid, grad}，没开渐变的项 grad 总是 null。
     function paintControl(state, onValue, options = {}) {
         const wrap = make('div', 'qm-xs-paint'), node = make('button', 'qm-xs-color'), dot = make('span', 'qm-xs-dot'), label = make('span', 'qm-xs-hex');
         node.type = 'button';
-        const show = () => {
-            const none = !state.grad && state.solid === 'none';
-            dot.classList.toggle('is-none', none);
-            dot.style.background = state.grad ? `${gradientCss(state.grad, normalizeHex(state.solid, '') || doc?.ink || '#222222')},repeating-conic-gradient(#c8c8c8 0 25%,#fff 0 50%) 0 0/8px 8px`
-                : none ? '' : state.solid;
-            label.textContent = state.grad ? '渐变' : none ? '无' : state.solid;
-        };
+        const show = () => { const none = paintDot(dot, state); label.textContent = state.grad ? '渐变' : none ? '无' : state.solid; };
         show();
         node.append(dot, label);
         const set = next => { state = next; show(); onValue(next); };
@@ -1526,6 +1696,81 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         return wrap;
     }
     const colorControl = (value, onValue, options = {}) => paintControl({solid: value, grad: null}, next => onValue(next.solid), options);
+    // 选项栏里的小色块：只有颜色，点开同一个取色盘（色值与吸管都在取色盘里）。
+    function swatchControl(label, state, onValue, options = {}) {
+        const node = make('button', 'qm-xs-swatch-btn'), dot = make('span', 'qm-xs-dot');
+        node.type = 'button'; node.setAttribute('aria-label', label);
+        const show = () => { const none = paintDot(dot, state); node.title = `${label}：${state.grad ? '渐变' : none ? '无' : state.solid}`; };
+        node.append(dot); show();
+        node.addEventListener('click', () => openColorPicker(node, state, next => { state = next; show(); onValue(next); }, options));
+        return node;
+    }
+    // 一行里并排的几样控件（选项栏），tag 是控件前的小字名。
+    const bar = (...nodes) => { const node = make('div', 'qm-xs-bar'); node.append(...nodes.filter(Boolean)); return node; };
+    const tag = text => make('span', 'qm-xs-tag', text);
+    const caret = () => { const node = icon('caret'); node.classList.add('is-caret'); return node; };
+    // 带图标的下拉：按钮上是当前项的图标（showName 时带名字）与小箭头，点开是一列「图标＋名字」，再点一下按钮收起。
+    // options：[[值, 名字, 图标]]；actions：列表下面另起的几行 [名字, 图标, 动作]；shown：当前值不在 options 里时按钮上显示的 [名字, 图标]。
+    function iconMenu(label, options, value, onValue, {showName = false, actions = [], shown = null} = {}) {
+        const node = make('button', `qm-xs-dd${showName ? ' has-name' : ''}`); node.type = 'button';
+        node.title = label; node.setAttribute('aria-label', label); node.setAttribute('aria-haspopup', 'menu');
+        let now = value;
+        const show = () => {
+            const option = options.find(([key]) => key === now), [name, iconName] = option ? [option[1], option[2]] : shown || ['', 'more'];
+            node.replaceChildren(icon(iconName), ...(showName ? [make('span', 'qm-xs-dd-name', name)] : []), caret());
+            node.title = name ? `${label}：${name}` : label;
+        };
+        node.addEventListener('click', () => {
+            const list = make('div', 'qm-xs-menu'); list.setAttribute('role', 'menu');
+            const add = (name, iconName, action, current = false, className = '') => {
+                const item = menuRow(name, action, {current});
+                if (className) item.classList.add(className);
+                item.querySelector('button').prepend(icon(iconName));
+                list.append(item);
+            };
+            for (const [key, name, iconName] of options) add(name, iconName, () => { closePop(); if (key === now) return; now = key; show(); onValue(key); }, key === now);
+            actions.forEach(([name, iconName, action], index) => add(name, iconName, () => { closePop(); action(); }, false, index ? '' : 'is-split'));
+            openPop(node, list);
+        });
+        show();
+        node.setValue = next => { now = next; show(); };
+        return node;
+    }
+    // 粗细：可直接输入的小框（px）＋常用值下拉。
+    const WIDTH_PRESETS = [0.5, 1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24, 32];
+    function widthCombo(value, onValue, {min = 0, max = 40, label = '粗细'} = {}) {
+        const wrap = make('div', 'qm-xs-combo'), input = make('input');
+        input.type = 'number'; input.min = String(min); input.max = String(max); input.step = '0.5'; input.setAttribute('aria-label', label);
+        const text = number => String(round(number));
+        const set = next => { value = next; input.value = text(next); onValue(next); };
+        input.value = text(value); input.title = label;
+        input.addEventListener('change', () => {
+            const next = Number(input.value);
+            if (!Number.isFinite(next) || input.value === '') { input.value = text(value); return; }
+            set(round(clamp(next, min, max)));
+        });
+        const open = button(`${label}常用值`, '', () => {
+            const list = make('div', 'qm-xs-menu is-narrow'); list.setAttribute('role', 'menu');
+            for (const preset of WIDTH_PRESETS.filter(item => item >= min && item <= max)) {
+                list.append(menuRow(`${preset} px`, () => { closePop(); if (preset !== value) set(preset); }, {current: preset === value}));
+            }
+            openPop(open, list);
+        }, {className: 'qm-xs-combo-open'});
+        open.append(caret());
+        wrap.append(input, make('span', 'qm-xs-unit', 'px'), open);
+        return wrap;
+    }
+    // 小数字框（边数、角数这类整数）。
+    function numberField(label, value, {min, max}, onValue) {
+        const input = make('input', 'qm-xs-num');
+        input.type = 'number'; input.min = String(min); input.max = String(max); input.step = '1'; input.value = String(value); input.setAttribute('aria-label', label);
+        input.addEventListener('change', () => {
+            const next = Math.round(Number(input.value));
+            if (!Number.isFinite(next) || input.value === '') { input.value = String(value); return; }
+            value = clamp(next, min, max); input.value = String(value); onValue(value);
+        });
+        return input;
+    }
     // ── 属性面板 ──────────────────────────────────────────────────────────
     // 行加到 rowTarget：平时是面板本身，样式、位置两组各在一个 fieldset 里，锁住时整组停用。
     let rowTarget = panelBody;
@@ -1599,7 +1844,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         };
     }
     // 改样式：ids 里样式没锁的一起改。patch 是 {键: 值}（undefined 表示去掉），也可以是按元素给 patch 的函数。
-    // 只改 CSS 的项只换行内样式；描边画在 SVG 里的（线条、形状、用了新线型或渐变的框）和按行环绕的正文换文字渐变时要重建这个框。
+    // 只改 CSS 的项只换行内样式；描边画在 SVG 里的（线条、形状、用了新线型或渐变的框）要重建这个框。
     const STROKE_KEYS = new Set(['stroke', 'strokeWidth', 'dash', 'dashStyle', 'dashGap', 'strokeGrad', 'radius']);
     function setStyles(ids, patch, reflow = false) {
         const targets = ids.map(findElement).filter(item => item && !styleLocked(item));
@@ -1609,8 +1854,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         const apply = (item, values) => { for (const [key, value] of Object.entries(values)) { if (value === undefined) delete item.props[key]; else item.props[key] = value; } };
         const restyle = targets.every(item => {
             const values = patches.get(item.id), after = {...item, props: {...item.props, ...values}};
-            return Object.keys(values).every(key => !(STROKE_KEYS.has(key) && (item.kind === 'line' || svgStroke(item) || svgStroke(after)))
-                && !(key === 'colorGrad' && item.kind === 'body' && currentLayout().slices[item.id]?.lines));
+            return Object.keys(values).every(key => !(STROKE_KEYS.has(key) && (item.kind === 'line' || svgStroke(item) || svgStroke(after))));
         });
         return change(next => { for (const target of targets) { const item = findIn(next, target.id); if (item) apply(item, patches.get(target.id)); } },
             {key: `${targets.map(item => item.id).join(',')}:${keys.join('+')}`, reflow, paint: {elements: targets.map(item => item.id), restyle}});
@@ -1650,14 +1894,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         mark(value); wrap.setValue = mark;
         return wrap;
     }
-    // 开关小按钮（图标＋字，按下是开）：点一下开，再点一下关。
-    function toggleChip(label, iconName, on, onValue) {
-        const node = button(label, iconName, () => { const next = node.getAttribute('aria-pressed') !== 'true'; node.setAttribute('aria-pressed', String(next)); onValue(next); },
-            {className: 'qm-xs-chip', text: true});
-        node.setAttribute('aria-pressed', String(on));
-        return node;
-    }
-    // ── 形状、图框、线型、模糊、环绕 ──────────────────────────────────────
+    // ── 形状、图框、描边与线型、模糊 ──────────────────────────────────────
     const sidesOf = type => type === 'polygon' ? {sides: 6} : type === 'star' ? {sides: 5} : {};
     function setShapeType(id, type) {
         const element = findElement(id);
@@ -1690,25 +1927,23 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             item.h = round(clamp(item.w * mask.h / Math.max(1, mask.w), 12, 4000));
         }, {reflow: false}).then(() => { renderPanel(); renderLayers(); renderOverlay(); });
     }
+    // 形状一行：形状下拉（图标＋名字；形状元素的最后一行是导入黑白蒙版，图片框没有这一项），多边形、星形接着是边数／角数。
     function shapeRow(element) {
         const image = element.kind === 'image';
         const current = element.kind === 'shape' ? element.shape.type : image ? element.shape?.type || 'rect' : element.kind;
         const items = image ? SHAPE_ITEMS.filter(([type]) => FRAME_SHAPES.includes(type)) : SHAPE_ITEMS;
-        const seg = iconSegmented(items, current, type => setShapeType(element.id, type));
-        // 最后一个是导入黑白蒙版（图片框不能用蒙版形状）；当前就是蒙版时它亮着，再点一下换一张。
-        if (!image) {
-            const pick = button('导入黑白蒙版', 'maskImport', () => importMask(element.id), {className: 'qm-xs-mask-pick'});
-            pick.setAttribute('aria-pressed', String(current === 'mask'));
-            seg.append(pick);
-        }
-        row('形状', seg);
-        const shape = element.kind === 'shape' || image ? element.shape : null;
-        if (shape?.type === 'polygon' || shape?.type === 'star') {
-            row(shape.type === 'star' ? '角数' : '边数', slider({value: shape.sides, min: SIDES.min, max: SIDES.max, step: 1, label: shape.type === 'star' ? '角数' : '边数'},
-                value => edit(element.id, item => { if (item.shape) item.shape = {...item.shape, sides: Math.round(value)}; }, {key: `${element.id}:sides`})));
-        }
+        const menu = iconMenu('形状', items, current, type => setShapeType(element.id, type), {showName: true, shown: ['蒙版', 'mask'],
+            actions: image ? [] : [[current === 'mask' ? '换一张黑白蒙版' : '导入黑白蒙版', 'maskImport', () => importMask(element.id)]]});
+        const shape = element.kind === 'shape' || image ? element.shape : null, star = shape?.type === 'star';
+        const sides = shape?.type === 'polygon' || star
+            ? [tag(star ? '角数' : '边数'), numberField(star ? '角数' : '边数', shape.sides, SIDES, value => edit(element.id, item => { if (item.shape) item.shape = {...item.shape, sides: value}; }))]
+            : [];
+        row('形状', bar(menu, ...sides));
     }
-    function fillRow(element, c) { paintRow('填充', element, 'fill', 'fillGrad', c.fill, {allowNone: true}); }
+    function fillSwatch(element, c) {
+        return swatchControl('填充', {solid: element.props.fill || c.fill, grad: element.props.fillGrad || null},
+            next => setPaint([element.id], 'fill', 'fillGrad', next), {gradient: true, allowNone: true});
+    }
     // 描边可以是「无」（粗细为 0）；从无改回来时用上次的粗细（这次打开期间记着），没有就 2px。
     const lastStrokeWidth = new Map();
     const strokeWidthNow = (element, c) => element.props.strokeWidth ?? c.strokeWidth;
@@ -1718,32 +1953,42 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         return setStyles([element.id], {strokeWidth: 0, strokeGrad: undefined}, false);
     }
     const strokeBack = (element, c) => strokeWidthNow(element, c) > 0 ? {} : {strokeWidth: lastStrokeWidth.get(element.id) || 2};
-    // 线型：实线、方块虚线、圆点虚线；描边多一个「无描边」在最前。再点一下已选的：虚线回到实线，描边的实线变成无描边、无描边回到实线。
-    function dashRows(element, width, c = null) {
-        const p = element.props, stroke = !!c, none = stroke && strokeWidthNow(element, c) === 0;
-        const style = none ? 'none' : p.dashStyle || (p.dash ? 'dash' : 'solid');
+    // 线型下拉：实线、方块虚线、圆点虚线；描边（c 给出时）最前面多一个「无描边」。
+    const dashStyleOf = (element, none = false) => none ? 'none' : element.props.dashStyle || (element.props.dash ? 'dash' : 'solid');
+    function lineStyleMenu(element, c = null) {
+        const stroke = !!c, style = dashStyleOf(element, stroke && strokeWidthNow(element, c) === 0);
         const options = [...(stroke ? [['none', '无描边', 'noStroke']] : []), ['solid', '实线', 'solid'], ['dash', '方块虚线', 'dashed'], ['dot', '圆点虚线', 'dotted']];
-        row('线型', iconSegmented(options, style, value => {
+        return iconMenu('线型', options, style, value => {
             if (value === 'none') { void strokeOff(element, c).then(renderPanel); return; }
             void setStyles([element.id], item => ({dashStyle: value, dash: undefined, ...(value === 'solid' ? {} : strokeBake(item)), ...(stroke ? strokeBack(item, c) : {})}), false).then(renderPanel);
-        }, {toggleOff: key => key === 'dash' || key === 'dot' ? 'solid' : !stroke ? undefined : key === 'solid' ? 'none' : 'solid'}));
-        if (style === 'dash' || style === 'dot') {
-            row('间隙', slider({value: p.dashGap ?? width * 2, min: 0, max: 120, step: 1, unit: 'px', label: '间隙'},
-                value => setStyles([element.id], item => ({dashGap: value, ...(item.props.dashStyle ? {} : {dashStyle: 'dash', dash: undefined}), ...strokeBake(item)}), false)));
-        }
+        });
     }
-    function strokeRows(element, c, {radius = false} = {}) {
+    // 虚线时下面多一行「间隙」（两段之间空出多少 px）。
+    function gapRow(element, width, none = false) {
+        const p = element.props, style = dashStyleOf(element, none);
+        if (style !== 'dash' && style !== 'dot') return;
+        row('间隙', slider({value: p.dashGap ?? width * 2, min: 0, max: 120, step: 1, unit: 'px', label: '间隙'},
+            value => setStyles([element.id], item => ({dashGap: value, ...(item.props.dashStyle ? {} : {dashStyle: 'dash', dash: undefined}), ...strokeBake(item)}), false)));
+    }
+    // 描边一排（选项栏）：描边色块、粗细、线型；fill 时最前面是填充色块。下面按需是间隙、圆角。
+    function strokeRows(element, c, {radius = false, fill = false} = {}) {
         const p = element.props, none = strokeWidthNow(element, c) === 0;
         let touched = false;
-        row('描边', paintControl({solid: none ? 'none' : p.stroke || c.stroke, grad: none ? null : p.strokeGrad || null}, next => {
+        const color = swatchControl('描边', {solid: none ? 'none' : p.stroke || c.stroke, grad: none ? null : p.strokeGrad || null}, next => {
             touched = true;
             if (next.solid === 'none' && !next.grad) { void strokeOff(element, c); return; }
             void setStyles([element.id], item => ({stroke: next.solid === 'none' ? undefined : next.solid || undefined, strokeGrad: next.grad || undefined,
                 ...(next.grad ? strokeBake(item) : {}), ...strokeBack(item, c)}), false);
-        }, {gradient: true, allowNone: true, onClose: () => { if (touched) renderPanel(); }}));
-        row('粗细', slider({value: strokeWidthNow(element, c), min: 0, max: 40, step: 0.5, unit: 'px', digits: 1}, setProp(element, 'strokeWidth', false)));
+        }, {gradient: true, allowNone: true, onClose: () => { if (touched) renderPanel(); }});
+        const width = widthCombo(strokeWidthNow(element, c), value => {
+            const was = strokeWidthNow(element, c);
+            if (value === 0 && was > 0) lastStrokeWidth.set(element.id, was);
+            void setStyle([element.id], 'strokeWidth', value, false).then(() => { if ((was === 0) !== (value === 0)) renderPanel(); });
+        }, {max: 40, label: '描边粗细'});
+        const parts = [color, width, lineStyleMenu(element, c)];
+        if (fill) row('填充', bar(fillSwatch(element, c), tag('描边'), ...parts)); else row('描边', bar(...parts));
+        gapRow(element, p.strokeWidth || c.strokeWidth || 2, none);
         if (radius) row('圆角', slider({value: p.radius ?? c.radius, min: 0, max: 400, step: 1, unit: 'px'}, setProp(element, 'radius', false)));
-        dashRows(element, p.strokeWidth || c.strokeWidth || 2, c);
     }
     // 形状内模糊：模糊的是形状下面的画面；羽化让整个形状的边缘渐隐。第一次开模糊时把模板类给的填充记下来（出图时垫在模糊上面）。
     function blurRows(element, c) {
@@ -1752,27 +1997,17 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             value => setStyles([element.id], item => ({blur: value || undefined, ...(value && item.props.fill === undefined && c.fill !== 'none' ? {fill: c.fill} : {})}), false)));
         row('羽化', slider({value: p.feather ?? 0, min: 0, max: 200, step: 1, unit: 'px', label: '羽化'}, value => setStyle([element.id], 'feather', value || undefined, false)));
     }
-    function wrapRows(element) {
-        row('环绕', toggleChip('环绕', 'wrap', !!element.wrap, value => edit(element.id, item => {
-            if (value) item.wrap = {gap: item.wrap?.gap ?? WRAP_GAP.initial}; else delete item.wrap;
-        }, {reflow: true}).then(renderPanel)));
-        if (element.wrap) {
-            row('间距', slider({value: element.wrap.gap, min: WRAP_GAP.min, max: WRAP_GAP.max, step: 1, unit: 'px', label: '环绕间距'},
-                value => edit(element.id, item => { if (item.wrap) item.wrap = {gap: Math.round(value)}; }, {key: `${element.id}:wrapgap`, reflow: true})));
-        }
-    }
     function shapePanel(element) {
         const c = computedOf(element);
         shapeRow(element);
-        fillRow(element, c);
-        if (element.shape?.type !== 'mask') strokeRows(element, c, {radius: element.kind === 'rect'});
+        if (element.shape?.type === 'mask') row('填充', bar(fillSwatch(element, c)));
+        else strokeRows(element, c, {radius: element.kind === 'rect', fill: true});
         blurRows(element, c);
     }
     function imagePanel(element) {
         const c = computedOf(element);
         shapeRow(element);
         strokeRows(element, c, {radius: !element.shape});
-        wrapRows(element);
     }
     function renderPanel() {
         if (panelTab !== 'props') { propsDirty = true; panelShows = null; return; }
@@ -1794,7 +2029,6 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         else if (element.kind === 'image') imagePanel(element);
         else if (element.kind === 'line') linePanel(element);
         else shapePanel(element);
-        row('', textButton('恢复模板样式', () => edit(element.id, item => { item.props = {}; }).then(renderPanel), 'is-wide'));
         group(posLocked(element));
         geometryPanel(element);
         rowTarget = panelBody;
@@ -1820,38 +2054,33 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             flag(locked, '解锁', '锁定', 'lockOn', 'lock', () => setLayerFlag(ids, 'lock', !locked)),
         ];
     }
-    // 第一次选自定义时，从当前页的比例起步（约不成两位数以内的整数比就用 3:4）。
+    // 页面比例最接近的「宽:高」（各 1–99 的整数）。
+    function approxRatio(width, height) {
+        const target = width / Math.max(1, height);
+        let best = '3:4', error = Infinity;
+        for (let b = 1; b <= 99; b++) {
+            const a = Math.round(target * b);
+            if (a < 1 || a > 99) continue;
+            const off = Math.abs(a / b - target);
+            if (off < error - 1e-9) { error = off; best = `${a}:${b}`; }
+        }
+        return best;
+    }
+    const reduceRatio = (a, b) => { const gcd = (x, y) => y ? gcd(y, x % y) : x, d = gcd(a, b) || 1; return `${a / d}:${b / d}`; };
+    // 第一次选自定义时，从当前页的比例起步。
     function startingCustomRatio() {
         if (normalizeCustomRatio(doc.customRatio)) return doc.customRatio;
         if (normalizeCustomRatio(doc.ratio)) return doc.ratio;
-        const height = pageHeight(doc), gcd = (a, b) => b ? gcd(b, a % b) : a, d = gcd(PAGE_WIDTH, height);
-        return normalizeCustomRatio(`${PAGE_WIDTH / d}:${height / d}`) || '3:4';
+        return approxRatio(PAGE_WIDTH, pageHeight(doc));
     }
     function applyRatio(ratio, custom) {
         commitEditing();
         change(item => setRatio(item, ratio, custom)).then(() => { zoom = 0; fit(); renderPanel(); });
     }
-    function customRatioFields(wrap) {
-        const [w, h] = (normalizeCustomRatio(doc.customRatio) || '3:4').split(':');
-        const inputs = [['宽', w], ['高', h]].map(([label, value]) => {
-            const field = make('label', 'qm-xs-geo-field'), input = make('input');
-            input.type = 'number'; input.min = '1'; input.max = '99'; input.step = '1'; input.value = value; input.setAttribute('aria-label', label);
-            field.append(make('span', '', label), input);
-            return {field, input};
-        });
-        const commit = () => {
-            const next = normalizeCustomRatio(inputs.map(({input}) => String(Math.round(Number(input.value)))).join(':'));
-            if (!next) { const [a, b] = (doc.customRatio || '3:4').split(':'); inputs[0].input.value = a; inputs[1].input.value = b; return; }
-            if (next !== doc.customRatio) applyRatio('custom', next);
-        };
-        for (const {input} of inputs) input.addEventListener('change', commit);
-        wrap.append(inputs[0].field, make('span', 'qm-xs-ratio-sep', ':'), inputs[1].field);
-    }
+    // 比例（选项栏）：下拉（原始比例、常用比例、自定义）＋宽、互换、高。两个框总显示当前比例（原始比例时是灰的近似值）；
+    // 改了宽或高、或点互换，就按新的「宽:高」走——正好是常用比例时选中它，否则成了自定义比例。
     function ratioControl() {
-        const wrap = make('div', 'qm-xs-ratio'), shape = make('span', 'qm-xs-ratio-shape'), box = make('i'), select = make('select', 'qm-xs-select');
-        const height = pageHeight(doc), long = Math.max(PAGE_WIDTH, height);
-        box.style.width = `${Math.round(PAGE_WIDTH / long * 100)}%`; box.style.height = `${Math.round(height / long * 100)}%`;
-        shape.append(box); shape.setAttribute('aria-hidden', 'true');
+        const wrap = make('div', 'qm-xs-bar qm-xs-ratio'), select = make('select', 'qm-xs-select');
         select.setAttribute('aria-label', '比例');
         for (const ratio of RATIOS) { const option = make('option', '', ratio.label); option.value = ratio.key; select.append(option); }
         select.value = doc.ratio;
@@ -1859,18 +2088,33 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             if (select.value === doc.ratio) return;
             applyRatio(select.value, select.value === 'custom' ? startingCustomRatio() : undefined);
         });
-        wrap.append(shape, select);
-        if (doc.ratio === 'custom') customRatioFields(wrap);
+        const custom = doc.ratio === 'custom' && normalizeCustomRatio(doc.customRatio);
+        const exact = custom || (doc.ratio !== 'tpl' ? doc.ratio : ''), shown = (exact || approxRatio(PAGE_WIDTH, pageHeight(doc))).split(':');
+        const inputs = [['比例宽', shown[0]], ['比例高', shown[1]]].map(([label, value]) => {
+            const input = make('input', 'qm-xs-num'); input.type = 'number'; input.min = '1'; input.max = '99'; input.step = '1'; input.setAttribute('aria-label', label);
+            if (exact) input.value = value; else input.placeholder = value;
+            return input;
+        });
+        const read = input => Math.round(Number(input.value || input.placeholder));
+        const take = (a, b) => {
+            const next = normalizeCustomRatio(a >= 1 && b >= 1 && a <= 99 && b <= 99 ? reduceRatio(a, b) : '');
+            if (!next) { inputs.forEach((input, index) => { input.value = exact ? shown[index] : ''; }); return; }
+            if (RATIOS.some(ratio => ratio.key === next)) { if (doc.ratio !== next) applyRatio(next); }
+            else if (doc.ratio !== 'custom' || doc.customRatio !== next) applyRatio('custom', next);
+        };
+        for (const input of inputs) input.addEventListener('change', () => take(read(inputs[0]), read(inputs[1])));
+        const swap = button('互换宽高', 'swap', () => { const a = read(inputs[0]), b = read(inputs[1]); if (a !== b) take(b, a); }, {className: 'qm-xs-ratio-swap'});
+        wrap.append(select, inputs[0], swap, inputs[1]);
         return wrap;
     }
     function pagePanel() {
         panelBody.append(make('div', 'qm-xs-props-head', '页面'));
         row('比例', ratioControl());
         const paper = {reflow: false, paint: 'paper'};
-        row('纸色', colorControl(doc.paper, value => change(item => { item.paper = value; }, {key: 'paper', ...paper})));
+        row('纸色', bar(swatchControl('纸色', {solid: doc.paper, grad: null}, next => change(item => { item.paper = next.solid; }, {key: 'paper', ...paper})),
+            tag('文字'), swatchControl('文字色', {solid: doc.ink, grad: null}, next => change(item => { item.ink = next.solid; }, {key: 'ink', ...paper}))));
         row('杂色', slider({value: doc.grain.amount, min: 0, max: 100, step: 1, unit: '%'}, value => change(item => { item.grain.amount = value; }, {key: 'grain-amount', ...paper})));
         row('颗粒', slider({value: doc.grain.size, min: GRAIN_SIZES.min, max: GRAIN_SIZES.max, step: 1}, value => change(item => { item.grain.size = value; }, {key: 'grain-size', ...paper})));
-        row('文字色', colorControl(doc.ink, value => change(item => { item.ink = value; }, {key: 'ink', ...paper})));
         const bgButtons = make('div', 'qm-xs-inline');
         bgButtons.append(textButton(doc.bg.image ? '换背景图' : '选背景图', () => pickImage('bg')));
         if (doc.bg.image) bgButtons.append(textButton('移除', () => change(item => { item.bg = {image: '', opacity: 1, w: 0, h: 0}; }, {reflow: false}).then(renderPanel)));
@@ -1900,12 +2144,11 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             row('缩进', slider({value: p.indent ?? c.indent, min: 0, max: 4, step: 0.5, unit: 'em', digits: 1}, setProp(element, 'indent', true)));
         }
         paintRow('颜色', element, 'color', 'colorGrad', c.color);
-        row('对齐', segmented([{value: 'left', label: '左'}, {value: 'center', label: '中'}, {value: 'right', label: '右'}, {value: 'justify', label: '两端'}],
+        row('对齐', iconSegmented([['left', '左对齐', 'alignLeft'], ['center', '居中', 'alignCenter'], ['right', '右对齐', 'alignRight'], ['justify', '两端对齐', 'alignJustify']],
             p.align || c.align, setProp(element, 'align', reflow)));
         row('粗细', segmented([{value: 300, label: '细'}, {value: 400, label: '常规'}, {value: 500, label: '中'}, {value: 700, label: '粗'}],
             p.weight ?? [300, 400, 500, 700].reduce((a, b) => Math.abs(b - c.weight) < Math.abs(a - c.weight) ? b : a), setProp(element, 'weight', reflow)));
-        row('方向', segmented([{value: false, label: '横排'}, {value: true, label: '竖排'}], element.vertical === true,
-            value => edit(element.id, item => { item.vertical = value; }, {reflow: true})));
+        row('方向', directionSeg(element, true));
     }
     function dialogPanel(element) {
         const c = computedOf(element), p = element.props;
@@ -1916,10 +2159,14 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         row('行高', slider({value: p.lh ?? c.lh, min: 0.8, max: 3, step: 0.05, unit: '倍', digits: 2}, setProp(element, 'lh', false)));
         row('句距', slider({value: p.gap ?? c.gap, min: 0, max: 3, step: 0.05, unit: 'em', digits: 2}, setProp(element, 'gap', false)));
         row('字距', slider({value: p.ls ?? c.ls, min: -0.2, max: 1.5, step: 0.01, unit: 'em', digits: 2}, setProp(element, 'ls', false)));
-        row('文字色', colorControl(p.color || c.color, setProp(element, 'color', false)));
-        row('名字色', colorControl(p.nameColor || c.nameColor || p.color || c.color, setProp(element, 'nameColor', false)));
-        row('方向', segmented([{value: false, label: '横排'}, {value: true, label: '竖排'}], element.vertical === true,
-            value => edit(element.id, item => { item.vertical = value; }, {reflow: false})));
+        row('文字', bar(swatchControl('文字色', {solid: p.color || c.color, grad: null}, next => setStyle([element.id], 'color', next.solid, false)),
+            tag('名字'), swatchControl('名字色', {solid: p.nameColor || c.nameColor || p.color || c.color, grad: null}, next => setStyle([element.id], 'nameColor', next.solid, false))));
+        row('方向', directionSeg(element, false));
+    }
+    // 横排／竖排两个小图标（竖排从右往左读）。
+    function directionSeg(element, reflow) {
+        return iconSegmented([[false, '横排', 'textH'], [true, '竖排', 'textV']], element.vertical === true,
+            value => edit(element.id, item => { item.vertical = value; }, {reflow}));
     }
     // 多选：全是文字类（文本框、正文框、对话）时一起改字体、字号、行高、字距、颜色；混着的只改颜色（文字色、填充、描边）。位置是整组的外接框。
     function multiPanel(elements) {
@@ -1985,20 +2232,24 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (element.image) row('缩放', slider({value: element.image.zoom, min: 1, max: 6, step: 0.01, unit: '倍', digits: 2},
             value => edit(element.id, item => { item.image.zoom = value; }, {key: `${element.id}:zoom`, reflow: false})));
     }
+    // 线条一排：颜色色块、粗细、线型；虚线时下面是间隙。
     function linePanel(element) {
-        const p = element.props;
-        paintRow('颜色', element, 'stroke', 'strokeGrad', doc.ink);
-        row('粗细', slider({value: p.strokeWidth ?? 1.5, min: 0.5, max: 30, step: 0.5, unit: 'px', digits: 1}, setProp(element, 'strokeWidth', false)));
-        dashRows(element, p.strokeWidth ?? 1.5);
+        const p = element.props, width = p.strokeWidth ?? 1.5;
+        row('线条', bar(swatchControl('线条颜色', {solid: p.stroke || doc.ink, grad: p.strokeGrad || null}, next => setPaint([element.id], 'stroke', 'strokeGrad', next), {gradient: true}),
+            widthCombo(width, value => setStyle([element.id], 'strokeWidth', value, false), {min: 0.5, max: 30, label: '线条粗细'}), lineStyleMenu(element)));
+        gapRow(element, width);
     }
-    function geoFields(read, onValue) {
+    // 位置格子里一项的值：角度读旋转（线条没有），其余是框的 x y 宽 高。
+    const geoValue = (source, key) => Math.round(key === 'rotate' ? turnOf(source) : source?.[key] ?? 0);
+    const GEO_KEYS = [['x', 'X'], ['y', 'Y'], ['w', '宽'], ['h', '高']];
+    function geoFields(read, onValue, keys = GEO_KEYS) {
         const grid = make('div', 'qm-xs-geo');
-        for (const [key, label] of [['x', 'X'], ['y', 'Y'], ['w', '宽'], ['h', '高']]) {
+        for (const [key, label, title = label] of keys) {
             const field = make('label', 'qm-xs-geo-field'), input = make('input');
-            input.type = 'number'; input.step = '1'; input.dataset.geo = key; input.value = String(Math.round(read()?.[key] ?? 0)); input.setAttribute('aria-label', label);
+            input.type = 'number'; input.step = '1'; input.dataset.geo = key; input.value = String(geoValue(read(), key)); input.setAttribute('aria-label', title);
             input.addEventListener('change', () => {
                 const value = Number(input.value);
-                if (!Number.isFinite(value)) { input.value = String(Math.round(read()?.[key] ?? 0)); return; }
+                if (!Number.isFinite(value) || input.value === '') { input.value = String(geoValue(read(), key)); return; }
                 onValue(key, value);
             });
             field.append(make('span', '', label), input);
@@ -2006,9 +2257,17 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         }
         return grid;
     }
+    // 位置：X Y 宽 高，线条以外还有角度（绕中心，正值顺时针）。
     function geometryPanel(element) {
-        row('位置', geoFields(() => findElement(element.id), (key, value) =>
-            edit(element.id, item => { item[key] = round(key === 'w' || key === 'h' ? Math.max(item.kind === 'line' ? 0 : 12, value) : value); })));
+        const keys = element.kind === 'line' ? GEO_KEYS : [...GEO_KEYS, ['rotate', '角', '角度']];
+        row('位置', geoFields(() => findElement(element.id), (key, value) => {
+            if (key === 'rotate') {
+                const turn = normalizeAngle(value);
+                edit(element.id, item => { if (turn) item.props.rotate = turn; else delete item.props.rotate; }, {reflow: false, paint: {element: element.id, restyle: true}}).then(renderPanelGeometry);
+                return;
+            }
+            edit(element.id, item => { item[key] = round(key === 'w' || key === 'h' ? Math.max(item.kind === 'line' ? 0 : 12, value) : value); });
+        }, keys));
     }
     // 整组的位置：改 X / Y 平移，改宽 / 高按比例缩放组里各元素。
     function groupGeometry(movable) {
@@ -2018,7 +2277,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             if (!from) return;
             const to = {...from, [key]: key === 'w' || key === 'h' ? Math.max(12, value) : value};
             const origs = new Map(elements.map(item => [item.id, renderedBox(item)]));
-            const reflow = (key === 'w' || key === 'h') && elements.some(item => item.kind === 'body') || flowAffected(ids, true);
+            const reflow = (key === 'w' || key === 'h') && elements.some(item => item.kind === 'body');
             change(() => scaleGroup(origs, from, to), {reflow, paint: {elements: ids}}).then(renderPanelGeometry);
         }));
     }
@@ -2026,7 +2285,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         const box = selectionBox();
         if (!box) return;
         const source = isMulti() ? boundsOf(pickedElements().filter(item => !posLocked(item))) || box : findElement(selected);
-        for (const input of panelBody.querySelectorAll('[data-geo]')) if (view.document.activeElement !== input) input.value = String(Math.round(source[input.dataset.geo]));
+        for (const input of panelBody.querySelectorAll('[data-geo]')) if (view.document.activeElement !== input) input.value = String(geoValue(source, input.dataset.geo));
     }
     // ── 图层 ──────────────────────────────────────────────────────────────
     // 当前页的元素，最上层在最前。点一行选中（Shift／Ctrl 或多选模式下加减），行尾是隐藏与锁定；
@@ -2542,7 +2801,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         editor.hidden = true; editor.replaceChildren();
         for (const url of [...imageUrls.values(), ...maskPreviews.values()]) if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
         imageUrls.clear(); maskPreviews.clear(); families.clear(); fontFailed.clear();
-        endPick(); cancelAnimationFrame(wrapFrame); wrapFrame = 0;
+        endPick(); pan = null; gesture = null; touches.clear(); setSpaceHand(false);
         measurer?.dispose(); measurer = null; measurerCss = null;
         try { fontProvider?.release?.(); } catch { /* 字体库已关 */ }
         fontProvider = null; fontList = [];
@@ -2557,6 +2816,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (disposed) return;
         close(); disposed = true;
         resizeObserver?.disconnect(); previewResize?.disconnect();
+        view?.removeEventListener?.('blur', onWindowBlur);
         narrowQuery?.removeEventListener?.('change', onNarrowChange);
         document.removeEventListener('fullscreenchange', onFullscreenChange);
         stylesheet?.link.remove(); stylesheet = null;

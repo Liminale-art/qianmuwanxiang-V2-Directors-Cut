@@ -1,20 +1,21 @@
-// 书摘成图第四批：模板分组、七套新内置模板（两个入口都能用）、新建模板的占位说明、旧稿的锁照原样读。
+// 书摘成图第四批：模板分组、五套新内置模板（两个入口都能用；三联、胶片 11-29 撤下）、新建模板的占位说明、旧稿的锁照原样读。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {BUILTIN_TEMPLATES, BUILTIN_GROUP, parseExcerptTemplate, excerptFields, TEMPLATE_GUIDE, TEMPLATE_PLACEHOLDER, TEMPLATE_STARTER, PAGE_WIDTH} from '../features/excerpt/qianmu-excerpt-template.js';
 import {createDoc, normalizeDoc, normalizeStudioSettings, normalizeLock, builtinTemplate, pageHeight} from '../features/excerpt/qianmu-excerpt-doc.js';
 
-const NEW_IDS = ['builtin:triptych', 'builtin:cyanotype', 'builtin:column', 'builtin:film', 'builtin:pictorial', 'builtin:centered', 'builtin:hairline'];
+const NEW_IDS = ['builtin:cyanotype', 'builtin:column', 'builtin:pictorial', 'builtin:centered', 'builtin:hairline'];
 const collection = excerptFields({charName: '沈砚', userName: '阿遥', floor: 42, sentAt: '2023-5-20 @21h 05m 10s 1ms'});
 const reader = excerptFields({charName: '书友', userName: '阿遥', createdAt: '2026-11-20T10:00:00Z', book: '某书', author: '某人', note: '记一笔'});
 
-test('the seven reference templates are built in, in the 千幕 group, and shown in both entry points', () => {
+test('the five reference templates are built in, in the 千幕 group, and shown in both entry points', () => {
     assert.equal(BUILTIN_GROUP, '千幕');
     const ids = BUILTIN_TEMPLATES.map(item => item.id);
     for (const id of NEW_IDS) {
         assert.ok(ids.includes(id), id);
         assert.equal(BUILTIN_TEMPLATES.find(item => item.id === id).scope, undefined, `${id} is not limited to one entry point`);
     }
+    for (const gone of ['builtin:triptych', 'builtin:film']) assert.equal(ids.includes(gone), false, `${gone} was withdrawn`);
     const names = NEW_IDS.map(id => builtinTemplate(id).name);
     assert.equal(new Set(names).size, names.length, 'distinct names');
 });
@@ -48,12 +49,6 @@ test('new templates use only fields both entry points have; fixed lines are clas
         assert.doesNotMatch(source.replace(/\{\{\s*[a-z]+\s*\}\}/g, ''), /data-qm="text"[^>]*>[^<]*[A-Za-z]{3,}/, `${id}: no Latin display text`);
         assert.doesNotMatch(source, /<img|<script|url\(/i);
     }
-});
-
-test('film template draws its sprocket holes as fixed decoration that survives sanitizing', () => {
-    const template = builtinTemplate('builtin:film');
-    assert.equal((template.first.decor.match(/<rect /g) || []).length, 24);
-    assert.match(template.first.decor, /^<svg class="film-holes"/);
 });
 
 test('template groups: user templates keep a group name; empty or bad names are dropped', () => {

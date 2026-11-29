@@ -6,6 +6,8 @@ const centerView = await readFile(new URL('../qianmu-reader-center-view.js', imp
 const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
 // 阅读页外壳的标记 S3 起在 features/reader/qianmu-reader-stage-view.js
 const stageView = await readFile(new URL('../features/reader/qianmu-reader-stage-view.js', import.meta.url), 'utf8');
+// R3 起设置抽屉与设置窗的标记在 features/reader/qianmu-reader-settings-view.js
+const settingsView = await readFile(new URL('../features/reader/qianmu-reader-settings-view.js', import.meta.url), 'utf8');
 
 assert.equal(((source + stageView).match(/class="sd-reader-dialog-center"/g) || []).length, 1, '对话抽屉必须只有一个伴读中心入口');
 assert.doesNotMatch(source + stageView, /class="sd-reader-dialog-(?:apiconf|setup|more)"/, '旧 API、设定和记忆分散入口必须移除');
@@ -40,5 +42,8 @@ assert.match(css, /\.sd-reader-sm-row\.vec-error[^}]*border-color:/, '向量失�
 assert.match(css, /\.sd-reader-center-status[^}]*grid-template-columns:/, '伴读中心必须有独立状态总览布局');
 assert.match(css, /\.sd-reader-mcard-head\s*\{[^}]*font-size:\s*1em/, '伴读中心主要卡片标题必须整体增大一号');
 assert.match(css, /\.sd-reader-center-section-head small\s*\{[^}]*font-size:\s*\.7em/, '说明类小字必须维持原层级，不能随主要字号一并放大');
+// 11-29 用户：阅读页去掉左右小箭头（上下章只留进度栏里那两个）；繁简只留原书／简体／繁体。
+assert.doesNotMatch(stageView + source + css, /sd-reader-pageturn/, '阅读页不再有左右翻章箭头');
+assert.match(settingsView, /const ZH_OPTS = \[\['', '原书'\], \['t2s', '简体'\], \['s2t', '繁体'\]\];/, '繁简只有三项');
 
 console.log('Coread center UI contract OK');

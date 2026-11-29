@@ -124,7 +124,9 @@ test('layout: paged by default for every book (also old ones); vertical only in 
   assert.deepEqual(readerLayout({ readerMode: 'paged', writingMode: 'vertical-rl' }, { comic: true }), { mode: 'scroll', writing: 'horizontal-tb', rtl: false, continuous: false });
   assert.deepEqual(readerLayout({ readerMode: 'nonsense', writingMode: 'sideways' }, { writing: 'bogus' }), plain, 'unknown values fall back');
   assert.equal(sameLayout(plain, { ...plain }), true); assert.equal(sameLayout(plain, { ...plain, rtl: true }), false);
-  assert.match(layoutCss({ writing: 'vertical-rl' }), /^@layer qm-user\{\.qm-unit\{writing-mode:vertical-rl;\}\.qm-unit :where\(\.qm-html,\.qm-body\)\{writing-mode:inherit;\}\}$/);
+  assert.match(layoutCss({ writing: 'vertical-rl' }), /^@layer qm-base\{\.qm-paged img\{max-width:var\(--qm-page-w\) !important;max-height:var\(--qm-page-h\) !important;\}\}@layer qm-user\{\.qm-unit\{writing-mode:vertical-rl;\}\.qm-unit :where\(\.qm-html,\.qm-body\)\{writing-mode:inherit;\}\}$/,
+    'vertical pages cap images to one page so a fixed book width cannot push them out of the frame');
+  assert.doesNotMatch(layoutCss({ writing: 'horizontal-tb' }), /max-width/, 'horizontal sizing is left to the book and the base sheet');
   assert.match(layoutCss({ writing: 'expression(x)' }), /writing-mode:horizontal-tb/, 'only the three known values reach the stylesheet');
 });
 

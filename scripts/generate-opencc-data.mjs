@@ -5,7 +5,7 @@
 //
 // Only entries whose key and (first) value have the same UTF-16 length are kept, so converting a text node never
 // changes its length and the reader's offset map, highlights and selections stay valid without an offset table.
-// Output: vendor/opencc-data-<version>/{t2s,s2t,tw,hk}.js, LICENSE, NOTICE, VENDOR.json.
+// Output: vendor/opencc-data-<version>/{t2s,s2t}.js, LICENSE, NOTICE, VENDOR.json.
 // Module format: `export default '<entry> <entry> …'`, each entry is key+value concatenated (equal halves);
 // within a module character tables come first and phrase tables last, so a phrase overrides a same-key character.
 import { createHash } from 'node:crypto';
@@ -19,14 +19,11 @@ const BASE = `https://raw.githubusercontent.com/BYVoid/OpenCC/${TAG}`;
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = path.join(root, 'vendor', `opencc-data-${VERSION}`);
 
-// Chunks and the upstream tables they are built from (OpenCC configs t2s / s2t / s2tw / s2hk; s2tw and s2hk run
-// the s2t chunk first, then their variant chunk). Generated upstream tables (…_GeneratedFromRegionalPhrases,
+// Chunks and the upstream tables they are built from (OpenCC configs t2s / s2t). Generated upstream tables (…_GeneratedFromRegionalPhrases,
 // TSCharactersExt) are not in the repository and are not used.
 const CHUNKS = {
   t2s: ['TSCharacters', 'TSPhrases'],
   s2t: ['STCharacters', 'STPhrases'],
-  tw: ['TWVariants', 'TWVariantsPhrases'],
-  hk: ['HKVariants', 'HKVariantsPhrases'],
 };
 
 const sha256 = data => createHash('sha256').update(data).digest('hex');

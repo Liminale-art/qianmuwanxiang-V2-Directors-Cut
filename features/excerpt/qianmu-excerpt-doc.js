@@ -2,7 +2,7 @@
 // 纯数据与校验，不碰 DOM。正文是收藏原文的副本，在这里怎么改都不回写收藏。
 import {PAGE_WIDTH, ELEMENT_KINDS, BUILTIN_TEMPLATES, parseExcerptTemplate, resolveFields, hasFieldToken,
     sanitizeCss, sanitizeClass, sanitizeDecor, normalizeHex} from './qianmu-excerpt-template.js';
-import {normalizeShape, normalizeWrap, FRAME_SHAPES, FREE_SHAPES} from './qianmu-excerpt-shape.js';
+import {normalizeShape, normalizeAngle, FRAME_SHAPES, FREE_SHAPES} from './qianmu-excerpt-shape.js';
 import {normalizeGradient, DASH_STYLES, BLUR_LIMITS} from './qianmu-excerpt-paint.js';
 
 export {PAGE_WIDTH};
@@ -10,7 +10,7 @@ export const MAX_PAGE_HEIGHT = 15000;       // iOS 画布面积上限约 1678 �
 export const MAX_PAGES = 60;
 export const MIN_PAGE_HEIGHT = 300;
 export const RATIOS = Object.freeze([
-    Object.freeze({key: 'tpl', label: '原版'}),
+    Object.freeze({key: 'tpl', label: '原始比例'}),
     Object.freeze({key: '1:1', label: '1:1'}),
     Object.freeze({key: '4:5', label: '4:5'}),
     Object.freeze({key: '3:4', label: '3:4'}),
@@ -42,7 +42,7 @@ export function normalizeCustomRatio(value) {
     const w = Number(match[1]), h = Number(match[2]);
     return w >= 1 && h >= 1 ? `${w}:${h}` : '';
 }
-// 页高：原版 = 模板设计高；其余按宽 1080 换算（自定义比例限在页高上下限之间）。
+// 页高：原始比例 = 模板设计高；其余按宽 1080 换算（自定义比例限在页高上下限之间）。
 export function pageHeight(doc) {
     const ratio = doc?.ratio;
     if (!ratio || ratio === 'tpl' || !RATIO_KEYS.has(ratio)) return doc?.template?.height || 1440;
@@ -78,7 +78,9 @@ export function normalizeProps(raw) {
     if (typeof raw.font === 'string' && (FONT_KEYS.has(raw.font) || /^[\w-]{1,120}$/.test(raw.font))) props.font = raw.font;
     const number = (key, min, max) => { if (raw[key] !== undefined && raw[key] !== null && Number.isFinite(Number(raw[key]))) props[key] = round(clamp(raw[key], min, max, min)); };
     number('size', 6, 400); number('lh', 0.6, 5); number('ls', -0.5, 3); number('indent', 0, 8); number('gap', 0, 6);
-    number('opacity', 0, 1); number('strokeWidth', 0, 60); number('radius', 0, 540); number('rotate', -180, 180);
+    number('opacity', 0, 1); number('strokeWidth', 0, 60); number('radius', 0, 540);
+    // 旋转：绕元素中心，度（正值顺时针），规整到 (-180, 180]；0 不记。
+    if (raw.rotate !== undefined && raw.rotate !== null && Number.isFinite(Number(raw.rotate))) { const turn = normalizeAngle(raw.rotate); if (turn) props.rotate = turn; }
     for (const key of ['color', 'stroke', 'nameColor']) { const hex = normalizeHex(raw[key]); if (hex) props[key] = hex; }
     if (raw.fill === 'none') props.fill = 'none'; else { const hex = normalizeHex(raw.fill); if (hex) props.fill = hex; }
     if (ALIGNS.has(raw.align)) props.align = raw.align;
@@ -140,11 +142,9 @@ export function normalizeElement(raw, pageH = 1440) {
     if (element.kind === 'line') element.dir = raw.dir === -1 ? -1 : 1;
     if (element.kind === 'image') {
         element.image = normalizeImage(raw.image);
-        // 图框形状（不写是矩形）与正文环绕（不写是不环绕）。
+        // 图框形状（不写是矩形）。旧稿里的「环绕」（wrap）已去掉，读回时丢弃，正文照常整框排。
         const shape = normalizeShape(raw.shape, FRAME_SHAPES);
         if (shape && shape.type !== 'rect') element.shape = shape;
-        const wrap = normalizeWrap(raw.wrap);
-        if (wrap) element.wrap = wrap;
     }
     if (element.kind === 'shape') element.shape = normalizeShape(raw.shape, FREE_SHAPES) || {type: 'star', sides: 5};
     if (element.kind !== 'line') { element.w = Math.max(element.w, 4); element.h = Math.max(element.h, 4); }
@@ -170,7 +170,7 @@ function normalizeBackground(raw) {
         w: clamp(bg.w, 0, 20000, 0), h: clamp(bg.h, 0, 20000, 0)};
 }
 
-// 比例：认不出的（含已去掉的旧选项）回到原版；自定义比例坏了也回到原版。
+// 比例：认不出的（含已去掉的旧选项）回到原始比例；自定义比例坏了也回到原始比例。
 function ratioOf(raw) {
     const customRatio = normalizeCustomRatio(raw.customRatio);
     const ratio = RATIO_KEYS.has(raw.ratio) && (raw.ratio !== 'custom' || customRatio) ? raw.ratio : 'tpl';

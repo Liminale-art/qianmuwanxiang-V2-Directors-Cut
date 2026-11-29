@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import {parseExcerptTemplate, excerptFields} from '../features/excerpt/qianmu-excerpt-template.js';
 import {createDoc, normalizeDoc, normalizeElement, normalizeProps, normalizeStudioSettings, schemeFromDoc, normalizeScheme, makeContinuationPage,
     DEFAULT_SWATCHES, SWATCH_LIMIT} from '../features/excerpt/qianmu-excerpt-doc.js';
-import {layoutDoc, relayoutPage, elementCss, svgStroke} from '../features/excerpt/qianmu-excerpt-render.js';
-import {shapePoints, shapePath, bandInterval, rowSegments, wrapObstacles, normalizeShape, maskIdsOf, starInner} from '../features/excerpt/qianmu-excerpt-shape.js';
+import {layoutDoc, elementCss, svgStroke} from '../features/excerpt/qianmu-excerpt-render.js';
+import {shapePoints, shapePath, normalizeShape, maskIdsOf, starInner, normalizeAngle, rotatePoint, rotatedBounds, angleFromCenter, resizeRotated,
+    pinchDelta, pinchBox, pinchLine, lineEndsOf} from '../features/excerpt/qianmu-excerpt-shape.js';
 import {normalizeGradient, expandStops, gradientCss, gradientLine, sampleGradient, dashArray, featherMaskUrl, maskAlpha, alphaBounds, boxBlur} from '../features/excerpt/qianmu-excerpt-paint.js';
 import {imageIdsOf} from '../features/excerpt/qianmu-excerpt-store.js';
 
@@ -28,16 +29,15 @@ test('old drafts render the same inline style as 1.59.631 (no shape, gradient or
     assert.deepEqual(normalizeProps({dash: true, fill: '#ffffff'}), {fill: '#ffffff', dash: true}, 'no new props appear by themselves');
 });
 
-test('shape, frame and wrap fields are validated; bad values fall back instead of breaking the draft', () => {
+test('shape and frame fields are validated; bad values fall back instead of breaking the draft', () => {
     assert.deepEqual(normalizeElement({kind: 'shape', shape: {type: 'polygon', sides: 200}}).shape, {type: 'polygon', sides: 60});
     assert.deepEqual(normalizeElement({kind: 'shape', shape: {type: 'polygon', sides: 1}}).shape, {type: 'polygon', sides: 3});
     assert.deepEqual(normalizeElement({kind: 'shape', shape: {type: 'mask', mask: {id: '../x'}}}).shape, {type: 'star', sides: 5}, 'broken mask reference becomes a star');
     assert.deepEqual(normalizeElement({kind: 'shape', shape: {type: 'mask', mask: {id: 'img_abc', w: 20, h: 10}}}).shape, {type: 'mask', mask: {id: 'img_abc', w: 20, h: 10}});
-    const frame = normalizeElement({kind: 'image', shape: {type: 'ellipse'}, wrap: {gap: 9999}});
-    assert.deepEqual(frame.shape, {type: 'ellipse'}); assert.deepEqual(frame.wrap, {gap: 200});
+    const frame = normalizeElement({kind: 'image', shape: {type: 'ellipse'}});
+    assert.deepEqual(frame.shape, {type: 'ellipse'});
     assert.equal(normalizeElement({kind: 'image', shape: {type: 'mask', mask: {id: 'img_a', w: 1, h: 1}}}).shape, undefined, 'image frames take no masks');
     assert.equal(normalizeElement({kind: 'image', shape: {type: 'rect'}}).shape, undefined, 'a rectangular frame stores nothing');
-    assert.equal(normalizeElement({kind: 'rect', wrap: {gap: 3}}).wrap, undefined, 'only image frames wrap text');
     assert.equal(normalizeShape({type: 'star'}).sides, 5);
     const props = normalizeProps({dashStyle: 'dot', dashGap: 500, blur: 999, feather: -4, fillGrad: {stops: [{at: 0, color: '#f00'}, {at: 2, color: 'red', alpha: 3}]}, strokeGrad: {stops: [{at: 0}]}});
     assert.deepEqual(props, {dashStyle: 'dot', dashGap: 200, fillGrad: {mode: 'color', ends: 'one', angle: 90, stops: [{at: 0, color: '#ff0000', alpha: 1}, {at: 1, color: '#000000', alpha: 1}]}, blur: 80, feather: 0});
@@ -71,39 +71,17 @@ test('shape outlines fill their box; polygon sides and star points follow the se
     assert.ok(inset.every(([x, y]) => x >= 10 - 1e-9 && x <= 90 + 1e-9 && y >= 10 - 1e-9 && y <= 90 + 1e-9), 'strokes stay inside the box');
 });
 
-test('a text row loses only the part an image covers, on both sides where there is room', () => {
-    const circle = shapePoints({type: 'ellipse'}, 200, 200).map(([x, y]) => [x + 300, y + 100]);
-    assert.deepEqual(bandInterval(circle, 0, 50), null, 'rows above the image are untouched');
-    const middle = bandInterval(circle, 190, 210);
-    assert.ok(middle[0] < 301 && middle[1] > 499, 'the widest row of a circle covers its full width');
-    const edge = bandInterval(circle, 100, 110);
-    assert.ok(edge[0] > 330 && edge[1] < 470, 'near the top a circle is narrow');
-    const segments = rowSegments(800, 190, 210, [{points: circle, gap: 10}], 40);
-    assert.equal(segments.length, 2);
-    assert.ok(segments[0].x === 0 && segments[0].w < 291 && segments[1].x > 509 && segments[1].x + segments[1].w === 800);
-    const narrow = rowSegments(800, 190, 210, [{points: circle.map(([x, y]) => [x - 280, y]), gap: 10}], 40);
-    assert.equal(narrow.length, 1, 'a sliver narrower than the minimum is skipped');
-    assert.ok(narrow[0].x > 220);
-});
-
-// 假测量：按框宽 / 字号算每行字数（不分禁则），也能按行宽排（breakLines）。
+// 假测量：按框宽 / 字号算每行字数（不分禁则）。
 function fakeMeasurer() {
     let box = null;
     return {
         prepare(doc, element) { const size = element.props?.size || 20; box = {element, size, lh: size * 1.5, perLine: Math.max(1, Math.floor(element.w / size)), lines: 0}; },
         fill(paragraphs) { box.lines = paragraphs.reduce((sum, text) => sum + Math.max(1, Math.ceil(Array.from(text).length / box.perLine)), 0); },
         fits() { return box.lines * box.lh <= box.element.h; },
-        metrics() { return {lh: box.lh, gap: 0, width: box.element.w, height: box.element.h, align: 'justify', size: box.size, indent: 0}; },
-        breakLines(text, widths) {
-            const ends = [];
-            let at = 0;
-            for (const width of widths) { at = Math.min(text.length, at + Math.max(1, Math.floor(width / box.size))); ends.push(at); if (at >= text.length) break; }
-            return ends;
-        },
         dispose() {},
     };
 }
-const wrapDoc = body => {
+const frameDoc = body => {
     const template = parseExcerptTemplate(`<section data-page="first" data-height="1000">
       <div data-qm="body" style="left:0px;top:0px;width:400px;height:300px"></div>
       <div data-qm="image" style="left:150px;top:60px;width:100px;height:100px"></div>
@@ -111,58 +89,76 @@ const wrapDoc = body => {
     return createDoc({template, templateId: 'custom:t', body, fields});
 };
 
-test('wrapped body boxes flow line by line across the image and lose no text', () => {
-    const body = Array.from({length: 6}, (_, index) => `${index}`.repeat(1) + '字'.repeat(70)).join('\n');
-    const doc = wrapDoc(body);
-    const [box, image] = doc.pages[0].elements;
-    const plain = layoutDoc(doc, {measurer: fakeMeasurer(), makePage: () => makeContinuationPage(doc)});
-    const before = plain.pages[0].slices[box.id];
-    assert.equal(before.lines, undefined, 'no wrap: the box is measured as one block');
-    image.wrap = {gap: 10};
-    const wrapped = layoutDoc(doc, {measurer: fakeMeasurer(), makePage: () => makeContinuationPage(doc)});
-    const slice = wrapped.pages[0].slices[box.id];
-    assert.ok(slice.lines?.length > 0);
-    const rows = new Map();
-    for (const line of slice.lines) rows.set(line.y, [...(rows.get(line.y) || []), line]);
-    const split = [...rows.values()].filter(items => items.length === 2);
-    assert.ok(split.length >= 3, 'rows beside the image carry text on both sides');
-    for (const [left, right] of split) {
-        assert.ok(left.x + left.w <= image.x - 10 + 0.01 && right.x >= image.x + image.w + 10 - 0.01, 'neither segment runs under the image');
-        assert.equal(right.start, left.end, 'reading goes left segment, then right segment');
-    }
-    const text = slice.lines.map(line => body.slice(line.start, line.end)).join('');
-    assert.equal(text, body.slice(slice.start, slice.end).replace(/\n/g, ''), 'every character of the slice is placed once');
-    assert.ok(slice.end - slice.start < before.end - before.start, 'the image takes room, so less text fits');
-    const placed = wrapped.pages.flatMap(page => Object.values(page.slices)).reduce((sum, item) => sum + item.end - item.start, 0);
-    assert.ok(placed >= body.length - 6, 'the rest flows to the following pages');
-    const lastOfParagraph = slice.lines.filter(line => line.last);
-    assert.ok(lastOfParagraph.every(line => !line.j) && slice.lines.some(line => line.j), 'justified rows stretch except the last of a paragraph');
+test('text wrap around images is gone: old drafts that had it open without it and the body is measured as one block', () => {
+    const body = Array.from({length: 6}, (_, index) => `${index}` + '字'.repeat(70)).join('\n');
+    const doc = frameDoc(body);
+    const plain = JSON.stringify(layoutDoc(doc, {measurer: fakeMeasurer(), makePage: () => makeContinuationPage(doc)}));
+    // 1.59.632–636 的稿：图片框上记着 wrap。
+    const stored = JSON.parse(JSON.stringify(doc));
+    stored.pages[0].elements[1].wrap = {gap: 10};
+    const reopened = normalizeDoc(stored);
+    assert.equal('wrap' in reopened.pages[0].elements[1], false, 'the wrap flag is dropped on load');
+    const layout = layoutDoc(reopened, {measurer: fakeMeasurer(), makePage: () => makeContinuationPage(reopened)});
+    for (const page of layout.pages) for (const slice of Object.values(page.slices)) assert.equal(slice.lines, undefined, 'no per-line segments');
+    // 与从没开过环绕的稿分得一样（页数、每框的字数）。
+    const shape = value => JSON.parse(value).pages.map(page => Object.values(page.slices).map(slice => slice.end - slice.start));
+    assert.deepEqual(shape(JSON.stringify(layout)), shape(plain));
+    assert.equal(normalizeElement({kind: 'image', wrap: {gap: 3}}).wrap, undefined);
 });
 
-test('a hidden or vertical wrap partner and pages without wrap keep the old measuring', () => {
-    const doc = wrapDoc('字'.repeat(200));
-    const [box, image] = doc.pages[0].elements;
-    image.wrap = {gap: 10}; image.hidden = true;
-    assert.equal(layoutDoc(doc, {measurer: fakeMeasurer(), makePage: () => makeContinuationPage(doc)}).pages[0].slices[box.id].lines, undefined);
-    image.hidden = false; box.vertical = true;
-    assert.equal(layoutDoc(doc, {measurer: fakeMeasurer(), makePage: () => makeContinuationPage(doc)}).pages[0].slices[box.id].lines, undefined);
-    assert.equal(wrapObstacles({elements: [image]}).length, 1);
+test('rotation is a prop: normalised to (-180, 180], written as one CSS transform, kept through storage and schemes', () => {
+    assert.deepEqual(normalizeProps({rotate: 190}), {rotate: -170});
+    assert.deepEqual(normalizeProps({rotate: -180}), {rotate: 180});
+    assert.deepEqual(normalizeProps({rotate: 360}), {}, 'a full turn is no turn');
+    assert.deepEqual(normalizeProps({rotate: 'x'}), {});
+    assert.deepEqual(normalizeProps({rotate: 12.345}), {rotate: 12.35});
+    const css = elementCss({kind: 'rect', id: 'r', x: 0, y: 0, w: 10, h: 10, props: {rotate: 30}});
+    assert.match(css, /transform:rotate\(30deg\)/);
+    assert.equal((css.match(/transform:/g) || []).length, 1);
+    assert.doesNotMatch(elementCss({kind: 'rect', id: 'r', x: 0, y: 0, w: 10, h: 10, props: {}}), /transform/, 'unrotated drafts render as before');
+    const doc = frameDoc('正文');
+    doc.pages[0].elements[1].props.rotate = -45;
+    const reopened = normalizeDoc(JSON.parse(JSON.stringify(doc)));
+    assert.equal(reopened.pages[0].elements[1].props.rotate, -45);
+    const scheme = normalizeScheme(JSON.parse(JSON.stringify(schemeFromDoc(doc))));
+    assert.equal(scheme.first.elements[1].props.rotate, -45, 'schemes and the last layout keep the angle');
 });
 
-test('dragging relayouts only the current page from its own start', () => {
-    const doc = wrapDoc(Array.from({length: 8}, () => '字'.repeat(60)).join('\n'));
-    const [box, image] = doc.pages[0].elements;
-    image.wrap = {gap: 10};
-    const measurer = fakeMeasurer();
-    const layout = layoutDoc(doc, {measurer, makePage: () => makeContinuationPage(doc)});
-    const second = JSON.stringify(layout.pages[1]);
-    const before = layout.pages[0].slices[box.id].end;
-    image.x = 0; image.w = 400;   // 整行都被占住的几行没有字
-    relayoutPage(doc, layout, doc.pages[0].id, {measurer});
-    assert.ok(layout.pages[0].slices[box.id].end < before);
-    assert.equal(layout.pages[0].slices[box.id].start, 0);
-    assert.equal(JSON.stringify(layout.pages[1]), second, 'later pages wait for the drop');
-    assert.equal(relayoutPage(doc, layout, 'p_missing', {measurer}), null);
+test('rotation geometry: angle snapping, bounds, the rotate handle and resizing a turned box keep the opposite side still', () => {
+    assert.equal(normalizeAngle(44, 15), 45); assert.equal(normalizeAngle(-7, 15), 0); assert.equal(normalizeAngle(185), -175);
+    const [x, y] = rotatePoint([10, 0], 90);
+    assert.ok(Math.abs(x) < 1e-9 && Math.abs(y - 10) < 1e-9, 'positive angles turn clockwise on screen');
+    assert.deepEqual(rotatedBounds({x: 0, y: 0, w: 100, h: 50}, 0), {x: 0, y: 0, w: 100, h: 50});
+    const turned = rotatedBounds({x: 0, y: 0, w: 100, h: 50}, 90);
+    assert.ok(Math.abs(turned.w - 50) < 1e-9 && Math.abs(turned.h - 100) < 1e-9 && Math.abs(turned.x - 25) < 1e-9);
+    const center = {x: 50, y: 50};
+    assert.equal(normalizeAngle(angleFromCenter(center, {x: 50, y: 0})), 0, 'handle straight above is 0°');
+    assert.equal(normalizeAngle(angleFromCenter(center, {x: 100, y: 50})), 90);
+    assert.equal(normalizeAngle(angleFromCenter(center, {x: 0, y: 50})), -90);
+    // 转了 90° 的框，拖它的右边手柄（在页面上是下边）往下 20：宽多 20，原来的左边（页面上的上边）不动。
+    const east = (box, dx) => { box.w += dx; };
+    const o = {x: 0, y: 0, w: 100, h: 50};
+    const next = resizeRotated(o, 90, 0, 20, (box, lx) => east(box, lx));
+    assert.deepEqual(next, {x: -10, y: 10, w: 120, h: 50});
+    const before = rotatedBounds(o, 90), after = rotatedBounds(next, 90);
+    assert.ok(Math.abs(before.y - after.y) < 1e-9, 'the far side stays put');
+    assert.deepEqual(resizeRotated(o, 0, 20, 0, (box, lx) => east(box, lx)), {x: 0, y: 0, w: 120, h: 50}, 'unturned boxes resize as before');
+});
+
+test('two-finger transform: proportional scale around the centre, turn, follow the midpoint; lines move their ends', () => {
+    const delta = pinchDelta({x: 0, y: 0}, {x: 100, y: 0}, {x: 0, y: 0}, {x: 0, y: 200});
+    assert.equal(delta.scale, 2); assert.equal(delta.turn, 90); assert.deepEqual([delta.dx, delta.dy], [-50, 100]);
+    const box = pinchBox({x: 100, y: 100, w: 200, h: 100}, {scale: 1.5, turn: 0, dx: 10, dy: -10});
+    assert.deepEqual(box, {x: 60, y: 65, w: 300, h: 150, scale: 1.5}, 'width and height scale together around the moved centre');
+    assert.equal(pinchBox({x: 0, y: 0, w: 100, h: 40}, {scale: 0.01, turn: 0, dx: 0, dy: 0}).h, 12, 'never thinner than 12');
+    assert.ok(pinchBox({x: 0, y: 0, w: 1000, h: 100}, {scale: 50, turn: 0, dx: 0, dy: 0}).w <= 6000);
+    const line = {x: 0, y: 0, w: 100, h: 0, dir: 1};
+    const turned = pinchLine(line, {scale: 1, turn: 90, dx: 0, dy: 0});
+    const [a, b] = lineEndsOf(turned);
+    assert.ok(Math.abs(Math.hypot(b[0] - a[0], b[1] - a[1]) - 100) < 1e-6, 'length kept');
+    assert.ok(Math.abs(turned.x - 50) < 0.01 && Math.abs(turned.w) < 0.01 && Math.abs(turned.h - 100) < 0.01, 'a flat line turned 90° stands up through its middle');
+    const diagonal = pinchLine({x: 0, y: 0, w: 100, h: 100, dir: 1}, {scale: 1, turn: 90, dx: 0, dy: 0});
+    assert.equal(diagonal.dir, -1, 'a falling diagonal turned 90° rises');
 });
 
 test('gradients: mirrored ends, CSS and SVG agree on direction, colour bar sampling', () => {
@@ -205,14 +201,13 @@ test('shape clipping: clip-path for shapes, a mask for blur (the browser blur ig
     assert.match(frame, /clip-path:path\(/); assert.doesNotMatch(frame, /border-radius/, 'a shaped frame ignores the rectangle radius');
 });
 
-test('text gradients clip to the glyphs; wrapped bodies paint them per segment instead', () => {
+test('text gradients clip to the glyphs', () => {
     const element = {kind: 'body', id: 'e_b', x: 0, y: 0, w: 10, h: 10, props: {color: '#112233', colorGrad: {mode: 'alpha', ends: 'one', angle: 90, stops: [{at: 0, alpha: 1}, {at: 1, alpha: 0}]}}};
     assert.match(elementCss(element), /background-clip:text;color:transparent/);
-    assert.doesNotMatch(elementCss(element, {segmented: true}), /background-clip/);
 });
 
 test('mask shapes keep their images: drafts, schemes and the shape library all count as used', () => {
-    const doc = wrapDoc('正文');
+    const doc = frameDoc('正文');
     doc.pages[0].elements.push(normalizeElement({kind: 'shape', shape: {type: 'mask', mask: {id: 'img_mask1', w: 10, h: 10}}}));
     assert.ok(imageIdsOf(doc).includes('img_mask1'));
     assert.deepEqual(maskIdsOf(doc), ['img_mask1']);

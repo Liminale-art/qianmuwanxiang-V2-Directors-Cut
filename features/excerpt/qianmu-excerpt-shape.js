@@ -1,12 +1,11 @@
 // 书摘成图 · 形状几何：矩形、圆、三角、多边形、心形、星形与导入的黑白蒙版。
-// 纯计算，不碰 DOM：给出元素框内的路径（画形状、裁图框、羽化蒙版）与外轮廓点（正文环绕时逐行算让开的范围）。
+// 纯计算，不碰 DOM：给出元素框内的路径（画形状、裁图框、羽化蒙版）与外轮廓点；另有图层旋转、双指变换的几何换算。
 export const SHAPE_TYPES = Object.freeze(['rect', 'ellipse', 'triangle', 'polygon', 'heart', 'star', 'mask']);
 // 图片框可用的形状（蒙版只给形状元素）。
 export const FRAME_SHAPES = Object.freeze(['rect', 'ellipse', 'triangle', 'polygon', 'heart', 'star']);
 // 「形状」元素（kind: shape）的种类；矩形、圆仍是各自的元素（rect / ellipse），旧稿照旧。
 export const FREE_SHAPES = Object.freeze(['triangle', 'polygon', 'heart', 'star', 'mask']);
 export const SIDES = Object.freeze({min: 3, max: 60});
-export const WRAP_GAP = Object.freeze({min: 0, max: 200, initial: 16});
 const DEFAULT_SIDES = {polygon: 6, star: 5, triangle: 3};
 const IMAGE_ID = /^img_[\w-]{1,64}$/;
 const clamp = (value, min, max, fallback) => {
@@ -26,11 +25,6 @@ export function normalizeShape(raw, allowed = SHAPE_TYPES) {
         shape.mask = {id: mask.id, w: Math.round(clamp(mask.w, 1, 20000, 1)), h: Math.round(clamp(mask.h, 1, 20000, 1))};
     }
     return shape;
-}
-
-export function normalizeWrap(raw) {
-    if (!raw || typeof raw !== 'object') return null;
-    return {gap: Math.round(clamp(raw.gap, WRAP_GAP.min, WRAP_GAP.max, WRAP_GAP.initial))};
 }
 
 // 一圈点（单位圆上），再按点集的外接框铺满元素框。
@@ -95,52 +89,6 @@ export function shapePath(shape, w, h, inset = 0) {
     return `M${shapePoints(shape, w, h, inset).map(([px, py]) => `${r2(px)} ${r2(py)}`).join('L')}Z`;
 }
 
-// 一条水平带 [ya, yb] 与多边形相交部分的左右范围；不相交返回 null。
-export function bandInterval(points, ya, yb) {
-    let min = Infinity, max = -Infinity;
-    const take = x => { if (x < min) min = x; if (x > max) max = x; };
-    for (let index = 0; index < points.length; index++) {
-        const [x1, y1] = points[index], [x2, y2] = points[(index + 1) % points.length];
-        if (y1 >= ya && y1 <= yb) take(x1);
-        if ((y1 < ya) !== (y2 < ya) && y1 !== y2) take(x1 + (x2 - x1) * (ya - y1) / (y2 - y1));
-        if ((y1 < yb) !== (y2 < yb) && y1 !== y2) take(x1 + (x2 - x1) * (yb - y1) / (y2 - y1));
-    }
-    return min <= max ? [min, max] : null;
-}
-
-// 一行（框内 y 从 ya 到 yb）去掉被图片占住的范围后剩下的几段，窄于 minWidth 的不要。
-// obstacles：[{points（框内坐标）, gap}]。
-export function rowSegments(width, ya, yb, obstacles, minWidth = 0) {
-    const cuts = [];
-    for (const obstacle of obstacles) {
-        const range = bandInterval(obstacle.points, ya - obstacle.gap, yb + obstacle.gap);
-        if (range) cuts.push([range[0] - obstacle.gap, range[1] + obstacle.gap]);
-    }
-    cuts.sort((a, b) => a[0] - b[0]);
-    const segments = [];
-    let at = 0;
-    for (const [a, b] of cuts) {
-        if (a > at && Math.min(a, width) - at >= minWidth) segments.push({x: r2(at), w: r2(Math.min(a, width) - at)});
-        at = Math.max(at, b);
-        if (at >= width) break;
-    }
-    if (width - at >= minWidth) segments.push({x: r2(at), w: r2(width - at)});
-    return segments;
-}
-
-// 一页上让正文环绕的图片框（可见、开了环绕），给出页面坐标的外轮廓与外接框（已含间距）。
-export function wrapObstacles(page) {
-    const out = [];
-    for (const element of page?.elements || []) {
-        if (element.kind !== 'image' || !element.wrap || element.hidden) continue;
-        const gap = element.wrap.gap ?? WRAP_GAP.initial;
-        const points = shapePoints(element.shape, element.w, element.h).map(([x, y]) => [x + element.x, y + element.y]);
-        out.push({id: element.id, gap, points, box: {x: element.x - gap, y: element.y - gap, w: element.w + gap * 2, h: element.h + gap * 2}});
-    }
-    return out;
-}
-export function boxesOverlap(a, b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
-
 // 稿里用到的蒙版图（形状元素引用的图片编号）。
 export function maskIdsOf(value) {
     const ids = [];
@@ -148,4 +96,63 @@ export function maskIdsOf(value) {
         for (const element of layout?.elements || []) if (element?.shape?.mask?.id) ids.push(element.shape.mask.id);
     }
     return ids;
+}
+
+// ── 图层旋转与双指变换 ─────────────────────────────────────────────────────
+// 元素绕自己的中心转（props.rotate，度，与 CSS 的 rotate 同向：正值顺时针）。编辑页与出图用同一条 transform。
+const RAD = Math.PI / 180;
+// 角度规整到 (-180, 180]；给 snap 时先吸到它的整数倍。
+export function normalizeAngle(deg, snap = 0) {
+    let value = Number(deg) || 0;
+    if (snap > 0) value = Math.round(value / snap) * snap;
+    value = ((value + 180) % 360 + 360) % 360 - 180;
+    if (value <= -180) value += 360;
+    return r2(value) || 0;
+}
+export function rotatePoint([x, y], deg) {
+    const c = Math.cos(deg * RAD), s = Math.sin(deg * RAD);
+    return [x * c - y * s, x * s + y * c];
+}
+// 转过的框在页面上的外接矩形（吸附、组框、小工具条的位置用它）。
+export function rotatedBounds(box, deg) {
+    if (!deg) return {x: box.x, y: box.y, w: box.w, h: box.h};
+    const c = Math.abs(Math.cos(deg * RAD)), s = Math.abs(Math.sin(deg * RAD));
+    const w = box.w * c + box.h * s, h = box.w * s + box.h * c;
+    return {x: box.x + box.w / 2 - w / 2, y: box.y + box.h / 2 - h / 2, w, h};
+}
+// 旋转手柄在框的正上方：指针在中心正上方是 0°，往右转为正。
+export function angleFromCenter(center, p) { return Math.atan2(p.y - center.y, p.x - center.x) / RAD + 90; }
+// 转过的框拖手柄缩放：把指针位移换到框自己的坐标里，按没转的框改宽高（对边不动），再把中心的挪动转回页面坐标。
+// resize(box, dx, dy) 就地改 box 的 x y w h（未旋转时的缩放规则）。
+export function resizeRotated(o, deg, dx, dy, resize) {
+    const [lx, ly] = rotatePoint([dx, dy], -deg);
+    const local = {x: o.x, y: o.y, w: o.w, h: o.h};
+    resize(local, lx, ly);
+    const [sx, sy] = rotatePoint([local.x + local.w / 2 - (o.x + o.w / 2), local.y + local.h / 2 - (o.y + o.h / 2)], deg);
+    return {x: r2(o.x + o.w / 2 + sx - local.w / 2), y: r2(o.y + o.h / 2 + sy - local.h / 2), w: r2(local.w), h: r2(local.h)};
+}
+// 双指：两指的起点 a0 b0 与现在的 a b → 缩放倍数、转过的角度（度）、两指中点的位移。
+export function pinchDelta(a0, b0, a, b) {
+    const d0 = Math.hypot(b0.x - a0.x, b0.y - a0.y), d = Math.hypot(b.x - a.x, b.y - a.y);
+    const turn = normalizeAngle((Math.atan2(b.y - a.y, b.x - a.x) - Math.atan2(b0.y - a0.y, b0.x - a0.x)) / RAD);
+    return {scale: d0 > 0 ? d / d0 : 1, turn, dx: (a.x + b.x - a0.x - b0.x) / 2, dy: (a.y + b.y - a0.y - b0.y) / 2};
+}
+// 双指等比缩放并转动一个框：绕中心缩放，中心跟着两指中点走（dx dy 换成页面单位后传进来）；最短边不小于 min，最长边不过 max。
+export function pinchBox(o, delta, {min = 12, max = 6000} = {}) {
+    const short = Math.max(1, Math.min(o.w, o.h)), long = Math.max(1, o.w, o.h);
+    const k = Math.min(Math.max(delta.scale, Math.min(1, min / short)), Math.max(1, max / long));
+    const w = o.w * k, h = o.h * k, cx = o.x + o.w / 2 + delta.dx, cy = o.y + o.h / 2 + delta.dy;
+    return {x: r2(cx - w / 2), y: r2(cy - h / 2), w: r2(w), h: r2(h), scale: k};
+}
+// 线条的两端（dir -1 是从左下到右上）与反过来由两端定框。
+export function lineEndsOf(o) { return o.dir === -1 ? [[o.x, o.y + o.h], [o.x + o.w, o.y]] : [[o.x, o.y], [o.x + o.w, o.y + o.h]]; }
+export function lineFromEnds([x1, y1], [x2, y2]) {
+    return {x: r2(Math.min(x1, x2)), y: r2(Math.min(y1, y2)), w: r2(Math.abs(x2 - x1)), h: r2(Math.abs(y2 - y1)), dir: (x2 - x1) * (y2 - y1) < 0 ? -1 : 1};
+}
+// 线条没有旋转角：双指转动与缩放直接改两端的位置（绕中点）。
+export function pinchLine(o, delta, {max = 6000} = {}) {
+    const [a, b] = lineEndsOf(o), cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2;
+    const length = Math.max(1, Math.hypot(b[0] - a[0], b[1] - a[1])), k = Math.min(delta.scale, max / length);
+    const end = ([x, y]) => { const [rx, ry] = rotatePoint([(x - cx) * k, (y - cy) * k], delta.turn); return [cx + delta.dx + rx, cy + delta.dy + ry]; };
+    return lineFromEnds(end(a), end(b));
 }

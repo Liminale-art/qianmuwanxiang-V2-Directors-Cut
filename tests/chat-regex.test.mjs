@@ -961,6 +961,21 @@ test('the preset dropdown folds version series into groups and keeps lone preset
   assert.ok(flat.some(o => o.dataset.value === '独立预设'), '孤立预设保持平铺');
   assert.equal(flat.some(o => o.dataset.value === '写作 v1'), false, '系列成员不再平铺');
   view.dispose();
+
+  // 家族分组：前缀简写、中间名不同、有无【】都归一组；组头只写条数，行上是各自的名字（去掉版本号）＋版本号标签。
+  const host2 = make('div'); host2.ownerDocument = host.ownerDocument;
+  const st2 = fakePresetST({ presets: { '【星河合唱】4.0-v0.4.2': [], '【星河】简化版 1.0': [], '星河-pro v2.0': [], '星河': [] }, selected: '星河' });
+  const ctrl2 = createChatRegex({ getContext: () => st2.ctx });
+  const view2 = mountChatRegexView({ root: host2, actions: { ...ctrl2.actions, selectPreset: () => {} } });
+  view2.render(Object.freeze({ ...ctrl2.state(), binding: { enabled: false, overrides: {}, preset: '' } }));
+  const menu2 = walk(host2).find(n => n.classList?.contains('qm-regex-preset-dir'));
+  const groups2 = menu2.children.filter(n => n.classList?.contains('qm-regex-preset-group'));
+  assert.equal(groups2.length, 1, '一个家族一组');
+  assert.deepEqual(groups2[0].children[0].children.map(n => n.textContent), ['星河', '4 个', '']);
+  const rows2 = walk(groups2[0]).filter(n => n.classList?.contains('qm-regex-preset-option'));
+  assert.deepEqual(rows2.map(o => [walk(o).find(n => n.classList?.contains('qm-regex-preset-name'))?.textContent, walk(o).find(n => n.classList?.contains('qm-regex-preset-ver'))?.textContent]),
+    [['【星河合唱】', 'v4.0-v0.4.2'], ['【星河】简化版', 'v1.0'], ['星河-pro', 'v2.0'], ['星河', undefined]]);
+  view2.dispose();
 });
 
 test('preset quick switch is wired natively and never writes presets itself', async () => {
