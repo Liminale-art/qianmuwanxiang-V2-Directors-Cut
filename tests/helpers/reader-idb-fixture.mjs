@@ -45,11 +45,12 @@ export function installMemoryIndexedDB(target = globalThis) {
         return req;
       };
       return {
+        transaction: tx,
         get: key => request(() => rows().get(key)),
         getKey: key => request(() => (rows().has(key) ? key : undefined)),
         put: (value, key) => request(() => { rows().set(key, value); return key; }),
         add: (value, key) => request(() => { const id = key ?? (Math.max(0, ...[...rows().keys()].filter(Number.isFinite)) + 1); rows().set(id, value); return id; }),
-        delete: key => request(() => { rows().delete(key); }),
+        delete: key => request(() => { if (key && typeof key === 'object') { for (const k of [...rows().keys()]) if (inRange(k, key)) rows().delete(k); } else rows().delete(key); }),
         clear: () => request(() => { rows().clear(); }),
         count: () => request(() => rows().size),
         getAll: range => request(() => sorted(rows()).filter(key => inRange(key, range)).map(key => rows().get(key))),

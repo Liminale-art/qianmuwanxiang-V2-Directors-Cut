@@ -3,6 +3,7 @@
 // 只能靠行长上限（章名行不超过 40 字）把代价压住。
 import { analyzeTxtBuffer, splitTxtUnits } from './qianmu-reader-txt.js';
 import { sha256Hex } from './qianmu-reader-media.js';
+import { alignQueries } from './qianmu-reader-reanchor.js';
 
 export const CUSTOM_RULE_TIMEOUT_MS = 3000;
 
@@ -12,6 +13,8 @@ const LOCAL = {
   'txt-analyze': async ({ blob, buffer, encoding, rule, custom, fallbackChars }) => analyzeTxtBuffer(await bytesOf(blob, buffer), { encoding, rule, custom, fallbackChars }),
   'txt-split': ({ projection, rule, custom, fallbackChars }) => splitTxtUnits(projection, { rule, custom, fallbackChars }),
   sha256: async ({ blob, buffer }) => sha256Hex(await bytesOf(blob, buffer)),
+  // 重新导入的对位（方案 6.2）：旧、新投影与要换算的位置 → 每个位置的精确／前一个／后一个对应位
+  align: ({ old, next, queries }) => alignQueries(old, next, queries),
 };
 
 export function createReaderImportClient({ WorkerClass = globalThis.Worker, url = new URL('./qianmu-reader-import-worker.js', import.meta.url), onFallback = () => {} } = {}) {
@@ -49,7 +52,7 @@ export function createReaderImportClient({ WorkerClass = globalThis.Worker, url 
   };
   return {
     get usingWorker() { return !broken && !!WorkerClass; },
-    /** op: 'txt-analyze' | 'txt-split' | 'sha256'。payload 给 blob（File）时由 Worker 自己读，不在主线程复制整本书。 */
+    /** op: 'txt-analyze' | 'txt-split' | 'sha256' | 'align'。payload 给 blob（File）时由 Worker 自己读，不在主线程复制整本书。 */
     run(op, payload = {}, { timeoutMs = 0 } = {}) {
       const target = spawn();
       if (!target) return runLocal(op, payload);

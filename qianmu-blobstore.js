@@ -756,6 +756,84 @@ export async function writeImportedBook(bookId, { record, docs = [], assets = []
   return bookId;
 }
 
+// ── 重新导入（方案 6.2）：书内图按新编号先写（不与旧书的图撞号）；然后一个事务里：删掉这本书旧的排版文档与样式字体、
+// 写新的、把旧书记录拷到 `${bookId}::legacy`、写原书文件与封面、最后写新书记录。事务没提交就什么都没换，旧书照常能读。
+// legacy：{ v, savedAt, record（旧书记录）, images（旧记录用到的图号） }。上一份拷贝里、旧记录已不用的图一并删掉。
+// expectSavedAt：书记录在这期间被改过（另一个标签页）就放弃，报 READER_BOOK_CHANGED。
+export async function writeReimportedBook(bookId, { record, docs = [], assets = [], images = [], source = null, cover = null }, { legacy, expectSavedAt = null } = {}) {
+  if (typeof bookId !== 'string' || !bookId || !record || record.format !== 2 || !legacy?.record) throw new TypeError('书记录无效');
+  const prefix = `${bookId}::`;
+  if ([...docs, ...assets].some(([key]) => typeof key !== 'string' || !key.startsWith(prefix))) throw new TypeError('附属条目的键不属于这本书');
+  const db = await openDB();
+  const written = [];
+  try {
+    for (let i = 0; i < images.length; i += IMPORT_IMAGE_BATCH) {
+      const batch = images.slice(i, i + IMPORT_IMAGE_BATCH);
+      await putAll(db, STORE_IMAGES, batch.map(({ n, blob }) => [imageKey(bookId, n), blob]));
+      written.push(...batch.map(({ n }) => n));
+    }
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction([STORE_BOOKS, STORE_READER_DOCS, STORE_READER_ASSETS, STORE_READER_SOURCES, STORE_COVERS, STORE_IMAGES], 'readwrite');
+      let failure = null;
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(failure || tx.error || new Error('reimport write failed'));
+      tx.onabort = () => reject(failure || tx.error || new Error('reimport write aborted'));
+      const books = tx.objectStore(STORE_BOOKS), docStore = tx.objectStore(STORE_READER_DOCS);
+      const current = books.get(bookId), previous = docStore.get(`${bookId}::legacy`);
+      previous.onsuccess = () => {
+        if ((current.result?.savedAt ?? null) !== expectSavedAt) { failure = Object.assign(new Error('READER_BOOK_CHANGED'), { code: 'READER_BOOK_CHANGED' }); tx.abort(); return; }
+        const keep = new Set([...(legacy.images || []), ...Object.keys(record.images || {}).map(Number)]);
+        for (const n of Array.isArray(previous.result?.images) ? previous.result.images : []) if (!keep.has(Number(n))) tx.objectStore(STORE_IMAGES).delete(imageKey(bookId, n));
+        const range = IDBKeyRange.bound(prefix, `${prefix}￿`);
+        docStore.delete(range);
+        tx.objectStore(STORE_READER_ASSETS).delete(range);
+        for (const [key, value] of docs) docStore.put(value, key);
+        for (const [key, value] of assets) tx.objectStore(STORE_READER_ASSETS).put(value, key);
+        docStore.put(legacy, `${bookId}::legacy`);
+        if (source) tx.objectStore(STORE_READER_SOURCES).put(source, bookId);
+        if (cover) tx.objectStore(STORE_COVERS).put(cover, bookId);
+        books.put({ ...record, savedAt: Date.now() }, bookId);
+      };
+    });
+  } catch (error) {
+    // 书记录没换：刚写的新图没人用，删掉（旧书用的是别的编号，不受影响）
+    if (written.length) {
+      try { await new Promise((resolve, reject) => { const tx = db.transaction(STORE_IMAGES, 'readwrite'); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); for (const n of written) tx.objectStore(STORE_IMAGES).delete(imageKey(bookId, n)); }); }
+      catch (cleanupError) { console.warn('[qianmu] reader reimport cleanup failed', cleanupError); }
+    }
+    throw error;
+  }
+  return bookId;
+}
+
+// 重新导入前的旧版正文（reader_docs 里 `${bookId}::legacy`）在数据管理里单列一项、可单独清除；清除时连同只有旧版才用的图。
+export const READER_LEGACY_ITEM = 'reader_docs_legacy';
+const isLegacyDocKey = key => typeof key === 'string' && key.endsWith('::legacy');
+async function clearReaderLegacy() {
+  const db = await openDB();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction([STORE_READER_DOCS, STORE_BOOKS, STORE_IMAGES], 'readwrite');
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('legacy cleanup aborted'));
+    const docStore = tx.objectStore(STORE_READER_DOCS), cursor = docStore.openCursor();
+    cursor.onsuccess = () => {
+      const c = cursor.result;
+      if (!c) return;
+      if (isLegacyDocKey(c.key)) {
+        const bookId = c.key.slice(0, -'::legacy'.length), images = Array.isArray(c.value?.images) ? c.value.images : [];
+        const current = tx.objectStore(STORE_BOOKS).get(bookId);
+        current.onsuccess = () => {
+          const used = new Set(Object.keys(current.result?.images || {}).map(Number));
+          for (const n of images) if (!used.has(Number(n))) tx.objectStore(STORE_IMAGES).delete(imageKey(bookId, n));
+        };
+        docStore.delete(c.key);
+      }
+      c.continue();
+    };
+  });
+}
+
 export async function getReaderDoc(key) {
   const s = await store(STORE_READER_DOCS, 'readonly');
   return reqP(s.get(String(key)));
@@ -2170,11 +2248,12 @@ export function estimateStoredValueBytes(value, seen = new WeakSet()) {
   ), 0);
 }
 
-async function estimateStoreUsage(name) {
+async function estimateStoreUsage(name, divert = null) {
   const info = STORAGE_STORE_INFO[name] || { label: name, category: 'other', recoverable: false };
   const s = await store(name, 'readonly');
   let count = 0;
   let bytes = 0;
+  const side = { count: 0, bytes: 0 };
   const scopeMap = new Map();
   await new Promise((resolve, reject) => {
     const cursor = s.openCursor();
@@ -2182,8 +2261,9 @@ async function estimateStoreUsage(name) {
       try {
         const current = cursor.result;
         if (!current) return;
-        count++;
         const recordBytes = estimateStoredValueBytes(current.key) + estimateStoredValueBytes(current.value);
+        if (divert?.(current.key)) { side.count++; side.bytes += recordBytes; current.continue(); return; }
+        count++;
         bytes += recordBytes;
         const chatKey = storageRecordChatKey(name, current.key, current.value);
         if (chatKey) {
@@ -2203,13 +2283,18 @@ async function estimateStoreUsage(name) {
     s.transaction.onerror = () => reject(s.transaction.error || new Error(`${name} inventory failed`));
     s.transaction.onabort = () => reject(s.transaction.error || new Error(`${name} inventory aborted`));
   });
-  return { name, ...info, count, bytes, scopes: [...scopeMap.values()].sort((left, right) => right.bytes - left.bytes) };
+  return { name, ...info, count, bytes, scopes: [...scopeMap.values()].sort((left, right) => right.bytes - left.bytes), ...(divert ? { diverted: side } : {}) };
 }
 
 export async function estimateBlobStoreUsage() {
   if (!blobStoreAvailable()) return { available: false, stores: [], categories: [], totalBytes: 0, recoverableBytes: 0 };
   const stores = [];
-  for (const name of Object.keys(STORAGE_STORE_INFO)) stores.push(await estimateStoreUsage(name));
+  for (const name of Object.keys(STORAGE_STORE_INFO)) {
+    const usage = await estimateStoreUsage(name, name === STORE_READER_DOCS ? isLegacyDocKey : null);
+    const { diverted, ...item } = usage;
+    stores.push(item);
+    if (diverted) stores.push({ name: READER_LEGACY_ITEM, label: '重新导入前的旧版正文', category: 'reader', recoverable: false, count: diverted.count, bytes: diverted.bytes, scopes: [] });
+  }
   const categoryMap = new Map();
   const chatScopeMap = new Map();
   for (const item of stores) {
@@ -2278,7 +2363,7 @@ export async function clearRecoverableCategories(categories = []) {
 // 储存管理页按 IndexedDB 项目逐项清理。目标仍只能来自本模块登记过的 store，
 // 但不再替用户隐去不可恢复项目；是否删除由界面上的风险说明与用户勾选决定。
 export async function clearStorageItems(storeNames = [], {check = () => {}} = {}) {
-  const allowedNames = new Set(Object.keys(STORAGE_STORE_INFO).filter(name => name !== STORE_STORYBOARD_INBOX));
+  const allowedNames = new Set([...Object.keys(STORAGE_STORE_INFO).filter(name => name !== STORE_STORYBOARD_INBOX), READER_LEGACY_ITEM]);
   const selected = new Set((Array.isArray(storeNames) ? storeNames : [])
     .map((value) => String(value || ''))
     .filter((value) => allowedNames.has(value)));
@@ -2294,6 +2379,12 @@ export async function clearStorageItems(storeNames = [], {check = () => {}} = {}
   for (const item of targets) {
     try {
       check();
+      if (item.name === READER_LEGACY_ITEM) {
+        await clearReaderLegacy();
+        cleared.push(item.name);
+        clearedBytes += Math.max(0, Number(item.bytes) || 0);
+        continue;
+      }
       const db = await openDB();
       check();
       await new Promise((resolve, reject) => {

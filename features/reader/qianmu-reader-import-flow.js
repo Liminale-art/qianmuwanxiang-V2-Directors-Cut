@@ -1,10 +1,12 @@
-// S2 新导入的整条流程（宿主只注入依赖）：解析 → 预览（书名、章数、目录、警告；TXT 另有规则与编码）→
-// 写各附属仓、最后写书记录 → 书架条目。随阅读块按需载入，不进启动核心。
-// 返回 true 表示已处理（导入成功、取消或报错），false 表示交回旧解析（漫画 EPUB）。
-import { analyzeEpubImport, epubPreview, buildEpubBook, analyzeTxtImport, resplitTxtImport, txtPreview, buildTxtBook, shelfEntryOf } from './qianmu-reader-import.js';
+// 新导入的整条流程（宿主只注入依赖）：认格式 → 解析 → 预览（书名、章数、目录、警告；TXT 另有规则与编码）→
+// 写各附属仓、最后写书记录 → 书架条目。随阅读块按需载入，不进启动核心；MOBI／FB2／DOCX／HTML／Markdown 的解析另成一块。
+// 返回 true 表示已处理（导入成功、取消或报错），false 表示交回旧解析（漫画 EPUB／MOBI、CBZ）。
+// 补正文（另一台设备上只有书目）与重新导入（旧书换新文件、笔记与记忆对位）在 qianmu-reader-reimport.js。
+import { analyzeEpubImport, epubPreview, buildEpubBook, analyzeTxtImport, resplitTxtImport, txtPreview, buildTxtBook, shelfEntryOf, importFormatOf } from './qianmu-reader-import.js';
 import { createReaderImportClient } from './qianmu-reader-import-client.js';
 import { importPreviewMarkup, readImportPreview, bindImportPreview } from './qianmu-reader-import-view.js';
 import { rasterizeSvgImage } from './qianmu-reader-media.js';
+import { runReaderReimport, runReaderRefill, findSameNameBook } from './qianmu-reader-reimport.js';
 
 // 浏览器里的解析：XML 解析失败的返回 null（坏的 XHTML 由调用方改按 HTML 读）。DOMParser 出的文档不执行脚本、不加载资源。
 export const parseXmlDocument = text => {
@@ -26,74 +28,129 @@ function fabProgress(ratio) {
   if (shown == null) fabEl.style.removeProperty('--sd-import-p'); else fabEl.style.setProperty('--sd-import-p', `${shown}%`);
 }
 
-const ERRORS = { EPUB_DRM: '这本书有版权保护（DRM），无法导入。', EPUB_TOO_LARGE: '这个 EPUB 解压后过大（单个文件或总量超出上限），已停止导入。', NO_INFLATE: '当前浏览器内核过旧，无法解压 EPUB（缺 DecompressionStream）。请升级浏览器。', TXT_RULE_TIMEOUT: '分章规则太慢，已停止，请换一条规则。' };
+const ERRORS = {
+  EPUB_DRM: '这本书有版权保护（DRM），无法导入。', MOBI_DRM: '这本书有版权保护（DRM），无法导入。', DOCX_ENCRYPTED: '这个文档设了密码，无法导入。',
+  EPUB_TOO_LARGE: '这本书解压后过大（单个文件或总量超出上限），已停止导入。', NO_INFLATE: '当前浏览器内核过旧，无法解压（缺 DecompressionStream）。请升级浏览器。',
+  TXT_RULE_TIMEOUT: '分章规则太慢，已停止，请换一条规则。',
+};
+const FAILED = { epub: 'EPUB 文件结构异常，无法解析。请换一个文件。', mobi: 'MOBI／AZW3 文件结构异常，无法解析。', fb2: 'FB2 文件结构异常，无法解析。', docx: 'DOCX 文件结构异常，无法解析。' };
 let client = null;
+export const importClient = host => (client ||= createReaderImportClient({ onFallback: error => host.warn('reader import worker unavailable, running on the main thread', error) }));
+
+/** 认格式：扩展名、类型加文件头。Markdown 在拿不到 showdown 时按 TXT 导入。 */
+export async function detectImportFormat(file) {
+  const head = new Uint8Array(await file.slice(0, 68).arrayBuffer());
+  const format = importFormatOf(file.name, file.type, head);
+  if (format !== 'md') return format;
+  const { markdownConverter } = await import('./qianmu-reader-html.js');
+  return markdownConverter() ? 'md' : 'txt';
+}
+
+/**
+ * 解析成「预览＋生成书记录」。返回 { format, preview, build(form, source), onChange } ；漫画返回 null（交回旧解析）。
+ * opts: { imageBase }（重新导入时书内图从这个号之后编，不与旧书的图撞号）
+ */
+export async function prepareImport(file, format, host, bookId, opts = {}) {
+  const reader = host.coread(), fallbackChars = reader.fallbackChapterChars;
+  const c = importClient(host);
+  if (format === 'txt') {
+    let analysis = await analyzeTxtImport(file, c, { fallbackChars });
+    const view = (a, form = {}) => { const p = txtPreview(a, file); return { ...p, txt: { ...p.txt, ruleChoice: form.rule || 'auto', encodingChoice: a.uncertain || !!form.encoding } }; };
+    const prepared = { format, preview: view(analysis) };
+    prepared.onChange = async form => {
+      const o = { rule: form.rule, custom: form.rule === 'custom' ? form.custom : null, fallbackChars };
+      analysis = form.encoding && form.encoding !== analysis.encoding
+        ? await analyzeTxtImport(file, c, { ...o, encoding: form.encoding })
+        : await resplitTxtImport(analysis, c, o);
+      return (prepared.preview = view(analysis, form));
+    };
+    prepared.build = async (form, source) => buildTxtBook(analysis, { title: form.title || prepared.preview.title, author: form.author, source });
+    return prepared;
+  }
+  const options = { parseXml: parseXmlDocument, parseHtml: parseHtmlDocument, rasterizeSvg: rasterizeSvgImage, fontPrefix: `qmf-${bookId.slice(-8)}`, imageBase: opts.imageBase || 0, onProgress: ({ done, total }) => fabProgress(total ? done / total : 0) };
+  let parsed;
+  if (format === 'epub') parsed = await analyzeEpubImport(await file.arrayBuffer(), options);
+  else {
+    const formats = await import('./qianmu-reader-formats.js');
+    parsed = await formats.parseFormatBook(format, file, { ...options, markdown: formats.markdownConverter(), fallbackTitle: '' });
+  }
+  if (parsed.kind === 'comic') return null;
+  const preview = epubPreview(parsed, file);
+  return { format, preview, onChange: null, build: (form, source) => buildEpubBook(parsed, bookId, { title: form.title || preview.title, author: form.author, source }) };
+}
+
+/** 预览弹窗；确认后返回表单（书名、作者、TXT 规则），取消返回 null。 */
+export async function confirmImportPreview(prepared, host, popupOptions = undefined) {
+  const reader = host.coread();
+  const custom = reader.txtRules && typeof reader.txtRules === 'object' ? reader.txtRules : null;
+  const wrap = document.createElement('div');
+  wrap.innerHTML = importPreviewMarkup(prepared.preview, custom);
+  const binding = prepared.onChange ? bindImportPreview(wrap, prepared.onChange) : null;
+  let confirmed;
+  try { confirmed = await host.popup(wrap, popupOptions); }
+  finally { binding?.dispose(); }
+  if (!confirmed) return null;
+  const form = readImportPreview(wrap);
+  await binding?.flush();   // 停在半截、还没算的输入也算进去
+  return form;
+}
+
+/** 原书文件、书记录的 source 字段。 */
+export async function sourceOf(file, format, sha) {
+  const type = file.type || (format === 'epub' ? 'application/epub+zip' : format === 'txt' ? 'text/plain' : 'application/octet-stream');
+  return { blob: file.slice(0, file.size, type), name: String(file.name || ''), type: file.type || '', size: file.size, sha256: await sha, importedAt: Date.now() };
+}
+
+export function importErrorText(e, format) {
+  const em = e?.message || '';
+  return ERRORS[em] || (/^(?:EPUB|MOBI|FB2|DOCX|HTML)_/.test(em) ? FAILED[format] || FAILED.epub : '读取或解析文件失败。');
+}
 
 /**
  * host: { blobStore, coread(), collections(), saveSettings(), renderModal(), requestCover(id), toast(msg, level), uid(prefix),
- *         popup(wrap) → Promise<boolean>, warn(message, error) }
+ *         popup(wrap, options) → Promise<boolean|结果>, warn(message, error), …（重新导入、补正文另见 qianmu-reader-reimport.js） }
+ * opts: { refillBookId }：书目在、本机缺正文时补正文。
  */
-export async function runReaderImport(file, format, host) {
-  const reader = host.coread();
-  const mark = name => { if (reader.debugImportTiming) performance.mark(`import:${name}`); };
+export async function runReaderImport(file, format, host, opts = {}) {
+  let detected = format;
   try {
-    mark('read');
+    if (!detected || detected === 'auto') detected = await detectImportFormat(file);
+    if (detected === 'legacy') return false;
+    if (opts.refillBookId) return await runReaderRefill(file, detected, opts.refillBookId, host);
     fabProgress(0);
-    client ||= createReaderImportClient({ onFallback: error => host.warn('reader import worker unavailable, running on the main thread', error) });
-    const bookId = host.uid('book'), fallbackChars = reader.fallbackChapterChars;
-    const sha = client.run('sha256', { blob: file });
-    const custom = reader.txtRules && typeof reader.txtRules === 'object' ? reader.txtRules : null;
-    let preview, build, onChange = null;
-    if (format === 'epub') {
-      const parsed = await analyzeEpubImport(await file.arrayBuffer(), { parseXml: parseXmlDocument, parseHtml: parseHtmlDocument, rasterizeSvg: rasterizeSvgImage, fontPrefix: `qmf-${bookId.slice(-8)}`, onProgress: ({ done, total }) => fabProgress(total ? done / total : 0) });
-      if (parsed.kind === 'comic') return false;
-      preview = epubPreview(parsed, file);
-      build = (form, source) => buildEpubBook(parsed, bookId, { title: form.title || preview.title, author: form.author, source });
-    } else {
-      mark('decode');
-      let analysis = await analyzeTxtImport(file, client, { fallbackChars });
-      mark('split');
-      const view = (a, form = {}) => { const p = txtPreview(a, file); return { ...p, txt: { ...p.txt, ruleChoice: form.rule || 'auto', encodingChoice: a.uncertain || !!form.encoding } }; };
-      preview = view(analysis);
-      onChange = async form => {
-        const opts = { rule: form.rule, custom: form.rule === 'custom' ? form.custom : null, fallbackChars };
-        analysis = form.encoding && form.encoding !== analysis.encoding
-          ? await analyzeTxtImport(file, client, { ...opts, encoding: form.encoding })
-          : await resplitTxtImport(analysis, client, opts);
-        return (preview = view(analysis, form));
-      };
-      build = async (form, source) => buildTxtBook(analysis, { title: form.title || preview.title, author: form.author, source });
-    }
+    const bookId = host.uid('book');
+    const sha = importClient(host).run('sha256', { blob: file });
+    const prepared = await prepareImport(file, detected, host, bookId);
     fabProgress(null);
-    const wrap = document.createElement('div');
-    wrap.innerHTML = importPreviewMarkup(preview, custom);
-    const binding = onChange ? bindImportPreview(wrap, onChange) : null;
-    let confirmed;
-    try { confirmed = await host.popup(wrap); }
-    finally { binding?.dispose(); }
-    if (!confirmed) return true;
-    const form = readImportPreview(wrap);
-    await binding?.flush();   // 停在半截、还没算的输入也算进去
-    mark('write');
-    const source = { blob: file.slice(0, file.size, file.type || (format === 'epub' ? 'application/epub+zip' : 'text/plain')), name: String(file.name || ''), type: file.type || '', size: file.size, sha256: await sha, importedAt: Date.now() };
-    const built = await build(form, { name: source.name, type: source.type, size: source.size, sha256: source.sha256 });
+    if (!prepared) return false;
+    const form = await confirmImportPreview(prepared, host);
+    if (!form) return true;
+    // 书架上有同名的旧格式书：替换（重新导入、对位笔记与记忆）还是另存一本
+    const same = findSameNameBook(host.coread().books, form.title || prepared.preview.title, form.author);
+    if (same) {
+      const wrap = document.createElement('div');
+      wrap.textContent = `书架上已有《${same.title}》。`;
+      const choice = await host.popup(wrap, { okButton: '替换', cancelButton: '取消', customButtons: [{ text: '另存', result: 2 }], wide: false, raw: true });
+      if (choice === true || String(choice) === '1') return await runReaderReimport(file, same.id, host, { format: detected, form });
+      if (String(choice) !== '2') return true;
+    }
+    const source = await sourceOf(file, detected, sha);
+    const built = await prepared.build(form, { name: source.name, type: source.type, size: source.size, sha256: source.sha256 });
     await host.blobStore.writeImportedBook(bookId, { ...built, source });
     const meta = shelfEntryOf(bookId, built.record, { hasCover: !!built.cover, imageCount: built.images.length });
     const now = host.coread();
     now.books.unshift(meta);
     const active = host.collections().find(collection => collection.id === now.libCollectionId);
     if (active) { active.bookIds.unshift(bookId); active.updatedAt = Date.now(); }
-    if (format === 'txt' && form.rule === 'custom') now.txtRules = form.custom;
+    if (detected === 'txt' && form.rule === 'custom') now.txtRules = form.custom;
     host.saveSettings();
     if (built.cover) host.requestCover(bookId);
-    mark('done');
     host.toast(`已导入《${meta.title}》：${meta.chapterCount} 章 · ${meta.charCount.toLocaleString()} 字。`, 'success');
     host.renderModal();
     return true;
   } catch (e) {
     host.warn('import book failed', e);
-    const em = e?.message || '';
-    host.toast(ERRORS[em] || (/^EPUB_/.test(em) ? 'EPUB 文件结构异常，无法解析。请换一个文件。' : '读取或解析文件失败。'), 'error');
+    host.toast(importErrorText(e, detected), 'error');
     return true;
   } finally {
     fabProgress(null);

@@ -1,0 +1,21 @@
+{
+  "name": "foliate-js",
+  "upstream": "https://github.com/johnfactotum/foliate-js",
+  "commit": "78914aef4466eb960965702401634c2cb348e9b1",
+  "license": "MIT",
+  "scope": "Unmodified mobi.js (MOBI, KF8/AZW3, combo files; PalmDOC and HUFF/CDIC) and fb2.js (FictionBook 2). No imports of other upstream files. Used on the main thread at import time only; the reader passes its own unzlib (DecompressionStream) and never uses the blob URLs these modules can create for rendering.",
+  "files": {
+    "mobi.js": {
+      "bytes": 47716,
+      "sha256": "016526df13a9f11ee6671a8c74346e1cf41fe6bdfe50165fdcbf744f015694f3"
+    },
+    "fb2.js": {
+      "bytes": 12273,
+      "sha256": "09a7890bf191f1b6c6dd435fae2868b86c75e73e00731b0051c02f2a998a180a"
+    },
+    "LICENSE": {
+      "bytes": 1070,
+      "sha256": "b621ffc351fe263bc9b09dd0bc1c9332fda9c462a3904c1e4f0b4d3236b9c28c"
+    }
+  }
+}

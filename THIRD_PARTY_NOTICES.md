@@ -29,6 +29,14 @@
 - 许可：Apache-2.0；完整许可与修改说明随包保留于 `vendor/opencc-data-1.4.2/LICENSE`、`NOTICE`。
 - 来源文件 SHA-256、保留与滤掉的条数见 `vendor/opencc-data-1.4.2/VENDOR.json`。
 
+## foliate-js
+
+伴读导入 MOBI／AZW3（KF8）与 FB2 用的解析器：上游提交 `78914aef` 的 `mobi.js`、`fb2.js`，源文件未修改，不引用上游其他文件；只在导入这两种格式时按需加载，不接入普通启动路径。
+
+- 上游：https://github.com/johnfactotum/foliate-js
+- 许可：MIT；完整许可随包保留于 `vendor/foliate-js-78914aef/LICENSE`。
+- 固定提交与文件 SHA-256 见 `vendor/foliate-js-78914aef/VENDOR.json`。
+
 ## Iconsax
 
 Icons by [Iconsax](https://iconsax.io/). Copyright Iconsax. Free License (proprietary), not MIT.

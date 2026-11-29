@@ -5690,6 +5690,10 @@ html[data-qm-theme-switching] [data-qm-theme] * {
 .sd-reader-bookedit-form, .sd-reader-fontcss-form, .sd-reader-collection-pick-form { display: flex; flex-direction: column; gap: 12px; text-align: left; }
 .sd-reader-bookedit-form label, .sd-reader-collection-pick-form label, .sd-reader-fontcss-form label { display: flex; flex-direction: column; gap: 6px; color: var(--sd-muted); font-size: .84em; }
 .sd-reader-bookedit-form input, .sd-reader-bookedit-form select, .sd-reader-collection-pick-form select, .sd-reader-fontcss-form input, .sd-reader-fontcss-form textarea { box-sizing: border-box; width: 100%; border: 1px solid var(--sd-border); border-radius: 9px; padding: 9px 11px; background: var(--sd-input-bg); color: var(--sd-text); font: inherit; }
+.sd-reader-bookedit-form .sd-reader-bookedit-reimport { position: relative; flex-direction: row; align-self: flex-start; color: var(--sd-text); font-size: inherit; cursor: pointer; }
+.sd-reader-reimport { text-align: left; }
+.sd-reader-reimport-miss { margin: 8px 0 0; padding: 0 0 0 1.2em; max-height: 40vh; overflow: auto; font-size: .88em; }
+.sd-reader-reimport-miss em { margin-left: .6em; font-style: normal; color: var(--sd-muted); }
 .sd-reader-fontcss-form textarea { min-height: 150px; resize: vertical; line-height: 1.5; }
 .sd-reader-fontcss-form small { color: var(--sd-muted); font-size: .74em; line-height: 1.5; }
 

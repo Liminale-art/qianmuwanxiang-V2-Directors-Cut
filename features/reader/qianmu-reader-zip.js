@@ -85,6 +85,32 @@ export function openZipIndex(buffer, limits = {}) {
 }
 
 /**
+ * 内存里的「zip」：其他格式（MOBI、FB2、DOCX、HTML、Markdown）转成的 EPUB 文件组，接口同 openZipIndex，
+ * 好让它们走同一条 EPUB 解析（同一个净化器、注释识别、单元、投影与图片规则）。entries：[[路径, Uint8Array | 字符串]]。
+ */
+export function createMemoryContainer(entries, limits = {}) {
+  const budget = { ...ZIP_LIMITS, ...limits };
+  const exact = new Map(), lower = new Map(), names = [], encoder = new TextEncoder();
+  for (const [name, value] of entries) {
+    if (exact.has(name)) continue;
+    const entry = { name, data: typeof value === 'string' ? encoder.encode(value) : value };
+    exact.set(name, entry); names.push(name);
+    if (!lower.has(name.toLowerCase())) lower.set(name.toLowerCase(), entry);
+  }
+  const get = path => exact.get(path) || lower.get(String(path || '').toLowerCase()) || null;
+  return {
+    names, get, has: path => !!get(path),
+    size: path => get(path)?.data.byteLength ?? 0,
+    async read(path, { maxBytes = budget.entryBytes } = {}) {
+      const entry = get(path);
+      if (!entry) return null;
+      if (entry.data.byteLength > Math.min(maxBytes, budget.entryBytes)) throw tooLarge();
+      return entry.data;
+    },
+  };
+}
+
+/**
  * 书内相对路径 → zip 里的完整路径：去掉 ?query 与 #片段，逐段 decodeURIComponent（失败用原段），处理 ../、./ 与以 / 开头的路径。
  * base 是引用方文件的完整路径。返回 { path, fragment }；外链（有协议）返回 null。
  */

@@ -47,7 +47,7 @@ assert.match(storeSource, /Object\.entries\(STORAGE_STORE_INFO\)[\s\S]*filter\(\
 assert.match(storeSource, /export async function clearRecoverableCategories\(categories = \[\]\)/, 'must expose category-scoped cleanup');
 assert.match(storeSource, /allowedCategories = new Set\(\['audio', 'logs', 'cache'\]\)/, 'category cleanup must use an explicit allow-list');
 assert.match(storeSource, /export async function clearStorageItems\(storeNames = \[\], \{check = \(\) => \{\}\} = \{\}\)/, 'explicit per-store cleanup must retain optional scope checks');
-assert.match(storeSource, /allowedNames = new Set\(Object\.keys\(STORAGE_STORE_INFO\)\.filter\(name => name !== STORE_STORYBOARD_INBOX\)\)/, 'per-store cleanup must exclude account-owned pending originals');
+assert.match(storeSource, /allowedNames = new Set\(\[\.\.\.Object\.keys\(STORAGE_STORE_INFO\)\.filter\(name => name !== STORE_STORYBOARD_INBOX\), READER_LEGACY_ITEM\]\)/, 'per-store cleanup must exclude account-owned pending originals');
 assert.match(storeSource, /clearStorageItems[\s\S]*const failed = \[\][\s\S]*catch \(error\)[\s\S]*failed\.push/, 'one failed store must not prevent later selected stores from being cleared');
 assert.match(storeSource, /export async function auditOrphanedReaderBlobs\(\{shelfBookIds = \[\]\} = \{\}\)/, 'reader blob orphan audit must be available');
 assert.match(storeSource, /STORE_COVERS[\s\S]*STORE_IMAGES[\s\S]*books\.has\(bookId\)/, 'only reader cover/image records without a canonical book may be marked orphaned');
@@ -55,7 +55,7 @@ assert.match(storeSource, /auditOrphanedStore[\s\S]*openCursor\(\)[\s\S]*estimat
 assert.match(storeSource, /\u4f34\u8bfb\u4f1a\u8bdd\/\u5411\u91cf[\s\S]*\u7edd\u4e0d\u81ea\u52a8\u5224\u5b64/, 'retained reader memories and vectors must not be treated as orphaned blobs');
 assert.match(storeSource, /function deleteOrphanedReaderBlob[\s\S]*db\.transaction\(\[STORE_BOOKS, item\.store\][\s\S]*objectStore\(STORE_BOOKS\)\.get\(item\.bookId\)/, 'orphan deletion must re-check the canonical book inside the same transaction');
 assert.match(storeSource, /function storageRecordChatKey\(name, key, value\)[\s\S]*STORE_TTS_LINES[\s\S]*STORE_CHATS[\s\S]*STORE_VECTORS[\s\S]*STORE_STORYBOARD_INBOX[\s\S]*STORE_AUDIO/, 'chat-scoped stores must use an explicit scope extractor');
-assert.match(storeSource, /estimateStoreUsage\(name\)[\s\S]*scopeMap[\s\S]*recordBytes[\s\S]*chatScopes:/, 'chat scope sizes must be collected during the existing store inventory pass');
+assert.match(storeSource, /estimateStoreUsage\(name(?:, divert = null)?\)[\s\S]*scopeMap[\s\S]*recordBytes[\s\S]*chatScopes:/, 'chat scope sizes must be collected during the existing store inventory pass');
 assert.match(storeSource, /CHAT_SCOPED_CLEARABLE_STORES[\s\S]*STORE_AUDIO[\s\S]*STORE_TTS_LINES[\s\S]*STORE_CHATS[\s\S]*STORE_VECTORS/, 'chat cleanup must use an explicit store allow-list');
 assert.match(storeSource, /CHAT_SCOPED_CLEARABLE_STORES[\s\S]*STORE_VIDEO_TASKS[\s\S]*STORE_VIDEO_BUDGET[\s\S]*STORE_VIDEO_MEDIA/, 'video tasks, ledgers and media must remain independently chat-cleanable');
 assert.match(storeSource, /CHAT_SCOPED_CLEARABLE_STORES[\s\S]*STORE_VIDEO_DRAFTS/, 'video drafts must be explicitly chat-cleanable');

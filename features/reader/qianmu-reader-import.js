@@ -22,18 +22,27 @@ export function projectionSignature(chapters) {
   return (h >>> 0).toString(16) + ':' + len;
 }
 
-/** 文件该走哪条路：'epub' | 'txt' | 'legacy'（MOBI、CBZ 等仍走旧解析）。按扩展名加文件头魔数。 */
+/**
+ * 文件该走哪条路：'epub' | 'mobi'（含 AZW3／KF8）| 'fb2' | 'docx' | 'html' | 'md' | 'txt' | 'legacy'（CBZ 等仍走旧解析）。
+ * 按扩展名与类型，再用文件头魔数核对（EPUB 是 zip，MOBI 在第 60 字节有 BOOKMOBI）。
+ */
 export function importFormatOf(name, type, head) {
-  const lower = String(name || '').toLowerCase();
-  const zipMagic = head && head[0] === 0x50 && head[1] === 0x4B;
-  if ((/\.epub$/.test(lower) || type === 'application/epub+zip') && zipMagic) return 'epub';
-  if (/\.(txt|text)$/.test(lower) || type === 'text/plain') return 'txt';
+  const lower = String(name || '').toLowerCase(), t = String(type || '').toLowerCase();
+  const zipMagic = !!head && head[0] === 0x50 && head[1] === 0x4B;
+  const mobiMagic = !!head && head.length >= 68 && String.fromCharCode(...head.subarray(60, 68)) === 'BOOKMOBI';
+  if ((/\.epub$/.test(lower) || t === 'application/epub+zip') && zipMagic) return 'epub';
+  if ((/\.(mobi|azw3?|prc|kf8)$/.test(lower) || t === 'application/x-mobipocket-ebook' || t === 'application/vnd.amazon.ebook') && mobiMagic) return 'mobi';
+  if (/\.fb2(?:\.zip)?$/.test(lower) || t.includes('fictionbook')) return 'fb2';
+  if (/\.docx$/.test(lower) || t === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return 'docx';
+  if (/\.(html?|xhtml)$/.test(lower) || t === 'text/html' || t === 'application/xhtml+xml') return 'html';
+  if (/\.(md|markdown)$/.test(lower) || t === 'text/markdown') return 'md';
+  if (/\.(txt|text)$/.test(lower) || t === 'text/plain') return 'txt';
   return 'legacy';
 }
 
 const rowsOf = record => tocDisplayRows(record).slice(0, IMPORT_PREVIEW_TOC_ROWS);
 const tocCount = toc => (toc || []).reduce((s, n) => s + 1 + tocCount(n.children), 0);
-const baseTitle = name => String(name || '').replace(/\.(txt|text|epub)$/i, '').trim();
+export const baseTitle = name => String(name || '').replace(/\.(txt|text|epub|mobi|azw3?|prc|kf8|fb2\.zip|fb2|docx|html?|xhtml|md|markdown)$/i, '').trim();
 
 /* ---------- TXT ---------- */
 
@@ -99,7 +108,7 @@ export async function buildEpubBook(parsed, bookId, { title, author, source }, p
   for (const img of parsed.images) images[img.n] = { w: img.w, h: img.h, mime: img.mime, href: img.href, bytes: img.blob.size };
   const record = {
     format: 2, projectionVersion: PROJECTION_VERSION,
-    parser: { name: 'epub', version: EPUB_PARSER_VERSION },
+    parser: parsed.parser || { name: 'epub', version: EPUB_PARSER_VERSION },
     meta: { title, author: author || '', lang: parsed.meta.lang || '', identifier: parsed.meta.identifier || '', publisher: parsed.meta.publisher || '', mode: 'text' },
     source, chapters: parsed.chapters, fullText: '', sig: projectionSignature(parsed.chapters),
     units: parsed.units, spine: parsed.spine, toc: parsed.toc, tocSource: parsed.tocSource, landmarks: parsed.landmarks,

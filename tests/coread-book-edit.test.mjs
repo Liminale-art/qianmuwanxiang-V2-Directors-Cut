@@ -11,7 +11,7 @@ function fixture(mode='popup') {
   const fields={title:{value:' New '},author:{value:' Author '},collection:{value:'folder'}};
   let answer,finish,guard;const writes=[],notices=[],saves=[];
   const c=vm.createContext({settings:{enabled:true,coread:data},MODAL_ID:'modal',RUNTIME_LOCK_KEY:'runtime',runtime:{},coreadOpenRequestId:0,
-    htmlEscape,normalizeTags,shelfTags,MODULE_NAME:'fixture',console:{warn:()=>{}},toast:(...args)=>notices.push(args),saveSettings:()=>saves.push('save'),
+    htmlEscape,normalizeTags,shelfTags,MODULE_NAME:'fixture',COREAD_BOOK_ACCEPT:'.txt',coreadImportNewBook:async()=>true,console:{warn:()=>{}},toast:(...args)=>notices.push(args),saveSettings:()=>saves.push('save'),
     document:{getElementById:()=>modal,createElement:()=>({querySelector:s=>fields[s.split('-').at(-1)]})},
     ctx:()=>mode==='popup'?{POPUP_TYPE:{CONFIRM:1},Popup:class{show(){return new Promise(r=>answer=r);}}}:{},
     promptInput:()=>new Promise(r=>answer=r),

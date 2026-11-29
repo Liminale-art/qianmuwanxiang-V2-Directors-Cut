@@ -28,7 +28,7 @@ const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
 const docRoot = doc => doc?.documentElement || childrenOf(doc).find(c => c.nodeType === ELEMENT) || null;
 
 // 文档字节 → 文字：XML 声明、meta charset 为准，没有就严格 UTF-8，不行再嗅探。
-function decodeDocument(bytes) {
+export function decodeDocument(bytes) {
   const head = new TextDecoder('latin1').decode(bytes.subarray(0, 1024));
   const declared = /<\?xml[^>]*encoding\s*=\s*["']([\w.:-]+)["']/i.exec(head)?.[1] || /<meta[^>]+charset\s*=\s*["']?([\w.:-]+)/i.exec(head)?.[1] || '';
   if (declared) {
@@ -49,6 +49,8 @@ const LANDMARK_TYPE = { cover: 'cover', 'title-page': 'titlepage', titlepage: 't
  *   pause()                                    分片让出（默认每 12 ms 一次）
  *   rasterizeSvg(bytes) → {blob, w, h}         SVG 图转成位图（浏览器里是 rasterizeSvgImage）；不给时 SVG 图不收
  *   zipLimits                                  解压预算（默认 ZIP_LIMITS）
+ *   container                                  代替 zip 的文件组（其他格式转成的内存 EPUB）
+ *   imageBase                                  书内图的起始编号（默认 0，第一张是 1）
  * 返回 { kind:'comic' } 或完整的解析结果（见文末 return）。
  */
 export async function parseEpubBook(buffer, options = {}) {
@@ -60,7 +62,9 @@ export async function parseEpubBook(buffer, options = {}) {
   const rasterizeSvg = typeof options.rasterizeSvg === 'function' ? options.rasterizeSvg : null;
   if (typeof parseXml !== 'function') throw new TypeError('parseXml is required');
   const warnings = [];
-  const zip = openZipIndex(buffer, options.zipLimits);
+  // container：其他格式转成的内存 EPUB（createMemoryContainer）；imageBase：图从 imageBase+1 编号（重新导入时不与旧书的图撞号）
+  const zip = options.container || openZipIndex(buffer, options.zipLimits);
+  const imageBase = Math.max(0, Math.floor(Number(options.imageBase) || 0));
   const readText = async path => { const bytes = await zip.read(path, { maxBytes: EPUB_TEXT_MAX_BYTES }); return bytes ? decodeDocument(bytes) : null; };
 
   // ── container.xml → OPF ──
@@ -204,7 +208,7 @@ export async function parseEpubBook(buffer, options = {}) {
     const resolved = resolveBookHref(base, src);
     if (!resolved || !zip.has(resolved.path)) return null;
     const path = zip.get(resolved.path).name;
-    if (!images.has(path)) images.set(path, images.size + 1);
+    if (!images.has(path)) images.set(path, imageBase + images.size + 1);
     return images.get(path);
   };
   const coverN = coverItem && zip.has(coverItem.path) ? imageFor('', coverItem.path) : null;

@@ -12,6 +12,8 @@ export { createReaderImportClient } from './features/reader/qianmu-reader-import
 export { tocDisplayRows } from './features/reader/qianmu-reader-units.js';
 export { importPreviewMarkup, readImportPreview, bindImportPreview } from './features/reader/qianmu-reader-import-view.js';
 export { runReaderImport } from './features/reader/qianmu-reader-import-flow.js';
+// S6 重新导入（笔记、读位、记忆按原文对位）与补正文；MOBI／AZW3、FB2、DOCX、HTML、Markdown 的解析按需另载。
+export { runReaderReimport } from './features/reader/qianmu-reader-reimport.js';
 // S3 阅读视图：外壳标记、书视图（影子根、位置、划线）、划线工具条、排版覆盖层。
 export { renderReaderStageView, renderReaderTocRows } from './features/reader/qianmu-reader-stage-view.js';
 export { createBookView, bindNoteRefs } from './features/reader/qianmu-reader-view.js';
