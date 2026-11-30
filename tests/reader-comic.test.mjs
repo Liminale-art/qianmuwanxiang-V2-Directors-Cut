@@ -226,3 +226,11 @@ test('the size and crop cache is patched onto the book record without touching t
     assert.equal(await store.getBook('missing'), undefined);
   } finally { idb.restore(); store.configureBlobStoreAccount(); }
 });
+
+test('a tap acts at once: no double-tap zoom, so the middle toggles the bar without waiting', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const view = await readFile(new URL('../features/reader/qianmu-reader-comic-view.js', import.meta.url), 'utf8');
+  const tap = view.slice(view.indexOf('    tap(event) {'), view.indexOf('    setComic()'));
+  assert.match(tap, /if \(zone\) turn\(st\.rtl \? -zone : zone\); else toggleBar\(\);/);
+  assert.doesNotMatch(view, /setTimeout\([^)]*DOUBLE|pendingTap|TAP_ZOOM/, 'no tap is held back for a second tap');
+});

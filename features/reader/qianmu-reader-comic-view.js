@@ -21,8 +21,6 @@ const modalOpen = () => {
 };
 const now = () => performance.now();
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-const DOUBLE_TAP_MS = 300;
-const TAP_ZOOM = 2.5;
 const SHOW_WAIT_MS = 400;     // 没预载过的那屏最多等多久图再换上
 const FALLBACK = { w: 1000, h: 1414 };
 
@@ -44,7 +42,7 @@ const SHEET = `:host{display:block;height:100%;}
  *   state() → 这本书存着的设置（meta.comicView）
  *   onLocation({ start, end })      位置变了（start.ch＝end.ch＝这一屏最后一页；条漫时 start 是视口中间那页、end 是底边那页）
  *   onCache(pages)                  量到新的图片尺寸或裁边（书记录 comicPages 的样子），宿主写回
- *   toggleBar()                     点中间（等过双击判定之后）收放底栏
+ *   toggleBar()                     点中间收放底栏
  *   onError(error)
  */
 export function createComicView(opts) {
@@ -70,7 +68,7 @@ export function createComicView(opts) {
   let spreads = [], cur = 0, wanted = 0, spreadEl = null, base = null, z = 1, pos = { x: 0, y: 0 };
   let wt = null, wtEls = [], heights = [], tops = [], wtW = 0, wtBase = 0, wtAnchor = { i: 0, frac: 0 };
   let lastKey = '', lastLoc = null, lastSize = null;
-  let persistTimer = 0, replanFrame = 0, scrollFrame = 0, resizeFrame = 0, preloadTimer = 0, pendingTap = null, animTimer = 0;
+  let persistTimer = 0, replanFrame = 0, scrollFrame = 0, resizeFrame = 0, preloadTimer = 0, animTimer = 0;
   let suppressTap = 0, lastWheel = 0, requested = false, stateKey = '';
   const imgs = new Map();         // 图号 → { url, el, job }
   const stats = { lastTurnMs: 0, lastShowMs: 0, preloaded: null, scanMs: 0 };
@@ -256,7 +254,6 @@ export function createComicView(opts) {
     const t1 = now();
     cur = target;
     page = spreads[cur][spreads[cur].length - 1];
-    closeTap();
     fillSpread();
     layoutSpread({ back });
     stats.lastTurnMs = now() - t1; stats.lastShowMs = now() - t0;
@@ -426,15 +423,13 @@ export function createComicView(opts) {
     void show(idx, { back: dir < 0 });
     return true;
   }
-  function zoomTo(nz, point, { anim = false } = {}) {
+  function zoomTo(nz, point) {
     if (!base) return;
     const v = viewSize(), next = Math.max(1, Math.min(COMIC_ZOOM_MAX, nz));
     pos = clampPan(content(next), v, zoomAt(pos, z, next, point), st.align);
     z = next;
-    if (anim) animate();
     apply();
   }
-  const closeTap = () => { if (pendingTap) { clearTimeout(pendingTap.timer); pendingTap = null; } };
   const toggleBar = () => { try { opts.toggleBar?.(); } catch (error) { onError(error); } };
   const local = (x, y) => { const r = scroller.getBoundingClientRect(); return { x: x - r.left, y: y - r.top }; };
 
@@ -468,7 +463,6 @@ export function createComicView(opts) {
     else if (pts.size === 2) {
       const [a, b] = [...pts.values()];
       gesture = { kind: 'pinch', d0: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), m0: local((a.x + b.x) / 2, (a.y + b.y) / 2), z0: z, pos0: { ...pos } };
-      closeTap();
     }
   };
   const onMove = e => {
@@ -524,7 +518,7 @@ export function createComicView(opts) {
     e.preventDefault();
     const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? viewSize().h : 1;
     const dx = e.deltaX * unit, dy = e.deltaY * unit;
-    if (e.ctrlKey) { closeTap(); zoomTo(z * Math.exp(-dy * 0.0025), local(e.clientX, e.clientY)); lastWheel = now(); return; }
+    if (e.ctrlKey) { zoomTo(z * Math.exp(-dy * 0.0025), local(e.clientX, e.clientY)); lastWheel = now(); return; }
     const v = viewSize();
     if (overflows(content(), v)) {
       const before = pos;
@@ -610,7 +604,7 @@ export function createComicView(opts) {
     turnPage: dir => turn(dir, { pan: false }),
     /**
      * 正文上的一次点按（宿主先处理抽屉）。翻页模式：左右三成翻页（右到左时倒过来），中间收放底栏；
-     * 中间或放大时点两下切换放大，所以这几种点按等过双击判定再生效。条漫：左右三成滚一屏，中间交回宿主收放底栏。
+     * 点下立即生效（不做双击放大，放大只用双指与 Ctrl＋滚轮）；放大时点左右先在这一屏里挪。条漫：左右三成滚一屏，中间交回宿主收放底栏。
      */
     tap(event) {
       if (!scroller || destroyed) return false;
@@ -618,16 +612,7 @@ export function createComicView(opts) {
       const r = scroller.getBoundingClientRect();
       const zone = tapTurn(event.clientX, r.left, r.width, false);
       if (!paged()) { if (!zone) return false; turn(zone); return true; }
-      const pt = local(event.clientX, event.clientY), t = now(), dir = st.rtl ? -zone : zone;
-      if (pendingTap && t - pendingTap.t < DOUBLE_TAP_MS && Math.hypot(pt.x - pendingTap.x, pt.y - pendingTap.y) < 40) {
-        closeTap();
-        if (z > 1.01) zoomTo(1, pt, { anim: true }); else zoomTo(TAP_ZOOM, pt, { anim: true });
-        return true;
-      }
-      if (pendingTap) { const run = pendingTap.run; closeTap(); run(); }
-      if (zone && z <= 1.01) { turn(dir); return true; }
-      const run = () => (zone ? turn(dir) : toggleBar());
-      pendingTap = { t, x: pt.x, y: pt.y, run, timer: setTimeout(() => { const p = pendingTap; pendingTap = null; p?.run(); }, DOUBLE_TAP_MS) };
+      if (zone) turn(st.rtl ? -zone : zone); else toggleBar();
       return true;
     },
     /** 抽屉里改了漫画设置（宿主已写回书目条目）：按新设置重建、重新分屏或重排，停在同一页。 */
@@ -657,7 +642,6 @@ export function createComicView(opts) {
       if (destroyed) return;
       if (persistTimer) flushCache();
       destroyed = true; token++;
-      closeTap();
       clearTimeout(preloadTimer); clearTimeout(animTimer);
       for (const f of [replanFrame, scrollFrame, resizeFrame]) if (f) cancelAnimationFrame(f);
       listen(scroller, false);

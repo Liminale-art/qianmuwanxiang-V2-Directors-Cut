@@ -93,24 +93,35 @@
 
 /* ── 顶栏 ── */
 .qm-xs-top { display: flex; align-items: center; gap: 2px; flex: none; height: 52px; padding: 0 10px; border-bottom: 1px solid var(--xs-line); }
-.qm-xs-status { flex: 1; padding: 0 12px; text-align: right; color: var(--xs-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qm-xs-status { flex: 1; display: flex; align-items: center; justify-content: flex-end; padding: 0 12px; color: var(--xs-muted); font-size: 12px; white-space: nowrap; overflow: hidden; }
+.qm-xs-status-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 套用的模板（方案）改过版式：名字后面一个小圆点。 */
+.qm-xs-status.is-modified::after { content: ""; flex: none; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--xs-accent); }
 
 /* ── 画面 ── */
 .qm-xs-stagewrap { position: relative; display: flex; min-height: 0; min-width: 0; }
 .qm-xs-stage {
-    display: flex; flex: 1; min-height: 0; padding: 20px; overflow: auto;
+    display: flex; flex: 1; min-height: 0; padding: 0; overflow: auto;
     background: color-mix(in srgb, var(--xs-text) 6%, transparent);
-    overscroll-behavior: contain; touch-action: none;
+    overscroll-behavior: contain; touch-action: none; scrollbar-width: none;
 }
+.qm-xs-stage::-webkit-scrollbar { display: none; }
+/* 台面：纸四周的空白（四边的留白由脚本按画面大小写在 padding 上），台面外的裁掉。 */
+.qm-xs-board { position: relative; flex: none; overflow: hidden; overflow: clip; }
 /* 抓手（工具、按住空格）：画面上是手形光标，拖着时握拳；抓手时不碰手柄。 */
 .qm-xs.is-hand :is(.qm-xs-stage, .qm-xs-canvas, .qm-xs-host) { cursor: grab; }
 .qm-xs.is-panning :is(.qm-xs-stage, .qm-xs-canvas, .qm-xs-host) { cursor: grabbing; }
 .qm-xs.is-hand .qm-xs-handle { pointer-events: none; }
-.qm-xs-sheet { position: relative; flex: none; margin: auto; }
+.qm-xs-sheet { position: relative; margin: 0; }
 .qm-xs-canvas {
     position: absolute; left: 0; top: 0; width: 1080px;
     transform-origin: 0 0; touch-action: none;
-    box-shadow: 0 8px 36px rgba(0, 0, 0, .26), 0 0 0 1px rgba(0, 0, 0, .06);
+}
+/* 纸外的纱：一圈很宽的阴影，颜色与台面相同、半透明，挪到纸外的元素透出一半；纸本身的投影画在纱上面。 */
+.qm-xs-veil {
+    position: absolute; left: 0; top: 0; width: 1080px; pointer-events: none;
+    --xs-veil: color-mix(in srgb, color-mix(in srgb, var(--xs-text) 6%, var(--xs-bg)) 64%, transparent);
+    box-shadow: 0 calc(8px / var(--s, 1)) calc(36px / var(--s, 1)) rgba(0, 0, 0, .26), 0 0 0 calc(1px / var(--s, 1)) rgba(0, 0, 0, .06), 0 0 0 calc(6000px / var(--s, 1)) var(--xs-veil);
 }
 .qm-xs-host { display: block; width: 1080px; }
 .qm-xs-overlay { position: absolute; left: 0; top: 0; width: 1080px; pointer-events: none; }
@@ -119,6 +130,7 @@
 .qm-xs-sel.is-group { outline-style: dashed; outline-offset: calc(6px / var(--s, 1)); }
 .qm-xs-sel.is-locked { outline-style: dotted; outline-color: var(--xs-muted); }
 .qm-xs-sel.is-hidden { outline-style: dashed; opacity: .6; }
+.qm-xs-sel.is-line { outline-width: calc(1px / var(--s, 1)); }
 .qm-xs-handle {
     position: absolute; width: calc(12px / var(--s, 1)); height: calc(12px / var(--s, 1));
     transform: translate(-50%, -50%); border: calc(1.5px / var(--s, 1)) solid var(--xs-accent); border-radius: calc(3px / var(--s, 1));
@@ -131,6 +143,9 @@
 .qm-xs-handle:is(.is-n, .is-s) { cursor: ns-resize; }
 .qm-xs-handle:is(.is-e, .is-w) { cursor: ew-resize; }
 .qm-xs-handle:is(.is-a, .is-b) { border-radius: 50%; cursor: crosshair; }
+/* 线条外框的手柄：命中区小一圈，不跟端点抢。 */
+.qm-xs-handle.is-linebox::before { inset: calc(-4px / var(--s, 1)); }
+@media (pointer: coarse) { .qm-xs-handle.is-linebox::before { inset: calc(-7px / var(--s, 1)); } }
 /* 旋转手柄：选框上边中点往上一截细线，顶端一个圆钮。 */
 .qm-xs-handle.is-rot { border-radius: 50%; cursor: grab; }
 .qm-xs-sel.has-rot::before { content: ""; position: absolute; left: 50%; bottom: 100%; width: calc(1.5px / var(--s, 1)); height: calc(26px / var(--s, 1)); transform: translateX(-50%); background: var(--xs-accent); }
@@ -311,6 +326,8 @@
 .qm-xs-menu-row.is-current .qm-xs-menu-main { color: var(--xs-accent); font-weight: 600; }
 .qm-xs-menu-empty { padding: 10px; color: var(--xs-muted); }
 .qm-xs-menu-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--xs-line); }
+/* 模板菜单底部四项：两列等宽。 */
+.qm-xs-menu-foot.qm-xs-tpl-foot { display: grid; grid-template-columns: 1fr 1fr; }
 /* 模板菜单的分组：组名一行（点一下收起），下面是这组的模板。 */
 .qm-xs-tpl-menu { width: min(320px, calc(100vw - 48px)); }
 .qm-xs-menu-group + .qm-xs-menu-group { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--xs-line); }
@@ -434,7 +451,6 @@
     .qm-xs-status { padding: 0 6px; }
     /* 窄屏：画面、属性／图层抽屉、页面条、底部工具条，上下排。 */
     .qm-xs[open] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto auto; grid-template-areas: "top" "stage" "panel" "pages" "tools"; }
-    .qm-xs-stage { padding: 12px; }
     .qm-xs-panel { width: auto; max-height: 38dvh; border-left: 0; border-top: 1px solid var(--xs-line); }
     .qm-xs-panel-head { height: 48px; padding: 0 6px 0 10px; gap: 2px; }
     .qm-xs-panel.is-collapsed .qm-xs-panel-body { display: none; }
@@ -450,6 +466,9 @@
     .qm-xs-tools { flex-direction: row; justify-content: space-around; gap: 0; padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px)); border-right: 0; border-top: 1px solid var(--xs-line); overflow-x: auto; overflow-y: hidden; }
     .qm-xs-tools .qm-xs-btn { width: var(--xs-hit); min-width: var(--xs-hit); }
     .qm-xs-tools .qm-xs-sep { width: 1px; height: 24px; margin: 0 2px; align-self: center; }
+    /* 手机上缩放靠双指；画面拖开或放大以后右下角只出一个「适应窗口」，点一下放回。 */
     .qm-xs-zoom { display: none; }
+    .qm-xs.is-off-fit .qm-xs-zoom { display: flex; }
+    .qm-xs-zoom > .qm-xs-btn:not([aria-label="适应窗口"]) { display: none; }
     .qm-xs-pop { max-width: calc(100% - 16px); }
 }

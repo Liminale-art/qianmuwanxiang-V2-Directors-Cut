@@ -149,6 +149,17 @@ export function lineEndsOf(o) { return o.dir === -1 ? [[o.x, o.y + o.h], [o.x + 
 export function lineFromEnds([x1, y1], [x2, y2]) {
     return {x: r2(Math.min(x1, x2)), y: r2(Math.min(y1, y2)), w: r2(Math.abs(x2 - x1)), h: r2(Math.abs(y2 - y1)), dir: (x2 - x1) * (y2 - y1) < 0 ? -1 : 1};
 }
+// 线条的外框手柄：整条线以对边（对角）为定点等比缩放，长度与方向一起跟着，线宽不变。
+// anchor 是定点，ref 是被拖的那个手柄在线条外接框上对应的点，p 是 ref 现在该在的位置（指针减去按下时指针与 ref 的差）：
+// 倍数取 p 在「定点→ref」方向上的投影；最短 min、最长 max（页面单位）。
+export function scaleLineAbout(o, anchor, ref, p, {min = 4, max = 6000} = {}) {
+    const ux = ref.x - anchor.x, uy = ref.y - anchor.y, base = ux * ux + uy * uy;
+    const length = Math.hypot(o.w, o.h);
+    let k = base > 1e-6 ? ((p.x - anchor.x) * ux + (p.y - anchor.y) * uy) / base : 1;
+    if (length > 0) k = Math.min(Math.max(k, min / length), max / length);
+    else k = 1;
+    return {x: r2(anchor.x + (o.x - anchor.x) * k), y: r2(anchor.y + (o.y - anchor.y) * k), w: r2(o.w * k), h: r2(o.h * k), dir: o.dir === -1 ? -1 : 1};
+}
 // 线条没有旋转角：双指转动与缩放直接改两端的位置（绕中点）。
 export function pinchLine(o, delta, {max = 6000} = {}) {
     const [a, b] = lineEndsOf(o), cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2;

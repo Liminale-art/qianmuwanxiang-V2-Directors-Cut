@@ -7,6 +7,7 @@
 // dropdown — the native one popped a full-page OS picker on mobile and couldn't match 幕外; a link mark shows which
 // preset this chat is bound to. The popup closes on outside-pointerdown / Esc (listeners cleaned on re-render & dispose).
 import { groupPresetNames } from '../../qianmu-st-context-sources.js?v=1.59.450';
+import { renderWorldDirectory } from './qianmu-chat-world-view.js?v=1.59.639';
 // C-15 s6: the dropdown groups version series the same way as 幕外目录 (groupPresetNames).
 // C-15 s9: one list mode — original order with adjacent same-family runs folded under a header (no view toggle).
 
@@ -521,7 +522,18 @@ export function mountChatRegexView({ root, actions, notify = () => {} }) {
     bar.append(remove, cancel);
     return bar;
   }
-  function presetDirectory(presets, binding) {
+  // 名字尾巴上的版本串（「4.0-v0.4.2」）单独一段、不被省略号吃掉，只省略前面的名字。
+  const TAIL = /(?:^|[s._-】]])((?:v|ver)?d+(?:.d+)+(?:[-_.s]+(?:v|ver)?d+(?:.d+)*)*)s*$/i;
+  function nameLine(name, empty) {
+    const line = el('span', 'qm-regex-half-value');
+    if (!name) { line.classList.add('is-empty'); line.append(el('span', 'qm-regex-half-head', empty)); return line; }
+    const m = TAIL.exec(name), head = m && m[1].length <= 18 ? name.slice(0, name.lastIndexOf(m[1])).replace(/[s._-]+$/, '') : '';
+    if (!head) { line.append(el('span', 'qm-regex-half-head', name)); return line; }
+    line.append(el('span', 'qm-regex-half-head', head), el('span', 'qm-regex-half-tail', m[1]));
+    return line;
+  }
+  const worldUi = { form: null, renaming: '', armed: '', armTimer: 0, pickUser: new Map() };
+  function presetDirectory(presets, binding, world) {
     const boundName = binding.enabled ? binding.preset || '' : '';
     const names = [...presets.names];
     if (presets.current && !names.includes(presets.current)) names.unshift(presets.current);
@@ -529,25 +541,55 @@ export function mountChatRegexView({ root, actions, notify = () => {} }) {
     const canDelete = typeof actions.deletePresets === 'function';
     const picking = canDelete && presetPicking;
     const disabled = presets.busy || !names.length;
-    const dirOpen = !disabled && presetOpen.get('dir') === true;
-    const box = el('section', `qm-regex-card qm-regex-preset-box${dirOpen ? ' is-open' : ''}${picking ? ' is-picking' : ''}`);
+    const hasWorld = !!world && typeof actions.world?.apply === 'function';
+    const which = presetOpen.get('dir');
+    const worldOpen = hasWorld && which === 'world';
+    const dirOpen = !worldOpen && !disabled && (which === 'preset' || which === true);
+    const box = el('section', `qm-regex-card qm-regex-preset-box${dirOpen ? ' is-open' : ''}${worldOpen ? ' is-world' : ''}${picking ? ' is-picking' : ''}${hasWorld ? ' is-split' : ''}`);
 
     const triggerRow = el('div', 'qm-regex-preset-trigger-row');
     const trigger = el('button', 'qm-regex-preset-trigger'); trigger.type = 'button';
     trigger.dataset.key = 'preset';
     trigger.setAttribute('aria-expanded', String(dirOpen));
     trigger.setAttribute('aria-label', `预设目录，当前：${presets.current || '无预设'}${boundName ? `，本聊天绑定：${boundName}` : ''}`);
+    if (hasWorld) {
+      // 一分为二：左半预设、右半世界书方案；点哪半展开哪半，另一半收起。两半等宽，名字过长时只省略名字、版本号留着。
+      trigger.className = 'qm-regex-preset-trigger qm-regex-half is-preset';
+      const cap = el('span', 'qm-regex-half-cap'); cap.append(el('span', '', '预设'));
+      if (boundName) { const mark = el('i', `fa-solid fa-link qm-regex-preset-bound${boundName === presets.current ? '' : ' is-off'}`); mark.setAttribute('aria-hidden', 'true'); cap.append(mark); }
+      trigger.append(cap, nameLine(presets.current, '无预设'));
+      trigger.title = presets.current || '';
+      const cur = world.ready ? world.schemes.find(x => x.id === world.current) : null;
+      const half = el('button', `qm-regex-half is-world${worldOpen ? ' is-active' : ''}`); half.type = 'button'; half.dataset.key = 'world';
+      half.setAttribute('aria-expanded', String(worldOpen));
+      half.setAttribute('aria-label', `世界书方案，当前：${cur?.name || '无'}${world.modified ? '（已改）' : ''}`);
+      half.title = cur?.name || '';
+      const wcap = el('span', 'qm-regex-half-cap'); wcap.append(el('span', '', '世界书'));
+      if (cur?.bound?.length) { const mark = el('i', 'fa-solid fa-link qm-regex-preset-bound'); mark.setAttribute('aria-hidden', 'true'); wcap.append(mark); }
+      if (cur && world.modified) wcap.append(el('span', 'qm-world-dot'));
+      half.append(wcap, nameLine(cur?.name || '', '未用方案'));
+      half.addEventListener('click', () => {
+        const next = !worldOpen;
+        presetOpen.set('dir', next ? 'world' : false);
+        if (next) void actions.world.load();
+        render(lastState);
+      });
+      if (dirOpen) trigger.classList.add('is-active');
+      if (disabled) { trigger.disabled = true; if (presets.busy) trigger.setAttribute('aria-busy', 'true'); }
+      triggerRow.append(trigger, half);
+    } else {
     trigger.append(el('span', 'qm-regex-preset-title', '预设目录'),
       el('span', 'qm-regex-preset-current', presets.current || '（无预设）'));
     if (disabled) { trigger.disabled = true; if (presets.busy) trigger.setAttribute('aria-busy', 'true'); }
     triggerRow.append(trigger);
-    if (boundName) {
+    }
+    if (boundName && !hasWorld) {
       const mark = el('i', `fa-solid fa-link qm-regex-preset-bound${boundName === presets.current ? '' : ' is-off'}`);
       mark.setAttribute('aria-hidden', 'true');
       mark.title = boundName === presets.current ? '已是本聊天绑定的预设' : `本聊天绑定的是「${boundName}」`;
       triggerRow.append(mark);
     }
-    if (canDelete && !disabled) {
+    if (canDelete && !disabled && !worldOpen) {
       const manage = el('button', `qm-regex-preset-manage${picking ? ' is-on' : ''}`); manage.type = 'button'; manage.dataset.key = 'preset-manage';
       manage.setAttribute('aria-pressed', String(picking));
       manage.setAttribute('aria-label', picking ? '退出多选' : '多选删除'); manage.title = picking ? '退出多选' : '多选删除';
@@ -628,13 +670,15 @@ export function mountChatRegexView({ root, actions, notify = () => {} }) {
     if (picking) dir.append(presetPickBar());
     trigger.addEventListener('click', () => {
       if (trigger.disabled) return;
-      const next = trigger.getAttribute('aria-expanded') !== 'true';
-      presetOpen.set('dir', next);
+      const next = !dirOpen;
+      presetOpen.set('dir', next ? 'preset' : false);
+      if (hasWorld) { render(lastState); return; }
       trigger.setAttribute('aria-expanded', String(next));
       if (next) box.classList?.add('is-open'); else box.classList?.remove('is-open');
     });
 
     box.append(triggerRow, dir);
+    if (worldOpen) box.append(renderWorldDirectory({ el, state: world, actions: actions.world, ui: worldUi, rerender: () => { if (!disposed && lastState) render(lastState); } }));
     return box;
   }
 
@@ -1148,7 +1192,7 @@ export function mountChatRegexView({ root, actions, notify = () => {} }) {
       { unavailable: p.available ? '' : '当前 ST 版本不支持预设正则', source: 'preset', writable: p.writable === true, siblings: p.items, duplicates: p.duplicates || {}, extraHead: presetHead, ...common });
     if (p.available && p.items.length && !p.allowed) presetCard.classList.add('is-not-allowed');
     const presets = state.presets && typeof state.presets === 'object' ? state.presets : { available: false, names: [] };
-    const head = presets.available && typeof actions.selectPreset === 'function' ? [presetDirectory(presets, binding)] : [];
+    const head = presets.available && typeof actions.selectPreset === 'function' ? [presetDirectory(presets, binding, state.world || null)] : [];
     // 管理态选择工具条随状态条件渲染（撤销已并入回收站）。
     const dock = managing ? el('div', 'qm-regex-seldock') : null;
     if (dock) dock.append(selectionBar([...selectedSet], sources));

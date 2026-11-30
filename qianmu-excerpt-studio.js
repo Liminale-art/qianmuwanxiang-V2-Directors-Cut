@@ -1,22 +1,24 @@
 // 书摘成图 · 排版台：仿演示文稿的编辑页。页面画在影子根里（模板样式与 ST 互不影响），
 // 选中框、手柄与小工具条在外层。所有改动只作用于这份成图稿，不回写收藏原文。
 import {PAGE_WIDTH, RATIOS, PAGE_BREAK, pageHeight, normalizeDoc, normalizeBody, normalizeElement, createDoc, createDocFromScheme,
-    schemeFromDoc, setRatio, makeContinuationPage, normalizeStudioSettings, builtinTemplate, newId, normalizeLines, normalizeCustomRatio, GRAIN_SIZES,
+    schemeFromDoc, setRatio, makeContinuationPage, normalizeStudioSettings, normalizeTemplateRecord, builtinTemplate, createBlankDoc, newId, normalizeLines, normalizeCustomRatio, GRAIN_SIZES,
     SCHEME_LIMIT, TEMPLATE_LIMIT, BLEND_MODES, DEFAULT_SWATCHES, SWATCH_LIMIT, MASK_LIMIT} from './features/excerpt/qianmu-excerpt-doc.js';
 import {BUILTIN_TEMPLATES, BUILTIN_GROUP, parseExcerptTemplate, TEMPLATE_GUIDE, TEMPLATE_STARTER, TEMPLATE_PLACEHOLDER, normalizeHex} from './features/excerpt/qianmu-excerpt-template.js';
 import {BASE_CSS, FONT_STACKS, buildPage, buildElement, buildGrain, pageStyle, elementCss, createGrainTiles, fillParagraphs, createMeasurer, layoutDoc,
     embedFonts, blobToDataUrl, imageGeometry, renderPageCanvas, canvasToPng, svgStroke, strokeWidthOf} from './features/excerpt/qianmu-excerpt-render.js';
 import {createExcerptStore, prepareImage, imageIdsOf} from './features/excerpt/qianmu-excerpt-store.js';
 import {safeImageBlob} from './features/reader/qianmu-reader-media.js';
-import {FRAME_SHAPES, SIDES, maskIdsOf, normalizeAngle, rotatePoint, rotatedBounds, angleFromCenter, resizeRotated, pinchDelta, pinchBox, pinchLine}
+import {FRAME_SHAPES, SIDES, maskIdsOf, normalizeAngle, rotatePoint, rotatedBounds, angleFromCenter, resizeRotated, pinchDelta, pinchBox, pinchLine, scaleLineAbout}
     from './features/excerpt/qianmu-excerpt-shape.js';
+import {nextCopyName, stampTemplateRefs, templateStyleOf, restoredProps, packTemplateFile, readTemplateFile, TEMPLATE_FILE_LIMITS} from './features/excerpt/qianmu-excerpt-library.js';
 import {normalizeGradient, gradientCss, sampleGradient, prepareMask, blurRegion, BLUR_LIMITS, GRADIENT_STOPS} from './features/excerpt/qianmu-excerpt-paint.js';
 
 export {excerptFields} from './features/excerpt/qianmu-excerpt-template.js';
 export const EXCERPT_STUDIO_STYLESHEET = new URL('./qianmu-excerpt-studio.css', import.meta.url);
 
+// 编辑页里纸不裁边：挪到纸外的部分照样画出来，由画面上的一层纱罩淡（导出与缩略图照旧裁在纸里）。
 const EDITOR_CSS = `
-.page{user-select:none;-webkit-user-select:none}
+.page{user-select:none;-webkit-user-select:none;overflow:visible!important}
 .qm-body{outline:1px dashed color-mix(in srgb,currentColor 26%,transparent);outline-offset:-1px}
 .qm-editing{overflow:visible!important;outline:2px solid #4a8cff!important;outline-offset:2px;cursor:text;user-select:text!important;-webkit-user-select:text!important}
 .qm-cropping{overflow:visible!important;outline:2px dashed #4a8cff;outline-offset:2px}
@@ -132,7 +134,9 @@ function cssColorHex(value) {
 function safeName(value) { return Array.from(String(value || '').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '').trim()).slice(0, 40).join('') || '书摘'; }
 // settings：{read, write} 账户设置里的书摘成图资料；fonts：异步取字体库提供者（list/family/faces/release）；
 // download(blob, name)：本机保存；verifyAccount：每张图保存前核一次账户；namespace：本机稿件按账户分开。
-export function createExcerptStudio({parent, settings, fonts, download, verifyAccount, isCurrent = () => true, namespace} = {}) {
+// popupHost()：取 ST 的弹窗（{Popup, POPUP_TYPE}），问「模板改过了怎么办」时用；默认取 ST 当前的上下文。
+const stPopupHost = () => { const context = globalThis.SillyTavern?.getContext?.(); return context?.Popup && context.POPUP_TYPE ? context : null; };
+export function createExcerptStudio({parent, settings, fonts, download, verifyAccount, isCurrent = () => true, namespace, popupHost = stPopupHost} = {}) {
     const document = parent?.ownerDocument, view = document?.defaultView;
     if (!document || typeof download !== 'function') throw new TypeError('书摘成图缺少宿主');
     let disposed = false, visible = false, stylesheet = null, store = null;
@@ -143,6 +147,9 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     let selected = null, picks = [], tool = 'select', editing = null, cropping = null, drag = null, guides = [];
     let panelTab = 'props', propsDirty = false, layersKey = '';
     let history = [], future = [], lastKey = '', lastAt = 0, dirtyLast = false;
+    // sessionEdits：这次打开以来（或上次存模板、套模板以来）改过版式——关闭、换模板时据此问要不要存进模板。
+    // recenter：下一次 fit() 把纸放回画面中间（打开、换页、适应窗口、换模板时）。
+    let sessionEdits = false, recenter = true;
     let scale = 1, zoom = 0, measurer = null, measurerCss = null, relayoutToken = 0;
     let fontProvider = null, fontList = [], exportJob = null, pickTarget = null, popClose = null, popAnchor = null, swept = false;
     let saveTimer = null, lastTimer = null, thumbTimer = null, statusTimer = null;
@@ -186,19 +193,22 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     const deletePageButton = button('删除本页', 'trash', () => deletePage(pageIndex));
     const templateButton = button('模板', 'template', event => openTemplateMenu(event.currentTarget));
     const schemeButton = button('方案', 'scheme', event => openSchemeMenu(event.currentTarget));
-    const status = make('span', 'qm-xs-status'); status.setAttribute('role', 'status');
+    // 状态栏：字在里面一层（名字长了省略号截掉的只是字，后面的改动圆点照样看得见）。
+    const status = make('span', 'qm-xs-status'), statusText = make('span', 'qm-xs-status-text'); status.setAttribute('role', 'status'); status.append(statusText);
     const fullButton = button('全屏', 'full', () => onFullButton());
     const exportButton = button('导出图片', 'download', () => exportJob ? exportJob.controller.abort() : void startExport(), {className: 'qm-xs-primary'});
-    top.append(button('关闭', 'close', () => close()), make('i', 'qm-xs-sep'), undoButton, redoButton, deletePageButton, make('i', 'qm-xs-sep'),
+    top.append(button('关闭', 'close', () => void requestClose()), make('i', 'qm-xs-sep'), undoButton, redoButton, deletePageButton, make('i', 'qm-xs-sep'),
         templateButton, schemeButton, status, fullButton, exportButton);
 
     // 排布：宽屏左侧竖排工具条、中间画面与页面条、右侧「属性／图层」；窄屏依次是画面、属性抽屉、页面条、底部工具条（见样式表）。
     const stageWrap = make('div', 'qm-xs-stagewrap'), stage = make('div', 'qm-xs-stage'), sheet = make('div', 'qm-xs-sheet');
     const canvas = make('div', 'qm-xs-canvas'), host = make('div', 'qm-xs-host'), overlay = make('div', 'qm-xs-overlay'), mini = make('div', 'qm-xs-mini');
+    // board：纸四周的空白台面（适应窗口时也能把纸拖开，挪到纸外的元素也看得见）；veil：盖住纸外的一层纱，纸内是空的。
+    const board = make('div', 'qm-xs-board'), veil = make('div', 'qm-xs-veil');
     const shadow = host.attachShadow({mode: 'open'});
-    canvas.append(host, overlay); sheet.append(canvas, mini); stage.append(sheet);
+    canvas.append(host, veil, overlay); sheet.append(canvas, mini); board.append(sheet); stage.append(board);
     const zoomBar = make('div', 'qm-xs-zoom');
-    zoomBar.append(button('缩小', 'minus', () => zoomBy(0.8)), button('适应窗口', 'fit', () => { zoom = 0; fit(); }), button('放大', 'plus', () => zoomBy(1.25)));
+    zoomBar.append(button('缩小', 'minus', () => zoomBy(0.8)), button('适应窗口', 'fit', () => { zoom = 0; recenter = true; fit(); }), button('放大', 'plus', () => zoomBy(1.25)));
     stageWrap.append(stage, zoomBar);
     // 工具条：选择、多选、抓手是三种点按方式，其余按一下就在画面里加一个元素。
     const tools = make('nav', 'qm-xs-tools'); tools.setAttribute('aria-label', '工具');
@@ -245,7 +255,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     const pop = make('div', 'qm-xs-pop'); pop.hidden = true;
     const editor = make('section', 'qm-xs-tpl-editor'); editor.hidden = true;
     const imageInput = make('input'); imageInput.type = 'file'; imageInput.accept = 'image/*'; imageInput.hidden = true;
-    const templateInput = make('input'); templateInput.type = 'file'; templateInput.accept = '.html,.htm,.txt,text/html,text/plain'; templateInput.hidden = true;
+    const templateInput = make('input'); templateInput.type = 'file'; templateInput.accept = '.json,.html,.htm,.txt,application/json,text/html,text/plain'; templateInput.hidden = true;
     const maskInput = make('input'); maskInput.type = 'file'; maskInput.accept = 'image/*'; maskInput.hidden = true;
     dialog.append(top, tools, stageWrap, panel, strip, pop, editor, imageInput, templateInput, maskInput);
     // 编辑页里的按键与输入不传给 ST（免得触发 ST 的快捷键）。
@@ -258,7 +268,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (mutate(next) === false) return false;
         try { settings?.write?.(next); return true; } catch (error) { console.warn('[千幕] 书摘设置未保存', error); setStatus('设置未能保存'); return false; }
     }
-    // 状态栏平时显示这份稿的版式名（模板名或方案名，改过版式就是「未命名」）；临时消息过几秒退回版式名。
+    // 状态栏平时显示这份稿的版式名（模板名或方案名；改过版式后名字后面多一个小圆点）；临时消息过几秒退回版式名。
     function setStatus(text, sticky = false) {
         statusMessage = text || '';
         clearTimeout(statusTimer);
@@ -267,7 +277,11 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     }
     function paintStatus() {
         const text = statusMessage || (doc ? doc.name || '未命名' : '');
-        if (status.textContent !== text) { status.textContent = text; status.title = text; }
+        const marked = !statusMessage && !!doc?.name && doc.modified === true;
+        if (statusText.textContent !== text) statusText.textContent = text;
+        const title = marked ? `${text}（已改动）` : text;
+        if (status.title !== title) status.title = title;
+        status.classList.toggle('is-modified', marked);
     }
     const snapshot = () => JSON.stringify(doc);
     function remember(key = '') {
@@ -276,9 +290,9 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         pushHistory(snapshot()); lastKey = key; lastAt = now;
     }
     function pushHistory(value) { history.push(value); if (history.length > 50) history.shift(); future = []; lastKey = ''; }
-    // keepName：只改了文字内容（或换模板、方案时由它们自己定名），版式名不变；其余改动都让版式变成「未命名」。
+    // keepName：只改了文字内容（或换模板、方案时由它们自己定名、锁定），不算改版式；其余改动都记为改过版式（名字留着，加改动标记）。
     function changed({keepName = false} = {}) {
-        if (doc && !keepName) doc.name = '';
+        if (doc && !keepName) { doc.modified = true; sessionEdits = true; }
         dirtyLast = true; scheduleSave(); updateTop(); paintStatus();
     }
     // paint：不重排时只重画受影响的部分——{element: id} 或 {elements: [id…]} 只换这几个框（restyle 时连框也不换，只改它的行内样式），
@@ -414,7 +428,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         pageNode = buildPage(document, doc, page, info, editorContext());
         shadow.replaceChildren(style, pageNode);
         pageH = info.h;
-        canvas.style.height = overlay.style.height = `${pageH}px`;
+        canvas.style.height = overlay.style.height = veil.style.height = `${pageH}px`;
         if (cropping) nodeOf(cropping)?.classList.add('qm-cropping');
         fit(); renderOverlay(); renderMini(); renderLayers();
         if (pruned) renderPanel();
@@ -431,18 +445,44 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         const bg = pageNode.querySelector(':scope > .qm-bg');
         if (bg) bg.style.opacity = String(doc.bg.opacity ?? 1);
     }
+    // 台面：纸的四周各留差不多一个画面宽的空白，所以无论放没放大都能把纸拖开，最多拖到只剩 BOARD_KEEP 露在画面里；
+    // 台面以外的裁掉（滚动范围不跟着挪到很远的元素变大）。margins 是纸在台面里离左上的距离（屏幕像素）。
+    // home：适应窗口时画面该在的滚动位置；画面不在那儿（拖开了、放大了）时排版台带 is-off-fit（手机上这时才显示「适应窗口」）。
+    const BOARD_KEEP = 72;
+    let margins = null, home = null;
+    function syncFitState() {
+        const off = !!home && (zoom !== 0 || Math.abs(stage.scrollLeft - home.left) > 4 || Math.abs(stage.scrollTop - home.top) > 4);
+        dialog.classList.toggle('is-off-fit', off);
+    }
     function fit() {
         if (!doc) return;
-        const width = stage.clientWidth - 40, height = stage.clientHeight - 40;
+        const pad = isNarrow() ? 12 : 20, viewW = stage.clientWidth, viewH = stage.clientHeight;
+        const width = viewW - pad * 2, height = viewH - pad * 2;
         if (width <= 0 || height <= 0) return;
+        // 画面中心正对着纸上的哪一点（按上一次的画面大小算）：换比例、换台面、画面变大变小以后把它放回中心（拖开的画面不因重画而跳回去）。
+        const held = margins && !recenter ? {x: (stage.scrollLeft + margins.viewW / 2 - margins.x) / scale, y: (stage.scrollTop + margins.viewH / 2 - margins.y) / scale} : null;
         // 长图按宽度铺开再上下滚动；一般页面整页放进窗口。
         const tall = pageH / PAGE_WIDTH > 2.4;
         scale = clamp(zoom || Math.min(width / PAGE_WIDTH, tall ? Infinity : height / pageH), 0.06, 3);
+        const sheetW = PAGE_WIDTH * scale, sheetH = pageH * scale;
+        margins = {x: Math.max(pad, viewW - BOARD_KEEP), y: Math.max(pad, viewH - BOARD_KEEP), viewW, viewH};
         canvas.style.transform = `scale(${scale})`;
-        sheet.style.width = `${PAGE_WIDTH * scale}px`; sheet.style.height = `${pageH * scale}px`;
+        sheet.style.width = `${sheetW}px`; sheet.style.height = `${sheetH}px`;
+        board.style.padding = `${margins.y}px ${margins.x}px`;
+        board.style.width = `${sheetW + margins.x * 2}px`; board.style.height = `${sheetH + margins.y * 2}px`;
         sheet.style.setProperty('--s', String(scale));
+        home = {left: margins.x + sheetW / 2 - viewW / 2, top: sheetH + pad * 2 > viewH ? margins.y - pad : margins.y + sheetH / 2 - viewH / 2};
+        let left, topAt;
+        if (held) { left = margins.x + held.x * scale - viewW / 2; topAt = margins.y + held.y * scale - viewH / 2; }
+        else {
+            // 放回中间：横向居中；纸比画面高时顶端对齐（留出边距），否则纵向也居中。
+            recenter = false;
+            ({left, top: topAt} = home);
+        }
+        if (Math.abs(stage.scrollLeft - left) > 0.5) stage.scrollLeft = left;
+        if (Math.abs(stage.scrollTop - topAt) > 0.5) stage.scrollTop = topAt;
         sheetOffset = null;
-        positionMini();
+        positionMini(); syncFitState();
     }
     // 缩放画面：at（屏幕坐标）下的那一点留在原处；不给就以画面中心为准。
     function zoomBy(factor, at = null) {
@@ -489,7 +529,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     const HANDLE_SPOTS = {nw: [0, 0], n: [.5, 0], ne: [1, 0], e: [1, .5], se: [1, 1], s: [.5, 1], sw: [0, 1], w: [0, .5]};
     // 手柄在转过的框上的位置；光标按转过后的方向挑四种缩放光标之一。旋转手柄在上边中点再往上一段（不随缩放变长）。
     const RESIZE_CURSORS = ['ns-resize', 'nesw-resize', 'ew-resize', 'nwse-resize'];
-    const ROTATE_REACH = 26;
+    // 线条外框让出的一圈（屏幕像素）：大过端点手柄命中区的一半（鼠标 16、触屏 22），外框手柄的中心就不落在端点的命中区里。
+    const ROTATE_REACH = 26, coarseQuery = view?.matchMedia?.('(pointer: coarse)') || null, linePad = () => coarseQuery?.matches ? 30 : 22;
     function spotAt(box, turn, fx, fy, lift = 0) {
         const [dx, dy] = rotatePoint([box.w * (fx - 0.5), box.h * (fy - 0.5) - lift], turn);
         return {x: box.x + box.w / 2 + dx, y: box.y + box.h / 2 + dy};
@@ -529,8 +570,21 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         }
         const element = elements[0], box = renderedBox(element), locked = posLocked(element);
         if (element.kind === 'line' && !locked && !element.hidden) {
+            // 线条：外框四周让出一圈（框角的手柄不压着端点的命中区），带缩放手柄，整条等比缩放；两端的圆点照旧单独拖，叠在最上面。
+            // 横线没有上下两个手柄、竖线没有左右两个（那一边没有长度可缩）。外框手柄的命中区比别的手柄小一圈（样式表 is-linebox）。
+            const pad = linePad() / scale, frameBox = {x: box.x - pad, y: box.y - pad, w: box.w + pad * 2, h: box.h + pad * 2};
+            const frame = overlayNode('sel', 'qm-xs-sel is-line');
+            frame.style.cssText = frameStyle(frameBox);
+            parts.push(frame);
+            if (editing) return parts;
+            for (const [name, [fx, fy]] of Object.entries(HANDLE_SPOTS)) {
+                if ((name === 'n' || name === 's') && box.h < 1 || (name === 'e' || name === 'w') && box.w < 1) continue;
+                const node = overlayNode(`lh:${name}`, `qm-xs-handle is-${name} is-linebox`);
+                node.dataset.handle = name; node.style.left = `${frameBox.x + frameBox.w * fx}px`; node.style.top = `${frameBox.y + frameBox.h * fy}px`;
+                parts.push(node);
+            }
             const [y1, y2] = element.dir === -1 ? [box.y + box.h, box.y] : [box.y, box.y + box.h];
-            if (!editing) parts.push(handleNode('a', box.x, y1), handleNode('b', box.x + box.w, y2));
+            parts.push(handleNode('a', box.x, y1), handleNode('b', box.x + box.w, y2));
             return parts;
         }
         const handles = !(editing || cropping || locked), turn = turnOf(element);
@@ -584,13 +638,14 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         const box = !mini.hidden && selectionBox();
         if (!box) return;
         miniSize ??= {width: mini.offsetWidth || 160, height: mini.offsetHeight || 36};
-        sheetOffset ??= {left: sheet.offsetLeft, top: sheet.offsetTop};
-        const {width, height} = miniSize, sheetWidth = PAGE_WIDTH * scale;
+        // 纸在画面里的位置（随滚动变；滚动、重排时清掉重量）。
+        if (!sheetOffset) { const a = sheet.getBoundingClientRect(), b = stage.getBoundingClientRect(); sheetOffset = {left: a.left - b.left, top: a.top - b.top, width: stage.clientWidth}; }
+        const {width, height} = miniSize;
         // 有旋转手柄时让开它（手柄在框外一截，转过以后可能朝上也可能朝下）。
-        const gap = 10 + (overlay.querySelector('.qm-xs-handle.is-rot') ? ROTATE_REACH + 10 : 0);
+        const gap = 10 + (overlay.querySelector('.qm-xs-handle.is-rot') ? ROTATE_REACH + 10 : overlay.querySelector('.qm-xs-sel.is-line') ? linePad() : 0);
         let left = (box.x + box.w / 2) * scale - width / 2, topAt = box.y * scale - height - gap;
         if (topAt < -sheetOffset.top + 4) topAt = (box.y + box.h) * scale + gap;
-        left = clamp(left, -sheetOffset.left + 4, Math.max(4, sheetWidth + sheetOffset.left - width - 4));
+        left = clamp(left, -sheetOffset.left + 4, Math.max(-sheetOffset.left + 4, -sheetOffset.left + sheetOffset.width - width - 4));
         mini.style.left = `${left}px`; mini.style.top = `${topAt}px`;
     }
     // ── 拖动、缩放、端点、取景 ────────────────────────────────────────────
@@ -756,6 +811,12 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         } else if (handle?.dataset.handle === 'rot') {
             drag = {type: 'rotate', id, start: point(event), center: {x: element.x + element.w / 2, y: element.y + element.h / 2}, orig: structuredClone(element),
                 before: snapshot(), moved: false, wasSelected, pointer: event.pointerId};
+        } else if (handle && element.kind === 'line' && !['a', 'b'].includes(handle.dataset.handle)) {
+            // 线条外框的手柄：以对边（对角）上的那一点为定点整条等比缩放。
+            // ref 是手柄在线条外接框（不含让出的那圈）上对应的点；拖动时按指针相对按下处的位移挪它。
+            const [fx, fy] = HANDLE_SPOTS[handle.dataset.handle] || [1, 1], box = renderedBox(element);
+            drag = {type: 'lineScale', id, handle: handle.dataset.handle, start: point(event), anchor: {x: box.x + box.w * (1 - fx), y: box.y + box.h * (1 - fy)},
+                ref: {x: box.x + box.w * fx, y: box.y + box.h * fy}, orig: structuredClone(element), before: snapshot(), moved: false, wasSelected, pointer: event.pointerId};
         } else if (handle) {
             drag = {type: element.kind === 'line' ? 'line' : 'resize', id, handle: handle.dataset.handle, start: point(event), orig: structuredClone(element),
                 before: snapshot(), moved: false, wasSelected, pointer: event.pointerId};
@@ -814,6 +875,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             if (turn) Object.assign(element, resizeRotated(o, turn, dx, dy, (box, lx, ly) => resizeTo(box, renderedBox(o), drag.handle, lx, ly, keep)));
             else resizeTo(element, o, drag.handle, dx, dy, keep);
         } else if (drag.type === 'line') lineTo(element, o, drag.handle, p, event.shiftKey);
+        else if (drag.type === 'lineScale') Object.assign(element, scaleLineAbout(o, drag.anchor, drag.ref, {x: drag.ref.x + dx, y: drag.ref.y + dy}));
         else if (drag.type === 'pan') { const [lx, ly] = rotatePoint([dx, dy], -turn); panTo(element, o, lx, ly); }
         refreshNode(element);
         renderOverlay(); positionMini();
@@ -943,7 +1005,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             if (gesture || touches.size > 2) { event.stopPropagation(); event.preventDefault(); return; }
         }
         if (event.target.closest?.('.qm-xs-mini')) return;
-        const outside = event.target === stage || event.target === sheet;
+        const outside = event.target === stage || event.target === board || event.target === sheet;
         if (picking) { if (outside) { event.preventDefault(); endPick(); } return; }
         const hand = event.button === 1 || event.button === 0 && handActive();
         if (!hand && !(outside && event.button === 0)) return;
@@ -981,7 +1043,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     stage.addEventListener('pointerenter', () => { pointerOnStage = true; });
     stage.addEventListener('pointerleave', () => { pointerOnStage = false; });
     view?.addEventListener?.('blur', onWindowBlur);
-    stage.addEventListener('scroll', () => { sheetOffset = null; positionMini(); }, {passive: true});
+    stage.addEventListener('scroll', () => { sheetOffset = null; positionMini(); syncFitState(); }, {passive: true});
     let fitFrame = 0;
     const resizeObserver = view?.ResizeObserver ? new view.ResizeObserver(() => { cancelAnimationFrame(fitFrame); fitFrame = requestAnimationFrame(() => fit()); }) : null;
     resizeObserver?.observe(stage);
@@ -1011,7 +1073,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             else if (editing) commitEditing();
             else if (cropping) toggleCrop(cropping);
             else if (selected) select(null);
-            else close();
+            else void requestClose();
             return;
         }
         if (editing || !editor.hidden || event.target?.matches?.('input, textarea, select')) return;
@@ -1140,7 +1202,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (!doc || exportJob) return;
         commitEditing();
         const page = currentPage(), base = {...structuredClone(DEFAULTS[kind]), ...extra};
-        const visibleTop = stage.scrollTop / scale, visibleH = Math.min(pageH, stage.clientHeight / scale);
+        const visibleTop = (stage.scrollTop - (margins?.y || 0)) / scale, visibleH = Math.min(pageH, stage.clientHeight / scale);
         const element = normalizeElement({kind, ...structuredClone(base), src: null, x: (PAGE_WIDTH - base.w) / 2, y: clamp(visibleTop + (visibleH - base.h) / 2, 0, pageH - base.h),
             ...(kind === 'dialog' ? {lines: content?.lines?.length ? content.lines : (content?.dialogue?.messages || []).slice(-4)} : {})}, pageH);
         if (kind === 'line') element.h = 0;
@@ -1197,12 +1259,18 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (!arrangeList(probe, ids, where)) return;
         change(() => { arrangeList(page.elements, ids, where); }, {reflow: false});
     }
-    // 恢复模板样式：清掉选中元素（样式没锁的）在这里改过的样式；旋转角留着（它跟位置一起算）。
+    // 恢复模板样式：选中元素（样式没锁的）回到这份稿所用模板里它的样子——HTML 模板就是清掉这里改过的样式（回到模板的类样式），
+    // 存成版式的模板按元素的模板记号找回存下的样式；模板里没有它（自己加的）也是清掉。旋转角留着（它跟位置一起算）。
+    function templatePropsOf(element) {
+        const scheme = entryOf(doc?.templateId)?.scheme;
+        return scheme ? templateStyleOf(scheme, element.tpl, pageOf(element.id)?.kind) : null;
+    }
     function resetStyles() {
         const ids = pickedElements().filter(item => !styleLocked(item)).map(item => item.id);
         if (!ids.length || exportJob) return;
         commitEditing();
-        change(value => { for (const id of ids) { const item = findIn(value, id); if (item) item.props = item.props.rotate ? {rotate: item.props.rotate} : {}; } },
+        const styles = new Map(ids.map(id => [id, templatePropsOf(findElement(id))]));
+        change(value => { for (const id of ids) { const item = findIn(value, id); if (item) item.props = restoredProps(item.props, styles.get(id)); } },
             {reflow: flowAffected(ids), paint: {elements: ids}}).then(() => { renderPanel(); renderLayers(); });
     }
     function goPage(index) {
@@ -1210,7 +1278,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         commitEditing(); dropPicks();
         pageIndex = clamp(index, 0, doc.pages.length - 1);
         // 翻页不改页面设置：面板本来就是「页面」时不重建（滑杆控件重建很费）。
-        stage.scrollTop = 0; renderStage(); markCurrentThumb();
+        recenter = true; renderStage(); markCurrentThumb();
         if (panelShows !== 'page') renderPanel();
     }
     function addPage() {
@@ -2075,7 +2143,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     }
     function applyRatio(ratio, custom) {
         commitEditing();
-        change(item => setRatio(item, ratio, custom)).then(() => { zoom = 0; fit(); renderPanel(); });
+        change(item => setRatio(item, ratio, custom)).then(() => { zoom = 0; recenter = true; fit(); renderPanel(); });
     }
     // 比例（选项栏）：下拉（原始比例、常用比例、自定义）＋宽、互换、高。两个框总显示当前比例（原始比例时是灰的近似值）；
     // 改了宽或高、或点互换，就按新的「宽:高」走——正好是常用比例时选中它，否则成了自定义比例。
@@ -2401,15 +2469,17 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
 
     // ── 模板 ──────────────────────────────────────────────────────────────
     // 模板分组：内置的都在「千幕」组，自建的按各自的组名（没写组名的在「我的模板」）。组按出现先后排，「千幕」在最前。
+    // 自建模板两种：source 是一段 HTML＋CSS（写的或导入的 .html），scheme 是从画布存下的版式（新建模板、覆盖、另存为副本、导入的模板文件）。
     const CUSTOM_GROUP = '我的模板';
     function templateEntries() {
         const scope = content?.scope === 'reader' ? 'reader' : 'collection';
         const builtins = BUILTIN_TEMPLATES.filter(item => !item.scope || item.scope === scope).map(item => ({id: item.id, source: item.source, builtin: true,
             group: BUILTIN_GROUP, name: parseExcerptTemplate(item.source).template.name}));
-        const customs = readSettings().templates.map(item => ({id: `custom:${item.id}`, raw: item, source: item.source, builtin: false,
-            group: item.group || CUSTOM_GROUP, name: parseExcerptTemplate(item.source).template?.name || '未命名模板'}));
+        const customs = readSettings().templates.map(item => ({id: `custom:${item.id}`, raw: item, source: item.source, scheme: item.scheme || null, builtin: false,
+            group: item.group || CUSTOM_GROUP, name: item.scheme ? item.name : parseExcerptTemplate(item.source).template?.name || '未命名模板'}));
         return [...builtins, ...customs];
     }
+    const entryOf = id => id ? templateEntries().find(entry => entry.id === id) || null : null;
     function templateGroups() {
         const groups = new Map();
         for (const entry of templateEntries()) { if (!groups.has(entry.group)) groups.set(entry.group, []); groups.get(entry.group).push(entry); }
@@ -2420,21 +2490,158 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         for (const page of value.pages) { const dialog = page.elements.find(item => item.kind === 'dialog' && item.lines.length); if (dialog) return dialog.lines; }
         return content?.lines || [];
     }
-    function applyTemplate(entry) {
+    // 用模板给这份稿重新起版式（正文、字段、对话留着）。carry：HTML 模板沿用稿里现在的比例、杂色与背景图（换模板时）；
+    // 不沿用就是模板原样（「不保存」时给「上次的版式」用）。存成版式的模板总按它自己存下的样子。
+    function docFromEntry(entry, value, {carry = true} = {}) {
+        if (entry.scheme) {
+            const next = createDocFromScheme(entry.scheme, {body: value.body, fields: value.fields, lines: currentLines(value), name: entry.name});
+            next.templateId = entry.id; delete next.modified; delete next.schemeId;
+            return next;
+        }
         const parsed = parseExcerptTemplate(entry.source);
-        if (!parsed.ok) { setStatus(parsed.error); return false; }
+        if (!parsed.ok) return {error: parsed.error};
+        const next = createDoc({template: parsed.template, templateId: entry.id, body: value.body, fields: value.fields, lines: currentLines(value),
+            ...(carry ? {ratio: value.ratio, customRatio: value.customRatio, grain: value.grain} : {})});
+        if (carry) next.bg = value.bg;
+        return next;
+    }
+    // 整份换掉（换模板、新建画布、套方案）：进撤销记录，回到第一页、适应窗口。
+    function replaceDoc(next) {
         commitEditing(); closePop();
         dropPicks(); pageIndex = 0;
-        change(value => {
-            const next = createDoc({template: parsed.template, templateId: entry.id, body: value.body, fields: value.fields, ratio: value.ratio,
-                customRatio: value.customRatio, grain: value.grain, lines: currentLines(value)});
-            next.bg = value.bg;
+        sessionEdits = false;
+        return change(value => {
             for (const key of Object.keys(value)) delete value[key];
             Object.assign(value, next);
-        }, {keepName: true}).then(() => { zoom = 0; fit(); renderPanel(); });
+        }, {keepName: true}).then(() => { zoom = 0; recenter = true; fit(); renderPanel(); });
+    }
+    function applyTemplate(entry) {
+        const next = docFromEntry(entry, doc);
+        if (next.error) { setStatus(next.error); return false; }
+        void replaceDoc(next);
         return true;
     }
-    // 模板菜单：一组一段，组名一行（点一下收起或展开，这次打开期间记着）；自建模板行尾是编辑、导出、分组、删除。
+    // 离开当前模板（关闭、换模板、新建画布、套方案）之前：这次打开以来改过它的版式，就问覆盖原模板／不保存／另存为副本。
+    // 返回 false：用户没选（Esc），这次不走。
+    let settling = null;
+    function settleUnsaved() {
+        settling ??= (async () => {
+            if (!doc || !sessionEdits || doc.modified !== true || doc.schemeId) return true;
+            const entry = entryOf(doc.templateId);
+            if (!entry) return true;
+            commitEditing(); closePop();
+            const choice = await askUnsaved(entry);
+            if (!doc) return false;
+            if (choice === 'overwrite') return overwriteTemplate(entry);
+            if (choice === 'copy') {
+                const name = await askCopyName(nextCopyName(entry.name, templateEntries().map(item => item.name)));
+                return name !== null && !!doc && saveCanvasAsTemplate(name, entry.builtin ? '' : entry.raw?.group || '');
+            }
+            if (choice === 'discard') { keepTemplateOriginal(entry); return true; }
+            return false;
+        })().finally(() => { settling = null; });
+        return settling;
+    }
+    // 问的是 ST 自己的弹窗：内置模板没有「覆盖原模板」。没有 ST 弹窗（或弹不出）时按「不保存」：稿里的改动照存，模板不动。
+    async function askUnsaved(entry) {
+        const host = popupHost();
+        if (!host) { console.warn('[千幕] 书摘成图：没有 ST 弹窗，模板的改动这次按不保存处理'); return 'discard'; }
+        try {
+            const text = make('div', 'qm-xs-unsaved', `「${entry.name}」已改动`);
+            const popup = new host.Popup(text, host.POPUP_TYPE.TEXT, '', {okButton: entry.builtin ? false : '覆盖原模板', cancelButton: false,
+                customButtons: [{text: '不保存', result: 2}, {text: '另存为副本', result: 3}], defaultResult: 3});
+            const result = await popup.show();
+            return result === 1 ? 'overwrite' : result === 2 ? 'discard' : result === 3 ? 'copy' : null;
+        } catch (error) { console.warn('[千幕] 书摘成图：问模板改动的弹窗没打开，按不保存处理', error); return 'discard'; }
+    }
+    // 副本名：空着就用原名加数字（fallback）。返回 null 是取消。
+    async function askCopyName(fallback) {
+        const host = popupHost();
+        if (!host) return fallback;
+        try {
+            const popup = new host.Popup('另存为副本', host.POPUP_TYPE.INPUT, '', {okButton: '保存', cancelButton: '取消'});
+            popup.mainInput.placeholder = fallback; popup.mainInput.maxLength = 40;
+            const value = await popup.show();
+            return typeof value === 'string' ? value.trim().slice(0, 40) || fallback : null;
+        } catch (error) { console.warn('[千幕] 书摘成图：副本名的弹窗没打开，用默认名', error); return fallback; }
+    }
+    // 当前画布存成模板用的版式：先给每个元素定好模板记号（之后「恢复模板样式」按它找回）。
+    function canvasScheme(name) {
+        stampTemplateRefs([...doc.pages, doc.restLayout]);
+        const scheme = schemeFromDoc(doc);
+        delete scheme.modified; delete scheme.schemeId;
+        scheme.name = name;
+        return scheme;
+    }
+    // 存好以后这份稿就算是这个模板的原样（名字换成它、没有改动标记）。
+    function adoptTemplate(id, name) {
+        doc.templateId = id; doc.name = name; delete doc.modified; delete doc.schemeId;
+        sessionEdits = false; dirtyLast = true; scheduleSave(); paintStatus();
+    }
+    function overwriteTemplate(entry) {
+        if (entry.builtin || !entry.raw) return false;
+        const scheme = canvasScheme(entry.name);
+        const ok = writeSettings(state => {
+            const found = state.templates.find(item => item.id === entry.raw.id);
+            if (!found) return false;
+            delete found.source;
+            Object.assign(found, {name: entry.name, scheme, updatedAt: Date.now()});
+        });
+        if (!ok) { setStatus('模板没能保存'); return false; }
+        adoptTemplate(entry.id, entry.name); setStatus('模板已更新');
+        return true;
+    }
+    function addTemplateRecord(record) {
+        const id = newId('t');
+        const ok = writeSettings(state => {
+            if (state.templates.length >= TEMPLATE_LIMIT) { setStatus(`自建模板最多 ${TEMPLATE_LIMIT} 个`); return false; }
+            state.templates.push({...record, id, updatedAt: Date.now()});
+        });
+        return ok ? `custom:${id}` : null;
+    }
+    function saveCanvasAsTemplate(name, group = '') {
+        const id = addTemplateRecord({name, scheme: canvasScheme(name), ...(group ? {group} : {})});
+        if (!id) return false;
+        adoptTemplate(id, name); setStatus('已存为模板');
+        return true;
+    }
+    // 不保存：这份稿留着改动，模板不动；「上次的版式」回到模板原样（下次起稿就是原来的模板）。
+    function keepTemplateOriginal(entry) {
+        sessionEdits = false;
+        const original = docFromEntry(entry, doc, {carry: false});
+        if (original.error) return;
+        clearTimeout(lastTimer); lastTimer = null; dirtyLast = false;
+        writeSettings(state => { state[content?.scope === 'reader' ? 'lastReader' : 'last'] = schemeFromDoc(original); });
+    }
+    async function switchTemplate(entry) {
+        if (!doc || exportJob) return;
+        closePop();
+        if (await settleUnsaved()) applyTemplate(entry);
+    }
+    async function newCanvas() {
+        if (!doc || exportJob) return;
+        closePop();
+        if (!await settleUnsaved() || !doc) return;
+        void replaceDoc(createBlankDoc({body: doc.body, fields: doc.fields, lines: currentLines(doc)}));
+    }
+    async function newTemplate() {
+        if (!doc || exportJob) return;
+        const names = templateEntries().map(entry => entry.name), base = doc.name || CUSTOM_GROUP;
+        const name = await askText(templateButton, '模板名称', names.includes(base) ? nextCopyName(base, names) : base);
+        if (name && doc) saveCanvasAsTemplate(name);
+    }
+    // 导出：一个 .json 文件，存成版式的带上用到的图（导到别的设备上照样有图）；HTML 模板带它的源码。
+    async function exportTemplate(template) {
+        if (!store) return;
+        try {
+            const {blob, missing} = await packTemplateFile(template, {getImage: id => store.getImage(id)});
+            if (await download(blob, `千幕书摘模板-${safeName(template.name)}.json`) === false) { setStatus('下载没有开始'); return; }
+            setStatus(missing ? `模板已导出，${missing} 张图本机没有` : '模板已导出');
+        } catch (error) { console.warn('[千幕] 书摘模板导出失败', template.name, error); setStatus('模板没能导出'); }
+    }
+    const exportCanvas = () => { closePop(); if (doc) void exportTemplate({name: doc.name || '未命名模板', scheme: canvasScheme(doc.name || '未命名模板')}); };
+    // 模板菜单：一组一段，组名一行（点一下收起或展开，这次打开期间记着）；自建模板行尾是编辑（HTML 模板）、导出、分组、删除。
+    // 底部四项：新建画布、新建模板（当前画布存成模板）、导入模板、导出模板（当前画布）。
     const foldedGroups = new Set();
     function openTemplateMenu(anchor) {
         if (!doc || exportJob) return;
@@ -2451,8 +2658,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
                 const extra = [];
                 if (entry.builtin) extra.push(button('以此为底版新建', 'copy', () => openTemplateEditor(null, entry.source.replace(/data-name="([^"]*)"/, (m, name) => `data-name="${name} 副本"`))));
                 else {
-                    extra.push(button('编辑', 'edit', () => openTemplateEditor(entry.raw, entry.source)));
-                    extra.push(button('导出', 'download', () => { void download(new Blob([entry.source], {type: 'text/html'}), `千幕书摘模板-${safeName(entry.name)}.html`); }));
+                    if (!entry.scheme) extra.push(button('编辑', 'edit', () => openTemplateEditor(entry.raw, entry.source)));
+                    extra.push(button('导出', 'download', () => { closePop(); void exportTemplate({name: entry.name, group: entry.raw.group, ...(entry.scheme ? {scheme: entry.scheme} : {source: entry.source})}); }));
                     extra.push(button('分组', 'folder', async () => {
                         const others = names.filter(name => name !== BUILTIN_GROUP && name !== entry.group);
                         const name = await askText(templateButton, '分组', entry.raw.group || '', others);
@@ -2464,13 +2671,14 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
                         writeSettings(state => { state.templates = state.templates.filter(item => item.id !== entry.raw.id); });
                     }));
                 }
-                rows.append(menuRow(entry.name, () => applyTemplate(entry), {current: doc.templateId === entry.id, extra}));
+                rows.append(menuRow(entry.name, () => void switchTemplate(entry), {current: doc.templateId === entry.id, extra}));
             }
             section.append(head, rows);
             list.append(section);
         }
-        const foot = make('div', 'qm-xs-menu-foot');
-        foot.append(textButton('新建模板', () => openTemplateEditor(null, '')), textButton('导入', () => { closePop(); templateInput.value = ''; templateInput.click(); }));
+        const foot = make('div', 'qm-xs-menu-foot qm-xs-tpl-foot');
+        foot.append(textButton('新建画布', () => void newCanvas()), textButton('新建模板', () => void newTemplate()),
+            textButton('导入模板', () => { closePop(); templateInput.value = ''; templateInput.click(); }), textButton('导出模板', exportCanvas));
         list.append(foot);
         openPop(anchor, list);
     }
@@ -2501,38 +2709,52 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             const result = saveTemplate(raw, area.value);
             if (result.error) { error.textContent = result.error; return; }
             editor.hidden = true; editor.replaceChildren();
-            applyTemplate({id: result.id, source: area.value});
+            const entry = entryOf(result.id);
+            if (entry) void switchTemplate(entry);
         };
         head.append(title, textButton('复制说明', copyGuide), textButton('取消', () => { editor.hidden = true; editor.replaceChildren(); }), textButton('保存并使用', save, 'is-primary'));
         editor.append(head, error, area);
         editor.hidden = false; area.focus();
     }
+    // 导入：模板文件（.json，带图）或 .html 模板。文件当作不可信——限大小、校验结构、图按文件头重新认、图编号换新（见 qianmu-excerpt-library.js）。
     templateInput.addEventListener('change', async () => {
         const file = templateInput.files?.[0];
         templateInput.value = '';
-        if (!file) return;
-        if (file.size > 200_000) { setStatus('模板超过 200KB'); return; }
-        const source = await file.text();
-        const result = saveTemplate(null, source);
-        if (result.error) { setStatus(`导入失败：${result.error}`); return; }
-        applyTemplate({id: result.id, source});
-        setStatus('模板已导入');
+        if (!file || !doc || !store) return;
+        if (file.size > TEMPLATE_FILE_LIMITS.fileBytes) { setStatus('模板文件太大'); return; }
+        try {
+            setStatus('正在读入模板…', true);
+            const {record, images, skipped} = await readTemplateFile(await file.text());
+            for (const image of images) await store.putImage(image.id, image.blob, image.w, image.h);
+            if (!doc) return;
+            if (record.scheme) {
+                const names = templateEntries().map(entry => entry.name);
+                if (names.includes(record.name)) { record.name = nextCopyName(record.name, names); record.scheme.name = record.name; }
+            }
+            const normalized = normalizeTemplateRecord(record);
+            if (!normalized) throw new Error('模板文件里的版式无效');
+            const id = addTemplateRecord(normalized);
+            if (!id) return;
+            setStatus(skipped ? `模板已导入，${skipped} 张图没能读出` : '模板已导入');
+            const entry = entryOf(id);
+            if (entry) await switchTemplate(entry);
+        } catch (error) { console.warn('[千幕] 书摘模板导入失败', file.name, error); setStatus(`导入失败：${error?.message || '文件读不出'}`); }
     });
     // ── 方案 ──────────────────────────────────────────────────────────────
-    function applyScheme(item) {
-        commitEditing(); closePop();
-        dropPicks(); pageIndex = 0;
-        change(value => {
-            const next = createDocFromScheme(item.scheme, {body: value.body, fields: value.fields, lines: currentLines(value), name: item.name});
-            for (const key of Object.keys(value)) delete value[key];
-            Object.assign(value, next);
-        }, {keepName: true}).then(() => { zoom = 0; fit(); renderPanel(); });
+    async function applyScheme(item) {
+        closePop();
+        if (!await settleUnsaved() || !doc) return;
+        const next = createDocFromScheme(item.scheme, {body: doc.body, fields: doc.fields, lines: currentLines(doc), name: item.name});
+        delete next.modified; next.schemeId = item.id;
+        void replaceDoc(next);
     }
-    // 存成方案或覆盖方案后，这份稿就叫这个方案名（不进撤销记录）。
-    function nameDoc(name) {
+    // 存成方案或覆盖方案后，这份稿就叫这个方案名、没有改动标记（不进撤销记录）。
+    function nameDoc(name, schemeId) {
         if (!doc) return;
-        doc.name = name; dirtyLast = true; scheduleSave(); paintStatus();
+        doc.name = name; doc.schemeId = schemeId; delete doc.modified;
+        dirtyLast = true; scheduleSave(); paintStatus();
     }
+    const schemeOf = (name, schemeId) => { const scheme = schemeFromDoc(doc); scheme.name = name; scheme.schemeId = schemeId; delete scheme.modified; return scheme; };
     function openSchemeMenu(anchor) {
         if (!doc || exportJob) return;
         const list = make('div', 'qm-xs-menu'), state = readSettings();
@@ -2540,35 +2762,31 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             const extra = [
                 button('改名', 'edit', async () => {
                     const name = await askText(schemeButton, '方案名称', item.name);
-                    if (name && writeSettings(next => { const found = next.schemes.find(entry => entry.id === item.id); if (found) found.name = name; }) && doc?.name === item.name) nameDoc(name);
+                    if (name && writeSettings(next => { const found = next.schemes.find(entry => entry.id === item.id); if (found) found.name = name; }) && doc?.schemeId === item.id) nameDoc(name, item.id);
                 }),
                 button('用当前版式覆盖', 'check', async () => {
                     if (!await askConfirm(schemeButton, `用当前版式覆盖「${item.name}」？`, '覆盖')) return;
                     if (!doc) return;
-                    const before = doc.name;
-                    doc.name = item.name;
-                    if (writeSettings(next => { const found = next.schemes.find(entry => entry.id === item.id); if (found) found.scheme = schemeFromDoc(doc); })) { nameDoc(item.name); setStatus('方案已更新'); }
-                    else doc.name = before;
+                    if (writeSettings(next => { const found = next.schemes.find(entry => entry.id === item.id); if (found) found.scheme = schemeOf(item.name, item.id); })) { nameDoc(item.name, item.id); setStatus('方案已更新'); }
                 }),
                 button('删除', 'trash', async () => {
                     if (!await askConfirm(schemeButton, `删除方案「${item.name}」？`, '删除')) return;
                     writeSettings(next => { next.schemes = next.schemes.filter(entry => entry.id !== item.id); });
                 }),
             ];
-            list.append(menuRow(item.name, () => applyScheme(item), {extra}));
+            list.append(menuRow(item.name, () => void applyScheme(item), {current: doc.schemeId === item.id, extra}));
         }
         if (!state.schemes.length) list.append(make('div', 'qm-xs-menu-empty', '还没有方案'));
         const foot = make('div', 'qm-xs-menu-foot');
         foot.append(textButton('存为方案', async () => {
             const name = await askText(schemeButton, '方案名称', `方案 ${state.schemes.length + 1}`);
             if (!name || !doc) return;
-            const before = doc.name;
-            doc.name = name;
+            const id = newId('s');
             const ok = writeSettings(next => {
                 if (next.schemes.length >= SCHEME_LIMIT) { setStatus(`方案最多 ${SCHEME_LIMIT} 个`); return false; }
-                next.schemes.push({id: newId('s'), name, scheme: schemeFromDoc(doc)});
+                next.schemes.push({id, name, scheme: schemeOf(name, id)});
             });
-            if (ok) { nameDoc(name); setStatus('已存为方案'); } else doc.name = before;
+            if (ok) { nameDoc(name, id); setStatus('已存为方案'); }
         }, 'is-primary'));
         list.append(foot);
         openPop(anchor, list);
@@ -2747,6 +2965,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         try {
             const state = readSettings();
             const keep = [...imageIdsOf(state.last), ...imageIdsOf(state.lastReader), ...state.schemes.flatMap(item => imageIdsOf(item.scheme)), ...imageIdsOf(doc),
+                ...state.templates.flatMap(item => imageIdsOf(item.scheme)),
                 ...imageIdsOf({masks: state.masks})];
             await store.sweepImages(keep);
         } catch (error) { console.warn('[千幕] 书摘成图图片整理没完成，下次打开再清', error); }
@@ -2774,7 +2993,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             try { saved = await store.loadDraft(content.key); } catch { saved = null; }
             if (!visible) return false;
             doc = (saved && saved.stamp === content.stamp && normalizeDoc(saved.doc)) || freshDoc();
-            history = []; future = []; pageIndex = 0; picks = []; selected = null; editing = null; cropping = null; layersKey = ''; zoom = 0; dirtyLast = false;
+            history = []; future = []; pageIndex = 0; picks = []; selected = null; editing = null; cropping = null; layersKey = ''; zoom = 0; dirtyLast = false; recenter = true; sessionEdits = false; margins = null;
             layoutHints.clear(); miniKey = ''; setFullIcon(false);
             setStatus('');
             await relayout();
@@ -2787,6 +3006,14 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             setStatus('打开没完成，请关闭后重试', true);
             return false;
         }
+    }
+    // 用户关（关闭按钮、Esc）：当前模板这次改过就先问一声；选了哪样再关，Esc 不关。程序里关（换账户、打开另一条）不问。
+    let closing = false;
+    async function requestClose() {
+        if (!visible || closing) return;
+        closing = true;
+        try { if (await settleUnsaved()) close(); }
+        finally { closing = false; }
     }
     function close() {
         if (!visible) return;
@@ -2806,11 +3033,11 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         try { fontProvider?.release?.(); } catch { /* 字体库已关 */ }
         fontProvider = null; fontList = [];
         clearTimeout(thumbTimer); clearTimeout(statusTimer);
-        doc = null; content = null; layout = {pages: [], remaining: 0, stuck: false}; pageNode = null;
+        doc = null; content = null; layout = {pages: [], remaining: 0, stuck: false}; pageNode = null; sessionEdits = false; margins = null;
         history = []; future = []; picks = []; selected = null; drag = null; guides = [];
         shadow.replaceChildren(); overlay.replaceChildren(); strip.replaceChildren(); panelBody.replaceChildren(); layersBody.replaceChildren(); mini.replaceChildren(); layersKey = '';
         thumbs = []; thumbDirty = null; miniKey = ''; miniSize = null; panelShows = null; sheetOffset = null; layoutHints.clear(); grainTiles.clear();
-        statusMessage = ''; status.textContent = ''; status.title = '';
+        statusMessage = ''; statusText.textContent = ''; status.title = ''; status.classList.remove('is-modified');
     }
     function dispose() {
         if (disposed) return;

@@ -131,6 +131,8 @@ export function normalizeElement(raw, pageH = 1440) {
         hidden: raw.hidden === true,
         lock: normalizeLock(raw.lock),
     };
+    // tpl：这个元素在它所出自的模板里的记号（「恢复模板样式」按它找回模板里的样子）；自己加的元素没有。
+    if (typeof raw.tpl === 'string' && /^[\w-]{1,48}$/.test(raw.tpl)) element.tpl = raw.tpl;
     if (element.kind === 'text') {
         element.text = shortString(raw.text, 5000);
         element.src = typeof raw.src === 'string' ? raw.src.slice(0, 2000) : null;
@@ -177,12 +179,20 @@ function ratioOf(raw) {
     return customRatio ? {ratio, customRatio} : {ratio};
 }
 
+// 版式的来历：modified 是套用模板（或方案）之后改过版式；schemeId 表示版式名来自那个方案，没有就是来自模板（templateId）。
+function basisOf(raw) {
+    const basis = {};
+    if (raw.modified === true) basis.modified = true;
+    if (typeof raw.schemeId === 'string' && /^[\w-]{1,48}$/.test(raw.schemeId)) basis.schemeId = raw.schemeId;
+    return basis;
+}
+
 // 从存储读回的稿件一律重新校验：任何一项坏了只丢那一项，整份坏了返回 null（照新稿开）。
 export function normalizeDoc(raw) {
     if (!isRecord(raw) || raw.v !== 1) return null;
     const template = normalizeTemplateInfo(raw.template);
     if (!template) return null;
-    const doc = {v: 1, templateId: shortString(raw.templateId, 80), template, name: shortString(raw.name, 40), ...ratioOf(raw)};
+    const doc = {v: 1, templateId: shortString(raw.templateId, 80), template, name: shortString(raw.name, 40), ...ratioOf(raw), ...basisOf(raw)};
     const height = pageHeight(doc);
     doc.paper = normalizeHex(raw.paper, '#ffffff');
     doc.ink = normalizeHex(raw.ink, '#222222');
@@ -203,11 +213,12 @@ export function normalizeDoc(raw) {
 const EMPTY_FIELD_MARKS = /[\s·｜|/、，,第层《》“”]/g;
 
 // 模板里的一页 → 稿里的一页：给元素编号、填占位字段、按页高缩放纵向位置。
-function instantiateLayout(layout, fields, scaleY, lines = []) {
+// prefix：模板记号的前缀（第一页 f、续页 r），记号是元素在模板那一页里的序号。
+function instantiateLayout(layout, fields, scaleY, lines = [], prefix = 'f') {
     const elements = [];
     let flow = 0;
-    for (const source of layout?.elements || []) {
-        const element = normalizeElement({...source, id: newId(), y: source.y * scaleY, h: source.h * scaleY}, MAX_PAGE_HEIGHT);
+    for (const [index, source] of (layout?.elements || []).entries()) {
+        const element = normalizeElement({...source, id: newId(), tpl: `${prefix}${index}`, y: source.y * scaleY, h: source.h * scaleY}, MAX_PAGE_HEIGHT);
         if (!element) continue;
         if (element.kind === 'text') {
             const src = typeof source.src === 'string' ? source.src : null;
@@ -236,8 +247,19 @@ export function createDoc({template, templateId, body, fields = {}, ratio = 'tpl
         ...ratioOf({ratio, customRatio}), paper: template.paper, ink: template.ink, grain: normalizeGrain(grain), bg: {image: '', opacity: 1, w: 0, h: 0},
         body: normalizeBody(body), fields: {...fields}};
     const scale = pageHeight(doc) / template.height;
-    doc.pages = [{id: newId('p'), kind: 'first', auto: false, ...instantiateLayout(template.first, fields, scale, lines)}];
-    doc.restLayout = instantiateLayout(template.rest || template.first, fields, scale, lines);
+    doc.pages = [{id: newId('p'), kind: 'first', auto: false, ...instantiateLayout(template.first, fields, scale, lines, 'f')}];
+    doc.restLayout = instantiateLayout(template.rest || template.first, fields, scale, lines, template.rest ? 'r' : 'f');
+    return doc;
+}
+
+// 新建画布：白纸上只有一个正文框（正文总要有地方排），不属于任何模板，版式名是空的（显示「未命名」）。
+const BLANK_BODY = Object.freeze({kind: 'body', x: 120, y: 140, w: 840, h: 1160, cls: '', base: 'font-size:28px;line-height:1.9'});
+export const BLANK_TEMPLATE = Object.freeze({name: '', height: 1440, paper: '#ffffff', ink: '#222222', css: '',
+    first: Object.freeze({decor: '', elements: Object.freeze([BLANK_BODY])}), rest: null});
+export function createBlankDoc({body, fields = {}, ratio = 'tpl', customRatio = '', lines = []}) {
+    const doc = createDoc({template: BLANK_TEMPLATE, templateId: '', body, fields, ratio, customRatio, lines});
+    doc.name = '';
+    for (const layout of [...doc.pages, doc.restLayout]) for (const element of layout.elements) delete element.tpl;
     return doc;
 }
 
@@ -252,7 +274,7 @@ function schemeLayout(page) {
 }
 export function schemeFromDoc(doc) {
     const rest = doc.pages.find(page => page.kind === 'rest');
-    return {v: 1, templateId: doc.templateId, template: structuredClone(doc.template), name: doc.name || '', ...ratioOf(doc), paper: doc.paper, ink: doc.ink,
+    return {v: 1, templateId: doc.templateId, template: structuredClone(doc.template), name: doc.name || '', ...ratioOf(doc), ...basisOf(doc), paper: doc.paper, ink: doc.ink,
         grain: normalizeGrain(doc.grain), bg: structuredClone(doc.bg), first: schemeLayout(doc.pages[0]), rest: schemeLayout(rest || doc.restLayout)};
 }
 
@@ -260,7 +282,7 @@ export function normalizeScheme(raw) {
     if (!isRecord(raw) || raw.v !== 1) return null;
     const template = normalizeTemplateInfo(raw.template);
     if (!template) return null;
-    const scheme = {v: 1, templateId: shortString(raw.templateId, 80), template, name: shortString(raw.name, 40), ...ratioOf(raw)};
+    const scheme = {v: 1, templateId: shortString(raw.templateId, 80), template, name: shortString(raw.name, 40), ...ratioOf(raw), ...basisOf(raw)};
     const height = pageHeight(scheme);
     const keepSrc = layout => {
         // normalizeElement 会给缺 text 的文本框补空串；方案里要分清「跟字段走」与「写死的字」。
@@ -298,10 +320,11 @@ function layoutFromScheme(layout, fields, lines = []) {
     return {decor: layout.decor, elements};
 }
 
-// 用方案（含「上次的设置」）起一份新稿；name 是方案在列表里的名字（不给就用方案里记的）。
+// 用方案（含「上次的设置」、存成版式的自建模板）起一份新稿；name 是方案在列表里的名字（不给就用方案里记的）。
+// 版式的来历（改过没有、来自哪个方案）照方案里记的；套用方案、模板时由调用方改写。
 export function createDocFromScheme(scheme, {body, fields = {}, lines = [], name}) {
     const doc = {v: 1, templateId: scheme.templateId, template: structuredClone(scheme.template), name: shortString(name ?? scheme.name, 40),
-        ...ratioOf(scheme), paper: scheme.paper, ink: scheme.ink, grain: normalizeGrain(scheme.grain),
+        ...ratioOf(scheme), ...basisOf(scheme), paper: scheme.paper, ink: scheme.ink, grain: normalizeGrain(scheme.grain),
         bg: structuredClone(scheme.bg), body: normalizeBody(body), fields: {...fields}};
     doc.pages = [{id: newId('p'), kind: 'first', auto: false, ...layoutFromScheme(scheme.first, fields, lines)}];
     doc.restLayout = layoutFromScheme(scheme.rest, fields, lines);
@@ -347,6 +370,21 @@ function normalizeMasks(raw) {
     const seen = new Set();
     return (Array.isArray(raw) ? raw : []).map(item => normalizeShape({type: 'mask', mask: item}, ['mask'])?.mask).filter(item => item && !seen.has(item.id) && seen.add(item.id)).slice(0, MASK_LIMIT);
 }
+// 自建模板两种：source 是一段 HTML＋CSS（自己写或导入的 .html）；scheme 是从画布存下的版式（新建模板、覆盖、另存为副本），带 name。
+// group：模板菜单里的分组名（没写的在「我的模板」组）。
+export function normalizeTemplateRecord(item) {
+    if (!isRecord(item)) return null;
+    const group = shortString(item.group, 20).trim();
+    const base = {id: typeof item.id === 'string' && /^[\w-]{1,48}$/.test(item.id) ? item.id : newId('t'), updatedAt: Number(item.updatedAt) || 0, ...(group ? {group} : {})};
+    if (item.scheme !== undefined) {
+        const scheme = normalizeScheme(item.scheme);
+        if (!scheme) return null;
+        delete scheme.modified; delete scheme.schemeId;
+        return {...base, name: shortString(item.name, 40).trim() || scheme.name || '未命名模板', scheme};
+    }
+    if (typeof item.source !== 'string' || !parseExcerptTemplate(item.source).ok) return null;
+    return {...base, source: item.source.slice(0, 200_000)};
+}
 export function normalizeStudioSettings(raw) {
     const value = isRecord(raw) ? raw : {};
     const last = normalizeScheme(value.last), lastReader = normalizeScheme(value.lastReader);
@@ -354,12 +392,6 @@ export function normalizeStudioSettings(raw) {
         const scheme = isRecord(item) && normalizeScheme(item.scheme);
         return scheme && {id: typeof item.id === 'string' && /^[\w-]{1,48}$/.test(item.id) ? item.id : newId('s'), name: shortString(item.name, 40).trim() || '未命名方案', scheme};
     }).filter(Boolean);
-    const templates = (Array.isArray(value.templates) ? value.templates : []).slice(0, TEMPLATE_LIMIT).map(item => {
-        if (!isRecord(item) || typeof item.source !== 'string' || !parseExcerptTemplate(item.source).ok) return null;
-        // group：模板菜单里的分组名（自建模板可以分组；没写的在「我的模板」组）。
-        const group = shortString(item.group, 20).trim();
-        return {id: typeof item.id === 'string' && /^[\w-]{1,48}$/.test(item.id) ? item.id : newId('t'), source: item.source.slice(0, 200_000), updatedAt: Number(item.updatedAt) || 0,
-            ...(group ? {group} : {})};
-    }).filter(Boolean);
+    const templates = (Array.isArray(value.templates) ? value.templates : []).slice(0, TEMPLATE_LIMIT).map(normalizeTemplateRecord).filter(Boolean);
     return {last, lastReader, schemes, templates, swatches: normalizeSwatches(value.swatches), masks: normalizeMasks(value.masks)};
 }

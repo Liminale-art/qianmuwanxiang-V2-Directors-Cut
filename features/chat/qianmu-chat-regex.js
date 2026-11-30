@@ -917,7 +917,9 @@ export function createChatRegex({ getContext = () => ({}), notify = () => {},
   // C-19：固定分组存取（组名 → 成员 id），存千幕自己的设置；未接线时整套固定分组惰性，不写任何东西。
   // C-22：手动分组归属存取（id → 组名 / null），存千幕自己的设置；未接线时整套手动分组惰性，不写任何东西。
   readGroups = () => ({}), writeGroups = () => {},
-  loadView = () => import('./qianmu-chat-regex-view.js?v=1.59.638') } = {}) {
+  // 世界书方案（qianmu-chat-world.js 的控制器）：有就在预设目录那一行分出右半，没有就保持原样。
+  world = null,
+  loadView = () => import('./qianmu-chat-regex-view.js?v=1.59.639') } = {}) {
   let mounted = null, disposed = false, view = 'order', reloadTimer = null, reloadPending = false, applying = false;
   let presetBusy = false, missingNoticed = '';
   const pending = new Set();
@@ -1003,6 +1005,7 @@ export function createChatRegex({ getContext = () => ({}), notify = () => {},
       presets: Object.freeze({ ...readPresetChoices(context()), busy: presetBusy }),
       groups: currentAssign(),
       query,
+      world: world ? attempt(() => world.state(), null) : null,
       sources: readRegexSources(context()) });
   };
   // 每次写回后对齐 ST 原生面板里已渲染的列表（见 syncNativeRegexList）；失败不影响千幕自己的面板。
@@ -1834,6 +1837,7 @@ export function createChatRegex({ getContext = () => ({}), notify = () => {},
     renameGroup, unfixGroup,
     clearBindingOverrides, saveFactoryDefaults, restoreFactoryDefaults, allowPreset, setQuery,
     matches: regexMatchesQuery,
+    world: world?.actions || null,
   });
   async function mount(host) {
     if (!host) return;
