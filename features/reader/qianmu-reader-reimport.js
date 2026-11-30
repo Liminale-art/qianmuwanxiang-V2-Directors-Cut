@@ -207,6 +207,7 @@ function applyReadPos(meta, projection, pos) {
   const ch = Math.min(unitAt(projection, p), Math.max(0, projection.starts.length - 1));
   const len = projection.lengthOf(ch), off = Math.max(0, Math.min(len, p - projection.starts[ch]));
   meta.lastChapterIndex = ch; meta.lastOffset = off; meta.lastScrollRatio = len ? off / len : 0;
+  delete meta.readMax; // 读到过的最远处按旧书的字算，重新导入后作废，下次读时重记
   meta.progress = projection.total ? Math.round((p / projection.total) * 100) : 0;
 }
 
