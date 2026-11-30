@@ -2,7 +2,7 @@
 // 编辑页与导出用同一组函数、同一个比例，得到的是同一张图；编辑页按（图层内容, 效果参数）缓存，拖滑杆时先算一张小图，松手再算原大。
 // 画好的效果图放回图层的框里（buildPage 的 ctx.fx），框照旧管位置、层级、透明、混合与旋转。
 import {buildElement, pageSvg, svgToCanvas} from './qianmu-excerpt-render.js';
-import {applyEffects, activeEffects, effectsSpread, effectsKey, seedOf, hasEffects, pixelKernels} from './qianmu-excerpt-effects.js';
+import {applyEffects, activeEffects, effectsSpread, effectsKey, seedOf, hasEffects, pixelKernels, usesPalette, paletteColors} from './qianmu-excerpt-effects.js';
 
 // 单独画一个图层时：页面不画纸、不裁形；图层自己的透明、混合与旋转不画进去（它们在框上，叠到页面时才起作用）。
 const SOLO_CSS = '.page.qm-solo{background:none!important;overflow:hidden!important;-webkit-mask-image:none!important;mask-image:none!important}'
@@ -87,8 +87,8 @@ async function computeEffects(view, image, effects, ctx) {
     return {width: image.width, height: image.height, data: new Uint8ClampedArray(buffer)};
 }
 
-// 内容图 → 效果图：四周再留出效果的外扩，按 scale 算。返回 {x, y, w, h（页面 px，相对元素框左上）, canvas}。
-export async function effectLayer(document, content, element, scale) {
+// 内容图 → 效果图：四周再留出效果的外扩，按 scale 算。palette：稿的色板（用色板的效果要）。返回 {x, y, w, h（页面 px，相对元素框左上）, canvas}。
+export async function effectLayer(document, content, element, scale, palette) {
     const box = contentBox(element), spread = effectsSpread(element.props?.effects);
     const pad = box.pad + spread, W = box.W + spread * 2, H = box.H + spread * 2;
     const width = Math.max(1, Math.round(W * scale)), height = Math.max(1, Math.round(H * scale));
@@ -96,7 +96,9 @@ export async function effectLayer(document, content, element, scale) {
     canvas.width = width; canvas.height = height;
     const context = canvas.getContext('2d', {willReadFrequently: true});
     context.drawImage(content, Math.round(spread * scale), Math.round(spread * scale), Math.round(box.W * scale), Math.round(box.H * scale));
-    const view = document.defaultView, ctx = {scale, origin: {x: pad * scale, y: pad * scale}, seed: seedOf(element.id)};
+    const view = document.defaultView, ctx = {scale, origin: {x: pad * scale, y: pad * scale}, seed: seedOf(element.id),
+        box: {x: pad * scale, y: pad * scale, w: element.w * scale, h: element.h * scale}};
+    if (usesPalette(element.props.effects)) ctx.palette = paletteColors(palette);
     let out;
     try { out = await computeEffects(view, {width, height, data: context.getImageData(0, 0, width, height).data}, element.props.effects, ctx); }
     catch (error) {
@@ -117,7 +119,7 @@ export async function pageFxMap(document, doc, page, info, ctx, css, {signal} = 
         const content = await renderLayerContent(document, doc, element, info, ctx, css, {scale, signal});
         let layer = null;
         try {
-            layer = await effectLayer(document, content, element, scale);
+            layer = await effectLayer(document, content, element, scale, doc.palette);
             map.set(element.id, {x: layer.x, y: layer.y, w: layer.w, h: layer.h, src: layer.canvas.toDataURL('image/png')});
         } finally { release(content); release(layer?.canvas); }
     }
@@ -142,10 +144,10 @@ export function createLayerFx({document, prepare, onReady}) {
         }
         const spread = effectsSpread(element.props.effects);
         const scale = draft ? Math.min(full, Math.sqrt(draftPixels / ((box.W + spread * 2) * (box.H + spread * 2)))) : full;
-        const fxKey = effectsKey(element.props.effects), old = entries.get(id);
+        const fxKey = effectsKey(element.props.effects, doc.palette), old = entries.get(id);
         if (old && old.contentKey === contentKey && old.fxKey === fxKey && old.scale === scale) return;
         const began = performance.now();
-        const layer = await effectLayer(document, content.canvas, element, scale);
+        const layer = await effectLayer(document, content.canvas, element, scale, doc.palette);
         if (draft) draftPixels = Math.round(Math.min(DRAFT_PIXELS.max, Math.max(DRAFT_PIXELS.min, draftPixels * DRAFT_PIXELS.targetMs / Math.max(1, performance.now() - began))));
         entries.set(id, {...layer, contentKey, fxKey, scale, draft});
         onReady?.(id);

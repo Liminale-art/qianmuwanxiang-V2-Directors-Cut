@@ -67,7 +67,10 @@ export function buildFxSection(host, element, {disabled = false} = {}) {
         up.disabled = index === 0; down.disabled = index === effects.length - 1;
         head.append(toggle, name, up, down, button('删除这个效果', 'trash', () => host.remove(effect.id)));
         card.append(head);
+        // 有参数只在某些选项下显示时，换选项要重画这张卡。
+        const regroup = entry.params.some(param => param.when);
         for (const param of entry.params) {
+            if (param.when && !param.when(effect)) continue;
             const key = `${element.id}:fx:${effect.id}:${param.key}`;
             if (param.kind === 'range') {
                 const control = host.slider({value: effect[param.key], min: param.min, max: param.max, step: param.step, unit: param.unit, label: `${entry.label}${param.label}`},
@@ -76,16 +79,16 @@ export function buildFxSection(host, element, {disabled = false} = {}) {
                 card.append(line(param.label, control));
             } else if (param.kind === 'choice') {
                 card.append(line(param.label, host.segmented(param.options.map(([value, label]) => ({value, label})), effect[param.key],
-                    value => host.update(effect.id, item => { item[param.key] = value; }, {key}))));
+                    value => host.update(effect.id, item => { item[param.key] = value; }, {key, structural: regroup}))));
             } else if (param.kind === 'color') {
-                const state = {solid: effect[param.key] || 'none', grad: null, ref: effect.refs?.[param.key] || null};
+                const state = {solid: effect[param.key] || (param.none ? 'none' : param.value), grad: null, ref: effect.refs?.[param.key] || null};
                 card.append(line(param.label, host.colorSwatch(`${entry.label}${param.label}`, state, next => host.update(effect.id, item => {
                     const solid = next.solid && next.solid !== 'none' ? next.solid : '';
                     item[param.key] = solid;
                     const refs = {...(item.refs || {})};
                     if (solid && next.ref) refs[param.key] = next.ref; else delete refs[param.key];
                     if (Object.keys(refs).length) item.refs = refs; else delete item.refs;
-                }, {key}), {allowNone: '原色'})));
+                }, {key}), {allowNone: param.none || false})));
             }
         }
         if (disabled) for (const control of card.querySelectorAll('button, input, select')) control.disabled = true;

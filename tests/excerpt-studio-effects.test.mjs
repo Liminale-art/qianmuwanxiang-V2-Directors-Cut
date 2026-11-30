@@ -1,4 +1,5 @@
 // 书摘成图第二批：图层效果（马赛克、毛玻璃、模糊、噪点、网点）、色板变量、页面形状、背景图层、效果方案。
+// 第二、三组效果（抖动、故障错位、孔版叠印、凹凸、笔触、液态、纹理扭曲）在 excerpt-studio-effects-more.test.mjs。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {excerptFields} from '../features/excerpt/qianmu-excerpt-template.js';
@@ -26,7 +27,7 @@ const copy = img => ({width: img.width, height: img.height, data: new Uint8Clamp
 const run = (type, img, params = {}, ctx = {}) => applyEffects(copy(img), [{...createEffect(type), ...params}], ctx);
 
 test('the registry: every effect is one entry with a label, an icon, a parameter list, a spread and a pure apply', () => {
-    assert.deepEqual(EFFECT_TYPES, ['mosaic', 'frost', 'blur', 'noise', 'halftone']);
+    assert.deepEqual(EFFECT_TYPES, ['mosaic', 'frost', 'blur', 'noise', 'halftone', 'dither', 'glitch', 'riso', 'emboss', 'brush', 'liquid', 'warp']);
     for (const type of EFFECT_TYPES) {
         const entry = EFFECTS[type];
         assert.equal(typeof entry.label, 'string'); assert.equal(typeof entry.icon, 'string'); assert.equal(typeof entry.apply, 'function');
