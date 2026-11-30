@@ -403,6 +403,12 @@
 .qm-xs-avatar-face { flex: none; width: 32px; height: 32px; overflow: hidden; border-radius: 50%; background: var(--xs-soft); }
 .qm-xs-avatar-face img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .qm-xs-avatar-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 从分镜图库选图：方格缩略图，三列（窄屏也是三列，格子随宽度变）。 */
+.qm-xs-gallery-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-content: start; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.qm-xs-gallery-tile { position: relative; aspect-ratio: 1; padding: 0; overflow: hidden; border: 1px solid var(--xs-line); --xs-r: 8px; border-radius: var(--xs-r); background: var(--xs-soft); }
+.qm-xs-gallery-tile:hover, .qm-xs-gallery-tile:focus-visible { border-color: var(--xs-accent); }
+.qm-xs-gallery-tile img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.qm-xs-gallery-grid > .qm-xs-menu-empty, .qm-xs-gallery-grid > .qm-xs-tbtn { grid-column: 1 / -1; }
 
 /* 取色盘：与千幕主题强调色的取色盘同一形式——饱和度明度面板、8px 彩虹色相条与 24px 白边圆滑块（填当前色相，32px 操作区）、R G B HEX 同排。 */
 .qm-xs-picker { display: flex; flex-direction: column; gap: 8px; width: 260px; }

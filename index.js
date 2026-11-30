@@ -7,7 +7,7 @@ import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, 
 import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOptions, recentInterludeHint } from './qianmu-creative-runtime.js?v=1.59.484';
 import { readGagaMemoryContext } from './qianmu-memory-context.js?v=1.59.448';
 import {resolveImageAccountNamespace} from './qianmu-account-identity.js';
-import { inspectAccountFiles, cleanAccountFiles } from './qianmu-account-file-cleanup.js?v=1.59.646';
+import { inspectAccountFiles, cleanAccountFiles } from './qianmu-account-file-cleanup.js?v=1.59.647';
 import {createYimuCompanionBridge, offerLinkUpdate, runLink, formatReadLabel} from './qianmu-yimu-companion.js';
 import {captureForeignAccountOriginals,persistStoryboardGatewayImage,storyboardImageExtension} from './qianmu-storyboard-result-inbox.js';
 import {drainStoryboardDeliveries} from './qianmu-storyboard-delivery-drain.js';
@@ -21,7 +21,7 @@ import {attachSettingsPersistence} from './qianmu-settings-persistence.js?v=1.59
 import {createSettingsSidecars} from './qianmu-settings-sidecars.js?v=1.59.529';
 import {createReaderChatSync} from './qianmu-reader-chat-sync.js?v=1.59.531';
 import {createTtsFavoritesSync} from './qianmu-tts-favorites-sync.js?v=1.59.531';
-import {createReaderCoverSync} from './qianmu-reader-cover-sync.js?v=1.59.646';
+import {createReaderCoverSync} from './qianmu-reader-cover-sync.js?v=1.59.647';
 import {createReaderNotesSync} from './qianmu-reader-notes-sync.js';
 import {scheduleQianmuIdlePreload} from './qianmu-idle-preload.js?v=1.59.484';
 globalThis.qianmuPerf ||= createPerfProbe();
@@ -33,22 +33,22 @@ import {readBuiltinFont} from './qianmu-font-builtins.js';
 import {scanTtsFloor,followTextOrder} from './features/tts/qianmu-tts-floor-ui.js?v=1.59.484';
 import {clearRichProseRuns,proseLayoutTargets,prepareRichProseRuns,clearProseBreakMarks,changedProseRoots,syncDropCap,markProseBreaks,markDropCaps,clearDropCapInk} from './qianmu-prose-rich-compat.js?v=1.59.414';
 import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from './qianmu-hive-commands.js?v=1.59.477';
-import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './qianmu-usage-tracker.js?v=1.59.646';
-import { openUsagePanel } from './qianmu-usage-view.js?v=1.59.646';
-import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.646';
-import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.646';
-import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './qianmu-quick-dial.js?v=1.59.646';
-import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './qianmu-storage-card.js?v=1.59.646';
-import { createStorageDialogs, runStorageExport, runStorageImport } from './qianmu-storage-transfer.js?v=1.59.646';
+import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './qianmu-usage-tracker.js?v=1.59.647';
+import { openUsagePanel } from './qianmu-usage-view.js?v=1.59.647';
+import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.647';
+import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.647';
+import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './qianmu-quick-dial.js?v=1.59.647';
+import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './qianmu-storage-card.js?v=1.59.647';
+import { createStorageDialogs, runStorageExport, runStorageImport } from './qianmu-storage-transfer.js?v=1.59.647';
 import { modelCacheText } from './qianmu-model-response.js?v=1.59.452';
-import { createStorageLibraryTransfer } from './qianmu-storage-library-transfer.js?v=1.59.646';
+import { createStorageLibraryTransfer } from './qianmu-storage-library-transfer.js?v=1.59.647';
 import {renderQianmuStMenuEntry} from './qianmu-st-menu-entry.js?v=1.59.484';
 import {QIANMU_DETACHED_OWNED_SELECTOR,isQianmuOwnedDockDescriptor} from './qianmu-hive-ownership.js';
 import {completeStoryboardParagraphs} from './qianmu-storyboard-complete-context.js';
 import {buildStoryboardReadingShots,storyboardProseParagraphs,resolveStoryboardProseAnchor,insertStoryboardProseImage} from './qianmu-storyboard-inline-reading.js?v=1.59.440';
 import {selectedGalleryKeywords,galleryTagsMatch,toggleGalleryTag} from './features/gallery/qianmu-gallery-keywords.js';
 import { createReaderLog, readerSummary } from './features/reader/qianmu-reader-log.js';
-import { renderReaderShell, renderReaderHome, renderReaderStats, readerPageOf, moveHomeCard, toggleHomeCard } from './features/reader/qianmu-reader-home-view.js';
+import { renderReaderShell, renderReaderHome, renderReaderStats, readerPageOf, moveHomeCard, toggleHomeCard, bindReaderHome, readGoalOf } from './features/reader/qianmu-reader-home-view.js';
 import { readerPaperOf, readerPaperVars, resolveReaderType } from './features/reader/qianmu-reader-theme.js';
 import { SHELF_SORTS, SHELF_SEARCH_FIELDS, parseShelfSort, shelfSortFor, flipShelfSort, sortShelfBooks, normalizeTags, shelfTags, tagColor, applyTagEdits, bookSearchFields, matchBook, searchCounts } from './features/reader/qianmu-reader-shelf.js';
 import {summarizeGalleryRecords} from './features/gallery/qianmu-gallery-summary.js?v=1.59.441';
@@ -74,12 +74,12 @@ import { captureDirectorSaveSnapshot, confirmDirectorSave } from './qianmu-direc
 import { createChatWriteGuard } from './features/chat/qianmu-chat-write-guard.js?v=1.59.477';
 import { forgetChatSettings, renameChatSettings } from './features/chat/qianmu-chat-scoped-settings.js?v=1.59.527';
 import { createChatSaveFollowup } from './features/chat/qianmu-chat-save-followup.js?v=1.59.521';
-import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.646';
+import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.647';
 import { createApiQuick } from './qianmu-api-quick.js';
 import { sceneTurns, canContinue, buildContinueMessages, flattenContinueMessages, renderTheaterTurns, lengthLine, normalizeWordCount, THEATER_TURN_INPUT_LIMIT } from './features/theater/qianmu-theater-continue.js';
 import { ensureToastLiquid } from './qianmu-toast-liquid.js';
-import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.646';
-import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.646';
+import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.647';
+import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.647';
 // Refresh only pure world labels; stateful helpers (notably uid) retain their shared module identity.
 import { heatTier, geoRelationLabel } from './qianmu-storyboard-utils.js?v=1.59.456';
 import { stCurrentPresetName, stCurrentPresetEntries, stPresetNames, stPresetEntries, stWorldBookEntries, stWorldBookNames, groupPresetNames } from './qianmu-st-context-sources.js?v=1.59.450';
@@ -110,7 +110,7 @@ import { createConfigUndoAction } from './qianmu-config-undo-action.js';
 import { preserveCapturedPlanArchives, preserveCapturedSnapshotArchives } from './qianmu-plan-archive-write.js';
 import {migrateGallerySnapshots} from './features/gallery/qianmu-gallery-snapshot-migration.js';
 import {createGalleryShotReader} from './features/gallery/qianmu-gallery-shot-reader.js';
-import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './qianmu-storage-backup-view.js?v=1.59.646';
+import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './qianmu-storage-backup-view.js?v=1.59.647';
 import { createStorageCleanupSession } from './qianmu-storage-cleanup-session.js';
 import { readQianmuLatestRelease, showQianmuUpdateGuide } from './qianmu-release-version.js';
 import { storyboardTagContent, storyboardTagText, validateStoryboardTagContent, createStoryboardTagIndex, searchStoryboardTags } from './qianmu-tags.js';
@@ -353,7 +353,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.646';
+const VERSION = '1.59.647';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -363,7 +363,7 @@ let reader = null;
 function pendingPanel(title, label, until) {
   return showPendingPanel({ title, label, until, themeClass: `sd-theme-${currentHiveThemeKey()}`, mount: root => appearanceSession.mountPortal(root, { inheritTheme: true }) });
 }
-const proseFloorTools=createProseFloorTools({pending:pendingPanel,getContext:ctx,getChatKey,names:()=>({charName:getCharacterName(),userName:getPersonaName()}),resolveNamespace:resolveImageAccountNamespace,headers:storyboardRequestHeaders,applyIcons:applyQianmuIcons,mountPortal:root=>appearanceSession.mountPortal(root,{inheritTheme:true}),notify:toast,download:ttsDownloadBlob,isCurrent:()=>initialized&&isRuntimeOwner(),confirm:confirmDialog,jumpToFloor:floor=>jumpToChatFloor(floor),collectionEnabled:{read:()=>settings.textCollectionEnabled!==false,write:value=>{settings.textCollectionEnabled=value===true;saveSettings();}},collectionTagRules:{read:()=>settings.textCollectionTagRules,write:value=>{settings.textCollectionTagRules=value;saveSettings();}},excerpt:{read:()=>settings.excerptStudio,write:value=>{settings.excerptStudio=value;saveSettings();},fonts:async()=>(await fontFaces.ready(settings))?fontLibrary.excerptFonts():null},assistantConfig:()=>({...settings.proseAssistant,profiles:settings.apiProfiles}),assistantSettings:()=>settings,saveAssistantSettings:()=>ctx().saveSettingsDebounced()});
+const proseFloorTools=createProseFloorTools({pending:pendingPanel,getContext:ctx,getChatKey,names:()=>({charName:getCharacterName(),userName:getPersonaName()}),resolveNamespace:resolveImageAccountNamespace,headers:storyboardRequestHeaders,applyIcons:applyQianmuIcons,mountPortal:root=>appearanceSession.mountPortal(root,{inheritTheme:true}),notify:toast,download:ttsDownloadBlob,isCurrent:()=>initialized&&isRuntimeOwner(),confirm:confirmDialog,jumpToFloor:floor=>jumpToChatFloor(floor),collectionEnabled:{read:()=>settings.textCollectionEnabled!==false,write:value=>{settings.textCollectionEnabled=value===true;saveSettings();}},collectionTagRules:{read:()=>settings.textCollectionTagRules,write:value=>{settings.textCollectionTagRules=value;saveSettings();}},excerpt:{read:()=>settings.excerptStudio,write:value=>{settings.excerptStudio=value;saveSettings();},fonts:async()=>(await fontFaces.ready(settings))?fontLibrary.excerptFonts():null,gallery:()=>excerptGallery()},assistantConfig:()=>({...settings.proseAssistant,profiles:settings.apiProfiles}),assistantSettings:()=>settings,saveAssistantSettings:()=>ctx().saveSettingsDebounced()});
 // 聊天工具包的独立蜂巢入口，沿用便笺/特助的拖出底子，为正则快切打底。与特助互不干扰：独立存储 key 与命令 id。
 let floorHive=null;
 // 其余快捷项也能单独拖出成悬浮入口（便笺、场外特助、聊天工具包各有自己的一份，不在这里）；位置只存本机。
@@ -28095,7 +28095,8 @@ function coreadNoteTalk() {
   if (!readerLog || !last) return;
   const prev = readerLog.data.talk;
   if (prev && prev.bookId === readerDialog.bookId && prev.at === (last.ts || 0)) return;
-  readerLog.talk({ bookId: readerDialog.bookId, at: last.ts, pal: { key: readerView?.companionAvatar || '', name: companionCharName() }, user: coreadUserName(),
+  const said = prev && prev.bookId === readerDialog.bookId ? lines.filter((m) => (m.ts || 0) > (prev.at || 0)).length : 1;
+  readerLog.talk({ bookId: readerDialog.bookId, at: last.ts, pal: { key: readerView?.companionAvatar || '', name: companionCharName() }, user: coreadUserName(), said,
     lines: lines.slice(-4).map((m) => ({ who: m.role === 'user' ? 'user' : 'pal', text: m.text })) });
 }
 
@@ -30592,12 +30593,16 @@ function renderCoreadTab() {
   if (page === 'shelf') return renderLibraryView();
   const now = Date.now(), log = readerLog?.data || coread().readLog || null, books = coread().books || [];
   const summary = readerSummary(log, books, now);
-  const options = { time: log?.time || null, days: log?.days || {}, now, esc: htmlEscape, avatarUrl: coreadAvatarUrl };
+  const options = { time: log?.time || null, days: log?.days || {}, now, esc: htmlEscape, avatarUrl: coreadAvatarUrl, books };
   if (page === 'stats') return renderReaderStats(summary, options);
   const current = [...books].filter((book) => book.lastReadAt).sort((a, b) => b.lastReadAt - a.lastReadAt)[0] || null;
-  return renderReaderHome(summary, { ...options, current, cards: coread().homeCards, editing: coreadHomeEditing, cover: (book) => book.hasCover
+  return renderReaderHome(summary, { ...options, current, cards: coread().homeCards, editing: coreadHomeEditing, goal: readGoalOf(coread().readGoal), ...coreadHomeView, cover: coreadHomeCover });
+}
+const coreadHomeView = { month: 0, span: 'week' };   // 首页月历翻到哪个月、读过的书看哪一段（只在这次打开里记着）
+function coreadHomeCover(book) {
+  return book.hasCover
     ? `<img class="sd-reader-cover-img" data-cover="${htmlEscape(book.id)}" alt="" loading="lazy">${readerCoverPlaceholder(book.title, book.author)}`
-    : readerCoverPlaceholder(book.title, book.author) });
+    : readerCoverPlaceholder(book.title, book.author);
 }
 
 let coreadHomeEditing = false;   // 首页「整理」开着：每块上面有前移、后移、显示与否
@@ -31455,6 +31460,12 @@ async function coreadCopyText(text) {
   toast('已复制摘录文字。', 'success');
 }
 
+// 书摘成图的「图库」来源：当前聊天的分镜图库里的图（不含视频与胶片），只读；搜索与合集沿用图库自己的匹配。
+function excerptGallery() {
+  const records = [...storyboardGalleryRecords()].reverse().filter((r) => r.mediaType !== 'video' && r.kind !== 'film' && storyboardSafeUrl(r.url));
+  return { records, src: (r) => storyboardSafeUrl(r.url), browse: () => { const b = storyboardGalleryBrowserData(records); return { collections: b.collections, memberships: b.memberships,
+    match: (r, q) => galleryRecordMatchesQuery(r, q, { collections: b.collections, collectionNames: b.collectionNames, memberships: b.memberships, location: b.location(r), production: storyboardProductionDeliveryPolicy(r), sourceLabel: STORYBOARD_SOURCES[r.source]?.label }) }; } };
+}
 // 伴读书摘成图：与正文收藏同一张排版台（qianmu-excerpt-studio.js），多一个可选入的「书友对话」元素。
 // 排版台按 ST 账户各一份；成图稿以「书 + 这条划线」为键存在本机，笔记或原文改了就按新内容重新起稿。
 let coreadExcerptStudioState = null;
@@ -31470,7 +31481,7 @@ async function coreadExcerptStudio() {
   const studio = module.createExcerptStudio({
     parent: portal, namespace, download: ttsDownloadBlob, isCurrent: () => initialized && isRuntimeOwner(),
     settings: { read: () => settings.excerptStudio, write: (value) => { settings.excerptStudio = value; saveSettings(); } },
-    fonts: async () => ((await fontFaces.ready(settings)) ? fontLibrary.excerptFonts() : null),
+    fonts: async () => ((await fontFaces.ready(settings)) ? fontLibrary.excerptFonts() : null), gallery: excerptGallery,
   });
   coreadExcerptStudioState = { namespace, module, studio, portal, unmount };
   return coreadExcerptStudioState;
@@ -31541,6 +31552,9 @@ function bindCoreadTabEvents(root) {
     loadShelfCovers(root);
     root.querySelectorAll('.sd-coread-open').forEach((el) => el.addEventListener('click', () => coreadOpenBook(el.dataset.book)));
     root.querySelector('.sd-coread-home-edit')?.addEventListener('click', () => { coreadHomeEditing = !coreadHomeEditing; renderModal(); });
+    if (coreadPage() === 'home' && !coreadHomeEditing) bindReaderHome(root, { summary: readerSummary(readerLog?.data || coread().readLog || null, coread().books || [], Date.now()), books: coread().books || [], esc: htmlEscape,
+      cover: coreadHomeCover, loadCovers: (el) => loadShelfCovers(el), openBook: (id) => coreadOpenBook(id), remember: (state) => Object.assign(coreadHomeView, state),
+      setGoal: (step) => { coread().readGoal = readGoalOf(readGoalOf(coread().readGoal) + step); saveSettings(); renderModal(); } });
     root.querySelectorAll('[data-home-move]').forEach((el) => el.addEventListener('click', () => {
       coread().homeCards = moveHomeCard(coread().homeCards, el.dataset.card, Number(el.dataset.homeMove)); saveSettings(); renderModal();
     }));
@@ -33205,6 +33219,7 @@ function coreadAddHighlight(text, style, range = null) {
     text: String(text || ''), hlStyle: style || 'mark', color: sanitizeHexColor(coread().hlColor), annotation: '', at: now, updatedAt: now,
   });
   coreadNotesCommit(view);
+  readerLog?.quote(view.bookId, text);
   toast('已划线', 'success');
   return id;
 }
@@ -34861,6 +34876,7 @@ function startUsage() {
       load: () => coread().readLog, save: data => { coread().readLog = data; if (readerView) coreadQueueSave(); else saveSettings(); },
       visible: () => document.visibilityState === 'visible' && !!document.getElementById('sd-reader-portal'),
       busy: () => dialogBusy || readerAssistantBusy, focused: () => windowFocused(),
+      onMark: (marks) => marks.forEach((mark) => toast(`印记 · ${mark.name}：${mark.text}`, 'success')),
     });
     coread().readLog = readerLog.data;
     const zone = usageTracker.data.zone || '';

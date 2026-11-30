@@ -15,8 +15,9 @@ import {nextCopyName, stampTemplateRefs, templateStyleOf, restoredProps, packTem
 import {normalizeGradient, gradientCss, sampleGradient, prepareMask, blurRegion, BLUR_LIMITS, GRADIENT_STOPS} from './features/excerpt/qianmu-excerpt-paint.js';
 import {BIND_FIELDS, bindToken, normalizeOrigin, normalizeOrigins, originsOf, originLabel, refreshTextBindings, avatarTarget, avatarImageId, normalizeAvatarBind}
     from './features/excerpt/qianmu-excerpt-bind.js';
-import {createStAvatarHost, avatarThumb, fetchImageLink} from './features/excerpt/qianmu-excerpt-host.js';
-import {buildExcerptPicker, buildAvatarPicker} from './features/excerpt/qianmu-excerpt-picker.js';
+import {createStAvatarHost, avatarThumb, fetchImageLink, fetchGalleryImage} from './features/excerpt/qianmu-excerpt-host.js';
+import {buildExcerptPicker, buildAvatarPicker, buildGalleryPicker} from './features/excerpt/qianmu-excerpt-picker.js';
+import {readAnimation, openFrameSource, exportImageUrl, gifComposition, planPageGif, exportPageGif} from './features/excerpt/qianmu-excerpt-gif.js';
 import {createEffect, normalizeEffects, hasEffects, presetEffects, instantiatePreset, EFFECT_LIMIT} from './features/excerpt/qianmu-excerpt-effects.js';
 import {createLayerFx, pageFxMap, disposeFxWorker} from './features/excerpt/qianmu-excerpt-raster.js';
 import {buildFxSection} from './features/excerpt/qianmu-excerpt-fx-panel.js';
@@ -113,6 +114,8 @@ const ICONS = {
     excerpt: '<path d="M4 6h12M4 10h16M4 14h8"/><path d="M17 13v7M13.5 16.5h7"/>',
     link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7L11.5 6.8"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/>',
     upload: '<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>',
+    // 分镜图库：两张叠着的画。
+    gallery: '<rect x="7" y="3.5" width="13.5" height="11" rx="1.5"/><path d="M4.5 7.5v11a1.5 1.5 0 0 0 1.5 1.5h11"/><path d="M7.5 13.5l3.5-3.5 2.5 2.5 2-2 4.5 3"/>',
     // 效果：马赛克（方格）、毛玻璃（框里的细点）、模糊（一滴）、噪点（散点）、网点（由大到小的点）；效果方案（星光）。
     fxMosaic: '<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16"/>',
     fxFrost: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 8h.01M12 9h.01M16 8h.01M9 12.5h.01M14.5 13h.01M8 16h.01M12 16.5h.01M16 15.5h.01" stroke-width="2.4"/>',
@@ -135,8 +138,8 @@ const ICONS = {
     // 局部样式工具条与导出尺寸的锁（见 qianmu-excerpt-stylebar.js）。
     ...STYLE_ICONS,
 };
-// 图片框与背景图的图从哪来：本地文件、链接、角色头像（绑定）。以后接分镜图库就在这里加一项。
-const IMAGE_SOURCES = Object.freeze([['local', '本地', 'upload'], ['link', '链接', 'link'], ['avatar', '角色头像', 'avatar']]);
+// 图片框与背景图的图从哪来：本地文件、链接、角色头像（绑定）、分镜图库（当前聊天的图库里有图时才有这一项）。
+const IMAGE_SOURCES = Object.freeze([['local', '本地', 'upload'], ['link', '链接', 'link'], ['avatar', '角色头像', 'avatar'], ['gallery', '图库', 'gallery']]);
 // 形状菜单与属性页「形状」一行：前两个是各自的元素（rect / ellipse），其余是 kind: shape。
 const SHAPE_ITEMS = [['rect', '矩形', 'rect'], ['ellipse', '圆形', 'ellipse'], ['triangle', '三角形', 'triangle'], ['polygon', '多边形', 'polygon'],
     ['heart', '心形', 'heart'], ['star', '五角星', 'star']];
@@ -180,8 +183,9 @@ function safeName(value) { return Array.from(String(value || '').replace(/[<>:"/
 const stPopupHost = () => { const context = globalThis.SillyTavern?.getContext?.(); return context?.Popup && context.POPUP_TYPE ? context : null; };
 // avatars：角色与人设头像（默认取 ST 的，见 qianmu-excerpt-host.js）；notify(话)：取图失败这类要用户看见的提示（默认 ST 的 toastr）。
 const stNotify = text => { const toastr = globalThis.toastr; if (typeof toastr?.warning === 'function') toastr.warning(text); else console.warn('[千幕] 书摘成图', text); };
+// gallery()：当前聊天的分镜图库（只读，见 index.js 的 excerptGallery；没有就不出「图库」来源）。
 export function createExcerptStudio({parent, settings, fonts, download, verifyAccount, isCurrent = () => true, namespace, popupHost = stPopupHost,
-    avatars = createStAvatarHost(), notify = stNotify} = {}) {
+    avatars = createStAvatarHost(), notify = stNotify, gallery = null} = {}) {
     const document = parent?.ownerDocument, view = document?.defaultView;
     if (!document || typeof download !== 'function') throw new TypeError('书摘成图缺少宿主');
     let disposed = false, visible = false, stylesheet = null, store = null;
@@ -203,6 +207,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     let picking = null, pan = null, gesture = null, spaceHand = false;
     const touches = new Map();
     const families = new Map(), fontFailed = new Set(), imageUrls = new Map(), recentColors = [], maskPreviews = new Map();
+    // animInfo：图片编号 → 动图的结构（帧与延时；不是动图为 null）。编辑页照原图放（浏览器自己会动），导出 PNG、取色、效果用第一帧。
+    const animInfo = new Map();
     // 图层效果：fxData 是单独画图层用的 data: 图（SVG 图里读不到 blob 地址）；fxFonts 是单独画图层时内嵌的字体（按字体与字）；
     // fxDraft：正在拖效果滑杆的图层（先算小图）；fxPaused：正在改字、取景的图层（照原样显示，好改）。
     const fxData = new Map(), fxFonts = new Map(), fxFontFiles = new Map(), fxDraft = new Set();
@@ -461,8 +467,21 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
                 // 显示前按文件头重新封成位图类型（备份包恢复的图类型不可信）
                 const blob = await safeImageBlob((await store.getImage(id))?.blob);
                 imageUrls.set(id, blob ? masks.has(id) ? await blobToDataUrl(blob) : URL.createObjectURL(blob) : '');
+                if (blob && !masks.has(id) && !animInfo.has(id)) await noteAnimation(id, blob);
             } catch (error) { console.warn('[千幕] 书摘图片读不出', id, error); imageUrls.set(id, ''); }
         }));
+    }
+    async function noteAnimation(id, blob) {
+        try { animInfo.set(id, await readAnimation(blob)); }
+        catch (error) { console.warn('[千幕] 书摘成图：认不出这张图是不是动图，按静图处理', id, error); animInfo.set(id, null); }
+        return animInfo.get(id);
+    }
+    // 导出、取色、效果用的图（data: 地址）：动图取第一帧，画面确定。
+    async function exportImageData(id) {
+        const blob = await safeImageBlob((await store.getImage(id))?.blob);
+        if (!blob) return '';
+        const info = animInfo.has(id) ? animInfo.get(id) : await noteAnimation(id, blob);
+        return exportImageUrl(blob, info, document);
     }
     // ── 绑定：文本框按出处取字段，头像框与背景图取绑定的头像 ──
     // 头像取回来存进本机成图图片（同一张头像总是同一个号），这次打开期间每张只取一次；取不到时图框是空的。
@@ -528,7 +547,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (!id || fxData.has(id)) return;
         const ready = imageUrls.get(id);
         if (ready?.startsWith('data:')) { fxData.set(id, ready); return; }
-        try { const blob = await safeImageBlob((await store?.getImage(id))?.blob); fxData.set(id, blob ? await blobToDataUrl(blob) : ''); }
+        try { fxData.set(id, store ? await exportImageData(id) : ''); }
         catch (error) { console.warn('[千幕] 书摘成图：图层效果要的图读不出', id, error); fxData.set(id, ''); }
     }
     async function prepareSolo(element, value, info) {
@@ -1813,9 +1832,12 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         await store.putImage(id, prepared.blob, prepared.w, prepared.h);
         if (!doc) return;
         imageUrls.set(id, URL.createObjectURL(prepared.blob));
+        animInfo.set(id, prepared.anim || null);
         if (target === 'bg') await setBackground(layer => { layer.image = {id, w: prepared.w, h: prepared.h, cx: 0.5, cy: 0.5, zoom: 1}; delete layer.bind; }, {reflow: false});
         else await edit(target, element => { element.image = {id, w: prepared.w, h: prepared.h, cx: 0.5, cy: 0.5, zoom: 1}; delete element.bind; }, {reflow: false});
-        setStatus('');
+        // 动图存不下（超过 16MB 或边长 2560）时存的是第一帧：说一声，不悄悄变成静图。
+        if (prepared.dropped) warn(prepared.dropped === 'bytes' ? '动图超过 16MB，存成了静图（第一帧）' : '动图边长超过 2560，存成了静图（第一帧）');
+        else setStatus('');
         renderPanel(); renderMini(); renderLayers();
     }
     // 排版台是模态框，ST 的提示条在它下面看不见：提示时把提示条挪进排版台，关掉时再挪回去。
@@ -1857,15 +1879,37 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (cropping === target) toggleCrop(target);
         void edit(target, item => { item.bind = bind; }, {reflow: true}).then(() => { renderPanel(); renderMini(); renderLayers(); });
     }
-    // 图片来源菜单（工具条上的「选图」「换图」）：本地、链接、角色头像。
+    // 分镜图库：当前聊天的图库（只读）。取不到或没有图时不出这一项。
+    function readGallery() {
+        if (typeof gallery !== 'function') return null;
+        try { const data = gallery(); return data?.records?.length ? data : null; }
+        catch (error) { console.warn('[千幕] 书摘成图：分镜图库读不出', error); return null; }
+    }
+    const imageSources = () => { const withGallery = !!readGallery(); return IMAGE_SOURCES.filter(([key]) => key !== 'gallery' || withGallery); };
+    function openGalleryPicker(anchor, target) {
+        if (!doc || exportJob) return;
+        const data = readGallery();
+        if (!data) { setStatus('图库里还没有图'); return; }
+        const picker = buildGalleryPicker({ui, gallery: data, onPick: record => { closePop(); void pickGallery(data.src(record), target); }});
+        if (openPop(anchor, picker.node)) picker.focus();
+    }
+    // 选中的图复制进本机成图图片（与本地、链接一样），图库里的原图不动。
+    async function pickGallery(url, target) {
+        if (!doc || !store || exportJob) return;
+        setStatus('正在读入图片…', true);
+        try { await adoptImage(target, await prepareImage(await fetchGalleryImage(url), {document})); }
+        catch (error) { console.warn('[千幕] 书摘成图：图库的图没能读入', url, error); warn(error?.message || '图片没能读入'); }
+    }
+    // 图片来源菜单（工具条上的「选图」「换图」）：本地、链接、角色头像、图库。
     function openImageSource(key, target, anchor) {
         if (key === 'local') pickImage(target);
         else if (key === 'link') void pickLink(anchor, target);
         else if (key === 'avatar') openAvatarPicker(anchor, target);
+        else if (key === 'gallery') openGalleryPicker(anchor, target);
     }
     function openImageSourceMenu(anchor, target) {
         const list = make('div', 'qm-xs-menu'); list.setAttribute('role', 'menu');
-        for (const [key, label, iconName] of IMAGE_SOURCES) {
+        for (const [key, label, iconName] of imageSources()) {
             const item = menuRow(label, () => { closePop(); openImageSource(key, target, anchor); });
             item.querySelector('button').prepend(icon(iconName));
             list.append(item);
@@ -1958,8 +2002,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     async function rasterForPick() {
         const page = currentPage(), info = currentLayout(), images = new Map();
         for (const id of new Set(imageIdsOf(doc))) {
-            const record = await store.getImage(id);
-            if (record?.blob) images.set(id, await blobToDataUrl(record.blob));
+            const url = await exportImageData(id);
+            if (url) images.set(id, url);
         }
         const context = {families: new Map(), imageSrc: id => images.get(id) || '', grainTile, omitHidden: true, clipPage: true}, css = `${BASE_CSS}\n${doc.template.css}`;
         context.fx = await pageFxMap(document, doc, page, info, context, css);
@@ -2976,10 +3020,10 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         openPop(anchor, box);
         list.querySelector('input:checked')?.closest('label')?.scrollIntoView?.({block: 'center'});
     }
-    // 图从哪来：本地、链接、角色头像，一排三个；当前是头像绑定时「角色头像」亮着。target 是图片框的编号或 'bg'。
+    // 图从哪来：本地、链接、角色头像（图库有图时还有「图库」），排成一排；当前是头像绑定时「角色头像」亮着。target 是图片框的编号或 'bg'。
     function sourceButtons(target, bind) {
         const buttons = make('div', 'qm-xs-inline');
-        for (const [key, label] of IMAGE_SOURCES) {
+        for (const [key, label] of imageSources()) {
             const node = textButton(label, event => openImageSource(key, target, event.currentTarget));
             node.setAttribute('aria-pressed', String(key === 'avatar' && !!bind));
             buttons.append(node);
@@ -3569,14 +3613,49 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         return {grain: doc.grain?.amount || 0, images: elements.filter(element => element.kind === 'image' && element.image).length / Math.max(1, doc.pages.length),
             effects: elements.filter(hasEffects).length / Math.max(1, doc.pages.length)};
     }
+    // 一页上要动的图层：没隐藏、图是动图（animInfo 在打开稿、换图时已认过）。
+    const animatedOf = element => element.kind === 'image' && !!element.image && !!animInfo.get(element.image.id);
+    const animatedPages = () => doc.pages.filter(page => gifComposition(page, animatedOf).anims.length);
+    // 导出浮层里 GIF 一行：按第一张动图页排（尺寸、帧数、时长、要缩的地方）。
+    function gifPlanFor(choice, page) {
+        const info = layoutFor(page), comp = gifComposition(page, animatedOf);
+        const out = exportGeometry(choice, PAGE_WIDTH, Math.round(info.h), {long: doc.ratio === 'long', limits: canvasLimits(view)});
+        return planPageGif(page, comp.anims, comp.anims.map(index => animInfo.get(page.elements[index].image.id)), out);
+    }
     function openExportPanel(anchor) {
         if (!doc || exportJob) return;
         commitEditing();
-        const info = currentLayout();
+        const info = currentLayout(), moving = animatedPages();
+        const gif = moving.length ? {plan: choice => {
+            const plan = gifPlanFor(choice, moving.includes(currentPage()) ? currentPage() : moving[0]);
+            return {width: plan.out.width, height: plan.out.height, frames: plan.timeline.frames.length, seconds: (plan.timeline.total / 1000).toFixed(1),
+                estimate: plan.estimate, notes: plan.notes, pages: moving.length};
+        }} : null;
         const panel = buildExportPanel({ui, choice: readExportChoice(), page: {w: PAGE_WIDTH, h: info.h, long: doc.ratio === 'long'}, pages: doc.pages.length,
-            limits: canvasLimits(view), features: exportFeatures(), onChange: writeExportChoice,
+            limits: canvasLimits(view), features: exportFeatures(), onChange: writeExportChoice, gif,
             onExport: choice => { writeExportChoice(choice); closePop(); void startExport(choice); }});
         if (openPop(anchor, panel.node)) panel.focus();
+    }
+    // 导出一页 GIF：各动图逐帧取图（这个浏览器解不了的动图只用第一帧，说一声），排时间轴，合成、编码。
+    async function exportGifPage({page, info, context, css, out, signal, label, notes}) {
+        const comp = gifComposition(page, animatedOf), anims = [];
+        try {
+            for (const index of comp.anims) {
+                const element = page.elements[index], id = element.image.id, animation = animInfo.get(id);
+                const blob = await safeImageBlob((await store.getImage(id))?.blob);
+                const source = blob ? await openFrameSource(blob, animation, {view, document}) : null;
+                if (source) anims.push({index, element, info: animation, source});
+                else notes.add('这个浏览器解不开动图 WebP 的每一帧，这一层用了第一帧');
+            }
+            if (!anims.length) return null;
+            // 解不开的那几层不在 anims 里，按第一帧当静图画。
+            const plan = planPageGif(page, anims.map(item => item.index), anims.map(item => item.info), out);
+            for (const note of plan.notes) notes.add(note);
+            const result = await exportPageGif({document, doc, page, info, context, css, blurRegion, signal, plan, anims,
+                onProgress: (done, total) => setStatus(`${label} · ${done}/${total} 帧`, true)});
+            console.info('[千幕] 书摘成图：导出动图', {mode: result.mode, encoder: result.encoder, frames: result.frames, bytes: result.bytes, size: `${plan.out.width}x${plan.out.height}`, layers: result.layers, runsMs: result.runsMs, totalMs: result.totalMs});
+            return result.blob;
+        } finally { for (const item of anims) { try { item.source.close(); } catch (error) { console.warn('[千幕] 书摘成图：动图解码没关上', error); } } }
     }
     async function startExport(choice = readExportChoice()) {
         if (!doc || exportJob || !current()) return;
@@ -3604,39 +3683,51 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             stopped();
             const images = new Map();
             for (const id of new Set(imageIdsOf(doc))) {
-                const record = await store.getImage(id).catch(() => null);
-                if (record?.blob) images.set(id, await blobToDataUrl(record.blob));
+                // 动图用第一帧（PNG 导出就是第一帧；GIF 导出时只有要动的那几层逐帧换）。
+                let url = '';
+                try { url = await exportImageData(id); }
+                catch (error) { console.warn('[千幕] 书摘导出：这张图读不出，按空图框导出', id, error); }
+                if (url) images.set(id, url);
                 stopped();
             }
             const context = {families: embedded.families, imageSrc: id => images.get(id) || '', grainTile, omitHidden: true, clipPage: true};
             const css = `${embedded.css}\n${BASE_CSS}\n${doc.template.css}`;
             const base = safeName(content.filename || content.fields.char || content.fields.pair || '书摘');
-            const limits = canvasLimits(view);
-            let clamped = false;
+            const limits = canvasLimits(view), gifNotes = new Set();
+            let clamped = false, gifs = 0;
             for (let index = 0; index < doc.pages.length; index++) {
                 stopped();
-                setStatus(`正在导出 ${index + 1}/${doc.pages.length}`, true);
+                const label = `正在导出 ${index + 1}/${doc.pages.length}`;
+                setStatus(label, true);
                 const page = doc.pages[index], info = layoutFor(page);
                 const out = exportGeometry(choice, PAGE_WIDTH, Math.round(info.h), {long: doc.ratio === 'long', limits});
                 if (out.clamped) clamped = true;
                 // 有效果的图层：与编辑页同一画法算效果图；放大导出时按导出的比例算（效果参数按页面 px，放大后样子不变、更细）。
                 const fx = await pageFxMap(document, doc, page, info, context, css, {signal, scale: Math.max(1, out.scale)});
                 stopped();
-                const drawn = await renderPageCanvas(document, doc, page, info, {...context, fx}, css, {signal, blurRegion, out});
-                let blob;
-                try { blob = await canvasToPng(drawn); } finally { drawn.width = drawn.height = 0; }
+                // 选了 GIF 且这页有动图：这页导出 GIF；别的页照旧 PNG。
+                let blob = choice.format === 'gif' && gifComposition(page, animatedOf).anims.length
+                    ? await exportGifPage({page, info, context: {...context, fx}, css, out, signal, label, notes: gifNotes}) : null;
+                const ext = blob ? 'gif' : 'png';
+                if (blob) gifs++;
+                else {
+                    const drawn = await renderPageCanvas(document, doc, page, info, {...context, fx}, css, {signal, blurRegion, out});
+                    try { blob = await canvasToPng(drawn); } finally { drawn.width = drawn.height = 0; }
+                }
                 stopped();
                 if (typeof verifyAccount === 'function' && await verifyAccount({signal, isCurrent: () => exportJob === job}) === false) throw new Error('账户已变化');
                 stopped();
-                if (await download(blob, `千幕书摘-${base}-${String(index + 1).padStart(2, '0')}.png`) === false) throw new Error('下载没有开始');
+                if (await download(blob, `千幕书摘-${base}-${String(index + 1).padStart(2, '0')}.${ext}`) === false) throw new Error('下载没有开始');
                 job.count++;
             }
-            setStatus(`${job.count > 1 ? `已保存 ${job.count} 张图片` : '已保存图片'}${clamped ? '（超出画布上限，已按比例缩小）' : ''}`);
+            const notes = [...gifNotes, ...(clamped ? ['超出画布上限，已按比例缩小'] : [])];
+            setStatus(`${job.count > 1 ? `已保存 ${job.count} 张图片${gifs ? `（${gifs} 张动图）` : ''}` : gifs ? '已保存动图' : '已保存图片'}${notes.length ? `（${notes.join('；')}）` : ''}`);
         } catch (error) {
             if (error?.name === 'AbortError') setStatus(job.count ? `已停止，保存了 ${job.count} 张` : '已停止');
             else {
                 console.warn('[千幕] 书摘导出失败', error);
-                setStatus(job.count ? `保存了 ${job.count} 张，其余没完成` : error?.name === 'SecurityError' ? '这个浏览器不支持导出成图' : '导出没完成，请重试');
+                const reason = error?.code === 'gif_too_large' ? '动图超过 96MB，没有存下；把导出尺寸调小再试' : error?.name === 'SecurityError' ? '这个浏览器不支持导出成图' : '导出没完成，请重试';
+                setStatus(job.count ? `保存了 ${job.count} 张，其余没完成（${reason}）` : reason);
             }
         } finally {
             if (exportJob === job) exportJob = null;

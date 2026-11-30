@@ -30,7 +30,7 @@ export async function createTextCollectionView({document, collection, isCurrent,
             studioModule ??= loadLocalChunk('./qianmu-excerpt-studio.js');
             const module = await studioModule;
             if (disposed || !isCurrent()) return;
-            studio ??= module.createExcerptStudio({parent, settings: excerpt, fonts: excerpt?.fonts, download, verifyAccount, isCurrent, namespace});
+            studio ??= module.createExcerptStudio({parent, settings: excerpt, fonts: excerpt?.fonts, gallery: excerpt?.gallery, download, verifyAccount, isCurrent, namespace});
             const lookup = () => { try { return locateFloor?.() ?? null; } catch (error) { console.warn('[千幕] 收藏的楼层对照没算出', error); return null; } };
             const input = excerptInputOf(item, lookup());
             // 插入摘录从这份收藏里挑；这条摘录的出处（角色、头像、楼层）供头像框与绑定字段用。

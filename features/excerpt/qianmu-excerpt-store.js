@@ -1,5 +1,8 @@
 // 书摘成图 · 本机存储：每条收藏一份成图稿、插图与背景图原图。只在这台设备的浏览器里，按 ST 账户分开。
 // 「上次的设置」「方案」「自建模板」不在这里，它们随账户设置走（见 normalizeStudioSettings）。
+import {safeImageBlob} from '../reader/qianmu-reader-media.js';
+import {readAnimation, ANIM_LIMITS} from './qianmu-excerpt-anim.js';
+
 const DB_NAME = 'qianmu-excerpt-studio', DB_VERSION = 1, DRAFTS = 'drafts', IMAGES = 'images';
 export const IMAGE_EDGE_LIMIT = 2560;
 
@@ -118,14 +121,30 @@ export function imageIdsOf(value) {
 }
 
 // 选来的图：太大的按长边 2560 缩一次（导出宽 1080，留足裁切余量），其余原样存。
+// 动图（GIF／APNG／动图 WebP）原样存、不重新编码（w、h 是第一帧的尺寸），返回里带 anim（帧与延时）；
+// 超过 ANIM_LIMITS（16MB、边长 2560）的动图按静图存第一帧，返回 dropped: 'bytes' | 'edge'，由调用方告诉用户。
 export async function prepareImage(file, {document = globalThis.document} = {}) {
     if (!file || !/^image\//.test(file.type || '')) throw new Error('请选择图片文件');
     if (file.size > 40 * 1024 * 1024) throw new Error('图片超过 40MB');
+    const safe = await safeImageBlob(file);
+    const anim = safe ? await readAnimation(safe) : null;
     const bitmap = await createImageBitmap(file);
     try {
         const {width, height} = bitmap;
         if (!width || !height) throw new Error('图片读不出尺寸');
         const edge = Math.max(width, height);
+        if (anim && edge <= ANIM_LIMITS.edge && safe.size <= ANIM_LIMITS.bytes) return {blob: safe, w: width, h: height, anim};
+        const dropped = anim ? safe.size > ANIM_LIMITS.bytes ? 'bytes' : 'edge' : undefined;
+        if (anim) {
+            // 动图存不下：画第一帧（尺寸照样按长边 2560 限）。
+            const scale = Math.min(1, IMAGE_EDGE_LIMIT / edge), w = Math.round(width * scale), h = Math.round(height * scale);
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            canvas.getContext('2d').drawImage(bitmap, 0, 0, w, h);
+            const blob = await new Promise((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('图片处理失败')), 'image/png'));
+            canvas.width = canvas.height = 0;
+            return {blob, w, h, dropped};
+        }
         if (edge <= IMAGE_EDGE_LIMIT && /^image\/(?:png|jpeg|webp|gif)$/.test(file.type)) return {blob: file, w: width, h: height};
         const scale = Math.min(1, IMAGE_EDGE_LIMIT / edge), w = Math.round(width * scale), h = Math.round(height * scale);
         const canvas = document.createElement('canvas');

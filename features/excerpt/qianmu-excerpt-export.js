@@ -17,11 +17,13 @@ export function canvasLimits(view = globalThis) {
     return {side: 16384, area: 67_108_864};
 }
 
-// 记住的选择：{preset, w, h, lock}。自定且锁着时只有 w 算数（高按每页的比例）；解开时 w × h 是给每一页的框。
+// 记住的选择：{preset, w, h, lock, format}。自定且锁着时只有 w 算数（高按每页的比例）；解开时 w × h 是给每一页的框。
+// format：'png'（默认）或 'gif'（只在稿里有动图时出现；有动图的页导出 GIF，其余页仍是 PNG）。
+export const EXPORT_FORMATS = Object.freeze([['png', 'PNG'], ['gif', 'GIF']]);
 export function normalizeExportChoice(raw) {
     const value = isRecord(raw) ? raw : {};
     const preset = EXPORT_PRESETS.some(([key]) => key === value.preset) ? value.preset : '1';
-    return {preset, w: side(value.w), h: side(value.h), lock: value.lock !== false};
+    return {preset, w: side(value.w), h: side(value.h), lock: value.lock !== false, format: value.format === 'gif' ? 'gif' : 'png'};
 }
 // 这一页（页面 px：pageW × pageH）照这个选择时框里填的宽高与锁。长图页总是锁着（只给宽）。
 export function choiceSize(choice, pageW, pageH, {long = false} = {}) {
@@ -80,12 +82,22 @@ export function formatBytes(bytes) {
     return `约 ${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-// 浮层：下拉、宽 [锁] 高、像素与大小、超限时一行说明、导出按钮。
-// host：{ui: {make, button, textButton}, choice, page: {w, h, long}, pages（页数）, limits, features, onChange(choice), onExport(choice)}。
+// 浮层：（有动图时）PNG／GIF、下拉、宽 [锁] 高、像素与大小、超限时一行说明、导出按钮。
+// host：{ui: {make, button, textButton}, choice, page: {w, h, long}, pages（页数）, limits, features, onChange(choice), onExport(choice),
+// gif?: {plan(choice) → {width, height, frames, seconds, estimate, notes: [], pages（几页是动图）}}——稿里有动图时才给。
 export function buildExportPanel(host) {
     const {make, button, textButton} = host.ui, {w: pageW, h: pageH, long} = host.page, options = {long};
-    let choice = normalizeExportChoice(host.choice);
+    let choice = normalizeExportChoice(host.choice), format = host.gif ? choice.format : 'png';
     const form = make('form', 'qm-xs-export');
+    const formats = make('div', 'qm-xs-seg qm-xs-export-format');
+    formats.setAttribute('role', 'radiogroup'); formats.setAttribute('aria-label', '格式');
+    for (const [key, label] of EXPORT_FORMATS) {
+        const node = make('button', '', label); node.type = 'button'; node.dataset.format = key;
+        node.setAttribute('role', 'radio');
+        node.addEventListener('click', () => { format = key; paint(); });
+        formats.append(node);
+    }
+    formats.hidden = !host.gif;
     const select = make('select', 'qm-xs-select');
     select.setAttribute('aria-label', '导出尺寸');
     for (const [key, label] of EXPORT_PRESETS) { const option = make('option', '', label); option.value = key; select.append(option); }
@@ -103,9 +115,11 @@ export function buildExportPanel(host) {
     // 提交按钮：点它或在数字框里按回车都是导出。
     const go = textButton('导出', () => {}, 'is-primary');
     go.type = 'submit';
-    form.append(select, dims, size, limit, go);
+    form.append(formats, select, dims, size, limit, go);
+    const current = () => ({...choice, format});
     function paint(skip = null) {
         const now = choiceSize(choice, pageW, pageH, options), geometry = exportGeometry(choice, pageW, pageH, {long, limits: host.limits});
+        for (const node of formats.children) node.setAttribute('aria-checked', String(node.dataset.format === format));
         select.value = choice.preset;
         if (skip !== width) width.value = String(now.w);
         if (skip !== height) height.value = String(now.h);
@@ -114,11 +128,20 @@ export function buildExportPanel(host) {
         lock.setAttribute('aria-pressed', String(now.lock));
         lock.querySelector('.qm-xs-icon')?.replaceWith(host.ui.icon(now.lock ? 'link' : 'unlink'));
         lock.title = now.lock ? '解开宽高比' : '锁定宽高比'; lock.setAttribute('aria-label', lock.title);
-        const bytes = estimatePngBytes(geometry.width, geometry.height, host.features) * Math.max(1, host.pages || 1);
-        size.textContent = `${geometry.width} × ${geometry.height} px · ${formatBytes(bytes)}${host.pages > 1 ? ` · ${host.pages} 张` : ''}`;
-        limit.hidden = !geometry.clamped;
-        limit.textContent = geometry.clamped ? `超出浏览器画布上限，已按比例缩到 ${geometry.width} × ${geometry.height}` : '';
-        host.onChange?.(choice);
+        const notes = geometry.clamped ? [`超出浏览器画布上限，已按比例缩到 ${geometry.width} × ${geometry.height}`] : [];
+        if (format === 'gif') {
+            // 动图那几页：按 GIF 的上限排好的尺寸、帧数、时长；其余页照旧是 PNG。
+            const plan = host.gif.plan(current());
+            const rest = Math.max(0, (host.pages || 1) - plan.pages);
+            size.textContent = `${plan.width} × ${plan.height} px · ${plan.frames} 帧 · ${plan.seconds} 秒 · ${formatBytes(plan.estimate)}${plan.pages > 1 ? ` · ${plan.pages} 张` : ''}${rest ? ` ＋ ${rest} 张 PNG` : ''}`;
+            notes.push(...plan.notes);
+        } else {
+            const bytes = estimatePngBytes(geometry.width, geometry.height, host.features) * Math.max(1, host.pages || 1);
+            size.textContent = `${geometry.width} × ${geometry.height} px · ${formatBytes(bytes)}${host.pages > 1 ? ` · ${host.pages} 张` : ''}`;
+        }
+        limit.hidden = !notes.length;
+        limit.textContent = notes.join('；');
+        host.onChange?.(current());
     }
     select.addEventListener('change', () => { choice = pickExportPreset(choice, select.value, pageW, pageH, options); paint(); });
     const typed = (input, edit) => () => {
@@ -129,7 +152,7 @@ export function buildExportPanel(host) {
     width.addEventListener('input', typed(width, editExportWidth));
     height.addEventListener('input', typed(height, editExportHeight));
     for (const input of [width, height]) input.addEventListener('change', () => paint());
-    form.addEventListener('submit', event => { event.preventDefault(); host.onExport(choice); });
+    form.addEventListener('submit', event => { event.preventDefault(); host.onExport(current()); });
     paint();
     return {node: form, focus: () => select.focus()};
 }

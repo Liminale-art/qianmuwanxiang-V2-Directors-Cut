@@ -28,6 +28,23 @@ export async function fetchImageLink(link, {fetch = globalThis.fetch, base = glo
     return image;
 }
 
+// 分镜图库里的图：多是 ST 自己的地址（同源），也可能是 data:／blob: 地址或外链；一样按文件头认、40MB 为限。
+export async function fetchGalleryImage(link, {fetch = globalThis.fetch, base = globalThis.location?.href, signal} = {}) {
+    const value = String(link ?? '').trim();
+    if (!/^(?:data:image\/|blob:)/i.test(value)) return fetchImageLink(value, {fetch, base, signal});
+    let blob;
+    try { const response = await fetch(value, {signal}); if (!response.ok) throw new Error(String(response.status)); blob = await response.blob(); }
+    catch (error) {
+        if (error?.name === 'AbortError') throw error;
+        console.warn('[千幕] 书摘成图：图库的图读不出', error);
+        throw fail('这张图读不出来了', 'gallery_missing');
+    }
+    if (blob.size > LINK_IMAGE_BYTES) throw fail('图片超过 40MB', 'link_size');
+    const image = await safeImageBlob(blob);
+    if (!image) throw fail('这张图不是位图', 'link_type');
+    return image;
+}
+
 const encodePath = file => encodeURIComponent(file);
 // ST 的头像地址：原图（characters／User Avatars）取不到时用缩略图。
 export function avatarUrls({kind, file}) {

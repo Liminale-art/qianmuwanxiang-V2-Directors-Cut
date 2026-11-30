@@ -5472,7 +5472,95 @@ html[data-qm-theme-switching] [data-qm-theme] * {
   #story-director-modal.sd-coread-mode .sd-reader-import-fab { bottom: 84px; right: 18px; }
   #story-director-modal .sd-coread-home { grid-template-columns: minmax(0, 1fr); }
   #story-director-modal .sd-coread-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #story-director-modal .sd-coread-day-cover:nth-child(2) { display: none; }
+  #story-director-modal .sd-coread-day-mark { font-size: 9px; }
 }
+/* R7 首页：标题「幕伴」、宽块占满一行、在读的另几本、阅读目标圆环、月历、读过的书（书脊）、摘句、最近书友 */
+#story-director-modal .sd-coread-home-head { justify-content: space-between; align-items: center; margin-bottom: 0; }
+#story-director-modal .sd-coread-home-title { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: .12em; color: var(--sd-text); }
+#story-director-modal .sd-coread-slot { min-width: 0; }
+#story-director-modal .sd-coread-slot.is-wide { grid-column: 1 / -1; }
+/* 单格的块（阅读目标、摘句、留话、书友）落单时往前补空位；整理时按真实顺序排，不补。 */
+#story-director-modal .sd-coread-home:not(.is-editing) { grid-auto-flow: row dense; }
+#story-director-modal .sd-coread-day.has:not(:has(.sd-coread-day-books)) .sd-coread-day-n::after { content: ''; display: block; width: 4px; height: 4px; margin: 3px auto 0; border-radius: 50%; background: var(--sd-accent); }
+#story-director-modal .sd-coread-continue { flex-wrap: wrap; }
+#story-director-modal .sd-coread-others { flex: 1 1 100%; display: flex; gap: 10px; overflow-x: auto; padding-top: 4px; scrollbar-width: none; }
+#story-director-modal .sd-coread-other { all: unset; flex: 0 0 56px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
+#story-director-modal .sd-coread-other .sd-reader-card-cover { border-radius: 6px; font-size: 9px; }
+#story-director-modal .sd-coread-other:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 2px; border-radius: 6px; }
+#story-director-modal .sd-coread-today { flex-direction: row; align-items: center; gap: 14px; }
+#story-director-modal .sd-coread-goal { position: relative; flex: 0 0 88px; width: 88px; height: 88px; }
+#story-director-modal .sd-coread-goal svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+#story-director-modal .sd-coread-ring-bg, #story-director-modal .sd-coread-ring { fill: none; stroke-width: 7; }
+#story-director-modal .sd-coread-ring-bg { stroke: var(--sd-hairline); }
+#story-director-modal .sd-coread-ring { stroke: var(--sd-accent); stroke-linecap: round; transition: stroke-dasharray .5s ease; }
+#story-director-modal .sd-coread-goal-num { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+#story-director-modal .sd-coread-goal-num strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+#story-director-modal .sd-coread-goal-side { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+#story-director-modal .sd-coread-goal-step { display: flex; gap: 6px; }
+#story-director-modal .sd-coread-goal-step button, #story-director-modal .sd-coread-month-head button, #story-director-modal .sd-coread-span button, #story-director-modal .sd-coread-to-rank {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 28px; padding: 0 10px !important; margin: 0 !important;
+  border: 1px solid var(--sd-hairline) !important; border-radius: 9px !important; background: transparent !important; color: var(--sd-muted) !important; cursor: pointer; box-shadow: none !important; font-size: 12px;
+}
+#story-director-modal :is(.sd-coread-goal-step, .sd-coread-month-head) button:disabled { opacity: .3; cursor: default; }
+#story-director-modal .sd-coread-span button[aria-pressed="true"] { color: var(--sd-accent) !important; border-color: var(--sd-accent) !important; }
+#story-director-modal .sd-coread-month-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#story-director-modal .sd-coread-month-head strong { font-size: 14px; font-variant-numeric: tabular-nums; }
+#story-director-modal .sd-coread-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+#story-director-modal .sd-coread-wd { text-align: center; font-size: 11px; color: var(--sd-muted); }
+#story-director-modal .sd-coread-day {
+  all: unset; box-sizing: border-box; position: relative; min-width: 0; min-height: 46px; padding: 3px; border-radius: 8px; cursor: pointer;
+  display: flex; flex-direction: column; align-items: stretch; gap: 2px; background: var(--sd-glass-weak); color: var(--sd-muted);
+}
+#story-director-modal .sd-coread-day.has { color: var(--sd-text); }
+#story-director-modal .sd-coread-day.is-today { box-shadow: inset 0 0 0 1.5px var(--sd-accent); }
+#story-director-modal .sd-coread-day.on { background: var(--sd-glass); box-shadow: inset 0 0 0 2px var(--sd-text); }
+#story-director-modal .sd-coread-day:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 1px; }
+#story-director-modal .sd-coread-day-n { font-size: 11px; font-variant-numeric: tabular-nums; }
+#story-director-modal .sd-coread-day-books { display: flex; gap: 2px; justify-content: center; }
+#story-director-modal .sd-coread-day-cover { position: relative; flex: 0 0 auto; width: 18px; aspect-ratio: 3 / 4; border-radius: 2px; overflow: hidden; }
+#story-director-modal .sd-coread-day-cover .sd-reader-cover-ph { padding: 0; font-size: 0; }
+#story-director-modal .sd-coread-day-mark { font-size: 10px; line-height: 1.2; color: var(--sd-accent); text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#story-director-modal .sd-coread-month-day, #story-director-modal .sd-coread-spine-note { margin: 2px 0 0; min-height: 1.4em; font-size: 12.5px; color: var(--sd-muted); overflow-wrap: anywhere; }
+#story-director-modal .sd-coread-span { display: flex; gap: 6px; }
+#story-director-modal .sd-coread-spines { display: flex; align-items: flex-end; gap: 6px; overflow-x: auto; padding: 6px 2px 2px; perspective: 600px; scrollbar-width: thin; }
+#story-director-modal .sd-coread-spine { all: unset; position: relative; flex: 0 0 34px; height: 148px; cursor: pointer; transition: flex-basis .45s ease; transform-style: preserve-3d; }
+#story-director-modal .sd-coread-spine:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 2px; border-radius: 4px; }
+#story-director-modal .sd-coread-spine-face, #story-director-modal .sd-coread-spine-cover { position: absolute; inset: 0; border-radius: 4px; backface-visibility: hidden; transition: transform .45s ease; }
+#story-director-modal .sd-coread-spine-face {
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 8px 0; box-sizing: border-box;
+  background: hsl(var(--h) 32% 42%); color: #fff; box-shadow: inset -3px 0 0 rgba(0,0,0,.18);
+}
+#story-director-modal .sd-coread-spine-title { writing-mode: vertical-rl; font-size: 12px; letter-spacing: .1em; max-height: 120px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#story-director-modal .sd-coread-spine-face i { font-size: 10px; opacity: .8; }
+#story-director-modal .sd-coread-spine-cover { transform: rotateY(-90deg); transform-origin: left center; overflow: hidden; }
+#story-director-modal .sd-coread-spine-cover .sd-reader-cover-ph { padding: 8px; font-size: 10px; }
+#story-director-modal .sd-coread-spine.is-open { flex-basis: 104px; }
+#story-director-modal .sd-coread-spine.is-open .sd-coread-spine-face { transform: rotateY(90deg); transform-origin: right center; }
+#story-director-modal .sd-coread-spine.is-open .sd-coread-spine-cover { transform: rotateY(0); }
+#story-director-modal .sd-coread-spine-empty { margin: 4px 0; font-size: 13px; color: var(--sd-muted); }
+#story-director-modal .sd-coread-quote p { margin: 0; font-size: 15px; line-height: 1.8; }
+#story-director-modal .sd-coread-quote small { align-self: flex-end; }
+#story-director-modal .sd-coread-faces { display: flex; gap: 8px; flex-wrap: wrap; }
+#story-director-modal .sd-coread-pal-pick { all: unset; cursor: pointer; border-radius: 50%; }
+#story-director-modal .sd-coread-pal-pick.on .sd-coread-face { box-shadow: 0 0 0 2px var(--sd-accent); }
+#story-director-modal .sd-coread-pal-pick:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 2px; }
+#story-director-modal .sd-coread-pal-detail { display: flex; flex-direction: column; gap: 2px; }
+#story-director-modal .sd-coread-to-rank { align-self: flex-start; }
+@media (prefers-reduced-motion: reduce) { #story-director-modal :is(.sd-coread-spine, .sd-coread-spine-face, .sd-coread-spine-cover, .sd-coread-ring) { transition: none; } }
+/* R7 统计页：时段与星期竖条、速度、印记、今年 */
+#story-director-modal .sd-coread-cols { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; align-items: end; height: 96px; }
+#story-director-modal .sd-coread-cols > span { position: relative; height: 72px; display: flex; flex-direction: column; justify-content: flex-end; }
+#story-director-modal .sd-coread-cols i { display: block; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--sd-accent) 70%, transparent); }
+#story-director-modal .sd-coread-cols b { position: absolute; top: 100%; left: 0; margin-top: 4px; font-size: 10px; font-weight: 400; color: var(--sd-muted); font-variant-numeric: tabular-nums; }
+#story-director-modal .sd-coread-when { gap: 22px; }
+#story-director-modal :is(.sd-coread-speed, .sd-coread-year, .sd-coread-notes) > strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+#story-director-modal .sd-coread-marks ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 14px; }
+#story-director-modal .sd-coread-marks li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; font-size: 13px; color: var(--sd-muted); opacity: .6; }
+#story-director-modal .sd-coread-marks li.is-got { opacity: 1; color: var(--sd-text); }
+#story-director-modal .sd-coread-marks li b { font-weight: 600; }
+#story-director-modal .sd-coread-marks li.is-got b { color: var(--sd-accent); }
+#story-director-modal .sd-coread-marks li small { grid-column: 2; font-size: 11px; }
 
 /* ── 书架 ── */
 .sd-reader-lib { display: flex; flex-direction: column; gap: 14px; }

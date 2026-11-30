@@ -37,6 +37,14 @@
 - 许可：MIT；完整许可随包保留于 `vendor/foliate-js-78914aef/LICENSE`。
 - 固定提交与文件 SHA-256 见 `vendor/foliate-js-78914aef/VENDOR.json`。
 
+## gifenc
+
+`gifenc 1.0.3` 的 `dist/gifenc.esm.js`（GIF89a 编码、调色板量化、LZW），源文件未修改；只在书摘成图导出 GIF 时于后台线程（起不来时在主线程）按需加载，不接入普通启动路径。
+
+- 上游：https://github.com/mattdesl/gifenc
+- 许可：MIT；完整许可随包保留于 `vendor/gifenc-1.0.3/LICENSE`。
+- 固定版本、官方 npm 归档与文件摘要见 `vendor/gifenc-1.0.3/VENDOR.json`。
+
 ## Iconsax
 
 Icons by [Iconsax](https://iconsax.io/). Copyright Iconsax. Free License (proprietary), not MIT.

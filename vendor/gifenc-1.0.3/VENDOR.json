@@ -1,0 +1,20 @@
+{
+  "name": "gifenc",
+  "version": "1.0.3",
+  "upstream": "https://github.com/mattdesl/gifenc",
+  "tarball": "https://registry.npmjs.org/gifenc/-/gifenc-1.0.3.tgz",
+  "tarballSha256": "29470c10132cd66ecac3b4da025b57ab9ec35df6e40215947f22eb2f14a128d4",
+  "tarballSha1": "3a1a97fa5ab70ebefd000350b9aac8313b30b3aa",
+  "license": "MIT",
+  "scope": "Unmodified dist/gifenc.esm.js (GIF89a encoder, PnnQuant palette, LZW; no imports, no DOM) and its MIT notice (upstream LICENSE.md). Loaded only inside the excerpt studio's GIF export worker (or on the main thread if the worker cannot start); never fetched from a CDN. The trailing sourceMappingURL points to a map that is not shipped.",
+  "files": {
+    "gifenc.esm.js": {
+      "bytes": 9098,
+      "sha256": "217761244379253ba5815510d3048a4fb1f4c4dbe9fb51a5cfbfe26f34eec093"
+    },
+    "LICENSE": {
+      "bytes": 1083,
+      "sha256": "47bc590c39d8ccccfc544875a9faebf44bafa828ef20315b396b5d0629f0cfd6"
+    }
+  }
+}

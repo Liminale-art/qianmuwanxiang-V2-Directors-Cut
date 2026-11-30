@@ -1,4 +1,4 @@
-// 书摘成图 · 两个挑选浮层：插入摘录（收藏／划线／笔记，按段打勾，可跨几条）与选头像（这条摘录的角色、用户人设、角色列表）。
+// 书摘成图 · 挑选浮层：插入摘录（收藏／划线／笔记，按段打勾，可跨几条）、选头像（这条摘录的角色、用户人设、角色列表）与从分镜图库选图。
 // 只画界面；读来源、写稿件都交给调用方。ui：排版台的 {make, button, textButton, icon}。
 const LIST_STEP = 60;
 
@@ -100,6 +100,47 @@ export function buildExcerptPicker({ui, sources, onConfirm, onCancel}) {
         head.querySelector('button')?.focus?.();
     }
     void render();
+    return {node: box, focus: () => search.focus()};
+}
+
+// 从分镜图库选图：搜索（与图库自己的搜索同一套匹配：提示词、标签、角色、合集名……）与合集筛选，下面是缩略图格子。
+// gallery：{records（新的在前）, src(record) → 图的地址, browse() → {collections: [{id, name}], memberships(record) → 合集编号, match(record, query)}}
+// （只读，见 index.js 的 excerptGallery；browse 要算合集与出处，打开浮层时才算一次）；onPick(record)。
+const GALLERY_STEP = 40;
+export function buildGalleryPicker({ui, gallery, onPick}) {
+    const {make, textButton} = ui;
+    const box = make('div', 'qm-xs-source qm-xs-gallery'), tools = make('div', 'qm-xs-source-bar'), search = make('input'), sets = make('select', 'qm-xs-select');
+    const grid = make('div', 'qm-xs-gallery-grid');
+    search.type = 'search'; search.placeholder = '搜索'; search.setAttribute('aria-label', '搜索图库');
+    sets.setAttribute('aria-label', '合集');
+    let browse = null;
+    try { browse = gallery.browse?.() || null; }
+    catch (error) { console.warn('[千幕] 书摘成图：图库的合集与搜索没算出来，只列图', error); }
+    const collections = Array.isArray(browse?.collections) ? browse.collections : [];
+    sets.append(...[{id: '', name: '全部'}, ...collections].map(entry => { const option = make('option', '', entry.name); option.value = entry.id; return option; }));
+    sets.hidden = !collections.length;
+    tools.append(search, sets);
+    let shown = GALLERY_STEP, timer = 0;
+    function paint() {
+        const query = search.value.trim(), set = sets.value;
+        const list = (gallery?.records || []).filter(record => (!set || browse.memberships(record).includes(set))
+            && (!query || (browse ? browse.match(record, query) : String(record.prompt || '').toLocaleLowerCase().includes(query.toLocaleLowerCase()))));
+        const tiles = list.slice(0, shown).map(record => {
+            const tile = make('button', 'qm-xs-gallery-tile'); tile.type = 'button';
+            tile.setAttribute('aria-label', '选这张图');
+            const img = make('img'); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.referrerPolicy = 'no-referrer'; img.src = gallery.src(record);
+            tile.append(img);
+            tile.addEventListener('click', () => onPick(record));
+            return tile;
+        });
+        grid.replaceChildren(...tiles);
+        if (!list.length) grid.append(make('div', 'qm-xs-menu-empty', query || set ? '没有找到' : '图库里还没有图'));
+        if (list.length > shown) grid.append(textButton('显示更多', () => { shown += GALLERY_STEP; paint(); }, 'is-wide'));
+    }
+    search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { shown = GALLERY_STEP; paint(); }, 160); });
+    sets.addEventListener('change', () => { shown = GALLERY_STEP; paint(); });
+    paint();
+    box.append(tools, grid);
     return {node: box, focus: () => search.focus()};
 }
 

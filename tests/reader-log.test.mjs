@@ -110,3 +110,37 @@ test('an import that replaces the stored record is not overwritten by the live c
   log.reload();
   assert.equal(log.reading, '', 'reload ends an open session without writing it over the reloaded record');
 });
+
+test('R7: each day keeps time and characters per book, the first read, lines with a companion and highlight quotes; bad parts are dropped', async () => {
+  const { createReaderLog, normalizeReaderLog, readerSummary } = await import('../features/reader/qianmu-reader-log.js');
+  let t = new Date(2026, 10, 30, 1, 0, 0).getTime();
+  const fired = [];
+  const log = createReaderLog({ now: () => t, onMark: marks => fired.push(...marks.map(mark => mark.id)) });
+  log.open('b1', { pal: { key: 'pal.png', name: '书友' }, pos: 0 });
+  for (let i = 1; i <= 24; i++) { t += 30000; log.touch(); log.tick(); log.progress(i * 400); }
+  log.talk({ bookId: 'b1', pal: { key: 'pal.png', name: '书友' }, lines: [{ who: 'user', text: '在吗' }], said: 3 });
+  log.talk({ bookId: 'b1', pal: { key: 'pal.png', name: '书友' }, lines: [{ who: 'pal', text: '在' }], said: 2 });
+  log.quote('b1', '春水碧于天'); log.quote('b1', '春水碧于天');
+  log.close();
+  const data = log.data;
+  assert.deepEqual(Object.keys(data.daily), ['2026-11-30']);
+  assert.ok(data.daily['2026-11-30'].b1[0] > 0 && data.daily['2026-11-30'].b1[1] === 9600);
+  assert.ok(data.books.b1.first > 0);
+  assert.equal(data.pals['pal.png'].said, 5);
+  assert.deepEqual(data.quotes.map(item => item.text), ['春水碧于天'], '同一句只留一次');
+  assert.ok(fired.includes('kaijuan') && fired.includes('yedu'), '读满十分钟、零点到四点在读');
+  assert.equal(new Set(fired).size, fired.length, '同一个印记只达成一次');
+  const again = normalizeReaderLog({ ...data, daily: { nope: {}, '2026-11-29': { b2: 'x' } }, marks: { made: { at: 1, day: '2026-11-30' }, kaijuan: data.marks.kaijuan }, quotes: [{ text: '没书' }] });
+  assert.deepEqual([Object.keys(again.daily), Object.keys(again.marks), again.quotes], [[], ['kaijuan'], []]);
+  const summary = readerSummary(data, [{ id: 'b1', title: '书' }], t);
+  assert.equal(summary.quote.text, '春水碧于天'); assert.equal(summary.recentPals[0].said, 5);
+});
+
+test('R7 marks: streaks, a long day, many lines, finishing with a companion', async () => {
+  const { newMarks, streakOf } = await import('../features/reader/qianmu-reader-marks.js');
+  const days = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`2026-11-${String(24 + i).padStart(2, '0')}`, 60000]));
+  assert.equal(streakOf(days, '2026-11-30'), 7); assert.equal(streakOf(days, '2026-12-01'), 7, '今天还没读：从昨天数起'); assert.equal(streakOf(days, '2026-12-02'), 0);
+  const at = new Date(2026, 10, 30, 15, 0, 0).getTime();
+  const log = { time: { days: { ...days, '2026-11-30': 3 * 3600000 } }, days: { '2026-11-30': 50000 }, pals: { p: { said: 100 } }, books: { b: { done: at, pals: ['p'] } }, marks: { kaijuan: { at, day: '2026-11-30' } } };
+  assert.deepEqual(newMarks(log, { at }).map(mark => mark.id).sort(), ['changdu', 'duitan', 'qiri', 'tongdu', 'wanyan', 'zhongjuan'].sort());
+});

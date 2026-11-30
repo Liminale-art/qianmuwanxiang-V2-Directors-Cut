@@ -127,7 +127,7 @@ test('long page with a background layer: the layer follows the page height', () 
 test('export size: presets fill the numbers, the lock keeps the page ratio, editing a number switches to custom', () => {
     const W = 1080, H = 1440;
     const start = normalizeExportChoice(null);
-    assert.deepEqual(start, {preset: '1', w: 0, h: 0, lock: true});
+    assert.deepEqual(start, {preset: '1', w: 0, h: 0, lock: true, format: 'png'});
     assert.deepEqual(choiceSize(start, W, H), {w: 1080, h: 1440, lock: true});
     assert.deepEqual(choiceSize(pickExportPreset(start, '3', W, H), W, H), {w: 3240, h: 4320, lock: true});
     let choice = editExportWidth(pickExportPreset(start, '2', W, H), 1500, W, H);

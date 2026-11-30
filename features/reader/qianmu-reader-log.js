@@ -2,11 +2,14 @@
 // 时长与微醺记录同一套规则（createUsageTracker）：页面看得见、两次操作相隔不超过两分钟才算，最后一次操作后的空闲不算；
 // 只在一本书打开着的时候算。按天、按钟点、按书友由它记，这里再按书记一份。
 // 读过的字：读位往前走了多少字；往回翻不扣，回翻后重读到原处之前不重复算；一下跳得太远（目录、拖进度）不算。
-// 只存数字和最近对话的几句摘录，不存书的正文；不发任何请求。
-import { createUsageTracker, normalizeUsage, usageSummary, dayKey, zoneShift } from '../../qianmu-usage-tracker.js?v=1.59.646';
+// 只存数字、最近对话的几句摘录与几句划线摘句，不存书的正文；不发任何请求。
+// R7（用户 2026-11-30）：每天每本书各读了多久、多少字（daily），每本书第一次读的时刻（first），和每位书友聊过几句（said），
+// 划线摘句（quotes，首页「今日摘句」用），以及自然达成的印记（marks，只有文字）。
+import { createUsageTracker, normalizeUsage, usageSummary, dayKey, zoneShift } from '../../qianmu-usage-tracker.js?v=1.59.647';
+import { newMarks, READER_MARKS } from './qianmu-reader-marks.js';
 
 export const READ_JUMP_CHARS = 12000;
-const PALS_PER_BOOK = 12, BOOK_LIMIT = 600, DAY_LIMIT = 800, PAL_LIMIT = 400, TALK_LINES = 4, TALK_CHARS = 160;
+const PALS_PER_BOOK = 12, BOOK_LIMIT = 600, DAY_LIMIT = 800, PAL_LIMIT = 400, TALK_LINES = 4, TALK_CHARS = 160, QUOTE_LIMIT = 40, QUOTE_CHARS = 120, DAILY_BOOKS = 12;
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 const num = value => Number.isFinite(value) && value > 0 ? value : 0;
 const entries = value => Object.entries(value && typeof value === 'object' ? value : {});
@@ -21,17 +24,27 @@ function normalizeTalk(value) {
 
 /** 读入已存的记录；格式不对的部分丢掉，绝不抛错。 */
 export function normalizeReaderLog(value) {
-    const out = { time: normalizeUsage(value?.time), books: {}, days: {}, pals: {}, talk: normalizeTalk(value?.talk) };
+    const out = { time: normalizeUsage(value?.time), books: {}, days: {}, pals: {}, talk: normalizeTalk(value?.talk), daily: {}, marks: {}, quotes: [] };
     for (const [id, item] of entries(value?.books)) {
         if (!id || id.length > 120 || !item || typeof item !== 'object') continue;
         const pals = Array.isArray(item.pals) ? [...new Set(item.pals.filter(key => typeof key === 'string' && key && key.length <= 240))].slice(0, PALS_PER_BOOK) : [];
-        out.books[id] = { ms: Math.round(num(item.ms)), chars: Math.round(num(item.chars)), mark: Math.round(num(item.mark)), last: num(item.last), ...(num(item.done) ? { done: num(item.done) } : {}), ...(pals.length ? { pals } : {}) };
+        out.books[id] = { ms: Math.round(num(item.ms)), chars: Math.round(num(item.chars)), mark: Math.round(num(item.mark)), last: num(item.last), ...(num(item.first) ? { first: num(item.first) } : {}), ...(num(item.done) ? { done: num(item.done) } : {}), ...(pals.length ? { pals } : {}) };
     }
     for (const [key, chars] of entries(value?.days)) if (DAY_KEY.test(key) && num(chars)) out.days[key] = Math.round(chars);
     for (const [key, item] of entries(value?.pals)) {
         if (!key || key.length > 240 || !item || typeof item !== 'object') continue;
-        out.pals[key] = { name: clip(item.name, 120), chars: Math.round(num(item.chars)), last: num(item.last), ...(item.avatar ? { avatar: clip(item.avatar, 600) } : {}) };
+        out.pals[key] = { name: clip(item.name, 120), chars: Math.round(num(item.chars)), last: num(item.last), ...(num(item.said) ? { said: Math.round(num(item.said)) } : {}), ...(item.avatar ? { avatar: clip(item.avatar, 600) } : {}) };
     }
+    // 每天每本书：[时长毫秒, 字数]；一天至多十二本。
+    for (const [key, day] of entries(value?.daily)) {
+        if (!DAY_KEY.test(key)) continue;
+        const books = entries(day).filter(([id, pair]) => id && id.length <= 120 && Array.isArray(pair)).map(([id, pair]) => [id, [Math.round(num(pair[0])), Math.round(num(pair[1]))]])
+            .filter(([, pair]) => pair[0] || pair[1]).slice(0, DAILY_BOOKS);
+        if (books.length) out.daily[key] = Object.fromEntries(books);
+    }
+    for (const [id, item] of entries(value?.marks)) if (READER_MARKS.some(mark => mark.id === id) && num(item?.at) && DAY_KEY.test(item?.day || '')) out.marks[id] = { at: num(item.at), day: item.day };
+    out.quotes = (Array.isArray(value?.quotes) ? value.quotes : []).map(item => ({ bookId: clip(item?.bookId, 120), text: clip(item?.text, QUOTE_CHARS), at: num(item?.at) }))
+        .filter(item => item.bookId && item.text).slice(-QUOTE_LIMIT);
     return out;
 }
 
@@ -44,16 +57,29 @@ export function readAdvance({ mark = 0, last = null, pos, limit = READ_JUMP_CHAR
     return { add: Math.max(0, at - Math.max(mark, last)), mark: Math.max(mark, at), last: at };
 }
 
-export function createReaderLog({ load = () => null, save = () => {}, now = () => Date.now(), visible = () => true, focused = () => true, busy = () => false, ...timing } = {}) {
+export function createReaderLog({ load = () => null, save = () => {}, now = () => Date.now(), visible = () => true, focused = () => true, busy = () => false, onMark = () => {}, ...timing } = {}) {
     let data = normalizeReaderLog(load()), tracker = null;
     let open = null;   // { bookId, pal: {key,name,avatar}|null, last }
     const persist = () => save(data);
     const bookOf = id => data.books[id] ||= { ms: 0, chars: 0, mark: 0, last: 0 };
+    const todayKey = at => dayKey(at + zoneShift(at, data.time.zone));
+    // 今天这本书：[时长, 字数]。
+    const dayBook = (id, at) => { const key = todayKey(at), day = data.daily[key] ||= {}; return day[id] ||= [0, 0]; };
+    // 新达成的印记：记下（哪天、几时），交给调用方提示一句。
+    const checkMarks = (at, reading) => {
+        const fresh = newMarks(data, { at, reading });
+        if (!fresh.length) return;
+        for (const mark of fresh) data.marks[mark.id] = { at: mark.at, day: mark.day };
+        persist();
+        try { onMark(fresh); } catch (error) { console.warn('[千幕] 印记提示没有显示', error); }
+    };
     const trim = () => {
         const books = Object.entries(data.books).sort((a, b) => b[1].last - a[1].last);
         for (const [id] of books.slice(BOOK_LIMIT)) delete data.books[id];
         const days = Object.keys(data.days).sort();
         for (const key of days.slice(0, Math.max(0, days.length - DAY_LIMIT))) delete data.days[key];
+        const daily = Object.keys(data.daily).sort();
+        for (const key of daily.slice(0, Math.max(0, daily.length - DAY_LIMIT))) delete data.daily[key];
         const pals = Object.entries(data.pals).sort((a, b) => b[1].last - a[1].last);
         for (const [key] of pals.slice(PAL_LIMIT)) delete data.pals[key];
     };
@@ -62,7 +88,7 @@ export function createReaderLog({ load = () => null, save = () => {}, now = () =
             load: () => data.time, save: () => { trim(); persist(); }, now, focused, busy,
             visible: () => !!open && visible(),
             character: () => open?.pal || null,
-            onBook: add => { if (!open) return; const book = bookOf(open.bookId); book.ms += add; book.last = now(); },
+            onBook: add => { if (!open) return; const at = now(), book = bookOf(open.bookId); book.ms += add; book.last = at; book.first ||= at; dayBook(open.bookId, at)[0] += add; checkMarks(at, true); },
             ...timing,
         });
         data.time = tracker.data;
@@ -96,17 +122,27 @@ export function createReaderLog({ load = () => null, save = () => {}, now = () =
                 const key = dayKey(at + zoneShift(at, data.time.zone));
                 data.days[key] = (data.days[key] || 0) + step.add;
                 book.chars += step.add;
+                dayBook(open.bookId, at)[1] += step.add;
                 if (open.pal) (data.pals[open.pal.key] ||= { name: open.pal.name, chars: 0, last: at }).chars += step.add;
             }
             if (done && !book.done) book.done = at;
-            if (step.add || done) persist();
+            if (step.add || done) { persist(); checkMarks(at, true); }
             return step.add;
         },
         /** 最近一次书友对话：只留最后几句，每句截短。at：最后一句的时间。 */
-        talk({ bookId, at = 0, pal = null, user = '', lines = [] } = {}) {
+        /** said：这一次比上次多了几句（和这位书友一共聊过几句，印记「对谈」用）。 */
+        talk({ bookId, at = 0, pal = null, user = '', lines = [], said = 0 } = {}) {
             const next = normalizeTalk({ bookId, at: num(at) || now(), pal, user, lines });
             if (!next) return;
-            data.talk = next; persist();
+            data.talk = next;
+            if (next.pal.key && num(said)) { const item = data.pals[next.pal.key] ||= { name: next.pal.name, chars: 0, last: now() }; item.said = (item.said || 0) + Math.round(said); }
+            persist(); checkMarks(now(), false);
+        },
+        /** 划了一句线：留进摘句（首页「今日摘句」从这里挑），至多四十句。 */
+        quote(bookId, text) {
+            const item = { bookId: clip(bookId, 120), text: clip(text, QUOTE_CHARS), at: now() };
+            if (!item.bookId || !item.text || data.quotes.some(q => q.bookId === item.bookId && q.text === item.text)) return;
+            data.quotes = [...data.quotes, item].slice(-QUOTE_LIMIT); persist();
         },
         get reading() { return open ? open.bookId : ''; },
         touch: () => tracker.touch(), pause: () => tracker.pause(), tick: () => tracker.tick(),
@@ -127,7 +163,29 @@ export function readerSummary(value, books = [], at = Date.now()) {
     const pals = [...keys].map(key => { const t = log.time.chars[key] || {}, c = log.pals[key] || {}; return { key, name: c.name || t.name || '', avatar: c.avatar || t.avatar || '', ms: t.ms || 0, chars: c.chars || 0, last: c.last || 0 }; })
         .filter(item => item.ms > 0 || item.chars > 0).sort((a, b) => b.ms - a.ms || b.chars - a.chars);
     const allChars = Object.values(log.days).reduce((sum, n) => sum + n, 0);
-    return {
+    const today = dayKey(wall), year = today.slice(0, 4);
+    // 首页与统计（R7）要的几样：都由已有数字算出。
+    const extra = {
+        // 每位书友：一起读过几本、聊过几句（最近的在前）。
+        recentPals: pals.map(pal => ({ ...pal, said: log.pals[pal.key]?.said || 0, books: Object.values(log.books).filter(book => book.pals?.includes(pal.key)).length }))
+            .sort((a, b) => b.last - a.last),
+        // 在读：还没读完、还在书架上的，最近读的在前。
+        reading: ranked.filter(item => !item.done).sort((a, b) => b.last - a.last),
+        daily: log.daily, marks: log.marks, todayKey: today, dayMs: log.time.days,
+        // 钟点（24 格，毫秒）与星期（周一起，7 格，毫秒）。
+        hours: log.time.hours,
+        weekdays: Object.entries(log.time.days).reduce((acc, [key, ms]) => { acc[(new Date(`${key}T12:00:00`).getDay() + 6) % 7] += ms; return acc; }, Array(7).fill(0)),
+        // 阅读速度：每小时多少字（读过的字 ÷ 读的时长）；读完的书各用了几天、读了多久。
+        speed: time.all > 0 ? Math.round(allChars / (time.all / 3600000)) : 0,
+        finishedBooks: ranked.filter(item => item.done).map(item => ({ ...item, days: item.first ? Math.max(1, Math.ceil((item.done - item.first) / 86400000)) : 0 })).sort((a, b) => b.done - a.done),
+        thisYear: { ms: time.year, chars: Object.entries(log.days).filter(([key]) => key.startsWith(year)).reduce((sum, [, n]) => sum + n, 0),
+            finished: ranked.filter(item => item.done && dayKey(item.done + zoneShift(item.done, log.time.zone)).startsWith(year)).length, label: year },
+        // 今日摘句：书架上还在的书里划过的句子，按日子轮着挑一句（同一天总是同一句）。
+        quote: (() => { const list = log.quotes.filter(item => shelf.has(item.bookId)); if (!list.length) return null;
+            const seed = [...today].reduce((sum, ch) => sum * 31 + ch.charCodeAt(0) >>> 0, 7), item = list[seed % list.length];
+            return { ...item, book: shelf.get(item.bookId) }; })(),
+    };
+    return { ...extra,
         today: { ms: time.today, chars: log.days[dayKey(wall)] || 0 },
         week: time.week, month: time.month, year: time.year, all: { ms: time.all, chars: allChars },
         streak: time.streak, longest: time.longest, activeDays: time.activeDays,
