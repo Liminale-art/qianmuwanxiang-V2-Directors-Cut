@@ -792,3 +792,18 @@
 .ym-var-history { margin: 4px 0 2px; padding-left: 1.4em; color: var(--ym-muted); font-size: var(--ym-type-caption); line-height: 1.7; white-space: pre-wrap; }
 .ym-var-empty { margin: 4px 2px; }
 @media (max-width: 520px) { .ym-var-key { max-width: 40%; } .ym-var-acts .ym-button { padding: 3px 4px; } }
+/* 状态页顶上的「变量／亲历」两个页签。 */
+.ym-state-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.ym-state-tab[aria-selected="true"] { border-color: var(--ym-accent); background: color-mix(in srgb, var(--ym-accent) 13%, transparent); }
+/* 亲历：每个人一张卡，卡首名字、记不记、常驻／不记、补记；片段下一行是难忘程度与勾起它的细节，再下面是后来才明白。 */
+.ym-rec-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
+.ym-rec-head .ym-var-entity { margin: 0; }
+.ym-rec-head .ym-rec-add { margin-left: auto; }
+.ym-rec-pin.is-on, .ym-rec-mute.is-on { color: var(--ym-accent); border-color: var(--ym-accent); }
+.ym-rec-group.is-mute, .ym-rec-group.is-pending { opacity: .78; }
+.ym-rec-feel { border-color: var(--ym-accent); color: var(--ym-accent); }
+.ym-rec-meta { margin: 2px 0 0; color: var(--ym-muted); font-size: var(--ym-type-caption); overflow-wrap: anywhere; }
+.ym-rec-later { margin: 3px 0 0; padding-left: 10px; border-left: 2px solid var(--ym-border); color: var(--ym-muted); font-size: var(--ym-type-caption); overflow-wrap: anywhere; }
+.ym-rec-pair { display: flex; gap: 10px; }
+.ym-rec-pair > .ym-field { flex: 1 1 0; }
+.ym-dialog .ym-var-form textarea { min-height: 4.5em; }

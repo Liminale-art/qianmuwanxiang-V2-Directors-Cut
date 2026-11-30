@@ -1,0 +1,127 @@
+// 「状态」页里的「亲历」：按人列出各自记得的片段（情绪、强度、勾起它的细节、后来才明白），以及记谁的名单。
+// 角色与用户一直记；其他人可设「常驻」或「不记」。片段可改（记为手写，重新总结时不换掉）、可删（点两下）、可补记。界面不带说明小字。
+import { createYimuIcon } from './icons.mjs';
+import { shownFloor } from './contract.mjs';
+import { FEELS, STEADY_BATCHES, personKey } from './recollect-contract.mjs';
+import { faded } from './recollect-core.mjs';
+
+const CONFIRM_MS = 4000;
+const plain = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+
+/** 页面要的分组：角色、用户在前，然后常驻的（按最近的片段排），然后只出现过一批的「待定」，最后「不记」的。 */
+export function recollectGroups(state = {}, query = '') {
+    const data = state.document?.recollect || { fragments: [], people: [] }, floor = (state.snapshot?.messages?.length || 0) + 1, q = plain(query);
+    const char = String(state.snapshot?.name || '').trim(), user = String(state.snapshot?.userName || '').trim();
+    const groups = new Map();
+    const group = name => { const key = personKey(name); if (!groups.has(key)) groups.set(key, { name, key, items: [], latest: 0 }); return groups.get(key); };
+    for (const name of [char, user]) if (name) group(name);
+    for (const person of data.people) Object.assign(group(person.name), { person });
+    for (const item of data.fragments) {
+        if (q && !plain(`${item.who}${item.text}${item.gist}${item.cues.join('')}`).includes(q)) continue;
+        const target = group(item.who); target.items.push({ ...item, faded: faded(item, floor) }); target.latest = Math.max(target.latest, item.floor);
+    }
+    const status = item => item.key === personKey(char) || item.key === personKey(user) ? 'always' : item.person?.mute ? 'mute' : item.person?.pin ? 'pin' : (item.person?.batches.length || 0) >= STEADY_BATCHES ? 'steady' : 'pending';
+    const order = { always: 0, pin: 1, steady: 1, pending: 2, mute: 3 };
+    return [...groups.values()].map(item => ({ ...item, status: status(item), items: item.items.sort((a, b) => b.floor - a.floor) }))
+        .filter(item => !q || item.items.length || plain(item.name).includes(q))
+        .filter(item => item.status === 'always' ? item.items.length || !q : true)
+        .sort((a, b) => order[a.status] - order[b.status] || (a.status === 'always' ? (a.key === personKey(char) ? -1 : 1) : 0) || b.latest - a.latest);
+}
+const STATUS_LABELS = { always: '一直记', pin: '常驻', steady: '常驻', pending: '待定', mute: '不记' };
+
+export function mountRecollectView({ document = globalThis.document, onAction = async () => false } = {}) {
+    if (!document?.createElement) throw new TypeError('忆幕亲历页缺少文档容器');
+    const el = (tag, className, text) => { const node = document.createElement(tag); if (className) node.className = className; if (text !== undefined) node.textContent = text; return node; };
+    const button = (label, handler, className = '', icon = '') => {
+        const node = el('button', `ym-button ym-small ${icon ? 'ym-icon-button ' : ''}${className}`.trim(), icon ? undefined : label);
+        node.type = 'button'; node.setAttribute('aria-label', label); node.title = label;
+        if (icon) node.append(createYimuIcon(icon, { document }));
+        node.addEventListener('click', event => { event.stopPropagation(); handler(node); });
+        return node;
+    };
+    const run = async (type, payload) => { try { return await onAction(type, payload); } catch { return false; } };
+    let state = {}, signature = '', editing = null;
+    const timers = new Set();
+    const element = el('div', 'ym-var-page ym-rec-page');
+    const bar = el('div', 'ym-card ym-var-bar');
+    const search = el('input', 'ym-var-search'); search.type = 'search'; search.placeholder = '找人或片段'; search.setAttribute('aria-label', '找人或片段');
+    const add = button('补记', () => showForm(null), 'ym-var-add', 'plus');
+    bar.append(search, add);
+    const form = el('form', 'ym-card ym-var-form'); form.hidden = true;
+    const field = (name, label, tag = 'input') => { const wrap = el('label', 'ym-field'), input = el(tag); input.name = name; input.setAttribute('aria-label', label); wrap.append(el('span', '', label), input); return { wrap, input }; };
+    const who = field('who', '谁'), body = field('text', '记得什么', 'textarea'), gist = field('gist', '大意'), cues = field('cues', '勾起它的细节');
+    const choose = (name, label, options) => { const wrap = el('label', 'ym-field'), select = el('select'); select.name = name; select.setAttribute('aria-label', label);
+        for (const [value, text] of options) { const option = el('option', '', text); option.value = value; select.append(option); } wrap.append(el('span', '', label), select); return { wrap, input: select }; };
+    const feel = choose('feel', '情绪', [['', '—'], ...FEELS.map(name => [name, name])]), strength = choose('strength', '难忘程度', [1, 2, 3, 4, 5].map(n => [String(n), String(n)]));
+    const pair = el('div', 'ym-rec-pair'); pair.append(feel.wrap, strength.wrap);
+    const save = el('button', 'ym-button ym-primary ym-small', '存下'); save.type = 'submit';
+    const foot = el('div', 'ym-actions ym-var-form-foot'); foot.append(button('算了', () => hideForm()), save);
+    form.append(who.wrap, body.wrap, gist.wrap, pair, cues.wrap, foot);
+    const list = el('div', 'ym-var-list'), empty = el('p', 'ym-muted ym-var-empty', '还没有记录');
+    element.append(bar, form, list, empty);
+
+    function showForm(item, name = '') {
+        editing = item?.id || null;
+        who.input.value = item?.who || name; body.input.value = item?.text || ''; gist.input.value = item?.gist || ''; cues.input.value = (item?.cues || []).join('、');
+        feel.input.value = item?.feel || ''; strength.input.value = String(item?.strength || 3);
+        who.input.disabled = Boolean(item); form.hidden = false; (item ? body.input : name ? body.input : who.input).focus?.();
+    }
+    function hideForm() { form.hidden = true; editing = null; }
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const payload = { who: who.input.value.trim(), text: body.input.value.trim(), gist: gist.input.value.trim(), feel: feel.input.value, strength: Number(strength.input.value) || 3,
+            cues: cues.input.value.split(/[、,，;；]/).map(item => item.trim()).filter(Boolean).slice(0, 3), ...(editing ? { itemId: editing } : {}) };
+        if (!payload.who || !payload.text) { form.dataset.shake = '1'; return; }
+        delete form.dataset.shake; save.disabled = true;
+        const done = await run('memEdit', payload);
+        save.disabled = false;
+        if (done !== false) hideForm();
+    });
+    search.addEventListener('input', () => draw(true));
+
+    function fragment(item) {
+        const node = el('div', `ym-var-row ym-rec-row${item.faded ? ' is-faded' : ''}`); node.dataset.id = item.id;
+        const main = el('div', 'ym-var-main');
+        if (item.feel) main.append(el('span', 'ym-var-tag ym-rec-feel', item.feel));
+        main.append(el('span', 'ym-var-value', item.faded && item.gist ? item.gist : item.text), el('span', 'ym-var-from', `#${shownFloor(item.floor)}`));
+        const acts = el('div', 'ym-actions ym-var-acts');
+        acts.append(button('修改', () => showForm(item), '', 'edit'), button('删除', node => {
+            if (!node.hasAttribute('data-armed')) {
+                node.setAttribute('data-armed', 'true'); node.setAttribute('aria-label', '再点删除'); node.title = '再点删除';
+                const timer = setTimeout(() => { timers.delete(timer); node.removeAttribute('data-armed'); node.setAttribute('aria-label', '删除'); node.title = '删除'; }, CONFIRM_MS); timers.add(timer);
+                return;
+            }
+            node.disabled = true; void run('memRemove', { itemId: item.id });
+        }, 'ym-var-remove', 'trash'));
+        main.append(acts); node.append(main);
+        const meta = [`${'●'.repeat(item.strength)}${'○'.repeat(5 - item.strength)}`, ...item.cues, ...(item.date ? [item.date] : [])];
+        node.append(el('p', 'ym-rec-meta', meta.join(' · ')));
+        for (const note of item.later || []) node.append(el('p', 'ym-rec-later', `后来才明白：${note.text}`));
+        return node;
+    }
+    function person(group) {
+        const card = el('section', `ym-card ym-var-group ym-rec-group is-${group.status}`);
+        const head = el('div', 'ym-rec-head');
+        head.append(el('h3', 'ym-var-entity', group.name), el('span', 'ym-var-tag', STATUS_LABELS[group.status]));
+        if (group.status !== 'always') {
+            const pinned = group.person?.pin === true, muted = group.person?.mute === true;
+            head.append(button(pinned ? '取消常驻' : '常驻', () => run('memPerson', { name: group.name, pin: !pinned }), `ym-rec-pin${pinned ? ' is-on' : ''}`),
+                button(muted ? '恢复记录' : '不记', () => run('memPerson', { name: group.name, mute: !muted }), `ym-rec-mute${muted ? ' is-on' : ''}`));
+        }
+        head.append(button(`给${group.name}补记`, () => showForm(null, group.name), 'ym-rec-add', 'plus'));
+        card.append(head, ...group.items.map(fragment));
+        return card;
+    }
+    function draw(force = false) {
+        const groups = recollectGroups(state, search.value), next = JSON.stringify(groups);
+        if (!force && next === signature) return;
+        signature = next;
+        list.replaceChildren(...groups.map(person));
+        empty.hidden = groups.some(group => group.items.length);
+    }
+    return {
+        element,
+        render(next) { state = next || {}; add.disabled = !state.document?.enabled; draw(); },
+        destroy() { for (const timer of timers) clearTimeout(timer); timers.clear(); element.remove(); },
+    };
+}

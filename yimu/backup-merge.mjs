@@ -8,6 +8,7 @@ import {normalizeEntryOrder} from './timeline.mjs';
 import {validateScenes} from './scene-contract.mjs';
 import {mergeHeart} from './heart-contract.mjs';
 import {mergeVariables} from './variable-contract.mjs';
+import {mergeRecollect} from './recollect-contract.mjs';
 
 const clone = value => structuredClone(value);
 const stable = value => JSON.stringify(value, (_key, item) => item && typeof item === 'object' && !Array.isArray(item)
@@ -140,6 +141,7 @@ export function mergeBackupDocument(current, incoming, {operationId, packageId} 
     if (imported.heart) document.heart = mergeHeart(document.heart, imported.heart);
     // 变量记录：同一项以当前这份为准，只补上没有的。
     if (imported.variables) { const merged = mergeVariables(document.variables, imported.variables); if (merged) document.variables = merged; }
+    if (imported.recollect) { const merged = mergeRecollect(document.recollect, imported.recollect); if (merged) document.recollect = merged; }
     if (same(document, receiver)) return {document: receiver, outcome: 'duplicate', counts};
     pruneDeletedEntries(document);
     invalidateDependentStages(document);

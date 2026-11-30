@@ -18,6 +18,7 @@ import { mountRetrievalView } from './retrieval-view.mjs';
 import { mountManageView } from './manage-view.mjs';
 import { mountHeartView } from './heart-view.mjs';
 import { mountVariableView } from './variable-view.mjs';
+import { mountRecollectView } from './recollect-view.mjs';
 import { memoryWarmth, FADING, SUNKEN } from './decay.mjs';
 
 const SETTINGS = [
@@ -46,6 +47,8 @@ const SETTINGS = [
     ['thoughtInject', '心迹随记忆带入', 'checkbox'],
     ['variables', '变量记录', 'checkbox'],
     ['variableTemp', '一时的状态保留层数', 'number', 1],
+    ['recollect', '角色记忆', 'checkbox'],
+    ['recollectMax', '每次最多带入片段', 'number', 1],
     ['companionShareCustom', '允许伴读使用自定义切片', 'checkbox'],
 ];
 const BLANK_ZERO = new Set(['budget']);
@@ -384,6 +387,7 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
         ['stage', '阶段总结', ['stageAuto', 'stageBasis', 'stageThreshold', 'stageRecent', 'stageChars']],
         ['heart', '心迹脉络', ['diary', 'diaryChars', 'diaryInject', 'chronicle', 'chronicleChars', 'thoughts', 'thoughtChars', 'thoughtCooldown', 'thoughtInject']],
         ['variables', '变量记录', ['variables', 'variableTemp']],
+        ['recollect', '角色记忆', ['recollect', 'recollectMax']],
         ['extra', '附加功能', ['companionShareCustom']],
     ]) {
         const group = el('section', `ym-card ym-settings-group${name === 'budget' ? ' ym-budget-group' : ''}${name === 'extra' ? ' ym-extra-settings' : ''}`);
@@ -683,7 +687,16 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
     pages.get('retrieval').append(retrieval.element);
     // 状态页：变量记录（用户 2026-11-30）。
     const variablesView = mountVariableView({ document, onAction: (type, payload) => dispatch(type, payload) });
-    pages.get('state').append(variablesView.element);
+    // 同一页里还有「亲历」（角色记忆）：顶上两个页签切换，只在这次打开里记着。
+    const recollectView = mountRecollectView({ document, onAction: (type, payload) => dispatch(type, payload) });
+    const stateTabs = el('div', 'ym-state-tabs'); stateTabs.setAttribute('role', 'tablist'); stateTabs.setAttribute('aria-label', '状态页');
+    const stateViews = { variables: variablesView.element, recollect: recollectView.element };
+    const showState = name => { for (const [key, node] of Object.entries(stateViews)) node.hidden = key !== name; for (const tab of stateTabs.children) tab.setAttribute('aria-selected', String(tab.dataset.view === name)); };
+    for (const [name, label] of [['variables', '变量'], ['recollect', '亲历']]) {
+        const tab = el('button', 'ym-button ym-small ym-state-tab', label); tab.type = 'button'; tab.dataset.view = name; tab.setAttribute('role', 'tab');
+        tab.addEventListener('click', () => showState(name)); stateTabs.append(tab);
+    }
+    pages.get('state').append(stateTabs, variablesView.element, recollectView.element); showState('variables');
     const manage = mountManageView({ document, journal, describeSkip, backup, onNotice, onAction: (type, payload) => dispatch(type, payload) });
     pages.get('manage').append(manage.element);
     pages.get('settings').append(apiSection, interfaceCard, settings, serviceStatus);
@@ -1356,7 +1369,7 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
         story.render(state);
         companion.render(state);
         backup.render(state);
-        updateStatus(); updateControls(); updateSettings(); renderEntries(); updateOverview(); retrieval.render(state); variablesView.render(state); updateNavigation();
+        updateStatus(); updateControls(); updateSettings(); renderEntries(); updateOverview(); retrieval.render(state); variablesView.render(state); recollectView.render(state); updateNavigation();
         if (!stageForm.hidden) updateStageRange();
         updateUsed(); updateSelection(); syncFilter(); manage.render(state); heart.update();
     }
@@ -1406,7 +1419,7 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
     });
     return {
         render, open, close, isOpen: () => opened,
-        destroy() { if (destroyed) return; close(); destroyed = true; scopeGeneration++; clearTimeout(settingsTimer); clearTimeout(deleteTimer); manage.destroy(); heart.destroy(); variablesView.destroy(); unsubscribeRetrieval(); theme.destroy(); navigation.destroy(); versionBadge.destroy(); promptView.destroy(); contextRulesView.destroy(); apiView?.destroy(); story.destroy(); backup.destroy(); retrieval.destroy(); backdrop.remove(); dialog.remove(); cards.clear(); edits.clear(); groups.clear(); },
+        destroy() { if (destroyed) return; close(); destroyed = true; scopeGeneration++; clearTimeout(settingsTimer); clearTimeout(deleteTimer); manage.destroy(); heart.destroy(); variablesView.destroy(); recollectView.destroy(); unsubscribeRetrieval(); theme.destroy(); navigation.destroy(); versionBadge.destroy(); promptView.destroy(); contextRulesView.destroy(); apiView?.destroy(); story.destroy(); backup.destroy(); retrieval.destroy(); backdrop.remove(); dialog.remove(); cards.clear(); edits.clear(); groups.clear(); },
     };
 }
 

@@ -15,6 +15,7 @@ import { buildRetrievalCandidates, retrievalContext } from './retrieval-contract
 import { discoverVectorCandidates, discoverRerankCandidates } from './vector-contract.mjs';
 import { completedSlices } from './stream-slices.mjs';
 import { variableDue, variableRequest, takeVariables, VARIABLE_TAG } from './variable-core.mjs';
+import { recollectAsk, parseRecollect, recollectInjection } from './recollect-core.mjs';
 import { diaryWork, diaryPrompt, parseDiary, thoughtDue, thoughtRequest, takeThought, heartInjection, chronicleAsk, parseChronicle, impressionDue, impressionRequest, impressionNotes, takeImpressions, IMPRESSION_TAG, fillPrompt, realDay, HEART_TAG } from './heart-core.mjs';
 
 const uniqueId = () => globalThis.crypto?.randomUUID?.() || `ym_${Date.now()}_${Math.random().toString(36).slice(2)}`;
@@ -571,9 +572,13 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 // 2026-11-30 起，存照的依据「印象」（细小的观察，痕迹）又跟着这一批由总结模型拾，存照仍由主模型写。
                 let names = batch.redo || settings.diary === false ? null : { char: snapshot.name, user: snapshot.userName };
                 let chronicle = batch.redo ? null : chronicleAsk(settings, { char: snapshot.name, user: snapshot.userName }, jobDocument);
-                let prompt = summaryPrompt(snapshot.messages, batch, settings, { previousContext, names, chronicle });
-                if (!run.fitsPrompt(prompt) && previousContext.length) { previousContext = []; prompt = summaryPrompt(snapshot.messages, batch, settings, { names, chronicle }); }
-                // 印象与年表是顺带要的：连接容量放不下时先让路，不能因为它们让切片总结做不成。
+                // 角色记忆（亲历片段）也跟着这一批要（用户 2026-11-30；总结模型读着原文，最适合拾）。
+                const people = { char: snapshot.name, user: snapshot.userName };
+                let recollect = batch.redo ? null : recollectAsk(settings, people, jobDocument);
+                let prompt = summaryPrompt(snapshot.messages, batch, settings, { previousContext, names, chronicle, recollect });
+                if (!run.fitsPrompt(prompt) && previousContext.length) { previousContext = []; prompt = summaryPrompt(snapshot.messages, batch, settings, { names, chronicle, recollect }); }
+                // 角色记忆、印象与年表是顺带要的：连接容量放不下时依次让路，不能因为它们让切片总结做不成。
+                if (!run.fitsPrompt(prompt) && recollect) { recollect = null; prompt = summaryPrompt(snapshot.messages, batch, settings, { names, chronicle }); }
                 if (!run.fitsPrompt(prompt) && names) { names = null; prompt = summaryPrompt(snapshot.messages, batch, settings, { chronicle }); }
                 if (!run.fitsPrompt(prompt) && chronicle) { chronicle = null; prompt = summaryPrompt(snapshot.messages, batch, settings); }
                 if (!run.fitsPrompt(prompt)) throw new Error('完整切片与总结提示词超过此连接的可用输入容量，请选择容量足够的连接');
@@ -642,8 +647,20 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                         if (chronicled.length || !behind) { const result = await change(binding, { id: id(), type: 'heartDiary', at: Date.now(), impressions: [], events: chronicled, used: [], ...(behind ? {} : { eventFloor: batch.end }) }); jobDocument = result.document; }
                     } catch (error) { chronicled = []; console.warn('[忆幕] 年表节点未存入：', error?.message || error); }
                 }
+                // 亲历片段同样单独存一笔：这一段原有的换成这一次的，「后来才明白」挂到旧片段上，出现过的人记一笔。
+                let remembered = 0;
+                if (recollect && !controller.signal.aborted && !disposed && !localStops.has(key)) {
+                    try {
+                        const read = parseRecollect(response, { start: batch.start, end: batch.end }, people, jobDocument, slices);
+                        const stale = (jobDocument.recollect?.fragments || []).some(item => !item.own && item.floor >= batch.start && item.floor <= batch.end);
+                        if (read.items.length || read.later.length || read.seen.length || stale) {
+                            const result = await change(binding, { id: id(), type: 'memRecord', range: { start: batch.start, end: batch.end }, items: read.items, later: read.later, seen: read.seen, at: Date.now() });
+                            jobDocument = result.document; remembered = read.items.length;
+                        }
+                    } catch (error) { remembered = 0; console.warn('[忆幕] 亲历片段未存入：', error?.message || error); }
+                }
                 failedBatch = null; failedSource = null;
-                closeLog(batchLog, { status: 'success', slices: slices.map(slice => ({ start: slice.source.start, end: slice.source.end, title: slice.title || '' })), ...(observed.length ? { observations: observed.map(item => ({ about: item.about, text: item.text, floor: item.floor })) } : {}), ...(chronicled.length ? { events: chronicled.length } : {}) }); batchLog = null;
+                closeLog(batchLog, { status: 'success', slices: slices.map(slice => ({ start: slice.source.start, end: slice.source.end, title: slice.title || '' })), ...(observed.length ? { observations: observed.map(item => ({ about: item.about, text: item.text, floor: item.floor })) } : {}), ...(chronicled.length ? { events: chronicled.length } : {}), ...(remembered ? { memories: remembered } : {}) }); batchLog = null;
                 notice(`本次总结已存至记忆，总结范围：${shownFloor(batch.start)}–${shownFloor(batch.end)}`, 'success');
                 failures.delete(key);
                 if (manualPlan) { manualIndex++; controller.manual.done = manualIndex; emit(); }
@@ -1180,6 +1197,18 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         }
         if (type === 'varLock') { await change(binding, { id: id(), type: 'varLock', itemId: payload.itemId, lock: payload.lock === true, at: Date.now() }); return true; }
         if (type === 'varRemove') { await change(binding, { id: id(), type: 'varRemove', itemId: payload.itemId, at: Date.now() }); return true; }
+        // 角色记忆：改或补记一条（记为用户写的）、删一条、名单里设常驻或不记。补记没给楼层的算在最新一层。
+        if (type === 'memEdit') {
+            const { itemId, who, text, gist, feel, strength, cues } = payload, total = Math.max(1, snapshot.messages.length);
+            await change(binding, { id: id(), type: 'memEdit', ...(itemId ? { itemId } : { floor: total }), who, text, gist: gist || '', feel: feel || '', strength: Number.isSafeInteger(strength) ? strength : 3,
+                cues: Array.isArray(cues) ? cues : [], at: Date.now() });
+            return true;
+        }
+        if (type === 'memRemove') { await change(binding, { id: id(), type: 'memRemove', itemId: payload.itemId, at: Date.now() }); return true; }
+        if (type === 'memPerson') {
+            await change(binding, { id: id(), type: 'memPerson', name: payload.name, ...(payload.pin !== undefined ? { pin: payload.pin === true } : {}), ...(payload.mute !== undefined ? { mute: payload.mute === true } : {}), at: Date.now() });
+            return true;
+        }
         if (type === 'heartFill') { await startHeartFill({ range: payload.range || null, perBatch: payload.perBatch }); return true; }
         if (type === 'purge') {
             if (!['all', 'traces'].includes(payload.scope)) throw new Error('清理范围无效');
@@ -1412,15 +1441,19 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         if (typeof host.offerHeart !== 'function') return;
         try {
             const settings = effectiveSettings(doc, defaults), names = { char: String(snapshot.name || '').trim(), user: String(snapshot.userName || '').trim() };
-            const carried = heartInjection(doc, settings, snapshot, { type, recalledAt: recallAtMap(snapshot.binding) });
+            const recalledAt = recallAtMap(snapshot.binding);
+            const carried = heartInjection(doc, settings, snapshot, { type, recalledAt });
+            // 角色记忆：此刻在场的人各自记得的、被勾起或与心境相近的几条（用户 2026-11-30）。
+            const recalled = recollectInjection(doc, settings, snapshot, { type, recalledAt });
             const plain = ['', 'normal', 'swipe', 'regenerate'].includes(type || '');
             const due = plain ? thoughtDue(doc, settings, snapshot, type) : null, ask = due ? thoughtRequest(settings, names) : '';
             const dueImpressions = plain ? impressionDue(doc, settings, snapshot, type) : null, notes = dueImpressions ? impressionNotes(doc) : [], askImpressions = dueImpressions ? impressionRequest(settings, names, doc, notes) : '';
             // 变量记录：开着就每一轮都带上当前状态与「写下变化」的要求（用户 2026-11-30）。
             const askVariables = plain && variableDue(settings, snapshot, type) ? variableRequest(doc, settings, snapshot, type) : '';
-            const text = [carried.text, ask, askImpressions, askVariables].filter(Boolean).join('\n\n');
+            const text = [carried.text, recalled.text, ask, askImpressions, askVariables].filter(Boolean).join('\n\n');
             if (!text || !host.offerHeart(text)) return;
-            if (carried.ids.length) rememberRecall(snapshot.binding, carried.ids.map(value => ({ id: value })));
+            const remembered = [...carried.ids, ...recalled.ids];
+            if (remembered.length) rememberRecall(snapshot.binding, remembered.map(value => ({ id: value })));
             if (ask || askImpressions || askVariables) {
                 const floor = (due || dueImpressions)?.floor ?? snapshot.messages.length + (type === 'swipe' ? 0 : 1);
                 thoughtAsk = { binding: clone(snapshot.binding), floor, names, generation: ticket, thought: Boolean(ask), impressions: Boolean(askImpressions), notes: notes.map(item => item.id), variables: Boolean(askVariables) };

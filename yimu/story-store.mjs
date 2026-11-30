@@ -5,6 +5,7 @@ import {normalizeEntryOrder} from './timeline.mjs';
 import {unknownScenes, validateGeneratedLength} from './scene-contract.mjs';
 import {carryHeart} from './heart-contract.mjs';
 import {carryVariables} from './variable-contract.mjs';
+import {carryRecollect} from './recollect-contract.mjs';
 const clone = value => structuredClone(value);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const requestId = value => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(value);
@@ -169,6 +170,9 @@ export function createStoryHandlers({io, context, prepare, exclusive, documentRe
         // 变量记录带续接点那一刻的样子。
         const variables = carryVariables(prepared.document.variables, value.cutoff);
         if (variables) document.variables = variables;
+        // 角色记忆只带续接点之前的片段。
+        const recollect = carryRecollect(prepared.document.recollect, value.cutoff);
+        if (recollect) document.recollect = recollect;
         document.entryOrder = normalizeEntryOrder(document);
         document.creation = {id: operation.id, requestHash, planId: value.planId, status: 'pending',
             sourceFingerprint: value.sourceFingerprint, sourceRevision: value.sourceRevision, defaultsRevision: value.defaultsRevision};

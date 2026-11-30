@@ -14,7 +14,8 @@ export const VARIABLE_OPERATIONS = Object.freeze(['varSet', 'varEdit', 'varLock'
 export const TEMP_FLOORS = 20;
 
 const text = (value, limit, label, { empty = false } = {}) => {
-    const result = typeof value === 'string' ? value.normalize('NFKC').replace(/\s+/g, ' ').trim() : '';
+    // 存的字照原样（全角标点不能被换成半角）；只有比对象与项目名时才做 NFKC。
+    const result = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
     need((empty || result) && result.length <= limit, `${label}无效或过长`);
     return result;
 };

@@ -399,3 +399,22 @@ test('whole chain: 变量记录 asks the main model every round, lifts the block
     for (let waited = 0; waited < 3000 && (await f.read()).variables; waited += 50) { await new Promise(resolve => setTimeout(resolve, 50)); await f.flush(); }
     assert.equal((await f.read()).variables, undefined);
 });
+
+test('whole chain: 角色记忆 rides on the slice summary, is stored through the server, and a later round brings the fragment back when its cue shows up', async t => {
+    const f = await fixture(t);
+    f.model(async prompt => {
+        assert.ok(prompt.includes('另外返回"memories"') && prompt.includes('["阿澈","小满"]'), '总结请求带上要记的人');
+        return JSON.stringify({ slices: [{ start: 1, end: 2, text: '两人第一次一起吃饭。' + '甲'.repeat(600) }],
+            memories: [{ who: '阿澈', text: '她把辣椒一根根挑进我碗里，我没说话。', gist: '她把辣椒挑给我', feel: '念', strength: 4, cues: ['辣椒'], with: ['小满'], floor: 1 },
+                { who: '路人', text: '只出现一次的不记。', floor: 2 }] });
+    });
+    await f.controller.refresh();
+    await f.controller.action('enable', {enabled: true, range: {start: 1, end: 7, total: 7}}); await f.flush();
+    await f.controller.action('settings', {values: {recollect: true, diary: false, chronicle: false}}); await f.flush();
+    await f.controller.action('summarizeRange', {range: {start: 1, end: 2}, expectedRange: {start: 1, end: 2}, batchFloors: 10}); await f.flush();
+    const doc = await f.read();
+    assert.deepEqual(doc.recollect.fragments.map(item => [item.who, item.feel, item.cues]), [['阿澈', '念', ['辣椒']]]);
+    assert.deepEqual(doc.recollect.people.map(person => [person.name, person.batches]).sort(), [['小满', [1]], ['路人', [1]], ['阿澈', [1]]].sort());
+    const asked = await f.round('normal', '她又给我夹了一筷子。');
+    assert.ok(asked.includes('<yimu_recall>') && asked.includes('【阿澈 · 被勾起 · 念】她把辣椒一根根挑进我碗里，我没说话。'), '正文里又出现辣椒：那段被勾起');
+});
