@@ -89,9 +89,32 @@ export function shapePath(shape, w, h, inset = 0) {
     return `M${shapePoints(shape, w, h, inset).map(([px, py]) => `${r2(px)} ${r2(py)}`).join('L')}Z`;
 }
 
+// ── 页面形状（画布的轮廓）：矩形（不写）、圆角、圆／椭圆、形状菜单里的各种形状或导入的黑白蒙版；形状外透明 ──
+export const PAGE_SHAPES = Object.freeze(['rect', 'round', 'ellipse', 'triangle', 'polygon', 'heart', 'star', 'mask']);
+export const PAGE_RADIUS = Object.freeze({min: 0, max: 540, value: 72});
+export function normalizePageShape(raw) {
+    if (!raw || typeof raw !== 'object' || raw.type === 'rect') return null;
+    if (raw.type === 'round') return {type: 'round', radius: Math.round(clamp(raw.radius, PAGE_RADIUS.min, PAGE_RADIUS.max, PAGE_RADIUS.value))};
+    return normalizeShape(raw, PAGE_SHAPES.filter(type => type !== 'rect' && type !== 'round'));
+}
+export function roundRectPath(w, h, radius) {
+    const r = Math.max(0, Math.min(radius, w / 2, h / 2));
+    if (!r) return `M0 0H${r2(w)}V${r2(h)}H0Z`;
+    return `M${r2(r)} 0H${r2(w - r)}A${r2(r)} ${r2(r)} 0 0 1 ${r2(w)} ${r2(r)}V${r2(h - r)}A${r2(r)} ${r2(r)} 0 0 1 ${r2(w - r)} ${r2(h)}`
+        + `H${r2(r)}A${r2(r)} ${r2(r)} 0 0 1 0 ${r2(h - r)}V${r2(r)}A${r2(r)} ${r2(r)} 0 0 1 ${r2(r)} 0Z`;
+}
+// 页面轮廓的路径（蒙版形状没有路径，返回空串，由蒙版图定形）。
+export function pageShapePath(shape, w, h) {
+    if (!shape) return '';
+    if (shape.type === 'round') return roundRectPath(w, h, shape.radius);
+    if (shape.type === 'mask') return '';
+    return shapePath(shape, w, h);
+}
+
 // 稿里用到的蒙版图（形状元素引用的图片编号）。
 export function maskIdsOf(value) {
     const ids = [];
+    if (value?.pageShape?.mask?.id) ids.push(value.pageShape.mask.id);
     for (const layout of [...(value?.pages || []), value?.restLayout, value?.first, value?.rest]) {
         for (const element of layout?.elements || []) if (element?.shape?.mask?.id) ids.push(element.shape.mask.id);
     }

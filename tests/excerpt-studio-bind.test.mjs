@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {excerptFields} from '../features/excerpt/qianmu-excerpt-template.js';
-import {createDoc, createBlankDoc, createDocFromScheme, normalizeDoc, normalizeElement, normalizeScheme, normalizeTemplateRecord, schemeFromDoc, builtinTemplate}
+import {createDoc, createBlankDoc, createDocFromScheme, normalizeDoc, normalizeElement, normalizeScheme, normalizeTemplateRecord, schemeFromDoc, builtinTemplate, makeBackgroundLayer}
     from '../features/excerpt/qianmu-excerpt-doc.js';
 import {normalizeOrigin, normalizeTextBind, normalizeAvatarBind, refreshTextBindings, originsOf, avatarTarget, avatarImageId, unbindImages, originLabel, bindToken}
     from '../features/excerpt/qianmu-excerpt-bind.js';
@@ -40,8 +40,13 @@ test('origins and bindings are normalized as optional fields; bad values are dro
     assert.deepEqual(frame.bind, {avatar: 'char', from: 'item-2'});
     const plain = normalizeElement({kind: 'text', text: '字'});
     assert.equal('bind' in plain || 'origins' in plain, false, 'elements without bindings stay as before');
+    // 旧稿的背景图（页面属性 bg）打开后是每页最下面的背景图层，绑定跟着过去。
     const doc = normalizeDoc({...createBlankDoc({body: '正文', fields: mainFields}), bg: {image: '', opacity: 1, bind: {avatar: 'user'}}});
-    assert.deepEqual(doc.bg.bind, {avatar: 'user'});
+    assert.equal('bg' in doc, false);
+    for (const layout of [doc.pages[0], doc.restLayout]) {
+        assert.equal(layout.elements[0].bg, true);
+        assert.deepEqual(layout.elements[0].bind, {avatar: 'user'});
+    }
 });
 
 test('bound text fields show the value of their source; a missing value leaves an empty box instead of hiding it', () => {
@@ -63,28 +68,29 @@ test('bound text fields show the value of their source; a missing value leaves a
 test('a template carries its bindings: applied to another excerpt it fills in the new values and keeps empty bound boxes', () => {
     const doc = blankWith([boundText('char'), boundText('date'), boundText('book'),
         {kind: 'image', x: 400, y: 400, w: 200, h: 200, shape: {type: 'ellipse'}, bind: {avatar: 'char'}, image: {id: 'img_av_char_old', w: 100, h: 100, cx: 0.3, cy: 0.5, zoom: 1.5}}]);
-    doc.bg = {...doc.bg, bind: {avatar: 'user'}};
+    doc.pages[0].elements.unshift(makeBackgroundLayer({bind: {avatar: 'user'}}, 1440));
     refreshTextBindings(doc);
     stampTemplateRefs([...doc.pages, doc.restLayout]);
     const scheme = schemeFromDoc(doc);
     const record = normalizeTemplateRecord({id: 't_bound', name: '带绑定', scheme, updatedAt: 1});
     const stored = record.scheme.first.elements;
-    assert.equal(stored[1].text, undefined, 'a bound field is stored as a binding, not as literal text');
-    assert.deepEqual(stored[1].bind, {field: 'char'});
-    assert.deepEqual(stored[4].bind, {avatar: 'char'});
-    assert.deepEqual(record.scheme.bg.bind, {avatar: 'user'});
+    assert.equal(stored[2].text, undefined, 'a bound field is stored as a binding, not as literal text');
+    assert.deepEqual(stored[2].bind, {field: 'char'});
+    assert.deepEqual(stored[5].bind, {avatar: 'char'});
+    assert.equal(stored[0].bg, true);
+    assert.deepEqual(stored[0].bind, {avatar: 'user'});
     const other = excerptFields({charName: '林舟', userName: '小满', createdAt: '2025-03-04T09:00:00Z'});
     const next = createDocFromScheme(record.scheme, {body: '另一条正文', fields: other});
     refreshTextBindings(next);
     const texts = next.pages[0].elements.filter(item => item.kind === 'text').map(item => item.text);
     assert.deepEqual(texts, ['林舟', '2025年3月4日', ''], 'new values; the empty book field is kept as an empty box');
-    assert.equal(next.pages[0].elements[4].image.cx, 0.3, 'the in-frame position of a bound avatar is kept');
+    assert.equal(next.pages[0].elements[5].image.cx, 0.3, 'the in-frame position of a bound avatar is kept');
 });
 
 test('exported template files carry bindings but never embed bound avatars; plain images are still packed', async () => {
     const doc = blankWith([{kind: 'image', x: 0, y: 0, w: 200, h: 200, bind: {avatar: 'pick', file: 'linzhou.png', name: '林舟'}, image: {id: 'img_av_char_abc', w: 4, h: 4}},
         {kind: 'image', x: 300, y: 0, w: 200, h: 200, image: {id: 'img_photo1', w: 4, h: 4}}]);
-    doc.bg = {image: 'img_av_user_q', opacity: 1, w: 4, h: 4, bind: {avatar: 'user'}};
+    doc.pages[0].elements.unshift(makeBackgroundLayer({image: 'img_av_user_q', w: 4, h: 4, bind: {avatar: 'user'}}, 1440));
     stampTemplateRefs([...doc.pages, doc.restLayout]);
     const scheme = schemeFromDoc(doc);
     const asked = [];
@@ -94,13 +100,13 @@ test('exported template files carry bindings but never embed bound avatars; plai
     assert.equal(missing, 0);
     assert.deepEqual(asked, ['img_photo1'], 'only the plain image is read for packing');
     assert.deepEqual(payload.images.map(item => item.id), ['img_photo1']);
-    assert.equal(payload.scheme.first.elements[1].image, null);
-    assert.deepEqual(payload.scheme.first.elements[1].bind, {avatar: 'pick', file: 'linzhou.png', name: '林舟'});
-    assert.equal(payload.scheme.bg.image, '');
-    assert.deepEqual(scheme.first.elements[1].image.id, 'img_av_char_abc', 'packing does not change the local template');
+    assert.equal(payload.scheme.first.elements[2].image, null);
+    assert.deepEqual(payload.scheme.first.elements[2].bind, {avatar: 'pick', file: 'linzhou.png', name: '林舟'});
+    assert.equal(payload.scheme.first.elements[0].image, null, 'a bound background layer is not packed either');
+    assert.deepEqual(scheme.first.elements[2].image.id, 'img_av_char_abc', 'packing does not change the local template');
     const read = await readTemplateFile(await blob.text());
-    assert.deepEqual(read.record.scheme.first.elements[1].bind, {avatar: 'pick', file: 'linzhou.png', name: '林舟'});
-    assert.deepEqual(read.record.scheme.bg.bind, {avatar: 'user'});
+    assert.deepEqual(read.record.scheme.first.elements[2].bind, {avatar: 'pick', file: 'linzhou.png', name: '林舟'});
+    assert.deepEqual(read.record.scheme.first.elements[0].bind, {avatar: 'user'});
     assert.equal(read.images.length, 1);
     assert.deepEqual(imageIdsOf(unbindImages(scheme)).length, 1);
 });

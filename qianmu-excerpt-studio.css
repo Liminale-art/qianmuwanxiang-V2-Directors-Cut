@@ -444,6 +444,38 @@
 .qm-xs-mask-remove { position: absolute; top: -6px; right: -6px; width: 22px !important; min-width: 22px; height: 22px !important; padding: 0; --xs-r: 50%;
     background: var(--xs-bg) !important; box-shadow: 0 0 0 1px var(--xs-line); opacity: .85; }
 
+/* ── 页面形状：形状外透出棋盘格（导出的图那里是透明的），与纸外一样蒙着纱；缩略图、预览同样垫棋盘格 ── */
+.qm-xs-sheet.is-shaped .qm-xs-canvas { background: repeating-conic-gradient(#cfcfcf 0 25%, #fff 0 50%) 0 0 / calc(24px / var(--s, 1)) calc(24px / var(--s, 1)); }
+.qm-xs-sheet.is-shaped .qm-xs-veil { box-shadow: 0 0 0 calc(6000px / var(--s, 1)) var(--xs-veil); }
+.qm-xs-veil-cut { position: absolute; inset: 0; display: none; background: var(--xs-veil); }
+.qm-xs-sheet.is-shaped .qm-xs-veil-cut {
+    display: block;
+    -webkit-mask-image: linear-gradient(#000, #000), var(--qm-shape); -webkit-mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; -webkit-mask-composite: xor;
+    mask-image: linear-gradient(#000, #000), var(--qm-shape); mask-size: 100% 100%; mask-repeat: no-repeat; mask-composite: exclude;
+}
+.qm-xs-thumb-frame, .qm-xs-preview-host { background: repeating-conic-gradient(#d6d6d6 0 25%, #fff 0 50%) 0 0 / 8px 8px; }
+
+/* ── 效果：一节一张卡，卡头是开关、名字、往上／往下、删除，下面是参数 ── */
+.qm-xs-fxs { display: flex; flex-direction: column; gap: 6px; }
+.qm-xs-fx { padding: 2px 8px 6px; border: 1px solid var(--xs-line); --xs-r: 10px; border-radius: var(--xs-r); }
+.qm-xs-fx.is-off > :not(.qm-xs-fx-head) { opacity: .45; }
+.qm-xs-fx-head { display: flex; align-items: center; gap: 2px; min-height: var(--xs-hit); }
+.qm-xs-fx-head .qm-xs-btn { width: var(--xs-hit); padding: 0; }
+.qm-xs-fx-name { display: inline-flex; align-items: center; gap: 8px; flex: 1; min-width: 0; font-size: 13px; }
+.qm-xs-fx-name .qm-xs-icon { color: var(--xs-muted); }
+.qm-xs-fx .qm-xs-row { grid-template-columns: 40px minmax(0, 1fr); gap: 8px; }
+
+/* ── 色板：方形小格（与圆形的色盘格子分开），引用着的那格带框 ── */
+.qm-xs-palette { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.qm-xs-palette .qm-xs-swatch, .qm-xs-palette .qm-xs-swatch-tool { width: var(--xs-ctl); height: var(--xs-ctl); }
+.qm-xs-swatch.is-slot { --xs-r: 6px; }
+.qm-xs-swatch.is-slot[aria-pressed="true"] { box-shadow: inset 0 0 0 1px rgba(127, 127, 127, .45), 0 0 0 2px var(--xs-accent); }
+.qm-xs-swatches.is-palette { padding-top: 8px; border-top: 1px solid var(--xs-line); }
+.qm-xs-slot-head { display: flex; align-items: center; gap: 6px; }
+.qm-xs input.qm-xs-slot-name { flex: 1; min-width: 0; height: var(--xs-ctl); padding: 0 10px; border: 1px solid var(--xs-line); --xs-r: 8px; border-radius: var(--xs-r); background: var(--xs-soft); }
+.qm-xs-slot-head .qm-xs-btn { width: var(--xs-hit); padding: 0; }
+.qm-xs-menu-main .qm-xs-mask-face { flex: none; }
+
 /* ── 模板编辑 ── */
 .qm-xs-tpl-editor { position: absolute; left: 0; top: 0; z-index: 20; display: flex; flex-direction: column; width: 100%; height: 100%; background: var(--xs-bg); }
 .qm-xs-tpl-head { display: flex; align-items: center; gap: 8px; flex: none; min-height: 52px; padding: 8px 12px; border-bottom: 1px solid var(--xs-line); flex-wrap: wrap; }

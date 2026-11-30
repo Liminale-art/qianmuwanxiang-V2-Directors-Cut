@@ -2901,6 +2901,12 @@ html[data-qm-theme-switching] [data-qm-theme] * {
 .sd-detached-notes-entry:active,
 .sd-detached-notes-entry.is-dragging { cursor: grabbing; transform: scale(.96); }
 .sd-detached-notes-entry.is-dragging { transform: none; }
+/* 贴边半藏的入口：滑出、收回有过渡，拖动时不跟过渡；看得见的半个周围有一块透明触控区 */
+.sd-detached-notes-entry.is-edge { transition: left .2s ease, transform .14s ease, filter .14s ease; }
+.sd-detached-notes-entry.is-edge.is-dragging { transition: none; }
+.sd-edge-hit { position: fixed; pointer-events: auto; background: transparent; touch-action: none; -webkit-tap-highlight-color: transparent; }
+@media (hover: hover) and (pointer: fine) { .sd-edge-hit { display: none; } }
+@media (prefers-reduced-motion: reduce) { .sd-detached-notes-entry.is-edge { transition: none; } }
 .sd-detached-notes-entry.is-return-ready { filter: brightness(1.18) drop-shadow(0 0 8px var(--sd-wheel-edge)); transform: scale(.9); }
 
 @media (max-width: 520px) {
@@ -10096,6 +10102,8 @@ svg.qm-glyph-svg > g[data-qm-icon-fixed] { display: inline; }
 .sd-storage-cleanup-dialog .sd-primary { border-color: transparent; background: var(--sd-primary); color: var(--sd-primary-text); }
 
 /* 便笺完全脱离千幕主窗口：只让不透明工作板拦截输入，周围区域可继续操作 ST 或其他插件。 */
+/* 便笺与场外特助（2147483646）同开时，最后点的那个在上 */
+#qianmu-notes-panel-layer.is-front { z-index: 2147483647; }
 #qianmu-notes-panel-layer {
   position: fixed; inset: 0; z-index: 2147483004; pointer-events: none; color: var(--sd-text);
   font-family: var(--qm-interface-font, var(--sd-font, var(--mainFontFamily, system-ui, sans-serif))); font-size: 12px; box-sizing: border-box;

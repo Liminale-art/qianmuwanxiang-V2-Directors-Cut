@@ -3,7 +3,7 @@
 > 由 `scripts/generate-module-map.mjs` 生成，勿手改；新增或删除根目录文件后运行 `node scripts/generate-module-map.mjs`。
 > 只是导航：文件仍平铺在根目录，分组按文件名前缀推断，“首行说明”取自文件开头注释（无则留空）。“发行”指是否列入 `release-files.json`。
 
-根目录文件 446 个，其中 `qianmu-*` 模块 430 个。
+根目录文件 447 个，其中 `qianmu-*` 模块 431 个。
 
 ## 入口、宿主与安装
 
@@ -33,10 +33,10 @@
 | `assets/tab-icons/` | 2 |
 | `bundle/` | 206 |
 | `evaluation/` | 2 |
-| `features/` | 244 |
+| `features/` | 252 |
 | `scripts/` | 160 |
 | `server/` | 66 |
-| `tests/` | 1070 |
+| `tests/` | 1073 |
 | `vendor/foliate-js-78914aef/` | 4 |
 | `vendor/noble-hashes-2.4.0/` | 9 |
 | `vendor/opencc-data-1.4.2/` | 5 |
@@ -247,7 +247,7 @@
 | --- | --- | --- |
 | `qianmu-vibe-library-view.js` | 是 |  |
 
-## 正文辅助（prose）与蜂巢（35）
+## 正文辅助（prose）与蜂巢（36）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
@@ -286,6 +286,7 @@
 | `qianmu-prose-hive.js` | 是 |  |
 | `qianmu-prose-rich-compat.js` | 是 | A decorated message may contain ordinary prose before and after a rich card. |
 | `qianmu-quick-dial.js` | 是 | 快捷轮盘：贴着千幕 logo 展开的半椭圆拨盘。 |
+| `qianmu-quick-edge.js` | 是 | 拖出的快捷入口贴边：放到左右边上（或拖过边）就吸过去、藏一半，和千幕主入口一样。 |
 
 ## 角色、世界与设定（2）
 

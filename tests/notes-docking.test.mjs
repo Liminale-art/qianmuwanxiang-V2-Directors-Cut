@@ -42,6 +42,7 @@ function fixture(size = 48) {
     getComputedStyle: node => node.style, clampDetachedNotesEntry: value => value,
     notesFeatureSettings: () => state.noteSettings, persistNotesDevice: () => state.saved++,
     renderFloatingNotes: () => state.rendered++, toast() {}, openNotesPanel() {}, setTimeout() {},
+    notesEdge: null, notesDropPosition: value => value,
   });
   vm.runInContext(['qianmuDockingSurfaceBusy', 'detachedNoteCanReturnHome', 'bindFloatingNoteEvents'].map(storyboardFunctionSource).join('\n'), context);
   context.bindFloatingNoteEvents({ querySelector: () => entry });

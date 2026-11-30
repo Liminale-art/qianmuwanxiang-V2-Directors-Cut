@@ -179,10 +179,11 @@ test('template file import also takes an HTML template, and HTML templates expor
     assert.equal(normalizeTemplateRecord(back.record).source, TEMPLATE_STARTER);
 });
 
-test('remapping images drops what is missing: empty frame, no background, no mask shape', () => {
-    const scheme = {bg: {image: 'img_gone01', opacity: 1, w: 9, h: 9}, first: {elements: [{kind: 'image', image: {id: 'img_keep01'}}, {kind: 'shape', shape: {type: 'mask', mask: {id: 'img_gone02'}}}]}, rest: {elements: []}};
+test('remapping images drops what is missing: empty frame, no mask shape, a mask page shape back to a rectangle', () => {
+    const scheme = {pageShape: {type: 'mask', mask: {id: 'img_gone01', w: 9, h: 9}}, first: {elements: [{kind: 'image', image: {id: 'img_keep01'}}, {kind: 'shape', shape: {type: 'mask', mask: {id: 'img_gone02'}}}]}, rest: {elements: []}};
     const next = remapSchemeImages(scheme, new Map([['img_keep01', 'img_new001']]));
-    assert.deepEqual(next.bg, {image: '', opacity: 1, w: 0, h: 0});
+    assert.equal(next.pageShape, undefined);
+    assert.deepEqual(remapSchemeImages(scheme, new Map([['img_gone01', 'img_new002']])).pageShape.mask.id, 'img_new002');
     assert.deepEqual(next.first.elements, [{kind: 'image', image: {id: 'img_new001'}}]);
     assert.equal(scheme.first.elements.length, 2, 'the input is not changed');
 });

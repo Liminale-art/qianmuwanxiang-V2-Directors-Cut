@@ -59,6 +59,7 @@ function fixture(overrides = {}) {
         stopNotesPanelResizeTracking: () => calls.push('stop-notes-resize'),
         proseFloorTools: { renderHive: () => calls.push('render-notes') },
         floorHive: { render: () => calls.push('render-floor'), detached: false },
+        quickDetached: new Map(), notesEdge: null, bindEdgeEntry: () => null, viewBox: () => ({ left: 0, top: 0, width: 400, height: 800 }), clampEdgeTop: y => y,
         notesFeatureSettings: () => settings.notes,
         clampDetachedNotesEntry: value => ({ ...value }), detachedNotesGeometry: () => ({ width: 42, height: 48 }),
         currentHivePalette: () => ({ edges: ['#123'], lightFill: '#fff', darkFill: '#000', lightIcon: '#111', darkIcon: '#eee' }),

@@ -1,0 +1,76 @@
+// 拖出入口贴边：靠边吸过去半藏、滑出／收回的位置、同一边错开、触屏第一下只滑出、半藏时的透明触控区。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { snapToEdge, edgeLeft, clampEdgeTop, spaceOnEdge, bindEdgeEntry } from '../qianmu-quick-edge.js';
+
+const view = { left: 0, top: 0, width: 400, height: 800 };
+const size = { width: 42, height: 48 };
+
+test('a drop near or past the left/right edge snaps half off-screen; elsewhere it stays', () => {
+  assert.deepEqual(snapToEdge({ x: 10, y: 300 }, size, view), { x: -21, y: 300, side: 'left' });
+  assert.deepEqual(snapToEdge({ x: 400 - 42 - 5, y: 300 }, size, view), { x: 379, y: 300, side: 'right' });
+  assert.deepEqual(snapToEdge({ x: 150, y: 300 }, size, view), { x: 150, y: 300, side: '' });
+  assert.equal(edgeLeft('left', size, view, true), 4);
+  assert.equal(edgeLeft('right', size, view, true), 400 - 42 - 4);
+  assert.equal(clampEdgeTop(9999, size, view), 800 - 48);
+});
+
+test('entries on the same edge keep a gap: the nearest free slot wins, a full edge keeps the wanted spot', () => {
+  const taken = [{ top: 300, height: 48 }];
+  assert.equal(spaceOnEdge(100, size, taken, view), 100, 'already free');
+  assert.equal(spaceOnEdge(310, size, taken, view), 356, 'below is nearer than above');
+  assert.equal(spaceOnEdge(270, size, taken, view), 244, 'above is nearer');
+  const full = Array.from({ length: 13 }, (_, i) => ({ top: i * 60, height: 56 }));
+  assert.equal(spaceOnEdge(200, size, full, view), 200);
+});
+
+function fakeDom(coarse) {
+  const mk = () => {
+    const n = { style: {}, dataset: {}, listeners: {}, classes: new Set(), hidden: false, children: [] };
+    n.classList = { add: c => n.classes.add(c), remove: c => n.classes.delete(c), toggle: (c, on) => (on ? n.classes.add(c) : n.classes.delete(c)), contains: c => n.classes.has(c) };
+    n.addEventListener = (t, fn) => { n.listeners[t] = fn; };
+    n.removeEventListener = t => { delete n.listeners[t]; };
+    n.setAttribute = () => {};
+    n.remove = () => { n.removed = true; };
+    return n;
+  };
+  const timers = [];
+  const window = { matchMedia: () => ({ matches: coarse }), setTimeout: (fn, ms) => { timers.push([fn, ms]); return timers.length; } };
+  const document = { createElement: () => mk() };
+  const layer = mk(); layer.firstChild = null; layer.insertBefore = node => { layer.children.unshift(node); };
+  const entry = mk(); entry.style.top = '300px';
+  return { window, document, layer, entry, timers };
+}
+
+test('touch: the first tap only slides the entry out, the next opens; the hit area sits on the visible half', () => {
+  const d = fakeDom(true);
+  const ctl = bindEdgeEntry(d.entry, { side: 'left', size, layer: d.layer, view: () => view, window: d.window, document: d.document });
+  assert.equal(d.entry.style.left, '-21px');
+  const hit = d.layer.children[0];
+  assert.deepEqual([hit.style.left, hit.style.top, hit.style.width, hit.style.height], ['0px', '284px', '37px', '80px']);
+  assert.equal(ctl.consumeTap(), true, 'hidden: this tap only reveals');
+  assert.equal(d.entry.style.left, '4px');
+  assert.equal(hit.hidden, true);
+  assert.equal(ctl.consumeTap(), false, 'revealed: open');
+  d.timers.at(-1)[0]();
+  assert.equal(d.entry.style.left, '-21px', 'it slides back by itself');
+  hit.listeners.pointerdown({ stopPropagation() {}, preventDefault() {} });
+  assert.equal(d.entry.style.left, '4px', 'a finger next to the visible half reveals it too');
+  ctl.dispose();
+  assert.equal(hit.removed, true);
+});
+
+test('mouse: hover reveals, a click opens straight away; no edge means nothing changes', () => {
+  const d = fakeDom(false);
+  const ctl = bindEdgeEntry(d.entry, { side: 'right', size, layer: d.layer, view: () => view, window: d.window, document: d.document });
+  d.entry.listeners.pointerenter({ pointerType: 'mouse' });
+  assert.equal(d.entry.style.left, `${400 - 42 - 4}px`);
+  assert.equal(ctl.consumeTap(), false);
+  d.entry.listeners.pointerleave({ pointerType: 'mouse' });
+  d.timers.at(-1)[0]();
+  assert.equal(d.entry.style.left, '379px');
+  const plain = fakeDom(false);
+  const none = bindEdgeEntry(plain.entry, { side: '', size, layer: plain.layer, view: () => view, window: plain.window, document: plain.document });
+  assert.equal(none.consumeTap(), false);
+  assert.equal(plain.layer.children.length, 0);
+});

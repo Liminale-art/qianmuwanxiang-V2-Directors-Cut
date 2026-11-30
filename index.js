@@ -7,12 +7,13 @@ import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, 
 import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOptions, recentInterludeHint } from './qianmu-creative-runtime.js?v=1.59.484';
 import { readGagaMemoryContext } from './qianmu-memory-context.js?v=1.59.448';
 import {resolveImageAccountNamespace} from './qianmu-account-identity.js';
-import { inspectAccountFiles, cleanAccountFiles } from './qianmu-account-file-cleanup.js?v=1.59.640';
+import { inspectAccountFiles, cleanAccountFiles } from './qianmu-account-file-cleanup.js?v=1.59.641';
 import {createYimuCompanionBridge, offerLinkUpdate, runLink, formatReadLabel} from './qianmu-yimu-companion.js';
 import {captureForeignAccountOriginals,persistStoryboardGatewayImage,storyboardImageExtension} from './qianmu-storyboard-result-inbox.js';
 import {drainStoryboardDeliveries} from './qianmu-storyboard-delivery-drain.js';
 import {createProseFloorTools,injectStoryboardMessageButtons,isCharacterFloor} from './qianmu-prose-floor-tools.js?v=1.59.484';
 import {createProseHive} from './qianmu-prose-hive.js?v=1.59.507';
+import {viewBox, snapToEdge, clampEdgeTop, spaceOnEdge, takenOnEdge, bindEdgeEntry} from './qianmu-quick-edge.js';
 import {createPerfProbe} from './qianmu-perf-probe.js?v=1.59.520';
 import {createBrowserCredentialStore} from './qianmu-browser-credentials.js?v=1.59.526';
 import {showPendingPanel} from './qianmu-pending-panel.js?v=1.59.520';
@@ -20,7 +21,7 @@ import {attachSettingsPersistence} from './qianmu-settings-persistence.js?v=1.59
 import {createSettingsSidecars} from './qianmu-settings-sidecars.js?v=1.59.529';
 import {createReaderChatSync} from './qianmu-reader-chat-sync.js?v=1.59.531';
 import {createTtsFavoritesSync} from './qianmu-tts-favorites-sync.js?v=1.59.531';
-import {createReaderCoverSync} from './qianmu-reader-cover-sync.js?v=1.59.640';
+import {createReaderCoverSync} from './qianmu-reader-cover-sync.js?v=1.59.641';
 import {createReaderNotesSync} from './qianmu-reader-notes-sync.js';
 import {scheduleQianmuIdlePreload} from './qianmu-idle-preload.js?v=1.59.484';
 globalThis.qianmuPerf ||= createPerfProbe();
@@ -32,15 +33,15 @@ import {readBuiltinFont} from './qianmu-font-builtins.js';
 import {scanTtsFloor,followTextOrder} from './features/tts/qianmu-tts-floor-ui.js?v=1.59.484';
 import {clearRichProseRuns,proseLayoutTargets,prepareRichProseRuns,clearProseBreakMarks,changedProseRoots,syncDropCap,markProseBreaks,markDropCaps,clearDropCapInk} from './qianmu-prose-rich-compat.js?v=1.59.414';
 import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from './qianmu-hive-commands.js?v=1.59.477';
-import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './qianmu-usage-tracker.js?v=1.59.640';
-import { openUsagePanel } from './qianmu-usage-view.js?v=1.59.640';
-import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.640';
-import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.640';
-import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './qianmu-quick-dial.js?v=1.59.640';
-import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './qianmu-storage-card.js?v=1.59.640';
-import { createStorageDialogs, runStorageExport, runStorageImport } from './qianmu-storage-transfer.js?v=1.59.640';
+import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './qianmu-usage-tracker.js?v=1.59.641';
+import { openUsagePanel } from './qianmu-usage-view.js?v=1.59.641';
+import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.641';
+import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.641';
+import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './qianmu-quick-dial.js?v=1.59.641';
+import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './qianmu-storage-card.js?v=1.59.641';
+import { createStorageDialogs, runStorageExport, runStorageImport } from './qianmu-storage-transfer.js?v=1.59.641';
 import { modelCacheText } from './qianmu-model-response.js?v=1.59.452';
-import { createStorageLibraryTransfer } from './qianmu-storage-library-transfer.js?v=1.59.640';
+import { createStorageLibraryTransfer } from './qianmu-storage-library-transfer.js?v=1.59.641';
 import {renderQianmuStMenuEntry} from './qianmu-st-menu-entry.js?v=1.59.484';
 import {QIANMU_DETACHED_OWNED_SELECTOR,isQianmuOwnedDockDescriptor} from './qianmu-hive-ownership.js';
 import {completeStoryboardParagraphs} from './qianmu-storyboard-complete-context.js';
@@ -73,12 +74,12 @@ import { captureDirectorSaveSnapshot, confirmDirectorSave } from './qianmu-direc
 import { createChatWriteGuard } from './features/chat/qianmu-chat-write-guard.js?v=1.59.477';
 import { forgetChatSettings, renameChatSettings } from './features/chat/qianmu-chat-scoped-settings.js?v=1.59.527';
 import { createChatSaveFollowup } from './features/chat/qianmu-chat-save-followup.js?v=1.59.521';
-import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.640';
+import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.641';
 import { createApiQuick } from './qianmu-api-quick.js';
 import { sceneTurns, canContinue, buildContinueMessages, flattenContinueMessages, renderTheaterTurns, lengthLine, normalizeWordCount, THEATER_TURN_INPUT_LIMIT } from './features/theater/qianmu-theater-continue.js';
 import { ensureToastLiquid } from './qianmu-toast-liquid.js';
-import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.640';
-import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.640';
+import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.641';
+import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.641';
 // Refresh only pure world labels; stateful helpers (notably uid) retain their shared module identity.
 import { heatTier, geoRelationLabel } from './qianmu-storyboard-utils.js?v=1.59.456';
 import { stCurrentPresetName, stCurrentPresetEntries, stPresetNames, stPresetEntries, stWorldBookEntries, stWorldBookNames, groupPresetNames } from './qianmu-st-context-sources.js?v=1.59.450';
@@ -109,7 +110,7 @@ import { createConfigUndoAction } from './qianmu-config-undo-action.js';
 import { preserveCapturedPlanArchives, preserveCapturedSnapshotArchives } from './qianmu-plan-archive-write.js';
 import {migrateGallerySnapshots} from './features/gallery/qianmu-gallery-snapshot-migration.js';
 import {createGalleryShotReader} from './features/gallery/qianmu-gallery-shot-reader.js';
-import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './qianmu-storage-backup-view.js?v=1.59.640';
+import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './qianmu-storage-backup-view.js?v=1.59.641';
 import { createStorageCleanupSession } from './qianmu-storage-cleanup-session.js';
 import { readQianmuLatestRelease, showQianmuUpdateGuide } from './qianmu-release-version.js';
 import { storyboardTagContent, storyboardTagText, validateStoryboardTagContent, createStoryboardTagIndex, searchStoryboardTags } from './qianmu-tags.js';
@@ -352,7 +353,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.640';
+const VERSION = '1.59.641';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -365,6 +366,8 @@ function pendingPanel(title, label, until) {
 const proseFloorTools=createProseFloorTools({pending:pendingPanel,getContext:ctx,getChatKey,names:()=>({charName:getCharacterName(),userName:getPersonaName()}),resolveNamespace:resolveImageAccountNamespace,headers:storyboardRequestHeaders,applyIcons:applyQianmuIcons,mountPortal:root=>appearanceSession.mountPortal(root,{inheritTheme:true}),notify:toast,download:ttsDownloadBlob,isCurrent:()=>initialized&&isRuntimeOwner(),confirm:confirmDialog,jumpToFloor:floor=>jumpToChatFloor(floor),collectionEnabled:{read:()=>settings.textCollectionEnabled!==false,write:value=>{settings.textCollectionEnabled=value===true;saveSettings();}},collectionTagRules:{read:()=>settings.textCollectionTagRules,write:value=>{settings.textCollectionTagRules=value;saveSettings();}},excerpt:{read:()=>settings.excerptStudio,write:value=>{settings.excerptStudio=value;saveSettings();},fonts:async()=>(await fontFaces.ready(settings))?fontLibrary.excerptFonts():null},assistantConfig:()=>({...settings.proseAssistant,profiles:settings.apiProfiles}),assistantSettings:()=>settings,saveAssistantSettings:()=>ctx().saveSettingsDebounced()});
 // 聊天工具包的独立蜂巢入口，沿用便笺/特助的拖出底子，为正则快切打底。与特助互不干扰：独立存储 key 与命令 id。
 let floorHive=null;
+// 其余快捷项也能单独拖出成悬浮入口（便笺、场外特助、聊天工具包各有自己的一份，不在这里）；位置只存本机。
+const quickDetached=new Map(), QUICK_DETACH_OWN=new Set(['notes','assistant','floor']);
 // 正则绑定存取（C-11d）：本聊天覆盖存 chat_metadata.story_director_liminale.regexBinding（随分支/千幕备份跟随），
 // 全局默认基线存 settings.regexBindingDefaults。读路径纯只读（不建 store、不迁移），只有写时才走 getChatStore/getSettings 持久化。
 function regexBindingRead() {
@@ -4518,7 +4521,7 @@ function quickWheelPrimaryItems() {
   normalizeQuickWheelSettings();
   const ids = settings.quickWheelCustomOrder.filter((id) => settings.quickWheelCustomEnabled.includes(id)
     && !(id === 'notes' && settings?.notes?.detached) && !(id === 'assistant' && proseFloorTools.assistantDetached)
-    && !(id === 'floor' && floorHive?.detached));
+    && !(id === 'floor' && floorHive?.detached) && !quickDetached.get(id)?.detached);
   return ids.map((id) => QUICK_COMMANDS.find((item) => item.id === id)).filter(Boolean);
 }
 
@@ -4570,8 +4573,9 @@ const quickDial = createQuickDial({
   applyIcons: (root) => applyQianmuIcons(root),
   bindItem: (button, item, layout) => {
     if (item.external) return quickDockBindIconFallback(button, item);
-    bindNotesHiveDetachDrag(button, item, layout); proseFloorTools.bindHive(button, item, layout); floorHive?.bind(button, item, layout);
+    bindNotesHiveDetachDrag(button, item, layout); proseFloorTools.bindHive(button, item, layout); floorHive?.bind(button, item, layout); quickDetached.get(item.id)?.bind(button, item, layout);
   },
+  detachable: (id) => QUICK_COMMAND_IDS.includes(id),
   onClosed: (btn) => concealFloatButton(btn, 180),
 });
 
@@ -5910,6 +5914,7 @@ async function runQuickWheelCommand(id) {
   if (id === 'notes') return openNotesPanel();
   if (id === 'usage') return openUsagePanel({ getData: () => { usageTracker?.tick(); return usageTracker?.data; }, setZone: zone => { usageTracker?.setZone(zone); readerLog?.setZone(zone); }, getFloors: () => { floorCounter?.touch(); return floorCounter ? floorRanking(floorCounter.store()) : []; }, themeClass: `sd-theme-${currentHiveThemeKey()}`, mount: root => appearanceSession.mountPortal(root, { inheritTheme: true }) });
   if (id === 'assistant') {
+    document.getElementById(NOTES_PANEL_LAYER_ID)?.classList.remove('is-front');   // 刚叫出来的场外特助在便笺之上
     const timed = globalThis.qianmuPerf?.start('场外特助'), opening = proseFloorTools.openAssistant();
     void Promise.resolve(opening).then(() => timed?.('面板就绪'), () => {});
     return opening;
@@ -6003,6 +6008,7 @@ function openQuickWheel(btn) {
     if (item.id === 'notes') bindNotesHiveDetachDrag(button, item, layout);
     proseFloorTools.bindHive(button,item,layout);
     floorHive?.bind(button,item,layout);
+    quickDetached.get(item.id)?.bind(button,item,layout);
     if (item.external) {
       quickDockBindIconFallback(button, item);
       bindQuickWheelUndockDrag(button, item, layout);
@@ -6608,7 +6614,9 @@ function renderNotesPanelPortal() {
   if (!layer) {
     layer = document.createElement('div');
     layer.id = NOTES_PANEL_LAYER_ID;
+    layer.classList.add('is-front');   // 刚打开的便笺在场外特助之上
     document.body.appendChild(layer);
+    bindNotesAssistantStacking();
   }
   // C-28 L3：层内重渲染只换内容；主题变量写在层节点上、不随内容重建丢失，所以只在新建层或主题确实变了时同步。
   // 主题切换自身另走主题同步入口（外观回调与 renderFloatButton），这里的签名只是防漏的兜底。
@@ -6649,14 +6657,36 @@ function clampDetachedNotesEntry(position = {}) {
   };
 }
 
+// 便笺与场外特助同时开着时，点哪个哪个在上；新打开的那个在上。别的面板层级不变。
+let notesStackingBound = false;
+function bindNotesAssistantStacking() {
+  if (notesStackingBound) return;
+  notesStackingBound = true;
+  const front = (on) => document.getElementById(NOTES_PANEL_LAYER_ID)?.classList.toggle('is-front', on);
+  document.addEventListener('pointerdown', (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    if (target.closest(`#${NOTES_PANEL_LAYER_ID}`)) front(true);
+    else if (target.closest('.qm-prose-assistant-dialog, .qm-prose-hive-assistant, [data-qm-prose-assistant]')) front(false);
+  }, true);
+  new MutationObserver((list) => { if (list.some((m) => [...m.addedNodes].some((n) => n instanceof HTMLElement && 'qmProseAssistantPortal' in n.dataset))) front(false); }).observe(document.body, { childList: true });
+}
+let notesEdge = null;
+// 放到左右边上就贴边半藏，避开同一边别的入口（和千幕入口一样）；否则原样。
+function notesDropPosition(position, entry) {
+  const geometry = detachedNotesGeometry(), view = viewBox(), snapped = snapToEdge(position, geometry, view);
+  return snapped.side ? { x: 0, y: Math.max(0, spaceOnEdge(snapped.y, geometry, takenOnEdge(snapped.side, entry), view)), side: snapped.side } : position;
+}
 function renderFloatingNotes({ hives = true } = {}) {
   // hives:false —— 只切换拖出的便笺入口（开合便笺面板时用），不重画与此无关的两个蜂巢。
   if (hives) { proseFloorTools.renderHive(); floorHive?.render(); }
   document.getElementById(NOTES_FLOAT_LAYER_ID)?.remove();
   const noteSettings = notesFeatureSettings();
+  notesEdge?.dispose(); notesEdge = null;
   if (settings.enabled === false || !notesFeatureEnabled() || !noteSettings.detached || notesPanelOpen) return;
-  const position = clampDetachedNotesEntry(noteSettings.position);
   const geometry = detachedNotesGeometry();
+  const side = noteSettings.position?.side || '';   // 贴边：left 由贴边模块算，这里只定 top
+  const position = side ? { x: 0, y: clampEdgeTop(Number(noteSettings.position.y), geometry, viewBox()) } : clampDetachedNotesEntry(noteSettings.position);
   const palette = currentHivePalette();
   const tone = noteSettings.appearance.tone === 'light' ? 'light' : 'dark';
   const edge = palette.edges[noteSettings.appearance.edgeIndex % palette.edges.length];
@@ -6669,6 +6699,7 @@ function renderFloatingNotes({ hives = true } = {}) {
   layer.innerHTML = `<button type="button" class="sd-detached-notes-entry is-glass-${tone}" style="left:${position.x}px;top:${position.y}px;--sd-notes-entry-width:${geometry.width}px;--sd-notes-entry-height:${geometry.height}px;--sd-wheel-glass-fill:${htmlEscape(fill)};--sd-wheel-edge:${htmlEscape(edge)};--sd-wheel-icon:${htmlEscape(icon)}" title="便笺（拖回千幕归巢）" aria-label="打开便笺"><i class="fa-solid fa-note-sticky" data-qm-icon="notes"></i>${QUICK_HEX_BORDER_SVG}</button>`;
   document.body.appendChild(layer);
   applyQianmuIcons(layer);
+  notesEdge = side ? bindEdgeEntry(layer.querySelector('.sd-detached-notes-entry'), { side, size: geometry, layer }) : null;
   bindFloatingNoteEvents(layer);
   appearanceSession.mountNotes(document);
 }
@@ -6693,7 +6724,7 @@ function bindFloatingNoteEvents(layer) {
     if (!drag || event.pointerId !== drag.pointerId) return;
     const dx = event.clientX - drag.startX;
     const dy = event.clientY - drag.startY;
-    if (!drag.moved && Math.hypot(dx, dy) <= 6) return;
+    if (!drag.moved && Math.hypot(dx, dy) <= (event.pointerType === 'touch' ? 12 : 6)) return;
     drag.moved = true;
     const position = clampDetachedNotesEntry({ x: drag.originX + dx, y: drag.originY + dy });
     entry.style.left = `${position.x}px`;
@@ -6717,17 +6748,19 @@ function bindFloatingNoteEvents(layer) {
       setTimeout(() => { suppressClick = false; }, 0);
     }
     const noteSettings = notesFeatureSettings();
-    noteSettings.position = position;
+    const wasEdge = noteSettings.position?.side || '';
     if (inside) noteSettings.detached = false;
+    else if (moved) noteSettings.position = notesDropPosition(position, entry);
     persistNotesDevice();
     if (inside) renderFloatingNotes();
+    else if (wasEdge || noteSettings.position?.side) renderFloatingNotes({ hives: false });   // 贴边或离开边：按新位置重放
   };
   entry.addEventListener('pointerup', (event) => { event.stopPropagation(); finish(event); });
   entry.addEventListener('pointercancel', (event) => { event.stopPropagation(); finish(event, true); });
   entry.addEventListener('lostpointercapture', (event) => finish(event, true));
   entry.addEventListener('click', (event) => {
     event.stopPropagation();
-    if (suppressClick) return;
+    if (suppressClick || notesEdge?.consumeTap()) return;
     openNotesPanel();
   });
 }
@@ -34843,9 +34876,13 @@ function init() {
     proseFloorTools.configureHive({geometry:detachedNotesGeometry,clamp:clampDetachedNotesEntry,palette:currentHivePalette,theme:currentHiveThemeKey,outline:QUICK_HEX_BORDER_SVG,mount:root=>appearanceSession.mountHive(root),canDock:entry=>!proseFloorTools.assistantBusy&&detachedNoteCanReturnHome(entry),closeWheel:closeQuickWheel});
     floorHive?.dispose();
     floorHive=createProseHive({geometry:detachedNotesGeometry,clamp:clampDetachedNotesEntry,palette:currentHivePalette,theme:currentHiveThemeKey,outline:QUICK_HEX_BORDER_SVG,applyIcons:applyQianmuIcons,mount:root=>appearanceSession.mountHive(root),canDock:entry=>detachedNoteCanReturnHome(entry),closeWheel:closeQuickWheel,open:openFloorNavigator,commandId:'floor',storageKey:'qianmu-floor-hive-device-v1',title:'聊天工具包（拖回千幕归巢）',ariaLabel:'打开聊天工具包',isHostPage:isChatSurfaceVisible});   // C-19：拖出的工具包只在聊天页显示（便笺/特助不受影响）
+    for (const hive of quickDetached.values()) hive.dispose();
+    quickDetached.clear();
+    for (const item of QUICK_COMMANDS) if (!QUICK_DETACH_OWN.has(item.id)) quickDetached.set(item.id, createProseHive({geometry:detachedNotesGeometry,clamp:clampDetachedNotesEntry,palette:currentHivePalette,theme:currentHiveThemeKey,outline:QUICK_HEX_BORDER_SVG,applyIcons:applyQianmuIcons,mount:root=>appearanceSession.mountHive(root),canDock:entry=>detachedNoteCanReturnHome(entry),closeWheel:closeQuickWheel,open:()=>runQuickWheelCommand(item.id),commandId:item.id,storageKey:`qianmu-quick-detach-${item.id}-v1`,title:`${item.label}（拖回千幕归巢）`,ariaLabel:`打开${item.label}`}));
     renderFloatButton();
     proseFloorTools.renderHive();
     floorHive.render();
+    for (const hive of quickDetached.values()) hive.render();
     scheduleExtraPreload();
     renderFloatingNotes();   // 便笺入口与两个 hive 一样启动即无条件挂载，避免窄屏刷新需最大化触发 resize 才复位
     bindQuickDockCapture();

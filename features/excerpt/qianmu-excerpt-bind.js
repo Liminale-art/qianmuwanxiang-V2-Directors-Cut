@@ -101,10 +101,9 @@ export function avatarImageId({kind, file}) {
     for (const char of `${kind}\u0000${file}`) { hash ^= char.codePointAt(0); hash = Math.imul(hash, 16777619) >>> 0; }
     return `img_av_${kind}_${hash.toString(36)}`;
 }
-// 导出模板文件前：绑定的头像不内嵌（到了别的设备按那里的头像取），图框与背景图只留绑定。
+// 导出模板文件前：绑定的头像不内嵌（到了别的设备按那里的头像取），图框（含背景图层）只留绑定。
 export function unbindImages(scheme) {
     const next = structuredClone(scheme);
-    if (next.bg?.bind) next.bg = {...next.bg, image: '', w: 0, h: 0};
     for (const layout of layoutsOf(next)) for (const element of layout.elements || []) if (element.kind === 'image' && element.bind) element.image = null;
     return next;
 }

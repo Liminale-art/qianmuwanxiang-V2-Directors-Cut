@@ -2,9 +2,11 @@
 // 纯数据与校验，不碰 DOM。正文是收藏原文的副本，在这里怎么改都不回写收藏。
 import {PAGE_WIDTH, ELEMENT_KINDS, BUILTIN_TEMPLATES, parseExcerptTemplate, resolveFields, hasFieldToken,
     sanitizeCss, sanitizeClass, sanitizeDecor, normalizeHex} from './qianmu-excerpt-template.js';
-import {normalizeShape, normalizeAngle, FRAME_SHAPES, FREE_SHAPES} from './qianmu-excerpt-shape.js';
+import {normalizeShape, normalizeAngle, normalizePageShape, FRAME_SHAPES, FREE_SHAPES} from './qianmu-excerpt-shape.js';
 import {normalizeGradient, DASH_STYLES, BLUR_LIMITS} from './qianmu-excerpt-paint.js';
 import {normalizeTextBind, normalizeAvatarBind, normalizeOrigins} from './qianmu-excerpt-bind.js';
+import {normalizeEffects, presetEffects} from './qianmu-excerpt-effects.js';
+import {normalizePalette, normalizeRefs, applyPalette, PAGE_REF_KEYS} from './qianmu-excerpt-palette.js';
 
 export {PAGE_WIDTH};
 export const MAX_PAGE_HEIGHT = 15000;       // iOS 画布面积上限约 1678 万像素，1080 宽时留一点余量
@@ -94,6 +96,12 @@ export function normalizeProps(raw) {
     number('dashGap', 0, 200);
     for (const key of ['fillGrad', 'colorGrad', 'strokeGrad']) { const grad = normalizeGradient(raw[key]); if (grad) props[key] = grad; }
     number('blur', 0, BLUR_LIMITS.blur); number('feather', 0, BLUR_LIMITS.feather);
+    // 第四批：颜色项引用的色板格子（refs）、效果（effects，从上到下依次作用）与它出自的效果方案（fxPreset，导出模板时带上那个方案）。
+    const refs = normalizeRefs(raw.refs);
+    if (refs) props.refs = refs;
+    const effects = normalizeEffects(raw.effects);
+    if (effects.length) props.effects = effects;
+    if (effects.length && typeof raw.fxPreset === 'string' && /^[\w-]{1,48}$/.test(raw.fxPreset)) props.fxPreset = raw.fxPreset;
     return props;
 }
 
@@ -155,6 +163,8 @@ export function normalizeElement(raw, pageH = 1440) {
         // 头像框：图从绑定的头像取（这条摘录的角色、用户人设或选定的角色），image 里留着取景。
         const bind = normalizeAvatarBind(raw.bind);
         if (bind) element.bind = bind;
+        // 背景图层：页面属性里的「背景图」加的那一层（在最下面，与别的图片框一样能挪、缩放、锁、隐藏、混合）。
+        if (raw.bg === true) element.bg = true;
     }
     if (element.kind === 'shape') element.shape = normalizeShape(raw.shape, FREE_SHAPES) || {type: 'star', sides: 5};
     if (element.kind !== 'line') { element.w = Math.max(element.w, 4); element.h = Math.max(element.h, 4); }
@@ -174,10 +184,29 @@ function normalizeTemplateInfo(raw) {
     return {name: shortString(raw.name, 40) || '未命名模板', css: sanitizeCss(shortString(raw.css, 120_000)), height: Math.round(clamp(raw.height, 300, 20000, 1440))};
 }
 
-function normalizeBackground(raw) {
-    const bg = isRecord(raw) ? raw : {}, bind = normalizeAvatarBind(bg.bind);
-    return {image: typeof bg.image === 'string' && /^img_[\w-]{1,64}$/.test(bg.image) ? bg.image : '', opacity: round(clamp(bg.opacity, 0, 1, 1)),
-        w: clamp(bg.w, 0, 20000, 0), h: clamp(bg.h, 0, 20000, 0), ...(bind ? {bind} : {})};
+// 背景图层：铺满整页的图片框（与旧版的背景图一样按「铺满」取景）。source：{image 图片编号, w, h 原图尺寸, opacity, bind}。
+export function makeBackgroundLayer(source, height) {
+    const image = typeof source?.image === 'string' && /^img_[\w-]{1,64}$/.test(source.image) && source.w >= 1 && source.h >= 1
+        ? {id: source.image, w: source.w, h: source.h, cx: 0.5, cy: 0.5, zoom: 1} : null;
+    const opacity = round(clamp(source?.opacity, 0, 1, 1));
+    // 新加的背景图层锁着（点纸面不会把它拖走），图层页里一下就能解开。
+    return normalizeElement({kind: 'image', bg: true, x: 0, y: 0, w: PAGE_WIDTH, h: height, image, bind: source?.bind, props: opacity < 1 ? {opacity} : {}, lock: {pos: true, style: true}}, height);
+}
+// 旧稿（1.59.640 及以前）的背景图是页面属性 bg：打开时改成每页（与续页底版）最下面的一层背景图层。只此一处读旧格式。
+function adoptOldBackground(raw, layouts, height) {
+    const bg = isRecord(raw) ? raw : null, bind = normalizeAvatarBind(bg?.bind);
+    const image = typeof bg?.image === 'string' && /^img_[\w-]{1,64}$/.test(bg.image) ? bg.image : '';
+    if (!image && !bind) return;
+    const source = {image, w: clamp(bg.w, 0, 20000, 0), h: clamp(bg.h, 0, 20000, 0), opacity: bg.opacity, bind};
+    for (const layout of layouts) if (layout && !layout.elements.some(element => element.bg)) layout.elements.unshift(makeBackgroundLayer(source, height));
+}
+// 第四批：色板、页面引用的格子、页面形状。都是可选的，旧稿没有就是没有。
+function pageExtras(raw) {
+    const extras = {}, palette = normalizePalette(raw.palette), refs = normalizeRefs(raw.refs, PAGE_REF_KEYS), pageShape = normalizePageShape(raw.pageShape);
+    if (palette.length) extras.palette = palette;
+    if (refs) extras.refs = refs;
+    if (pageShape) extras.pageShape = pageShape;
+    return extras;
 }
 
 // 比例：认不出的（含已去掉的旧选项）回到原始比例；自定义比例坏了也回到原始比例。
@@ -205,13 +234,15 @@ export function normalizeDoc(raw) {
     doc.paper = normalizeHex(raw.paper, '#ffffff');
     doc.ink = normalizeHex(raw.ink, '#222222');
     doc.grain = normalizeGrain(raw.grain);
-    doc.bg = normalizeBackground(raw.bg);
+    Object.assign(doc, pageExtras(raw));
     doc.pages = (Array.isArray(raw.pages) ? raw.pages : []).slice(0, MAX_PAGES).map(page => {
         const layout = normalizeLayout(page, height);
         return layout && {id: typeof page.id === 'string' && /^[\w-]{1,48}$/.test(page.id) ? page.id : newId('p'), kind: page.kind === 'rest' ? 'rest' : 'first', auto: page.auto === true, ...layout};
     }).filter(Boolean);
     if (!doc.pages.length) return null;
     doc.restLayout = normalizeLayout(raw.restLayout, height) || {decor: '', elements: []};
+    adoptOldBackground(raw.bg, [...doc.pages, doc.restLayout], height);
+    applyPalette(doc);
     doc.body = normalizeBody(raw.body).replace(/\f{2,}/g, PAGE_BREAK);
     doc.fields = isRecord(raw.fields) ? Object.fromEntries(Object.entries(raw.fields).filter(([key, value]) => /^[a-z]{1,16}$/.test(key) && typeof value === 'string').map(([key, value]) => [key, value.slice(0, 200)])) : {};
     return doc;
@@ -252,7 +283,7 @@ export function builtinTemplate(id) {
 // 用模板起一份新稿。
 export function createDoc({template, templateId, body, fields = {}, ratio = 'tpl', customRatio = '', grain = null, lines = []}) {
     const doc = {v: 1, templateId, template: {name: template.name, css: template.css, height: template.height}, name: template.name,
-        ...ratioOf({ratio, customRatio}), paper: template.paper, ink: template.ink, grain: normalizeGrain(grain), bg: {image: '', opacity: 1, w: 0, h: 0},
+        ...ratioOf({ratio, customRatio}), paper: template.paper, ink: template.ink, grain: normalizeGrain(grain),
         body: normalizeBody(body), fields: {...fields}};
     const scale = pageHeight(doc) / template.height;
     doc.pages = [{id: newId('p'), kind: 'first', auto: false, ...instantiateLayout(template.first, fields, scale, lines, 'f')}];
@@ -283,7 +314,7 @@ function schemeLayout(page) {
 export function schemeFromDoc(doc) {
     const rest = doc.pages.find(page => page.kind === 'rest');
     return {v: 1, templateId: doc.templateId, template: structuredClone(doc.template), name: doc.name || '', ...ratioOf(doc), ...basisOf(doc), paper: doc.paper, ink: doc.ink,
-        grain: normalizeGrain(doc.grain), bg: structuredClone(doc.bg), first: schemeLayout(doc.pages[0]), rest: schemeLayout(rest || doc.restLayout)};
+        grain: normalizeGrain(doc.grain), ...structuredClone(pageExtras(doc)), first: schemeLayout(doc.pages[0]), rest: schemeLayout(rest || doc.restLayout)};
 }
 
 export function normalizeScheme(raw) {
@@ -308,7 +339,9 @@ export function normalizeScheme(raw) {
     scheme.paper = normalizeHex(raw.paper, '#ffffff');
     scheme.ink = normalizeHex(raw.ink, '#222222');
     scheme.grain = normalizeGrain(raw.grain);
-    scheme.bg = normalizeBackground(raw.bg);
+    Object.assign(scheme, pageExtras(raw));
+    adoptOldBackground(raw.bg, [scheme.first, scheme.rest], height);
+    applyPalette(scheme);
     return scheme;
 }
 
@@ -334,7 +367,7 @@ function layoutFromScheme(layout, fields, lines = []) {
 export function createDocFromScheme(scheme, {body, fields = {}, lines = [], name}) {
     const doc = {v: 1, templateId: scheme.templateId, template: structuredClone(scheme.template), name: shortString(name ?? scheme.name, 40),
         ...ratioOf(scheme), ...basisOf(scheme), paper: scheme.paper, ink: scheme.ink, grain: normalizeGrain(scheme.grain),
-        bg: structuredClone(scheme.bg), body: normalizeBody(body), fields: {...fields}};
+        ...structuredClone(pageExtras(scheme)), body: normalizeBody(body), fields: {...fields}};
     doc.pages = [{id: newId('p'), kind: 'first', auto: false, ...layoutFromScheme(scheme.first, fields, lines)}];
     doc.restLayout = layoutFromScheme(scheme.rest, fields, lines);
     return doc;
@@ -368,7 +401,7 @@ export function makeContinuationPage(doc) {
 export function cloneDoc(doc) { return structuredClone(doc); }
 
 // ── 设置里的书摘成图资料（随账户）：上次的版式按入口分开（正文收藏 last／伴读 lastReader），方案与自建模板共用 ──
-export const SCHEME_LIMIT = 50, TEMPLATE_LIMIT = 30, SWATCH_LIMIT = 32, MASK_LIMIT = 40;
+export const SCHEME_LIMIT = 50, TEMPLATE_LIMIT = 30, SWATCH_LIMIT = 32, MASK_LIMIT = 40, FX_PRESET_LIMIT = 30;
 // 色盘格子：没存过时是 null（用默认色）；存过就是用户的那一组（可以是空的）。
 export const DEFAULT_SWATCHES = Object.freeze(['#000000', '#ffffff', '#d8211e', '#b5322a', '#8b584a', '#527c69', '#5c79d3', '#7b65a7']);
 function normalizeSwatches(raw) {
@@ -394,6 +427,17 @@ export function normalizeTemplateRecord(item) {
     if (typeof item.source !== 'string' || !parseExcerptTemplate(item.source).ok) return null;
     return {...base, source: item.source.slice(0, 200_000)};
 }
+// 效果方案：一组效果起个名字，套到任何图层上（{id, name, effects}，不带色板引用；很小，随账户设置走）。
+export function normalizeFxPresets(raw) {
+    const seen = new Set();
+    return (Array.isArray(raw) ? raw : []).filter(isRecord).map(item => {
+        const effects = presetEffects(item.effects);
+        if (!effects.length) return null;
+        const id = typeof item.id === 'string' && /^[\w-]{1,48}$/.test(item.id) && !seen.has(item.id) ? item.id : newId('fp');
+        seen.add(id);
+        return {id, name: shortString(item.name, 20).trim() || '效果方案', effects};
+    }).filter(Boolean).slice(0, FX_PRESET_LIMIT);
+}
 export function normalizeStudioSettings(raw) {
     const value = isRecord(raw) ? raw : {};
     const last = normalizeScheme(value.last), lastReader = normalizeScheme(value.lastReader);
@@ -402,5 +446,5 @@ export function normalizeStudioSettings(raw) {
         return scheme && {id: typeof item.id === 'string' && /^[\w-]{1,48}$/.test(item.id) ? item.id : newId('s'), name: shortString(item.name, 40).trim() || '未命名方案', scheme};
     }).filter(Boolean);
     const templates = (Array.isArray(value.templates) ? value.templates : []).slice(0, TEMPLATE_LIMIT).map(normalizeTemplateRecord).filter(Boolean);
-    return {last, lastReader, schemes, templates, swatches: normalizeSwatches(value.swatches), masks: normalizeMasks(value.masks)};
+    return {last, lastReader, schemes, templates, swatches: normalizeSwatches(value.swatches), masks: normalizeMasks(value.masks), fxPresets: normalizeFxPresets(value.fxPresets)};
 }

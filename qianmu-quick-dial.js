@@ -12,7 +12,7 @@ const DOT = 3.5;                      // 指针圆点半径
 const GAP = 9;                        // 弧线—圆点、圆点—入口之间的间距（两段相同）
 const HOME = '__home';
 const LEAVING_ID = 'qm-dial-leaving';   // 收起动画期间的 id：样式照常生效，但不再占用快捷盘图层的 id
-const DETACHABLE = new Set(['notes', 'assistant', 'floor']);
+const DETACHABLE = new Set(['notes', 'assistant', 'floor']);   // 调用方没给 detachable 时的默认
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const escapeHtml = value => String(value ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 
@@ -114,7 +114,7 @@ function arcMarkup({ sign, rx, ry, dot }, uid) {
 }
 
 export function createQuickDial({
-  id, items, iconMarkup, run, palette, isDark, logoUrl, floatSize, recall, remember, applyIcons, bindItem, onClosed,
+  id, items, iconMarkup, run, palette, isDark, logoUrl, floatSize, recall, remember, applyIcons, bindItem, onClosed, detachable = cmd => DETACHABLE.has(cmd),
   document = globalThis.document, window = globalThis.window,
 } = {}) {
   let view = null, serial = 0;
@@ -334,10 +334,10 @@ export function createQuickDial({
     const down = event => {
       if (gesture || !view || event.isPrimary === false || (event.button != null && event.button !== 0)) return;
       const node = event.target.closest?.('.qm-dial-item'), index = node ? Number(node.dataset.index) : -1;
-      const detach = node && DETACHABLE.has(node.dataset.command) && index === view.selected;
+      const detach = node && detachable(node.dataset.command) && index === view.selected;
       gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, index, detach, mode: '', slide: beginSlide(event.clientY) };
       // 不在指针处的可拖出入口只参与拨动，不让拖出逻辑接手。
-      if (node && DETACHABLE.has(node.dataset.command) && !detach) event.stopPropagation();
+      if (node && detachable(node.dataset.command) && !detach) event.stopPropagation();
       if (!detach) { try { backdrop.setPointerCapture(event.pointerId); } catch { /* 拿不到捕获时仍按普通事件处理 */ } }
     };
     const move = event => {

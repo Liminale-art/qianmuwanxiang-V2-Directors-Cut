@@ -15,8 +15,10 @@ const r3 = value => Math.round(value * 1000) / 1000 + 0;   // + 0：不出 -0
 // angle 与 CSS linear-gradient 的角度一致（0 朝上，顺时针）。
 export function normalizeGradient(raw) {
     if (!raw || typeof raw !== 'object' || !Array.isArray(raw.stops)) return null;
+    // ref：这个色标引用的色板格子（颜色值照存一份）。
     const stops = raw.stops.slice(0, GRADIENT_STOPS.max).filter(stop => stop && typeof stop === 'object').map(stop => ({
         at: r3(clamp(stop.at, 0, 1, 0)), color: normalizeHex(stop.color, '#000000'), alpha: r3(clamp(stop.alpha, 0, 1, 1)),
+        ...(typeof stop.ref === 'string' && /^[\w-]{1,24}$/.test(stop.ref) ? {ref: stop.ref} : {}),
     })).sort((a, b) => a.at - b.at);
     if (stops.length < GRADIENT_STOPS.min) return null;
     return {mode: raw.mode === 'alpha' ? 'alpha' : 'color', ends: raw.ends === 'both' ? 'both' : 'one', angle: Math.round(clamp(raw.angle, 0, 360, 90)), stops};

@@ -2,14 +2,14 @@
 // 导出时把同一棵节点序列化进 SVG 的 foreignObject 再画到画布上——所见即所得，竖排、两端对齐、模板 CSS 都由浏览器排。
 // 正文在各页正文框之间流动：逐框用真实排版量出能放下多少字（二分），排不下就加续页。
 import {PAGE_WIDTH, MAX_PAGES, PAGE_BREAK, pageHeight} from './qianmu-excerpt-doc.js';
-import {shapePath} from './qianmu-excerpt-shape.js';
+import {shapePath, pageShapePath} from './qianmu-excerpt-shape.js';
 import {gradientCss, svgGradient, dashArray, featherMaskUrl} from './qianmu-excerpt-paint.js';
 
 export const BASE_CSS = `
 .page{position:relative;width:${PAGE_WIDTH}px;margin:0;overflow:hidden;background:var(--paper);color:var(--ink);font-size:24px;line-height:1.6;box-sizing:border-box;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;font-kerning:normal;isolation:isolate}
 .page *{box-sizing:border-box}
 .qm-hidden{display:none!important}
-.qm-bg{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;pointer-events:none;user-select:none;max-width:none}
+.qm-paper{position:absolute;left:0;top:0;width:100%;height:100%;z-index:0;pointer-events:none;background:var(--paper)}
 .qm-grain{position:absolute;left:0;top:0;width:100%;height:100%;z-index:0;pointer-events:none;background-repeat:repeat;background-position:0 0}
 .qm-el{position:absolute;margin:0;padding:0}
 .qm-text,.qm-body{white-space:pre-wrap;overflow-wrap:break-word;line-break:strict;hanging-punctuation:none}
@@ -37,6 +37,10 @@ export const BASE_CSS = `
 .qm-shape{overflow:visible}
 .qm-stroke{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .qm-image.qm-empty.is-shaped{border:0}
+.qm-fxhost{border:0!important;background:none!important;box-shadow:none!important;color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;clip-path:none!important;filter:none!important;overflow:visible!important}
+.qm-fxhost:not(.qm-fxclip){-webkit-mask-image:none!important;mask-image:none!important}
+.qm-fxhost::before,.qm-fxhost::after{content:none!important}
+.qm-fx{position:absolute;max-width:none;max-height:none;margin:0;pointer-events:none;user-select:none}
 `;
 
 export const FONT_STACKS = Object.freeze({
@@ -106,6 +110,16 @@ export function elementCss(element, ctx = {}) {
     if (p.opacity !== undefined) parts.push(`opacity:${p.opacity}`);
     if (p.blend) parts.push(`mix-blend-mode:${p.blend}`);
     if (p.rotate) parts.push(`transform:rotate(${p.rotate}deg)`);
+    // 有效果的图层（fxHost）：框只管位置、层级、透明、混合与旋转，画面是框里那张算好的图（见 buildElement）；
+    // 形状内模糊照旧在框上（框按形状裁，模糊垫在算好的图下面）。
+    if (ctx.fxHost) {
+        const backdrop = BOXES.has(element.kind) && element.kind !== 'image' && p.blur > 0;
+        const blurred = backdrop ? ctx.blurImages?.get?.(element.id) : null;
+        if (blurred) parts.push(`background:${quoteUrl(blurred)} 0 0/100% 100% no-repeat!important`);
+        else if (backdrop) parts.push(`-webkit-backdrop-filter:blur(${p.blur}px)`, `backdrop-filter:blur(${p.blur}px)`);
+        if (backdrop) parts.push(...clipCss(element, ctx));
+        return parts.join(';');
+    }
     // 文字渐变：背景裁到字形。
     if (p.colorGrad && (element.kind === 'text' || element.kind === 'body')) {
         parts.push(`background-image:${gradientCss(p.colorGrad, p.color || ctx.ink)}`, '-webkit-background-clip:text', 'background-clip:text', 'color:transparent', '-webkit-text-fill-color:transparent');
@@ -194,12 +208,22 @@ function strokeSvg(document, element, ink) {
 export function buildElement(document, doc, page, element, layoutPage, ctx, z) {
     const node = document.createElement('div');
     const vertical = element.vertical ? ' qm-v' : '';
-    const empty = element.kind === 'image' && !element.image ? ` qm-empty${element.shape ? ' is-shaped' : ''}` : '';
+    // 空图框画叉线（点一下选图）；背景图层没有图时（绑定的头像取不到）什么也不画。
+    const empty = element.kind === 'image' && !element.image && !element.bg ? ` qm-empty${element.shape ? ' is-shaped' : ''}` : '';
     const look = element.kind === 'dialog' ? (element.look === 'bubble' ? ' is-bubble' : ' is-script') : '';
-    node.className = `qm-el qm-${element.kind}${vertical}${empty}${look}${element.cls ? ` ${element.cls}` : ''}${element.hidden ? ' qm-hidden' : ''}`;
+    node.className = `qm-el qm-${element.kind}${vertical}${empty}${look}${element.cls ? ` ${element.cls}` : ''}${element.hidden ? ' qm-hidden' : ''}${z === 0 && element.bg ? ' is-bgbase' : ''}`;
     node.dataset.id = element.id;
     const slice = element.kind === 'body' ? layoutPage?.slices?.[element.id] : null;
     const style = {families: ctx.families, z, ink: doc.ink, imageSrc: ctx.imageSrc, blurImages: ctx.blurImages};
+    // 有效果、效果图已算好的图层：框里只放那张图（编辑页、缩略图与导出同一张）。
+    const fx = ctx.fx?.get?.(element.id);
+    if (fx) {
+        node.classList.add('qm-fxhost');
+        if (BOXES.has(element.kind) && element.kind !== 'image' && element.props?.blur > 0) node.classList.add('qm-fxclip');
+        node.setAttribute('style', elementCss(element, {...style, fxHost: true}));
+        node.append(fxNode(document, fx, ctx));
+        return node;
+    }
     node.setAttribute('style', elementCss(element, style));
     if (element.kind === 'text') node.textContent = element.text;
     else if (element.kind === 'dialog') {
@@ -223,7 +247,7 @@ export function buildElement(document, doc, page, element, layoutPage, ctx, z) {
                 img.setAttribute('style', `left:${g.left}px;top:${g.top}px;width:${g.w}px;height:${g.h}px`);
                 node.append(img);
             }
-        } else {
+        } else if (!element.bg) {
             const mark = svg(document, 'svg', {viewBox: `0 0 ${Math.max(1, element.w)} ${Math.max(1, element.h)}`, preserveAspectRatio: 'none'});
             const stroke = {stroke: 'currentColor', 'stroke-width': 1.2, 'vector-effect': 'non-scaling-stroke'};
             if (element.shape) mark.append(svg(document, 'path', {d: shapePath(element.shape, element.w, element.h, 1), fill: 'none', ...stroke, 'stroke-width': 3}));
@@ -255,7 +279,33 @@ export function buildElement(document, doc, page, element, layoutPage, ctx, z) {
     return node;
 }
 
-export const pageStyle = (doc, height) => `--paper:${doc.paper};--ink:${doc.ink};height:${height}px`;
+// 效果图：导出时是 data: 图（src），编辑页是画布（canvas；shareFx 时直接放进去，否则照画一份，fxScale 给缩略图用小一些的）。
+// 位置与大小按页面 px，相对元素框左上（效果画到框外的那一圈是负的起点）。
+function fxNode(document, fx, ctx) {
+    let node;
+    if (fx.src) { node = document.createElement('img'); node.setAttribute('src', fx.src); node.setAttribute('alt', ''); }
+    else if (ctx.shareFx && fx.canvas) node = fx.canvas;
+    else {
+        node = document.createElement('canvas');
+        const k = Math.min(1, ctx.fxScale || 1), source = fx.canvas;
+        node.width = Math.max(1, Math.round((source?.width || 1) * k)); node.height = Math.max(1, Math.round((source?.height || 1) * k));
+        if (source) node.getContext('2d')?.drawImage(source, 0, 0, node.width, node.height);
+    }
+    node.setAttribute('class', 'qm-fx');
+    node.setAttribute('style', `left:${fx.x}px;top:${fx.y}px;width:${fx.w}px;height:${fx.h}px`);
+    return node;
+}
+
+// 页面形状：形状外透明。返回整页大小的蒙版地址（没有形状、蒙版图读不到时是空串）。imageSrc 要给 data: 地址（SVG 图里读不到别的地址）。
+export function pageMaskUrl(doc, height, imageSrc) {
+    const shape = doc?.pageShape;
+    if (!shape) return '';
+    if (shape.type === 'mask') { const src = imageSrc?.(shape.mask.id) || ''; return src.startsWith('data:') ? src : ''; }
+    return featherMaskUrl({path: pageShapePath(shape, PAGE_WIDTH, height), w: PAGE_WIDTH, h: height});
+}
+export const maskCss = url => url ? `-webkit-mask-image:${quoteUrl(url)};mask-image:${quoteUrl(url)};-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat` : '';
+// 有页面形状时纸色画在形状里的一层（.qm-paper），页面本身透明。
+export const pageStyle = (doc, height) => `--paper:${doc.paper};--ink:${doc.ink};height:${height}px${doc.pageShape ? ';background:transparent' : ''}`;
 
 // 纸面杂色层：几块边长互质的平铺小图叠在同一个层上（按纸色、颗粒大小生成一次），浓淡用整层透明度调，编辑页与导出同一组图。
 // tile.layers：[{src, w, h, x, y}]（显示尺寸与起点，页面 px，最上层在前）；旧的单块 {src, size} 也认。
@@ -267,40 +317,44 @@ export function grainStyle(doc, ctx) {
     return `background-image:${list(layer => `url("${layer.src}")`)};background-size:${list(layer => `${layer.w}px ${layer.h}px`)};`
         + `background-position:${list(layer => `${layer.x}px ${layer.y}px`)};opacity:${Math.round(amount) / 100}`;
 }
-export function buildGrain(document, doc, ctx) {
+export function buildGrain(document, doc, ctx, height = pageHeight(doc)) {
     const css = grainStyle(doc, ctx);
     if (!css) return null;
     const node = document.createElement('div');
-    node.className = 'qm-grain'; node.setAttribute('style', css);
+    const mask = maskCss(pageMaskUrl(doc, height, ctx.imageSrc));
+    node.className = 'qm-grain'; node.setAttribute('style', mask ? `${css};${mask}` : css);
     return node;
 }
 
 // 一页的节点树。ctx：families（字体库 id → 已注册的字体名）、imageSrc（图片 id → 地址）、grainTile（纸色, 颗粒 → {src, size}）、
-// omitHidden（导出时隐藏的元素不进图；编辑页里留着节点、只是不显示，好在图层里点选）、blurImages（出图时：模糊元素 id → 模糊好的底图）。
+// omitHidden（导出时隐藏的元素不进图；编辑页里留着节点、只是不显示，好在图层里点选）、blurImages（出图时：模糊元素 id → 模糊好的底图）、
+// fx（元素 id → 算好的效果图，见 qianmu-excerpt-raster.js）、clipPage（有页面形状时整页按形状裁：导出、缩略图、预览；编辑页不裁，形状外由纱罩淡）。
 export function buildPage(document, doc, page, layoutPage, ctx = {}) {
     const height = layoutPage?.h || pageHeight(doc);
     const root = document.createElement('div');
     root.className = 'page';
-    root.setAttribute('style', pageStyle(doc, height));
-    if (doc.bg?.image) {
-        const src = ctx.imageSrc?.(doc.bg.image);
-        if (src) {
-            const img = document.createElement('img');
-            img.className = 'qm-bg'; img.setAttribute('src', src); img.setAttribute('alt', '');
-            img.setAttribute('style', `opacity:${doc.bg.opacity ?? 1}`);
-            root.append(img);
-        }
+    const mask = doc.pageShape ? maskCss(pageMaskUrl(doc, height, ctx.imageSrc)) : '';
+    root.setAttribute('style', ctx.clipPage && mask ? `${pageStyle(doc, height)};${mask}` : pageStyle(doc, height));
+    if (doc.pageShape) {
+        const paper = document.createElement('div');
+        paper.className = 'qm-paper';
+        if (mask) paper.setAttribute('style', mask);
+        root.append(paper);
     }
-    const grain = buildGrain(document, doc, ctx);
+    // below：只画这一层以下的元素（出图时合成形状内模糊用）。
+    const below = Number.isInteger(ctx.below) ? ctx.below : Infinity;
+    const draw = (element, index, z) => { if (index < below && !(element.hidden && ctx.omitHidden)) root.append(buildElement(document, doc, page, element, layoutPage, ctx, z)); };
+    // 最下面连着的背景图层画在杂色与模板装饰下面（层级 0，与旧版的背景图一样）；挪上去的背景图层与别的元素一样按先后。
+    let base = 0;
+    while (base < page.elements.length && page.elements[base].bg) { draw(page.elements[base], base, 0); base++; }
+    const grain = buildGrain(document, doc, ctx, height);
     if (grain) root.append(grain);
     if (page.decor) {
         const holder = document.createElement('template');
         holder.innerHTML = page.decor;
         root.append(holder.content);
     }
-    // below：只画这一层以下的元素（出图时合成形状内模糊用）。
-    const below = Number.isInteger(ctx.below) ? ctx.below : Infinity;
-    page.elements.forEach((element, index) => { if (index < below && !(element.hidden && ctx.omitHidden)) root.append(buildElement(document, doc, page, element, layoutPage, ctx, index + 1)); });
+    page.elements.forEach((element, index) => { if (index >= base) draw(element, index, index + 1); });
     return root;
 }
 
@@ -688,7 +742,8 @@ export function pageSvg(document, pageNode, css, width, height) {
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 // 把一页的 SVG 画到画布上（用完由调用方把画布宽高置 0 释放）。
-export async function svgToCanvas(document, markup, width, height, signal) {
+// settle：画第一遍后等多久再画（等内嵌字体就绪）；没有字的图层可以给 0。
+export async function svgToCanvas(document, markup, width, height, signal, settle = 120) {
     const view = document.defaultView;
     const image = new view.Image();
     image.decoding = 'sync';
@@ -700,10 +755,12 @@ export async function svgToCanvas(document, markup, width, height, signal) {
     const context = canvas.getContext('2d', {willReadFrequently: true});
     // SVG 里的内嵌字体在部分浏览器（Safari）第一次画时还没就绪：画一次、稍等、清掉再画。
     context.drawImage(image, 0, 0, width, height);
-    await pause(120);
-    if (signal?.aborted) { canvas.width = canvas.height = 0; throw new DOMException('已停止', 'AbortError'); }
-    context.clearRect(0, 0, width, height);
-    context.drawImage(image, 0, 0, width, height);
+    if (settle > 0) {
+        await pause(settle);
+        if (signal?.aborted) { canvas.width = canvas.height = 0; throw new DOMException('已停止', 'AbortError'); }
+        context.clearRect(0, 0, width, height);
+        context.drawImage(image, 0, 0, width, height);
+    }
     return canvas;
 }
 export async function svgToPng(document, markup, width, height, signal) {

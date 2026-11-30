@@ -104,7 +104,8 @@ export function createExcerptStore({namespace, indexedDB = globalThis.indexedDB}
 export function imageIdsOf(value) {
     const ids = [];
     if (!value || typeof value !== 'object') return ids;
-    if (value.bg?.image) ids.push(value.bg.image);
+    if (value.bg?.image) ids.push(value.bg.image);      // 旧稿的背景图（打开时改成背景图层）
+    if (value.pageShape?.mask?.id) ids.push(value.pageShape.mask.id);   // 页面形状用的蒙版
     for (const layout of [...(value.pages || []), value.restLayout, value.first, value.rest]) {
         for (const element of layout?.elements || []) {
             if (element?.image?.id) ids.push(element.image.id);

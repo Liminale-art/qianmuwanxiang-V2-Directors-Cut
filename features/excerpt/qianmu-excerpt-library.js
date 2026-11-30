@@ -1,6 +1,6 @@
 // 书摘成图 · 模板库：副本命名、模板记号（恢复模板样式按它找回模板里的样子）、模板文件的导出与导入（带上模板用到的图）。
 // 纯数据，不碰 DOM。导入的文件一律当作不可信：先限大小与结构，图按文件头重新认类型，图的编号全部换新。
-import {normalizeScheme, normalizeTemplateRecord, newId} from './qianmu-excerpt-doc.js';
+import {normalizeScheme, normalizeTemplateRecord, normalizeFxPresets, newId} from './qianmu-excerpt-doc.js';
 import {parseExcerptTemplate, TEMPLATE_SOURCE_LIMIT} from './qianmu-excerpt-template.js';
 import {imageIdsOf} from './qianmu-excerpt-store.js';
 import {unbindImages} from './qianmu-excerpt-bind.js';
@@ -67,10 +67,17 @@ function base64ToBytes(data) {
 }
 const dimension = value => { const number = Math.round(Number(value)); return Number.isFinite(number) && number >= 1 && number <= 20000 ? number : 0; };
 
-// 模板文件：一个 JSON，{type, version, name, group?, scheme | source, images: [{id, w, h, data(base64)}]}。
-// template：{name, group?, scheme} 或 {name, group?, source}；getImage(id) → {blob, w, h}（本机成图图片）。
+// 模板文件：一个 JSON，{type, version, name, group?, scheme | source, images: [{id, w, h, data(base64)}], presets?: [{id, name, effects}]}。
+// template：{name, group?, scheme} 或 {name, group?, source}；getImage(id) → {blob, w, h}（本机成图图片）；
+// presets：本机的效果方案，版式里有图层套用了哪个（props.fxPreset）就把那个带上。
 // 返回 {blob, missing}：missing 是模板里引用了、本机却没有的图的张数（这些图框导入后是空框）。
-export async function packTemplateFile(template, {getImage}) {
+// 版式里套用过的效果方案编号。
+export function presetIdsOf(scheme) {
+    const ids = new Set();
+    for (const layout of [scheme?.first, scheme?.rest]) for (const element of layout?.elements || []) if (element?.props?.fxPreset) ids.add(element.props.fxPreset);
+    return ids;
+}
+export async function packTemplateFile(template, {getImage, presets = []}) {
     const payload = {type: TEMPLATE_FILE_TYPE, version: 1, name: String(template?.name || '').slice(0, NAME_LIMIT) || '未命名模板'};
     if (template?.group) payload.group = String(template.group).slice(0, 20);
     let missing = 0;
@@ -87,17 +94,19 @@ export async function packTemplateFile(template, {getImage}) {
             if (!blob) { missing++; console.warn('[千幕] 导出模板：本机没有这张图，图框导出为空', id); continue; }
             payload.images.push({id, w: dimension(record.w), h: dimension(record.h), data: bytesToBase64(new Uint8Array(await blob.arrayBuffer()))});
         }
+        const used = presetIdsOf(scheme), carried = normalizeFxPresets(presets).filter(preset => used.has(preset.id));
+        if (carried.length) payload.presets = carried;
     } else if (typeof template?.source === 'string') payload.source = template.source;
     else throw new TypeError('模板没有内容');
     return {blob: new Blob([JSON.stringify(payload)], {type: 'application/json'}), missing};
 }
 
-// 把方案里的图编号换成 map 里的新号；map 里没有的：图框变空、背景图去掉、用到它的蒙版形状删掉。
+// 把方案里的图编号换成 map 里的新号；map 里没有的：图框变空、用到它的蒙版形状删掉、蒙版做的页面形状回到矩形。
 export function remapSchemeImages(scheme, map) {
     const next = structuredClone(scheme);
-    if (next.bg?.image) {
-        const id = map.get(next.bg.image);
-        next.bg = id ? {...next.bg, image: id} : {...next.bg, image: '', w: 0, h: 0};
+    if (next.pageShape?.mask?.id) {
+        const id = map.get(next.pageShape.mask.id);
+        if (id) next.pageShape.mask.id = id; else delete next.pageShape;
     }
     for (const layout of [next.first, next.rest]) {
         if (!layout?.elements) continue;
@@ -111,8 +120,8 @@ export function remapSchemeImages(scheme, map) {
 }
 
 // 读模板文件。text 是文件内容：以 { 开头的按模板文件读，否则当作 .html 模板源码。
-// 返回 {record, images, skipped}：record 是可以存进自建模板的一条（还没有 id 与时间）；images 是要写进本机成图图片的
-// [{id(新号), blob, w, h}]；skipped 是认不出、读不了的图的张数。不合规时抛出能照着改的一句话。
+// 返回 {record, images, skipped, presets}：record 是可以存进自建模板的一条（还没有 id 与时间）；images 是要写进本机成图图片的
+// [{id(新号), blob, w, h}]；skipped 是认不出、读不了的图的张数；presets 是模板带来的效果方案（规整过）。不合规时抛出能照着改的一句话。
 export async function readTemplateFile(text, {limits = TEMPLATE_FILE_LIMITS} = {}) {
     if (typeof text !== 'string' || !text.trim()) throw new Error('模板文件是空的');
     if (!text.trimStart().startsWith('{')) {
@@ -156,5 +165,6 @@ export async function readTemplateFile(text, {limits = TEMPLATE_FILE_LIMITS} = {
     stampTemplateRefs([remapped.first, remapped.rest]);
     const record = normalizeTemplateRecord({name: name || remapped.name, scheme: remapped, ...(group ? {group} : {})});
     if (!record) throw new Error('模板文件里的版式无效');
-    return {record: {name: record.name, scheme: record.scheme, ...(record.group ? {group: record.group} : {})}, images, skipped};
+    const presets = payload.presets === undefined ? [] : normalizeFxPresets(Array.isArray(payload.presets) ? payload.presets.slice(0, 30) : []);
+    return {record: {name: record.name, scheme: record.scheme, ...(record.group ? {group: record.group} : {})}, images, skipped, presets};
 }
