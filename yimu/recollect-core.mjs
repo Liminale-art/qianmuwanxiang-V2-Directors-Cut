@@ -5,7 +5,7 @@
 //   情绪着色——与此人眼下心境（他最近一条片段的情绪）相同的优先；
 //   褪色——久远的只带大意，强烈的褪得慢；后来才明白——加注随片段一起带。
 // 数据规则在 recollect-contract.mjs。
-import { recollectOf, tracked, personKey, FEELS, RECOLLECT_LIMITS, STEADY_BATCHES } from './recollect-contract.mjs';
+import { recollectOf, tracked, personKey, FEELS, FEELS_MAX, feelsOf, RECOLLECT_LIMITS, STEADY_BATCHES } from './recollect-contract.mjs';
 
 const plain = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
 const parseJson = response => { try { return JSON.parse(String(response || '').trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/, '$1')); } catch { return null; } };
@@ -29,7 +29,7 @@ export function recollectAsk(settings, names, document) {
     const old = recollect.fragments.filter(item => people.some(name => personKey(name) === personKey(item.who))).slice(-OLD_FOR_LATER)
         .map(item => ({ id: item.id, who: item.who, gist: item.gist || item.text }));
     return {
-        protocol: `另外返回"memories"：本段正文里亲历其事的人，各自以第一人称记下的片段。优先给这些人写：${JSON.stringify(people)}；本段里有名有姓、亲身在场的其他人也可以写。每人至多一条，合计至多${RECOLLECT_LIMITS.batch}条，没有值得记的就返回空数组。只写此人当时看到、听到、感到的；此人不在场或不可能知道的事不写；可以保留此人当时的误会，但不编造正文没有的事。格式：{"who":"名字","text":"第一人称，不超过60字","gist":"一句大意，不超过20字","feel":"${FEELS.join('、')}之一","strength":1到5的整数（越难忘越大）,"cues":["会勾起这段记忆的感官细节，如气味、声音、物件、天气，至多3个，每个不超过8字"],"with":["当时在场的人"],"floor":依据所在楼层整数}。`
+        protocol: `另外返回"memories"：本段正文里亲历其事的人，各自以第一人称记下的片段。优先给这些人写：${JSON.stringify(people)}；本段里有名有姓、亲身在场的其他人也可以写。每人至多一条，合计至多${RECOLLECT_LIMITS.batch}条，没有值得记的就返回空数组。只写此人当时看到、听到、感到的；此人不在场或不可能知道的事不写；可以保留此人当时的误会，但不编造正文没有的事。格式：{"who":"名字","text":"第一人称，不超过60字","gist":"一句大意，不超过20字","feels":[此人当时的情绪，从${FEELS.join('、')}中选，按轻重排，心情复杂或矛盾时写几种，至多${FEELS_MAX}种],"strength":1到5的整数（越难忘越大）,"cues":["会勾起这段记忆的感官细节，如气味、声音、物件、天气，至多3个，每个不超过8字"],"with":["当时在场的人"],"floor":依据所在楼层整数}。`
             + (old.length ? `\n另外返回"later"：若本段正文让某人对下面的旧片段有了新的理解（当时以为……后来才知道……），写一条：{"id":"旧片段编号","text":"后来才明白……，不超过40字"}；没有就返回空数组。` : ''),
         data: old.length ? `旧片段：${JSON.stringify(old)}` : '',
     };
@@ -53,7 +53,7 @@ export function parseRecollect(response, { start, end }, names, document, slices
         taken.add(personKey(who));
         const date = slices.find(entry => entry.source.start <= floor && entry.source.end >= floor)?.scenes?.find(scene => scene?.date)?.date;
         return [{ who, text, gist: clip(item.gist, RECOLLECT_LIMITS.gist), strength, cues: list(item.cues, RECOLLECT_LIMITS.cues, RECOLLECT_LIMITS.cue), with: list(item.with, RECOLLECT_LIMITS.with, 40),
-            floor, ...(FEELS.includes(item.feel) ? { feel: item.feel } : {}), ...(date ? { date: String(date).slice(0, 60) } : {}) }];
+            floor, ...((feels => feels.length ? { feels } : {})(feelsOf(Array.isArray(item.feels) ? item.feels : [item.feel]))), ...(date ? { date: String(date).slice(0, 60) } : {}) }];
     }).slice(0, RECOLLECT_LIMITS.batch);
     const known = new Set(recollect.fragments.filter(item => item.floor < start).map(item => item.id));
     const later = (Array.isArray(parsed.later) ? parsed.later : []).flatMap(note => {
@@ -77,19 +77,20 @@ export function recollectInjection(document, settings, snapshot, { type = '', re
     // 知情边界：角色一直在场；别人（用户除外——用户的话由用户自己写）要在最近几层里被提到。只带此人自己的片段。
     const present = who => { const key = personKey(who); return key && key !== user && (key === char || key.length >= 2 && recent.includes(key)); };
     const mood = new Map();
-    for (const item of recollect.fragments) if (item.feel) mood.set(personKey(item.who), item.feel); // 片段按楼层排好，留下的是最近一条的情绪
+    for (const item of recollect.fragments) if (item.feels?.length) mood.set(personKey(item.who), new Set(item.feels)); // 片段按楼层排好，留下的是最近一条的那几种情绪
     const cooled = item => { const last = recalledAt?.get?.(`rec:${item.id}`); return Number.isFinite(last) && end - last < RECALL_COOLDOWN; };
     // 还在保留原文里的那几层，正文就在眼前，不必再带。
     const fresh = end - Math.max(1, settings.recent || 5);
     const picks = recollect.fragments.filter(item => item.floor <= fresh && present(item.who) && !cooled(item)).map(item => {
         const touched = item.cues.some(cue => plain(cue).length >= 2 && recent.includes(plain(cue)));
-        const congruent = Boolean(item.feel && mood.get(personKey(item.who)) === item.feel);
+        // 心境相近：这一条的情绪与此人眼下的心境有一种相同就算（情绪是叠着的，不要求整组一样）。
+        const congruent = Boolean(item.feels?.some(name => mood.get(personKey(item.who))?.has(name)));
         return { item, touched, congruent, score: (touched ? 10 : 0) + (congruent ? 3 : 0) + item.strength };
     }).filter(pick => pick.touched || pick.congruent && pick.item.strength >= 3)
         .sort((a, b) => b.score - a.score || b.item.floor - a.item.floor).slice(0, Math.max(1, settings.recollectMax || 3));
     if (!picks.length) return { text: '', ids: [] };
     const lines = picks.sort((a, b) => a.item.floor - b.item.floor).map(({ item, touched }) => {
-        const head = [item.who, touched ? '被勾起' : '', item.feel || ''].filter(Boolean).join(' · ');
+        const head = [item.who, touched ? '被勾起' : '', (item.feels || []).join('·')].filter(Boolean).join(' · ');
         const body = faded(item, floor) && item.gist ? `${item.gist}（只记得大概）` : item.text;
         return `【${head}】${body}${(item.later || []).map(note => `\n  后来才明白：${note.text}`).join('')}`;
     });

@@ -2,12 +2,20 @@
 // 外壳只在开书、换配色方案时建一次；正文不在这里，由书视图（qianmu-reader-view.js）挂进 .sd-reader-article。
 // 纯函数：m 是宿主算好的值，parts 是宿主别的渲染器给的片段（已转义的 HTML），esc 是转义函数。
 
-/** 目录抽屉的行（tocDisplayRows 的结果）；当前单元的第一行亮起。 */
+/**
+ * 目录抽屉的行（tocDisplayRows 的结果）；当前单元的第一行亮起。每个单元的第一行末尾有一个本章大纲钮（R5），
+ * 先藏着，读到了这一章才由 qianmu-reader-ai-host.js 露出来。
+ */
 export function renderReaderTocRows(rows, ci, esc) {
   const first = rows.findIndex((r) => r.unit === ci);
   // unit／off 来自书记录的目录（备份包可改写）：只写整数，不把原值放进标记
   const int = value => Math.max(0, Math.trunc(Number(value)) || 0);
-  return rows.map((row, i) => `<button class="sd-reader-toc-item${i === first ? ' active' : ''}${row.untoc ? ' is-untoc' : ''}" data-ch="${int(row.unit)}" data-off="${int(row.off)}" style="--depth:${Math.min(4, row.depth || 0)}">${esc(row.label)}${row.untoc ? '<em>未加入目录</em>' : ''}</button>`).join('');
+  const seen = new Set();
+  return rows.map((row, i) => {
+    const unit = int(row.unit), lead = !seen.has(unit);
+    seen.add(unit);
+    return `<div class="sd-reader-toc-row"><button class="sd-reader-toc-item${i === first ? ' active' : ''}${row.untoc ? ' is-untoc' : ''}" data-ch="${unit}" data-off="${int(row.off)}" style="--depth:${Math.min(4, row.depth || 0)}">${esc(row.label)}${row.untoc ? '<em>未加入目录</em>' : ''}</button>${lead ? `<button type="button" class="sd-reader-toc-ol" data-ol="${unit}" title="本章大纲" hidden><i class="fa-solid fa-list-ol"></i></button>` : ''}</div>`;
+  }).join('');
 }
 
 const hidden = (open) => (open ? ' aria-hidden="false"' : ' hidden inert aria-hidden="true"');
@@ -57,6 +65,9 @@ export function renderReaderStageView(m, parts, esc) {
         </div>
       </div>
 
+      <!-- 人物卡（正文里点名字弹出；手机上贴底） -->
+      <div class="sd-reader-namecard" hidden></div>
+
       <!-- 底栏（可抽回）：目录 / 进度 / 对话 / 设置（纯图标·风格统一·语音条并入对话抽屉做 tab） -->
       <div class="sd-reader-bottombar">
         <button class="sd-reader-bb sd-reader-toc-btn" title="目录"><i class="fa-solid fa-list-ul"></i></button>
@@ -70,11 +81,13 @@ export function renderReaderStageView(m, parts, esc) {
         <div class="sd-reader-panel-grip sd-reader-toc-grip" title="拖动调整高度"></div>
         <div class="sd-reader-panel-tabs">
           <button class="active" data-ptab="toc">目录</button>
+          ${m.comicMode ? '' : '<button data-ptab="outline">大纲</button><button data-ptab="people">人物</button>'}
           <button data-ptab="notes">笔记</button>
           <button data-ptab="marks">书签</button>
         </div>
         <div class="sd-reader-panel-body">
           <div class="sd-reader-ptab sd-reader-ptab-toc">${parts.toc}</div>
+          ${m.comicMode ? '' : '<div class="sd-reader-ptab sd-reader-ptab-outline" hidden></div><div class="sd-reader-ptab sd-reader-ptab-people" hidden></div>'}
           <div class="sd-reader-ptab sd-reader-ptab-notes" hidden>
             <div class="sd-reader-notes-view">${parts.notes}</div>
           </div>
@@ -102,6 +115,7 @@ export function renderReaderStageView(m, parts, esc) {
           <div class="sd-reader-assistant-quote"${m.assistantMode && m.quote ? '' : ' hidden'}><i class="fa-solid fa-quote-left"></i><span>${esc(m.quote || '')}</span><button class="sd-reader-assistant-quote-remove" title="移除引用"><i class="fa-solid fa-xmark"></i></button></div>
           ${parts.pendingImages}
           <button class="sd-reader-inbtn sd-reader-assistant-switch${m.assistantMode ? ' active' : ''}" title="${m.assistantMode ? '返回书友对话' : '切换至幕伴小助手'}"><i class="fa-solid ${m.assistantMode ? 'fa-user' : 'fa-lightbulb'}"></i></button>
+          ${m.comicMode ? '' : '<button class="sd-reader-inbtn sd-reader-assistant-plot" title="按情节问" aria-pressed="false"><i class="fa-solid fa-magnifying-glass"></i></button>'}
           ${m.comicMode ? `<button class="sd-reader-inbtn sd-reader-dialog-page${m.comicSendPage ? ' active' : ''}" title="带上当前页"><i class="fa-solid fa-image"></i></button>` : ''}
           <textarea class="sd-reader-dialog-ta" placeholder="${m.assistantMode ? '问当前选文，或聊一个衍生问题……' : '但愿你能不期而然地同我一起'}" rows="1"></textarea>
           <button class="sd-reader-inbtn sd-reader-dialog-send${busy ? ' is-stop' : ''}" title="${busy ? '停止回答' : '单击发送；长按让 AI 回复；桌面双击或触屏上滑添加图片'}"><i class="fa-solid ${busy ? 'fa-stop' : 'fa-arrow-up'}"></i></button>

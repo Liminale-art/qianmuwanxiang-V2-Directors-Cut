@@ -852,7 +852,7 @@ export function createBookView(opts) {
         box.className = 'qm-hl-box';
         box.style.left = `${r.left - base.left}px`; box.style.top = `${r.top - base.top}px`; box.style.width = `${r.width}px`; box.style.height = `${r.height}px`;
         if (paintStyle.background) box.style.background = paintStyle.background;
-        else box.style.borderBottom = `2px ${item.group.style === 'pick' ? 'dashed' : item.group.style === 'wavy' ? 'dotted' : 'solid'} ${item.group.color || 'currentColor'}`;
+        else box.style.borderBottom = `${item.group.style === 'name' ? 1 : 2}px ${item.group.style === 'pick' ? 'dashed' : item.group.style === 'wavy' || item.group.style === 'name' ? 'dotted' : 'solid'} ${item.group.color || 'currentColor'}`;
         layer.appendChild(box);
       }
     }
@@ -867,7 +867,7 @@ export function createBookView(opts) {
         const r = markRange(unit, mark.from, mark.to);
         if (!r) continue;
         const group = highlightGroup(mark);
-        unit.painted.push({ id: mark.id, pick: mark.pick, from: mark.from, to: mark.to, range: r, group });
+        unit.painted.push({ id: mark.id, pick: mark.pick, name: !!mark.name, from: mark.from, to: mark.to, range: r, group });
         if (!groups.has(group.key)) groups.set(group.key, { group, ranges: [] });
         groups.get(group.key).ranges.push(r);
       }
@@ -1056,11 +1056,11 @@ export function createBookView(opts) {
     footnotes: () => pop,
     /** 重画划线：有 marksFor 时按它取各单元的划线（list 不用），否则 list 是当前单元的。 */
     setMarks(list) { if (!marksFor) marks = Array.isArray(list) ? list : []; paint(); },
-    /** 点中的划线：比较各条的矩形，取范围最小的那条；待挑的位置不算。 */
-    markAt(x, y) {
+    /** 点中的划线：比较各条的矩形，取范围最小的那条；待挑的位置不算。names 为真时只看人物名（R5），否则不看人物名。 */
+    markAt(x, y, { names = false } = {}) {
       let best = null;
       for (const unit of visibleUnits()) for (const item of unit.painted) {
-        if (Number.isInteger(item.pick)) continue;
+        if (Number.isInteger(item.pick) || item.name !== names) continue;
         for (const r of item.range.getClientRects()) {
           if (x >= r.left - 1 && x <= r.right + 1 && y >= r.top - 1 && y <= r.bottom + 1) {
             if (!best || item.to - item.from < best.item.to - best.item.from) best = { item, ch: unit.ch };

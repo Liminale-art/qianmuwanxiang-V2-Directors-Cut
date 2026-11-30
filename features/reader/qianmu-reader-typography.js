@@ -104,6 +104,7 @@ const hexOf = c => (/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(c || '')) ? St
 /** 一条划线落到哪一组（样式×颜色）。pick：旧划线待挑的位置，只画虚线。 */
 export function highlightGroup(mark, fallbackColor = '#d8a657') {
   if (Number.isInteger(mark?.pick)) return { style: 'pick', color: '' , key: 'pick' };
+  if (mark?.name) return { style: 'name', color: '', key: 'name' };   // 人物名（R5）：点了看人物卡，只画细点线
   const style = HIGHLIGHT_STYLES.has(mark?.hlStyle) ? mark.hlStyle : 'mark';
   const color = hexOf(mark?.color) || hexOf(fallbackColor) || '#d8a657';
   return { style, color, key: `${style}-${color.slice(1)}` };
@@ -112,6 +113,7 @@ export function highlightGroup(mark, fallbackColor = '#d8a657') {
 /** 一组划线的画法（::highlight() 与退路色块共用）。 */
 export function highlightPaint(group) {
   if (group.style === 'pick') return { decoration: 'underline dashed var(--sd-muted,#888)', background: '' };
+  if (group.style === 'name') return { decoration: 'underline dotted var(--sd-muted,#888)', background: '' };
   if (group.style === 'wavy') return { decoration: `underline wavy ${group.color}`, background: '' };
   if (group.style === 'underline') return { decoration: `underline solid ${group.color}`, background: '' };
   return { decoration: '', background: `color-mix(in srgb, ${group.color} 32%, transparent)` };

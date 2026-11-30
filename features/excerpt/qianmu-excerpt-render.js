@@ -36,6 +36,15 @@ export const BASE_CSS = `
 .qm-dialog.is-bubble .qm-say{max-width:84%;align-self:flex-start;padding:.45em .8em;border-radius:.9em;background:color-mix(in srgb,currentColor 8%,transparent)}
 .qm-dialog.is-bubble .qm-say.is-user{align-self:flex-end}
 .qm-dialog.is-bubble .qm-who{display:block;margin-bottom:.15em;font-size:.72em;opacity:.75}
+.qm-annot{overflow:visible;display:flex;flex-direction:column;gap:var(--qm-gap,.8em)}
+.qm-ann{margin:0;display:flex;flex-direction:column;gap:.35em}
+.qm-quote,.qm-note{margin:0;white-space:pre-wrap;overflow-wrap:break-word;line-break:strict}
+.qm-note{color:var(--qm-who,inherit);font-size:.82em}
+.qm-annot.is-margin .qm-note{padding-inline-start:.9em;border-inline-start:2px solid currentColor}
+.qm-annot.is-sticky .qm-note{padding:.5em .75em;border-radius:.3em;background:color-mix(in srgb,var(--qm-who,currentColor) 12%,transparent)}
+.qm-annot.is-foot .qm-ref{font-size:.62em;vertical-align:super;line-height:0;color:var(--qm-who,inherit)}
+.qm-annot.is-foot .qm-foot{display:flex;flex-direction:column;gap:.3em;margin-block-start:.4em;padding-block-start:.6em;border-block-start:1px solid currentColor}
+.qm-annot.is-foot .qm-foot .qm-note{opacity:.9}
 .qm-shape{overflow:visible}
 .qm-stroke{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .qm-image.qm-empty.is-shaped{border:0}
@@ -212,7 +221,7 @@ export function buildElement(document, doc, page, element, layoutPage, ctx, z) {
     const vertical = element.vertical ? ' qm-v' : '';
     // 空图框画叉线（点一下选图）；背景图层没有图时（绑定的头像取不到）什么也不画。
     const empty = element.kind === 'image' && !element.image && !element.bg ? ` qm-empty${element.shape ? ' is-shaped' : ''}` : '';
-    const look = element.kind === 'dialog' ? (element.look === 'bubble' ? ' is-bubble' : ' is-script') : '';
+    const look = element.kind === 'dialog' ? (element.look === 'bubble' ? ' is-bubble' : ' is-script') : element.kind === 'annot' ? ` is-${element.look || 'margin'}` : '';
     node.className = `qm-el qm-${element.kind}${vertical}${empty}${look}${element.cls ? ` ${element.cls}` : ''}${element.hidden ? ' qm-hidden' : ''}${z === 0 && element.bg ? ' is-bgbase' : ''}`;
     node.dataset.id = element.id;
     const slice = element.kind === 'body' ? layoutPage?.slices?.[element.id] : null;
@@ -237,6 +246,23 @@ export function buildElement(document, doc, page, element, layoutPage, ctx, z) {
             say.append(...(line.name ? [who] : []), words);
             node.append(say);
         });
+    } else if (element.kind === 'annot') {
+        // 旁批、便签：一条一块（原文、批注上下排）；脚注：原文各带序号，批注按序号列在最下面一道线以下。
+        const notes = element.notes || [], foot = element.look === 'foot', ref = index => notes.length > 1 ? String(index + 1) : '※';
+        const tail = foot ? document.createElement('div') : null;
+        if (tail) tail.className = 'qm-foot';
+        notes.forEach((item, index) => {
+            const block = document.createElement('div'); block.className = 'qm-ann'; block.dataset.index = String(index);
+            if (item.quote.trim()) {
+                const quote = document.createElement('p'); quote.className = 'qm-quote'; quote.textContent = item.quote;
+                if (foot) { const mark = document.createElement('span'); mark.className = 'qm-ref'; mark.textContent = ref(index); quote.append(mark); }
+                block.append(quote);
+            }
+            const note = document.createElement('p'); note.className = 'qm-note'; note.textContent = foot ? `${ref(index)} ${item.note}` : item.note;
+            if (foot) tail.append(note); else block.append(note);
+            if (block.childNodes.length) node.append(block);
+        });
+        if (tail?.childNodes.length) node.append(tail);
     } else if (element.kind === 'body') {
         if (slice) { const {paragraphs, cont} = bodyParagraphs(doc.body, slice.start, slice.end); if (slice.end > slice.start) fillParagraphs(document, node, paragraphs, cont); }
     } else if (element.kind === 'image') {

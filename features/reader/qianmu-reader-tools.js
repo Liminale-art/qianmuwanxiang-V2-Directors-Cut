@@ -6,6 +6,7 @@
  * stageRoot：阅读层 portal；bodyEl：滚动容器；view()：当前书视图；deps：
  *   addHighlight(text, style, {ch, from, to}) → noteId（ch：选区所在单元，滚动时可能不是当前章）   deleteNote(id)   findNote(id)   notePlainText(note)
  *   copyText(text)   openExcerpt(id)   openAssistant(text)   openNoteDialog(id)   refresh()（划线变了以后原地刷新）
+ *   openName(hit) → 是否弹出了人物卡   closeName() → 是否收起了一张（R5，可缺）
  *   setColor(hex)    sanitizeHexColor(v)   warn(message, error)
  */
 export function bindReaderTools(stageRoot, bodyEl, view, deps) {
@@ -139,10 +140,17 @@ export function bindReaderTools(stageRoot, bodyEl, view, deps) {
   };
 
   return {
-    /** 正文上的一次点击：点中已有划线就弹「已划线」级并返回 true。 */
+    /**
+     * 正文上的一次点击：人物卡开着就先收卡；点中已有划线就弹「已划线」级；点中人物名（R5）就弹人物卡。接下了返回 true。
+     * deps.closeName() / deps.openName(hit) 可缺。
+     */
     tap(event) {
+      if (deps.closeName?.()) return true;
       const hit = view()?.markAt(event.clientX, event.clientY);
-      if (!hit) return false;
+      if (!hit) {
+        const name = deps.openName && view()?.markAt(event.clientX, event.clientY, { names: true });
+        return !!name && !!deps.openName(name);
+      }
       pendingMark = hit.id; pendingText = ''; pendingRange = null;
       showTools({ kind: 'mark', ch: hit.ch, from: hit.from, to: hit.to }, 'exist');
       return true;

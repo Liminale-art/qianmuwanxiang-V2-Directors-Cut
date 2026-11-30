@@ -4,7 +4,7 @@
 
 export const PAGE_WIDTH = 1080;
 export const TEMPLATE_SOURCE_LIMIT = 200_000;
-export const ELEMENT_KINDS = Object.freeze(['text', 'body', 'image', 'rect', 'ellipse', 'line', 'dialog', 'shape']);
+export const ELEMENT_KINDS = Object.freeze(['text', 'body', 'image', 'rect', 'ellipse', 'line', 'dialog', 'shape', 'annot']);
 const KIND_SET = new Set(ELEMENT_KINDS);
 
 const VOID = new Set(['br', 'hr', 'wbr', 'meta', 'link', 'img', 'input', 'source', 'col', 'area', 'base', 'embed', 'param', 'track']);
@@ -189,8 +189,9 @@ function readElement(node, kind, height) {
         element.src = plainText(node.children).replace(/^\s*\n|\n\s*$/g, '').replace(/[ \t]*\n[ \t]*/g, '\n').trim();
         if (node.attrs['data-field']) element.field = String(node.attrs['data-field']).slice(0, 32);
     }
-    if (kind === 'text' || kind === 'body' || kind === 'dialog') element.vertical = 'data-vertical' in node.attrs || /writing-mode\s*:\s*vertical/i.test(base);
+    if (kind === 'text' || kind === 'body' || kind === 'dialog' || kind === 'annot') element.vertical = 'data-vertical' in node.attrs || /writing-mode\s*:\s*vertical/i.test(base);
     if (kind === 'dialog' && node.attrs['data-look'] === 'bubble') element.look = 'bubble';
+    if (kind === 'annot' && ['margin', 'foot', 'sticky'].includes(node.attrs['data-look'])) element.look = node.attrs['data-look'];
     if (kind === 'line') element.dir = node.attrs['data-dir'] === 'up' ? -1 : 1;
     // 形状与图框形状：data-shape="triangle|polygon|heart|star"（图片框另可 ellipse），多边形、星形用 data-sides。
     if ((kind === 'shape' || kind === 'image') && node.attrs['data-shape']) {
@@ -663,6 +664,8 @@ export const TEMPLATE_GUIDE = `千幕书摘模板说明（可以整段交给 AI 
    data-qm="line"     线条：从框的左上连到右下；高为 0 是横线，宽为 0 是竖线；加 data-dir="up" 改为左下连到右上。
    data-qm="dialog"   书友对话（伴读）：选入的对话一句一行；加 data-look="bubble" 为气泡样式，默认是「名字：话」。
                       每句是 .qm-say（书友 .is-friend／你 .is-user），名字 .qm-who，话 .qm-line，句距用变量 --qm-gap。
+   data-qm="annot"    批注（伴读）：划线原文与它的批注成对；data-look="margin"（旁批，默认）/"foot"（脚注）/"sticky"（便签）。
+                      每条是 .qm-ann，原文 .qm-quote，批注 .qm-note（颜色用变量 --qm-who），脚注的序号 .qm-ref、批注列表 .qm-foot，条距用 --qm-gap。
    这些元素可以带 class，用 <style> 里的类来定字号、字体、颜色、行距等；用户在成图页上改的会盖在上面。
    正文框的段首缩进用 text-indent（默认 2em），段距用变量 --qm-gap（默认 .55em）。
 4. 不带 data-qm 的元素是固定装饰（线、色块、SVG 纹样、固定文字），照原样画在最底层。

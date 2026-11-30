@@ -113,3 +113,18 @@ test('preflight rejects a package whose new-book entries are missing, duplicated
     await assert.rejects(readCoreadPackageFile(new File([blob], 'p.zip')), /未写入内容/, label);
   }
 });
+
+test('outlines and character cards (R5, `${bookId}::ai`) go into the package with their book and come back, also for an old-format book', async () => {
+  const src = source();
+  const ai = { v: 1, outlines: { 0: { sig: '7:x', from: 0, to: 7, points: ['要点'], at: 1 } }, book: null, people: { scannedTo: 7, list: [{ id: 'p1', name: '甲', first: 0, snaps: [] }] }, updatedAt: 2 };
+  const docs = await src.listDocs('v2');
+  src.listDocs = async id => (id === 'v2' ? [...docs, { key: 'v2::ai', value: ai }] : id === 'old' ? [{ key: 'old::ai', value: { ...ai, outlines: {} } }] : []);
+  const pack = await buildCoreadPackage({ bookMetas: metas, prefs: {}, blobStore: src });
+  const names = (await readZipDirectory(pack.blob)).map(e => e.name);
+  assert.ok(names.includes('books/1/ai.json') && names.includes('books/2/ai.json'));
+  const target = sink();
+  const { warnings } = await restore(pack.blob, target);
+  assert.deepEqual(warnings, []);
+  assert.deepEqual(target.stores.docs.get('v2::ai'), ai);
+  assert.deepEqual(target.stores.docs.get('old::ai').people.list.map(p => p.name), ['甲']);
+});

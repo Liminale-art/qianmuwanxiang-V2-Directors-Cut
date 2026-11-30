@@ -11,8 +11,11 @@ const floorOf = value => { need(Number.isSafeInteger(value) && value >= 1, '亲�
 
 export const RECOLLECT_LIMITS = Object.freeze({ fragments: 600, people: 200, batch: 4, text: 120, gist: 40, cue: 16, cues: 3, with: 8, notes: 3, note: 80, batches: 20 });
 export const RECOLLECT_OPERATIONS = Object.freeze(['memRecord', 'memEdit', 'memRemove', 'memPerson']);
-/** 情绪只认这几种，好拿来比「心境相近」。 */
+/** 情绪只认这几种，好拿来比「心境相近」。一段记忆可以叠几种（用户 2026-11-30：情绪有复杂度），按轻重排，至多三种。 */
 export const FEELS = Object.freeze(['喜', '怒', '哀', '惧', '惊', '羞', '念', '安', '厌']);
+export const FEELS_MAX = 3;
+/** 一组情绪：只留认得的、去重、按给的先后（先重后轻）、至多三种。 */
+export const feelsOf = value => [...new Set((Array.isArray(value) ? value : []).filter(item => FEELS.includes(item)))].slice(0, FEELS_MAX);
 /** 出现在这么多批不同的总结里，就算常驻。 */
 export const STEADY_BATCHES = 2;
 
@@ -41,7 +44,10 @@ function validateFragment(value) {
         cues: names(value.cues, RECOLLECT_LIMITS.cues, RECOLLECT_LIMITS.cue, '勾起它的细节'), with: names(value.with, RECOLLECT_LIMITS.with, 40, '在场的人'),
         floor: floorOf(value.floor), at: stamp(value.at) };
     need([1, 2, 3, 4, 5].includes(result.strength), '亲历片段的强度无效');
-    if (value.feel !== undefined && value.feel !== '') { need(FEELS.includes(value.feel), '亲历片段的情绪无效'); result.feel = value.feel; }
+    if (value.feels !== undefined) {
+        need(Array.isArray(value.feels) && value.feels.length <= FEELS_MAX && value.feels.every(item => FEELS.includes(item)) && new Set(value.feels).size === value.feels.length, '亲历片段的情绪无效');
+        if (value.feels.length) result.feels = [...value.feels];
+    }
     if (value.date !== undefined && value.date !== '') result.date = text(value.date, 60, '亲历片段的日期');
     if (value.own === true) result.own = true; // 用户自己写或改过：重新总结时不换掉
     const later = value.later ?? [];
@@ -115,12 +121,12 @@ export function applyRecollectOperation(doc, op, opId) {
         if (recollect.fragments.length > RECOLLECT_LIMITS.fragments) recollect.fragments = recollect.fragments.slice(-RECOLLECT_LIMITS.fragments);
     } else if (op.type === 'memEdit') {
         // 用户改一条或补记一条：记为用户写的，重新总结时不换掉。
-        const fields = { who: op.who, text: op.text, gist: op.gist ?? '', strength: op.strength ?? 3, cues: op.cues ?? [], with: op.with ?? [], ...(op.feel ? { feel: op.feel } : {}), ...(op.date ? { date: op.date } : {}) };
+        const fields = { who: op.who, text: op.text, gist: op.gist ?? '', strength: op.strength ?? 3, cues: op.cues ?? [], with: op.with ?? [], feels: feelsOf(op.feels), ...(op.date ? { date: op.date } : {}) };
         if (op.itemId) {
             const index = recollect.fragments.findIndex(item => item.id === op.itemId);
             need(index >= 0, '这一条已经不在了');
             const old = recollect.fragments[index];
-            recollect.fragments[index] = validateFragment({ ...old, ...fields, ...(op.feel === '' ? { feel: undefined } : {}), id: old.id, floor: old.floor, at: old.at, ...(old.later ? { later: old.later } : {}), own: true });
+            recollect.fragments[index] = validateFragment({ ...old, ...fields, id: old.id, floor: old.floor, at: old.at, ...(old.later ? { later: old.later } : {}), own: true });
         } else {
             recollect.fragments.push(validateFragment({ ...fields, id: `${opId}_u`.slice(0, 100), floor: floorOf(op.floor), at, own: true }));
             recollect.fragments.sort((a, b) => a.floor - b.floor || a.at - b.at);

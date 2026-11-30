@@ -129,6 +129,14 @@ export function normalizeLines(raw) {
     })).filter(line => line.text.trim());
 }
 
+// 批注的一条：伴读里一条划线的原文（quote）与它的批注（note）；id 是那条笔记的编号（用来在挑选时打勾）。
+export const ANNOT_LOOKS = Object.freeze(['margin', 'foot', 'sticky']);
+export function normalizeAnnots(raw) {
+    return (Array.isArray(raw) ? raw : []).filter(isRecord).map(item => ({
+        id: typeof item.id === 'string' ? item.id.slice(0, 64) : '', quote: shortString(item.quote, 2000), note: shortString(item.note, 2000),
+    })).filter(item => item.note.trim()).slice(0, 20);
+}
+
 export function normalizeElement(raw, pageH = 1440) {
     if (!isRecord(raw) || !KIND_SET.has(raw.kind)) return null;
     const element = {
@@ -159,7 +167,9 @@ export function normalizeElement(raw, pageH = 1440) {
         const spans = normalizeSpans(raw.spans, (spanText ?? element.text).length);
         if (spans.length) { element.spans = spans; if (spanText !== null) element.spanText = spanText; }
     }
-    if (element.kind === 'text' || element.kind === 'body' || element.kind === 'dialog') element.vertical = raw.vertical === true;
+    if (element.kind === 'text' || element.kind === 'body' || element.kind === 'dialog' || element.kind === 'annot') element.vertical = raw.vertical === true;
+    // 批注：旁批（批注缩在原文下、左边一道线）、脚注（原文带序号，批注列在下面）、便签（批注在一张小底色纸上）。
+    if (element.kind === 'annot') { element.look = ANNOT_LOOKS.includes(raw.look) ? raw.look : 'margin'; element.notes = normalizeAnnots(raw.notes); }
     if (element.kind === 'dialog') { element.look = raw.look === 'bubble' ? 'bubble' : 'script'; element.lines = normalizeLines(raw.lines); }
     if (element.kind === 'body') element.flow = Math.round(clamp(raw.flow, 0, 999, 0));
     if (element.kind === 'line') element.dir = raw.dir === -1 ? -1 : 1;
@@ -265,7 +275,7 @@ const EMPTY_FIELD_MARKS = /[\s·｜|/、，,第层《》“”]/g;
 
 // 模板里的一页 → 稿里的一页：给元素编号、填占位字段、按页高缩放纵向位置。
 // prefix：模板记号的前缀（第一页 f、续页 r），记号是元素在模板那一页里的序号。
-function instantiateLayout(layout, fields, scaleY, lines = [], prefix = 'f') {
+function instantiateLayout(layout, fields, scaleY, lines = [], prefix = 'f', notes = []) {
     const elements = [];
     let flow = 0;
     for (const [index, source] of (layout?.elements || []).entries()) {
@@ -282,6 +292,7 @@ function instantiateLayout(layout, fields, scaleY, lines = [], prefix = 'f') {
         }
         if (element.kind === 'body') element.flow = flow++;
         if (element.kind === 'dialog') { element.lines = normalizeLines(lines); if (!element.lines.length) continue; }
+        if (element.kind === 'annot') { element.notes = normalizeAnnots(notes); if (!element.notes.length) continue; }
         elements.push(element);
     }
     return {decor: layout?.decor || '', elements};
@@ -293,13 +304,13 @@ export function builtinTemplate(id) {
 }
 
 // 用模板起一份新稿。
-export function createDoc({template, templateId, body, fields = {}, ratio = 'tpl', customRatio = '', grain = null, lines = []}) {
+export function createDoc({template, templateId, body, fields = {}, ratio = 'tpl', customRatio = '', grain = null, lines = [], notes = []}) {
     const doc = {v: 1, templateId, template: {name: template.name, css: template.css, height: template.height}, name: template.name,
         ...ratioOf({ratio, customRatio}), paper: template.paper, ink: template.ink, grain: normalizeGrain(grain),
         body: normalizeBody(body), fields: {...fields}};
     const scale = pageHeight(doc) / template.height;
-    doc.pages = [{id: newId('p'), kind: 'first', auto: false, ...instantiateLayout(template.first, fields, scale, lines, 'f')}];
-    doc.restLayout = instantiateLayout(template.rest || template.first, fields, scale, lines, template.rest ? 'r' : 'f');
+    doc.pages = [{id: newId('p'), kind: 'first', auto: false, ...instantiateLayout(template.first, fields, scale, lines, 'f', notes)}];
+    doc.restLayout = instantiateLayout(template.rest || template.first, fields, scale, lines, template.rest ? 'r' : 'f', notes);
     return doc;
 }
 
@@ -307,8 +318,8 @@ export function createDoc({template, templateId, body, fields = {}, ratio = 'tpl
 const BLANK_BODY = Object.freeze({kind: 'body', x: 120, y: 140, w: 840, h: 1160, cls: '', base: 'font-size:28px;line-height:1.9'});
 export const BLANK_TEMPLATE = Object.freeze({name: '', height: 1440, paper: '#ffffff', ink: '#222222', css: '',
     first: Object.freeze({decor: '', elements: Object.freeze([BLANK_BODY])}), rest: null});
-export function createBlankDoc({body, fields = {}, ratio = 'tpl', customRatio = '', lines = []}) {
-    const doc = createDoc({template: BLANK_TEMPLATE, templateId: '', body, fields, ratio, customRatio, lines});
+export function createBlankDoc({body, fields = {}, ratio = 'tpl', customRatio = '', lines = [], notes = []}) {
+    const doc = createDoc({template: BLANK_TEMPLATE, templateId: '', body, fields, ratio, customRatio, lines, notes});
     doc.name = '';
     for (const layout of [...doc.pages, doc.restLayout]) for (const element of layout.elements) delete element.tpl;
     return doc;
@@ -320,6 +331,7 @@ function schemeLayout(page) {
         const copy = structuredClone(element);
         if (copy.kind === 'text' && copy.src !== null) { if (copy.spans) copy.spanText = copy.text; delete copy.text; }
         if (copy.kind === 'dialog') copy.lines = [];   // 对话是内容，方案只记它的位置与样式
+        if (copy.kind === 'annot') copy.notes = [];    // 批注同样
         return copy;
     })};
 }
@@ -357,7 +369,7 @@ export function normalizeScheme(raw) {
     return scheme;
 }
 
-function layoutFromScheme(layout, fields, lines = []) {
+function layoutFromScheme(layout, fields, lines = [], notes = []) {
     const elements = [];
     for (const source of layout.elements) {
         const element = {...structuredClone(source), id: newId()};
@@ -371,6 +383,7 @@ function layoutFromScheme(layout, fields, lines = []) {
             }
         }
         if (element.kind === 'dialog') { element.lines = normalizeLines(lines); if (!element.lines.length) continue; }
+        if (element.kind === 'annot') { element.notes = normalizeAnnots(notes); if (!element.notes.length) continue; }
         elements.push(element);
     }
     return {decor: layout.decor, elements};
@@ -378,12 +391,12 @@ function layoutFromScheme(layout, fields, lines = []) {
 
 // 用方案（含「上次的设置」、存成版式的自建模板）起一份新稿；name 是方案在列表里的名字（不给就用方案里记的）。
 // 版式的来历（改过没有、来自哪个方案）照方案里记的；套用方案、模板时由调用方改写。
-export function createDocFromScheme(scheme, {body, fields = {}, lines = [], name}) {
+export function createDocFromScheme(scheme, {body, fields = {}, lines = [], notes = [], name}) {
     const doc = {v: 1, templateId: scheme.templateId, template: structuredClone(scheme.template), name: shortString(name ?? scheme.name, 40),
         ...ratioOf(scheme), ...basisOf(scheme), paper: scheme.paper, ink: scheme.ink, grain: normalizeGrain(scheme.grain),
         ...structuredClone(pageExtras(scheme)), body: normalizeBody(body), fields: {...fields}};
-    doc.pages = [{id: newId('p'), kind: 'first', auto: false, ...layoutFromScheme(scheme.first, fields, lines)}];
-    doc.restLayout = layoutFromScheme(scheme.rest, fields, lines);
+    doc.pages = [{id: newId('p'), kind: 'first', auto: false, ...layoutFromScheme(scheme.first, fields, lines, notes)}];
+    doc.restLayout = layoutFromScheme(scheme.rest, fields, lines, notes);
     return doc;
 }
 

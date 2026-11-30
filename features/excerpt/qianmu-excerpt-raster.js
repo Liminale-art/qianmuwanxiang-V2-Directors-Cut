@@ -10,7 +10,7 @@ const SOLO_CSS = '.page.qm-solo{background:none!important;overflow:hidden!import
     + '.qm-solo-el{opacity:1!important;mix-blend-mode:normal!important;transform:none!important}';
 const MAX_EDGE = 4096;               // 一张图层图的长边上限（像素），超出就按比例缩小算
 const DRAFT_PIXELS = {start: 120_000, min: 24_000, max: 300_000, targetMs: 40};   // 拖滑杆时的小图：按上一张算了多久调大小，尽量 40ms 内出一张
-const TEXT_KINDS = new Set(['text', 'body', 'dialog']);
+const TEXT_KINDS = new Set(['text', 'body', 'dialog', 'annot']);
 const release = canvas => { if (canvas) canvas.width = canvas.height = 0; };
 
 // 图层内容画多大：元素框四周留一圈（文字可能溢出框、线条有粗细），不含效果的外扩（效果另加，内容图不必因此重画）。

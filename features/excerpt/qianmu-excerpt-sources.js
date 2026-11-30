@@ -71,10 +71,12 @@ function noteSource(key, label, notes, ctx, textOf) {
         }};
     }});
 }
-// 从伴读打开时：这条划线的出处，以及插入摘录可选的来源（收藏、这本书的划线、笔记）。collection() 同收藏来源的 read。
+// 从伴读打开时：这条划线的出处，插入摘录可选的来源（收藏、这本书的划线、笔记），以及「批注」元素可选的批注（有批注的划线，原文与批注成对）。
+// annotation 是这条划线的编号：它有批注时，新加的批注元素默认就是它。collection() 同收藏来源的 read。
 export function readerExcerptInput(note, notes, ctx, collection) {
     const list = Array.isArray(notes) ? notes : [];
     const sources = [noteSource('marks', '划线', list, ctx, item => item.text), noteSource('notes', '笔记', list, ctx, item => item.annotation)];
     if (typeof collection === 'function') sources.unshift(collectionExcerptSource({read: collection}));
-    return {origin: readerOrigin(note, ctx), sources};
+    const annotations = list.filter(item => item?.kind === 'highlight' && oneLine(item.annotation)).map(item => ({id: String(item.id || ''), quote: String(item.text || ''), note: String(item.annotation || '')}));
+    return {origin: readerOrigin(note, ctx), sources, annotations, annotation: String(note?.id || '')};
 }

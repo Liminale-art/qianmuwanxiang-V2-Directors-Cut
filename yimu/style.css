@@ -807,3 +807,8 @@
 .ym-rec-pair { display: flex; gap: 10px; }
 .ym-rec-pair > .ym-field { flex: 1 1 0; }
 .ym-dialog .ym-var-form textarea { min-height: 4.5em; }
+/* 亲历补记里的情绪：九个小字钮，选中的带先后序号（先重后轻）。 */
+.ym-rec-feel-row { display: flex; flex-wrap: wrap; gap: 4px; }
+.ym-rec-feel-pick { position: relative; min-width: 30px; }
+.ym-rec-feel-pick[aria-pressed="true"] { border-color: var(--ym-accent); color: var(--ym-accent); background: color-mix(in srgb, var(--ym-accent) 13%, transparent); }
+.ym-rec-feel-pick[data-order]:not([data-order=""])::after { content: attr(data-order); position: absolute; top: -5px; right: -4px; font-size: 9px; line-height: 1; color: var(--ym-accent); }

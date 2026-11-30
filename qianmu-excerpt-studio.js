@@ -1,7 +1,7 @@
 // 书摘成图 · 排版台：仿演示文稿的编辑页。页面画在影子根里（模板样式与 ST 互不影响），
 // 选中框、手柄与小工具条在外层。所有改动只作用于这份成图稿，不回写收藏原文。
 import {PAGE_WIDTH, RATIOS, PAGE_BREAK, pageHeight, normalizeDoc, normalizeBody, normalizeElement, createDoc, createDocFromScheme,
-    schemeFromDoc, setRatio, makeContinuationPage, normalizeStudioSettings, normalizeTemplateRecord, builtinTemplate, createBlankDoc, newId, normalizeLines, normalizeCustomRatio, GRAIN_SIZES,
+    schemeFromDoc, setRatio, makeContinuationPage, normalizeStudioSettings, normalizeTemplateRecord, builtinTemplate, createBlankDoc, newId, normalizeLines, normalizeAnnots, normalizeCustomRatio, GRAIN_SIZES,
     SCHEME_LIMIT, TEMPLATE_LIMIT, BLEND_MODES, DEFAULT_SWATCHES, SWATCH_LIMIT, MASK_LIMIT, FX_PRESET_LIMIT, makeBackgroundLayer}
     from './features/excerpt/qianmu-excerpt-doc.js';
 import {BUILTIN_TEMPLATES, BUILTIN_GROUP, parseExcerptTemplate, TEMPLATE_GUIDE, TEMPLATE_STARTER, TEMPLATE_PLACEHOLDER, normalizeHex, hasFieldToken} from './features/excerpt/qianmu-excerpt-template.js';
@@ -59,6 +59,7 @@ const ICONS = {
     rect: '<rect x="4" y="6" width="16" height="12" rx="1"/>',
     ellipse: '<ellipse cx="12" cy="12" rx="8.5" ry="6.5"/>',
     talk: '<path d="M4 5h16v10H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
+    annot: '<path d="M4 19h7"/><path d="M14.5 4.5l5 5L11 18H6v-5z"/>',
     top: '<path d="M5 4h14M12 20V9M7 13l5-5 5 5"/>',
     up: '<path d="M12 19V6M7 11l5-5 5 5"/>',
     down: '<path d="M12 5v13M7 13l5 5 5-5"/>',
@@ -140,11 +141,11 @@ const IMAGE_SOURCES = Object.freeze([['local', '本地', 'upload'], ['link', '�
 const SHAPE_ITEMS = [['rect', '矩形', 'rect'], ['ellipse', '圆形', 'ellipse'], ['triangle', '三角形', 'triangle'], ['polygon', '多边形', 'polygon'],
     ['heart', '心形', 'heart'], ['star', '五角星', 'star']];
 const SHAPE_LABEL = {triangle: '三角形', polygon: '多边形', heart: '心形', star: '星形', mask: '蒙版形状'};
-const KIND_LABEL = {text: '文本框', body: '正文框', image: '图片框', line: '线条', rect: '矩形', ellipse: '圆形', dialog: '书友对话', shape: '形状'};
+const KIND_LABEL = {text: '文本框', body: '正文框', image: '图片框', line: '线条', rect: '矩形', ellipse: '圆形', dialog: '书友对话', shape: '形状', annot: '批注'};
 const KIND_ICON = {text: 'text', body: 'body', image: 'image', line: 'line', rect: 'rect', ellipse: 'ellipse', dialog: 'talk', shape: 'shapes'};
 const kindLabel = element => element.kind === 'shape' ? SHAPE_LABEL[element.shape?.type] || KIND_LABEL.shape : element.bg ? '背景' : element.kind === 'image' && element.bind ? '头像框' : KIND_LABEL[element.kind];
 const kindIcon = element => element.kind === 'shape' ? element.shape?.type || 'shapes' : element.bg ? 'background' : element.kind === 'image' && element.bind ? 'avatar' : KIND_ICON[element.kind];
-const TEXT_KINDS = new Set(['text', 'body', 'dialog']);
+const TEXT_KINDS = new Set(['text', 'body', 'dialog', 'annot']);
 const BLEND_LABEL = {normal: '正常', multiply: '正片叠底', screen: '滤色', overlay: '叠加', darken: '变暗', lighten: '变亮', 'color-dodge': '颜色减淡',
     'color-burn': '颜色加深', 'hard-light': '强光', 'soft-light': '柔光', difference: '差值', exclusion: '排除', hue: '色相', saturation: '饱和度', color: '颜色', luminosity: '明度'};
 const EDITABLE = new Set(['text', 'body', 'dialog']);
@@ -269,6 +270,9 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     handTool.title = '抓手（按住空格）';
     const dialogueButton = button('书友对话', 'talk', () => addElement('dialog'));
     dialogueButton.hidden = true;
+    // 批注（伴读）：这本书有批注过的划线时才出现。
+    const annotButton = button('批注', 'annot', () => addElement('annot'));
+    annotButton.hidden = true;
     const insertGroup = make('div', 'qm-xs-tool-group');
     const shapeTool = button('形状', 'shapes', event => openShapeMenu(event.currentTarget), {className: 'has-flyout'});
     shapeTool.setAttribute('aria-haspopup', 'menu');
@@ -276,7 +280,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     const excerptTool = button('插入摘录', 'excerpt', event => openExcerptPicker(event.currentTarget), {keepFocus: true});
     excerptTool.hidden = true;
     insertGroup.append(button('文本框', 'text', () => addElement('text')), button('图片框', 'image', () => addElement('image')),
-        button('头像框', 'avatar', () => addAvatarFrame()), button('线条', 'line', () => addElement('line')), shapeTool, excerptTool, dialogueButton);
+        button('头像框', 'avatar', () => addAvatarFrame()), button('线条', 'line', () => addElement('line')), shapeTool, excerptTool, dialogueButton, annotButton);
     tools.append(selectTool, multiTool, handTool, make('i', 'qm-xs-sep'), insertGroup);
     const panel = make('aside', 'qm-xs-panel'), panelHead = make('div', 'qm-xs-panel-head'), tabList = make('div', 'qm-xs-tabs');
     tabList.setAttribute('role', 'tablist');
@@ -508,7 +512,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         return job.then(blob => ({ok: true, blob: async () => blob}), error => { console.warn('[千幕] 书摘成图：图层效果要的字体文件没取到', url, error); return {ok: false}; });
     };
     const layerText = (element, info) => element.kind === 'text' ? element.text : element.kind === 'body' && info?.slices?.[element.id]
-        ? doc.body.slice(info.slices[element.id].start, info.slices[element.id].end) : element.kind === 'dialog' ? element.lines.map(line => `${line.name}${line.text}`).join('') : '';
+        ? doc.body.slice(info.slices[element.id].start, info.slices[element.id].end) : element.kind === 'dialog' ? element.lines.map(line => `${line.name}${line.text}`).join('') : element.kind === 'annot' ? element.notes.map(item => `${item.quote}${item.note}`).join('') : '';
     async function soloFonts(element, info) {
         const font = element.props?.font;
         if (!font || FONT_STACKS[font] || !families.has(font) || !fontProvider?.faces) return {families: new Map(), css: ''};
@@ -795,6 +799,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             if (EDITABLE.has(element.kind)) items.push(button('编辑文字', 'edit', () => startEdit(element.id)));
             if (element.kind === 'text' && hasSources()) items.push(button('插入摘录', 'excerpt', event => openExcerptPicker(event.currentTarget)));
             if (element.kind === 'dialog') items.push(button('选择对话', 'talk', event => openDialoguePicker(event.currentTarget, element.id)));
+            if (element.kind === 'annot') items.push(button('选择批注', 'annot', event => openAnnotPicker(event.currentTarget, element.id)));
             if (element.kind === 'image') {
                 items.push(button(element.image || element.bind ? '换图' : '选图', 'image', event => openImageSourceMenu(event.currentTarget, element.id)));
                 if (element.image) items.push(button(cropping ? '完成裁切' : '裁切', cropping ? 'check' : 'crop', () => toggleCrop(element.id)));
@@ -1527,6 +1532,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         ellipse: {w: 280, h: 280},
         shape: {w: 300, h: 300},
         dialog: {w: 760, h: 260, props: {size: 26}},
+        annot: {w: 760, h: 300, props: {size: 28}},
     };
     // edit：文本框加上以后直接改字（插入摘录新开的框不进改字）。
     function addElement(kind, extra = {}, {edit: startEditing = true} = {}) {
@@ -1535,7 +1541,9 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         const page = currentPage(), base = {...structuredClone(DEFAULTS[kind]), ...extra};
         const visibleTop = (stage.scrollTop - (margins?.y || 0)) / scale, visibleH = Math.min(pageH, stage.clientHeight / scale);
         const element = normalizeElement({kind, ...structuredClone(base), src: null, x: (PAGE_WIDTH - base.w) / 2, y: clamp(visibleTop + (visibleH - base.h) / 2, 0, pageH - base.h),
-            ...(kind === 'dialog' ? {lines: content?.lines?.length ? content.lines : (content?.dialogue?.messages || []).slice(-4)} : {})}, pageH);
+            ...(kind === 'dialog' ? {lines: content?.lines?.length ? content.lines : (content?.dialogue?.messages || []).slice(-4)} : {}),
+            // 批注默认是这条划线自己的；它没有批注时取这本书最近的一条。
+            ...(kind === 'annot' ? {notes: content?.notes?.length ? content.notes : (content?.annotations || []).slice(-1)} : {})}, pageH);
         if (kind === 'line') element.h = 0;
         change(() => { page.elements.push(element); }, {reflow: false});
         select(element.id);
@@ -2711,9 +2719,11 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (element.kind === 'image') imageContent(element);
         if (element.kind === 'text') textBindRows(element);
         if (element.kind === 'dialog') row('对话', textButton(`选择对话（${element.lines.length} 句）`, event => openDialoguePicker(event.currentTarget, element.id)));
+        if (element.kind === 'annot') row('批注', textButton(`选择批注（${element.notes.length} 条）`, event => openAnnotPicker(event.currentTarget, element.id)));
         group(styleLocked(element));
         if (element.kind === 'text' || element.kind === 'body') textPanel(element);
         else if (element.kind === 'dialog') dialogPanel(element);
+        else if (element.kind === 'annot') annotPanel(element);
         else if (element.kind === 'image') imagePanel(element);
         else if (element.kind === 'line') linePanel(element);
         else shapePanel(element);
@@ -2866,6 +2876,21 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
                 next => setStyles([element.id], item => ({nameColor: next.solid, refs: refsWith(item.props.refs, 'nameColor', next.ref)}), false))));
         row('方向', directionSeg(element, false));
     }
+    // 批注：样式三种（旁批、脚注、便签），字体字号行高、条距、字距、原文色与批注色、横竖排。
+    function annotPanel(element) {
+        const c = computedOf(element), p = element.props;
+        row('样式', segmented([{value: 'margin', label: '旁批'}, {value: 'foot', label: '脚注'}, {value: 'sticky', label: '便签'}], element.look || 'margin',
+            value => edit(element.id, item => { item.look = value; }, {reflow: false})));
+        fontRow([element.id], p.font);
+        row('字号', slider({value: p.size ?? c.size, min: 8, max: 160, step: 1, unit: 'px'}, setProp(element, 'size', false)));
+        row('行高', slider({value: p.lh ?? c.lh, min: 0.8, max: 3, step: 0.05, unit: '倍', digits: 2}, setProp(element, 'lh', false)));
+        row('条距', slider({value: p.gap ?? c.gap, min: 0, max: 3, step: 0.05, unit: 'em', digits: 2}, setProp(element, 'gap', false)));
+        row('字距', slider({value: p.ls ?? c.ls, min: -0.2, max: 1.5, step: 0.01, unit: 'em', digits: 2}, setProp(element, 'ls', false)));
+        row('文字', bar(swatchControl('原文色', {solid: p.color || c.color, grad: null, ref: p.refs?.color}, next => setPaint([element.id], 'color', 'colorGrad', next)),
+            tag('批注'), swatchControl('批注色', {solid: p.nameColor || c.nameColor || p.color || c.color, grad: null, ref: p.refs?.nameColor},
+                next => setStyles([element.id], item => ({nameColor: next.solid, refs: refsWith(item.props.refs, 'nameColor', next.ref)}), false))));
+        row('方向', directionSeg(element, false));
+    }
     // 横排／竖排两个小图标（竖排从右往左读）。
     function directionSeg(element, reflow) {
         return iconSegmented([[false, '横排', 'textH'], [true, '竖排', 'textV']], element.vertical === true,
@@ -2921,6 +2946,33 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             edit(id, item => { item.lines = normalizeLines([...picked, ...kept]); }, {reflow: false, keepName: true}).then(() => { renderPanel(); renderMini(); });
         }, 'is-primary'));
         box.append(make('div', 'qm-xs-ask-title', '选择书友对话'), list, foot);
+        openPop(anchor, box);
+        list.querySelector('input:checked')?.closest('label')?.scrollIntoView?.({block: 'center'});
+    }
+    // 从这本书有批注的划线里挑：按笔记顺序，打勾的进图（原文与批注成对）。
+    function openAnnotPicker(anchor, id) {
+        const element = findElement(id), items = content?.annotations || [];
+        if (!element) return;
+        const chosen = new Set(element.notes.map(item => item.id).filter(Boolean));
+        const box = make('div', 'qm-xs-pick'), list = make('div', 'qm-xs-pick-list');
+        if (!items.length) list.append(make('div', 'qm-xs-menu-empty', '这本书还没有批注'));
+        for (const item of items) {
+            const label = make('label', 'qm-xs-pick-row'), check = make('input');
+            check.type = 'checkbox'; check.checked = chosen.has(item.id);
+            check.addEventListener('change', () => { if (check.checked) chosen.add(item.id); else chosen.delete(item.id); });
+            const words = make('span', 'qm-xs-pick-text');
+            words.append(make('b', '', item.note), document.createTextNode(` ${item.quote}`));
+            label.append(check, words);
+            list.append(label);
+        }
+        const foot = make('div', 'qm-xs-ask-row');
+        foot.append(textButton('取消', () => closePop()), textButton('确定', () => {
+            const kept = element.notes.filter(item => !item.id);
+            const picked = items.filter(item => chosen.has(item.id));
+            closePop();
+            edit(id, target => { target.notes = normalizeAnnots([...picked, ...kept]); }, {reflow: false, keepName: true}).then(() => { renderPanel(); renderMini(); });
+        }, 'is-primary'));
+        box.append(make('div', 'qm-xs-ask-title', '选择批注'), list, foot);
         openPop(anchor, box);
         list.querySelector('input:checked')?.closest('label')?.scrollIntoView?.({block: 'center'});
     }
@@ -3179,17 +3231,22 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         for (const page of value.pages) { const dialog = page.elements.find(item => item.kind === 'dialog' && item.lines.length); if (dialog) return dialog.lines; }
         return content?.lines || [];
     }
+    // 批注同样：沿用稿里已选的，稿里没有就用这条划线自己的。
+    function currentNotes(value) {
+        for (const page of value.pages) { const annot = page.elements.find(item => item.kind === 'annot' && item.notes.length); if (annot) return annot.notes; }
+        return content?.notes || [];
+    }
     // 用模板给这份稿重新起版式（正文、字段、对话留着）。carry：HTML 模板沿用稿里现在的比例、杂色与背景图（换模板时）；
     // 不沿用就是模板原样（「不保存」时给「上次的版式」用）。存成版式的模板总按它自己存下的样子。
     function docFromEntry(entry, value, {carry = true} = {}) {
         if (entry.scheme) {
-            const next = createDocFromScheme(entry.scheme, {body: value.body, fields: value.fields, lines: currentLines(value), name: entry.name});
+            const next = createDocFromScheme(entry.scheme, {body: value.body, fields: value.fields, lines: currentLines(value), notes: currentNotes(value), name: entry.name});
             next.templateId = entry.id; delete next.modified; delete next.schemeId;
             return next;
         }
         const parsed = parseExcerptTemplate(entry.source);
         if (!parsed.ok) return {error: parsed.error};
-        const next = createDoc({template: parsed.template, templateId: entry.id, body: value.body, fields: value.fields, lines: currentLines(value),
+        const next = createDoc({template: parsed.template, templateId: entry.id, body: value.body, fields: value.fields, lines: currentLines(value), notes: currentNotes(value),
             ...(carry ? {ratio: value.ratio, customRatio: value.customRatio, grain: value.grain} : {})});
         if (carry) {
             const background = bgLayers(value)[0], height = pageHeight(next);
@@ -3316,7 +3373,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (!doc || exportJob) return;
         closePop();
         if (!await settleUnsaved() || !doc) return;
-        void replaceDoc(createBlankDoc({body: doc.body, fields: doc.fields, lines: currentLines(doc)}));
+        void replaceDoc(createBlankDoc({body: doc.body, fields: doc.fields, lines: currentLines(doc), notes: currentNotes(doc)}));
     }
     async function newTemplate() {
         if (!doc || exportJob) return;
@@ -3447,7 +3504,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     async function applyScheme(item) {
         closePop();
         if (!await settleUnsaved() || !doc) return;
-        const next = createDocFromScheme(item.scheme, {body: doc.body, fields: doc.fields, lines: currentLines(doc), name: item.name});
+        const next = createDocFromScheme(item.scheme, {body: doc.body, fields: doc.fields, lines: currentLines(doc), notes: currentNotes(doc), name: item.name});
         delete next.modified; next.schemeId = item.id;
         void replaceDoc(next);
     }
@@ -3695,7 +3752,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         const reader = content.scope === 'reader', last = reader ? state.lastReader : state.last;
         if (last) return createDocFromScheme(last, content);
         const templateId = reader ? 'builtin:coread' : 'builtin:book';
-        return createDoc({template: builtinTemplate(templateId), templateId, body: content.body, fields: content.fields, lines: content.lines});
+        return createDoc({template: builtinTemplate(templateId), templateId, body: content.body, fields: content.fields, lines: content.lines, notes: content.notes});
     }
     async function sweep() {
         try {
@@ -3717,7 +3774,11 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         content = {key: input.key, stamp: String(input.stamp ?? ''), body: input.body, fields: {...(input.fields || {})}, scope: input.scope === 'reader' ? 'reader' : 'collection',
             dialogue: messages.length ? {messages} : null, lines: normalizeLines(input.lines || []), filename: typeof input.filename === 'string' ? input.filename : '',
             origin: normalizeOrigin(input.origin), sources};
+        // annotations：这本书有批注的划线（批注元素可选）；notes：这条划线自己有批注时，新稿里的批注默认就是它。
+        content.annotations = normalizeAnnots((Array.isArray(input.annotations) ? input.annotations : []).slice(-200));
+        content.notes = content.annotations.filter(item => item.id && item.id === input.annotation);
         dialogueButton.hidden = !content.dialogue;
+        annotButton.hidden = !content.annotations.length;
         excerptTool.hidden = !sources.length;
         avatarJobs.clear(); personaFile = null; avatars.resetPersona?.();
         visible = true;

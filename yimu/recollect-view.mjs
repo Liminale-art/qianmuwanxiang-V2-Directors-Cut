@@ -2,7 +2,7 @@
 // 角色与用户一直记；其他人可设「常驻」或「不记」。片段可改（记为手写，重新总结时不换掉）、可删（点两下）、可补记。界面不带说明小字。
 import { createYimuIcon } from './icons.mjs';
 import { shownFloor } from './contract.mjs';
-import { FEELS, STEADY_BATCHES, personKey } from './recollect-contract.mjs';
+import { FEELS, FEELS_MAX, STEADY_BATCHES, personKey } from './recollect-contract.mjs';
 import { faded } from './recollect-core.mjs';
 
 const CONFIRM_MS = 4000;
@@ -52,24 +52,31 @@ export function mountRecollectView({ document = globalThis.document, onAction = 
     const who = field('who', '谁'), body = field('text', '记得什么', 'textarea'), gist = field('gist', '大意'), cues = field('cues', '勾起它的细节');
     const choose = (name, label, options) => { const wrap = el('label', 'ym-field'), select = el('select'); select.name = name; select.setAttribute('aria-label', label);
         for (const [value, text] of options) { const option = el('option', '', text); option.value = value; select.append(option); } wrap.append(el('span', '', label), select); return { wrap, input: select }; };
-    const feel = choose('feel', '情绪', [['', '—'], ...FEELS.map(name => [name, name])]), strength = choose('strength', '难忘程度', [1, 2, 3, 4, 5].map(n => [String(n), String(n)]));
-    const pair = el('div', 'ym-rec-pair'); pair.append(feel.wrap, strength.wrap);
+    // 情绪：九个小字钮，点的先后就是轻重（先点的在前），至多三种；再点一下取消。
+    let picked = [];
+    const feelBox = el('div', 'ym-field ym-rec-feels'), feelRow = el('div', 'ym-rec-feel-row'); feelRow.setAttribute('role', 'group'); feelRow.setAttribute('aria-label', '情绪');
+    const feelButtons = FEELS.map(name => { const node = el('button', 'ym-button ym-small ym-rec-feel-pick', name); node.type = 'button'; node.dataset.feel = name;
+        node.addEventListener('click', () => { picked = picked.includes(name) ? picked.filter(item => item !== name) : picked.length < FEELS_MAX ? [...picked, name] : picked; paintFeels(); }); return node; });
+    const paintFeels = () => { for (const node of feelButtons) { const at = picked.indexOf(node.dataset.feel); node.setAttribute('aria-pressed', String(at >= 0)); node.dataset.order = at >= 0 ? String(at + 1) : ''; } };
+    feelRow.append(...feelButtons); feelBox.append(el('span', '', '情绪'), feelRow);
+    const strength = choose('strength', '难忘程度', [1, 2, 3, 4, 5].map(n => [String(n), String(n)]));
+    const pair = el('div', 'ym-rec-pair'); pair.append(strength.wrap);
     const save = el('button', 'ym-button ym-primary ym-small', '存下'); save.type = 'submit';
     const foot = el('div', 'ym-actions ym-var-form-foot'); foot.append(button('算了', () => hideForm()), save);
-    form.append(who.wrap, body.wrap, gist.wrap, pair, cues.wrap, foot);
+    form.append(who.wrap, body.wrap, gist.wrap, feelBox, pair, cues.wrap, foot);
     const list = el('div', 'ym-var-list'), empty = el('p', 'ym-muted ym-var-empty', '还没有记录');
     element.append(bar, form, list, empty);
 
     function showForm(item, name = '') {
         editing = item?.id || null;
         who.input.value = item?.who || name; body.input.value = item?.text || ''; gist.input.value = item?.gist || ''; cues.input.value = (item?.cues || []).join('、');
-        feel.input.value = item?.feel || ''; strength.input.value = String(item?.strength || 3);
+        picked = [...(item?.feels || [])]; paintFeels(); strength.input.value = String(item?.strength || 3);
         who.input.disabled = Boolean(item); form.hidden = false; (item ? body.input : name ? body.input : who.input).focus?.();
     }
     function hideForm() { form.hidden = true; editing = null; }
     form.addEventListener('submit', async event => {
         event.preventDefault();
-        const payload = { who: who.input.value.trim(), text: body.input.value.trim(), gist: gist.input.value.trim(), feel: feel.input.value, strength: Number(strength.input.value) || 3,
+        const payload = { who: who.input.value.trim(), text: body.input.value.trim(), gist: gist.input.value.trim(), feels: [...picked], strength: Number(strength.input.value) || 3,
             cues: cues.input.value.split(/[、,，;；]/).map(item => item.trim()).filter(Boolean).slice(0, 3), ...(editing ? { itemId: editing } : {}) };
         if (!payload.who || !payload.text) { form.dataset.shake = '1'; return; }
         delete form.dataset.shake; save.disabled = true;
@@ -82,7 +89,7 @@ export function mountRecollectView({ document = globalThis.document, onAction = 
     function fragment(item) {
         const node = el('div', `ym-var-row ym-rec-row${item.faded ? ' is-faded' : ''}`); node.dataset.id = item.id;
         const main = el('div', 'ym-var-main');
-        if (item.feel) main.append(el('span', 'ym-var-tag ym-rec-feel', item.feel));
+        if (item.feels?.length) main.append(el('span', 'ym-var-tag ym-rec-feel', item.feels.join('·')));
         main.append(el('span', 'ym-var-value', item.faded && item.gist ? item.gist : item.text), el('span', 'ym-var-from', `#${shownFloor(item.floor)}`));
         const acts = el('div', 'ym-actions ym-var-acts');
         acts.append(button('修改', () => showForm(item), '', 'edit'), button('删除', node => {

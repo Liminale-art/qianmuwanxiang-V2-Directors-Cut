@@ -31,6 +31,8 @@ export { applyReaderTocEdit, txtLineAt, tocEditToggle, bindTocEditor } from './f
 export { createComicView } from './features/reader/qianmu-reader-comic-view.js';
 export { writeComicView } from './features/reader/qianmu-reader-comic-layout.js';
 export { comicImportExtras, comicInfoMarkup } from './features/reader/qianmu-reader-comic-book.js';
+// R5 AI 补缺：章节大纲、理大纲、人物卡、按情节问（读位硬截止）。
+export { createReaderAi } from './features/reader/qianmu-reader-ai-host.js';
 
 /* ============================================================
    一、TXT 编码嗅探

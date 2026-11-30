@@ -798,7 +798,7 @@ export async function writeReimportedBook(bookId, { record, docs = [], assets = 
       tx.onerror = () => reject(failure || tx.error || new Error('reimport write failed'));
       tx.onabort = () => reject(failure || tx.error || new Error('reimport write aborted'));
       const books = tx.objectStore(STORE_BOOKS), docStore = tx.objectStore(STORE_READER_DOCS);
-      const current = books.get(bookId), previous = docStore.get(`${bookId}::legacy`);
+      const current = books.get(bookId), aiRecord = docStore.get(`${bookId}::ai`), previous = docStore.get(`${bookId}::legacy`);
       previous.onsuccess = () => {
         if ((current.result?.savedAt ?? null) !== expectSavedAt) { failure = Object.assign(new Error('READER_BOOK_CHANGED'), { code: 'READER_BOOK_CHANGED' }); tx.abort(); return; }
         const keep = new Set([...(legacy.images || []), ...Object.keys(record.images || {}).map(Number)]);
@@ -809,6 +809,8 @@ export async function writeReimportedBook(bookId, { record, docs = [], assets = 
         for (const [key, value] of docs) docStore.put(value, key);
         for (const [key, value] of assets) tx.objectStore(STORE_READER_ASSETS).put(value, key);
         docStore.put(legacy, `${bookId}::legacy`);
+        // AI 补缺的记录不随排版文档换掉：大纲按章的指纹自己作废，人物卡留着（全局位置与笔记一样大致对得上）
+        if (aiRecord.result !== undefined) docStore.put(aiRecord.result, `${bookId}::ai`);
         if (source) tx.objectStore(STORE_READER_SOURCES).put(source, bookId);
         if (cover) tx.objectStore(STORE_COVERS).put(cover, bookId);
         books.put({ ...record, savedAt: Date.now() }, bookId);
@@ -856,6 +858,19 @@ async function clearReaderLegacy() {
 export async function getReaderDoc(key) {
   const s = await store(STORE_READER_DOCS, 'readonly');
   return reqP(s.get(String(key)));
+}
+
+// ── 伴读 AI 补缺（R5）：章节大纲、全书大纲、人物卡，一本书一条，键 `${bookId}::ai`，与排版文档同仓 ──
+// 同仓是为了删书时按前缀一起删、整包按书导出；重新导入时这一条留下（见 writeReimportedBook）。
+const readerAiKey = bookId => `${String(bookId)}::ai`;
+export async function getReaderAi(bookId) {
+  const s = await store(STORE_READER_DOCS, 'readonly');
+  return reqP(s.get(readerAiKey(bookId)));
+}
+export async function putReaderAi(bookId, record) {
+  const s = await store(STORE_READER_DOCS, 'readwrite');
+  await reqP(s.put(record, readerAiKey(bookId)));
+  return bookId;
 }
 
 export async function getReaderAsset(key) {

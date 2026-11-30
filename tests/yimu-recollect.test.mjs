@@ -21,7 +21,7 @@ test('settings: off by default, at most 3 fragments a round, bounded', () => {
 });
 
 test('a batch replaces what it had in its range (hand-written ones stay), notes go onto older fragments only, and appearances count towards 常驻', () => {
-    let doc = record(fresh(), 1, 10, [frag('林夏', 3, { feel: '哀', cues: ['栀子花香'] })], { seen: ['林夏', '阿青'] });
+    let doc = record(fresh(), 1, 10, [frag('林夏', 3, { feels: ['哀'], cues: ['栀子花香'] })], { seen: ['林夏', '阿青'] });
     const old = doc.recollect.fragments[0];
     assert.equal(tracked(doc.recollect, '阿青', names), false, '只出现过一批：还是待定');
     doc = apply(doc, { type: 'memEdit', who: '林夏', text: '我自己写下的一段。', floor: 5 });
@@ -64,11 +64,11 @@ test('the summary asks for the tracked people and reads back only theirs (counti
     assert.ok(ask.protocol.includes('另外返回"memories"') && ask.protocol.includes('["林夏","小满"]') && ask.protocol.includes('另外返回"later"') && ask.data.includes(doc.recollect.fragments[0].id));
     assert.deepEqual(recollectPeople(doc, names), ['林夏', '小满']);
     const response = JSON.stringify({ slices: [], memories: [
-        { who: '林夏', text: '雨下得很大，我闻到栀子花。', gist: '雨里的栀子花', feel: '哀', strength: 9, cues: ['栀子花', '雨声', '旧伞', '多的'], with: ['阿青'], floor: 12 },
+        { who: '林夏', text: '雨下得很大，我闻到栀子花。', gist: '雨里的栀子花', feels: ['哀', '念', '哀', '乐', '惧', '安'], strength: 9, cues: ['栀子花', '雨声', '旧伞', '多的'], with: ['阿青'], floor: 12 },
         { who: '林夏', text: '同一人第二条不收。', floor: 13 }, { who: '阿青', text: '她没看我。', feel: '怒', floor: 13 }, { who: '路人', text: '只出现一次的不收。', floor: 13 }, { who: '林夏', text: '越界', floor: 99 }],
         later: [{ id: doc.recollect.fragments[0].id, text: '后来才明白她那天在等人。' }, { id: 'ghost', text: '编的' }] });
     const read = parseRecollect(response, { start: 11, end: 20 }, names, doc, [{ source: { start: 11, end: 20 }, scenes: [{ date: '三月初七' }] }]);
-    assert.deepEqual(read.items.map(item => [item.who, item.strength, item.cues.length, item.date]), [['林夏', 5, 3, '三月初七'], ['阿青', 3, 0, '三月初七']], '阿青这是第二批，开始记；路人第一次，不记');
+    assert.deepEqual(read.items.map(item => [item.who, item.feels, item.strength, item.cues.length, item.date]), [['林夏', ['哀', '念', '惧'], 5, 3, '三月初七'], ['阿青', ['怒'], 3, 0, '三月初七']], '阿青这是第二批，开始记；路人第一次，不记');
     assert.deepEqual(read.later, [{ id: doc.recollect.fragments[0].id, text: '后来才明白她那天在等人。', floor: 20 }]);
     assert.deepEqual(read.seen.sort(), ['林夏', '路人', '阿青'].sort());
     assert.deepEqual(parseRecollect('不是 JSON', { start: 1, end: 2 }, names, doc), { items: [], later: [], seen: [] });
@@ -76,11 +76,11 @@ test('the summary asks for the tracked people and reads back only theirs (counti
 
 test('before generation: only people present, their own fragments; cues touched first, then mood-congruent; old ones fade to the gist; a cooldown after being recalled', () => {
     let doc = record(fresh(), 1, 40, [
-        frag('林夏', 5, { feel: '哀', strength: 2, cues: ['栀子花'], text: '那天雨里有栀子花。', gist: '雨里的栀子花' }),
-        frag('阿青', 8, { feel: '怒', strength: 5, cues: ['旧伞'] }),
-        frag('林夏', 20, { feel: '喜', strength: 4 }),
-        frag('林夏', 30, { feel: '喜', strength: 2 })], { seen: ['阿青'] });
-    doc = record(doc, 41, 60, [frag('林夏', 50, { feel: '喜', strength: 3 })], { seen: ['阿青'] });
+        frag('林夏', 5, { feels: ['哀'], strength: 2, cues: ['栀子花'], text: '那天雨里有栀子花。', gist: '雨里的栀子花' }),
+        frag('阿青', 8, { feels: ['怒'], strength: 5, cues: ['旧伞'] }),
+        frag('林夏', 20, { feels: ['惧', '喜'], strength: 4 }),
+        frag('林夏', 30, { feels: ['喜'], strength: 2 })], { seen: ['阿青'] });
+    doc = record(doc, 41, 60, [frag('林夏', 50, { feels: ['喜', '羞'], strength: 3 })], { seen: ['阿青'] });
     const settings = { ...DEFAULTS, recollect: true, recent: 3 };
     const messages = Array.from({ length: 200 }, () => ({ mes: '……' }));
     messages[198] = { mes: '窗外飘来一阵栀子花的味道。' };
@@ -89,7 +89,7 @@ test('before generation: only people present, their own fragments; cues touched 
     const got = recollectInjection(doc, settings, snapshot);
     assert.ok(got.text.startsWith('<yimu_recall>'));
     assert.ok(got.text.includes('【林夏 · 被勾起 · 哀】雨里的栀子花（只记得大概）'), '碰到细节被勾起；久远又不强烈的只剩大意');
-    assert.ok(got.text.includes('林夏在第20层记得的事。') && !got.text.includes('第30层'), '心境（最近一条是喜）相近且够难忘的带上，强度不够的不带');
+    assert.ok(got.text.includes('【林夏 · 惧·喜】林夏在第20层记得的事。') && !got.text.includes('第30层'), '心境（最近一条是喜与羞）有一种相同、够难忘的带上（情绪叠着显示）；强度不够的不带');
     assert.ok(!got.text.includes('阿青'), '阿青不在场：不带他的');
     assert.equal(got.ids.length, 3, '至多三条');
     // 阿青被提到：带上他自己的那条（强烈的褪得慢）。

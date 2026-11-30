@@ -4,7 +4,7 @@
 // 与 shared/（语音、认不出属于哪本书的条目、检索记录）。逐条以 Blob 写入，不拼成一份大 JSON，也不转 base64。v1–v5 的单个 JSON
 // 照常能恢复；它们的笔记还在书架条目的 notes 里，恢复时经 notesFromLegacy 换成笔记记录（与开书时的一次性换算同一条路）。
 import {parseBoundedJson,base64DecodedLength} from './qianmu-json-input.js';
-import {buildZip,isStoragePack,readZipDirectory,zipEntryBlob} from './qianmu-storage-transfer.js?v=1.59.644';
+import {buildZip,isStoragePack,readZipDirectory,zipEntryBlob} from './qianmu-storage-transfer.js?v=1.59.645';
 import {safeImageBlob} from './features/reader/qianmu-reader-media.js';
 export const COREAD_PACKAGE_LIMITS = Object.freeze({bytes:256*1048576,depth:40,nodes:500000});
 // v6 每个条目各自的上限（JSON 解析前按目录里记的大小先拦）。向量条目数字多，节点上限放宽，字节上限不变。
@@ -73,6 +73,7 @@ export async function buildCoreadPackage({bookMetas, prefs, blobStore, check = (
             (entry.docs ||= []).push({key:part, file, meta:docMeta}); put(file, new Blob([xhtml], {type:'application/xhtml+xml'}), true);
           } else if (part === 'notes' && isRecord(value)) { entry.footnotes = `${dir}footnotes.json`; put(entry.footnotes, asJson(value), true); }
           else if (part === 'legacy' && isRecord(value)) { entry.legacy = `${dir}legacy.json`; put(entry.legacy, asJson(value), true); }
+          else if (part === 'ai' && isRecord(value)) { entry.ai = `${dir}ai.json`; put(entry.ai, asJson(value), true); }   // R5 大纲与人物卡
           else throw Error('invalid reader doc');
         }
       }
@@ -251,6 +252,7 @@ export async function openCoreadZipPackage(file) {
     }
     if (book.footnotes != null && !present(book.footnotes, limits.json)) fail('脚注表缺失');
     if (book.legacy != null && !present(book.legacy, limits.json)) fail('旧版正文缺失');
+    if (book.ai != null && !present(book.ai, limits.json)) fail('大纲与人物卡缺失');
     const numbered = (list, label, check) => {
       if (list === undefined) return;
       if (!Array.isArray(list)) fail(`${label}格式无效`);
@@ -390,7 +392,7 @@ export function defaultCheckXhtml(xhtml) {
 // 一本书的附属条目：排版文档、脚注表、样式、字体、原书文件。都写成功才写书记录。
 async function restoreBookParts(book, {readJson, readMedia, readText}, blobStore, check, checkXhtml) {
   const id = book.id;
-  if (!book.docs && !book.footnotes && !book.css && !book.fonts && !book.source && !book.legacy) return;
+  if (!book.docs && !book.footnotes && !book.css && !book.fonts && !book.source && !book.legacy && !book.ai) return;
   if (typeof blobStore.putReaderDoc !== 'function') throw TypeError('reader doc store unavailable');
   for (const doc of book.docs || []) {
     const xhtml = await readText(doc.file);
@@ -400,6 +402,8 @@ async function restoreBookParts(book, {readJson, readMedia, readText}, blobStore
   }
   if (book.footnotes) { const value = await readJson(book.footnotes, '伴读脚注'); if (!isRecord(value)) throw TypeError('footnotes invalid'); await blobStore.putReaderDoc(`${id}::notes`, value); }
   if (book.legacy) { const value = await readJson(book.legacy, '伴读旧版正文'); if (!isRecord(value)) throw TypeError('legacy invalid'); await blobStore.putReaderDoc(`${id}::legacy`, value); }
+  // 大纲与人物卡：读进来时由 normalizeAiRecord 清洗，这里只认是一个对象
+  if (book.ai) { const value = await readJson(book.ai, '伴读大纲与人物卡'); if (!isRecord(value)) throw TypeError('ai record invalid'); await blobStore.putReaderDoc(`${id}::ai`, value); }
   for (const item of book.css || []) { check(); await blobStore.putReaderAsset(`${id}::css::${item.n}`, {text:await readText(item.file)}); }
   for (const item of book.fonts || []) { check(); await blobStore.putReaderAsset(`${id}::font::${item.n}`, {blob:await readMedia(item.file, item.mime), family:String(item.family || ''), weight:String(item.weight || 'normal'), style:String(item.style || 'normal'), ext:String(item.ext || '')}); }
   if (book.source) {

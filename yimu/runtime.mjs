@@ -1199,8 +1199,8 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         if (type === 'varRemove') { await change(binding, { id: id(), type: 'varRemove', itemId: payload.itemId, at: Date.now() }); return true; }
         // 角色记忆：改或补记一条（记为用户写的）、删一条、名单里设常驻或不记。补记没给楼层的算在最新一层。
         if (type === 'memEdit') {
-            const { itemId, who, text, gist, feel, strength, cues } = payload, total = Math.max(1, snapshot.messages.length);
-            await change(binding, { id: id(), type: 'memEdit', ...(itemId ? { itemId } : { floor: total }), who, text, gist: gist || '', feel: feel || '', strength: Number.isSafeInteger(strength) ? strength : 3,
+            const { itemId, who, text, gist, feels, strength, cues } = payload, total = Math.max(1, snapshot.messages.length);
+            await change(binding, { id: id(), type: 'memEdit', ...(itemId ? { itemId } : { floor: total }), who, text, gist: gist || '', feels: Array.isArray(feels) ? feels : [], strength: Number.isSafeInteger(strength) ? strength : 3,
                 cues: Array.isArray(cues) ? cues : [], at: Date.now() });
             return true;
         }
