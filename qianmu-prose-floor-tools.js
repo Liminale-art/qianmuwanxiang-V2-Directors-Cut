@@ -21,6 +21,7 @@ export function createProseFloorTools(options){
     clearCollection:config=>collectionHost().clear(config),
     collectionStorageSummary:async valid=>{try{return await collectionHost().summary(valid)??{status:'unavailable'};}catch{return {status:'unavailable'};}},
     collectionClick:event=>collection?.handleClick(event)===true,
+    excerptCollection:()=>collectionHost().excerptCollection(),
     refreshCollection:root=>collectionHost().refresh(root),
     refresh(root){bindRenames();assistant.bindRoot(root);collectionHost().refresh(root);},
     get assistantBusy(){return assistant.busy;},

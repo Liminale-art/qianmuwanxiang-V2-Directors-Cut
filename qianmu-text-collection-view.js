@@ -31,8 +31,13 @@ export async function createTextCollectionView({document, collection, isCurrent,
             const module = await studioModule;
             if (disposed || !isCurrent()) return;
             studio ??= module.createExcerptStudio({parent, settings: excerpt, fonts: excerpt?.fonts, download, verifyAccount, isCurrent, namespace});
-            const input = excerptInputOf(item, (() => { try { return locateFloor?.(); } catch { return null; } })());
-            await studio.open({key: input.key, stamp: input.stamp, body: input.body, fields: module.excerptFields(input.source)});
+            const lookup = () => { try { return locateFloor?.() ?? null; } catch (error) { console.warn('[千幕] 收藏的楼层对照没算出', error); return null; } };
+            const input = excerptInputOf(item, lookup());
+            // 插入摘录从这份收藏里挑；这条摘录的出处（角色、头像、楼层）供头像框与绑定字段用。
+            const source = module.collectionExcerptSource({read: () => ({state: collection.state(), locate: lookup()})});
+            const context = globalThis.SillyTavern?.getContext?.() || null;
+            await studio.open({key: input.key, stamp: input.stamp, body: input.body, fields: module.excerptFields(input.source),
+                origin: module.collectionExcerptOrigin(item, {floor: input.source.floor, context}), sources: [source]});
         } catch (error) {
             studioModule = null;
             console.warn('[千幕] 书摘成图打开失败', error);

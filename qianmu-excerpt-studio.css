@@ -351,6 +351,40 @@
 .qm-xs-pick-row input { flex: none; width: 16px; height: 16px; margin-top: 2px; accent-color: var(--xs-accent); }
 .qm-xs-pick-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.45; }
 .qm-xs-pick-text b { margin-right: 4px; color: var(--xs-accent); font-weight: 600; }
+.qm-xs-tbtn[aria-pressed="true"] { border-color: var(--xs-accent); color: var(--xs-accent); }
+
+/* 插入摘录与选头像：定高（打开时就按这个高摆位置，读完来源不再撑开），列表在里面滚。 */
+.qm-xs-pop:has(> .qm-xs-source) { max-width: min(400px, calc(100% - 16px)); overflow: hidden; }
+.qm-xs-source { display: flex; flex-direction: column; gap: 8px; width: min(380px, calc(100vw - 48px)); height: min(500px, 62dvh); }
+.qm-xs-avatars { height: min(460px, 58dvh); }
+.qm-xs-source-tabs { flex: none; align-self: stretch; }
+.qm-xs-source-tabs > button { flex: 1; }
+.qm-xs-source-tabs > button[aria-selected="true"] { background: var(--xs-tint); color: var(--xs-accent); }
+.qm-xs-source-bar { display: flex; gap: 6px; flex: none; }
+.qm-xs-source input[type="search"] { flex: 1; height: var(--xs-ctl); padding: 0 10px; border: 1px solid var(--xs-line); --xs-r: 8px; border-radius: var(--xs-r); background: var(--xs-soft); }
+.qm-xs-source-bar .qm-xs-select { flex: none; width: 34%; }
+.qm-xs-source-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.qm-xs-source-list { display: flex; flex-direction: column; gap: 2px; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.qm-xs-source-list.is-fixed { flex: none; overflow: visible; padding-bottom: 6px; border-bottom: 1px solid var(--xs-line); }
+.qm-xs-source-row, .qm-xs-source-para, .qm-xs-avatar-row {
+    position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 2px; flex: none; width: 100%; padding: 8px 10px;
+    border: 1px solid transparent; --xs-r: 8px; border-radius: var(--xs-r); background: transparent; text-align: left;
+}
+.qm-xs-source-row:hover, .qm-xs-source-para:hover, .qm-xs-avatar-row:hover { background: var(--xs-soft); }
+.qm-xs-source-row.is-picked { padding-right: 36px; }
+.qm-xs-source-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qm-xs-source-preview { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--xs-muted); line-height: 1.45; }
+.qm-xs-source-badge { position: absolute; right: 10px; top: 50%; min-width: 20px; height: 20px; padding: 0 6px; transform: translateY(-50%); border-radius: 10px; background: var(--xs-accent); color: #fff; font-size: 11px; line-height: 20px; text-align: center; }
+.qm-xs-source-head { display: flex; align-items: center; gap: 4px; flex: none; padding-bottom: 6px; }
+.qm-xs-source-para { display: block; white-space: pre-wrap; line-height: 1.6; }
+.qm-xs-source-para[aria-pressed="true"] { border-color: var(--xs-accent); background: var(--xs-tint); }
+.qm-xs-source-foot { flex: none; align-items: center; }
+.qm-xs-source-count { flex: 1; color: var(--xs-muted); font-size: 12px; }
+.qm-xs-avatar-row { flex-direction: row; align-items: center; gap: 10px; padding: 6px 10px; }
+.qm-xs-avatar-row.is-current { color: var(--xs-accent); font-weight: 600; }
+.qm-xs-avatar-face { flex: none; width: 32px; height: 32px; overflow: hidden; border-radius: 50%; background: var(--xs-soft); }
+.qm-xs-avatar-face img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.qm-xs-avatar-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 取色盘：与千幕主题强调色的取色盘同一形式——饱和度明度面板、8px 彩虹色相条与 24px 白边圆滑块（填当前色相，32px 操作区）、R G B HEX 同排。 */
 .qm-xs-picker { display: flex; flex-direction: column; gap: 8px; width: 260px; }
@@ -471,4 +505,7 @@
     .qm-xs.is-off-fit .qm-xs-zoom { display: flex; }
     .qm-xs-zoom > .qm-xs-btn:not([aria-label="适应窗口"]) { display: none; }
     .qm-xs-pop { max-width: calc(100% - 16px); }
+    /* 插入摘录、选头像在手机上是贴底的一张卡。 */
+    .qm-xs-pop:has(> .qm-xs-source) { left: 8px !important; right: 8px !important; top: auto !important; bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important; max-width: none; max-height: calc(100% - 64px); }
+    .qm-xs-pop > .qm-xs-source { width: 100%; height: min(520px, calc(100dvh - 120px)); }
 }

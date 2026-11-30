@@ -3,7 +3,7 @@
 import {PAGE_WIDTH, RATIOS, PAGE_BREAK, pageHeight, normalizeDoc, normalizeBody, normalizeElement, createDoc, createDocFromScheme,
     schemeFromDoc, setRatio, makeContinuationPage, normalizeStudioSettings, normalizeTemplateRecord, builtinTemplate, createBlankDoc, newId, normalizeLines, normalizeCustomRatio, GRAIN_SIZES,
     SCHEME_LIMIT, TEMPLATE_LIMIT, BLEND_MODES, DEFAULT_SWATCHES, SWATCH_LIMIT, MASK_LIMIT} from './features/excerpt/qianmu-excerpt-doc.js';
-import {BUILTIN_TEMPLATES, BUILTIN_GROUP, parseExcerptTemplate, TEMPLATE_GUIDE, TEMPLATE_STARTER, TEMPLATE_PLACEHOLDER, normalizeHex} from './features/excerpt/qianmu-excerpt-template.js';
+import {BUILTIN_TEMPLATES, BUILTIN_GROUP, parseExcerptTemplate, TEMPLATE_GUIDE, TEMPLATE_STARTER, TEMPLATE_PLACEHOLDER, normalizeHex, hasFieldToken} from './features/excerpt/qianmu-excerpt-template.js';
 import {BASE_CSS, FONT_STACKS, buildPage, buildElement, buildGrain, pageStyle, elementCss, createGrainTiles, fillParagraphs, createMeasurer, layoutDoc,
     embedFonts, blobToDataUrl, imageGeometry, renderPageCanvas, canvasToPng, svgStroke, strokeWidthOf} from './features/excerpt/qianmu-excerpt-render.js';
 import {createExcerptStore, prepareImage, imageIdsOf} from './features/excerpt/qianmu-excerpt-store.js';
@@ -12,8 +12,13 @@ import {FRAME_SHAPES, SIDES, maskIdsOf, normalizeAngle, rotatePoint, rotatedBoun
     from './features/excerpt/qianmu-excerpt-shape.js';
 import {nextCopyName, stampTemplateRefs, templateStyleOf, restoredProps, packTemplateFile, readTemplateFile, TEMPLATE_FILE_LIMITS} from './features/excerpt/qianmu-excerpt-library.js';
 import {normalizeGradient, gradientCss, sampleGradient, prepareMask, blurRegion, BLUR_LIMITS, GRADIENT_STOPS} from './features/excerpt/qianmu-excerpt-paint.js';
+import {BIND_FIELDS, bindToken, normalizeOrigin, normalizeOrigins, originsOf, originLabel, refreshTextBindings, avatarTarget, avatarImageId, normalizeAvatarBind}
+    from './features/excerpt/qianmu-excerpt-bind.js';
+import {createStAvatarHost, avatarThumb, fetchImageLink} from './features/excerpt/qianmu-excerpt-host.js';
+import {buildExcerptPicker, buildAvatarPicker} from './features/excerpt/qianmu-excerpt-picker.js';
 
 export {excerptFields} from './features/excerpt/qianmu-excerpt-template.js';
+export {collectionExcerptSource, collectionOrigin as collectionExcerptOrigin, readerExcerptInput} from './features/excerpt/qianmu-excerpt-sources.js';
 export const EXCERPT_STUDIO_STYLESHEET = new URL('./qianmu-excerpt-studio.css', import.meta.url);
 
 // 编辑页里纸不裁边：挪到纸外的部分照样画出来，由画面上的一层纱罩淡（导出与缩略图照旧裁在纸里）。
@@ -94,15 +99,22 @@ const ICONS = {
     swap: '<path d="M5 9h14M15.5 5.5 19 9l-3.5 3.5"/><path d="M19 15H5M8.5 11.5 5 15l3.5 3.5"/>',
     caret: '<path d="m8 10 4 4 4-4"/>',
     folder: '<path d="M3.5 7.5V18a1.5 1.5 0 0 0 1.5 1.5h14a1.5 1.5 0 0 0 1.5-1.5V9.5A1.5 1.5 0 0 0 19 8h-7l-2-2.5H5A1.5 1.5 0 0 0 3.5 7z"/>',
+    // 头像框：圆框里一个半身；插入摘录：几行字加一个「＋」；链接与本地：图片来源。
+    avatar: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="10" r="2.8"/><path d="M6.7 17.8a6.2 6.2 0 0 1 10.6 0"/>',
+    excerpt: '<path d="M4 6h12M4 10h16M4 14h8"/><path d="M17 13v7M13.5 16.5h7"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7L11.5 6.8"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/>',
+    upload: '<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>',
 };
+// 图片框与背景图的图从哪来：本地文件、链接、角色头像（绑定）。以后接分镜图库就在这里加一项。
+const IMAGE_SOURCES = Object.freeze([['local', '本地', 'upload'], ['link', '链接', 'link'], ['avatar', '角色头像', 'avatar']]);
 // 形状菜单与属性页「形状」一行：前两个是各自的元素（rect / ellipse），其余是 kind: shape。
 const SHAPE_ITEMS = [['rect', '矩形', 'rect'], ['ellipse', '圆形', 'ellipse'], ['triangle', '三角形', 'triangle'], ['polygon', '多边形', 'polygon'],
     ['heart', '心形', 'heart'], ['star', '五角星', 'star']];
 const SHAPE_LABEL = {triangle: '三角形', polygon: '多边形', heart: '心形', star: '星形', mask: '蒙版形状'};
 const KIND_LABEL = {text: '文本框', body: '正文框', image: '图片框', line: '线条', rect: '矩形', ellipse: '圆形', dialog: '书友对话', shape: '形状'};
 const KIND_ICON = {text: 'text', body: 'body', image: 'image', line: 'line', rect: 'rect', ellipse: 'ellipse', dialog: 'talk', shape: 'shapes'};
-const kindLabel = element => element.kind === 'shape' ? SHAPE_LABEL[element.shape?.type] || KIND_LABEL.shape : KIND_LABEL[element.kind];
-const kindIcon = element => element.kind === 'shape' ? element.shape?.type || 'shapes' : KIND_ICON[element.kind];
+const kindLabel = element => element.kind === 'shape' ? SHAPE_LABEL[element.shape?.type] || KIND_LABEL.shape : element.kind === 'image' && element.bind ? '头像框' : KIND_LABEL[element.kind];
+const kindIcon = element => element.kind === 'shape' ? element.shape?.type || 'shapes' : element.kind === 'image' && element.bind ? 'avatar' : KIND_ICON[element.kind];
 const TEXT_KINDS = new Set(['text', 'body', 'dialog']);
 const BLEND_LABEL = {normal: '正常', multiply: '正片叠底', screen: '滤色', overlay: '叠加', darken: '变暗', lighten: '变亮', 'color-dodge': '颜色减淡',
     'color-burn': '颜色加深', 'hard-light': '强光', 'soft-light': '柔光', difference: '差值', exclusion: '排除', hue: '色相', saturation: '饱和度', color: '颜色', luminosity: '明度'};
@@ -136,7 +148,10 @@ function safeName(value) { return Array.from(String(value || '').replace(/[<>:"/
 // download(blob, name)：本机保存；verifyAccount：每张图保存前核一次账户；namespace：本机稿件按账户分开。
 // popupHost()：取 ST 的弹窗（{Popup, POPUP_TYPE}），问「模板改过了怎么办」时用；默认取 ST 当前的上下文。
 const stPopupHost = () => { const context = globalThis.SillyTavern?.getContext?.(); return context?.Popup && context.POPUP_TYPE ? context : null; };
-export function createExcerptStudio({parent, settings, fonts, download, verifyAccount, isCurrent = () => true, namespace, popupHost = stPopupHost} = {}) {
+// avatars：角色与人设头像（默认取 ST 的，见 qianmu-excerpt-host.js）；notify(话)：取图失败这类要用户看见的提示（默认 ST 的 toastr）。
+const stNotify = text => { const toastr = globalThis.toastr; if (typeof toastr?.warning === 'function') toastr.warning(text); else console.warn('[千幕] 书摘成图', text); };
+export function createExcerptStudio({parent, settings, fonts, download, verifyAccount, isCurrent = () => true, namespace, popupHost = stPopupHost,
+    avatars = createStAvatarHost(), notify = stNotify} = {}) {
     const document = parent?.ownerDocument, view = document?.defaultView;
     if (!document || typeof download !== 'function') throw new TypeError('书摘成图缺少宿主');
     let disposed = false, visible = false, stylesheet = null, store = null;
@@ -185,6 +200,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         node.addEventListener('click', event => { if (!node.disabled) action(event); });
         return node;
     };
+    const ui = Object.freeze({make, button, textButton, icon});
 
     const dialog = make('dialog', 'qm-xs');
     dialog.setAttribute('aria-label', '书摘成图');
@@ -222,8 +238,11 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     const insertGroup = make('div', 'qm-xs-tool-group');
     const shapeTool = button('形状', 'shapes', event => openShapeMenu(event.currentTarget), {className: 'has-flyout'});
     shapeTool.setAttribute('aria-haspopup', 'menu');
+    // 插入摘录：有来源（收藏、伴读的划线与笔记）时才出现。
+    const excerptTool = button('插入摘录', 'excerpt', event => openExcerptPicker(event.currentTarget), {keepFocus: true});
+    excerptTool.hidden = true;
     insertGroup.append(button('文本框', 'text', () => addElement('text')), button('图片框', 'image', () => addElement('image')),
-        button('线条', 'line', () => addElement('line')), shapeTool, dialogueButton);
+        button('头像框', 'avatar', () => addAvatarFrame()), button('线条', 'line', () => addElement('line')), shapeTool, excerptTool, dialogueButton);
     tools.append(selectTool, multiTool, handTool, make('i', 'qm-xs-sep'), insertGroup);
     const panel = make('aside', 'qm-xs-panel'), panelHead = make('div', 'qm-xs-panel-head'), tabList = make('div', 'qm-xs-tabs');
     tabList.setAttribute('role', 'tablist');
@@ -392,6 +411,39 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             } catch (error) { console.warn('[千幕] 书摘图片读不出', id, error); imageUrls.set(id, ''); }
         }));
     }
+    // ── 绑定：文本框按出处取字段，头像框与背景图取绑定的头像 ──
+    // 头像取回来存进本机成图图片（同一张头像总是同一个号），这次打开期间每张只取一次；取不到时图框是空的。
+    const avatarJobs = new Map();
+    let personaFile = null;
+    function avatarImage(target) {
+        const id = avatarImageId(target);
+        if (!avatarJobs.has(id)) avatarJobs.set(id, (async () => {
+            const blob = await avatars.image(target);
+            if (!blob || !store) return null;
+            const prepared = await prepareImage(blob, {document});
+            await store.putImage(id, prepared.blob, prepared.w, prepared.h);
+            return {id, w: prepared.w, h: prepared.h};
+        })().catch(error => { console.warn('[千幕] 书摘成图：绑定的头像没取到', target, error); return null; }));
+        return avatarJobs.get(id);
+    }
+    async function syncBindings() {
+        const value = doc;
+        if (!value) return;
+        refreshTextBindings(value);
+        const frames = [...value.pages, value.restLayout].flatMap(layout => layout.elements).filter(element => element.kind === 'image' && element.bind);
+        if (!frames.length && !value.bg.bind) return;
+        if (personaFile === null && [...frames.map(element => element.bind), value.bg.bind].some(bind => bind?.avatar === 'user')) {
+            try { personaFile = (await avatars.persona())?.file || ''; }
+            catch (error) { console.warn('[千幕] 书摘成图：读不到当前人设', error); personaFile = ''; }
+        }
+        const context = {origins: originsOf(value), main: content?.origin || null, persona: personaFile || '', charFile: origin => avatars.charFile(origin)};
+        const resolve = bind => { const target = avatarTarget(bind, context); return target ? avatarImage(target) : Promise.resolve(null); };
+        await Promise.all([...frames.map(async element => {
+            const got = await resolve(element.bind);
+            if (doc !== value) return;
+            element.image = got ? {cx: 0.5, cy: 0.5, zoom: 1, ...element.image, id: got.id, w: got.w, h: got.h} : null;
+        }), value.bg.bind ? resolve(value.bg.bind).then(got => { if (doc === value) value.bg = {...value.bg, image: got?.id || '', w: got?.w || 0, h: got?.h || 0}; }) : null]);
+    }
     const grainTile = (paper, size) => grainTiles.get(paper, size);
     const editorContext = () => ({families, imageSrc: id => imageUrls.get(id) || '', grainTile});
     // ── 排版与画面 ────────────────────────────────────────────────────────
@@ -403,6 +455,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     async function relayout() {
         if (!doc) return;
         const token = ++relayoutToken;
+        await syncBindings();
+        if (token !== relayoutToken || !doc) return;
         await Promise.all([ensureFonts(), ensureImages()]);
         if (token !== relayoutToken || !doc) return;
         measurerFor(doc);
@@ -609,7 +663,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         const element = selected && findElement(selected);
         const multi = isMulti();
         const key = element && !exportJob && pageOf(selected) === currentPage()
-            ? multi ? `multi|${picks.length}` : [element.id, element.kind, !!element.image, editing?.id, cropping].join('|') : '';
+            ? multi ? `multi|${picks.length}` : [element.id, element.kind, !!element.image, !!element.bind, editing?.id, cropping].join('|') : '';
         // 工具条内容只随选中、编辑、裁切变；没变时只挪位置。
         if (key === miniKey && (key ? !mini.hidden : mini.hidden)) { positionMini(); return; }
         miniKey = key; miniSize = null;
@@ -620,12 +674,14 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             items.push(button('层级', 'layers', event => openLayerMenu(event.currentTarget)), button('复制', 'copy', duplicate), button('删除', 'trash', removeSelected));
         } else if (editing) {
             if (element.kind === 'body') items.push(button('在此分页', 'breakpage', insertBreak, {keepFocus: true, text: '分页'}));
+            if (element.kind === 'text' && hasSources()) items.push(button('插入摘录', 'excerpt', event => openExcerptPicker(event.currentTarget), {keepFocus: true}));
             items.push(button('完成', 'check', () => commitEditing(), {keepFocus: true}));
         } else {
             if (EDITABLE.has(element.kind)) items.push(button('编辑文字', 'edit', () => startEdit(element.id)));
+            if (element.kind === 'text' && hasSources()) items.push(button('插入摘录', 'excerpt', event => openExcerptPicker(event.currentTarget)));
             if (element.kind === 'dialog') items.push(button('选择对话', 'talk', event => openDialoguePicker(event.currentTarget, element.id)));
             if (element.kind === 'image') {
-                items.push(button(element.image ? '换图' : '选图', 'image', () => pickImage(element.id)));
+                items.push(button(element.image || element.bind ? '换图' : '选图', 'image', event => openImageSourceMenu(event.currentTarget, element.id)));
                 if (element.image) items.push(button(cropping ? '完成裁切' : '裁切', cropping ? 'check' : 'crop', () => toggleCrop(element.id)));
             }
             items.push(button('层级', 'layers', event => openLayerMenu(event.currentTarget)), button('复制', 'copy', duplicate), button('删除', 'trash', removeSelected));
@@ -901,7 +957,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         // 在多选里点一下（没拖）其中一个：只留它。
         if (!state.additive && isMulti()) { select(element.id); return; }
         if (state.additive) return;
-        if (element.kind === 'image' && !element.image) { pickImage(element.id); return; }
+        if (element.kind === 'image' && !element.image && !element.bind) { pickImage(element.id); return; }
         if (state.wasSelected && EDITABLE.has(element.kind)) startEdit(element.id);
     }
     canvas.addEventListener('pointerup', event => endDrag(event, false));
@@ -1172,7 +1228,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         const text = state.kind === 'dialog' ? JSON.stringify(dialogTexts(node)) : readEditable(node), element = findElement(state.id);
         if (element && text !== state.original) {
             pushHistory(state.before);
-            if (state.kind === 'text') { element.text = text.slice(0, 5000); element.src = null; }
+            if (state.kind === 'text') { element.text = text.slice(0, 5000); element.src = null; delete element.bind; }
             else if (state.kind === 'dialog') {
                 const kept = dialogTexts(node);
                 element.lines = kept.map(({index, text: words}) => ({...element.lines[index], text: words})).filter(line => line.who && line.text.trim());
@@ -1198,8 +1254,9 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         shape: {w: 300, h: 300},
         dialog: {w: 760, h: 260, props: {size: 26}},
     };
-    function addElement(kind, extra = {}) {
-        if (!doc || exportJob) return;
+    // edit：文本框加上以后直接改字（插入摘录新开的框不进改字）。
+    function addElement(kind, extra = {}, {edit: startEditing = true} = {}) {
+        if (!doc || exportJob) return null;
         commitEditing();
         const page = currentPage(), base = {...structuredClone(DEFAULTS[kind]), ...extra};
         const visibleTop = (stage.scrollTop - (margins?.y || 0)) / scale, visibleH = Math.min(pageH, stage.clientHeight / scale);
@@ -1208,7 +1265,70 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (kind === 'line') element.h = 0;
         change(() => { page.elements.push(element); }, {reflow: false});
         select(element.id);
-        if (kind === 'text') startEdit(element.id);
+        if (kind === 'text' && startEditing) startEdit(element.id);
+        return element;
+    }
+    // 头像框：圆形图片框，绑定这条摘录的角色的头像。
+    function addAvatarFrame() {
+        if (addElement('image', {w: 280, h: 280, shape: {type: 'ellipse'}, bind: {avatar: 'char'}})) void relayout().then(() => { renderPanel(); renderMini(); });
+    }
+    // ── 插入摘录 ──────────────────────────────────────────────────────────
+    const hasSources = () => !!content?.sources?.length;
+    // 量正在改字的文本框里光标在第几个字：光标处放一个看不见的记号，读出整段字后找它的位置，再拿掉。有选中的字时按选区末尾算。
+    const CARET_MARK = '⁣';
+    function caretOffset() {
+        if (editing?.kind !== 'text') return null;
+        const selection = selectionFor(), node = editing.node;
+        if (!selection?.rangeCount || !node.contains(selection.getRangeAt(0).endContainer)) return null;
+        const range = selection.getRangeAt(0).cloneRange();
+        range.collapse(false); selection.removeAllRanges(); selection.addRange(range);
+        insertText(CARET_MARK);
+        const at = readEditable(node).indexOf(CARET_MARK);
+        const walker = document.createTreeWalker(node, 4);
+        for (let text = walker.nextNode(); text; text = walker.nextNode()) if (text.nodeValue.includes(CARET_MARK)) text.nodeValue = text.nodeValue.replaceAll(CARET_MARK, '');
+        return at >= 0 ? at : null;
+    }
+    // 放到哪：正在改字的文本框的光标处；选中了一个文本框就接在它末尾；都不是就新开一个文本框。
+    function openExcerptPicker(anchor) {
+        if (!doc || exportJob || !hasSources()) return;
+        let target = null;
+        if (editing?.kind === 'text') { const at = caretOffset(); target = {id: editing.id, at: at ?? findElement(editing.id)?.text.length ?? 0}; }
+        else if (!isMulti() && selected && findElement(selected)?.kind === 'text') target = {id: selected, at: findElement(selected).text.length, append: true};
+        const picker = buildExcerptPicker({ui, sources: content.sources, onCancel: () => closePop(),
+            onConfirm: ({text, origins}) => { closePop(); insertExcerpt(target, text, origins); }});
+        const opened = openPop(anchor, picker.node);
+        commitEditing();
+        if (opened) picker.focus();
+    }
+    const TEXT_LIMIT = 5000;
+    function insertExcerpt(target, text, origins) {
+        if (!doc || exportJob || !text) return;
+        const element = target && findElement(target.id);
+        if (element?.kind === 'text') {
+            const at = clamp(target.at, 0, element.text.length);
+            const joined = `${element.text.slice(0, at)}${target.append && at && !element.text.endsWith('\n') ? '\n' : ''}${text}${element.text.slice(at)}`;
+            if (joined.length > TEXT_LIMIT) setStatus(`一个文本框最多 ${TEXT_LIMIT} 字，多出的没放进去`);
+            if (picks.length !== 1 || selected !== element.id) select(element.id);
+            // 横排的框按现在的字号、行高估一下要多高，不够就往下拉长（锁住位置的不动）。
+            const c = computedOf(element), need = element.vertical || posLocked(element) ? 0 : textHeight(joined.slice(0, TEXT_LIMIT), element.w, c.size, c.lh);
+            void edit(element.id, item => {
+                item.text = joined.slice(0, TEXT_LIMIT); item.src = null; delete item.bind; item.origins = normalizeOrigins([...(item.origins || []), ...origins]);
+                if (need > item.h) item.h = round(Math.min(need, Math.max(item.h, pageH * 2 - item.y)));
+            },
+                {keepName: true, reflow: true}).then(() => { renderPanel(); renderLayers(); });
+            return;
+        }
+        if (text.length > TEXT_LIMIT) setStatus(`一个文本框最多 ${TEXT_LIMIT} 字，多出的没放进去`);
+        // 新框的高按字数估一个（字号 30），放不下的部分照常溢出，可以再拉框。
+        const size = 30, width = 760;
+        addElement('text', {w: width, h: clamp(textHeight(text.slice(0, TEXT_LIMIT), width, size, 1.7), 80, Math.max(80, pageH - 80)), text: text.slice(0, TEXT_LIMIT), props: {size}, origins}, {edit: false});
+        renderPanel();
+    }
+    // 一段横排的字大约要多高：每行按一个字一个字号宽算（中文为主），行高按倍数。
+    function textHeight(text, width, size, lh) {
+        const perLine = Math.max(1, Math.floor(width / Math.max(1, size)));
+        const lines = text.split('\n').reduce((sum, line) => sum + Math.max(1, Math.ceil(Array.from(line).length / perLine)), 0);
+        return Math.round(lines * size * (lh || 1.6) + 8);
     }
     // 清空选中而不重画（随后的 change 会整页重画）。
     function dropPicks() { picks = []; selected = null; cropping = null; }
@@ -1392,18 +1512,74 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         pickTarget = null; imageInput.value = '';
         if (!file || !doc || !store) return;
         setStatus('正在读入图片…', true);
-        try {
-            const prepared = await prepareImage(file, {document});
-            const id = newId('img');
-            await store.putImage(id, prepared.blob, prepared.w, prepared.h);
-            if (!doc) return;
-            imageUrls.set(id, URL.createObjectURL(prepared.blob));
-            if (target === 'bg') change(value => { value.bg = {...value.bg, image: id, w: prepared.w, h: prepared.h}; }, {reflow: false});
-            else edit(target, element => { element.image = {id, w: prepared.w, h: prepared.h, cx: 0.5, cy: 0.5, zoom: 1}; }, {reflow: false});
-            setStatus('');
-            renderPanel(); renderMini();
-        } catch (error) { setStatus(error?.message || '图片没能读入'); }
+        try { await adoptImage(target, await prepareImage(file, {document})); }
+        catch (error) { console.warn('[千幕] 书摘成图：本地图片没能读入', error); setStatus(error?.message || '图片没能读入'); }
     });
+    // 本地与链接的图都存进本机成图图片；放进图片框或背景图时，原来的头像绑定去掉。
+    async function adoptImage(target, prepared) {
+        const id = newId('img');
+        await store.putImage(id, prepared.blob, prepared.w, prepared.h);
+        if (!doc) return;
+        imageUrls.set(id, URL.createObjectURL(prepared.blob));
+        if (target === 'bg') await change(value => { const {bind, ...bg} = value.bg; value.bg = {...bg, image: id, w: prepared.w, h: prepared.h}; }, {reflow: false});
+        else await edit(target, element => { element.image = {id, w: prepared.w, h: prepared.h, cx: 0.5, cy: 0.5, zoom: 1}; delete element.bind; }, {reflow: false});
+        setStatus('');
+        renderPanel(); renderMini(); renderLayers();
+    }
+    // 排版台是模态框，ST 的提示条在它下面看不见：提示时把提示条挪进排版台，关掉时再挪回去。
+    function warn(text) {
+        setStatus(text);
+        try { notify(text); } catch (error) { console.warn('[千幕] 书摘成图：提示没弹出', text, error); }
+        const container = document.getElementById('toast-container');
+        if (container && dialog.open && !dialog.contains(container)) dialog.append(container);
+    }
+    // 链接：浏览器直接取（不经代理），按文件头认是不是图，存到本机，与本地选图一样。
+    async function pickLink(anchor, target) {
+        if (exportJob) return;
+        const link = await askText(anchor, '图片链接', '', [], {maxLength: 2000});
+        if (!link || !doc || !store) return;
+        setStatus('正在读入图片…', true);
+        try { await adoptImage(target, await prepareImage(await fetchImageLink(link), {document})); }
+        catch (error) { console.warn('[千幕] 书摘成图：链接的图没能读入', error); warn(error?.message || '图片没能读入'); }
+    }
+    // 角色头像：图片框（头像框）与背景图绑定一张头像，挑选浮层与工具条的头像框同一个。
+    function openAvatarPicker(anchor, target) {
+        if (!doc || exportJob) return;
+        const current = target === 'bg' ? doc.bg.bind : findElement(target)?.bind;
+        let characters = [];
+        try { characters = avatars.characters(); } catch (error) { console.warn('[千幕] 书摘成图：角色列表读不出', error); }
+        const picker = buildAvatarPicker({ui, characters, current, thumb: avatarThumb, onPick: bind => { closePop(); setAvatarBind(target, bind); }});
+        if (openPop(anchor, picker.node)) picker.focus();
+    }
+    function setAvatarBind(target, raw) {
+        if (!doc || exportJob) return;
+        // 从头像列表换回「这条摘录的角色」时，原来选的出处留着；出处下拉给了 from（含「原摘录」）就照它。
+        const keepFrom = (old, next) => next.avatar === 'char' && !('from' in next) && old?.avatar === 'char' && old.from ? {...next, from: old.from} : next;
+        if (target === 'bg') {
+            const bind = normalizeAvatarBind(keepFrom(doc.bg.bind, raw));
+            if (bind) void change(value => { value.bg = {...value.bg, bind}; }).then(renderPanel);
+            return;
+        }
+        const element = findElement(target), bind = element && normalizeAvatarBind(keepFrom(element.bind, raw));
+        if (!bind) return;
+        if (cropping === target) toggleCrop(target);
+        void edit(target, item => { item.bind = bind; }, {reflow: true}).then(() => { renderPanel(); renderMini(); renderLayers(); });
+    }
+    // 图片来源菜单（工具条上的「选图」「换图」）：本地、链接、角色头像。
+    function openImageSource(key, target, anchor) {
+        if (key === 'local') pickImage(target);
+        else if (key === 'link') void pickLink(anchor, target);
+        else if (key === 'avatar') openAvatarPicker(anchor, target);
+    }
+    function openImageSourceMenu(anchor, target) {
+        const list = make('div', 'qm-xs-menu'); list.setAttribute('role', 'menu');
+        for (const [key, label, iconName] of IMAGE_SOURCES) {
+            const item = menuRow(label, () => { closePop(); openImageSource(key, target, anchor); });
+            item.querySelector('button').prepend(icon(iconName));
+            list.append(item);
+        }
+        openPop(anchor, list);
+    }
 
     // ── 浮层：菜单、取色、询问 ────────────────────────────────────────────
     // 再点一下打开这个浮层的按钮就收起（菜单、取色盘都一样）；返回 false 表示这次是收起。
@@ -1448,10 +1624,10 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         openPop(anchor, list);
     }
     // suggestions：输入框下拉里给的现成选项（比如已有的分组名）。
-    function askText(anchor, title, value = '', suggestions = []) {
+    function askText(anchor, title, value = '', suggestions = [], {maxLength = 40} = {}) {
         return new Promise(resolve => {
             const box = make('form', 'qm-xs-ask'), input = make('input');
-            input.value = value; input.maxLength = 40;
+            input.value = value; input.maxLength = maxLength;
             if (suggestions.length) {
                 const list = make('datalist'); list.id = newId('xs-list');
                 for (const name of suggestions) { const option = make('option'); option.value = name; list.append(option); }
@@ -2090,6 +2266,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         propsHead(kindLabel(element), [element]);
         // 内容（选图、裁切、选对话）不受样式锁；样式与位置各一组。
         if (element.kind === 'image') imageContent(element);
+        if (element.kind === 'text') textBindRows(element);
         if (element.kind === 'dialog') row('对话', textButton(`选择对话（${element.lines.length} 句）`, event => openDialoguePicker(event.currentTarget, element.id)));
         group(styleLocked(element));
         if (element.kind === 'text' || element.kind === 'body') textPanel(element);
@@ -2183,10 +2360,10 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             tag('文字'), swatchControl('文字色', {solid: doc.ink, grad: null}, next => change(item => { item.ink = next.solid; }, {key: 'ink', ...paper}))));
         row('杂色', slider({value: doc.grain.amount, min: 0, max: 100, step: 1, unit: '%'}, value => change(item => { item.grain.amount = value; }, {key: 'grain-amount', ...paper})));
         row('颗粒', slider({value: doc.grain.size, min: GRAIN_SIZES.min, max: GRAIN_SIZES.max, step: 1}, value => change(item => { item.grain.size = value; }, {key: 'grain-size', ...paper})));
-        const bgButtons = make('div', 'qm-xs-inline');
-        bgButtons.append(textButton(doc.bg.image ? '换背景图' : '选背景图', () => pickImage('bg')));
-        if (doc.bg.image) bgButtons.append(textButton('移除', () => change(item => { item.bg = {image: '', opacity: 1, w: 0, h: 0}; }, {reflow: false}).then(renderPanel)));
+        const bgButtons = sourceButtons('bg', doc.bg.bind);
+        if (doc.bg.image || doc.bg.bind) bgButtons.append(textButton('移除', () => change(item => { item.bg = {image: '', opacity: 1, w: 0, h: 0}; }, {reflow: false}).then(renderPanel)));
         row('背景图', bgButtons);
+        if (doc.bg.bind) avatarBindRows('bg', doc.bg.bind);
         if (doc.bg.image) row('透明度', slider({value: Math.round(doc.bg.opacity * 100), min: 0, max: 100, step: 1, unit: '%'}, value => change(item => { item.bg.opacity = value / 100; }, {key: 'bg-opacity', ...paper})));
         const original = normalizeBody(content?.body);
         if (doc.body !== original) row('正文', textButton('恢复收藏原文', () => { commitEditing(); change(item => { item.body = original; }, {keepName: true}).then(renderPanel); }));
@@ -2289,16 +2466,66 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         openPop(anchor, box);
         list.querySelector('input:checked')?.closest('label')?.scrollIntoView?.({block: 'center'});
     }
-    function imageContent(element) {
+    // 图从哪来：本地、链接、角色头像，一排三个；当前是头像绑定时「角色头像」亮着。target 是图片框的编号或 'bg'。
+    function sourceButtons(target, bind) {
         const buttons = make('div', 'qm-xs-inline');
-        buttons.append(textButton(element.image ? '换图' : '选图', () => pickImage(element.id)));
-        if (element.image) {
-            buttons.append(textButton(cropping === element.id ? '完成裁切' : '裁切', () => toggleCrop(element.id)));
-            buttons.append(textButton('移除图片', () => { if (cropping) toggleCrop(cropping); edit(element.id, item => { item.image = null; }, {reflow: false}).then(() => { renderPanel(); renderMini(); }); }));
+        for (const [key, label] of IMAGE_SOURCES) {
+            const node = textButton(label, event => openImageSource(key, target, event.currentTarget));
+            node.setAttribute('aria-pressed', String(key === 'avatar' && !!bind));
+            buttons.append(node);
         }
-        row('图片', buttons);
+        return buttons;
+    }
+    // 出处下拉：原摘录（这张稿本来的那条），以及插进来的各段摘录。
+    function originSelect(label, value, onValue) {
+        const select = make('select', 'qm-xs-select'); select.setAttribute('aria-label', label);
+        for (const [key, name] of [['', '原摘录'], ...[...originsOf(doc).values()].map(origin => [origin.id, originLabel(origin)])]) {
+            const option = make('option', '', name); option.value = key; select.append(option);
+        }
+        select.value = value || '';
+        select.addEventListener('change', () => onValue(select.value || undefined));
+        return select;
+    }
+    // 头像绑定：现在绑的是谁（点开换），绑的是这条摘录的角色、稿里又插了别的摘录时可以选跟哪一段。
+    function avatarBindRows(target, bind) {
+        const label = bind.avatar === 'user' ? '用户人设' : bind.avatar === 'pick' ? bind.name || bind.file : '这条摘录的角色';
+        row('头像', textButton(label, event => openAvatarPicker(event.currentTarget, target)));
+        if (bind.avatar !== 'char' || !originsOf(doc).size) return;
+        row('来源', originSelect('头像来源', bind.from, from => setAvatarBind(target, {...bind, from: from || undefined})));
+    }
+    function imageContent(element) {
+        row('图片', sourceButtons(element.id, element.bind));
+        if (element.bind) avatarBindRows(element.id, element.bind);
+        if (element.image || element.bind) {
+            const buttons = make('div', 'qm-xs-inline');
+            if (element.image) buttons.append(textButton(cropping === element.id ? '完成裁切' : '裁切', () => toggleCrop(element.id)));
+            buttons.append(textButton('移除图片', () => { if (cropping) toggleCrop(cropping); edit(element.id, item => { item.image = null; delete item.bind; }, {reflow: false}).then(() => { renderPanel(); renderMini(); renderLayers(); }); }));
+            row('', buttons);
+        }
         if (element.image) row('缩放', slider({value: element.image.zoom, min: 1, max: 6, step: 0.01, unit: '倍', digits: 2},
             value => edit(element.id, item => { item.image.zoom = value; }, {key: `${element.id}:zoom`, reflow: false})));
+    }
+    // 文本框绑定：无（写死的字）或这条摘录的一个字段；模板里写的组合占位（如「共读 · {{pair}}」）照原样列出。
+    // 绑定了字段、稿里又插了别的摘录时，可以选跟哪一段的出处。
+    function textBindRows(element) {
+        const select = make('select', 'qm-xs-select'); select.setAttribute('aria-label', '绑定');
+        const composite = !element.bind && typeof element.src === 'string' && hasFieldToken(element.src) ? element.src : '';
+        for (const [key, name] of [['', '无'], ...BIND_FIELDS, ...(composite ? [['tpl', composite]] : [])]) {
+            const option = make('option', '', name); option.value = key; select.append(option);
+        }
+        select.value = element.bind?.field || (composite ? 'tpl' : '');
+        select.addEventListener('change', () => setTextBind(element.id, {field: select.value}));
+        row('绑定', select);
+        if (element.bind && originsOf(doc).size) row('来源', originSelect('绑定来源', element.bind.from, from => setTextBind(element.id, {field: element.bind.field, from})));
+    }
+    // 绑上字段：字跟着出处走（显示取到的值，没有值就是空框）；选「无」：留下现在显示的字，不再跟着变。
+    function setTextBind(id, {field, from}) {
+        if (field === 'tpl' || !doc || exportJob) return;
+        commitEditing();
+        void edit(id, item => {
+            if (!field) { delete item.bind; item.src = null; return; }
+            item.bind = {field, ...(from ? {from} : {})}; item.src = bindToken(field);
+        }, {reflow: true}).then(() => { renderPanel(); renderLayers(); });
     }
     // 线条一排：颜色色块、粗细、线型；虚线时下面是间隙。
     function linePanel(element) {
@@ -2379,7 +2606,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         const page = currentPage();
         if (!page) { layersBody.replaceChildren(); layersKey = ''; return; }
         const elements = pickedElements();
-        const key = JSON.stringify([page.id, picks, exportJob ? 1 : 0, page.elements.map(item => [item.id, item.kind, item.hidden, item.lock.pos, item.lock.style,
+        const key = JSON.stringify([page.id, picks, exportJob ? 1 : 0, page.elements.map(item => [item.id, item.kind, !!item.bind, item.hidden, item.lock.pos, item.lock.style,
             item.kind === 'text' ? item.text.slice(0, 24) : item.flow ?? 0, item.props.opacity ?? null, item.props.blend ?? null, item.shape?.type ?? null])]);
         if (key === layersKey) return;
         layersKey = key;
@@ -2976,9 +3203,14 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (visible) close();
         // scope：collection 正文收藏／reader 伴读；dialogue：伴读里这本书的对话（可选入图）；lines：这条摘录默认配的几句。
         const messages = (Array.isArray(input.dialogue?.messages) ? input.dialogue.messages : []).slice(-200).flatMap(message => normalizeLines([message]));
+        // origin：这条摘录的出处（头像框「这条摘录的角色」按它找）；sources：插入摘录可选的来源（见 qianmu-excerpt-sources.js）。
+        const sources = (Array.isArray(input.sources) ? input.sources : []).filter(source => typeof source?.key === 'string' && typeof source.label === 'string' && typeof source.load === 'function');
         content = {key: input.key, stamp: String(input.stamp ?? ''), body: input.body, fields: {...(input.fields || {})}, scope: input.scope === 'reader' ? 'reader' : 'collection',
-            dialogue: messages.length ? {messages} : null, lines: normalizeLines(input.lines || []), filename: typeof input.filename === 'string' ? input.filename : ''};
+            dialogue: messages.length ? {messages} : null, lines: normalizeLines(input.lines || []), filename: typeof input.filename === 'string' ? input.filename : '',
+            origin: normalizeOrigin(input.origin), sources};
         dialogueButton.hidden = !content.dialogue;
+        excerptTool.hidden = !sources.length;
+        avatarJobs.clear(); personaFile = null; avatars.resetPersona?.();
         visible = true;
         try { await ensureStyles(); } catch (error) { visible = false; content = null; throw error; }
         if (!visible || !current()) return false;
@@ -3023,8 +3255,12 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         visible = false;
         if (document.fullscreenElement === dialog) void document.exitFullscreen?.().catch(() => {});
         dialog.classList.remove('is-full', 'is-busy'); setFullIcon(false);
+        // 挪进来的 ST 提示条放回页面上（否则跟着排版台一起拿掉，下一条提示 ST 会另建一个）。
+        const toasts = dialog.querySelector('#toast-container');
+        if (toasts) document.body.append(toasts);
         if (dialog.open) dialog.close();
         dialog.remove();
+        avatarJobs.clear(); personaFile = null;
         editor.hidden = true; editor.replaceChildren();
         for (const url of [...imageUrls.values(), ...maskPreviews.values()]) if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
         imageUrls.clear(); maskPreviews.clear(); families.clear(); fontFailed.clear();

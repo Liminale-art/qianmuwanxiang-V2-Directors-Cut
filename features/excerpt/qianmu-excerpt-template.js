@@ -261,7 +261,7 @@ export function parseExcerptTemplate(source) {
 }
 
 // ── 占位字段 ────────────────────────────────────────────────────────────────
-export const FIELD_TOKENS = Object.freeze(['char', 'user', 'pair', 'floor', 'date', 'md', 'time', 'weekday', 'lunar', 'year', 'book', 'author', 'note']);
+export const FIELD_TOKENS = Object.freeze(['char', 'user', 'pair', 'floor', 'date', 'md', 'time', 'weekday', 'lunar', 'year', 'book', 'author', 'note', 'chapter']);
 
 function parseHostDate(value) {
     if (typeof value !== 'string' || !value.trim()) return null;
@@ -291,8 +291,8 @@ function lunarDay(day) {
 }
 
 // 收藏的来源标识里记着那一层第一次生成的时刻（[角色, 时刻]）；楼层号只在当前聊天里能对上。
-// 伴读里另有书名、作者与这条摘录的笔记。
-export function excerptFields({charName = '', userName = '', floor = null, sentAt = '', createdAt = '', book = '', author = '', note = ''} = {}) {
+// 伴读里另有书名、作者、章节与这条摘录的笔记。
+export function excerptFields({charName = '', userName = '', floor = null, sentAt = '', createdAt = '', book = '', author = '', note = '', chapter = ''} = {}) {
     const char = String(charName || '').trim(), user = String(userName || '').trim();
     const date = parseHostDate(sentAt) || parseHostDate(createdAt);
     const pad = value => String(value).padStart(2, '0');
@@ -317,6 +317,7 @@ export function excerptFields({charName = '', userName = '', floor = null, sentA
         lunar,
         year: date ? String(date.getFullYear()) : '',
         book: String(book || '').trim(), author: String(author || '').trim(), note: String(note || '').trim(),
+        chapter: String(chapter || '').trim(),
     };
 }
 
@@ -654,7 +655,7 @@ export const TEMPLATE_GUIDE = `千幕书摘模板说明（可以整段交给 AI 
    data-qm="body"     正文框。正文按出现顺序依次流入各个正文框，排不下自动加页。加 data-vertical 为竖排（从右往左读）。
    data-qm="text"     文本框。可写占位：{{char}} 角色名、{{user}} 用户名、{{pair}} 两人名、{{floor}} 楼层号、
                       {{date}} 日期、{{md}} 月/日、{{time}} 时刻、{{weekday}} 星期、{{lunar}} 农历、{{year}} 年份；
-                      伴读里另有 {{book}} 书名、{{author}} 作者、{{note}} 这条摘录的笔记（{{char}} 是书友）。
+                      伴读里另有 {{book}} 书名、{{author}} 作者、{{chapter}} 章节、{{note}} 这条摘录的笔记（{{char}} 是书友）。
    data-qm="image"    图片框，留空时是叉线框，点一下选图。
    data-qm="rect" / data-qm="ellipse"   矩形、圆形。
    data-qm="shape"    形状：data-shape="triangle"（三角）/"polygon"（多边形，data-sides="6" 边数）/"heart"（心形）/"star"（星形，data-sides 角数）。

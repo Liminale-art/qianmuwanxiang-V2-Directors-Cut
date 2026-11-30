@@ -114,8 +114,15 @@ export function createTextCollectionHost(options) {
         catch (error) { if (live()) options.notify?.(error?.message || '收藏操作未完成，请重试。', 'warning'); return {status: 'failed'}; }
         finally { if (button?.isConnected) button.disabled = false; }
     }
+    // 书摘成图「插入摘录」：只读当前账户的收藏（没读过就读一次）与当前聊天的楼层对照，不写任何东西。
+    async function excerptCollection() {
+        const current = ensure();
+        if (!current || !await current.warm()) return null;
+        const state = current.state();
+        return state?.loaded ? {state, locate: locateFloor()} : null;
+    }
     return Object.freeze({refresh, handleClick: event => live() && enabled() && !!floor?.handleClick(event),
-        open: () => ensure()?.open() ?? Promise.resolve(false), dispose,
+        open: () => ensure()?.open() ?? Promise.resolve(false), dispose, excerptCollection,
         exportBackup: button => transfer('exportBackup', undefined, button),
         importBackup: (file, button) => transfer('importBackup', file, button),
         clear: config => ensure()?.clear(config), summary: valid => ensure()?.summary(valid),

@@ -3,6 +3,7 @@
 import {normalizeScheme, normalizeTemplateRecord, newId} from './qianmu-excerpt-doc.js';
 import {parseExcerptTemplate, TEMPLATE_SOURCE_LIMIT} from './qianmu-excerpt-template.js';
 import {imageIdsOf} from './qianmu-excerpt-store.js';
+import {unbindImages} from './qianmu-excerpt-bind.js';
 import {safeImageBlob} from '../reader/qianmu-reader-media.js';
 import {parseBoundedJson, base64DecodedLength} from '../../qianmu-json-input.js';
 
@@ -74,7 +75,8 @@ export async function packTemplateFile(template, {getImage}) {
     if (template?.group) payload.group = String(template.group).slice(0, 20);
     let missing = 0;
     if (template?.scheme) {
-        const scheme = structuredClone(template.scheme);
+        // 绑定的头像不内嵌：到了别的设备按那里的头像取（版式里只留绑定）。
+        const scheme = unbindImages(template.scheme);
         delete scheme.modified; delete scheme.schemeId;
         stampTemplateRefs([scheme.first, scheme.rest]);
         payload.scheme = scheme;

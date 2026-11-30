@@ -1,20 +1,7 @@
 import {qianmuIconElement} from './qianmu-icon-renderer.js?v=1.59.478';
+import {textCollectionParagraphRanges as paragraphRanges} from './qianmu-text-collection-markup.js';
 
 export const TEXT_COLLECTION_CAPTURE_STYLESHEET = new URL('./qianmu-text-collection-capture.css', import.meta.url);
-
-// Keep offsets into the original text. Displaying or selecting paragraphs must
-// not normalize the full-text capture or remove indentation from selected text.
-function paragraphRanges(text) {
-    const ranges = [];
-    const breaks = /(?:\r\n|\r(?!\n)|\n)[\t ]*(?:\r\n|\r(?!\n)|\n)(?:[\t ]*(?:\r\n|\r(?!\n)|\n))*/g;
-    let start = 0;
-    for (const match of text.matchAll(breaks)) {
-        if (text.slice(start, match.index).trim()) ranges.push({start, end: match.index});
-        start = match.index + match[0].length;
-    }
-    if (text.slice(start).trim()) ranges.push({start, end: text.length});
-    return ranges;
-}
 
 const sameSource = (a, b) => !!a && !!b && a.chatId === b.chatId && a.messageId === b.messageId;
 

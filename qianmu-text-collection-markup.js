@@ -58,3 +58,17 @@ export function textCollectionPlainText(markup) {
     return decode(text).replace(/\r\n?/g, '\n').replace(/[\t ]+\n/g, '\n').replace(/\n[\t ]*/g, '\n')
         .replace(/\n{3,}/g, '\n\n').trim();
 }
+
+// Keep offsets into the original text. Displaying or selecting paragraphs must
+// not normalize the full-text capture or remove indentation from selected text.
+export function textCollectionParagraphRanges(text) {
+    const ranges = [];
+    const breaks = /(?:\r\n|\r(?!\n)|\n)[\t ]*(?:\r\n|\r(?!\n)|\n)(?:[\t ]*(?:\r\n|\r(?!\n)|\n))*/g;
+    let start = 0;
+    for (const match of text.matchAll(breaks)) {
+        if (text.slice(start, match.index).trim()) ranges.push({start, end: match.index});
+        start = match.index + match[0].length;
+    }
+    if (text.slice(start).trim()) ranges.push({start, end: text.length});
+    return ranges;
+}

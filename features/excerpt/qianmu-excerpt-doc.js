@@ -4,6 +4,7 @@ import {PAGE_WIDTH, ELEMENT_KINDS, BUILTIN_TEMPLATES, parseExcerptTemplate, reso
     sanitizeCss, sanitizeClass, sanitizeDecor, normalizeHex} from './qianmu-excerpt-template.js';
 import {normalizeShape, normalizeAngle, FRAME_SHAPES, FREE_SHAPES} from './qianmu-excerpt-shape.js';
 import {normalizeGradient, DASH_STYLES, BLUR_LIMITS} from './qianmu-excerpt-paint.js';
+import {normalizeTextBind, normalizeAvatarBind, normalizeOrigins} from './qianmu-excerpt-bind.js';
 
 export {PAGE_WIDTH};
 export const MAX_PAGE_HEIGHT = 15000;       // iOS 画布面积上限约 1678 万像素，1080 宽时留一点余量
@@ -137,6 +138,10 @@ export function normalizeElement(raw, pageH = 1440) {
         element.text = shortString(raw.text, 5000);
         element.src = typeof raw.src === 'string' ? raw.src.slice(0, 2000) : null;
         if (typeof raw.field === 'string' && /^[a-z]{1,32}$/.test(raw.field)) element.field = raw.field;
+        // 绑定到出处的字段（名字、书名、章节……）与插入进来的摘录的出处；都是可选的。
+        const bind = normalizeTextBind(raw.bind), origins = normalizeOrigins(raw.origins);
+        if (bind) element.bind = bind;
+        if (origins.length) element.origins = origins;
     }
     if (element.kind === 'text' || element.kind === 'body' || element.kind === 'dialog') element.vertical = raw.vertical === true;
     if (element.kind === 'dialog') { element.look = raw.look === 'bubble' ? 'bubble' : 'script'; element.lines = normalizeLines(raw.lines); }
@@ -147,6 +152,9 @@ export function normalizeElement(raw, pageH = 1440) {
         // 图框形状（不写是矩形）。旧稿里的「环绕」（wrap）已去掉，读回时丢弃，正文照常整框排。
         const shape = normalizeShape(raw.shape, FRAME_SHAPES);
         if (shape && shape.type !== 'rect') element.shape = shape;
+        // 头像框：图从绑定的头像取（这条摘录的角色、用户人设或选定的角色），image 里留着取景。
+        const bind = normalizeAvatarBind(raw.bind);
+        if (bind) element.bind = bind;
     }
     if (element.kind === 'shape') element.shape = normalizeShape(raw.shape, FREE_SHAPES) || {type: 'star', sides: 5};
     if (element.kind !== 'line') { element.w = Math.max(element.w, 4); element.h = Math.max(element.h, 4); }
@@ -167,9 +175,9 @@ function normalizeTemplateInfo(raw) {
 }
 
 function normalizeBackground(raw) {
-    const bg = isRecord(raw) ? raw : {};
+    const bg = isRecord(raw) ? raw : {}, bind = normalizeAvatarBind(bg.bind);
     return {image: typeof bg.image === 'string' && /^img_[\w-]{1,64}$/.test(bg.image) ? bg.image : '', opacity: round(clamp(bg.opacity, 0, 1, 1)),
-        w: clamp(bg.w, 0, 20000, 0), h: clamp(bg.h, 0, 20000, 0)};
+        w: clamp(bg.w, 0, 20000, 0), h: clamp(bg.h, 0, 20000, 0), ...(bind ? {bind} : {})};
 }
 
 // 比例：认不出的（含已去掉的旧选项）回到原始比例；自定义比例坏了也回到原始比例。
@@ -311,7 +319,8 @@ function layoutFromScheme(layout, fields, lines = []) {
         if (element.kind === 'text') {
             if (typeof element.text !== 'string') {
                 element.text = resolveFields(element.src || '', fields);
-                if (hasFieldToken(element.src) && !element.text.replace(EMPTY_FIELD_MARKS, '')) continue;
+                // 自己绑定的字段没有值时留一个空框；模板占位全空时这个框不出现。
+                if (!element.bind && hasFieldToken(element.src) && !element.text.replace(EMPTY_FIELD_MARKS, '')) continue;
             }
         }
         if (element.kind === 'dialog') { element.lines = normalizeLines(lines); if (!element.lines.length) continue; }

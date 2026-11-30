@@ -1,1 +1,1 @@
-export{f0 as onActivate,f4 as onDelete,f2 as onDisable,f1 as onEnable,f3 as onUpdate}from"./chunks/core-B1DHmMmG.js";
+export{f1 as onActivate,f5 as onDelete,f3 as onDisable,f2 as onEnable,f4 as onUpdate}from"./chunks/core-SEzs5-2W.js";
