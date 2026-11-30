@@ -40,7 +40,7 @@ test('the page gets what is still being noticed, newest first, each with the mom
         { id: 'a', about: '小满', text: '她又点了辣的。', floor: 2, at: Date.UTC(2026, 10, 1), date: '三月初四' }, { id: 'b', about: '店主', text: '他记得她的口味。', floor: 9, at: new Date(2026, 10, 19).getTime() },
         { id: 'c', about: '小满', text: '已经归进印象的不再算留意。', floor: 3, at: 5, used: true }] } });
     assert.deepEqual([data.char, data.user, data.avatar], ['阿澈', '小满', '/thumb.png']);
-    assert.deepEqual(data.loose, [{ kind: 'trace', id: 'b', about: '店主', text: '他记得她的口味。', day: '11月19日', floor: 9, at: new Date(2026, 10, 19).getTime() }, { kind: 'trace', id: 'a', about: '小满', text: '她又点了辣的。', day: '三月初四', floor: 2, at: Date.UTC(2026, 10, 1) }]);
+    assert.deepEqual(data.loose, [{ kind: 'trace', id: 'b', about: '店主', text: '他记得她的口味。', day: '11月19日', floor: 9, at: new Date(2026, 10, 19).getTime() }, { kind: 'trace', id: 'a', about: '小满', text: '她又点了辣的。', day: '三月初四', floor: 2, at: Date.UTC(2026, 10, 1), story: '三月初四' }]);
     assert.deepEqual([data.impressions, data.thoughts, data.events], [[], [], []]);
     assert.deepEqual(heartData({}).loose, []);
 });
@@ -52,8 +52,8 @@ test('impressions show once seen on enough different days; fewer days stay under
             { id: 'i2', about: '店主', text: '他好像记得熟客。', days: [1, 2].map(day), at: 1, updatedAt: 2000 }, { id: 'i3', about: '小满', text: '她也许怕冷场。', days: [1, 2, 3].map(day), at: 1, updatedAt: 9000 }],
         thoughts: [{ id: 't1', group: 'you', about: '小满', text: '甲', floor: 30, at: new Date(2026, 10, 2).getTime() }, { id: 't2', group: 'books', about: '雪国', text: '乙', floor: 70, at: new Date(2026, 10, 9).getTime() }],
         events: [{ id: 'e1', title: '相遇', text: '丙', floor: 2, at: 1, date: '三月初四' }, { id: 'e2', title: '约定', text: '丁', floor: 40, at: 2 }] } } });
-    assert.deepEqual(data.impressions.map(item => [item.id, item.sure, item.word, item.days.length, item.was]), [['i3', 1, '也许', 3, undefined], ['i1', 3, '笃定', 6, '她好像爱吃辣。']]);
-    assert.deepEqual(data.impressions[1].days[0], ['第1天', '第1天看见的']);
+    assert.deepEqual(data.impressions.map(item => [item.id, item.sure, item.word, item.days.length, item.was]), [['i3', 1, '微茫', 3, undefined], ['i1', 3, '明迹', 6, '她好像爱吃辣。']]);
+    assert.deepEqual([data.impressions[1].days[0], data.impressions[1].basis], [['第1天', '第1天看见的'], 'days'], '没有引过印象的旧存照：依据是记下它的那几天');
     assert.deepEqual(data.loose.map(item => [item.about, item.text, item.day]), [['店主', '他好像记得熟客。', '第2天']]);
     assert.deepEqual(data.thoughts.map(item => [item.id, item.about, item.when, item.say]), [['t2', '读《雪国》', '11月9日', '乙'], ['t1', '对小满', '11月2日', '甲']]);
     assert.deepEqual(data.events.map(item => [item.title, item.date, item.floor]), [['约定', '', 40], ['相遇', '三月初四', 2]], '年表按楼层倒着排，最新的在上');
@@ -292,11 +292,11 @@ test('「待凝定的印象」: each item gets a pen next to its ×, the title g
         assert.deepEqual(box.children.map(node => node.className), ['ym-ed', 'ym-rm ym-rmq']);
         assert.deepEqual(box.children[0].dataset, { edKind: rm.dataset.rmKind, edId: rm.dataset.rmId });
     }
-    assert.deepEqual(title.children.map(node => [node.className, node.textContent]), [['ym-bind', '合订'], ['ym-clear-loose', '清空']]);
+    assert.deepEqual(title.children.map(node => [node.className, node.textContent]), [['ym-bind', '凝成存照'], ['ym-clear-loose', '清空']]);
     // 改：痕迹与还没凝定的印象都按原来的字段（写的是谁、内容）放进小纸条。
     assert.deepEqual(page.sheetItem('trace', 't1'), { item: { about: '乙', say: '她又点了辣的。' }, name: '印象' });
     assert.deepEqual(page.sheetItem('impression', 'i9'), { item: { about: '丙', say: '他好像在等谁。' }, name: '印象' });
-    assert.equal(page.sheetItem('impression', 'i1').name, '日记', '存照里的印象照旧');
+    assert.equal(page.sheetItem('impression', 'i1').name, '存照', '存照里的那条叫存照');
     assert.equal(page.sheetItem('trace', 'nope'), null);
     assert.deepEqual([...page.sheetFields('trace', page.sheetItem('trace', 't1').item).matchAll(/name="(\w+)"/g)].map(match => match[1]), ['about', 'text']);
     // 清空：点一下变「再点清空」，点别处收回；再点才发，这一栏处理中，存照不动。
@@ -310,4 +310,17 @@ test('「待凝定的印象」: each item gets a pen next to its ×, the title g
     assert.ok([trace.item, unformed.item].every(item => 'data-ym-busy' in item.attrs), '整栏处理中');
     page.yimuRender({ ...data, loose: [] });
     assert.deepEqual(title.children.map(node => node.className), ['ym-bind'], '这一栏没有条目了就不出清空');
+});
+
+test('the date bar opens on today even when the latest record is days old, and offers 日／周／月', async () => {
+    const source = await readFile(new URL('../yimu/heart/shared.js', import.meta.url), 'utf8');
+    const host = { addEventListener() {}, innerHTML: '' };
+    const fakeDocument = { getElementById: id => id === 'ym-date' ? host : id === 'ym-floors' ? null : { addEventListener() {}, innerHTML: '' }, addEventListener() {}, createElement: () => ({}) };
+    const page = {};
+    new Function('document', 'parent', 'addEventListener', 'window', source)(fakeDocument, { postMessage() {} }, () => {}, page);
+    const old = Date.now() - 3 * 86400000, today = new Date();
+    page.yimuRender({ thoughts: [{ id: 't1', at: old }] });
+    assert.ok(host.innerHTML.includes(`${today.getFullYear()}年${today.getMonth() + 1}月${today.getDate()}日`), '停在今天，不跳到最新有记录的那天');
+    assert.match(host.innerHTML, /data-mode="day"[^>]*>日<\/button><button type="button" data-mode="week"[^>]*>周<\/button><button type="button" data-mode="month"[^>]*>月<\/button>/);
+    assert.match(host.innerHTML, /data-go="\d+" aria-label="往前" >/, '往前能翻到那天');
 });

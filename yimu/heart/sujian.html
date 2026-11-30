@@ -17,7 +17,7 @@ body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(
 /* ---- 顶部：两个竖排大字作切换 ---- */
 .pin { position: sticky; top: 42px; z-index: 5; background: linear-gradient(var(--paper) 86%, transparent); }
 .pin #ym-date { padding-inline: 0; }
-.pin .ym-cal { left: 0; }
+.pin .ym-cal { right: 0; }
 .switch { display: flex; justify-content: space-between; align-items: flex-start; padding: 18px 0 6px; }
 .switch button { all: unset; cursor: pointer; writing-mode: vertical-rl; font-size: 34px; letter-spacing: .18em; line-height: 1; color: var(--line); transition: color .5s, transform .5s; }
 .switch button[aria-selected="true"] { color: var(--ink); }
@@ -194,21 +194,21 @@ function applyAbout() {
 chips.forEach(chip => chip.addEventListener('click', () => { about = chip.dataset.about; applyAbout(); }));
 
 window.yimuPaint = D => {
-  views.diary.innerHTML = (D.impressions.length ? D.impressions.map((it, i) => `<article class="slip">${rm('impression', it.id)}<span class="no">${String(i + 1).padStart(2, '0')}</span><span class="who">${it.about}</span>
+  views.diary.innerHTML = (D.impressions.length ? D.impressions.map((it, i) => `<article class="slip">${rm('impression', it.id)}<span class="no">${String(i + 1).padStart(2, '0')}</span><span class="who">${it.about}${it.story ? ` · ${it.story}` : ''}</span>
       <p class="say">${it.say}</p><span class="sure" data-level="${it.sure}">${it.word}</span><span class="days">${Array.from({ length: 6 }, (_, n) => `<i class="${n < it.days.length ? 'on' : ''}"></i>`).join('')}</span>
-      <button class="why">依据 · ${it.was ? '改过一次口' : it.days.length + ' 个不同的日子'}</button>
+      <button class="why">依据 · ${it.was ? '改过一次口' : it.days.length + (it.basis === 'notes' ? ' 条印象' : ' 个不同的日子')}</button>
       <div class="proof"><div><ul>${it.was ? `<li><b>以前以为</b><span class="was">${it.was}</span></li>` : ''}${it.days.map(([day, text]) => `<li><b>${day}</b>${text}</li>`).join('')}</ul></div></div></article>`).join('')
-    : '<p class="empty">这段日子还没有攒够的印象。同一件事在几个不同的日子里都看见，才会写在这里。</p>')
-    + (D.loose.length ? `<div class="drift"><h4>待 凝 定 的 印 象</h4>${D.loose.slice(0, 7).map((it, i) => `<span style="--x:${[2, 30, 10, 20, 36, 26, 6][i]}%;font-size:${[21, 12, 15, 18, 11, 13, 16][i]}px;animation-delay:-${i * 2}s;animation-duration:${[13, 9, 11, 15, 8, 12, 10][i]}s" class="ym-loose">${it.text}${rmq(it.kind, it.id)}</span>`).join('')}</div>` : '');
+    : '<p class="empty">这段日子还没有存照。</p>')
+    + (D.loose.length ? `<div class="drift"><h4>印 象</h4>${D.loose.slice(0, 7).map((it, i) => `<span style="--x:${[2, 30, 10, 20, 36, 26, 6][i]}%;font-size:${[21, 12, 15, 18, 11, 13, 16][i]}px;animation-delay:-${i * 2}s;animation-duration:${[13, 9, 11, 15, 8, 12, 10][i]}s" class="ym-loose">${it.text}${rmq(it.kind, it.id)}</span>`).join('')}</div>` : '');
   views.diary.querySelectorAll('.slip .why').forEach(b => b.addEventListener('click', () => b.closest('.slip').classList.toggle('open')));
 
   heart.querySelectorAll('.knot, .empty').forEach(node => node.remove());
   const end = heart.querySelector('.end');
-  end.insertAdjacentHTML('beforebegin', D.thoughts.length ? D.thoughts.map(it => `<article class="knot" data-about="${it.group}">${rm('thought', it.id)}<span class="about">${it.about}</span><span class="when">${it.when}</span>
+  end.insertAdjacentHTML('beforebegin', D.thoughts.length ? D.thoughts.map(it => `<article class="knot" data-about="${it.group}">${rm('thought', it.id)}<span class="about">${it.about}</span><span class="when">${it.when}${it.story ? ` · ${it.story}` : ''}</span>
       <p class="first">${it.say}</p></article>`).join('') : '<p class="empty">这段日子还没有写下心迹。</p>');
   end.hidden = !D.thoughts.length;
 
-  views.chron.innerHTML = D.events.length ? D.events.map(it => `<article class="mark${it.now ? ' now' : ''}">${rm('event', it.id)}<span class="on">${it.date || it.when}</span><br><h3>${it.title}</h3><p>${it.text}</p></article>`).join('')
+  views.chron.innerHTML = D.events.length ? D.events.map(it => `<article class="mark${it.now ? ' now' : ''}">${rm('event', it.id)}<span class="on">${it.when}${it.date ? ` · ${it.date}` : ''}</span><br><h3>${it.title}</h3><p>${it.text}</p></article>`).join('')
     : '<p class="empty">还没有值得标一个日子的事。</p>';
   document.querySelectorAll('.slip, .knot, .mark').forEach(n => reveal.observe(n));
   applyAbout();

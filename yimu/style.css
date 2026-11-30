@@ -766,3 +766,29 @@
 .ym-ask-note { margin: 0 0 14px; font-size: .86em; }
 .ym-ask-actions { display: flex; gap: 10px; justify-content: center; }
 .ym-ask-actions .ym-button { min-width: 72px; justify-content: center; }
+/* 状态页（变量记录）：搜索与补记一行；每个对象一张卡，一项一行，点开看以前的值。 */
+.ym-var-page { display: grid; gap: 10px; min-width: 0; }
+.ym-var-bar { display: flex; align-items: center; gap: 8px; }
+.ym-dialog .ym-var-bar > .ym-var-search { flex: 1 1 auto; min-width: 0; }
+.ym-var-form { display: grid; gap: 9px; }
+.ym-var-form[data-shake] { border-style: dashed; border-color: var(--ym-accent); }
+.ym-var-form-foot { justify-content: flex-end; }
+.ym-var-group { display: grid; gap: 2px; }
+.ym-var-entity { margin: 0 0 4px; font-size: var(--ym-type-label); letter-spacing: .08em; }
+.ym-var-row { min-width: 0; padding: 5px 0; border-top: 1px solid var(--ym-border); cursor: default; }
+.ym-var-row[aria-expanded="true"], .ym-var-row:has(.ym-var-history) { cursor: pointer; }
+.ym-var-row:first-of-type { border-top: 0; }
+.ym-var-row.is-faded .ym-var-value { color: var(--ym-muted); }
+.ym-var-main { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ym-var-key { flex: 0 0 auto; max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ym-muted); font-size: var(--ym-type-caption); }
+.ym-var-value { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.ym-var-tag { flex: 0 0 auto; padding: 0 5px; border: 1px solid var(--ym-border); border-radius: 4px; color: var(--ym-muted); font-size: var(--ym-type-caption); }
+.ym-var-tag.is-lock { border-color: var(--ym-accent); color: var(--ym-accent); }
+.ym-var-from { flex: 0 0 auto; color: var(--ym-muted); font-size: var(--ym-type-caption); font-variant-numeric: tabular-nums; }
+.ym-var-acts { flex: 0 0 auto; gap: 2px; }
+.ym-var-acts .ym-button { padding: 3px 6px; }
+.ym-var-lock.is-on { color: var(--ym-accent); }
+.ym-var-remove[data-armed] { color: var(--ym-danger, var(--ym-accent)); border-color: currentColor; }
+.ym-var-history { margin: 4px 0 2px; padding-left: 1.4em; color: var(--ym-muted); font-size: var(--ym-type-caption); line-height: 1.7; white-space: pre-wrap; }
+.ym-var-empty { margin: 4px 2px; }
+@media (max-width: 520px) { .ym-var-key { max-width: 40%; } .ym-var-acts .ym-button { padding: 3px 4px; } }

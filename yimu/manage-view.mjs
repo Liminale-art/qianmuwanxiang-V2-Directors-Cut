@@ -140,7 +140,7 @@ export function mountManageView({ document = globalThis.document, journal = null
         const summary = el('summary');
         const status = el('span', `ym-log-status ${item.status || ''}`.trim()); status.setAttribute('aria-hidden', 'true');
         const took = item.status === 'loading' ? '进行中' : Number.isFinite(item.durationMs) ? `用时 ${seconds(item.durationMs)}` : '';
-        summary.append(status, el('span', 'ym-log-title', clock(item.at)), el('span', 'ym-log-meta', took), el('span', 'ym-log-kind', item.kind === 'stage' ? '阶段' : item.kind === 'diary' ? '日记' : '切片'));
+        summary.append(status, el('span', 'ym-log-title', clock(item.at)), el('span', 'ym-log-meta', took), el('span', 'ym-log-kind', item.kind === 'stage' ? '阶段' : item.kind === 'diary' ? '存照' : '切片'));
         const detail = el('div', 'ym-log-detail');
         if (item.error) detail.append(term(item.error, 'ym-term ym-term-error'));
         // 自动总结是怎么触发的：攒够了楼层，还是未总结正文的 token 先到了触发值。
@@ -234,7 +234,7 @@ export function mountManageView({ document = globalThis.document, journal = null
                 // 确认时按钮先退出待确认（开关随之复位）再执行，所以退出那一刻把选择记到 sending 里交给带入。
                 const again = adopted.has(adoptKey(item));
                 let sending = false, confirm = null;
-                const heartToggle = item.heart === true ? el('button', 'ym-manage-with-heart', '连同日记心迹') : null;
+                const heartToggle = item.heart === true ? el('button', 'ym-manage-with-heart', '连同存照心迹') : null;
                 const setHeart = on => heartToggle.setAttribute('aria-pressed', String(on));
                 if (heartToggle) {
                     heartToggle.type = 'button'; heartToggle.hidden = true; setHeart(false);

@@ -12,7 +12,12 @@ export const HEART_LIMITS = Object.freeze({ impressions: 300, thoughts: 300, eve
 export const THOUGHT_GROUPS = Object.freeze(['you', 'self', 'others', 'books']);
 /** 把握程度只看「在几个不同的日子里看见过」：3 个日子起步，6 个日子笃定。不到 3 个的还只是留意，不算印象。 */
 export const sureOf = days => days >= 6 ? 3 : days >= 4 ? 2 : days >= 3 ? 1 : 0;
-export const SURE_WORDS = Object.freeze(['待凝定', '也许', '我觉得', '笃定']);
+/** 把握的三档（用户 2026-11-30 定：微茫、渐朗、明迹，换掉「也许／我觉得／笃定」）。0 档是还没成存照的印象。 */
+export const SURE_WORDS = Object.freeze(['印象', '微茫', '渐朗', '明迹']);
+/** 被存照引作依据的印象（痕迹）：它们挂在那条存照下面，不再单列在「印象」一栏。 */
+export const citedTraces = heart => new Set((heart?.impressions || []).flatMap(item => item.traces || []));
+const storyDate = (value, label) => { need(typeof value === 'string' && value.trim() && value.length <= 60, label + '无效'); return value.trim(); };
+const traceIds = (value, label) => { need(Array.isArray(value) && value.length <= 60 && new Set(value).size === value.length, label + '无效'); return value.map(idOf); };
 /** 一条印象的把握程度。用户自己写下或改过的（own）是他认定的，直接算笃定；主模型写下时自己给的把握（sure）直接算数，
  *  不必再等三个日子（用户 2026-11-25）；两者都没有的旧印象仍按日子数。 */
 export const gradeOf = item => item?.own === true ? 3 : Math.max(sureOf(item?.days?.length || 0), Number.isSafeInteger(item?.sure) ? item.sure : 0);
@@ -28,13 +33,17 @@ function validateImpression(value) {
     need(new Set(result.days.map(item => item.day)).size === result.days.length, '印象的日子重复');
     if (value.was !== undefined && value.was !== '') result.was = str(value.was, 400, '原先的印象');
     if (value.own === true) result.own = true; // 用户自己写下或改过：整理时不再改它的说法
+    // date：故事里的日子（主模型写下时给的，不明确就没有）；traces：引作依据的印象（痕迹的标识）。
+    if (value.date !== undefined) result.date = storyDate(value.date, '存照的故事日期');
+    if (value.traces !== undefined) result.traces = traceIds(value.traces, '存照的依据');
     if (value.sure !== undefined) { need([1, 2, 3].includes(value.sure), '印象的把握程度无效'); result.sure = value.sure; }
     // 主模型在某一层的回复里写下的（born）或改写过的（rev 留着改写前的样子）：那一层被重新生成或删掉时据此撤回。
     if (value.born !== undefined) result.born = floorOf(value.born);
     if (value.rev !== undefined) {
         need(value.rev && typeof value.rev === 'object' && Array.isArray(value.rev.days) && value.rev.days.length >= 1 && value.rev.days.length <= HEART_LIMITS.days, '印象的改写记录无效');
         result.rev = { floor: floorOf(value.rev.floor), text: str(value.rev.text, 400, '改写前的印象'), days: value.rev.days.map(validateDay),
-            ...(value.rev.sure !== undefined ? { sure: value.rev.sure } : {}), ...(value.rev.was ? { was: str(value.rev.was, 400, '原先的印象') } : {}) };
+            ...(value.rev.sure !== undefined ? { sure: value.rev.sure } : {}), ...(value.rev.was ? { was: str(value.rev.was, 400, '原先的印象') } : {}),
+            ...(value.rev.traces ? { traces: traceIds(value.rev.traces, '改写前的依据') } : {}), ...(value.rev.date ? { date: storyDate(value.rev.date, '改写前的故事日期') } : {}) };
         if (result.rev.sure !== undefined) need([1, 2, 3].includes(result.rev.sure), '印象的把握程度无效');
     }
     return result;
@@ -42,7 +51,9 @@ function validateImpression(value) {
 function validateThought(value) {
     need(value && typeof value === 'object' && !Array.isArray(value), '心迹格式无效');
     need(THOUGHT_GROUPS.includes(value.group), '心迹的对象类别无效');
-    return { id: idOf(value.id), group: value.group, about: str(value.about, 120, '心迹的对象'), text: str(value.text, 2000, '心迹'), floor: floorOf(value.floor), at: stamp(value.at) };
+    const result = { id: idOf(value.id), group: value.group, about: str(value.about, 120, '心迹的对象'), text: str(value.text, 2000, '心迹'), floor: floorOf(value.floor), at: stamp(value.at) };
+    if (value.date !== undefined && value.date !== '') result.date = storyDate(value.date, '心迹的故事日期');
+    return result;
 }
 function validateEvent(value) {
     need(value && typeof value === 'object' && !Array.isArray(value), '年表条目格式无效');
@@ -72,6 +83,8 @@ function revertFrom(heart, floor, { only = false } = {}) {
             const { rev, ...rest } = item, restored = { ...rest, text: rev.text, days: rev.days };
             if (rev.sure !== undefined) restored.sure = rev.sure; else delete restored.sure;
             if (rev.was) restored.was = rev.was; else delete restored.was;
+            if (rev.traces) restored.traces = rev.traces; else delete restored.traces;
+            if (rev.date) restored.date = rev.date; else delete restored.date;
             return [restored];
         }
         return [item];
@@ -83,7 +96,7 @@ export function applyHeartOperation(doc, op, opId) {
     const heart = heartOf(doc), at = stamp(op.at ?? 0);
     if (op.type === 'heartDiary') {
         // 一次日记整理的结果：新痕迹归进印象（沿用已有的，或新开一条），年表添上新的节点。
-        need(Array.isArray(op.impressions) && op.impressions.length <= HEART_LIMITS.batch && Array.isArray(op.events) && op.events.length <= HEART_LIMITS.batch, '日记整理结果无效');
+        need(Array.isArray(op.impressions) && op.impressions.length <= HEART_LIMITS.batch && Array.isArray(op.events) && op.events.length <= HEART_LIMITS.batch, '凝成存照的结果无效');
         const traces = new Map((doc.observations || []).map(item => [item.id, item])), used = new Set();
         // 同一层重新生成（重 roll、滑动）：先撤回这一层上一次写下与改写的，再记这一次的——只认最后留下的回复。
         if (op.replaceFloor !== undefined) revertFrom(heart, floorOf(op.replaceFloor), { only: true });
@@ -100,7 +113,8 @@ export function applyHeartOperation(doc, op, opId) {
             const existing = typeof item.id === 'string' ? heart.impressions.find(entry => entry.id === item.id) : null;
             if (!existing && !fresh.length) return;
             if (existing && item.direct && born !== undefined && existing.born !== born && existing.rev?.floor !== born) {
-                existing.rev = { floor: born, text: existing.text, days: clone(existing.days), ...(existing.sure !== undefined ? { sure: existing.sure } : {}), ...(existing.was ? { was: existing.was } : {}) };
+                existing.rev = { floor: born, text: existing.text, days: clone(existing.days), ...(existing.sure !== undefined ? { sure: existing.sure } : {}), ...(existing.was ? { was: existing.was } : {}),
+                ...(existing.traces ? { traces: [...existing.traces] } : {}), ...(existing.date ? { date: existing.date } : {}) };
             }
             const target = existing || { id: `${opId}_i${index}`.slice(0, 100), about: str(item.about, 120, '印象的对象'), text: '', days: [], at, updatedAt: at,
                 ...(item.direct && born !== undefined ? { born } : {}) };
@@ -109,6 +123,12 @@ export function applyHeartOperation(doc, op, opId) {
             if (existing && !existing.own && item.was !== undefined && item.was !== '' && text !== existing.text) target.was = str(item.was, 400, '原先的印象');
             target.text = text;
             if (!existing?.own && item.sure !== undefined) { need([1, 2, 3].includes(item.sure), '印象的把握程度无效'); target.sure = item.sure; }
+            // 主模型写存照时引作依据的印象（cites：痕迹标识）：挂到这条存照下，改口时依据只增不减。已不在的痕迹跳过。
+            if (item.cites !== undefined) {
+                const cites = traceIds(item.cites, '存照的依据').filter(ref => traces.has(ref));
+                if (cites.length) target.traces = [...new Set([...(target.traces || []), ...cites])].slice(-60);
+            }
+            if (item.date !== undefined && item.date !== '') target.date = storyDate(item.date, '存照的故事日期');
             const days = new Map(target.days.map(day => [day.day, day]));
             for (const day of fresh) if (!days.has(day.day)) days.set(day.day, day);
             // 只留最近的十二个日子作依据；笃定只要六个，够用。
@@ -148,7 +168,8 @@ export function applyHeartOperation(doc, op, opId) {
         return;
     } else if (op.type === 'heartClear' && op.scope === 'loose') {
         // 只清「待凝定的印象」那一栏：没用过的痕迹，以及还没凝定的印象。存照、心迹、年表不动。
-        doc.observations = (doc.observations || []).filter(item => item.used);
+        const cited = citedTraces(heart);
+        doc.observations = (doc.observations || []).filter(item => item.used || cited.has(item.id));
         heart.impressions = heart.impressions.filter(item => gradeOf(item) >= 1);
     } else if (op.type === 'heartEdit' && op.kind === 'trace') {
         const trace = (doc.observations || []).find(item => item.id === op.itemId);
@@ -168,6 +189,10 @@ export function applyHeartOperation(doc, op, opId) {
         const before = (doc.observations || []).length;
         doc.observations = (doc.observations || []).filter(entry => entry.id !== op.itemId);
         need(doc.observations.length < before, '这一条已经不在了');
+        if (heart.impressions.some(item => item.traces?.includes(op.itemId))) {
+            for (const item of heart.impressions) if (item.traces) { item.traces = item.traces.filter(ref => ref !== op.itemId); if (!item.traces.length) delete item.traces; }
+            doc.heart = validateHeart(heart);
+        }
         return;
     } else if (op.type === 'heartEdit') {
         // 改一条日记、心迹或年表。只改给出的字段；改过的日记记为用户认定（own）。
@@ -176,8 +201,8 @@ export function applyHeartOperation(doc, op, opId) {
         const entry = heart[key].find(item => item.id === op.itemId);
         need(entry, '这一条已经不在了');
         if (op.kind === 'impression') {
-            if (op.about !== undefined) entry.about = str(op.about, 120, '日记写的是谁');
-            entry.text = str(op.text, 400, '日记'); entry.own = true; entry.updatedAt = at; delete entry.was;
+            if (op.about !== undefined) entry.about = str(op.about, 120, '存照写的是谁');
+            entry.text = str(op.text, 400, '存照'); entry.own = true; entry.updatedAt = at; delete entry.was;
         } else if (op.kind === 'thought') {
             if (op.about !== undefined) entry.about = str(op.about, 120, '心迹写的是谁');
             entry.text = str(op.text, 2000, '心迹');
@@ -187,17 +212,19 @@ export function applyHeartOperation(doc, op, opId) {
             if (op.floor !== undefined) entry.floor = floorOf(op.floor);
             heart.events.sort((a, b) => a.floor - b.floor || a.at - b.at);
         }
+        // 存照与心迹的故事日期：给了空的就去掉。
+        if (op.kind !== 'event' && op.date !== undefined) { if (op.date === '') delete entry.date; else entry.date = storyDate(op.date, '故事日期'); }
     } else if (op.type === 'heartAdd') {
         // 用户自己补记一条。日记直接算认定的；心迹与年表要给出它落在哪一层。
         const item = op.item;
         need(item && typeof item === 'object' && !Array.isArray(item), '补记的内容无效');
         if (op.kind === 'impression') {
-            const text = str(item.text, 400, '日记');
-            heart.impressions.push({ id: `${opId}_a`.slice(0, 100), about: str(item.about, 120, '日记写的是谁'), text,
-                days: [{ day: str(item.day, 60, '日记的日子'), text: text.slice(0, 300), at }], at, updatedAt: at, own: true });
+            const text = str(item.text, 400, '存照');
+            heart.impressions.push({ id: `${opId}_a`.slice(0, 100), about: str(item.about, 120, '存照写的是谁'), text,
+                days: [{ day: str(item.day, 60, '存照的日子'), text: text.slice(0, 300), at }], at, updatedAt: at, own: true, ...(item.date ? { date: storyDate(item.date, '故事日期') } : {}) });
         } else if (op.kind === 'thought') {
             need(THOUGHT_GROUPS.includes(item.group), '心迹的对象类别无效');
-            heart.thoughts.push({ id: `${opId}_a`.slice(0, 100), group: item.group, about: str(item.about, 120, '心迹写的是谁'), text: str(item.text, 2000, '心迹'), floor: floorOf(item.floor), at });
+            heart.thoughts.push({ id: `${opId}_a`.slice(0, 100), group: item.group, about: str(item.about, 120, '心迹写的是谁'), text: str(item.text, 2000, '心迹'), floor: floorOf(item.floor), at, ...(item.date ? { date: storyDate(item.date, '故事日期') } : {}) });
             heart.thoughts.sort((a, b) => a.floor - b.floor || a.at - b.at);
         } else if (op.kind === 'event') {
             heart.events.push({ id: `${opId}_a`.slice(0, 100), title: str(item.title, 60, '年表标题'), text: str(item.text, 600, '年表内容'), floor: floorOf(item.floor), at,

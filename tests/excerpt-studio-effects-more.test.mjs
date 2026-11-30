@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {EFFECTS, makeImage, normalizeEffects, createEffect, applyEffects, effectsSpread, effectsKey, usesPalette, pixelKernels, seedOf}
+import {nextSeed, SEED_RANGE, EFFECTS, makeImage, normalizeEffects, createEffect, applyEffects, effectsSpread, effectsKey, usesPalette, pixelKernels, seedOf}
     from '../features/excerpt/qianmu-excerpt-effects.js';
 import {applyPalette} from '../features/excerpt/qianmu-excerpt-palette.js';
 
@@ -98,7 +98,7 @@ test('glitch: channels split and slices move; opaque rows wrap inside the box wi
     assert.notDeepEqual(out.data, src.data);
     assert.equal(minAlpha(out), 255, 'an opaque layer stays opaque everywhere in its box');
     assert.deepEqual(run('glitch', src, {amount: 60, slice: 6}, {seed: 5, ...fullBox(src)}).data, out.data, 'same seed, same glitch (editor and export agree)');
-    assert.notDeepEqual(run('glitch', src, {amount: 60, slice: 6, seed: 7}, {seed: 5, ...fullBox(src)}).data, out.data, 'the seed slider gives another one');
+    assert.notDeepEqual(run('glitch', src, {amount: 60, slice: 6, seed: 7}, {seed: 5, ...fullBox(src)}).data, out.data, 'another seed (the 换一个 button) gives another one');
     assert.notDeepEqual(run('glitch', src, {amount: 60, slice: 6}, {seed: 6, ...fullBox(src)}).data, out.data, 'another layer, another glitch');
     // 透明图层：一行行左右挪，形状跟着走，远处仍透明；红蓝错开出彩边。
     const text = glyph(80, 30);
@@ -243,4 +243,24 @@ test('a small preview (drag) uses the same page-space pattern: the warp field an
     let agree = 0;
     for (let y = 0; y < 40; y++) agree += (px(full, 40, y * 2).join() !== px(big, 40, y * 2).join()) === (px(half, 20, y).join() !== px(small, 20, y).join()) ? 1 : 0;
     assert.ok(agree >= 34, `rows agree (${agree}/40)`);
+});
+
+test('seeds are a number behind a 换一个 button: old 1–99 values keep rendering the same, a new seed is a different random integer', () => {
+    const seeded = Object.entries(EFFECTS).filter(([, entry]) => entry.params.some(param => param.key === 'seed'));
+    assert.deepEqual(seeded.map(([type]) => type).sort(), ['glitch', 'liquid']);
+    for (const [, entry] of seeded) assert.equal(entry.params.find(param => param.key === 'seed').kind, 'seed', 'no slider for the seed');
+    const [old, wide, over, broken] = normalizeEffects([{type: 'glitch', seed: 37}, {type: 'liquid', seed: 5321}, {type: 'liquid', seed: 1e9}, {type: 'glitch', seed: 'x'}]);
+    assert.equal(old.seed, 37); assert.equal(wide.seed, 5321); assert.equal(over.seed, SEED_RANGE.max); assert.equal(broken.seed, 1);
+    const src = makeImage(48, 24, () => [120, 90, 60, 255]);
+    for (let x = 0; x < 48; x++) for (let y = 0; y < 24; y++) src.data.set([x * 5, y * 9, 128, 255], (y * 48 + x) * 4);
+    const ctx = {seed: 5, box: {x: 0, y: 0, w: 48, h: 24}};
+    const stored = normalizeEffects([{type: 'glitch', amount: 60, slice: 6, seed: 37}]);
+    assert.deepEqual(applyEffects(src, stored, ctx).data, applyEffects(src, [{type: 'glitch', amount: 60, slice: 6, seed: 37, on: true, id: 'fx_a'}], ctx).data, 'a draft saved with seed 37 still looks the same');
+    const sequence = [0.5, 0.5, 0.25];
+    let at = 0;
+    const random = () => sequence[at++ % sequence.length];
+    const first = nextSeed(1, random);
+    assert.ok(Number.isInteger(first) && first >= SEED_RANGE.min && first <= SEED_RANGE.max);
+    assert.notEqual(nextSeed(first, random), first, 'pressing again never repeats the current seed');
+    for (let n = 0; n < 200; n++) { const value = nextSeed(n % 50); assert.ok(value >= 1 && value <= SEED_RANGE.max && value !== n % 50); }
 });

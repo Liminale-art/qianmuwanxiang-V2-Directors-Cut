@@ -606,13 +606,23 @@ export function seedOf(text) {
 }
 
 // ── 登记表 ─────────────────────────────────────────────────────────────────
-// 参数：range（滑杆）、choice（分段按钮，options: [[值, 名字]]）、color（颜色，可引用色板；none 给了名字时可选空串，如网点的「原色」）。
+// 参数：range（滑杆）、choice（分段按钮，options: [[值, 名字]]）、color（颜色，可引用色板；none 给了名字时可选空串，如网点的「原色」）、
+// seed（种子：一个整数，面板上是「换一个」按钮，点一下换成另一个随机数；旧稿里 1–99 的值照旧有效，画出来一样）。
 // when(effect)：只在这时显示（如抖动选「色板」时不显示色阶）；值照常规整、存着。
 // 登记项的 palette(effect)：这一项要用稿的色板（ctx.palette），色板一改就要重算。
 const range = (key, label, min, max, value, unit = 'px', step = 1) => Object.freeze({key, label, kind: 'range', min, max, value, unit, step});
 const choice = (key, label, options, value) => Object.freeze({key, label, kind: 'choice', options: Object.freeze(options.map(Object.freeze)), value});
 const color = (key, label, value, extra = {}) => Object.freeze({key, label, kind: 'color', value, ...extra});
-const seedRange = () => range('seed', '种子', 1, 99, 1, '');
+export const SEED_RANGE = Object.freeze({min: 1, max: 9999});
+const seedRange = () => Object.freeze({key: 'seed', label: '种子', kind: 'seed', min: SEED_RANGE.min, max: SEED_RANGE.max, value: 1, step: 1});
+// 换一个种子：另一个随机整数（不会与现在的相同）。
+export function nextSeed(current, random = Math.random) {
+    for (let guard = 0; guard < 8; guard++) {
+        const next = SEED_RANGE.min + Math.floor(random() * (SEED_RANGE.max - SEED_RANGE.min + 1));
+        if (next !== current) return Math.min(SEED_RANGE.max, next);
+    }
+    return current >= SEED_RANGE.max ? SEED_RANGE.min : (current || 0) + 1;
+}
 export const EFFECTS = Object.freeze({
     mosaic: Object.freeze({label: '马赛克', icon: 'fxMosaic', params: Object.freeze([range('cell', '格子', 2, 160, 18)]), spread: () => 0, apply: K.mosaic}),
     frost: Object.freeze({label: '毛玻璃', icon: 'fxFrost', params: Object.freeze([range('blur', '模糊', 0, 40, 6), range('grain', '颗粒', 0, 100, 40, '%'), range('warp', '扭曲', 0, 40, 8)]),
@@ -656,7 +666,7 @@ export function normalizeEffect(raw) {
     const refs = {};
     for (const param of entry.params) {
         const value = raw[param.key];
-        if (param.kind === 'range') {
+        if (param.kind === 'range' || param.kind === 'seed') {
             const number = Number(value);
             effect[param.key] = Number.isFinite(number) ? Math.round(clamp(number, param.min, param.max) / param.step) * param.step : param.value;
         } else if (param.kind === 'choice') effect[param.key] = param.options.some(([key]) => key === value) ? value : param.value;

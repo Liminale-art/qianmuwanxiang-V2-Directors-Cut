@@ -1,6 +1,6 @@
 // 书摘成图 · 属性页「效果」一节：给选中的图层加效果（菜单）、调参数、排先后、开关、删除，以及效果方案（存、套用、改名、删除）。
 // 只管画控件；改动、算图与存设置都交给排版台（host）。效果从上到下依次作用。
-import {EFFECTS, EFFECT_TYPES, EFFECT_LIMIT} from './qianmu-excerpt-effects.js';
+import {EFFECTS, EFFECT_TYPES, EFFECT_LIMIT, nextSeed} from './qianmu-excerpt-effects.js';
 
 // host：{ui: {make, button, textButton, icon}, append(node), slider, segmented, colorSwatch, openPop, closePop, menuRow, askText, askConfirm,
 //   presets() → [{id, name, effects}], add(type), update(effectId, mutate, {draft, key}), commit(), move(effectId, step), remove(effectId),
@@ -77,6 +77,9 @@ export function buildFxSection(host, element, {disabled = false} = {}) {
                     value => host.update(effect.id, item => { item[param.key] = value; }, {draft: true, key}));
                 for (const input of control.querySelectorAll('input')) input.addEventListener('change', () => host.commit());
                 card.append(line(param.label, control));
+            } else if (param.kind === 'seed') {
+                // 种子不用滑杆：点一下换一个随机的，直接算原大。
+                card.append(line(param.label, textButton('换一个', () => host.update(effect.id, item => { item[param.key] = nextSeed(item[param.key]); }, {key}))));
             } else if (param.kind === 'choice') {
                 card.append(line(param.label, host.segmented(param.options.map(([value, label]) => ({value, label})), effect[param.key],
                     value => host.update(effect.id, item => { item[param.key] = value; }, {key, structural: regroup}))));

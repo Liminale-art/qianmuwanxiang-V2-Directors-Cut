@@ -17,6 +17,7 @@ import { renderSceneLabels, editableMemoryText, editedMemoryValue } from './scen
 import { mountRetrievalView } from './retrieval-view.mjs';
 import { mountManageView } from './manage-view.mjs';
 import { mountHeartView } from './heart-view.mjs';
+import { mountVariableView } from './variable-view.mjs';
 import { memoryWarmth, FADING, SUNKEN } from './decay.mjs';
 
 const SETTINGS = [
@@ -35,14 +36,16 @@ const SETTINGS = [
     ['stageRecent', '保留最近记忆切片', 'number', 0],
     ['stageChars', '每条阶段总结字数上限', 'number', 0],
     ['diary', '心间存照', 'checkbox'],
-    ['diaryAuto', '自动合订为存照', 'checkbox'],
-    ['diaryChars', '每条印象字数上限', 'number', 10],
-    ['diaryInject', '日记随记忆带入', 'checkbox'],
+    ['diaryChars', '存照字数上限', 'number', 10],
+    ['diaryInject', '存照随记忆带入', 'checkbox'],
     ['chronicle', '关系年表', 'checkbox'],
+    ['chronicleChars', '年表字数上限', 'number', 20],
     ['thoughts', '心迹', 'checkbox'],
-    ['thoughtChars', '每则心迹字数上限', 'number', 20],
+    ['thoughtChars', '心迹字数上限', 'number', 20],
     ['thoughtCooldown', '心迹与存照间隔层数', 'number', 1],
     ['thoughtInject', '心迹随记忆带入', 'checkbox'],
+    ['variables', '变量记录', 'checkbox'],
+    ['variableTemp', '一时的状态保留层数', 'number', 1],
     ['companionShareCustom', '允许伴读使用自定义切片', 'checkbox'],
 ];
 const BLANK_ZERO = new Set(['budget']);
@@ -163,7 +166,7 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
     let settingsTimer = null, settingsSaving = false, settingsDraftRevision = null, settingsSaveFailed = false;
     let currentPage = 'overview', manualAfterId = null, openMenuId = null, draggingId = null, dragGeneration = 0;
     const pageScroll = new Map(), pageFocus = new Map(), pages = new Map(), navButtons = new Map();
-    const pageTitles = { overview: '导览', memory: '记忆', retrieval: '检索', manage: '管理', settings: '设置', manual: '自定义切片' };
+    const pageTitles = { overview: '导览', memory: '记忆', state: '状态', retrieval: '检索', manage: '管理', settings: '设置', manual: '自定义切片' };
     const pageParents = { manual: 'memory' };
     const edits = new Map(), cards = new Map(), groups = new Map(), settingDraft = new Map();
     const pendingButtons = new Set();
@@ -194,7 +197,7 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
     headerActions.append(backButton, heartEntry, closeButton);
     header.append(heading, headerActions);
     const nav = el('nav', 'ym-nav-shell'); nav.setAttribute('aria-label', '忆幕页面');
-    const navigation = mountYimuNavigation(nav, { document, tabs: ['overview', 'memory', 'retrieval', 'manage', 'settings'].map(name => [name, pageTitles[name]]), onNavigate: navigate });
+    const navigation = mountYimuNavigation(nav, { document, tabs: ['overview', 'memory', 'state', 'retrieval', 'manage', 'settings'].map(name => [name, pageTitles[name]]), onNavigate: navigate });
     for (const [name, item] of navigation.buttons) navButtons.set(name, item);
     const scroller = el('div', 'ym-scroll');
     const serviceStatus = el('section', 'ym-card ym-service-card');
@@ -379,7 +382,8 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
         ['budget', '记忆注入上限', ['budget', 'maxSlices', 'recallCooldownEnabled', 'recallCooldown']],
         ['basic', '切片总结', ['recent', 'trigger', 'triggerFloors', 'summarySlices', 'sliceChars']],
         ['stage', '阶段总结', ['stageAuto', 'stageBasis', 'stageThreshold', 'stageRecent', 'stageChars']],
-        ['heart', '心迹脉络', ['diary', 'diaryAuto', 'diaryChars', 'diaryInject', 'chronicle', 'thoughts', 'thoughtChars', 'thoughtCooldown', 'thoughtInject']],
+        ['heart', '心迹脉络', ['diary', 'diaryChars', 'diaryInject', 'chronicle', 'chronicleChars', 'thoughts', 'thoughtChars', 'thoughtCooldown', 'thoughtInject']],
+        ['variables', '变量记录', ['variables', 'variableTemp']],
         ['extra', '附加功能', ['companionShareCustom']],
     ]) {
         const group = el('section', `ym-card ym-settings-group${name === 'budget' ? ' ym-budget-group' : ''}${name === 'extra' ? ' ym-extra-settings' : ''}`);
@@ -677,6 +681,9 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
     pages.get('overview').append(overview, enableCard, manualSummaryCard, stats, routes, promptFolder);
     pages.get('memory').append(controlsRow, toolbar, selectBar, stageForm, streamPreview, list, noMatch, deleted, pager);
     pages.get('retrieval').append(retrieval.element);
+    // 状态页：变量记录（用户 2026-11-30）。
+    const variablesView = mountVariableView({ document, onAction: (type, payload) => dispatch(type, payload) });
+    pages.get('state').append(variablesView.element);
     const manage = mountManageView({ document, journal, describeSkip, backup, onNotice, onAction: (type, payload) => dispatch(type, payload) });
     pages.get('manage').append(manage.element);
     pages.get('settings').append(apiSection, interfaceCard, settings, serviceStatus);
@@ -1349,7 +1356,7 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
         story.render(state);
         companion.render(state);
         backup.render(state);
-        updateStatus(); updateControls(); updateSettings(); renderEntries(); updateOverview(); retrieval.render(state); updateNavigation();
+        updateStatus(); updateControls(); updateSettings(); renderEntries(); updateOverview(); retrieval.render(state); variablesView.render(state); updateNavigation();
         if (!stageForm.hidden) updateStageRange();
         updateUsed(); updateSelection(); syncFilter(); manage.render(state); heart.update();
     }
@@ -1399,7 +1406,7 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
     });
     return {
         render, open, close, isOpen: () => opened,
-        destroy() { if (destroyed) return; close(); destroyed = true; scopeGeneration++; clearTimeout(settingsTimer); clearTimeout(deleteTimer); manage.destroy(); heart.destroy(); unsubscribeRetrieval(); theme.destroy(); navigation.destroy(); versionBadge.destroy(); promptView.destroy(); contextRulesView.destroy(); apiView?.destroy(); story.destroy(); backup.destroy(); retrieval.destroy(); backdrop.remove(); dialog.remove(); cards.clear(); edits.clear(); groups.clear(); },
+        destroy() { if (destroyed) return; close(); destroyed = true; scopeGeneration++; clearTimeout(settingsTimer); clearTimeout(deleteTimer); manage.destroy(); heart.destroy(); variablesView.destroy(); unsubscribeRetrieval(); theme.destroy(); navigation.destroy(); versionBadge.destroy(); promptView.destroy(); contextRulesView.destroy(); apiView?.destroy(); story.destroy(); backup.destroy(); retrieval.destroy(); backdrop.remove(); dialog.remove(); cards.clear(); edits.clear(); groups.clear(); },
     };
 }
 

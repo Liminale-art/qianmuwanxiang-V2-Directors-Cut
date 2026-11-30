@@ -3,7 +3,7 @@
 // 记着的主题已经不在了（比如被撤掉的那套），就用排在第一的默认主题。
 // 这里只负责开合、换主题与把数据交给页面；页面长什么样全在 yimu/heart/ 的主题文件里。
 import { HEART_THEMES } from './heart-themes.mjs';
-import { gradeOf, SURE_WORDS } from './heart-contract.mjs';
+import { gradeOf, SURE_WORDS, citedTraces } from './heart-contract.mjs';
 import { fillPlan, FILL_BATCH_FLOORS } from './core.mjs';
 
 const THEME_KEY = 'yimu:heart-theme:v1', FILL_PER_KEY = 'yimu:heart-fill-per:v1';
@@ -13,15 +13,16 @@ const realDay = at => { const d = new Date(at); return `${d.getMonth() + 1}月${
 const dayOf = item => item.date || realDay(item.at);
 
 /** 页面要的数据。每一项都带记下的时刻（at，系统时间），页面按它做日期筛选。
- *  impressions：在够多个不同日子里看见过、已成印象的（最近有动静的在前）；
- *  loose：还在留意的——没看过的痕迹，以及日子还不够的印象（新的在前）；
+ *  impressions：存照（最近有动静的在前）。days 是它的依据：引过印象的就是那几条印象（basis: 'notes'），否则是记下它的那几天；
+ *  loose：印象——还没被哪条存照引作依据的痕迹，以及还没成存照的旧印象（新的在前）；
+ *  story：故事里的日子（记下时给了才有），与系统日期并列显示。
  *  thoughts：心迹（新的在前）；events：关系年表（按楼层倒着排，最新的在前）。 */
 export function heartData(state = {}, floors = null, { fillPer = FILL_BATCH_FLOORS } = {}) {
     const document = state.document || {}, heart = document.heart || {};
     const observations = Array.isArray(document.observations) ? document.observations : [];
-    const graded = (heart.impressions || []).map(item => ({ item, sure: gradeOf(item) }));
+    const graded = (heart.impressions || []).map(item => ({ item, sure: gradeOf(item) })), cited = citedTraces(heart), traceById = new Map(observations.map(item => [item.id, item]));
     const loose = [
-        ...observations.filter(item => !item.used).map(item => ({ kind: 'trace', id: item.id, about: item.about, text: item.text, day: dayOf(item), floor: item.floor, at: item.at })),
+        ...observations.filter(item => !item.used && !cited.has(item.id)).map(item => ({ kind: 'trace', id: item.id, about: item.about, text: item.text, day: dayOf(item), floor: item.floor, at: item.at, ...(item.date ? { story: item.date } : {}) })),
         ...graded.filter(({ sure }) => sure === 0).map(({ item }) => ({ kind: 'impression', id: item.id, about: item.about, text: item.text, day: item.days.at(-1).day, at: item.updatedAt })),
     ].sort((a, b) => b.at - a.at).slice(0, 60);
     return {
@@ -31,12 +32,16 @@ export function heartData(state = {}, floors = null, { fillPer = FILL_BATCH_FLOO
         // 补全：能不能做、大约几次请求、正在做到第几批。
         // last：能补到的最后一层（页面上从 0 数）；per：每批几层，页面据此估算请求次数。
         tools: (() => { const plan = document.enabled === true ? fillPlan(document, state.snapshot?.messages || []) : [];
-            return { ready: document.enabled === true, pending: observations.filter(item => !item.used).length, batches: plan.length, first: plan.length ? plan[0].start - 1 : 0, last: plan.length ? plan.at(-1).end - 1 : 0, per: fillPer,
+            return { ready: document.enabled === true, pending: observations.filter(item => !item.used && !cited.has(item.id)).length, batches: plan.length, first: plan.length ? plan[0].start - 1 : 0, last: plan.length ? plan.at(-1).end - 1 : 0, per: fillPer,
                 fill: state.fillJob ? { done: state.fillJob.done, total: state.fillJob.total } : null, floors: state.snapshot?.messages?.length || 0 }; })(),
-        impressions: graded.filter(({ sure }) => sure >= 1).sort((a, b) => b.item.updatedAt - a.item.updatedAt).map(({ item, sure }) => ({ id: item.id, about: item.about, say: item.text, sure, word: SURE_WORDS[sure], ...(item.own ? { own: true } : {}),
-            days: item.days.map(day => [day.day, day.text]), stamps: item.days.map(day => day.at), ...(item.was ? { was: item.was } : {}), at: item.updatedAt })),
+        impressions: graded.filter(({ sure }) => sure >= 1).sort((a, b) => b.item.updatedAt - a.item.updatedAt).map(({ item, sure }) => {
+            const notes = (item.traces || []).map(ref => traceById.get(ref)).filter(Boolean);
+            return { id: item.id, about: item.about, say: item.text, sure, word: SURE_WORDS[sure], ...(item.own ? { own: true } : {}),
+                basis: notes.length ? 'notes' : 'days', days: notes.length ? notes.map(note => [dayOf(note), note.text]) : item.days.map(day => [day.day, day.text]),
+                stamps: item.days.map(day => day.at), ...(item.was ? { was: item.was } : {}), ...(item.date ? { story: item.date } : {}), at: item.updatedAt };
+        }),
         loose,
-        thoughts: [...(heart.thoughts || [])].reverse().map(item => ({ id: item.id, group: item.group, about: THOUGHT_LABELS[item.group](item.about), who: item.about, say: item.text, when: realDay(item.at), floor: item.floor, at: item.at })),
+        thoughts: [...(heart.thoughts || [])].reverse().map(item => ({ id: item.id, group: item.group, about: THOUGHT_LABELS[item.group](item.about), who: item.about, say: item.text, when: realDay(item.at), ...(item.date ? { story: item.date } : {}), floor: item.floor, at: item.at })),
         // 存的时候按楼层从早到晚排好（同层按记下的先后），这里整体倒过来。
         events: [...(heart.events || [])].reverse().map(item => ({ id: item.id, title: item.title, text: item.text, date: item.date || '', when: realDay(item.at), floor: item.floor, at: item.at })),
     };
@@ -50,7 +55,8 @@ const line = (value, limit) => typeof value === 'string' ? value.trim().slice(0,
 function heartFields(kind, raw = {}) {
     const floor = /^\d+$/.test(String(raw.floor ?? '').trim()) ? Number(raw.floor) + 1 : undefined;
     if (kind === 'event') return { title: line(raw.title, 60), text: line(raw.text, 600), date: line(raw.date, 60), ...(floor ? { floor } : {}) };
-    return { about: line(raw.about, 120), text: line(raw.text, kind === 'thought' ? 2000 : kind === 'trace' ? 300 : 400), ...(kind === 'thought' && floor ? { floor } : {}) };
+    return { about: line(raw.about, 120), text: line(raw.text, kind === 'thought' ? 2000 : kind === 'trace' ? 300 : 400), ...(kind === 'thought' && floor ? { floor } : {}),
+        ...(kind !== 'trace' && raw.date !== undefined ? { date: line(raw.date, 60) } : {}) };
 }
 
 export const HEART_EXPORT_FORMAT = 'yimu-heart';

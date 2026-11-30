@@ -21,6 +21,9 @@ import {createEffect, normalizeEffects, hasEffects, presetEffects, instantiatePr
 import {createLayerFx, pageFxMap, disposeFxWorker} from './features/excerpt/qianmu-excerpt-raster.js';
 import {buildFxSection} from './features/excerpt/qianmu-excerpt-fx-panel.js';
 import {applyPalette, nextSlotId, refsWith, PALETTE_LIMIT} from './features/excerpt/qianmu-excerpt-palette.js';
+import {normalizeSpans, applySpanStyle, clearSpanStyle, toggleSpanStyle, spanStyleAt, diffEdit, shiftSpans, fillRuns, SPAN_STROKE} from './features/excerpt/qianmu-excerpt-spans.js';
+import {buildStyleBar, STYLE_ICONS} from './features/excerpt/qianmu-excerpt-stylebar.js';
+import {buildExportPanel, exportGeometry, normalizeExportChoice, canvasLimits} from './features/excerpt/qianmu-excerpt-export.js';
 
 export {excerptFields} from './features/excerpt/qianmu-excerpt-template.js';
 export {collectionExcerptSource, collectionOrigin as collectionExcerptOrigin, readerExcerptInput} from './features/excerpt/qianmu-excerpt-sources.js';
@@ -128,6 +131,8 @@ const ICONS = {
     // 页面形状里的圆角；背景图层；色板。
     roundRect: '<rect x="4" y="5" width="16" height="14" rx="4.5"/>',
     background: '<rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="m3.5 16 5-5 4 4 2.5-2.5 5.5 5.5"/><circle cx="15.5" cy="8.5" r="1.5"/>',
+    // 局部样式工具条与导出尺寸的锁（见 qianmu-excerpt-stylebar.js）。
+    ...STYLE_ICONS,
 };
 // 图片框与背景图的图从哪来：本地文件、链接、角色头像（绑定）。以后接分镜图库就在这里加一项。
 const IMAGE_SOURCES = Object.freeze([['local', '本地', 'upload'], ['link', '链接', 'link'], ['avatar', '角色头像', 'avatar']]);
@@ -240,7 +245,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     // 状态栏：字在里面一层（名字长了省略号截掉的只是字，后面的改动圆点照样看得见）。
     const status = make('span', 'qm-xs-status'), statusText = make('span', 'qm-xs-status-text'); status.setAttribute('role', 'status'); status.append(statusText);
     const fullButton = button('全屏', 'full', () => onFullButton());
-    const exportButton = button('导出图片', 'download', () => exportJob ? exportJob.controller.abort() : void startExport(), {className: 'qm-xs-primary'});
+    const exportButton = button('导出图片', 'download', () => exportJob ? exportJob.controller.abort() : openExportPanel(exportButton), {className: 'qm-xs-primary'});
     top.append(button('关闭', 'close', () => void requestClose()), make('i', 'qm-xs-sep'), undoButton, redoButton, deletePageButton, make('i', 'qm-xs-sep'),
         templateButton, schemeButton, status, fullButton, exportButton);
 
@@ -349,6 +354,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (!doc || exportJob) return Promise.resolve();
         remember(key); mutate(doc); changed({keepName});
         if (reflow) return relayout();
+        scheduleLongFit();
         if (paint === 'paper') { paintPaper(); scheduleThumbs(); }
         else if (paint === 'none') { /* 只改了名字之类，画面不变 */ }
         else if (paint?.element || paint?.elements) {
@@ -373,6 +379,18 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     const flowAffected = ids => ids.some(id => findElement(id)?.kind === 'body');
     const edit = (id, mutate, options = {}) => change(value => { const element = findIn(value, id); if (element) mutate(element); },
         {reflow: flowAffected([id]), paint: {element: id}, ...options});
+    // 长图页：挪动、缩放、改样式以后页高要跟着重算（不重排正文的改动也一样）；稍等一下再排，改字、拖动时不排（会换掉画面里的框）。
+    let longTimer = null;
+    function scheduleLongFit() {
+        if (doc?.ratio !== 'long') return;
+        clearTimeout(longTimer);
+        longTimer = setTimeout(() => {
+            longTimer = null;
+            if (doc?.ratio !== 'long') return;
+            if (editing || drag || gesture || cropping) { scheduleLongFit(); return; }
+            void relayout();
+        }, 260);
+    }
     function restore(value) {
         doc = JSON.parse(value); lastKey = ''; cropping = null;
         const page = currentPage();
@@ -557,6 +575,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         } catch (error) { console.warn('[千幕] 书摘排版失败', error); setStatus('排版失败，请重试'); }
         pageIndex = clamp(pageIndex, 0, doc.pages.length - 1);
         renderStage(); scheduleThumbs();
+        // 长图页排版时框的高与下面元素的位置会变：属性页里的位置一栏跟上。
+        if (doc.ratio === 'long') renderPanelGeometry();
     }
     const currentPage = () => doc?.pages[pageIndex] || null;
     const layoutFor = page => layout.pages.find(item => item.id === page?.id) || {h: pageHeight(doc), slices: {}, breakBefore: -1};
@@ -1038,7 +1058,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         pushHistory(state.before); changed();
         const ids = state.origs ? [...state.origs.keys()] : [state.id];
         const resized = state.type !== 'move' && state.type !== 'rotate' && ids.some(id => findElement(id)?.kind === 'body');
-        if (resized) void relayout(); else { renderOverlay(); positionMini(); scheduleThumbs(currentPage()?.id); requestFx(ids.map(findElement).filter(Boolean)); }
+        if (resized) void relayout(); else { renderOverlay(); positionMini(); scheduleThumbs(currentPage()?.id); requestFx(ids.map(findElement).filter(Boolean)); scheduleLongFit(); }
         renderPanelGeometry();
     }
     function endDrag(event, cancelled) {
@@ -1196,7 +1216,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     stage.addEventListener('pointerenter', () => { pointerOnStage = true; });
     stage.addEventListener('pointerleave', () => { pointerOnStage = false; });
     view?.addEventListener?.('blur', onWindowBlur);
-    stage.addEventListener('scroll', () => { sheetOffset = null; positionMini(); syncFitState(); }, {passive: true});
+    stage.addEventListener('scroll', () => { sheetOffset = null; positionMini(); syncFitState(); if (!styleBar.node.hidden) onSelectionChange(); }, {passive: true});
     let fitFrame = 0;
     const resizeObserver = view?.ResizeObserver ? new view.ResizeObserver(() => { cancelAnimationFrame(fitFrame); fitFrame = requestAnimationFrame(() => fit()); }) : null;
     resizeObserver?.observe(stage);
@@ -1252,23 +1272,153 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     dialog.addEventListener('keyup', event => { if (event.key === ' ' && spaceHand) { event.preventDefault(); setSpaceHand(false); } });
     // ── 就地改字 ──────────────────────────────────────────────────────────
     const selectionFor = () => shadow.getSelection?.() || view.getSelection?.() || null;
-    function readEditable(node) {
-        const lines = [], blocks = new Set(['P', 'DIV', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'SECTION']);
-        let line = '', started = false;
+    // 读回就地改过的字（浏览器换行时会插 <div>、<br>，一律读成换行）。points：DOM 里的几个位置 {node, offset}，顺带算出它们在字里是第几个（找不到是 -1）。
+    const EDIT_BLOCKS = new Set(['P', 'DIV', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'SECTION']);
+    function walkEditable(node, points = []) {
+        let done = '', line = '', started = false;
+        const found = points.map(() => -1), here = () => done.length + line.length;
+        const markAt = (container, index) => points.forEach((point, at) => { if (found[at] < 0 && point.node === container && point.offset === index) found[at] = here(); });
         const walk = parent => {
-            for (const child of parent.childNodes) {
-                if (child.nodeType === 3) { line += child.nodeValue; started = true; }
-                else if (child.nodeName === 'BR') {
-                    if (child.parentNode !== node && child.parentNode.childNodes.length === 1) continue;  // 空段落里占位的 <br>
-                    lines.push(line); line = ''; started = true;
-                } else if (blocks.has(child.nodeName)) {
-                    if (started) { lines.push(line); line = ''; }
+            const children = [...parent.childNodes];
+            children.forEach((child, index) => {
+                markAt(parent, index);
+                if (child.nodeType === 3) {
+                    const value = child.nodeValue;
+                    points.forEach((point, at) => { if (found[at] < 0 && point.node === child) found[at] = here() + value.slice(0, point.offset).replace(/​/g, '').length; });
+                    line += value.replace(/​/g, ''); started = true;
+                } else if (child.nodeName === 'BR') {
+                    if (child.parentNode !== node && child.parentNode.childNodes.length === 1) return;  // 空段落里占位的 <br>
+                    done += `${line}\n`; line = ''; started = true;
+                } else if (EDIT_BLOCKS.has(child.nodeName)) {
+                    if (started) { done += `${line}\n`; line = ''; }
                     walk(child); started = true;
                 } else walk(child);
-            }
+            });
+            markAt(parent, children.length);
         };
-        walk(node); lines.push(line);
-        return lines.join('\n').replace(/​/g, '');
+        walk(node);
+        return {text: done + line, at: found};
+    }
+    const readEditable = node => walkEditable(node).text;
+    // 正在改的框里的选区（Safari 的影子根里要用 getComposedRanges 取）；不在这个框里就是 null。
+    function editRange() {
+        const node = editing?.node, selection = selectionFor();
+        if (!node || !selection?.rangeCount) return null;
+        let range = selection.getRangeAt(0);
+        if (!node.contains(range.startContainer) && typeof selection.getComposedRanges === 'function') {
+            try {
+                const [composed] = selection.getComposedRanges({shadowRoots: [shadow]});
+                if (composed) { range = document.createRange(); range.setStart(composed.startContainer, composed.startOffset); range.setEnd(composed.endContainer, composed.endOffset); }
+            } catch (error) { console.warn('[千幕] 书摘成图：读不到影子根里的选区', error); }
+        }
+        return node.contains(range.startContainer) && node.contains(range.endContainer) ? range : null;
+    }
+    // 选中的是第几到第几个字 {s, e}（没选中、不在框里是 null；只有光标时 s === e）。
+    function editSelection() {
+        const range = editRange();
+        if (!range) return null;
+        const {at} = walkEditable(editing.node, [{node: range.startContainer, offset: range.startOffset}, {node: range.endContainer, offset: range.endOffset}]);
+        if (at[0] < 0 || at[1] < 0) return null;
+        return {s: Math.min(at[0], at[1]), e: Math.max(at[0], at[1])};
+    }
+    // 把第 s 到 e 个字设成选区（框里刚按区间重画过，只有文字节点与一层 span）。
+    function setEditSelection({s, e}) {
+        const node = editing?.node, selection = selectionFor();
+        if (!node || !selection) return;
+        const pointAt = offset => {
+            const walker = document.createTreeWalker(node, 4);
+            let left = offset, last = null;
+            for (let text = walker.nextNode(); text; text = walker.nextNode()) { if (left <= text.length) return [text, left]; left -= text.length; last = text; }
+            return last ? [last, last.length] : [node, node.childNodes.length];
+        };
+        try { const range = document.createRange(); range.setStart(...pointAt(s)); range.setEnd(...pointAt(e)); selection.removeAllRanges(); selection.addRange(range); }
+        catch (error) { console.warn('[千幕] 书摘成图：选区没放回去', error); }
+    }
+    // 改字的同时跟着挪局部样式的区间：每次输入后读回框里的字，与上一次比出改了哪儿（光标位置帮着认）。
+    function trackEdit() {
+        if (editing?.kind !== 'text') return;
+        const range = editRange();
+        const {text, at} = walkEditable(editing.node, range ? [{node: range.endContainer, offset: range.endOffset}] : []);
+        if (text === editing.text) return;
+        editing.spans = shiftSpans(editing.spans, diffEdit(editing.text, text, range && at[0] >= 0 ? at[0] : null));
+        editing.text = text;
+    }
+    // ── 局部样式：改文本框的字时选中几个字，浮出的小工具条（手机上贴在底部）──
+    const styleBar = buildStyleBar({ui, act: (action, anchor) => styleAction(action, anchor)});
+    dialog.append(styleBar.node);
+    function hideStyleBar() { styleBar.node.hidden = true; }
+    function syncStyleBar() {
+        if (editing?.kind !== 'text' || exportJob) { hideStyleBar(); return; }
+        const sel = editing.hold || editSelection();
+        if (!sel || sel.e <= sel.s) { if (!editing.hold) hideStyleBar(); return; }
+        styleBar.sync(spanStyleAt(editing.spans, sel.s, sel.e), styleLocked(findElement(editing.id)));
+        styleBar.node.hidden = false;
+        if (editing.hold) return;      // 取色盘开着时工具条不挪
+        const range = editRange(), rect = range?.getBoundingClientRect();
+        styleBar.place(rect?.width || rect?.height ? rect : editing.node.getBoundingClientRect(), dialog.getBoundingClientRect(), isNarrow(), view.visualViewport || null,
+            mini.hidden ? null : mini.getBoundingClientRect());
+    }
+    let styleFrame = 0;
+    const onSelectionChange = () => { if (editing?.kind !== 'text') return; cancelAnimationFrame(styleFrame); styleFrame = requestAnimationFrame(syncStyleBar); };
+    document.addEventListener('selectionchange', onSelectionChange);
+    view.visualViewport?.addEventListener?.('resize', onSelectionChange);
+    view.visualViewport?.addEventListener?.('scroll', onSelectionChange);
+    // 把局部样式写进正在改的框：先记到 editing.spans，再按区间重画框里的字、放回选区（改完一起写回稿里）。
+    function setEditSpans(next, sel) {
+        if (editing?.kind !== 'text') return;
+        editing.spans = next;
+        fillRuns(document, editing.node, editing.text, next);
+        if (!editing.hold) setEditSelection(sel);
+        syncStyleBar();
+    }
+    function styleAction(action, anchor = null) {
+        if (editing?.kind !== 'text' || exportJob) return;
+        const element = findElement(editing.id);
+        if (!element || styleLocked(element)) return;
+        trackEdit();
+        const sel = editing.hold || editSelection();
+        if (!sel || sel.e <= sel.s) return;
+        if (action === 'color' || action === 'bg' || action === 'stroke') { openSpanColor(action, anchor || styleBar.button(action), sel, element); return; }
+        const {s, e} = sel;
+        const next = action === 'clear' ? clearSpanStyle(editing.spans, s, e)
+            : action === 'underline' || action === 'wavy' ? toggleSpanStyle(editing.spans, s, e, 'deco', action) : toggleSpanStyle(editing.spans, s, e, action);
+        setEditSpans(next, sel);
+    }
+    // 取色盘关上：焦点与选区放回框里。
+    function releaseHold() {
+        if (!editing?.hold) return;
+        const sel = editing.hold;
+        editing.hold = null;
+        editing.node.focus({preventScroll: true});
+        setEditSelection(sel); syncStyleBar();
+    }
+    // 字色、底色、描边色：同一个取色盘（色板格子可用，「无」是去掉这一项）；描边上面多一个粗细。
+    const SPAN_BG = '#ffe27a';
+    let spanStrokeWidth = SPAN_STROKE.value;
+    function openSpanColor(key, anchor, sel, element) {
+        const now = spanStyleAt(editing.spans, sel.s, sel.e);
+        const solid = now[key] || (key === 'color' ? computedOf(element).color : key === 'bg' ? SPAN_BG : doc.ink);
+        const apply = patch => { if (editing?.hold === sel) setEditSpans(applySpanStyle(editing.spans, sel.s, sel.e, patch), sel); };
+        let head = null;
+        if (key === 'stroke') {
+            if (now.strokeW) spanStrokeWidth = now.strokeW;
+            const row = make('div', 'qm-xs-bar qm-xs-span-stroke'), width = make('input', 'qm-xs-num');
+            width.type = 'number'; width.min = String(SPAN_STROKE.min); width.max = String(SPAN_STROKE.max); width.step = '0.5'; width.value = String(spanStrokeWidth);
+            width.setAttribute('aria-label', '描边粗细'); width.title = '描边粗细';
+            width.addEventListener('change', () => {
+                const value = Number(width.value);
+                if (!Number.isFinite(value) || width.value === '') { width.value = String(spanStrokeWidth); return; }
+                spanStrokeWidth = Math.round(clamp(value, SPAN_STROKE.min, SPAN_STROKE.max) * 10) / 10; width.value = String(spanStrokeWidth);
+                if (spanStyleAt(editing?.spans, sel.s, sel.e).stroke) apply({strokeW: spanStrokeWidth, stroke: spanStyleAt(editing.spans, sel.s, sel.e).stroke, refs: {stroke: spanStyleAt(editing.spans, sel.s, sel.e).refs?.stroke || null}});
+            });
+            row.append(tag('粗细'), width, make('span', 'qm-xs-unit', 'px'));
+            head = [row];
+        }
+        editing.hold = sel;
+        openColorPicker(anchor, {solid, grad: null, ref: now.refs?.[key] || null}, next => {
+            const value = next.solid && next.solid !== 'none' ? next.solid : undefined;
+            apply({[key]: value, refs: {[key]: value ? next.ref || null : null}, ...(key === 'stroke' && value ? {strokeW: spanStrokeWidth} : {})});
+        }, {allowNone: true, head, onClose: () => releaseHold()});
     }
     // 就地改对话后读回：每句按原来的序号对回，删掉的句子就不在了。
     function dialogTexts(node) {
@@ -1288,8 +1438,19 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         selection.removeAllRanges(); selection.addRange(range);
     }
     const onEditPaste = event => { event.preventDefault(); insertText((event.clipboardData?.getData('text/plain') || '').replace(/\r\n?/g, '\n')); };
-    const onEditBeforeInput = event => { if (/^format/.test(event.inputType || '')) event.preventDefault(); };
-    const onEditBlur = event => { if (editing && !(event.relatedTarget && editing.node.contains(event.relatedTarget))) commitEditing(); };
+    // 浏览器自带的加粗、斜体、下划线（Ctrl+B／I／U）不写进框里；文本框里改成局部样式，别的框里不做。
+    const FORMAT_KEYS = {formatBold: 'bold', formatItalic: 'italic', formatUnderline: 'underline'};
+    const onEditBeforeInput = event => {
+        if (!/^format/.test(event.inputType || '')) return;
+        event.preventDefault();
+        if (editing?.kind === 'text' && FORMAT_KEYS[event.inputType]) styleAction(FORMAT_KEYS[event.inputType]);
+    };
+    const onEditInput = () => { trackEdit(); syncStyleBar(); };
+    // 焦点挪到局部样式的取色盘里时不算改完（取色盘关上时焦点与选区放回框里）。
+    const onEditBlur = event => {
+        if (!editing || editing.hold || event.relatedTarget && (editing.node.contains(event.relatedTarget) || styleBar.node.contains(event.relatedTarget))) return;
+        commitEditing();
+    };
     function startEdit(id) {
         const element = findElement(id);
         if (!element || !EDITABLE.has(element.kind) || element.hidden || exportJob) return;
@@ -1302,12 +1463,15 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         const slice = element.kind === 'body' ? currentLayout().slices[id] || {start: doc.body.length, end: doc.body.length} : null;
         const readLines = element.kind === 'dialog' ? () => JSON.stringify(dialogTexts(node)) : null;
         editing = {id, kind: element.kind, node, slice, before: snapshot(), original: slice ? doc.body.slice(slice.start, slice.end) : readLines ? readLines() : element.text};
+        // 文本框：框里现在的字与局部样式（改字、改样式都先记在这里，改完一起写回）。hold：局部样式的取色盘开着时选中的那一截。
+        if (element.kind === 'text') Object.assign(editing, {text: readEditable(node), spans: normalizeSpans(element.spans, element.text.length), hold: null});
         // 对话里名字不可改，只改每一句的话。
         if (element.kind === 'dialog') for (const who of node.querySelectorAll('.qm-who')) who.setAttribute('contenteditable', 'false');
         if (slice && slice.end <= slice.start) fillParagraphs(document, node, [''], false);
         node.setAttribute('contenteditable', 'true'); node.spellcheck = false;
         node.classList.add('qm-editing');
         node.addEventListener('focusout', onEditBlur); node.addEventListener('paste', onEditPaste); node.addEventListener('beforeinput', onEditBeforeInput);
+        node.addEventListener('input', onEditInput); node.addEventListener('keyup', onSelectionChange); node.addEventListener('pointerup', onSelectionChange);
         node.focus({preventScroll: true});
         const selection = selectionFor();
         if (selection) {
@@ -1319,14 +1483,25 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     }
     function commitEditing() {
         if (!editing) return;
-        const state = editing; editing = null; fxPaused = null;
+        const state = editing;
+        if (state.kind === 'text') trackEdit();
+        editing = null; fxPaused = null;
         const {node} = state;
         node.removeEventListener('focusout', onEditBlur); node.removeEventListener('paste', onEditPaste); node.removeEventListener('beforeinput', onEditBeforeInput);
+        node.removeEventListener('input', onEditInput); node.removeEventListener('keyup', onSelectionChange); node.removeEventListener('pointerup', onSelectionChange);
+        if (state.hold) { state.hold = null; closePop(); }
         node.removeAttribute('contenteditable'); node.classList.remove('qm-editing');
+        hideStyleBar();
         const text = state.kind === 'dialog' ? JSON.stringify(dialogTexts(node)) : readEditable(node), element = findElement(state.id);
-        if (element && text !== state.original) {
+        // 文本框的局部样式改没改（只改了样式、字没变时，绑定与模板占位照留）。
+        const spans = state.kind === 'text' ? normalizeSpans(state.spans, Math.min(text.length, TEXT_LIMIT)) : null;
+        const restyled = !!element && state.kind === 'text' && JSON.stringify(spans) !== JSON.stringify(normalizeSpans(element.spans, element.text.length));
+        if (element && (text !== state.original || restyled)) {
             pushHistory(state.before);
-            if (state.kind === 'text') { element.text = text.slice(0, 5000); element.src = null; delete element.bind; }
+            if (state.kind === 'text') {
+                if (text !== state.original) { element.text = text.slice(0, TEXT_LIMIT); element.src = null; delete element.bind; }
+                if (spans.length) element.spans = spans; else delete element.spans;
+            }
             else if (state.kind === 'dialog') {
                 const kept = dialogTexts(node);
                 element.lines = kept.map(({index, text: words}) => ({...element.lines[index], text: words})).filter(line => line.who && line.text.trim());
@@ -1334,7 +1509,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
                 const {start, end} = state.slice;
                 doc.body = `${doc.body.slice(0, start)}${text}${doc.body.slice(end)}`.replace(/\n*\f\n*/g, PAGE_BREAK).replace(/\f{2,}/g, PAGE_BREAK);
             }
-            changed({keepName: true});
+            // 改字不算改版式；改了局部样式算（与改文本框的样式一样）。
+            changed({keepName: !restyled});
         }
         void relayout();
         renderMini();
@@ -1372,19 +1548,10 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     }
     // ── 插入摘录 ──────────────────────────────────────────────────────────
     const hasSources = () => !!content?.sources?.length;
-    // 量正在改字的文本框里光标在第几个字：光标处放一个看不见的记号，读出整段字后找它的位置，再拿掉。有选中的字时按选区末尾算。
-    const CARET_MARK = '⁣';
+    // 正在改字的文本框里光标在第几个字（有选中的字时按选区末尾算）。
     function caretOffset() {
         if (editing?.kind !== 'text') return null;
-        const selection = selectionFor(), node = editing.node;
-        if (!selection?.rangeCount || !node.contains(selection.getRangeAt(0).endContainer)) return null;
-        const range = selection.getRangeAt(0).cloneRange();
-        range.collapse(false); selection.removeAllRanges(); selection.addRange(range);
-        insertText(CARET_MARK);
-        const at = readEditable(node).indexOf(CARET_MARK);
-        const walker = document.createTreeWalker(node, 4);
-        for (let text = walker.nextNode(); text; text = walker.nextNode()) if (text.nodeValue.includes(CARET_MARK)) text.nodeValue = text.nodeValue.replaceAll(CARET_MARK, '');
-        return at >= 0 ? at : null;
+        return editSelection()?.e ?? null;
     }
     // 放到哪：正在改字的文本框的光标处；选中了一个文本框就接在它末尾；都不是就新开一个文本框。
     function openExcerptPicker(anchor) {
@@ -1404,13 +1571,17 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         const element = target && findElement(target.id);
         if (element?.kind === 'text') {
             const at = clamp(target.at, 0, element.text.length);
-            const joined = `${element.text.slice(0, at)}${target.append && at && !element.text.endsWith('\n') ? '\n' : ''}${text}${element.text.slice(at)}`;
+            const added = `${target.append && at && !element.text.endsWith('\n') ? '\n' : ''}${text}`;
+            const joined = `${element.text.slice(0, at)}${added}${element.text.slice(at)}`;
+            // 局部样式：插进来的是另一段摘录，不沿用插入处的样式；后面的区间往后挪。
+            const spans = normalizeSpans(clearSpanStyle(shiftSpans(element.spans, {at, del: 0, ins: added.length}), at, at + added.length), TEXT_LIMIT);
             if (joined.length > TEXT_LIMIT) setStatus(`一个文本框最多 ${TEXT_LIMIT} 字，多出的没放进去`);
             if (picks.length !== 1 || selected !== element.id) select(element.id);
             // 横排的框按现在的字号、行高估一下要多高，不够就往下拉长（锁住位置的不动）。
             const c = computedOf(element), need = element.vertical || posLocked(element) ? 0 : textHeight(joined.slice(0, TEXT_LIMIT), element.w, c.size, c.lh);
             void edit(element.id, item => {
                 item.text = joined.slice(0, TEXT_LIMIT); item.src = null; delete item.bind; item.origins = normalizeOrigins([...(item.origins || []), ...origins]);
+                if (spans.length) item.spans = spans; else delete item.spans;
                 if (need > item.h) item.h = round(Math.min(need, Math.max(item.h, pageH * 2 - item.y)));
             },
                 {keepName: true, reflow: true}).then(() => { renderPanel(); renderLayers(); });
@@ -2622,7 +2793,9 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         };
         for (const input of inputs) input.addEventListener('change', () => take(read(inputs[0]), read(inputs[1])));
         const swap = button('互换宽高', 'swap', () => { const a = read(inputs[0]), b = read(inputs[1]); if (a !== b) take(b, a); }, {className: 'qm-xs-ratio-swap'});
-        wrap.append(select, inputs[0], swap, inputs[1]);
+        // 长图：宽固定、高跟着内容，没有比例可填。
+        if (doc.ratio === 'long') wrap.append(select);
+        else wrap.append(select, inputs[0], swap, inputs[1]);
         return wrap;
     }
     function pagePanel() {
@@ -2936,8 +3109,11 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         const narrow = view.innerWidth <= 760;
         return {narrow, width: narrow ? 36 : 48, maxHeight: narrow ? 64 : 96};
     }
+    // 缩略图：按宽缩；长图页高出缩略图的高时整页按高缩（窄一些，整页都看得见）。
     function paintThumb(thumb, page, info, shape) {
-        const factor = shape.width / PAGE_WIDTH;
+        const tall = doc.ratio === 'long' && info.h * shape.width / PAGE_WIDTH > shape.maxHeight;
+        const factor = tall ? shape.maxHeight / info.h : shape.width / PAGE_WIDTH;
+        thumb.frame.style.width = `${Math.round(PAGE_WIDTH * factor)}px`;
         thumb.frame.style.height = `${Math.min(shape.maxHeight, Math.round(info.h * factor))}px`;
         const css = `${BASE_CSS}\n${doc.template.css}\n.page{transform:scale(${factor});transform-origin:0 0}`;
         if (thumb.style.textContent !== css) thumb.style.textContent = css;
@@ -3320,7 +3496,32 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     }
 
     // ── 导出 ──────────────────────────────────────────────────────────────
-    async function startExport() {
+    // 导出尺寸记在这台设备上（每个浏览器各记各的）。
+    const EXPORT_CHOICE_KEY = 'qianmu.excerpt.exportSize';
+    function readExportChoice() {
+        try { return normalizeExportChoice(JSON.parse(view.localStorage.getItem(EXPORT_CHOICE_KEY) || 'null')); }
+        catch (error) { console.warn('[千幕] 书摘成图：读不到上次的导出尺寸', error); return normalizeExportChoice(null); }
+    }
+    function writeExportChoice(choice) {
+        try { view.localStorage.setItem(EXPORT_CHOICE_KEY, JSON.stringify(normalizeExportChoice(choice))); }
+        catch (error) { console.warn('[千幕] 书摘成图：导出尺寸没记住', error); }
+    }
+    // 估文件大小用：杂色浓淡、用到几张图、几个图层带效果。
+    function exportFeatures() {
+        const elements = doc.pages.flatMap(page => page.elements).filter(element => !element.hidden);
+        return {grain: doc.grain?.amount || 0, images: elements.filter(element => element.kind === 'image' && element.image).length / Math.max(1, doc.pages.length),
+            effects: elements.filter(hasEffects).length / Math.max(1, doc.pages.length)};
+    }
+    function openExportPanel(anchor) {
+        if (!doc || exportJob) return;
+        commitEditing();
+        const info = currentLayout();
+        const panel = buildExportPanel({ui, choice: readExportChoice(), page: {w: PAGE_WIDTH, h: info.h, long: doc.ratio === 'long'}, pages: doc.pages.length,
+            limits: canvasLimits(view), features: exportFeatures(), onChange: writeExportChoice,
+            onExport: choice => { writeExportChoice(choice); closePop(); void startExport(choice); }});
+        if (openPop(anchor, panel.node)) panel.focus();
+    }
+    async function startExport(choice = readExportChoice()) {
         if (!doc || exportJob || !current()) return;
         commitEditing(); closePop();
         if (cropping) toggleCrop(cropping);
@@ -3353,14 +3554,18 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             const context = {families: embedded.families, imageSrc: id => images.get(id) || '', grainTile, omitHidden: true, clipPage: true};
             const css = `${embedded.css}\n${BASE_CSS}\n${doc.template.css}`;
             const base = safeName(content.filename || content.fields.char || content.fields.pair || '书摘');
+            const limits = canvasLimits(view);
+            let clamped = false;
             for (let index = 0; index < doc.pages.length; index++) {
                 stopped();
                 setStatus(`正在导出 ${index + 1}/${doc.pages.length}`, true);
                 const page = doc.pages[index], info = layoutFor(page);
-                // 有效果的图层：与编辑页同一画法、同一比例算出原大的效果图。
-                const fx = await pageFxMap(document, doc, page, info, context, css, {signal});
+                const out = exportGeometry(choice, PAGE_WIDTH, Math.round(info.h), {long: doc.ratio === 'long', limits});
+                if (out.clamped) clamped = true;
+                // 有效果的图层：与编辑页同一画法算效果图；放大导出时按导出的比例算（效果参数按页面 px，放大后样子不变、更细）。
+                const fx = await pageFxMap(document, doc, page, info, context, css, {signal, scale: Math.max(1, out.scale)});
                 stopped();
-                const drawn = await renderPageCanvas(document, doc, page, info, {...context, fx}, css, {signal, blurRegion});
+                const drawn = await renderPageCanvas(document, doc, page, info, {...context, fx}, css, {signal, blurRegion, out});
                 let blob;
                 try { blob = await canvasToPng(drawn); } finally { drawn.width = drawn.height = 0; }
                 stopped();
@@ -3369,7 +3574,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
                 if (await download(blob, `千幕书摘-${base}-${String(index + 1).padStart(2, '0')}.png`) === false) throw new Error('下载没有开始');
                 job.count++;
             }
-            setStatus(job.count > 1 ? `已保存 ${job.count} 张图片` : '已保存图片');
+            setStatus(`${job.count > 1 ? `已保存 ${job.count} 张图片` : '已保存图片'}${clamped ? '（超出画布上限，已按比例缩小）' : ''}`);
         } catch (error) {
             if (error?.name === 'AbortError') setStatus(job.count ? `已停止，保存了 ${job.count} 张` : '已停止');
             else {
@@ -3573,7 +3778,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         measurer?.dispose(); measurer = null; measurerCss = null;
         try { fontProvider?.release?.(); } catch { /* 字体库已关 */ }
         fontProvider = null; fontList = [];
-        clearTimeout(thumbTimer); clearTimeout(statusTimer);
+        clearTimeout(thumbTimer); clearTimeout(statusTimer); clearTimeout(longTimer); longTimer = null;
         doc = null; content = null; layout = {pages: [], remaining: 0, stuck: false}; pageNode = null; sessionEdits = false; margins = null;
         history = []; future = []; picks = []; selected = null; drag = null; guides = [];
         shadow.replaceChildren(); overlay.replaceChildren(); strip.replaceChildren(); panelBody.replaceChildren(); layersBody.replaceChildren(); mini.replaceChildren(); layersKey = '';
@@ -3587,6 +3792,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         view?.removeEventListener?.('blur', onWindowBlur);
         narrowQuery?.removeEventListener?.('change', onNarrowChange);
         document.removeEventListener('fullscreenchange', onFullscreenChange);
+        document.removeEventListener('selectionchange', onSelectionChange);
+        view.visualViewport?.removeEventListener?.('resize', onSelectionChange); view.visualViewport?.removeEventListener?.('scroll', onSelectionChange);
         stylesheet?.link.remove(); stylesheet = null;
         store?.close(); store = null;
     }

@@ -1,6 +1,7 @@
 // 书摘成图 · 来源与绑定：插入的摘录记着它的出处（origin），文本框与头像框可以绑定到出处上。
 // 纯数据，不碰 DOM。模板（方案、自建模板、模板文件）里存的是绑定本身，套到别的摘录上时按新的出处重新取值。
 import {excerptFields, resolveFields} from './qianmu-excerpt-template.js';
+import {remapSpans} from './qianmu-excerpt-spans.js';
 
 const isRecord = value => !!value && typeof value === 'object' && !Array.isArray(value);
 const short = (value, limit) => typeof value === 'string' ? value.trim().slice(0, limit) : '';
@@ -81,7 +82,11 @@ export function refreshTextBindings(doc) {
         const origin = element.bind.from ? origins.get(element.bind.from) : null;
         const text = resolveFields(bindToken(element.bind.field), origin ? originFields(origin) : doc.fields || {});
         element.src = bindToken(element.bind.field);
-        if (element.text !== text) { element.text = text; count++; }
+        if (element.text !== text) {
+            // 局部样式按前后两段字的差别挪过去（整段都加粗的，换了名字照样整段加粗）。
+            if (element.spans) { const spans = remapSpans(element.spans, element.text, text); if (spans.length) element.spans = spans; else delete element.spans; }
+            element.text = text; count++;
+        }
     }
     return count;
 }

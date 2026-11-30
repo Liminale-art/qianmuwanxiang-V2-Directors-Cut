@@ -825,7 +825,7 @@ export function createYimuStore({hostCwd = process.cwd(), io = fs, lockTimeoutMs
             const merged = await change(request, target, {id: `${body.id}_heart`, type: 'heartImport', heart: {impressions, thoughts, events}});
             return {...merged, adopted: entries.length, heart: true};
         } catch (error) {
-            return {...result, adopted: entries.length, heart: false, heartError: error?.message || '日记心迹没有带成'};
+            return {...result, adopted: entries.length, heart: false, heartError: error?.message || '存照心迹没有带成'};
         }
     }
 

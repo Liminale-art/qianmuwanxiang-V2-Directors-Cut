@@ -1,7 +1,7 @@
 // 心迹页的前端逻辑：日记整理（痕迹归成印象、从记忆里拾出年表节点）的请求与解析，
 // 主模型顺带写的那则心迹的要求与摘取，以及开了注入时带进请求的那一小段。数据规则在 heart-contract.mjs。
 import { composePrompt, heartNotePrompt, heartChroniclePrompt, heartDiaryPrompt } from './prompt-settings.mjs';
-import { heartOf, gradeOf, SURE_WORDS, HEART_LIMITS } from './heart-contract.mjs';
+import { heartOf, gradeOf, SURE_WORDS, HEART_LIMITS, citedTraces } from './heart-contract.mjs';
 import { recallCooldownOf } from './contract.mjs';
 
 export const HEART_TAG = '忆幕之心迹';
@@ -20,7 +20,8 @@ const rangeOf = entry => entry.source?.ranges?.length ? { start: Math.min(...ent
 /** 这次日记整理有什么可做：还没看过的痕迹（观察日记），年表还没读到的记忆切片（关系年表）。没有就返回 null。 */
 export function diaryWork(document, settings) {
     const heart = heartOf(document);
-    const traces = settings.diary === false ? [] : (document.observations || []).filter(item => !item.used).slice(0, DIARY_TRACE_BATCH);
+    const cited = citedTraces(heart);
+    const traces = settings.diary === false ? [] : (document.observations || []).filter(item => !item.used && !cited.has(item.id)).slice(0, DIARY_TRACE_BATCH);
     const slices = settings.chronicle === false ? [] : (document.entries || [])
         .filter(entry => entry.kind === 'summary' && entry.status === 'active' && !entry.origin && !entry.replacedBy && entry.source?.start > heart.eventFloor)
         .sort((a, b) => a.source.start - b.source.start);
@@ -35,7 +36,7 @@ export function diaryPrompt(settings, names, work) {
             `新痕迹：${JSON.stringify(work.traces.map((item, index) => ({ n: index + 1, about: item.about, text: item.text, day: traceDay(item) })))}`);
     }
     if (work.slices.length) {
-        parts.push('"events":[{"title":"不超过12字的短名","text":"一两句，不超过120字","floor":依据所在楼层整数}]');
+        parts.push(`"events":[{"title":"不超过12字的短名","text":"一两句，不超过${settings.chronicleChars || 90}字","floor":依据所在楼层整数}]`);
         data.push(`已有年表：${JSON.stringify(work.heart.events.slice(-60).map(item => ({ title: item.title, floor: item.floor })))}`,
             `记忆：${JSON.stringify(work.slices.map(entry => ({ start: entry.source.start, end: entry.source.end, date: entry.scenes?.find(scene => scene?.date)?.date || '', text: entry.text })))}`);
     }
@@ -54,7 +55,7 @@ export function chronicleAsk(settings, names, document) {
     if (!guide) return null;
     return {
         // 衔接语是用户 2026-11-21 的修订稿；中间接用户可编辑的「关系年表」提示词，末尾是固定的格式。
-        protocol: fill(`另外返回"events"字段：从本次正文中提取 0–${CHRONICLE_PER_BATCH} 条关系年表节点。节点覆盖各类具备里程碑意义的首次事件（如首次正式接触、首次进入新环境、确认关系等）与仪式性事件（如婚礼）；仅收录本次正文内明确发生的内容，日常相处不计入；已录入既有年表的节点不再重复输出，无符合条件的节点则返回空数组。\n${guide}\n格式：{"title":"不超过12字的短名","text":"一两句，不超过120字","floor":依据所在楼层整数}。`, names),
+        protocol: fill(`另外返回"events"字段：从本次正文中提取 0–${CHRONICLE_PER_BATCH} 条关系年表节点。节点覆盖各类具备里程碑意义的首次事件（如首次正式接触、首次进入新环境、确认关系等）与仪式性事件（如婚礼）；仅收录本次正文内明确发生的内容，日常相处不计入；已录入既有年表的节点不再重复输出，无符合条件的节点则返回空数组。\n${guide}\n格式：{"title":"不超过12字的短名","text":"一两句，不超过${settings.chronicleChars || 90}字","floor":依据所在楼层整数}。`, names),
         // 参照最近两段阶段总结：看得到前情，才判断得出这一段算不算关系上的节点。
         data: [`已有年表：${JSON.stringify(heartOf(document).events.slice(-60).map(item => ({ title: item.title, floor: item.floor })))}`,
             ...((document?.entries || []).filter(entry => entry.kind === 'stage' && entry.status === 'active').slice(-2).map(entry => `前情（阶段总结）：${JSON.stringify({ title: entry.title || '', text: entry.text })}`))].join('\n'),
@@ -101,7 +102,7 @@ export function parseImpressions(response, traces, heart) {
 /** 读回整理结果。格式不对的逐条丢掉；整份读不出来才算失败。 */
 export function parseDiary(response, work) {
     const parsed = parseJson(response);
-    if (!parsed || typeof parsed !== 'object') throw new Error('日记整理结果不是有效 JSON，未采用');
+    if (!parsed || typeof parsed !== 'object') throw new Error('凝成存照的结果不是有效 JSON，未采用');
     const impressions = readImpressions(parsed, work);
     const first = work.slices[0]?.source.start ?? 1, last = work.slices.at(-1)?.source.end ?? 0, seen = new Set();
     const events = (Array.isArray(parsed.events) ? parsed.events : []).flatMap(item => {
@@ -143,7 +144,7 @@ export function thoughtDue(document, settings, snapshot, type = '') {
 export function thoughtRequest(settings, names) {
     const base = heartNotePrompt(settings);
     if (!base) return '';
-    return fill(`${base}\n格式：<${HEART_TAG} 对象="写的是谁：{{user}}、自己、某个人的名字，或书名">不超过 ${settings.thoughtChars || 200} 字</${HEART_TAG}>。这一段放在回复最末，只出现一次；没有就整段省略。`, names);
+    return fill(`${base}\n格式：<${HEART_TAG} 对象="写的是谁：{{user}}、自己、某个人的名字，或书名" 日期="故事里的日期，不明确则留空">不超过 ${settings.thoughtChars || 150} 字</${HEART_TAG}>。这一段放在回复最末，只出现一次；没有就整段省略。`, names);
 }
 const THOUGHT_BLOCK = new RegExp(`<${HEART_TAG}([^>]*)>([\\s\\S]*?)(?:</${HEART_TAG}>|$)`);
 /** 从回复里摘出心迹。返回 { item, cleaned }：item 为空表示这次没写；cleaned 是去掉这一段后的正文。 */
@@ -160,7 +161,8 @@ export function takeThought(message, names, { books = [] } = {}) {
         : ['自己', '我', '我自己', plain(char)].includes(key) ? 'self'
         : /[《》]/.test(raw) || books.some(title => plain(title) === key) ? 'books' : 'others';
     const about = group === 'you' ? user || '你' : group === 'self' ? '自己' : raw;
-    return { item: { group, about, text }, cleaned };
+    const date = storyDateOf(match[1]);
+    return { item: { group, about, text, ...(date ? { date } : {}) }, cleaned };
 }
 
 /** 心间存照改由主模型写回复时顺带写（用户 2026-11-25：总结模型看不到预设与角色卡，写出来与正文割裂）。
@@ -175,28 +177,41 @@ export function impressionDue(document, settings, snapshot, type = '') {
 }
 /** 给主模型的要求：用户可编辑的「心间存照」提示词，接一段固定的格式与已有印象（好让它延展或改口，而不是另起一条重复的）。
  *  衔接语是用户 2026-11-25 的修订稿（已定稿）。 */
-export function impressionRequest(settings, names, document) {
+/** 主模型写存照时可以引作依据的印象：还没被哪条存照引过的痕迹，新的在后，最多 30 条。请求与摘取用同一份顺序。 */
+export const IMPRESSION_NOTES = 30;
+export function impressionNotes(document) {
+    const cited = citedTraces(heartOf(document));
+    return (document?.observations || []).filter(item => !item.used && !cited.has(item.id)).slice(-IMPRESSION_NOTES);
+}
+export function impressionRequest(settings, names, document, notes = impressionNotes(document)) {
     const base = heartDiaryPrompt(settings);
     if (!base) return '';
-    const limit = settings.diaryChars || 60;
-    const existing = heartOf(document).impressions.slice(-40).map(item => ({ 编号: item.id, 对象: item.about, 印象: item.text }));
-    return fill(`${base}\n本轮正文完成后，可追加0–${IMPRESSIONS_PER_ROUND}条以{{char}}内心对{{user}}或其他角色的印象，单条独立成段：<${IMPRESSION_TAG} 对象="对应人物" 把握体察确信层级="也许、我觉得或笃定" 沿用="延展或修正既有印象时填写对应编号，新印象不填">不超过 ${limit} 字</${IMPRESSION_TAG}>。本轮无全新体察则整段省略。与已有印象同源同指的内容，沿用原编号延展表述，不重复增设独立条目。\n已有印象：${JSON.stringify(existing)}`, names);
+    const limit = settings.diaryChars || 30;
+    const existing = heartOf(document).impressions.slice(-40).map(item => ({ 编号: item.id, 对象: item.about, 存照: item.text }));
+    // 衔接语以用户 2026-11-25 定稿为底；2026-11-30 按「印象是存照的依据」加了依据与日期两个属性，把握换成新三档，已有的那份改称存照。
+    const cite = notes.length ? ` 依据="引用下面近来留意到的细节的序号，可多个，用逗号隔开；没有则不填"` : '';
+    return fill(`${base}\n本轮正文完成后，可追加0–${IMPRESSIONS_PER_ROUND}条以{{char}}内心对{{user}}或其他角色的印象，单条独立成段：<${IMPRESSION_TAG} 对象="对应人物" 把握体察确信层级="${SURE_WORDS.slice(1).join('、').replace(/、([^、]*)$/, '或$1')}" 沿用="延展或修正已有存照时填写对应编号，新存照不填"${cite} 日期="故事里的日期，不明确则留空">不超过 ${limit} 字</${IMPRESSION_TAG}>。本轮无全新体察则整段省略。与已有存照同源同指的内容，沿用原编号延展表述，不重复增设独立条目。\n已有存照：${JSON.stringify(existing)}`
+        + (notes.length ? `\n近来留意到的细节：${JSON.stringify(notes.map((item, index) => ({ 序号: index + 1, 对象: item.about, 细节: item.text })))}` : ''), names);
 }
 const IMPRESSION_BLOCK = new RegExp(`<${IMPRESSION_TAG}([^>]*)>([\\s\\S]*?)(?:</${IMPRESSION_TAG}>|$)`, 'g');
-const SURE_OF_WORD = { '也许': 1, '我觉得': 2, '笃定': 3 };
+const SURE_OF_WORD = Object.fromEntries(SURE_WORDS.slice(1).map((word, index) => [word, index + 1]));
 // 属性名只认开头（「把握」也认「把握体察确信层级」这类写长了的名字）。
 const attribute = (raw, name) => (raw.match(new RegExp(`${name}[^=\\s"“']*\\s*=\\s*["“']([^"”']*)["”']`))?.[1] || '').trim();
-/** 从回复里摘出存照。返回 { items, cleaned }：items 为空表示这次没写；cleaned 是去掉这些段后的正文。 */
-export function takeImpressions(message, names, document, { day = '' } = {}) {
-    const source = String(message || ''), known = new Set(heartOf(document).impressions.map(item => item.id)), items = [], used = new Set();
+// 模型不知道日期时常写「不明」「未知」之类：当作没写。
+const storyDateOf = raw => { const value = attribute(raw, '日期').slice(0, 60); return /^(?:无|不明|不明确|未知|不详|空|留空|none|unknown|n\/a)?$/i.test(value) ? '' : value; };
+/** 从回复里摘出存照。返回 { items, cleaned }：items 为空表示这次没写；cleaned 是去掉这些段后的正文。
+ *  notes：这一轮请求里给出的那份细节（按序号对回痕迹标识）。 */
+export function takeImpressions(message, names, document, { day = '', notes = [] } = {}) {
+    const source = String(message || ''), known = new Set(heartOf(document).impressions.map(item => item.id)), items = [], used = new Set(), taken = new Set();
     const cleaned = source.replace(IMPRESSION_BLOCK, (whole, raw, body) => {
         const text = String(body || '').trim(), about = attribute(raw, '对象').slice(0, 120) || String(names.user || '').trim();
         if (!whole.includes(`</${IMPRESSION_TAG}>`)) return ''; // 截断在半句：不收
-        const keep = attribute(raw, '沿用'), sure = SURE_OF_WORD[attribute(raw, '把握')];
+        const keep = attribute(raw, '沿用'), sure = SURE_OF_WORD[attribute(raw, '把握')], date = storyDateOf(raw);
+        const cites = (attribute(raw, '依据').match(/\d+/g) || []).map(Number).flatMap(n => { const ref = notes[n - 1]; if (!ref || taken.has(ref)) return []; taken.add(ref); return [ref]; });
         if (text && text.length <= 400 && about && items.length < IMPRESSIONS_PER_ROUND) {
             const id = known.has(keep) && !used.has(keep) ? keep : undefined;
             if (id) used.add(id);
-            items.push({ ...(id ? { id } : {}), about, text, ...(sure ? { sure } : {}), direct: { day: String(day || '').slice(0, 60) } });
+            items.push({ ...(id ? { id } : {}), about, text, ...(sure ? { sure } : {}), ...(cites.length ? { cites } : {}), ...(date ? { date } : {}), direct: { day: String(day || '').slice(0, 60) } });
         }
         return '';
     }).replace(/\s+$/, '');

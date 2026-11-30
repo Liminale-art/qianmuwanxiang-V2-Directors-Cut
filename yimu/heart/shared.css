@@ -1,12 +1,16 @@
 /* 各套主题共用的日期条与月历。颜色取各主题给的五个变量：--ymd-ink / --ymd-mute / --ymd-accent / --ymd-paper / --ymd-line。 */
-#ym-date { position: relative; z-index: 7; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 22px 10px; font-size: 12px; letter-spacing: .1em; color: var(--ymd-mute); }
+/* 两行：右上前后翻与日期、右下日／周／月；左下楼层计数（与日周月同一行同一字号），左上补记、补全。 */
+/* 两行各自排，宽度互不牵连：第一行补记补全｜日期，换行（::before 撑满一行），第二行楼层计数｜日周月。 */
+#ym-date { position: relative; z-index: 7; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 6px 22px 10px; font-size: 12px; letter-spacing: .1em; color: var(--ymd-mute); }
+#ym-date::before { content: ''; order: 3; flex-basis: 100%; height: 0; }
+.ym-date-nav { order: 2; margin-left: auto; display: flex; align-items: center; }
 #ym-date button { all: unset; cursor: pointer; padding: 5px 7px; }
 #ym-date button:focus-visible { outline: 1px solid currentColor; outline-offset: 1px; }
 #ym-date button[disabled] { opacity: .28; cursor: default; }
 #ym-date-label { color: var(--ymd-ink); border-bottom: 1px solid var(--ymd-accent); }
-.ym-date-mode { margin-left: auto; display: flex; gap: 2px; }
+.ym-date-mode { order: 5; margin-left: auto; display: flex; gap: 2px; }
 .ym-date-mode button[aria-pressed="true"] { color: var(--ymd-paper); background: var(--ymd-accent); }
-.ym-cal { position: absolute; left: 22px; top: 100%; z-index: 20; width: min(300px, calc(100vw - 44px)); padding: 12px; background: var(--ymd-paper); border: 1px solid var(--ymd-accent); box-shadow: 0 14px 44px rgba(0, 0, 0, .28); }
+.ym-cal { position: absolute; right: 22px; top: 100%; z-index: 20; width: min(300px, calc(100vw - 44px)); padding: 12px; background: var(--ymd-paper); border: 1px solid var(--ymd-accent); box-shadow: 0 14px 44px rgba(0, 0, 0, .28); }
 .ym-cal[hidden] { display: none; }
 .ym-cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; color: var(--ymd-ink); }
 #ym-date .ym-cal-title { letter-spacing: .2em; color: var(--ymd-ink); border-bottom: 1px dotted var(--ymd-mute); }
@@ -62,8 +66,7 @@ body[data-standalone] .ym-bind { display: none !important; }
 .ym-ed:hover, .ym-ed:focus-visible { opacity: .9; color: var(--ymd-accent); }
 .ym-ed:focus-visible { outline: 1px solid currentColor; outline-offset: -2px; }
 /* 补记、补全：日期条里的两个小字钮。 */
-.ym-tools { margin-left: auto; display: flex; gap: 2px; white-space: nowrap; }
-.ym-tools + .ym-date-mode { margin-left: 6px; }
+.ym-tools { order: 1; display: flex; gap: 2px; white-space: nowrap; margin-left: -2px; }
 #ym-date .ym-tools button { border-bottom: 1px dotted var(--ymd-mute); padding: 4px 5px; margin: 0 2px; }
 #ym-date .ym-tools button[data-armed], #ym-date .ym-tools button[data-running] { color: var(--ymd-accent); border-bottom-color: var(--ymd-accent); }
 /* 改与补记用的小纸条：颜色全取主题的五个变量。 */
@@ -85,8 +88,8 @@ body[data-standalone] .ym-bind { display: none !important; }
 .ym-sheet-note { margin: 0; font-size: 12px; line-height: 1.7; color: var(--ymd-mute); }
 .ym-sheet-range { display: flex; gap: 14px; }
 .ym-sheet-range label { flex: 1; min-width: 0; }
-/* 楼层计数：日期条下的一行小字。 */
-#ym-floors { position: relative; z-index: 6; display: flex; gap: 16px; margin: -4px 0 8px; padding: 0 29px; font-size: 11px; letter-spacing: .12em; color: var(--ymd-mute); font-variant-numeric: tabular-nums; }
+/* 楼层计数：日期条左下，与日／周／月同一行、同一字号。 */
+#ym-floors { order: 4; min-width: 0; display: flex; margin: 0; padding: 0; font-size: 12px; letter-spacing: .06em; white-space: nowrap; color: var(--ymd-mute); font-variant-numeric: tabular-nums; }
 #ym-floors b { font-weight: 500; color: var(--ymd-ink); }
 /* 处理中：删、存、清空之后那一条（或那一栏）变淡、不能再点；小叉原地换成一个小转圈（叉的字只是变透明，占的位置不变）。
    用 filter 变淡，不和条目自己的淡入、飘动动画抢 opacity。「减少动态效果」下不转，换成一个静止的省略号。 */

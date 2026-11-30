@@ -4,6 +4,7 @@ import {entryOrigin, selectStoryEntries, storyOffset} from './story-contract.mjs
 import {normalizeEntryOrder} from './timeline.mjs';
 import {unknownScenes, validateGeneratedLength} from './scene-contract.mjs';
 import {carryHeart} from './heart-contract.mjs';
+import {carryVariables} from './variable-contract.mjs';
 const clone = value => structuredClone(value);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const requestId = value => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(value);
@@ -165,6 +166,9 @@ export function createStoryHandlers({io, context, prepare, exclusive, documentRe
         // 印象整份带走，心迹与年表只带续接点之前的。
         const heart = carryHeart(prepared.document.heart, value.cutoff);
         if (heart) document.heart = heart;
+        // 变量记录带续接点那一刻的样子。
+        const variables = carryVariables(prepared.document.variables, value.cutoff);
+        if (variables) document.variables = variables;
         document.entryOrder = normalizeEntryOrder(document);
         document.creation = {id: operation.id, requestHash, planId: value.planId, status: 'pending',
             sourceFingerprint: value.sourceFingerprint, sourceRevision: value.sourceRevision, defaultsRevision: value.defaultsRevision};

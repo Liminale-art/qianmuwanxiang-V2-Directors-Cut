@@ -157,6 +157,24 @@
     border: 1px solid var(--xs-line); border-radius: 11px; background: var(--xs-bg);
     box-shadow: 0 6px 20px rgba(0, 0, 0, .22); white-space: nowrap;
 }
+/* 局部样式：改字时浮在选区上方（手机上贴在底部、键盘上方）；颜色项那一笔画成选中的颜色。 */
+.qm-xs-stylebar {
+    position: absolute; z-index: 9; display: flex; gap: 2px; padding: 2px;
+    border: 1px solid var(--xs-line); border-radius: 11px; background: var(--xs-bg);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .22); white-space: nowrap;
+}
+.qm-xs-stylebar.is-docked { left: 8px; right: 8px; justify-content: space-between; overflow-x: auto; scrollbar-width: none; }
+.qm-xs-stylebar .qm-xs-btn[aria-pressed="true"] { background: var(--xs-tint); color: var(--xs-accent); }
+.qm-xs-stylebar .qm-xs-ink { stroke: var(--qm-ink, currentColor); }
+.qm-xs-span-stroke { margin-bottom: 8px; }
+/* 导出尺寸：下拉、宽 [锁] 高、像素与大小、超限说明、导出。 */
+.qm-xs-export { display: flex; flex-direction: column; gap: 10px; width: 260px; margin: 0; }
+.qm-xs-export-dims { display: flex; align-items: center; gap: 4px; }
+.qm-xs .qm-xs-export input.qm-xs-export-num { flex: 1 1 0; width: 0; min-width: 0; }
+.qm-xs-export-lock[aria-pressed="true"] { color: var(--xs-accent); }
+.qm-xs-export-size { color: var(--xs-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.qm-xs-export-limit { color: #d98a1f; font-size: 12px; }
+.qm-xs-export .qm-xs-tbtn.is-primary { align-self: flex-end; min-width: 88px; }
 .qm-xs-zoom {
     position: absolute; right: 12px; bottom: 12px; display: flex; gap: 2px; padding: 2px;
     border: 1px solid var(--xs-line); border-radius: 11px; background: var(--xs-bg); opacity: .94;

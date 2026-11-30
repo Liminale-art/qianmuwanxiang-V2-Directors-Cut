@@ -7,6 +7,7 @@ import {normalizeGradient, DASH_STYLES, BLUR_LIMITS} from './qianmu-excerpt-pain
 import {normalizeTextBind, normalizeAvatarBind, normalizeOrigins} from './qianmu-excerpt-bind.js';
 import {normalizeEffects, presetEffects} from './qianmu-excerpt-effects.js';
 import {normalizePalette, normalizeRefs, applyPalette, PAGE_REF_KEYS} from './qianmu-excerpt-palette.js';
+import {normalizeSpans, remapSpans} from './qianmu-excerpt-spans.js';
 
 export {PAGE_WIDTH};
 export const MAX_PAGE_HEIGHT = 15000;       // iOS 画布面积上限约 1678 万像素，1080 宽时留一点余量
@@ -19,6 +20,7 @@ export const RATIOS = Object.freeze([
     Object.freeze({key: '3:4', label: '3:4'}),
     Object.freeze({key: '2:3', label: '2:3'}),
     Object.freeze({key: '9:16', label: '9:16'}),
+    Object.freeze({key: 'long', label: '长图'}),
     Object.freeze({key: 'custom', label: '自定义'}),
 ]);
 const RATIO_KEYS = new Set(RATIOS.map(ratio => ratio.key));
@@ -46,8 +48,10 @@ export function normalizeCustomRatio(value) {
     return w >= 1 && h >= 1 ? `${w}:${h}` : '';
 }
 // 页高：原始比例 = 模板设计高；其余按宽 1080 换算（自定义比例限在页高上下限之间）。
+// 长图（long）每页的高跟着内容走，排版时算出来记在页上（page.h）；这里给的是第一页上次算出的高（还没排过就是模板设计高）。
 export function pageHeight(doc) {
     const ratio = doc?.ratio;
+    if (ratio === 'long') return Math.round(clamp(doc?.pages?.[0]?.h, MIN_PAGE_HEIGHT, MAX_PAGE_HEIGHT, doc?.template?.height || 1440));
     if (!ratio || ratio === 'tpl' || !RATIO_KEYS.has(ratio)) return doc?.template?.height || 1440;
     const custom = ratio === 'custom' ? normalizeCustomRatio(doc.customRatio) : ratio;
     if (!custom) return doc?.template?.height || 1440;
@@ -150,6 +154,10 @@ export function normalizeElement(raw, pageH = 1440) {
         const bind = normalizeTextBind(raw.bind), origins = normalizeOrigins(raw.origins);
         if (bind) element.bind = bind;
         if (origins.length) element.origins = origins;
+        // 局部样式（按字的区间）。方案里跟着字段走的文本框没有 text，区间按 spanText（存方案时的那段字）记，套用时再挪到新的字上。
+        const spanText = typeof raw.text !== 'string' && typeof raw.spanText === 'string' ? raw.spanText.slice(0, 5000) : null;
+        const spans = normalizeSpans(raw.spans, (spanText ?? element.text).length);
+        if (spans.length) { element.spans = spans; if (spanText !== null) element.spanText = spanText; }
     }
     if (element.kind === 'text' || element.kind === 'body' || element.kind === 'dialog') element.vertical = raw.vertical === true;
     if (element.kind === 'dialog') { element.look = raw.look === 'bubble' ? 'bubble' : 'script'; element.lines = normalizeLines(raw.lines); }
@@ -237,7 +245,11 @@ export function normalizeDoc(raw) {
     Object.assign(doc, pageExtras(raw));
     doc.pages = (Array.isArray(raw.pages) ? raw.pages : []).slice(0, MAX_PAGES).map(page => {
         const layout = normalizeLayout(page, height);
-        return layout && {id: typeof page.id === 'string' && /^[\w-]{1,48}$/.test(page.id) ? page.id : newId('p'), kind: page.kind === 'rest' ? 'rest' : 'first', auto: page.auto === true, ...layout};
+        if (!layout) return null;
+        const entry = {id: typeof page.id === 'string' && /^[\w-]{1,48}$/.test(page.id) ? page.id : newId('p'), kind: page.kind === 'rest' ? 'rest' : 'first', auto: page.auto === true, ...layout};
+        // 长图页上次排出来的高（只在长图时有）。
+        if (doc.ratio === 'long' && page.h !== undefined && Number.isFinite(Number(page.h))) entry.h = Math.round(clamp(page.h, MIN_PAGE_HEIGHT, MAX_PAGE_HEIGHT, 1440));
+        return entry;
     }).filter(Boolean);
     if (!doc.pages.length) return null;
     doc.restLayout = normalizeLayout(raw.restLayout, height) || {decor: '', elements: []};
@@ -306,7 +318,7 @@ export function createBlankDoc({body, fields = {}, ratio = 'tpl', customRatio = 
 function schemeLayout(page) {
     return {decor: page.decor, elements: page.elements.map(element => {
         const copy = structuredClone(element);
-        if (copy.kind === 'text' && copy.src !== null) delete copy.text;
+        if (copy.kind === 'text' && copy.src !== null) { if (copy.spans) copy.spanText = copy.text; delete copy.text; }
         if (copy.kind === 'dialog') copy.lines = [];   // 对话是内容，方案只记它的位置与样式
         return copy;
     })};
@@ -352,6 +364,8 @@ function layoutFromScheme(layout, fields, lines = []) {
         if (element.kind === 'text') {
             if (typeof element.text !== 'string') {
                 element.text = resolveFields(element.src || '', fields);
+                if (element.spans) { const spans = remapSpans(element.spans, element.spanText, element.text); if (spans.length) element.spans = spans; else delete element.spans; }
+                delete element.spanText;
                 // 自己绑定的字段没有值时留一个空框；模板占位全空时这个框不出现。
                 if (!element.bind && hasFieldToken(element.src) && !element.text.replace(EMPTY_FIELD_MARKS, '')) continue;
             }
@@ -374,13 +388,26 @@ export function createDocFromScheme(scheme, {body, fields = {}, lines = [], name
 }
 
 // 换比例：各页元素的纵向位置与高度按页高等比换算，字号不动。自定义比例要给出「宽:高」。
+// 换成长图或从长图换回来时元素不动（长图的高跟着内容走，没有可比的页高）；换成长图时先记下原来的页高（背景图层按它认出是不是铺满整页）。
 export function setRatio(doc, ratio, customRatio = doc.customRatio) {
     const custom = normalizeCustomRatio(customRatio);
     if (!RATIO_KEYS.has(ratio) || ratio === 'custom' && !custom) return false;
     if (doc.ratio === ratio && (ratio !== 'custom' || doc.customRatio === custom)) return false;
-    const before = pageHeight(doc);
+    const before = pageHeight(doc), wasLong = doc.ratio === 'long';
     doc.ratio = ratio;
     if (custom) doc.customRatio = custom;
+    if (ratio === 'long') { for (const page of doc.pages || []) page.h = before; return true; }
+    if (wasLong) {
+        // 从长图换回来：每页按它的长图高缩到新的页高（长高了的正文框跟着缩回页里，正文照常分页）。
+        const height = pageHeight(doc);
+        const scale = (layout, from) => {
+            const factor = height / Math.max(1, from || before);
+            if (factor !== 1) for (const element of layout.elements) { element.y = round(element.y * factor); element.h = round(element.h * factor); }
+        };
+        for (const page of doc.pages || []) { scale(page, page.h); delete page.h; }
+        if (doc.restLayout) scale(doc.restLayout, before);
+        return true;
+    }
     const factor = pageHeight(doc) / before;
     if (factor !== 1) {
         for (const layout of [...doc.pages, doc.restLayout]) {

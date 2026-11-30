@@ -14,7 +14,8 @@ import { isNewerYimuVersion } from './release-version.mjs';
 import { buildRetrievalCandidates, retrievalContext } from './retrieval-contract.mjs';
 import { discoverVectorCandidates, discoverRerankCandidates } from './vector-contract.mjs';
 import { completedSlices } from './stream-slices.mjs';
-import { diaryWork, diaryPrompt, parseDiary, thoughtDue, thoughtRequest, takeThought, heartInjection, chronicleAsk, parseChronicle, impressionDue, impressionRequest, takeImpressions, IMPRESSION_TAG, fillPrompt, realDay, DIARY_TRACE_TRIGGER, HEART_TAG } from './heart-core.mjs';
+import { variableDue, variableRequest, takeVariables, VARIABLE_TAG } from './variable-core.mjs';
+import { diaryWork, diaryPrompt, parseDiary, thoughtDue, thoughtRequest, takeThought, heartInjection, chronicleAsk, parseChronicle, impressionDue, impressionRequest, impressionNotes, takeImpressions, IMPRESSION_TAG, fillPrompt, realDay, HEART_TAG } from './heart-core.mjs';
 
 const uniqueId = () => globalThis.crypto?.randomUUID?.() || `ym_${Date.now()}_${Math.random().toString(36).slice(2)}`;
 const equalBinding = (a, b) => !!a && !!b && bindingKey(a) === bindingKey(b);
@@ -355,6 +356,11 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                     try { adopt(snapshot.binding, { ...data, document: (await change(snapshot.binding, { id: id(), type: 'heartRevert', fromFloor: gone, at: Date.now() })).document }); }
                     catch (error) { console.warn('[忆幕] 删掉的楼层里的心迹没有撤回：', error?.message || error); }
                 }
+                // 变量同样：删掉的回复里写下的变化撤回。
+                if (!generating && (state.document?.variables?.records || []).some(record => record.by !== 'user' && record.from >= gone)) {
+                    try { adopt(snapshot.binding, { ...data, document: (await change(snapshot.binding, { id: id(), type: 'varRevert', fromFloor: gone, at: Date.now() })).document }); }
+                    catch (error) { console.warn('[忆幕] 删掉的楼层里的变量没有撤回：', error?.message || error); }
+                }
                 if (!data.sourceAvailable) { host.clear(); offered = false; state.error = '当前聊天原件尚未通过核对；请保存聊天后重新打开忆幕。'; }
                 state.loading = false; restoreRound(snapshot.binding); emit();
                 // 隐藏随原文一起核对：删层、改层、停用之后边界可能变了，这里只做核对与还原。
@@ -562,10 +568,13 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 if (controller.signal.aborted) break;
                 // 心间存照改由主模型写回复时顺带写（用户 2026-11-25），切片总结不再要痕迹与印象。
                 // 关系年表的节点仍跟着这一批要：直接依据这段正文拾（整段重做某一条时不要）。
+                // 2026-11-30 起，存照的依据「印象」（细小的观察，痕迹）又跟着这一批由总结模型拾，存照仍由主模型写。
+                let names = batch.redo || settings.diary === false ? null : { char: snapshot.name, user: snapshot.userName };
                 let chronicle = batch.redo ? null : chronicleAsk(settings, { char: snapshot.name, user: snapshot.userName }, jobDocument);
-                let prompt = summaryPrompt(snapshot.messages, batch, settings, { previousContext, chronicle });
-                if (!run.fitsPrompt(prompt) && previousContext.length) { previousContext = []; prompt = summaryPrompt(snapshot.messages, batch, settings, { chronicle }); }
-                // 年表是顺带要的：连接容量放不下时先让路，不能因为它让切片总结做不成。
+                let prompt = summaryPrompt(snapshot.messages, batch, settings, { previousContext, names, chronicle });
+                if (!run.fitsPrompt(prompt) && previousContext.length) { previousContext = []; prompt = summaryPrompt(snapshot.messages, batch, settings, { names, chronicle }); }
+                // 印象与年表是顺带要的：连接容量放不下时先让路，不能因为它们让切片总结做不成。
+                if (!run.fitsPrompt(prompt) && names) { names = null; prompt = summaryPrompt(snapshot.messages, batch, settings, { chronicle }); }
                 if (!run.fitsPrompt(prompt) && chronicle) { chronicle = null; prompt = summaryPrompt(snapshot.messages, batch, settings); }
                 if (!run.fitsPrompt(prompt)) throw new Error('完整切片与总结提示词超过此连接的可用输入容量，请选择容量足够的连接');
                 // 自动总结记下是怎么触发的（攒够楼层还是正文 token 先到），日志里可以核对。只记一轮的第一批。
@@ -613,7 +622,16 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                         return;
                     }
                 }
-                const observed = []; // 痕迹不再随切片总结记（心间存照改由主模型写）；旧痕迹仍可在心迹页手动合订。
+                // 印象（痕迹）单独存一笔，存不上只记一句，不影响已入库的切片。重新总结同一段时替换那一段原有的。
+                let observed = [];
+                if (names?.char && !controller.signal.aborted && !disposed && !localStops.has(key)) {
+                    try {
+                        const dateOf = floor => slices.find(entry => entry.source.start <= floor && entry.source.end >= floor)?.scenes?.find(scene => scene?.date)?.date || '';
+                        observed = parseObservations(response, { start: batch.start, end: batch.end }).map(({ n, ...item }) => { const date = dateOf(item.floor); return date ? { ...item, date: date.slice(0, 60) } : item; });
+                        const stale = (jobDocument.observations || []).some(item => item.floor >= batch.start && item.floor <= batch.end);
+                        if (observed.length || stale) { const result = await change(binding, { id: id(), type: 'observe', items: observed, range: { start: batch.start, end: batch.end }, at: Date.now() }); jobDocument = result.document; }
+                    } catch (error) { observed = []; console.warn('[忆幕] 印象未存入：', error?.message || error); }
+                }
                 // 年表节点同样单独存一笔，存不上只记一句，不影响已入库的切片。这一批之前没有年表还没读过的切片时，把年表进度推到这一批末尾。
                 let chronicled = [];
                 if (chronicle && !controller.signal.aborted && !disposed && !localStops.has(key)) {
@@ -785,17 +803,16 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
     async function startDiary({ force = false } = {}) {
         if (disposed || generating || !state.document?.enabled || !state.snapshot) return false;
         const binding = clone(state.snapshot.binding), key = bindingKey(binding);
-        const staged = stagedForDiary.has(key);
         if (jobs.has(key) || localStops.has(key)) { if (force) throw new Error('已有一轮整理在进行，请等它结束'); return false; }
         if (!force && !state.document.autoSummary) return false;
         const doc = clone(state.document), defaults = clone(state.defaults), settings = effectiveSettings(doc, defaults);
         const names = { char: String(state.snapshot.name || '').trim(), user: String(state.snapshot.userName || '').trim() };
         let work = names.char ? diaryWork(doc, settings) : null;
         if (!work) { stagedForDiary.delete(key); if (force) throw new Error(settings.diary === false && settings.chronicle === false ? '心间存照与关系年表都关着' : '没有新留意到的事或新记忆可合订'); return false; }
-        // 自动合订可以在设置里关掉（只留手动）。开着时：刚做完一次总结（切片或阶段），或攒够了没看过的痕迹。
-        if (!force && settings.diaryAuto === false) { stagedForDiary.delete(key); return false; }
-        if (!force && !staged && work.traces.length < DIARY_TRACE_TRIGGER) return false;
+        // 不再自动合订（用户 2026-11-30）：存照由主模型直接写，印象挂在存照下当依据；这里只剩心迹页里的手动「凝成存照」。
+        // 年表跟着切片总结走，自动时也不必再由这里补。
         stagedForDiary.delete(key);
+        if (!force) return false;
         const controller = new AbortController(); jobs.set(key, controller);
         let log = null;
         const retryState = { exhausted: false };
@@ -805,27 +822,27 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             let prompt = diaryPrompt(settings, names, work);
             while (!run.fitsPrompt(prompt) && work.slices.length > 0) { work = { ...work, slices: work.slices.slice(0, Math.floor(work.slices.length / 2)) }; prompt = diaryPrompt(settings, names, work); }
             while (!run.fitsPrompt(prompt) && work.traces.length > 1) { work = { ...work, traces: work.traces.slice(0, Math.ceil(work.traces.length / 2)) }; prompt = diaryPrompt(settings, names, work); }
-            if (!run.fitsPrompt(prompt) || !work.traces.length && !work.slices.length) throw new Error('日记整理的内容超过此连接的可用输入容量，请选择容量足够的连接');
+            if (!run.fitsPrompt(prompt) || !work.traces.length && !work.slices.length) throw new Error('凝成存照的内容超过此连接的可用输入容量，请选择容量足够的连接');
             const start = work.slices[0]?.source.start ?? Math.min(...work.traces.map(item => item.floor)), end = work.slices.at(-1)?.source.end ?? Math.max(...work.traces.map(item => item.floor));
-            if (isCurrent(binding)) { state.status = '正在合订日记'; emit(); }
+            if (isCurrent(binding)) { state.status = '正在凝成存照'; emit(); }
             log = openLog({ kind: 'diary', chat: chatLabel(binding), range: { start, end }, manual: force, prompt });
-            const response = await generateWithRetries(prompt, { ...run.options, signal: controller.signal }, { binding, label: '日记整理', start, end, retryState });
+            const response = await generateWithRetries(prompt, { ...run.options, signal: controller.signal }, { binding, label: '凝成存照', start, end, retryState });
             if (log?.id) note(() => journal.update(log.id, { raw: response, responseTokens: estimateTokens(response), durationMs: Date.now() - log.started }));
             if (controller.signal.aborted || disposed || localStops.has(key)) return false;
             const result = parseDiary(response, work);
             await change(binding, { id: id(), type: 'heartDiary', at: Date.now(), impressions: result.impressions, events: result.events, used: work.traces.map(item => item.id),
                 ...(work.slices.length ? { eventFloor: work.slices.at(-1).source.end } : {}) });
             closeLog(log, { status: 'success', impressions: result.impressions.length, events: result.events.length }); log = null;
-            if (isCurrent(binding)) { state.status = '已合订为日记'; emit(); }
+            if (isCurrent(binding)) { state.status = '已凝成存照'; emit(); }
             return true;
         } catch (error) {
             closeLog(log, { status: controller.signal.aborted ? 'cancelled' : 'error', error: error?.message || '未知错误', ...failedReply(log, error) }); log = null;
-            console.warn('[忆幕] 日记整理未完成：', error?.message || error);
+            console.warn('[忆幕] 凝成存照未完成：', error?.message || error);
             if (force) throw error;
             return false;
         } finally {
             if (jobs.get(key) === controller) jobs.delete(key);
-            closeLog(log, { status: 'cancelled', error: '本次日记整理未完成（已中止或被打断）' });
+            closeLog(log, { status: 'cancelled', error: '本次凝成存照未完成（已中止或被打断）' });
             emit();
         }
     }
@@ -869,7 +886,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                         const mid = Math.floor((batch.start + batch.end) / 2);
                         plan.splice(index, 1, { start: batch.start, end: mid }, { start: mid + 1, end: batch.end }); controller.fill.total = plan.length; index--; continue;
                     }
-                    if (isCurrent(binding)) { state.status = `正在补全第 ${shownFloor(batch.start)}—${shownFloor(batch.end)} 层的日记与年表`; emit(); }
+                    if (isCurrent(binding)) { state.status = `正在补全第 ${shownFloor(batch.start)}—${shownFloor(batch.end)} 层的印象与年表`; emit(); }
                     log = openLog({ kind: 'diary', chat: chatLabel(binding), range: { start: batch.start, end: batch.end }, manual: true, prompt });
                     const response = await generateWithRetries(prompt, { ...run.options, signal: controller.signal }, { binding, label: '补全', start: batch.start, end: batch.end, retryState });
                     if (log?.id) note(() => journal.update(log.id, { raw: response, responseTokens: estimateTokens(response), durationMs: Date.now() - log.started }));
@@ -884,8 +901,8 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                     controller.fill.done = index + 1; emit();
                 }
                 finished = !stopped() && controller.fill.done >= plan.length;
-                if (isCurrent(binding)) { state.status = finished ? '日记与年表已补全' : `补全停在第 ${controller.fill.done}／${plan.length} 批`; }
-                if (finished) notice('日记与年表已补全', 'success');
+                if (isCurrent(binding)) { state.status = finished ? '印象与年表已补全' : `补全停在第 ${controller.fill.done}／${plan.length} 批`; }
+                if (finished) notice('印象与年表已补全', 'success');
             } catch (error) {
                 closeLog(log, { status: controller.signal.aborted ? 'cancelled' : 'error', error: error?.message || '未知错误', ...failedReply(log, error) }); log = null;
                 if (!controller.signal.aborted && !disposed) {
@@ -896,10 +913,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 if (jobs.get(key) === controller) jobs.delete(key);
                 closeLog(log, { status: 'cancelled', error: '本次补全未完成（已中止或被打断）' });
                 emit();
-                // 新补的痕迹合订成日记：一次最多看四十条，没看完就接着订，最多八次。
-                if (finished) for (let round = 0; round < 8 && !disposed && isCurrent(binding) && (state.document?.observations || []).some(item => !item.used); round++) {
-                    try { if (!await startDiary({ force: true })) break; } catch (error) { console.warn('[忆幕] 补全后的日记合订未完成：', error?.message || error); break; }
-                }
+                // 补全只补印象与年表（用户 2026-11-30）：印象留给主模型写存照时引作依据，不再接着用总结模型合订。
             }
         })();
         emit();
@@ -920,8 +934,15 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             const books = (state.document?.companion?.books || []).map(book => book?.title).filter(Boolean);
             ({ item, cleaned: text } = takeThought(text, ask.names, { books }));
         }
-        if (ask.impressions) ({ items: impressions, cleaned: text } = takeImpressions(text, ask.names, state.document, { day: storyDay(state.document) }));
+        if (ask.impressions) ({ items: impressions, cleaned: text } = takeImpressions(text, ask.names, state.document, { day: storyDay(state.document), notes: ask.notes || [] }));
+        let changes = [];
+        if (ask.variables) ({ changes, cleaned: text } = takeVariables(text));
         if (text !== reply.text) await host.rewriteReply(ask.binding, reply.floor, text);
+        // 变量：这一层写了变化，或这一层上一次（重新生成前）写过，才存一笔；同一层只认最后留下的回复。
+        if (ask.variables && (changes.length || (state.document?.variables?.records || []).some(record => record.by !== 'user' && record.from === reply.floor))) {
+            try { await change(ask.binding, { id: id(), type: 'varSet', floor: reply.floor, replaceFloor: reply.floor, changes, at: Date.now() }); }
+            catch (error) { console.warn('[忆幕] 这一层的变量没有存下：', error?.message || error); }
+        }
         if (ask.thought) await change(ask.binding, { id: id(), type: 'heartThought', floor: reply.floor, at: Date.now(), ...(item ? { item } : {}) });
         // replaceFloor：同一层重新生成时，先撤回这一层上一次写下的存照，再记这一次的。
         if (ask.impressions) await change(ask.binding, { id: id(), type: 'heartDiary', at: Date.now(), impressions, events: [], used: [], impressionFloor: reply.floor, replaceFloor: reply.floor });
@@ -974,8 +995,8 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             // payload.heart：连同那份文件的日记、心迹、年表一起带（服务端按条并入）。记忆带入了而这一步没成时，照实说。
             const result = await api.manageAssign(item, binding, { fromFloor: 1, hash: hashes[0] }, id(), { heart: payload.heart === true });
             if (isCurrent(binding)) { adopt(binding, result); emit(); }
-            if (result.heartError) notice(`已带入 ${result.adopted} 条独立记忆，日记心迹没有带成：${result.heartError}`, 'warning');
-            else notice(`已带入 ${result.adopted} 条独立记忆${result.heart ? '，连同日记心迹' : ''}`, 'success');
+            if (result.heartError) notice(`已带入 ${result.adopted} 条独立记忆，存照心迹没有带成：${result.heartError}`, 'warning');
+            else notice(`已带入 ${result.adopted} 条独立记忆${result.heart ? '，连同存照心迹' : ''}`, 'success');
             return true;
         }
         // Import archives are usable on the homepage too. They do not require
@@ -1111,7 +1132,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         }
         if (type === 'heartDiary') {
             await startDiary({ force: true });
-            notice('已合订为日记', 'success');
+            notice('已凝成存照', 'success');
             return true;
         }
         if (type === 'heartImport') {
@@ -1129,7 +1150,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         if (type === 'heartClear') {
             const loose = payload.scope === 'loose';
             await change(binding, { id: id(), type: 'heartClear', at: Date.now(), ...(loose ? { scope: 'loose' } : {}) });
-            notice(loose ? '待凝定的印象已清空' : '已清空', 'success');
+            notice(loose ? '印象已清空' : '已清空', 'success');
             return true;
         }
         if (type === 'heartEdit') {
@@ -1144,12 +1165,21 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             const floor = Number.isSafeInteger(item.floor) && item.floor >= 1 && item.floor <= total ? item.floor : total;
             const about = String(item.about || '').trim(), who = plain(about).replace(/[《》]/g, '');
             const group = !about || who === plain(snapshot.userName) || ['你', '用户'].includes(who) ? 'you' : ['自己', '我', plain(snapshot.name)].includes(who) ? 'self' : /[《》]/.test(about) ? 'books' : 'others';
-            const built = payload.kind === 'impression' ? { about, text: item.text, day: realDay(Date.now()) }
-                : payload.kind === 'thought' ? { group, about: group === 'you' ? String(snapshot.userName || '').trim() || '你' : group === 'self' ? '自己' : about, text: item.text, floor }
-                : { title: item.title, text: item.text, floor, ...(item.date ? { date: item.date } : {}) };
+            const story = item.date ? { date: item.date } : {};
+            const built = payload.kind === 'impression' ? { about, text: item.text, day: realDay(Date.now()), ...story }
+                : payload.kind === 'thought' ? { group, about: group === 'you' ? String(snapshot.userName || '').trim() || '你' : group === 'self' ? '自己' : about, text: item.text, floor, ...story }
+                : { title: item.title, text: item.text, floor, ...story };
             await change(binding, { id: id(), type: 'heartAdd', kind: payload.kind, item: built, at: Date.now() });
             return true;
         }
+        // 变量记录页：改或补记一项（记为用户改的，删楼与重新生成不撤回）、锁定、删除。
+        if (type === 'varEdit') {
+            const { itemId, entity, key: name, value, temp } = payload;
+            await change(binding, { id: id(), type: 'varEdit', ...(itemId ? { itemId } : {}), entity, key: name, value, temp: temp === true, floor: snapshot.messages.length, at: Date.now() });
+            return true;
+        }
+        if (type === 'varLock') { await change(binding, { id: id(), type: 'varLock', itemId: payload.itemId, lock: payload.lock === true, at: Date.now() }); return true; }
+        if (type === 'varRemove') { await change(binding, { id: id(), type: 'varRemove', itemId: payload.itemId, at: Date.now() }); return true; }
         if (type === 'heartFill') { await startHeartFill({ range: payload.range || null, perBatch: payload.perBatch }); return true; }
         if (type === 'purge') {
             if (!['all', 'traces'].includes(payload.scope)) throw new Error('清理范围无效');
@@ -1385,13 +1415,16 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             const carried = heartInjection(doc, settings, snapshot, { type, recalledAt: recallAtMap(snapshot.binding) });
             const plain = ['', 'normal', 'swipe', 'regenerate'].includes(type || '');
             const due = plain ? thoughtDue(doc, settings, snapshot, type) : null, ask = due ? thoughtRequest(settings, names) : '';
-            const dueImpressions = plain ? impressionDue(doc, settings, snapshot, type) : null, askImpressions = dueImpressions ? impressionRequest(settings, names, doc) : '';
-            const text = [carried.text, ask, askImpressions].filter(Boolean).join('\n\n');
+            const dueImpressions = plain ? impressionDue(doc, settings, snapshot, type) : null, notes = dueImpressions ? impressionNotes(doc) : [], askImpressions = dueImpressions ? impressionRequest(settings, names, doc, notes) : '';
+            // 变量记录：开着就每一轮都带上当前状态与「写下变化」的要求（用户 2026-11-30）。
+            const askVariables = plain && variableDue(settings, snapshot, type) ? variableRequest(doc, settings, snapshot, type) : '';
+            const text = [carried.text, ask, askImpressions, askVariables].filter(Boolean).join('\n\n');
             if (!text || !host.offerHeart(text)) return;
             if (carried.ids.length) rememberRecall(snapshot.binding, carried.ids.map(value => ({ id: value })));
-            if (ask || askImpressions) {
-                thoughtAsk = { binding: clone(snapshot.binding), floor: (due || dueImpressions).floor, names, generation: ticket, thought: Boolean(ask), impressions: Boolean(askImpressions) };
-                host.veilHeart?.([ask ? HEART_TAG : '', askImpressions ? IMPRESSION_TAG : ''].filter(Boolean));
+            if (ask || askImpressions || askVariables) {
+                const floor = (due || dueImpressions)?.floor ?? snapshot.messages.length + (type === 'swipe' ? 0 : 1);
+                thoughtAsk = { binding: clone(snapshot.binding), floor, names, generation: ticket, thought: Boolean(ask), impressions: Boolean(askImpressions), notes: notes.map(item => item.id), variables: Boolean(askVariables) };
+                host.veilHeart?.([ask ? HEART_TAG : '', askImpressions ? IMPRESSION_TAG : '', askVariables ? VARIABLE_TAG : ''].filter(Boolean));
             }
         } catch (error) { console.warn('[忆幕] 心迹这一轮未带入：', error?.message || error); }
     }

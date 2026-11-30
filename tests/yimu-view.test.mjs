@@ -937,8 +937,9 @@ test('trigger floor count sits right after the token trigger, carries no hover h
     assert.equal(rows.indexOf(floors.closest('.ym-setting-row')), rows.indexOf(trigger.closest('.ym-setting-row')) + 1);
     assert.equal(floors.type, 'number'); assert.equal(floors.min, '0'); assert.equal(floors.placeholder, '10');
     // 设置页各项不再带悬停提示。
-    for (const key of ['自动总结触发', '正文保留层数', '关系年表', '心间存照', '自动合订为存照', '每次最多注入切片']) assert.equal(f.get(key).closest('.ym-setting-row').title || '', '', key);
-    assert.match(f.get('自动合订为存照').closest('.ym-settings-group').textContent, /心迹脉络.*每条印象字数上限/s);
+    for (const key of ['自动总结触发', '正文保留层数', '关系年表', '心间存照', '年表字数上限', '每次最多注入切片']) assert.equal(f.get(key).closest('.ym-setting-row').title || '', '', key);
+    assert.match(f.get('存照字数上限').closest('.ym-settings-group').textContent, /心迹脉络.*存照字数上限.*存照随记忆带入.*关系年表.*年表字数上限.*心迹字数上限/s);
+    assert.equal(f.get('自动合订为存照'), undefined, '自动合订已去掉');
     // 设置页不带说明小字（用户 2026-11-26）。
     assert.equal(group.ownerDocument.querySelector('.ym-setting-note'), null);
     assert.equal(floors.value, '10');
@@ -1394,7 +1395,7 @@ test('the paired update notice is visible in settings without leaking a memory n
     view.render(state({document:{...state().document,entries:[entry({candidate:{text:'新稿'}})]},status:'两版记忆，请确认采用哪一版'}));
     d.get('设置').click();const notice=d.document.querySelector('.ym-status');assert.equal(notice.hidden,true);
     d.document.querySelector('.ym-version-tag').click();await d.flush();
-    assert.equal(notice.hidden,false);assert.equal(notice.textContent,'忆幕前端 v0.8.82 的修订请使用忆幕安装器落盘；服务端未变更时无需单独升级服务端功能。');assert.equal(requests.length,0);assert.deepEqual(actions,[]);
+    assert.equal(notice.hidden,false);assert.equal(notice.textContent,'忆幕前端 v0.8.83 的修订请使用忆幕安装器落盘；服务端未变更时无需单独升级服务端功能。');assert.equal(requests.length,0);assert.deepEqual(actions,[]);
     d.get('记忆').click();assert.equal(notice.hidden,true);d.get('设置').click();assert.equal(notice.hidden,false);
     view.render(state({document:{...state().document,entries:[entry({candidate:{text:'新稿'}})]},status:'两版记忆，请确认采用哪一版'}));
     assert.equal(notice.hidden,true);assert.doesNotMatch(notice.textContent,/两版/);
@@ -1527,7 +1528,7 @@ test('standalone manifest and styles stay within Yimu and include narrow-screen 
     const pkg = JSON.parse(await readFile(new URL('package.json', root), 'utf8'));
     const css = await readFile(new URL('style.css', root), 'utf8');
     assert.equal(manifest.generate_interceptor, 'yimuGenerationInterceptor');
-    assert.equal(manifest.js, `index.bundle.mjs?v=${manifest.version}`); assert.equal(manifest.css, `style.css?v=${manifest.version}`); assert.equal(manifest.version, '0.8.82'); assert.equal(pkg.version, '0.8.37');
+    assert.equal(manifest.js, `index.bundle.mjs?v=${manifest.version}`); assert.equal(manifest.css, `style.css?v=${manifest.version}`); assert.equal(manifest.version, '0.8.83'); assert.equal(pkg.version, '0.8.38');
     assert.match(css, /max-width: 480px/); assert.match(css, /100dvh/); assert.match(css, /overflow-wrap: anywhere/); assert.match(css, /prefers-reduced-motion/);
     assert.doesNotMatch(css, /(?:^|\n)(?:body|html|#chat|#send_form)\s*[{,]/);
     assert.match(css, /url\('\.\/logo\.svg'\)/);
@@ -1803,7 +1804,7 @@ test('带入本聊天 offers 连同日记心迹 only while confirming and only f
     assert.equal(shown('chat-b.json'), false);
     confirm('chat-b.json').click();
     assert.equal(confirm('chat-b.json').textContent, '再点确认'); assert.equal(shown('chat-b.json'), true);
-    assert.equal(toggle('chat-b.json').textContent, '连同日记心迹'); assert.equal(toggle('chat-b.json').tagName, 'BUTTON');
+    assert.equal(toggle('chat-b.json').textContent, '连同存照心迹'); assert.equal(toggle('chat-b.json').tagName, 'BUTTON');
     assert.equal(toggle('chat-b.json').getAttribute('aria-pressed'), 'false');
     assert.equal(toggle('chat-b.json').parentNode, confirm('chat-b.json').parentNode); assert.equal(toggle('chat-b.json').parentNode.className, 'ym-manage-file-actions');
     assert.equal(toggle('chat-b.json').parentNode.parentNode.className, 'ym-manage-file-meta');

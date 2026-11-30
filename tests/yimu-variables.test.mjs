@@ -1,0 +1,110 @@
+// 变量记录：数据规则（改值压历史、撤回、锁定、数量增减、续接、合并）、主模型那一段的要求与摘取、状态页的分组。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createDocument, applyOperation, validateDocument, DEFAULTS, validateSettings } from '../yimu/contract.mjs';
+import { carryVariables, mergeVariables, variableLive, TEMP_FLOORS } from '../yimu/variable-contract.mjs';
+import { variableDue, variableRequest, variableLines, takeVariables, VARIABLE_TAG, VARIABLE_ALL } from '../yimu/variable-core.mjs';
+import { variableGroups } from '../yimu/variable-view.mjs';
+
+const binding = { avatar: 'Var.png', file: 'Var-chat', integrity: 'var_identity' };
+const fresh = () => ({ ...createDocument(binding), enabled: true });
+let seq = 0;
+const apply = (doc, op) => applyOperation(doc, { id: `op_${++seq}`, at: 1000 + seq, ...op }).document;
+const set = (doc, floor, changes, replace = true) => apply(doc, { type: 'varSet', floor, changes, ...(replace ? { replaceFloor: floor } : {}) });
+const value = (doc, entity, key) => doc.variables?.records.find(item => item.entity === entity && item.key === key);
+
+test('settings: off by default, a temp window of 20 floors, both bounded', () => {
+    assert.deepEqual([DEFAULTS.variables, DEFAULTS.variableTemp], [false, 20]);
+    assert.deepEqual(validateSettings({ variables: true, variableTemp: 30 }), { variables: true, variableTemp: 30 });
+    assert.throws(() => validateSettings({ variableTemp: 0 }), /超出范围/);
+    assert.throws(() => validateSettings({ variables: 'yes' }), /开关/);
+});
+
+test('a change pushes the old value into history; a re-roll of that floor takes back only that floor; deleting floors takes back from there on', () => {
+    let doc = set(fresh(), 3, [{ entity: '林夏', key: '鞋', op: 'set', value: '白色帆布鞋' }, { entity: '钥匙', key: '位置', op: 'set', value: '玄关抽屉' }]);
+    doc = set(doc, 7, [{ entity: '林夏', key: '鞋', op: 'set', value: '黑色短靴' }]);
+    assert.deepEqual([value(doc, '林夏', '鞋').value, value(doc, '林夏', '鞋').from, value(doc, '林夏', '鞋').history.map(item => [item.value, item.from])], ['黑色短靴', 7, [['白色帆布鞋', 3]]]);
+    // 第 7 层重新生成：这次写的是别的，先撤回第 7 层上一次写的。
+    doc = set(doc, 7, [{ entity: '林 夏', key: '鞋', op: 'set', value: '赤脚' }]);
+    assert.deepEqual([value(doc, '林夏', '鞋').value, value(doc, '林夏', '鞋').history.length], ['赤脚', 1], '同名不分空格，只认最后留下的回复');
+    // 第 7 层重新生成后什么都没写：第 7 层的那次撤回，回到第 3 层的值。
+    doc = set(doc, 7, []);
+    assert.equal(value(doc, '林夏', '鞋').value, '白色帆布鞋');
+    // 删掉第 3 层起的回复：第 3 层才有的两项整条去掉。
+    doc = apply(doc, { type: 'varRevert', fromFloor: 3 });
+    assert.equal(doc.variables, undefined);
+    assert.doesNotThrow(() => validateDocument(doc));
+});
+
+test('quantities shift the first number in place; clearing, temp states, locks and user edits behave as written', () => {
+    let doc = set(fresh(), 2, [{ entity: '止痛药', key: '数量', op: 'set', value: '剩 3 片' }, { entity: '林夏', key: '状况', op: 'temp', value: '淋湿了' }]);
+    doc = set(doc, 4, [{ entity: '止痛药', key: '数量', op: 'sub', value: '1' }, { entity: '硬币', key: '数量', op: 'add', value: '2' }, { entity: '火柴', key: '数量', op: 'sub', value: '1' }]);
+    assert.deepEqual([value(doc, '止痛药', '数量').value, value(doc, '硬币', '数量').value, value(doc, '火柴', '数量')], ['剩 2 片', '2', undefined], '没有的东西减不了');
+    const wet = value(doc, '林夏', '状况');
+    assert.equal(wet.temp, true);
+    assert.equal(variableLive(wet, 2 + TEMP_FLOORS, TEMP_FLOORS), true); assert.equal(variableLive(wet, 3 + TEMP_FLOORS, TEMP_FLOORS), false, '一时的状态过了期就不带');
+    doc = set(doc, 5, [{ entity: '林夏', key: '状况', op: 'set', value: '' }]);
+    assert.deepEqual([value(doc, '林夏', '状况').value, variableLive(value(doc, '林夏', '状况'), 6)], ['', false], '清空了的不带，记录还在');
+    // 锁定：模型改不动；用户改的不被撤回。
+    const pill = value(doc, '止痛药', '数量');
+    doc = apply(doc, { type: 'varLock', itemId: pill.id, lock: true });
+    doc = set(doc, 8, [{ entity: '止痛药', key: '数量', op: 'set', value: '没了' }]);
+    assert.equal(value(doc, '止痛药', '数量').value, '剩 2 片');
+    doc = apply(doc, { type: 'varEdit', itemId: pill.id, entity: '止痛药', key: '数量', value: '剩 5 片', floor: 9 });
+    doc = apply(doc, { type: 'varRevert', fromFloor: 9 });
+    assert.deepEqual([value(doc, '止痛药', '数量').value, value(doc, '止痛药', '数量').by], ['剩 5 片', 'user']);
+    assert.throws(() => apply(doc, { type: 'varEdit', itemId: pill.id, entity: '硬币', key: '数量', value: '1' }), /同名/);
+    doc = apply(doc, { type: 'varRemove', itemId: pill.id });
+    assert.equal(value(doc, '止痛药', '数量'), undefined);
+    // 清空记忆时一并清掉。
+    doc = apply(doc, { type: 'purge', scope: 'all', expectedRevision: doc.revision });
+    assert.equal(doc.variables, undefined);
+});
+
+test('continuation carries the state at the cutoff; a backup merge keeps what is here and adds what is missing', () => {
+    let doc = set(fresh(), 3, [{ entity: '林夏', key: '鞋', op: 'set', value: '帆布鞋' }]);
+    doc = set(doc, 9, [{ entity: '林夏', key: '鞋', op: 'set', value: '短靴' }, { entity: '阿青', key: '去向', op: 'set', value: '北境' }]);
+    const carried = carryVariables(doc.variables, 5);
+    assert.deepEqual(carried.records.map(item => [item.entity, item.value, item.history.length]), [['林夏', '帆布鞋', 0]]);
+    const other = set(fresh(), 2, [{ entity: '林夏', key: '鞋', op: 'set', value: '拖鞋' }, { entity: '猫', key: '位置', op: 'set', value: '窗台' }]);
+    const merged = mergeVariables(doc.variables, other.variables);
+    assert.deepEqual(merged.records.map(item => [item.entity, item.value]), [['林夏', '短靴'], ['阿青', '北境'], ['猫', '窗台']]);
+});
+
+test('the request lists live state (all of it while short) and asks for changes in a fixed block; the block is lifted out of the reply', () => {
+    let doc = set(fresh(), 2, [{ entity: '林夏', key: '鞋', op: 'set', value: '帆布鞋' }, { entity: '林夏', key: '状况', op: 'temp', value: '淋湿了' }, { entity: '旧伞', key: '位置', op: 'set', value: '' }]);
+    const snapshot = { mainApi: 'openai', name: '林夏', userName: '小满', messages: Array.from({ length: 5 }, () => ({ mes: '……' })) };
+    const settings = { ...DEFAULTS, variables: true };
+    assert.ok(variableDue(settings, snapshot, 'normal')); assert.ok(!variableDue({ ...settings, variables: false }, snapshot)); assert.ok(!variableDue(settings, { ...snapshot, mainApi: 'kobold' }));
+    assert.ok(!variableDue(settings, snapshot, 'quiet'), '后台静默生成不带');
+    const ask = variableRequest(doc, settings, snapshot, 'normal');
+    assert.ok(ask.startsWith('<yimu_state>') && ask.includes('林夏｜鞋：帆布鞋') && ask.includes('林夏｜状况：淋湿了（一时的）') && !ask.includes('旧伞'));
+    assert.ok(ask.includes(`<${VARIABLE_TAG}>`) && ask.includes('~=') && ask.includes('-='));
+    assert.ok(!variableRequest(fresh(), settings, snapshot).includes('<yimu_state>'), '还没有记录时只有要求');
+    // 多了只带最近提到的对象与角色、用户自己。
+    const many = Array.from({ length: VARIABLE_ALL + 5 }, (_, index) => ({ entity: `物件${index}`, key: '位置', op: 'set', value: '某处' }));
+    let big = set(fresh(), 2, many.slice(0, 16)); big = set(big, 3, many.slice(16, 32)); big = set(big, 4, many.slice(32));
+    big = set(big, 4, [...many.slice(32), { entity: '林夏', key: '鞋', op: 'set', value: '帆布鞋' }]);
+    const spoken = { ...snapshot, messages: [...snapshot.messages, { mes: '她把物件3放回了柜子。' }] };
+    assert.deepEqual(variableLines(big, settings, spoken).map(item => item.entity).sort(), ['林夏', '物件3'].sort());
+    const reply = `她换了鞋。\n\n<${VARIABLE_TAG}>\n林夏｜鞋 = 黑色短靴\n- 止痛药 | 数量 -= 1 片\n林夏｜状况 ~= 脸红（一时的）\n旧伞｜位置 =\n这一行不合格式\n</${VARIABLE_TAG}>`;
+    const taken = takeVariables(reply);
+    assert.equal(taken.cleaned, '她换了鞋。');
+    assert.deepEqual(taken.changes, [{ entity: '林夏', key: '鞋', op: 'set', value: '黑色短靴' }, { entity: '止痛药', key: '数量', op: 'sub', value: '1' },
+        { entity: '林夏', key: '状况', op: 'temp', value: '脸红' }, { entity: '旧伞', key: '位置', op: 'set', value: '' }]);
+    assert.deepEqual(takeVariables(`甲<${VARIABLE_TAG}>\n林夏｜鞋 = 半截`), { changes: [], cleaned: '甲' }, '截断在半段：不收，正文里照样去掉');
+    assert.deepEqual(takeVariables('没有这一段。'), { changes: [], cleaned: '没有这一段。' });
+    // 摘出来的变化直接能存。
+    doc = set(doc, 6, taken.changes);
+    assert.deepEqual([value(doc, '林夏', '鞋').value, value(doc, '林夏', '状况').value, value(doc, '旧伞', '位置')], ['黑色短靴', '脸红', undefined], '本来就没有的，清空不新建');
+});
+
+test('the 状态 page groups by object: the character and the user first, then the latest change; search filters', () => {
+    let doc = set(fresh(), 2, [{ entity: '钥匙', key: '位置', op: 'set', value: '玄关' }, { entity: '小满', key: '外套', op: 'set', value: '风衣' }]);
+    doc = set(doc, 4, [{ entity: '猫', key: '位置', op: 'set', value: '窗台' }, { entity: '林夏', key: '鞋', op: 'set', value: '短靴' }, { entity: '林夏', key: '状况', op: 'temp', value: '淋湿' }]);
+    const state = { document: doc, snapshot: { name: '林夏', userName: '小满', messages: Array.from({ length: 40 }, () => ({})) } };
+    const groups = variableGroups(state);
+    assert.deepEqual(groups.map(group => group.entity), ['林夏', '小满', '猫', '钥匙']);
+    assert.deepEqual(groups[0].items.map(item => [item.key, item.live, item.expired]), [['鞋', true, false], ['状况', false, true]]);
+    assert.deepEqual(variableGroups(state, '窗').map(group => group.entity), ['猫']);
+});

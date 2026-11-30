@@ -32,7 +32,7 @@ test('the registry: every effect is one entry with a label, an icon, a parameter
         const entry = EFFECTS[type];
         assert.equal(typeof entry.label, 'string'); assert.equal(typeof entry.icon, 'string'); assert.equal(typeof entry.apply, 'function');
         assert.ok(entry.params.length >= 1);
-        for (const param of entry.params) assert.ok(['range', 'choice', 'color'].includes(param.kind), `${type}.${param.key}`);
+        for (const param of entry.params) assert.ok(['range', 'choice', 'color', 'seed'].includes(param.kind), `${type}.${param.key}`);
         const effect = createEffect(type);
         assert.match(effect.id, /^fx_/); assert.equal(effect.on, true);
         assert.ok(Number.isFinite(entry.spread(effect)));

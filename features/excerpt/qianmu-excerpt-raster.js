@@ -111,13 +111,15 @@ export async function effectLayer(document, content, element, scale, palette) {
 }
 
 // 导出（与取色）用：这一页上有效果的图层各算一张原大的效果图，返回 元素 id → {x, y, w, h, src(data: PNG)}，交给 buildPage 的 ctx.fx。
-export async function pageFxMap(document, doc, page, info, ctx, css, {signal} = {}) {
+// scale：每页面 px 算几个像素（放大导出时大于 1；长边仍限在 MAX_EDGE 以内）。
+export async function pageFxMap(document, doc, page, info, ctx, css, {signal, scale: wanted = 1} = {}) {
     const map = new Map();
     for (const element of page.elements) {
         if (!hasEffects(element) || element.hidden && ctx.omitHidden) continue;
-        const scale = fullScale(contentBox(element));
+        const box = contentBox(element), scale = Math.min(Math.max(1, wanted), MAX_EDGE / Math.max(box.W, box.H));
         const content = await renderLayerContent(document, doc, element, info, ctx, css, {scale, signal});
         let layer = null;
+        // 效果图放回框里按页面 px 摆，图本身可以比页面 px 大（放大导出时更细）。
         try {
             layer = await effectLayer(document, content, element, scale, doc.palette);
             map.set(element.id, {x: layer.x, y: layer.y, w: layer.w, h: layer.h, src: layer.canvas.toDataURL('image/png')});

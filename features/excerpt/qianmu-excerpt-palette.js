@@ -66,6 +66,12 @@ export function applyPalette(value) {
         for (const gradKey of ['fillGrad', 'colorGrad', 'strokeGrad']) {
             for (const stop of props[gradKey]?.stops || []) if (stop.ref) take(stop, 'color', stop.ref, () => { delete stop.ref; });
         }
+        // 文本框里局部样式的颜色（字色、底色、描边色）。
+        for (const run of element.spans || []) {
+            if (!run.refs) continue;
+            for (const [key, ref] of Object.entries(run.refs)) take(run, key, ref, () => { delete run.refs[key]; });
+            if (!Object.keys(run.refs).length) delete run.refs;
+        }
         for (const effect of props.effects || []) {
             if (!effect.refs) continue;
             for (const [key, ref] of Object.entries(effect.refs)) take(effect, key, ref, () => { delete effect.refs[key]; });

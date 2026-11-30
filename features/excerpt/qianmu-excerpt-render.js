@@ -1,7 +1,9 @@
 // 书摘成图 · 排版与出图。编辑页与导出用同一个 buildPage：编辑页把它放进影子根（样式与 ST 互不影响），
 // 导出时把同一棵节点序列化进 SVG 的 foreignObject 再画到画布上——所见即所得，竖排、两端对齐、模板 CSS 都由浏览器排。
 // 正文在各页正文框之间流动：逐框用真实排版量出能放下多少字（二分），排不下就加续页。
-import {PAGE_WIDTH, MAX_PAGES, PAGE_BREAK, pageHeight} from './qianmu-excerpt-doc.js';
+import {PAGE_WIDTH, MAX_PAGES, MAX_PAGE_HEIGHT, MIN_PAGE_HEIGHT, PAGE_BREAK, pageHeight} from './qianmu-excerpt-doc.js';
+import {fillRuns} from './qianmu-excerpt-spans.js';
+import {growElements, longPageHeight, stretchBackgrounds, LONG_MARGIN} from './qianmu-excerpt-long.js';
 import {shapePath, pageShapePath} from './qianmu-excerpt-shape.js';
 import {gradientCss, svgGradient, dashArray, featherMaskUrl} from './qianmu-excerpt-paint.js';
 
@@ -225,7 +227,7 @@ export function buildElement(document, doc, page, element, layoutPage, ctx, z) {
         return node;
     }
     node.setAttribute('style', elementCss(element, style));
-    if (element.kind === 'text') node.textContent = element.text;
+    if (element.kind === 'text') fillRuns(document, node, element.text, element.spans);
     else if (element.kind === 'dialog') {
         (element.lines || []).forEach((line, index) => {
             const say = document.createElement('p'), who = document.createElement('span'), words = document.createElement('span');
@@ -581,6 +583,20 @@ export function createMeasurer(document, css) {
             return vertical ? box.scrollWidth <= box.clientWidth + 1 : box.scrollHeight <= box.clientHeight + 1;
         },
         fill(paragraphs, cont) { fillParagraphs(document, box, paragraphs, cont); },
+        // 长图页：框里现在的字要多高。横排把高放开量；竖排的列高越长列越少，框宽里放不下时找放得下的最短列高（放不下就是 limit）。
+        need(element, limit = MAX_PAGE_HEIGHT) {
+            const was = box.style.height;
+            try {
+                if (!element.vertical) { box.style.height = 'auto'; return box.offsetHeight; }
+                const fitsAt = h => { box.style.height = `${h}px`; return box.scrollWidth <= box.clientWidth + 1; };
+                // 竖排只往长里放：现在的列高放得下就不动（缩短会把一列字折成几列）。
+                if (fitsAt(Math.min(limit, Math.max(1, element.h)))) return element.h;
+                if (!fitsAt(limit)) return limit;
+                let low = 1, high = limit;
+                while (high - low > 1) { const middle = Math.floor((low + high) / 2); if (fitsAt(middle)) high = middle; else low = middle; }
+                return high;
+            } finally { box.style.height = was; }
+        },
         dispose() { host.remove(); },
     };
 }
@@ -637,10 +653,49 @@ function flowPage(measurer, doc, bodies, ctx, pos, segmentEnd, hints) {
 }
 const flowBodies = page => page.elements.filter(element => element.kind === 'body' && !element.hidden).sort((a, b) => a.flow - b.flow);
 
+// 长图页：前面几个正文框照常整框排，最后一个正文框收下这一段剩下的全部正文、按字长高；要高过长图上限时退回分页（排到续页）。
+// 看得见的文本框也按字长高。量好以后挪动元素、定页高（见 qianmu-excerpt-long.js），记到 page.h。
+function flowLong(measurer, doc, page, bodies, ctx, pos, segmentEnd, hints) {
+    const slices = {}, needs = new Map();
+    let cursor = pos;
+    bodies.forEach((element, index) => {
+        if (doc.body[cursor] === '\n' && cursor < segmentEnd) cursor++;
+        if (index < bodies.length - 1) {
+            const count = fitCount(measurer, doc, element, ctx, cursor, segmentEnd, hints?.get(element.id));
+            hints?.set(element.id, count);
+            slices[element.id] = {start: cursor, end: cursor + count}; cursor += count;
+            return;
+        }
+        const cap = Math.max(MIN_PAGE_HEIGHT, MAX_PAGE_HEIGHT - Math.max(0, element.y) - LONG_MARGIN.max);
+        measurer.prepare(doc, element, ctx);
+        const {paragraphs, cont} = bodyParagraphs(doc.body, cursor, segmentEnd);
+        measurer.fill(paragraphs, cont);
+        const need = measurer.need(element, cap);
+        if (need <= cap) { needs.set(element.id, need); slices[element.id] = {start: cursor, end: segmentEnd}; cursor = segmentEnd; return; }
+        element.h = cap;
+        const count = fitCount(measurer, doc, element, ctx, cursor, segmentEnd, hints?.get(element.id));
+        hints?.set(element.id, count);
+        slices[element.id] = {start: cursor, end: cursor + count}; cursor += count;
+    });
+    return {slices, cursor, needs};
+}
+function fitLongPage(measurer, doc, page, needs, ctx, before) {
+    for (const element of page.elements) {
+        if (element.kind !== 'text' || element.hidden) continue;
+        measurer.prepare(doc, element, ctx);
+        needs.set(element.id, measurer.need(element));
+    }
+    growElements(page.elements, needs);
+    const height = longPageHeight(page.elements, {min: MIN_PAGE_HEIGHT, max: MAX_PAGE_HEIGHT});
+    stretchBackgrounds(page.elements, before, height);
+    page.h = height;
+    return height;
+}
+
 // 排整份稿：返回每页的高度与各正文框分到的正文区间；需要时在 doc.pages 末尾补续页、去掉排空的自动续页。
 // hints：框 id → 上次排到的字数（同一张排版台里跨次复用，只用来加快试排）。
 export function layoutDoc(doc, {measurer, ctx = {}, makePage, hints = null}) {
-    const body = doc.body, height = pageHeight(doc);
+    const body = doc.body, height = pageHeight(doc), long = doc.ratio === 'long';
     const pages = [];
     let pos = 0, stuck = false;
     for (let index = 0; ; index++) {
@@ -656,14 +711,15 @@ export function layoutDoc(doc, {measurer, ctx = {}, makePage, hints = null}) {
         const breakAt = body.indexOf(PAGE_BREAK, pos);
         const segmentEnd = breakAt < 0 ? body.length : breakAt;
         const startedAt = pos;
-        let slices = {};
+        let slices = {}, needs = new Map();
         if (bodies.length) {
-            const flowed = flowPage(measurer, doc, bodies, ctx, pos, segmentEnd, hints);
-            slices = flowed.slices; pos = flowed.cursor;
+            const flowed = long ? flowLong(measurer, doc, page, bodies, ctx, pos, segmentEnd, hints) : flowPage(measurer, doc, bodies, ctx, pos, segmentEnd, hints);
+            slices = flowed.slices; pos = flowed.cursor; needs = flowed.needs || needs;
             if (pos >= segmentEnd && segmentEnd < body.length) pos = segmentEnd + 1;
             else if (pos === startedAt && pos < body.length) stuck = true;
         }
-        pages.push({id: page.id, h: height, slices, start: startedAt,
+        const pageH = long ? fitLongPage(measurer, doc, page, needs, ctx, page.h || height) : height;
+        pages.push({id: page.id, h: pageH, slices, start: startedAt,
             breakBefore: startedAt > 0 && body[startedAt - 1] === PAGE_BREAK ? startedAt - 1 : -1});
         if (stuck) break;
     }
@@ -730,14 +786,15 @@ export async function embedFonts(usage, {faces, fetch: fetcher = globalThis.fetc
 }
 
 const XHTML = 'http://www.w3.org/1999/xhtml';
-export function pageSvg(document, pageNode, css, width, height) {
+// outW／outH：画出来的图多大（像素）；页面照原来的页面 px 排，整张按比例缩放上去（矢量，字是清楚的）。
+export function pageSvg(document, pageNode, css, width, height, outW = width, outH = height) {
     const wrapper = document.createElementNS(XHTML, 'div');
     wrapper.setAttribute('style', `width:${width}px;height:${height}px;margin:0;padding:0`);
     const style = document.createElementNS(XHTML, 'style');
     style.textContent = css;
     wrapper.append(style, pageNode);
     const xml = new document.defaultView.XMLSerializer().serializeToString(wrapper);
-    return `<svg xmlns="${SVG_NS}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><foreignObject x="0" y="0" width="${width}" height="${height}">${xml}</foreignObject></svg>`;
+    return `<svg xmlns="${SVG_NS}" width="${outW}" height="${outH}" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none"><foreignObject x="0" y="0" width="${width}" height="${height}">${xml}</foreignObject></svg>`;
 }
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -773,7 +830,9 @@ export function canvasToPng(canvas) {
 
 // 一页画成画布：有形状内模糊时，从下往上逐个先画出它下面的画面、取那一块模糊后垫进这个元素，最后整页再画一次。
 // context 同 buildPage；返回的画布由调用方释放。
-export async function renderPageCanvas(document, doc, page, info, context, css, {signal, blurRegion} = {}) {
+// out：导出尺寸 {width, height, draw: {x, y, w, h}}——页面画成 draw.w × draw.h，放在 width × height 的画布里（留出的边透明）；不给就是原大。
+// 形状内模糊用的底图仍按原大画（模糊过的画面放大也看不出）。
+export async function renderPageCanvas(document, doc, page, info, context, css, {signal, blurRegion, out = null} = {}) {
     const width = PAGE_WIDTH, height = Math.round(info.h);
     const blurImages = new Map();
     const blurred = page.elements.map((element, index) => ({element, index}))
@@ -784,5 +843,13 @@ export async function renderPageCanvas(document, doc, page, info, context, css, 
         try { blurImages.set(element.id, blurRegion(document, under, element, element.props.blur)); }
         finally { under.width = under.height = 0; }
     }
-    return svgToCanvas(document, pageSvg(document, buildPage(document, doc, page, info, {...context, blurImages}), css, width, height), width, height, signal);
+    const draw = out?.draw || {x: 0, y: 0, w: width, h: height};
+    const drawn = await svgToCanvas(document, pageSvg(document, buildPage(document, doc, page, info, {...context, blurImages}), css, width, height, draw.w, draw.h), draw.w, draw.h, signal);
+    if (!out || draw.x === 0 && draw.y === 0 && draw.w === out.width && draw.h === out.height) return drawn;
+    const canvas = document.createElement('canvas');
+    try {
+        canvas.width = out.width; canvas.height = out.height;
+        canvas.getContext('2d').drawImage(drawn, draw.x, draw.y, draw.w, draw.h);
+    } finally { drawn.width = drawn.height = 0; }
+    return canvas;
 }

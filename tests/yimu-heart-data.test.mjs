@@ -80,7 +80,9 @@ test('backup merge keeps what is already there; a continued story carries impres
 });
 
 test('the page settings: diary and chronicle on, heart notes and both injections off; numbers are bounded', () => {
-    assert.deepEqual([DEFAULTS.diary, DEFAULTS.chronicle, DEFAULTS.diaryInject, DEFAULTS.thoughts, DEFAULTS.thoughtInject, DEFAULTS.diaryChars, DEFAULTS.thoughtChars, DEFAULTS.thoughtCooldown], [true, true, false, false, false, 60, 200, 10]);
+    assert.deepEqual([DEFAULTS.diary, DEFAULTS.chronicle, DEFAULTS.diaryInject, DEFAULTS.thoughts, DEFAULTS.thoughtInject, DEFAULTS.diaryChars, DEFAULTS.chronicleChars, DEFAULTS.thoughtChars, DEFAULTS.thoughtCooldown], [true, true, false, false, false, 30, 90, 150, 10]);
+    assert.deepEqual(validateSettings({chronicleChars: 90}), {chronicleChars: 90});
+    assert.throws(() => validateSettings({chronicleChars: 0}), /超出范围/);
     assert.deepEqual(validateSettings({thoughts: true, thoughtCooldown: 12, diaryChars: 80}), {thoughts: true, thoughtCooldown: 12, diaryChars: 80});
     assert.throws(() => validateSettings({thoughtCooldown: 0}), /超出范围/);
     assert.throws(() => validateSettings({diary: 'yes'}), /开关/);
@@ -110,7 +112,7 @@ test('a diary request offers unseen traces and unread slices; the reply is read 
     assert.deepEqual([work.traces.length, work.slices.map(entry => entry.id)], [2, ['s1']]);
     const prompt = diaryPrompt(settings, names, work);
     assert.ok(prompt.includes('为阿澈专属的私人手记') && !prompt.includes('{{char}}'), '名字在发送前换成实际的');
-    assert.ok(prompt.includes('"n":1') && prompt.includes('三月初四') && prompt.includes('不超过60字'));
+    assert.ok(prompt.includes('"n":1') && prompt.includes('三月初四') && prompt.includes('不超过30字') && prompt.includes('不超过90字'));
     const parsed = parseDiary(JSON.stringify({impressions: [{about: '小满', text: '她好像离不开辣。', traces: [1, 2, 2, 9]}, {about: '', text: '没有对象的丢掉', traces: [1]}, {id: 'ghost', about: '小满', text: '编号是编的、又没有新痕迹', traces: []}],
         events: [{title: '第一次同桌', text: '两人第一次一起吃饭。', floor: 2}, {title: '越界的', text: '楼层不在所给记忆里', floor: 30}]}), work);
     assert.deepEqual(parsed.impressions, [{about: '小满', text: '她好像离不开辣。', traces: work.traces.map(item => ({id: item.id, day: `2026-11-0${new Date(item.at).getDate()}`}))}]);
@@ -137,10 +139,12 @@ test('a heart note is asked for only when it is due, and is lifted out of the re
     assert.deepEqual(thoughtDue({...written, entries: [stage(20)]}, settings, snapshot(70), 'normal'), {floor: 71}, '上一则之后没有新的阶段总结也照样到期');
     assert.deepEqual(thoughtDue({...written, entries: [stage(20), stage(55)]}, settings, snapshot(70), 'normal'), {floor: 71});
     const ask = thoughtRequest(settings, names);
-    assert.ok(ask.includes(`<${HEART_TAG} 对象=`) && ask.includes('不超过 200 字') && ask.includes('可围绕小满') && !ask.includes('{{'));
+    assert.ok(ask.includes(`<${HEART_TAG} 对象=`) && ask.includes('不超过 150 字') && ask.includes('日期="故事里的日期') && ask.includes('可围绕小满') && !ask.includes('{{'));
     const reply = `正文一段。\n\n<${HEART_TAG} 对象="小满">她比看上去更怕冷场。</${HEART_TAG}>`;
     assert.deepEqual(takeThought(reply, names), {item: {group: 'you', about: '小满', text: '她比看上去更怕冷场。'}, cleaned: '正文一段。'});
     assert.deepEqual(takeThought(`甲<${HEART_TAG} 对象="自己">我在等。</${HEART_TAG}>`, names).item, {group: 'self', about: '自己', text: '我在等。'});
+    assert.deepEqual(takeThought(`甲<${HEART_TAG} 对象="自己" 日期="三月初七">我在等。</${HEART_TAG}>`, names).item.date, '三月初七', '故事日期随心迹记下');
+    assert.equal(takeThought(`甲<${HEART_TAG} 对象="自己" 日期="不明">我在等。</${HEART_TAG}>`, names).item.date, undefined, '不明确的日期当作没写');
     assert.deepEqual(takeThought(`甲<${HEART_TAG} 对象="《雪国》">读到这里我想起了她。</${HEART_TAG}>`, names).item.group, 'books');
     assert.deepEqual(takeThought(`甲<${HEART_TAG} 对象="店主">他记得她的口味。`, names), {item: null, cleaned: '甲'}, '被截断、没有收尾标签：半句不收，正文里照样去掉');
     assert.deepEqual(takeThought('没有这一段。', names), {item: null, cleaned: '没有这一段。'});
@@ -158,7 +162,7 @@ test('injection is off unless switched on; it brings at most three impressions o
     assert.deepEqual(heartInjection({heart}, DEFAULTS, snapshot), {text: '', ids: []});
     const on = {...DEFAULTS, recent: 3, diaryInject: true, thoughtInject: true};
     const carried = heartInjection({heart}, on, snapshot);
-    assert.ok(carried.text.startsWith('<yimu_heart>') && carried.text.includes('她离不开辣。') && carried.text.includes('"sure":"笃定"'));
+    assert.ok(carried.text.startsWith('<yimu_heart>') && carried.text.includes('她离不开辣。') && carried.text.includes('"sure":"明迹"'));
     assert.ok(!carried.text.includes('还只看见两次') && !carried.text.includes('熟客'), '不成印象的、没出场的人不带');
     assert.ok(carried.text.includes('她比看上去更怕冷场。')); assert.deepEqual(carried.ids, ['heart:t2']);
     // 刚带过的那一则在冷却里（冷却开着时）：这一轮不带；也没有别的合适的，就只剩印象。冷却关着（默认）时照带。
@@ -234,40 +238,45 @@ async function fixture(t) {
     return {api, chats, context, controller, prompts, sent, flush, round, onNotice: fn => { noticed = fn; }, model: value => { model = value; }, read: async () => (await api.read(binding)).document};
 }
 
-test('whole chain: the summary carries only the chronicle; the main model writes heart notes and 心间存照 at the end of its reply and both are lifted out', async t => {
+test('whole chain: the summary picks 印象 and the chronicle; the main model writes heart notes and 心间存照 (citing 印象) at the end of its reply and both are lifted out', async t => {
     const f = await fixture(t);
-    // 关系年表随批次：切片总结请求里多带「另外返回"events"字段」与「已有年表」，节点直接从这段正文里拾。痕迹与存照不再随切片总结要。
+    // 关系年表与印象（痕迹）随批次：切片总结请求里多带两段要求，直接从这段正文里拾。存照不随切片总结要（主模型写）。
     f.model(async prompt => { assert.ok(prompt.includes('另外返回"events"字段') && prompt.includes('已有年表：[]'), '年表要求随切片总结一起发');
-        assert.ok(!prompt.includes('另外返回"impressions"字段') && !prompt.includes('另外返回 "traces"'), '存照改由主模型写，总结里不要痕迹与印象');
+        assert.ok(prompt.includes('另外返回 "traces"') && prompt.includes('不超过 20 字'), '印象随切片总结拾');
+        assert.ok(!prompt.includes('另外返回"impressions"字段'), '存照由主模型写，总结里不要');
         return JSON.stringify({slices: [{start: 1, end: 1, text: '两人第一次一起吃饭。' + '甲'.repeat(1200)}, {start: 2, end: 2, text: '她把辣椒挑到了他的碗里。' + '乙'.repeat(1200)}],
-            traces: [{about: '小满', text: '模型多给的痕迹不再收。', floor: 1}],
+            traces: [{about: '小满', text: '她把辣椒挑给我。', floor: 1}],
             events: [{title: '第一次同桌', text: '两人第一次一起吃饭。', floor: 1}, {title: '第二个节点', text: '每批最多两条。', floor: 2}, {title: '第三个', text: '超出的丢掉。', floor: 2}]}); });
     await f.controller.refresh();
     await f.controller.action('enable', {enabled: true, range: {start: 1, end: 7, total: 7}});
     await f.controller.action('autoSummary', {value: true}); await f.flush();
     await f.controller.action('summarizeRange', {range: {start: 1, end: 2}, expectedRange: {start: 1, end: 2}, batchFloors: 10}); await f.flush();
     let doc = await f.read();
-    assert.deepEqual(doc.observations || [], [], '不再记痕迹');
+    assert.deepEqual(doc.observations.map(item => [item.about, item.text, item.floor]), [['小满', '她把辣椒挑给我。', 1]], '印象记下');
+    const traceId = doc.observations[0].id;
     assert.deepEqual(doc.heart.events.map(item => item.title), ['第一次同桌', '第二个节点'], '年表每批最多两条');
     assert.ok(!f.sent.some(prompt => prompt.includes('新痕迹：')), '没有发过日记整理请求');
     // 主模型这一轮：间隔到了，同时要一则心迹与存照；回复末尾的几段都被摘走，正文只留回复本身。
     await f.controller.action('settings', {values: {thoughts: true, thoughtCooldown: 1}}); await f.flush();
-    const asked = await f.round('normal', `她笑了一下。\n\n<${HEART_TAG} 对象="小满">她比看上去更怕冷场。</${HEART_TAG}>\n<忆幕之存照 对象="小满" 把握="笃定">她嘴上说不饿，其实一直在等我先动筷子。</忆幕之存照>`);
-    assert.ok(asked.includes(`<${HEART_TAG} 对象=`) && asked.includes('<忆幕之存照 对象=') && asked.includes('为阿澈专属的私人手记') && asked.includes('已有印象：[]'));
+    const asked = await f.round('normal', `她笑了一下。\n\n<${HEART_TAG} 对象="小满">她比看上去更怕冷场。</${HEART_TAG}>\n<忆幕之存照 对象="小满" 把握="明迹" 依据="1, 7" 日期="三月初四">她嘴上说不饿，其实一直在等我先动筷子。</忆幕之存照>`);
+    assert.ok(asked.includes(`<${HEART_TAG} 对象=`) && asked.includes('<忆幕之存照 对象=') && asked.includes('为阿澈专属的私人手记') && asked.includes('已有存照：[]')
+        && asked.includes('近来留意到的细节：[{"序号":1,"对象":"小满","细节":"她把辣椒挑给我。"}]') && asked.includes('微茫、渐朗或明迹'));
     assert.equal(f.context.chat.at(-1).mes, '她笑了一下。', '那几段从正文里去掉了');
     doc = await f.read();
     assert.deepEqual(doc.heart.thoughts.map(item => [item.group, item.about, item.text]), [['you', '小满', '她比看上去更怕冷场。']]);
-    assert.deepEqual(doc.heart.impressions.map(item => [item.about, item.text, item.sure]), [['小满', '她嘴上说不饿，其实一直在等我先动筷子。', 3]]);
+    assert.deepEqual(doc.heart.impressions.map(item => [item.about, item.text, item.sure, item.traces, item.date]), [['小满', '她嘴上说不饿，其实一直在等我先动筷子。', 3, [traceId], '三月初四']], '引的印象挂到存照下（不存在的序号丢掉），故事日期记下');
     assert.equal(doc.heart.impressionFloor, f.context.chat.length);
     let page = heartData(f.controller.state);
-    assert.equal(page.impressions.length, 1, '主模型给了把握，不必等三个日子就进存照'); assert.equal(page.loose.length, 0);
+    assert.equal(page.impressions.length, 1, '主模型给了把握，不必等三个日子就进存照'); assert.equal(page.loose.length, 0, '被引作依据的印象不再单列');
+    assert.deepEqual([page.impressions[0].basis, page.impressions[0].days.map(([, text]) => text), page.impressions[0].story], ['notes', ['她把辣椒挑给我。'], '三月初四'], '存照的依据就是引的那条印象');
     assert.equal(f.prompts.get(HEART_PROMPT_KEY), '', '回复结束后注入槽清空');
     // 同一层重新生成：再要一次；这一层上一次写下的那条先撤回，只认最后留下的回复（编号指向的正是被撤回的那条，所以记成新的一条）。
     const id = doc.heart.impressions[0].id;
-    const again = await f.round('swipe', `她只是点了点头。\n<忆幕之存照 对象="小满" 把握="我觉得" 沿用="${id}">她不是不饿，是在等我。</忆幕之存照>`);
+    const again = await f.round('swipe', `她只是点了点头。\n<忆幕之存照 对象="小满" 把握="渐朗" 沿用="${id}">她不是不饿，是在等我。</忆幕之存照>`);
     assert.ok(again.includes('<忆幕之存照 对象=') && again.includes(id), '已有印象带着编号给主模型');
     doc = await f.read();
-    assert.deepEqual(doc.heart.impressions.map(item => [item.text, item.sure]), [['她不是不饿，是在等我。', 2]], '重随：上一次的那条撤回，只留这一次的');
+    assert.deepEqual(doc.heart.impressions.map(item => [item.text, item.sure, item.traces]), [['她不是不饿，是在等我。', 2, undefined]], '重随：上一次的那条撤回（连同它引的印象），只留这一次的');
+    assert.equal(heartData(f.controller.state).loose.length, 1, '撤回后那条印象回到印象一栏');
     // 间隔拉开后，下一层太近，不再要。
     await f.controller.action('settings', {values: {thoughtCooldown: 30}}); await f.flush();
     f.context.chat.push({name: '小满', is_user: true, mes: '走吧。'});
@@ -313,7 +322,7 @@ test('whole chain: 带入本聊天 with 连同日记心迹 goes panel action →
     assert.equal((await f.read()).heart, undefined);
     // 选了：记忆之外，日记心迹也并进当前聊天，面板状态里立刻就有。
     await f.controller.action('manageAssign', {item, heart: true});
-    assert.deepEqual(notices.at(-1), ['已带入 1 条独立记忆，连同日记心迹', 'success']);
+    assert.deepEqual(notices.at(-1), ['已带入 1 条独立记忆，连同存照心迹', 'success']);
     const doc = await f.read();
     assert.deepEqual(doc.heart.thoughts.map(note => [note.id, note.floor]), [['th_old', 30]]);
     assert.deepEqual(doc.heart.events.map(event => [event.id, event.floor]), [['ev_old', 12]]);
@@ -339,4 +348,54 @@ test('an exported page carries the raw material and can be brought back in: merg
     const again = applyOperation(doc, {id: 'imp2', type: 'heartImport', heart, at: 11}).document;
     assert.equal(again.heart.thoughts.length, 2, '同一份再导入一次不会重复');
     assert.throws(() => applyOperation(doc, {id: 'imp3', type: 'heartImport', at: 12}), /没有可并入/);
+});
+
+test('a 存照 cites 印象 by trace id: cited ones leave the 印象 column, survive a re-summary of their floors, and a deleted 印象 drops out of the citation', () => {
+    let doc = withTraces([0, 1, 2]);
+    const [a, b, c] = doc.observations.map(item => item.id);
+    doc = applyOperation(doc, {id: 'direct_1', type: 'heartDiary', at: T0, impressionFloor: 9, replaceFloor: 9, events: [], used: [],
+        impressions: [{about: '小满', text: '她嘴硬心软。', sure: 2, cites: [a, b, 'gone'], date: '三月初四', direct: {day: '三月初四'}}]}).document;
+    assert.deepEqual([doc.heart.impressions[0].traces, doc.heart.impressions[0].date, doc.heart.impressions[0].born], [[a, b], '三月初四', 9], '不在的痕迹跳过');
+    assert.deepEqual(diaryWork(doc, {...DEFAULTS, chronicle: false}).traces.map(item => item.id), [c], '被引过的印象不再拿去凝成存照');
+    assert.deepEqual(heartData({document: doc}).loose.map(item => item.id), [c]);
+    // 重新总结第 1 层：那里被引过的印象留着，没被引的照常被新的一批替换。
+    doc = applyOperation(doc, {id: 'obs_again', type: 'observe', range: {start: 1, end: 3}, at: T0 + 9 * DAY, items: [{about: '小满', text: '新的一条。', floor: 3}]}).document;
+    assert.deepEqual(doc.observations.map(item => item.text), ['第 1 次看见她点了辣的。', '第 2 次看见她点了辣的。', '新的一条。']);
+    // 删掉一条被引的印象：存照里的引用跟着去掉。
+    doc = applyOperation(doc, {id: 'rm_1', type: 'heartRemove', kind: 'trace', itemId: a, at: T0}).document;
+    assert.deepEqual(doc.heart.impressions[0].traces, [b]);
+    // 同一层重新生成：撤回这一层写下的那条，连同它引的印象；印象回到印象一栏。
+    doc = applyOperation(doc, {id: 'direct_2', type: 'heartDiary', at: T0, impressionFloor: 9, replaceFloor: 9, events: [], used: [], impressions: []}).document;
+    assert.deepEqual(doc.heart.impressions, []);
+    assert.equal(heartData({document: doc}).loose.length, 2);
+    // 存照与心迹的故事日期可改、可清空；用户补记时也可带。
+    doc = applyOperation(doc, {id: 'add_1', type: 'heartAdd', kind: 'thought', at: T0, item: {group: 'you', about: '小满', text: '她在等。', floor: 3, date: '三月初五'}}).document;
+    const thought = doc.heart.thoughts[0];
+    assert.equal(thought.date, '三月初五');
+    doc = applyOperation(doc, {id: 'ed_1', type: 'heartEdit', kind: 'thought', itemId: thought.id, text: '她在等。', date: '', at: T0}).document;
+    assert.equal(doc.heart.thoughts[0].date, undefined);
+});
+
+test('whole chain: 变量记录 asks the main model every round, lifts the block out of the reply, a re-roll replaces that floor and deleting the floor takes it back', async t => {
+    const f = await fixture(t);
+    await f.controller.refresh();
+    await f.controller.action('enable', {enabled: true, range: {start: 1, end: 7, total: 7}}); await f.flush();
+    await f.controller.action('settings', {values: {variables: true, diary: false}}); await f.flush();
+    const asked = await f.round('normal', '她换了鞋出门。\n<忆幕之变量>\n小满｜鞋 = 白色帆布鞋\n钥匙｜位置 = 玄关抽屉\n</忆幕之变量>');
+    assert.ok(asked.includes('<忆幕之变量>') && !asked.includes('<yimu_state>'), '还没有记录：只有要求');
+    assert.equal(f.context.chat.at(-1).mes, '她换了鞋出门。', '那一段从正文里去掉了');
+    let doc = await f.read();
+    const floor = f.context.chat.length;
+    assert.deepEqual(doc.variables.records.map(item => [item.entity, item.key, item.value, item.from]), [['小满', '鞋', '白色帆布鞋', floor], ['钥匙', '位置', '玄关抽屉', floor]]);
+    // 下一轮带上当前状态；同一层重新生成只认最后留下的。
+    const again = await f.round('swipe', '她没出门。\n<忆幕之变量>\n小满｜鞋 = 拖鞋\n</忆幕之变量>');
+    assert.ok(again.includes('<忆幕之变量>') && !again.includes('白色帆布鞋'), '重随这一层时，上一版这一层写下的不当作现状带');
+    const next = await f.round('normal', '好。');
+    assert.ok(next.includes('<yimu_state>') && next.includes('小满｜鞋：拖鞋') && next.includes('钥匙') === false, '下一层带的是最后留下的那一版');
+    doc = await f.read();
+    assert.deepEqual(doc.variables.records.map(item => [item.entity, item.value]), [['小满', '拖鞋']], '上一版这一层写的撤回，只留这一版');
+    // 删掉这一层（连同之后的）：写下的变化撤回。
+    f.context.chat.splice(floor - 1); await f.controller.event('MESSAGE_DELETED', [floor - 1]);
+    for (let waited = 0; waited < 3000 && (await f.read()).variables; waited += 50) { await new Promise(resolve => setTimeout(resolve, 50)); await f.flush(); }
+    assert.equal((await f.read()).variables, undefined);
 });
