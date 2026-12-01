@@ -16,8 +16,8 @@ export {recallBlockReason, excerptDependenciesValid} from './recall-contract.mjs
 // Shared contract file is copied to both sides. Keep VERSION as the legacy
 // service alias for existing data/tests; UI and packaging use the explicit
 // FRONTEND_VERSION/SERVICE_VERSION names below.
-export const FRONTEND_VERSION = '0.8.85';
-export const SERVICE_VERSION = '0.8.40';
+export const FRONTEND_VERSION = '0.8.86';
+export const SERVICE_VERSION = '0.8.41';
 export const VERSION = SERVICE_VERSION;
 // Floors are 1-based internally and in storage (floor N = messages[N - 1]); ST numbers
 // its messages from #0. Every floor number shown to the user goes through shownFloor so
@@ -32,8 +32,9 @@ export const DEFAULTS = Object.freeze({ recent: 5, trigger: 50000, triggerFloors
     // 心迹页：存照与关系年表默认开；心迹由主模型顺带写（默认关）；两处注入都默认关。字数（用户 2026-11-30）：存照 30、年表 90、心迹 150。
     // diaryAuto 已不用（存照由主模型直接写，印象挂在存照下当依据）；留着键名，旧资料里存过的值仍能通过校验。
     diary: true, diaryAuto: true, chronicle: true, diaryChars: 30, chronicleChars: 90, diaryInject: false, thoughts: false, thoughtChars: 150, thoughtCooldown: 10, thoughtInject: false,
-    // 变量记录（用户 2026-11-30）：默认关；开着时主模型在回复末尾写下这一层里各人各物的变化。暂时的状态多少层没再写到就不带。
-    variables: false, variableTemp: TEMP_FLOORS,
+    // 变量记录（用户 2026-11-30）：默认关。variableBy 谁来记（用户 2026-12-01）：yimu＝回复落定后由忆幕的模型读这一层记下变化，main＝正文主模型在回复末尾顺带写。
+    // 一时的状态何时过去交给模型判断（用户 2026-12-01）；variableTemp 已不用，留着键名，旧资料里存过的值仍能通过校验。
+    variables: false, variableTemp: TEMP_FLOORS, variableBy: 'yimu',
     // 角色记忆（用户 2026-11-30）：默认关；开着时切片总结顺带给在场的人记亲历片段，生成前按在场、触景、心境挑几条带入。
     recollect: false, recollectMax: 3,
     contextRules: DEFAULT_CONTEXT_RULES });
@@ -64,6 +65,7 @@ export function validateSettings(input, partial = true) {
         if (value === null && partial) { result[key] = null; continue; }
         if (['stageAuto', 'recall', 'recallCooldownEnabled', 'companionShareCustom', 'vectorEnabled', 'rerankEnabled', 'diary', 'diaryAuto', 'chronicle', 'diaryInject', 'thoughts', 'thoughtInject', 'variables', 'recollect'].includes(key)) requireThat(typeof value === 'boolean', '忆幕开关设置无效');
         else if (key === 'stageBasis') requireThat(['tokens', 'floors', 'slices'].includes(value), '阶段整理依据无效');
+        else if (key === 'variableBy') requireThat(['yimu', 'main'].includes(value), '变量记录方式无效');
         else if (key === 'prompts') { result[key] = validatePromptConfig(value); continue; }
         else if (key === 'contextRules') { result[key] = validateContextRules(value); continue; }
         else if (bounds[key]) {

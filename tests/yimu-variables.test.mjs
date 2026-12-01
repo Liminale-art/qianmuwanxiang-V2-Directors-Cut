@@ -105,6 +105,8 @@ test('the 状态 page groups by object: the character and the user first, then t
     const state = { document: doc, snapshot: { name: '林夏', userName: '小满', messages: Array.from({ length: 40 }, () => ({})) } };
     const groups = variableGroups(state);
     assert.deepEqual(groups.map(group => group.entity), ['林夏', '小满', '猫', '钥匙']);
-    assert.deepEqual(groups[0].items.map(item => [item.key, item.live, item.expired]), [['鞋', true, false], ['状况', false, true]]);
+    assert.deepEqual(groups[0].items.map(item => [item.key, item.live, item.expired]), [['鞋', true, false], ['状况', true, false]], '一时的状态由模型清掉，40 层时还在');
+    const later = variableGroups({ ...state, snapshot: { ...state.snapshot, messages: Array.from({ length: 80 }, () => ({})) } });
+    assert.deepEqual(later[0].items.map(item => [item.key, item.live, item.expired]), [['鞋', true, false], ['状况', false, true]], '一直没被清掉的，60 层后兜底不再带');
     assert.deepEqual(variableGroups(state, '窗').map(group => group.entity), ['猫']);
 });

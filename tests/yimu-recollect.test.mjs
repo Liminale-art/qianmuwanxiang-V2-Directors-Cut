@@ -103,11 +103,11 @@ test('before generation: only people present, their own fragments; cues touched 
     assert.ok(FADE_FLOORS > 0);
 });
 
-test('the 亲历 page: the character and the user first, then steady ones, then pending, then muted; search filters', () => {
+test('the 亲历 page: the character and the user first (only when they have fragments), then steady ones, then pending, then muted; search filters', () => {
     let doc = record(fresh(), 1, 10, [frag('林夏', 3)], { seen: ['阿青', '路人', '店主'] });
     doc = record(doc, 11, 20, [frag('阿青', 12)], { seen: ['阿青'] });
     doc = apply(doc, { type: 'memPerson', name: '店主', mute: true });
     const groups = recollectGroups({ document: doc, snapshot: { name: '林夏', userName: '小满', messages: [] } });
-    assert.deepEqual(groups.map(group => [group.name, group.status, group.items.length]), [['林夏', 'always', 1], ['小满', 'always', 0], ['阿青', 'steady', 1], ['路人', 'pending', 0], ['店主', 'mute', 0]]);
+    assert.deepEqual(groups.map(group => [group.name, group.status, group.items.length]), [['林夏', 'always', 1], ['阿青', 'steady', 1], ['路人', 'pending', 0], ['店主', 'mute', 0]]);
     assert.deepEqual(recollectGroups({ document: doc, snapshot: { name: '林夏', userName: '小满' } }, '阿青').map(group => group.name), ['阿青']);
 });

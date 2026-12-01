@@ -6,6 +6,7 @@
 //   褪色——久远的只带大意，强烈的褪得慢；后来才明白——加注随片段一起带。
 // 数据规则在 recollect-contract.mjs。
 import { recollectOf, tracked, personKey, FEELS, FEELS_MAX, feelsOf, RECOLLECT_LIMITS, STEADY_BATCHES } from './recollect-contract.mjs';
+import { recollectPrompt } from './prompt-settings.mjs';
 
 const plain = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
 const parseJson = response => { try { return JSON.parse(String(response || '').trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/, '$1')); } catch { return null; } };
@@ -22,15 +23,17 @@ export function recollectPeople(document, names) {
     return list;
 }
 
-/** 并进切片总结请求的两段文字；开关关着或没有角色名时返回 null。 */
+/** 并进切片总结请求的两段文字；开关关着、没有角色名、或「形迹亲历·角色记忆」提示词被停用／清空时返回 null。 */
 export function recollectAsk(settings, names, document) {
     if (settings?.recollect !== true || !String(names?.char || '').trim()) return null;
+    const guide = recollectPrompt(settings);
+    if (!guide) return null;
     const people = recollectPeople(document, names), recollect = recollectOf(document);
     const old = recollect.fragments.filter(item => people.some(name => personKey(name) === personKey(item.who))).slice(-OLD_FOR_LATER)
         .map(item => ({ id: item.id, who: item.who, gist: item.gist || item.text }));
     return {
-        protocol: `另外返回"memories"：本段正文里亲历其事的人，各自以第一人称记下的片段。优先给这些人写：${JSON.stringify(people)}；本段里有名有姓、亲身在场的其他人也可以写。每人至多一条，合计至多${RECOLLECT_LIMITS.batch}条，没有值得记的就返回空数组。只写此人当时看到、听到、感到的；此人不在场或不可能知道的事不写；可以保留此人当时的误会，但不编造正文没有的事。格式：{"who":"名字","text":"第一人称，不超过60字","gist":"一句大意，不超过20字","feels":[此人当时的情绪，从${FEELS.join('、')}中选，按轻重排，心情复杂或矛盾时写几种，至多${FEELS_MAX}种],"strength":1到5的整数（越难忘越大）,"cues":["会勾起这段记忆的感官细节，如气味、声音、物件、天气，至多3个，每个不超过8字"],"with":["当时在场的人"],"floor":依据所在楼层整数}。`
-            + (old.length ? `\n另外返回"later"：若本段正文让某人对下面的旧片段有了新的理解（当时以为……后来才知道……），写一条：{"id":"旧片段编号","text":"后来才明白……，不超过40字"}；没有就返回空数组。` : ''),
+        protocol: `另外返回"memories"（角色记忆）：${guide}\n优先给这些人写：${JSON.stringify(people)}；本段里有名有姓、亲身在场的其他人也可以写。每人至多一条，合计至多${RECOLLECT_LIMITS.batch}条，没有就返回空数组。格式：{"who":"名字","text":"第一人称，不超过60字","gist":"一句大意，不超过20字","feels":[此人当时的情绪，从${FEELS.join('、')}中选，按轻重排，心情复杂或矛盾时写几种，至多${FEELS_MAX}种],"strength":1到5的整数（越难忘越大）,"cues":["会勾起这段记忆的感官细节，如气味、声音、物件、天气，至多3个，每个不超过8字"],"with":["当时在场的人"],"floor":依据所在楼层整数}。`
+            + (old.length ? `\n另外返回"later"：为下面的旧片段补的「后来才明白」，每条：{"id":"旧片段编号","text":"后来才明白……，不超过40字"}；没有就返回空数组。` : ''),
         data: old.length ? `旧片段：${JSON.stringify(old)}` : '',
     };
 }

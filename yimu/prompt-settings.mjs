@@ -4,8 +4,10 @@ const fail = message => { throw Object.assign(new Error(message), { status: 400,
 // `identity` is the editable common role entry in the built-in default. The
 // remaining kinds are request-specific guidance groups shown alongside it.
 // `heart` 是心迹页的一组：观察日记与关系年表（跟着整理走）、心迹（主模型写正文时顺带写）。
-export const PROMPT_KINDS = Object.freeze(['identity', 'summary', 'stage', 'heart', 'recall']);
-export const PROMPT_TASK_KINDS = Object.freeze(['summary', 'stage', 'recall', 'heart']);
+// `state`「形迹亲历」是状态页的一组（用户 2026-12-01）：变量记录（记谁身上、手边的变化）与角色记忆（各人亲历的片段）。
+export const PROMPT_KINDS = Object.freeze(['identity', 'summary', 'stage', 'heart', 'state', 'recall']);
+export const PROMPT_TASK_KINDS = Object.freeze(['summary', 'stage', 'recall', 'heart', 'state']);
+export const VARIABLE_NOTE_ID = 'state-variables', RECOLLECT_NOTE_ID = 'state-recollect';
 /** 心迹这一条不进日记整理的请求：它是写给主模型的。 */
 export const HEART_NOTE_ID = 'heart-note';
 const item = (id, name, text) => ({ id, name, enabled: true, text });
@@ -27,6 +29,10 @@ const groups = {
         item("heart-diary", "心间存照", "### 定位\n为{{char}}专属的私人手记，与正文叙事中的角色人格完全统一。以角色自身的性情与目光，从日常言行的细碎观察里沉淀出藏于心间的阶段性忖度，所有印象都出自角色的第一人称认知视角，脱离人物的中立档案式描述是不可取的。\n### 归拢\n依角色自身的感知逻辑归集观察痕迹，同一人物的相关细节可按内在关联归入同一条印象；既有观感可容纳新发现时顺势延展，仅当认知出现明确转变时更新表述。彼此无关联的细碎观察各自成条，不强作归并。\n### 口吻\n全程贴合{{char}}的人格底色、语言习惯与表达分寸，以角色的思维方式输出观感。内容锚定可见的举止与反应，落笔为角色从中读出的意味与私人判断；把握不足的判断，使用符合角色语气的推测措辞，还原人物暗自打量、慢慢忖度的原生质感。\n### 改口\n新观察与既有观感相悖时，以角色自我修正的口吻更新表述，自然留存此前的判断，呈现认知逐步校正的过程。"),
         item("heart-chronicle", "关系年表", "### 定位\n锚定关系发展中的标志性时间节点，覆盖初次交集、称谓与距离变动、约定与履行、争执与和解、别离与重逢等核心进程。\n### 取舍\n所有条目均取自已发生的既定记忆内容，单条对应一个独立节点。收录范围限定为具备标志性的进程事件，无对应节点时保持条目空白。\n### 写法\n每条以简短名称作为标题，正文以一至两句平实表述呈现，明确关系双方、核心事件与带来的关系变动，客观陈述事件始末。"),
         item(HEART_NOTE_ID, "心迹", "正文撰写完毕后另起段落，以{{char}}的口吻呈现一则仅写给自己的私密心绪记录。\n内容取自这段相处沉淀下的深层体悟，是回望历程时萌生的真切看法，可围绕{{user}}、自身、{{user}}身边常伴之人、共读书籍四类方向择一落笔。\n表述以向内体察为核心，脱离即时情节复述，不面向任何对话对象，不干预正文的叙事框架与既定表述。\n若当下暂无新的体悟生成，无需增设该段落。"),
+    ],
+    state: [
+        item(VARIABLE_NOTE_ID, "变量记录", "记下这一层正文里明确写到的、各人各物身上与手边的变化：外貌、衣着、随身物品、物品放在哪、数量的消耗与增减、伤势、去向。\n只记正文明确写出的变化，不推测，不补写正文没交代的事；已记着且没有变的不重复写。\n只是一时的状态（淋湿、醉了、脸红、喘着气）标成一时的；它过去了（衣服干了、酒醒了）就把那一项清掉。某项不再成立（放下了、用完了、脱掉了）也清掉。"),
+        item(RECOLLECT_NOTE_ID, "角色记忆", "为本段正文里亲历其事的人，各自以第一人称记下一段片段：只写此人当时看到、听到、感到的；此人不在场或不可能知道的事不写；可以保留此人当时的误会，但不编造正文没有的事。没有值得记的就不写。\n若本段正文让某人对从前的片段有了新的理解（当时以为……后来才知道……），为那条旧片段补一句「后来才明白」，原来的片段不改。"),
     ],
     recall: [
         item("recall-purpose", "何时补充", "仅检查本次明确问题是否需要从指定原文追加原文引证。不重写记忆、不编造事实。只有原文确实回答问题、现有记忆缺少该细节、且不与人工内容冲突时才返回引用；证据不足则返回空。优先补足会影响续写判断的具体事实，例如某件物品最后放在哪里、某个约定的条件是什么；不得为润色或补气氛寻找额外资料。"),
@@ -50,6 +56,7 @@ function validateGroups(value) {
     let source = Object.hasOwn(value, 'identity') ? value : { ...value, identity: clone(groups.identity) };
     // 心迹这一组同理：早先存下的配置里没有它，读到时补上默认的；用户清空的不补。
     if (!Object.hasOwn(source, 'heart')) source = { ...source, heart: clone(groups.heart) };
+    if (!Object.hasOwn(source, 'state')) source = { ...source, state: clone(groups.state) };
     if (Object.keys(source).some(key => !PROMPT_KINDS.includes(key))) fail('总结提示词分组无效');
     const output = {};
     for (const kind of PROMPT_KINDS) {
@@ -136,3 +143,7 @@ export function heartNotePrompt(settings) {
     const entry = resolvePromptConfig(settings).groups.heart.find(item => item.id === HEART_NOTE_ID);
     return entry?.enabled && entry.text.trim() ? entry.text.trim() : '';
 }
+/** 状态页「形迹亲历」里的两条（用户可编辑）。停用或清空时返回空串：变量记录那一轮不要变化，角色记忆那一批不拾片段。 */
+const stateEntry = (settings, id) => { const entry = resolvePromptConfig(settings).groups.state.find(item => item.id === id); return entry?.enabled && entry.text.trim() ? entry.text.trim() : ''; };
+export const variablePrompt = settings => stateEntry(settings, VARIABLE_NOTE_ID);
+export const recollectPrompt = settings => stateEntry(settings, RECOLLECT_NOTE_ID);

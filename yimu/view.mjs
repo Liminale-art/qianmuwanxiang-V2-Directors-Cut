@@ -46,7 +46,7 @@ const SETTINGS = [
     ['thoughtCooldown', '心迹与存照间隔层数', 'number', 1],
     ['thoughtInject', '心迹随记忆带入', 'checkbox'],
     ['variables', '变量记录', 'checkbox'],
-    ['variableTemp', '一时的状态保留层数', 'number', 1],
+    ['variableBy', '由谁记录', 'select'],
     ['recollect', '角色记忆', 'checkbox'],
     ['recollectMax', '每次最多带入片段', 'number', 1],
     ['companionShareCustom', '允许伴读使用自定义切片', 'checkbox'],
@@ -54,6 +54,9 @@ const SETTINGS = [
 const BLANK_ZERO = new Set(['budget']);
 // 「每次最多注入切片」0 表示不限，按普通数字显示。
 const STAGE_BASES = [{ id: 'tokens', name: '记忆切片 token 数' }, { id: 'slices', name: '记忆切片份数' }];
+// 变量记录由谁记：忆幕（回复落定后用忆幕的模型读这一层）或正文模型（回复末尾顺带写）。
+const VARIABLE_WRITERS = [{ id: 'yimu', name: '忆幕' }, { id: 'main', name: '正文模型' }];
+const SELECT_OPTIONS = { stageBasis: STAGE_BASES, variableBy: VARIABLE_WRITERS };
 const STAGE_THRESHOLDS = { tokens: 20000, slices: 12 };
 const sourceStart = entry => entry.source?.start ?? entry.source?.ranges?.[0]?.start ?? Infinity;
 // 「记忆调阅」里每条正文最多显示这么多字，超出只给一个跳到该条目的按钮。
@@ -386,7 +389,7 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
         ['basic', '切片总结', ['recent', 'trigger', 'triggerFloors', 'summarySlices', 'sliceChars']],
         ['stage', '阶段总结', ['stageAuto', 'stageBasis', 'stageThreshold', 'stageRecent', 'stageChars']],
         ['heart', '心迹脉络', ['diary', 'diaryChars', 'diaryInject', 'chronicle', 'chronicleChars', 'thoughts', 'thoughtChars', 'thoughtCooldown', 'thoughtInject']],
-        ['variables', '变量记录', ['variables', 'variableTemp']],
+        ['variables', '变量记录', ['variables', 'variableBy']],
         ['recollect', '角色记忆', ['recollect', 'recollectMax']],
         ['extra', '附加功能', ['companionShareCustom']],
     ]) {
@@ -687,16 +690,33 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
     pages.get('retrieval').append(retrieval.element);
     // 状态页：变量记录（用户 2026-11-30）。
     const variablesView = mountVariableView({ document, onAction: (type, payload) => dispatch(type, payload) });
-    // 同一页里还有「亲历」（角色记忆）：顶上两个页签切换，只在这次打开里记着。
+    // 同一页里还有「亲历」（角色记忆）。页顶一行与记忆页同样：最前是「变量｜亲历」两段切换，然后搜索、补记（对当前那一段）；
+    // 两段各记各的搜索词；停在哪一段只在这次打开里记着。
     const recollectView = mountRecollectView({ document, onAction: (type, payload) => dispatch(type, payload) });
-    const stateTabs = el('div', 'ym-state-tabs'); stateTabs.setAttribute('role', 'tablist'); stateTabs.setAttribute('aria-label', '状态页');
-    const stateViews = { variables: variablesView.element, recollect: recollectView.element };
-    const showState = name => { for (const [key, node] of Object.entries(stateViews)) node.hidden = key !== name; for (const tab of stateTabs.children) tab.setAttribute('aria-selected', String(tab.dataset.view === name)); };
+    const stateViews = { variables: variablesView, recollect: recollectView }, stateQuery = { variables: '', recollect: '' };
+    let stateShown = 'variables';
+    const stateBar = el('div', 'ym-memory-toolbar ym-state-toolbar');
+    const stateSeg = el('div', 'ym-state-seg'); stateSeg.setAttribute('role', 'tablist'); stateSeg.setAttribute('aria-label', '状态页');
+    const stateSearch = el('input'); stateSearch.type = 'search';
+    const stateAdd = iconButton('补记', 'plus', () => stateViews[stateShown].add());
+    const syncStateBar = () => {
+        const label = stateShown === 'variables' ? '搜索变量' : '搜索亲历';
+        stateSearch.placeholder = label; stateSearch.setAttribute('aria-label', label); stateSearch.value = stateQuery[stateShown];
+        stateAdd.disabled = !stateViews[stateShown].canAdd();
+    };
+    const showState = name => {
+        stateShown = name;
+        for (const [key, view] of Object.entries(stateViews)) view.element.hidden = key !== name;
+        for (const tab of stateSeg.children) tab.setAttribute('aria-selected', String(tab.dataset.view === name));
+        syncStateBar();
+    };
     for (const [name, label] of [['variables', '变量'], ['recollect', '亲历']]) {
-        const tab = el('button', 'ym-button ym-small ym-state-tab', label); tab.type = 'button'; tab.dataset.view = name; tab.setAttribute('role', 'tab');
-        tab.addEventListener('click', () => showState(name)); stateTabs.append(tab);
+        const tab = el('button', 'ym-state-seg-tab', label); tab.type = 'button'; tab.dataset.view = name; tab.setAttribute('role', 'tab');
+        tab.addEventListener('click', () => showState(name)); stateSeg.append(tab);
     }
-    pages.get('state').append(stateTabs, variablesView.element, recollectView.element); showState('variables');
+    stateSearch.addEventListener('input', () => { stateQuery[stateShown] = stateSearch.value; stateViews[stateShown].setQuery(stateSearch.value); });
+    stateBar.append(stateSeg, stateSearch, stateAdd);
+    pages.get('state').append(stateBar, variablesView.element, recollectView.element); showState('variables');
     const manage = mountManageView({ document, journal, describeSkip, backup, onNotice, onAction: (type, payload) => dispatch(type, payload) });
     pages.get('manage').append(manage.element);
     pages.get('settings').append(apiSection, interfaceCard, settings, serviceStatus);
@@ -894,7 +914,7 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
             const value = settingValue(key);
             if (control.type === 'select') {
                 // Recreating a focused native select resets its selection on mobile.
-                if (!control.input.children.length) control.input.replaceChildren(...STAGE_BASES.map(profile => {
+                if (!control.input.children.length) control.input.replaceChildren(...(SELECT_OPTIONS[key] || []).map(profile => {
                     const option = el('option', '', profile.name || profile.id); option.value = profile.id; return option;
                 }));
                 control.input.value = String(value);
@@ -1369,7 +1389,7 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
         story.render(state);
         companion.render(state);
         backup.render(state);
-        updateStatus(); updateControls(); updateSettings(); renderEntries(); updateOverview(); retrieval.render(state); variablesView.render(state); recollectView.render(state); updateNavigation();
+        updateStatus(); updateControls(); updateSettings(); renderEntries(); updateOverview(); retrieval.render(state); variablesView.render(state); recollectView.render(state); syncStateBar(); updateNavigation();
         if (!stageForm.hidden) updateStageRange();
         updateUsed(); updateSelection(); syncFilter(); manage.render(state); heart.update();
     }

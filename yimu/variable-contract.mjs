@@ -12,6 +12,8 @@ export const VARIABLE_LIMITS = Object.freeze({ records: 400, history: 12, entity
 export const VARIABLE_OPERATIONS = Object.freeze(['varSet', 'varEdit', 'varLock', 'varRemove', 'varRevert']);
 /** 「暂时」的状态（淋湿了、醉了、脸红）过了这么多层没再写到，就不再带入（只是不带，记录还在）。 */
 export const TEMP_FLOORS = 20;
+/** 一时的状态何时过去由模型清掉（用户 2026-12-01）；模型一直没清的，这么多层后不再带入，只作兜底。 */
+export const TEMP_SAFETY = 60;
 
 const text = (value, limit, label, { empty = false } = {}) => {
     // 存的字照原样（全角标点不能被换成半角）；只有比对象与项目名时才做 NFKC。
@@ -51,8 +53,8 @@ export function validateVariables(value) {
 }
 export const variablesOf = document => document?.variables ? clone(document.variables) : { records: [] };
 
-/** 这一项此刻带不带入：清空了的不带；暂时的过了 TEMP_FLOORS 层不带。 */
-export const variableLive = (record, floor, tempFloors = TEMP_FLOORS) => Boolean(record?.value) && !(record.temp && floor - record.from > tempFloors);
+/** 这一项此刻带不带入：清空了的不带；一时的状态过了 TEMP_SAFETY 层还没被清掉也不带。 */
+export const variableLive = (record, floor, tempFloors = TEMP_SAFETY) => Boolean(record?.value) && !(record.temp && floor - record.from > tempFloors);
 
 const current = record => ({ value: record.value, from: record.from, at: record.at, ...(record.by ? { by: record.by } : {}), ...(record.temp ? { temp: true } : {}) });
 function replaceWith(record, next) {

@@ -1,7 +1,8 @@
-// 「状态」页里的「亲历」：按人列出各自记得的片段（情绪、强度、勾起它的细节、后来才明白），以及记谁的名单。
-// 角色与用户一直记；其他人可设「常驻」或「不记」。片段可改（记为手写，重新总结时不换掉）、可删（点两下）、可补记。界面不带说明小字。
+// 「状态」页里的「亲历」：按人列出各自记得的片段（情绪、强度、勾起它的细节、后来才明白），每人一张可折叠的卡（与记忆页同样式）。
+// 角色与用户一直记（没有片段时不列出）；其他人显示「常在」（出现过两批）或「初见」，可设「留驻」或「不录」。片段可改（记为手写，重新总结时不换掉）、可删（点两下）、可补记。
+// 搜索与补记在页顶那一行（与变量共用）。角色记忆没开或还没有片段时留白。界面不带说明小字。
 import { createYimuIcon } from './icons.mjs';
-import { shownFloor } from './contract.mjs';
+import { shownFloor, effectiveSettings } from './contract.mjs';
 import { FEELS, FEELS_MAX, STEADY_BATCHES, personKey } from './recollect-contract.mjs';
 import { faded } from './recollect-core.mjs';
 
@@ -24,10 +25,10 @@ export function recollectGroups(state = {}, query = '') {
     const order = { always: 0, pin: 1, steady: 1, pending: 2, mute: 3 };
     return [...groups.values()].map(item => ({ ...item, status: status(item), items: item.items.sort((a, b) => b.floor - a.floor) }))
         .filter(item => !q || item.items.length || plain(item.name).includes(q))
-        .filter(item => item.status === 'always' ? item.items.length || !q : true)
+        .filter(item => item.status === 'always' ? item.items.length > 0 : true)
         .sort((a, b) => order[a.status] - order[b.status] || (a.status === 'always' ? (a.key === personKey(char) ? -1 : 1) : 0) || b.latest - a.latest);
 }
-const STATUS_LABELS = { always: '一直记', pin: '常驻', steady: '常驻', pending: '待定', mute: '不记' };
+const STATUS_LABELS = { always: '', pin: '留驻', steady: '常在', pending: '初见', mute: '不录' };
 
 export function mountRecollectView({ document = globalThis.document, onAction = async () => false } = {}) {
     if (!document?.createElement) throw new TypeError('忆幕亲历页缺少文档容器');
@@ -40,13 +41,9 @@ export function mountRecollectView({ document = globalThis.document, onAction = 
         return node;
     };
     const run = async (type, payload) => { try { return await onAction(type, payload); } catch { return false; } };
-    let state = {}, signature = '', editing = null;
-    const timers = new Set();
+    let state = {}, signature = '', editing = null, query = '';
+    const timers = new Set(), opened = new Set();
     const element = el('div', 'ym-var-page ym-rec-page');
-    const bar = el('div', 'ym-card ym-var-bar');
-    const search = el('input', 'ym-var-search'); search.type = 'search'; search.placeholder = '找人或片段'; search.setAttribute('aria-label', '找人或片段');
-    const add = button('补记', () => showForm(null), 'ym-var-add', 'plus');
-    bar.append(search, add);
     const form = el('form', 'ym-card ym-var-form'); form.hidden = true;
     const field = (name, label, tag = 'input') => { const wrap = el('label', 'ym-field'), input = el(tag); input.name = name; input.setAttribute('aria-label', label); wrap.append(el('span', '', label), input); return { wrap, input }; };
     const who = field('who', '谁'), body = field('text', '记得什么', 'textarea'), gist = field('gist', '大意'), cues = field('cues', '勾起它的细节');
@@ -64,8 +61,8 @@ export function mountRecollectView({ document = globalThis.document, onAction = 
     const save = el('button', 'ym-button ym-primary ym-small', '存下'); save.type = 'submit';
     const foot = el('div', 'ym-actions ym-var-form-foot'); foot.append(button('算了', () => hideForm()), save);
     form.append(who.wrap, body.wrap, gist.wrap, feelBox, pair, cues.wrap, foot);
-    const list = el('div', 'ym-var-list'), empty = el('p', 'ym-muted ym-var-empty', '还没有记录');
-    element.append(bar, form, list, empty);
+    const list = el('div', 'ym-list ym-rec-list');
+    element.append(form, list);
 
     function showForm(item, name = '') {
         editing = item?.id || null;
@@ -84,8 +81,6 @@ export function mountRecollectView({ document = globalThis.document, onAction = 
         save.disabled = false;
         if (done !== false) hideForm();
     });
-    search.addEventListener('input', () => draw(true));
-
     function fragment(item) {
         const node = el('div', `ym-var-row ym-rec-row${item.faded ? ' is-faded' : ''}`); node.dataset.id = item.id;
         const main = el('div', 'ym-var-main');
@@ -106,29 +101,46 @@ export function mountRecollectView({ document = globalThis.document, onAction = 
         for (const note of item.later || []) node.append(el('p', 'ym-rec-later', `后来才明白：${note.text}`));
         return node;
     }
+    // 一个人一张卡：收起时一行（名字、几段、状态字、留驻／不录、补记），点名字那一行展开片段。搜索时对上的都展开。
     function person(group) {
-        const card = el('section', `ym-card ym-var-group ym-rec-group is-${group.status}`);
-        const head = el('div', 'ym-rec-head');
-        head.append(el('h3', 'ym-var-entity', group.name), el('span', 'ym-var-tag', STATUS_LABELS[group.status]));
+        const open = Boolean(query) || opened.has(group.key);
+        const card = el('section', `ym-card ym-memory ym-rec-group is-${group.status}`); card.dataset.open = String(open);
+        const head = el('div', 'ym-memory-head ym-rec-head'); head.setAttribute('role', 'button'); head.tabIndex = 0; head.setAttribute('aria-expanded', String(open));
+        const title = el('div', 'ym-entry-title');
+        title.append(el('h3', 'ym-rec-name', group.name));
+        if (group.items.length) title.append(el('span', 'ym-rec-count', `${group.items.length} 段`));
+        if (STATUS_LABELS[group.status]) title.append(el('span', 'ym-var-tag ym-rec-status', STATUS_LABELS[group.status]));
+        const acts = el('div', 'ym-entry-actions ym-rec-acts');
         if (group.status !== 'always') {
             const pinned = group.person?.pin === true, muted = group.person?.mute === true;
-            head.append(button(pinned ? '取消常驻' : '常驻', () => run('memPerson', { name: group.name, pin: !pinned }), `ym-rec-pin${pinned ? ' is-on' : ''}`),
-                button(muted ? '恢复记录' : '不记', () => run('memPerson', { name: group.name, mute: !muted }), `ym-rec-mute${muted ? ' is-on' : ''}`));
+            acts.append(button(pinned ? '取消留驻' : '留驻', () => run('memPerson', { name: group.name, pin: !pinned }), `ym-rec-pin${pinned ? ' is-on' : ''}`),
+                button(muted ? '恢复记录' : '不录', () => run('memPerson', { name: group.name, mute: !muted }), `ym-rec-mute${muted ? ' is-on' : ''}`));
         }
-        head.append(button(`给${group.name}补记`, () => showForm(null, group.name), 'ym-rec-add', 'plus'));
-        card.append(head, ...group.items.map(fragment));
+        acts.append(button(`给${group.name}补记`, () => showForm(null, group.name), 'ym-rec-add', 'plus'));
+        head.append(title, acts);
+        const toggle = () => { if (opened.has(group.key)) opened.delete(group.key); else opened.add(group.key); draw(true); };
+        head.addEventListener('click', event => { if (!event.target.closest?.('button')) toggle(); });
+        head.addEventListener('keydown', event => { if ((event.key === 'Enter' || event.key === ' ') && event.target === head) { event.preventDefault(); toggle(); } });
+        card.append(head);
+        if (open && group.items.length) { const body = el('div', 'ym-rec-body'); body.append(...group.items.map(fragment)); card.append(body); }
         return card;
     }
+    const enabled = () => Boolean(state.document?.enabled) && effectiveSettings(state.document, state.defaults).recollect === true;
     function draw(force = false) {
-        const groups = recollectGroups(state, search.value), next = JSON.stringify(groups);
+        const groups = enabled() || state.document?.recollect?.fragments?.length ? recollectGroups(state, query) : [];
+        const next = JSON.stringify([groups, [...opened], query]);
         if (!force && next === signature) return;
         signature = next;
-        list.replaceChildren(...groups.map(person));
-        empty.hidden = groups.some(group => group.items.length);
+        // 没开、或还没有任何片段：留白。
+        list.replaceChildren(...(groups.some(group => group.items.length) ? groups.map(person) : []));
     }
     return {
         element,
-        render(next) { state = next || {}; add.disabled = !state.document?.enabled; draw(); },
+        /** 页顶那一行的搜索与补记（与变量共用）。 */
+        setQuery(value) { query = String(value || ''); draw(true); },
+        add() { showForm(null); },
+        canAdd: () => Boolean(state.document?.enabled),
+        render(next) { state = next || {}; draw(); },
         destroy() { for (const timer of timers) clearTimeout(timer); timers.clear(); element.remove(); },
     };
 }

@@ -127,13 +127,15 @@ test('a title is renamed in place by double-click and saved on blur; undo sits b
     f.view.destroy();
 });
 
-test('the heart tab follows stage as the last visible tab and shows its three entries; three visible tabs are counted for the layout',()=>{
+test('the heart tab follows stage, then 形迹亲历 is the last visible tab; four visible tabs are counted for the layout',()=>{
     const f=fixture();f.render({recallEnabled:true});
     const tabs=f.all().filter(node=>node.getAttribute?.('role')==='tab'&&!node.hidden).map(node=>node.textContent);
-    assert.deepEqual(tabs,['切片总结','阶段总结','心迹脉络'],'原文回查页签已去掉（2026-11-24）');
-    const row=f.byClass('ym-prompt-groups');assert.equal(row.dataset.count,'3');
+    assert.deepEqual(tabs,['切片总结','阶段总结','心迹脉络','形迹亲历'],'原文回查页签已去掉（2026-11-24）；形迹亲历在心迹脉络之后（2026-12-01）');
+    const row=f.byClass('ym-prompt-groups');assert.equal(row.dataset.count,'4');
     f.get('心迹脉络').click();
     assert.equal(f.get('心迹脉络').getAttribute('aria-selected'),'true');
     for(const name of ['心间存照','关系年表','心迹'])assert.ok(f.get(`${name}提示词正文`),`${name} 这一条可编辑`);
-    f.render({recallEnabled:false});assert.equal(row.dataset.count,'3');
+    f.get('形迹亲历').click();
+    for(const name of ['变量记录','角色记忆'])assert.ok(f.get(`${name}提示词正文`),`${name} 这一条可编辑`);
+    f.render({recallEnabled:false});assert.equal(row.dataset.count,'4');
 });

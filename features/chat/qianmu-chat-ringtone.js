@@ -42,7 +42,8 @@ const PRESET_ROWS = [
 ];
 export const RINGTONE_PRESETS = Object.freeze(PRESET_ROWS.map(([group, id, label, ext]) =>
   Object.freeze({ group, id, label, url: new URL(`../../assets/ringtones/${id}.${ext}`, import.meta.url).href })));
-export const RINGTONE_TAB_ICONS = Object.freeze([1, 2].map(n => new URL(`../../assets/tab-icons/doro-${n}.ico`, import.meta.url).href));
+// 默认的两枚闪烁小图标（用户 2026-12-01 给的两颗星）。
+export const RINGTONE_TAB_ICONS = Object.freeze([1, 2].map(n => new URL(`../../assets/tab-icons/star-${n}.png`, import.meta.url).href));
 // 标签页平时显示的固定图标，默认千幕 logo。
 export const RINGTONE_FIXED_ICON = new URL('../../assets/logos/qianmulogo.png', import.meta.url).href;
 export const RINGTONE_LIMITS = Object.freeze({ localSoundBytes: 5 * 1024 * 1024, localSoundCount: 20, iconInputBytes: 4 * 1024 * 1024, iconSize: 64, iconDataChars: 96 * 1024, flashText: 24, url: 2048 });

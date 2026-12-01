@@ -4,7 +4,7 @@
 const KEY = 'yimu:journal:v1';
 export const JOURNAL_LIMIT = 5;          // 最多保留多少条
 export const JOURNAL_RAW_LIMIT = 400000; // 发送与返回各自最多保留多少字（够放一次完整请求）
-const KINDS = new Set(['summary', 'stage', 'diary']);
+const KINDS = new Set(['summary', 'stage', 'diary', 'state']);
 
 const clip = (value, limit) => {
     const text = typeof value === 'string' ? value : '';

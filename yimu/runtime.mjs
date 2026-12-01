@@ -14,7 +14,7 @@ import { isNewerYimuVersion } from './release-version.mjs';
 import { buildRetrievalCandidates, retrievalContext } from './retrieval-contract.mjs';
 import { discoverVectorCandidates, discoverRerankCandidates } from './vector-contract.mjs';
 import { completedSlices } from './stream-slices.mjs';
-import { variableDue, variableRequest, takeVariables, VARIABLE_TAG } from './variable-core.mjs';
+import { variableDue, variableRequest, variableState, variableBy, variableTaskPrompt, parseVariableLines, takeVariables, VARIABLE_TAG } from './variable-core.mjs';
 import { recollectAsk, parseRecollect, recollectInjection } from './recollect-core.mjs';
 import { diaryWork, diaryPrompt, parseDiary, thoughtDue, thoughtRequest, takeThought, heartInjection, chronicleAsk, parseChronicle, impressionDue, impressionRequest, impressionNotes, takeImpressions, IMPRESSION_TAG, fillPrompt, realDay, HEART_TAG } from './heart-core.mjs';
 
@@ -963,6 +963,44 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         if (ask.thought) await change(ask.binding, { id: id(), type: 'heartThought', floor: reply.floor, at: Date.now(), ...(item ? { item } : {}) });
         // replaceFloor：同一层重新生成时，先撤回这一层上一次写下的存照，再记这一次的。
         if (ask.impressions) await change(ask.binding, { id: id(), type: 'heartDiary', at: Date.now(), impressions, events: [], used: [], impressionFloor: reply.floor, replaceFloor: reply.floor });
+        // 忆幕来记变量：等上面这几笔都写完再去记，免得同时写撞在一起。
+        if (ask.variablesByYimu) queueVariables(ask.binding, reply.floor);
+    }
+    // 变量记录由忆幕来记（用户 2026-12-01）：回复落定后，用忆幕的模型读这一层（连同它前面那一层），写下这一层的变化。
+    // 一个接一个排着做；同一层重新生成时，这一层上一次记下的由这一次顶替（replaceFloor）。失败只提示一次，不重试、不挡别的。
+    let variableQueue = Promise.resolve(), variableWarned = false;
+    function queueVariables(binding, floor) {
+        const target = clone(binding);
+        variableQueue = variableQueue.then(() => recordVariables(target, floor)).catch(error => {
+            if (!variableWarned) { variableWarned = true; notice(`这一层的变量没有记上：${error?.message || '未知错误'}`, 'warning'); }
+        });
+    }
+    async function recordVariables(binding, floor) {
+        if (disposed || !isCurrent(binding) || !state.document?.enabled) return;
+        const snapshot = await host.snapshot();
+        if (!equalBinding(snapshot?.binding, binding) || floor > snapshot.messages.length) return;
+        const doc = state.document, settings = effectiveSettings(doc, state.defaults);
+        if (settings.variables !== true || variableBy(settings) !== 'yimu') return;
+        const prompt = variableTaskPrompt(doc, settings, snapshot, floor);
+        if (!prompt) return;
+        const run = summaryRun(settings, snapshot);
+        if (!run.fitsPrompt(prompt)) throw new Error('这一层超过此连接的可用输入容量');
+        const log = openLog({ kind: 'state', chat: chatLabel(binding), range: { start: floor, end: floor }, prompt });
+        let response = '';
+        try { response = await host.generate(prompt, { ...run.options }); }
+        catch (error) { closeLog(log, { status: 'error', error: error?.message || '未知错误', ...failedReply(log, error) }); throw error; }
+        if (log?.id) note(() => journal.update(log.id, { raw: response, responseTokens: estimateTokens(response) }));
+        if (disposed || !isCurrent(binding)) { closeLog(log, { status: 'cancelled' }); return; }
+        const changes = parseVariableLines(response);
+        // 这一层写了变化，或这一层上一次（重新生成前）记过，才存一笔。
+        if (changes.length || (state.document?.variables?.records || []).some(record => record.by !== 'user' && record.from === floor)) {
+            const operation = { id: id(), type: 'varSet', floor, replaceFloor: floor, changes, at: Date.now() };
+            // 同一时刻别处也在写（整理、心迹）时可能撞上：等一下再用同一编号写一次（已写进去的会被认出来，不会记两遍）。
+            try { await change(binding, operation); }
+            catch { await new Promise(resolve => setTimeout(resolve, 400)); if (disposed || !isCurrent(binding)) return; await change(binding, operation); }
+        }
+        closeLog(log, { status: 'success' });
+        variableWarned = false;
     }
     // 存照记在哪一天：最近一条带剧情日期的切片的日期；没有就用今天。
     const storyDay = document => {
@@ -1448,16 +1486,21 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             const plain = ['', 'normal', 'swipe', 'regenerate'].includes(type || '');
             const due = plain ? thoughtDue(doc, settings, snapshot, type) : null, ask = due ? thoughtRequest(settings, names) : '';
             const dueImpressions = plain ? impressionDue(doc, settings, snapshot, type) : null, notes = dueImpressions ? impressionNotes(doc) : [], askImpressions = dueImpressions ? impressionRequest(settings, names, doc, notes) : '';
-            // 变量记录：开着就每一轮都带上当前状态与「写下变化」的要求（用户 2026-11-30）。
-            const askVariables = plain && variableDue(settings, snapshot, type) ? variableRequest(doc, settings, snapshot, type) : '';
-            const text = [carried.text, recalled.text, ask, askImpressions, askVariables].filter(Boolean).join('\n\n');
-            if (!text || !host.offerHeart(text)) return;
+            // 变量记录：开着就每一轮都带上当前状态（用户 2026-11-30）。由主模型来记时再带「写下变化」的要求；由忆幕来记时（默认，用户 2026-12-01）回复落定后另记。
+            const varDue = plain && variableDue(settings, snapshot, type), byMain = varDue && variableBy(settings) === 'main';
+            const askVariables = byMain ? variableRequest(doc, settings, snapshot, type) : '';
+            const varState = varDue && !byMain ? variableState(doc, settings, snapshot, type) : '';
+            const askedVariables = Boolean(askVariables) && askVariables.includes(`<${VARIABLE_TAG}>`);
+            const text = [carried.text, recalled.text, ask, askImpressions, askVariables || varState].filter(Boolean).join('\n\n');
+            // 状态与要求都没有（还没记着什么、又不由主模型写）也要在回复落定后去记一次。
+            if (!text) { if (varDue && !byMain) thoughtAsk = { binding: clone(snapshot.binding), floor: snapshot.messages.length + (type === 'swipe' ? 0 : 1), names, generation: ticket, thought: false, impressions: false, notes: [], variables: false, variablesByYimu: true }; return; }
+            if (!host.offerHeart(text)) return;
             const remembered = [...carried.ids, ...recalled.ids];
             if (remembered.length) rememberRecall(snapshot.binding, remembered.map(value => ({ id: value })));
-            if (ask || askImpressions || askVariables) {
+            if (ask || askImpressions || askedVariables || varDue) {
                 const floor = (due || dueImpressions)?.floor ?? snapshot.messages.length + (type === 'swipe' ? 0 : 1);
-                thoughtAsk = { binding: clone(snapshot.binding), floor, names, generation: ticket, thought: Boolean(ask), impressions: Boolean(askImpressions), notes: notes.map(item => item.id), variables: Boolean(askVariables) };
-                host.veilHeart?.([ask ? HEART_TAG : '', askImpressions ? IMPRESSION_TAG : '', askVariables ? VARIABLE_TAG : ''].filter(Boolean));
+                thoughtAsk = { binding: clone(snapshot.binding), floor, names, generation: ticket, thought: Boolean(ask), impressions: Boolean(askImpressions), notes: notes.map(item => item.id), variables: askedVariables, variablesByYimu: varDue && !byMain };
+                if (ask || askImpressions || askedVariables) host.veilHeart?.([ask ? HEART_TAG : '', askImpressions ? IMPRESSION_TAG : '', askedVariables ? VARIABLE_TAG : ''].filter(Boolean));
             }
         } catch (error) { console.warn('[忆幕] 心迹这一轮未带入：', error?.message || error); }
     }

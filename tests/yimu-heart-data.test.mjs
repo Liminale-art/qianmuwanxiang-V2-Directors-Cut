@@ -380,7 +380,7 @@ test('whole chain: 变量记录 asks the main model every round, lifts the block
     const f = await fixture(t);
     await f.controller.refresh();
     await f.controller.action('enable', {enabled: true, range: {start: 1, end: 7, total: 7}}); await f.flush();
-    await f.controller.action('settings', {values: {variables: true, diary: false}}); await f.flush();
+    await f.controller.action('settings', {values: {variables: true, variableBy: 'main', diary: false}}); await f.flush();
     const asked = await f.round('normal', '她换了鞋出门。\n<忆幕之变量>\n小满｜鞋 = 白色帆布鞋\n钥匙｜位置 = 玄关抽屉\n</忆幕之变量>');
     assert.ok(asked.includes('<忆幕之变量>') && !asked.includes('<yimu_state>'), '还没有记录：只有要求');
     assert.equal(f.context.chat.at(-1).mes, '她换了鞋出门。', '那一段从正文里去掉了');
@@ -398,6 +398,36 @@ test('whole chain: 变量记录 asks the main model every round, lifts the block
     f.context.chat.splice(floor - 1); await f.controller.event('MESSAGE_DELETED', [floor - 1]);
     for (let waited = 0; waited < 3000 && (await f.read()).variables; waited += 50) { await new Promise(resolve => setTimeout(resolve, 50)); await f.flush(); }
     assert.equal((await f.read()).variables, undefined);
+});
+
+test('whole chain: by default 忆幕 records the variables — the main model only gets the state, 忆幕 reads the landed floor afterwards; the editable prompt drives both requests', async t => {
+    const f = await fixture(t);
+    const asks = [];
+    f.model(async prompt => {
+        asks.push(prompt);
+        assert.ok(prompt.includes('记下这一层正文里明确写到的') && prompt.includes('<当前状态>'), '忆幕那次请求带上「形迹亲历·变量记录」与此刻的状态');
+        return prompt.includes('歇了口气') ? '小满｜状况 =' : '小满｜鞋 = 白色帆布鞋\n小满｜状况 ~= 喘着气';
+    });
+    await f.controller.refresh();
+    await f.controller.action('enable', {enabled: true, range: {start: 1, end: 7, total: 7}}); await f.flush();
+    await f.controller.action('settings', {values: {variables: true, diary: false}}); await f.flush();
+    const first = await f.round('normal', '她换了鞋跑出门。');
+    assert.ok(!first.includes('<忆幕之变量>'), '主模型不被要求写变化');
+    const floor = f.context.chat.length;
+    for (let waited = 0; waited < 3000 && !(await f.read()).variables; waited += 50) { await new Promise(resolve => setTimeout(resolve, 50)); await f.flush(); }
+    assert.equal(asks.length, 1, '回复落定后忆幕记了一次');
+    assert.deepEqual((await f.read()).variables.records.map(item => [item.key, item.value, item.temp === true, item.from]), [['鞋', '白色帆布鞋', false, floor], ['状况', '喘着气', true, floor]]);
+    const second = await f.round('normal', '她停下来歇了口气。');
+    assert.ok(second.includes('<yimu_state>') && second.includes('小满｜鞋：白色帆布鞋') && !second.includes('<忆幕之变量>'), '下一轮主模型只拿到当前状态');
+    for (let waited = 0; waited < 3000 && asks.length < 2; waited += 50) { await new Promise(resolve => setTimeout(resolve, 50)); await f.flush(); }
+    for (let waited = 0; waited < 3000 && (await f.read()).variables.records.some(item => item.key === '状况' && item.value); waited += 50) { await new Promise(resolve => setTimeout(resolve, 50)); await f.flush(); }
+    assert.deepEqual((await f.read()).variables.records.filter(item => item.value).map(item => item.key), ['鞋'], '一时的状态过去了，由忆幕清掉');
+    // 提示词停用：两种写法都不再要变化
+    const config = structuredClone((await f.read()).settings?.prompts || (await import('../yimu/prompt-settings.mjs')).DEFAULT_PROMPTS);
+    config.groups.state = config.groups.state.map(entry => ({...entry, enabled: false}));
+    await f.controller.action('settings', {values: {prompts: config, variableBy: 'main'}}); await f.flush();
+    const third = await f.round('normal', '好。');
+    assert.ok(third.includes('<yimu_state>') && !third.includes('<忆幕之变量>'), '变量记录那一条停用后只带状态');
 });
 
 test('whole chain: 角色记忆 rides on the slice summary, is stored through the server, and a later round brings the fragment back when its cue shows up', async t => {
