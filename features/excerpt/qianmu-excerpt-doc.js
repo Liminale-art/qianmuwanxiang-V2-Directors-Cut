@@ -6,7 +6,7 @@ import {normalizeShape, normalizeAngle, normalizePageShape, FRAME_SHAPES, FREE_S
 import {normalizeGradient, DASH_STYLES, BLUR_LIMITS} from './qianmu-excerpt-paint.js';
 import {normalizeTextBind, normalizeAvatarBind, normalizeOrigins} from './qianmu-excerpt-bind.js';
 import {normalizeEffects, presetEffects} from './qianmu-excerpt-effects.js';
-import {normalizePalette, normalizeRefs, applyPalette, PAGE_REF_KEYS} from './qianmu-excerpt-palette.js';
+import {normalizePalette, normalizeRefs, applyPalette, PAGE_REF_KEYS, normalizePaletteSets} from './qianmu-excerpt-palette.js';
 import {normalizeSpans, remapSpans} from './qianmu-excerpt-spans.js';
 
 export {PAGE_WIDTH};
@@ -486,5 +486,5 @@ export function normalizeStudioSettings(raw) {
         return scheme && {id: typeof item.id === 'string' && /^[\w-]{1,48}$/.test(item.id) ? item.id : newId('s'), name: shortString(item.name, 40).trim() || '未命名方案', scheme};
     }).filter(Boolean);
     const templates = (Array.isArray(value.templates) ? value.templates : []).slice(0, TEMPLATE_LIMIT).map(normalizeTemplateRecord).filter(Boolean);
-    return {last, lastReader, schemes, templates, swatches: normalizeSwatches(value.swatches), masks: normalizeMasks(value.masks), fxPresets: normalizeFxPresets(value.fxPresets)};
+    return {last, lastReader, schemes, templates, swatches: normalizeSwatches(value.swatches), masks: normalizeMasks(value.masks), fxPresets: normalizeFxPresets(value.fxPresets), paletteSets: normalizePaletteSets(value.paletteSets)};
 }

@@ -1,4 +1,4 @@
-// 书摘成图 · 挑选浮层：插入摘录（收藏／划线／笔记，按段打勾，可跨几条）、选头像（这条摘录的角色、用户人设、角色列表）与从分镜图库选图。
+// 书摘成图 · 挑选浮层：插入摘录（收藏／划线／笔记，按段打勾，可跨几条）、选头像（这条摘录的角色、人设、角色）与从分镜图库选图。
 // 只画界面；读来源、写稿件都交给调用方。ui：排版台的 {make, button, textButton, icon}。
 const LIST_STEP = 60;
 
@@ -144,30 +144,48 @@ export function buildGalleryPicker({ui, gallery, onPick}) {
     return {node: box, focus: () => search.focus()};
 }
 
-// 选头像：上面两行是「这条摘录的角色」「用户人设」，下面是角色列表（可搜）。current：当前的绑定；onPick(绑定)。
+// 选头像：一排三段「这条摘录的角色／USER／CHAR」，下面是那一段的名单（USER、CHAR 可搜）。current：当前的绑定；onPick(绑定)。
 // thumb({kind, file}) → 缩略图地址。
-export function buildAvatarPicker({ui, characters, current = null, thumb, onPick}) {
+export function buildAvatarPicker({ui, characters, personas = [], current = null, thumb, onPick}) {
     const {make} = ui;
+    // 一排三段：这条摘录的角色、USER（跟着当前人设，或任选一个人设）、CHAR（任选一个角色）；选哪段看哪段的名单。
+    const TABS = [['self', '这条摘录的角色'], ['user', 'USER'], ['char', 'CHAR']];
+    let tab = current?.avatar === 'user' || (current?.avatar === 'pick' && current.kind === 'user') ? 'user' : current?.avatar === 'pick' ? 'char' : 'self';
     const box = make('div', 'qm-xs-source qm-xs-avatars'), list = make('div', 'qm-xs-source-list'), search = make('input');
-    search.type = 'search'; search.placeholder = '搜索'; search.setAttribute('aria-label', '搜索角色');
-    const row = (label, bind, file = '', on = false) => {
+    search.type = 'search'; search.placeholder = '搜索'; search.setAttribute('aria-label', '搜索');
+    const tabs = make('div', 'qm-xs-seg qm-xs-source-tabs'); tabs.setAttribute('role', 'tablist');
+    const tabNodes = TABS.map(([key, label]) => {
+        const node = make('button', '', label); node.type = 'button'; node.setAttribute('role', 'tab');
+        node.addEventListener('click', () => { if (tab === key) return; tab = key; search.value = ''; paint(); });
+        tabs.append(node);
+        return [key, node];
+    });
+    const row = (label, bind, face = null, on = false) => {
         const node = make('button', `qm-xs-avatar-row${on ? ' is-current' : ''}`); node.type = 'button';
-        const face = make('span', 'qm-xs-avatar-face');
-        if (file) { const img = make('img'); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.src = thumb({kind: 'char', file}); face.append(img); }
-        node.append(face, make('span', 'qm-xs-avatar-name', label));
+        const pic = make('span', 'qm-xs-avatar-face');
+        if (face) { const img = make('img'); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.src = thumb(face); pic.append(img); }
+        node.append(pic, make('span', 'qm-xs-avatar-name', label));
         node.addEventListener('click', () => onPick(bind));
         return node;
     };
-    const fixed = make('div', 'qm-xs-source-list is-fixed');
-    fixed.append(row('这条摘录的角色', {avatar: 'char'}, '', current?.avatar === 'char'), row('用户人设', {avatar: 'user'}, '', current?.avatar === 'user'));
+    const isPick = (kind, file) => current?.avatar === 'pick' && (current.kind === 'user' ? 'user' : 'char') === kind && current.file === file;
     function paint() {
+        for (const [key, node] of tabNodes) node.setAttribute('aria-selected', String(key === tab));
+        search.hidden = tab === 'self';
         const needle = search.value.trim().toLocaleLowerCase();
-        const shown = characters.filter(item => !needle || item.name.toLocaleLowerCase().includes(needle)).slice(0, 200);
-        list.replaceChildren(...shown.map(item => row(item.name, {avatar: 'pick', file: item.file, name: item.name}, item.file, current?.avatar === 'pick' && current.file === item.file)));
-        if (!shown.length) list.append(make('div', 'qm-xs-menu-empty', needle ? '没有找到' : '还没有角色'));
+        const hit = item => !needle || item.name.toLocaleLowerCase().includes(needle);
+        const rows = [];
+        if (tab === 'self') rows.push(row('这条摘录的角色', {avatar: 'char'}, null, current?.avatar === 'char'));
+        if (tab === 'user') {
+            if (!needle) rows.push(row('当前人设', {avatar: 'user'}, null, current?.avatar === 'user'));
+            for (const item of personas.filter(hit).slice(0, 200)) rows.push(row(item.name, {avatar: 'pick', kind: 'user', file: item.file, name: item.name}, {kind: 'user', file: item.file}, isPick('user', item.file)));
+        }
+        if (tab === 'char') for (const item of characters.filter(hit).slice(0, 200)) rows.push(row(item.name, {avatar: 'pick', file: item.file, name: item.name}, {kind: 'char', file: item.file}, isPick('char', item.file)));
+        list.replaceChildren(...rows);
+        if (!rows.length) list.append(make('div', 'qm-xs-menu-empty', needle ? '没有找到' : tab === 'user' ? '还没有人设' : '还没有角色'));
     }
     search.addEventListener('input', paint);
     paint();
-    box.append(fixed, search, list);
-    return {node: box, focus: () => search.focus()};
+    box.append(tabs, search, list);
+    return {node: box, focus: () => (search.hidden ? tabNodes.find(([key]) => key === tab)?.[1] : search)?.focus()};
 }

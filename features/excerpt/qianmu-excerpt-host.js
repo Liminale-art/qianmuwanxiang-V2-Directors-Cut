@@ -65,7 +65,7 @@ async function stPersonaFile(document) {
     return normalizeAvatarFile(document?.querySelector?.('#user_avatar_block .avatar-container.selected')?.getAttribute?.('data-avatar-id'));
 }
 
-// 排版台用的头像来源。characters() 角色列表 [{name, file}]；persona() → {name, file}；charFile(origin) 按出处的角色名找头像文件；
+// 排版台用的头像来源。characters() 角色列表 [{name, file}]；personas() 人设列表 [{name, file}]；persona() → {name, file}；charFile(origin) 按出处的角色名找头像文件；
 // image(target) → 位图 Blob（取不到返回 null）。
 export function createStAvatarHost({getContext = stContext, document = globalThis.document, fetch = globalThis.fetch} = {}) {
     let personaJob = null;
@@ -74,8 +74,12 @@ export function createStAvatarHost({getContext = stContext, document = globalThi
         return (Array.isArray(getContext()?.characters) ? getContext().characters : []).map(character => ({name: String(character?.name || '').trim(), file: normalizeAvatarFile(character?.avatar)}))
             .filter(item => item.name && item.file && !seen.has(item.file) && seen.add(item.file));
     };
+    // 人设列表 [{name, file}]（ST 的 power_user.personas：头像文件 → 名字）。
+    const personas = () => Object.entries(getContext()?.powerUserSettings?.personas || {})
+        .map(([file, name]) => ({name: String(name || '').trim() || String(file), file: normalizeAvatarFile(file)})).filter(item => item.file);
     return Object.freeze({
         characters,
+        personas,
         async persona() {
             personaJob ??= stPersonaFile(document);
             const file = await personaJob;

@@ -36,7 +36,7 @@ export function normalizeOrigins(raw) {
 export const BIND_FIELDS = Object.freeze([['char', '角色名'], ['user', '用户名'], ['book', '书名'], ['chapter', '章节'], ['floor', '楼层'], ['date', '日期']]);
 const FIELD_SET = new Set(BIND_FIELDS.map(([key]) => key));
 export const bindToken = field => `{{${field}}}`;
-// 头像：char 这条摘录的角色（群聊是说话的那位）、user 当前用户人设、pick 选定的一个角色（file 是它的头像文件）。
+// 头像：char 这条摘录的角色（群聊是说话的那位）、user 当前用户人设、pick 选定的一个角色或人设（file 是它的头像文件，kind: 'user' 时是人设）。
 const AVATAR_KINDS = new Set(['char', 'user', 'pick']);
 // 文本框的绑定 {field, from?}；from 是插入的某段摘录的出处编号，没写就是这张稿本来的那条摘录。
 export function normalizeTextBind(raw) {
@@ -53,6 +53,7 @@ export function normalizeAvatarBind(raw) {
         const file = normalizeAvatarFile(raw.file);
         if (!file) return null;
         bind.file = file;
+        if (raw.kind === 'user') bind.kind = 'user';   // 任选的是人设头像（没写＝角色头像）
         const name = short(raw.name, 40);
         if (name) bind.name = name;
     }
@@ -95,7 +96,7 @@ export function refreshTextBindings(doc) {
 export function avatarTarget(bind, {origins = new Map(), main = null, persona = '', charFile = () => ''} = {}) {
     if (!bind) return null;
     if (bind.avatar === 'user') return persona ? {kind: 'user', file: persona} : null;
-    if (bind.avatar === 'pick') return bind.file ? {kind: 'char', file: bind.file} : null;
+    if (bind.avatar === 'pick') return bind.file ? {kind: bind.kind === 'user' ? 'user' : 'char', file: bind.file} : null;
     const origin = (bind.from && origins.get(bind.from)) || main;
     const file = origin ? normalizeAvatarFile(origin.avatar) || normalizeAvatarFile(charFile(origin)) : '';
     return file ? {kind: 'char', file} : null;

@@ -19,6 +19,30 @@ export function normalizePalette(raw) {
         return {id: slot.id, name: typeof slot.name === 'string' ? slot.name.trim().slice(0, 12) : '', color};
     }).filter(Boolean).slice(0, PALETTE_LIMIT);
 }
+// 色卡组：存下来的几组颜色 [{id, name, colors}]（随账户设置走，至多 PALETTE_SET_LIMIT 组）；套到稿上就按顺序换掉色板的格子。
+export const PALETTE_SET_LIMIT = 30;
+export function normalizePaletteSets(raw) {
+    const seen = new Set();
+    return (Array.isArray(raw) ? raw : []).filter(isRecord).map(item => {
+        const colors = (Array.isArray(item.colors) ? item.colors : []).map(value => normalizeHex(value)).filter(Boolean).slice(0, PALETTE_LIMIT);
+        if (!colors.length || typeof item.id !== 'string' || !/^[\w-]{1,48}$/.test(item.id) || seen.has(item.id)) return null;
+        seen.add(item.id);
+        return {id: item.id, name: (typeof item.name === 'string' ? item.name.trim().slice(0, 20) : '') || '色卡组', colors};
+    }).filter(Boolean).slice(0, PALETTE_SET_LIMIT);
+}
+// 把一组颜色换进稿的色板：第几格换成第几个颜色（格子编号不变，引用它的颜色跟着变）；多出来的格子去掉（引用处留着颜色值），不够就添格子。
+export function setPaletteColors(value, colors) {
+    const old = normalizePalette(value.palette), next = [];
+    for (const color of colors.slice(0, PALETTE_LIMIT)) {
+        const slot = old[next.length];
+        next.push(slot ? {...slot, color} : {id: nextSlotId([...old, ...next]), name: '', color});
+    }
+    if (next.length) value.palette = next; else delete value.palette;
+    return applyPalette(value);
+}
+// 稿的色板与这组颜色一样（同样多、同顺序）时，就当是在用这一组。
+export const samePaletteColors = (palette, colors) => (palette || []).length === colors.length && colors.every((color, index) => palette[index]?.color === color);
+
 // 引用表：只留认得的键与像样的格子编号；空的返回 null。
 export function normalizeRefs(raw, keys = REF_KEYS) {
     if (!isRecord(raw)) return null;

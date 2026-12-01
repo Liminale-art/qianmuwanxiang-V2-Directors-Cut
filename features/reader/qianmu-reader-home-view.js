@@ -2,7 +2,7 @@
 // 书脊翻开、阅读目标）由 bindReaderHome 就地处理，存东西与打开书交给调用方。
 // R7（用户 2026-11-29／11-30）：首页＝眼下与最近、能直接点进去（在读、阅读目标、月历、读过的书、今日摘句、书友留话、最近书友）；
 // 统计＝累计与分析（总数、阅读日历、时段与星期、速度与读完用时、划线笔记、排行、印记、今年）。两边不重复。印记只有文字。
-import { heatCells, quarterRange, durationText, dayKey, zoneShift } from '../../qianmu-usage-tracker.js?v=1.59.649';
+import { heatCells, quarterRange, durationText, dayKey, zoneShift } from '../../qianmu-usage-tracker.js?v=1.59.650';
 import { READER_MARKS } from './qianmu-reader-marks.js';
 
 export const READER_PAGES = Object.freeze([

@@ -262,6 +262,14 @@
 }
 .qm-xs-select:hover:not(:disabled) { border-color: var(--xs-accent); }
 .qm-xs-select option { background: var(--xs-bg); color: var(--xs-text); }
+/* 字体：按钮里与下拉列表里的名字都用那款字体写出来；列表自己滚动、不显示滚动条。 */
+.qm-xs-font-trigger { display: flex; align-items: center; min-width: 0; color: var(--xs-text); text-align: left; }
+.qm-xs-font-name { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; }
+.qm-xs-fontlist { width: min(300px, calc(100vw - 48px)); max-height: min(420px, 56dvh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.qm-xs-fontlist::-webkit-scrollbar { display: none; }
+.qm-xs-font-row { flex: none; display: block; width: 100%; min-height: calc(var(--xs-hit) + 4px); padding: 6px 12px; border: 0; --xs-r: 8px; border-radius: var(--xs-r); background: transparent; color: var(--xs-text); font-size: 17px; line-height: 1.35; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
+.qm-xs-font-row:hover { background: var(--xs-soft); }
+.qm-xs-font-row.is-current { background: var(--xs-tint); color: var(--xs-accent); }
 /* 颜色项：圆点＋色值的胶囊，右边吸管。 */
 .qm-xs-paint { display: inline-flex; align-items: center; gap: 4px; justify-self: start; }
 .qm-xs-color { display: inline-flex; align-items: center; gap: 8px; height: var(--xs-ctl); min-width: 112px; padding: 0 12px 0 5px; border: 1px solid var(--xs-line); --xs-r: 999px; border-radius: var(--xs-r); background: var(--xs-soft); }
@@ -312,6 +320,7 @@
 .qm-xs-layer-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qm-xs-layer .qm-xs-flag:not(.is-on) { opacity: .5; }
 .qm-xs-layer:hover .qm-xs-flag:not(.is-on) { opacity: .8; }
+.qm-xs-layer .qm-xs-flag.is-danger:hover:not(:disabled) { color: var(--xs-danger, #c0392b); opacity: 1; }
 
 /* ── 页面条 ── */
 .qm-xs-pages { display: flex; align-items: flex-end; gap: 10px; flex: none; min-height: 0; max-height: 130px; padding: 8px 14px; border-top: 1px solid var(--xs-line); overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
@@ -375,6 +384,7 @@
 .qm-xs-pop:has(> .qm-xs-source) { max-width: min(400px, calc(100% - 16px)); overflow: hidden; }
 .qm-xs-source { display: flex; flex-direction: column; gap: 8px; width: min(380px, calc(100vw - 48px)); height: min(500px, 62dvh); }
 .qm-xs-avatars { height: min(460px, 58dvh); }
+.qm-xs-source.qm-xs-avatars > input[type="search"] { flex: none; }
 .qm-xs-source-tabs { flex: none; align-self: stretch; }
 .qm-xs-source-tabs > button { flex: 1; }
 .qm-xs-source-tabs > button[aria-selected="true"] { background: var(--xs-tint); color: var(--xs-accent); }
@@ -491,6 +501,9 @@
 
 /* ── 色板：方形小格（与圆形的色盘格子分开），引用着的那格带框 ── */
 .qm-xs-palette { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.qm-xs-palette.is-removing .qm-xs-swatch.is-slot { background-image: linear-gradient(135deg, transparent 44%, rgba(224, 87, 79, .95) 44% 56%, transparent 56%) !important; }
+.qm-xs-set-chips { display: inline-flex; flex: none; gap: 2px; }
+.qm-xs-set-chips > i { width: 10px; height: 14px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); }
 .qm-xs-palette .qm-xs-swatch, .qm-xs-palette .qm-xs-swatch-tool { width: var(--xs-ctl); height: var(--xs-ctl); }
 .qm-xs-swatch.is-slot { --xs-r: 6px; }
 .qm-xs-swatch.is-slot[aria-pressed="true"] { box-shadow: inset 0 0 0 1px rgba(127, 127, 127, .45), 0 0 0 2px var(--xs-accent); }

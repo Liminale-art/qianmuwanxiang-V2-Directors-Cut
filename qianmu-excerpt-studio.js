@@ -11,7 +11,7 @@ import {createExcerptStore, prepareImage, imageIdsOf} from './features/excerpt/q
 import {safeImageBlob} from './features/reader/qianmu-reader-media.js';
 import {FRAME_SHAPES, SIDES, PAGE_RADIUS, maskIdsOf, normalizeAngle, rotatePoint, rotatedBounds, angleFromCenter, resizeRotated, pinchDelta, pinchBox, pinchLine, scaleLineAbout}
     from './features/excerpt/qianmu-excerpt-shape.js';
-import {nextCopyName, stampTemplateRefs, templateStyleOf, restoredProps, packTemplateFile, readTemplateFile, TEMPLATE_FILE_LIMITS} from './features/excerpt/qianmu-excerpt-library.js';
+import {nextCopyName, stampTemplateRefs, packTemplateFile, readTemplateFile, TEMPLATE_FILE_LIMITS} from './features/excerpt/qianmu-excerpt-library.js';
 import {normalizeGradient, gradientCss, sampleGradient, prepareMask, blurRegion, BLUR_LIMITS, GRADIENT_STOPS} from './features/excerpt/qianmu-excerpt-paint.js';
 import {BIND_FIELDS, bindToken, normalizeOrigin, normalizeOrigins, originsOf, originLabel, refreshTextBindings, avatarTarget, avatarImageId, normalizeAvatarBind}
     from './features/excerpt/qianmu-excerpt-bind.js';
@@ -21,7 +21,7 @@ import {readAnimation, openFrameSource, exportImageUrl, gifComposition, planPage
 import {createEffect, normalizeEffects, hasEffects, presetEffects, instantiatePreset, EFFECT_LIMIT} from './features/excerpt/qianmu-excerpt-effects.js';
 import {createLayerFx, pageFxMap, disposeFxWorker} from './features/excerpt/qianmu-excerpt-raster.js';
 import {buildFxSection} from './features/excerpt/qianmu-excerpt-fx-panel.js';
-import {applyPalette, nextSlotId, refsWith, PALETTE_LIMIT} from './features/excerpt/qianmu-excerpt-palette.js';
+import {applyPalette, nextSlotId, refsWith, PALETTE_LIMIT, PALETTE_SET_LIMIT, setPaletteColors, samePaletteColors} from './features/excerpt/qianmu-excerpt-palette.js';
 import {normalizeSpans, applySpanStyle, clearSpanStyle, toggleSpanStyle, spanStyleAt, diffEdit, shiftSpans, fillRuns, SPAN_STROKE} from './features/excerpt/qianmu-excerpt-spans.js';
 import {buildStyleBar, STYLE_ICONS} from './features/excerpt/qianmu-excerpt-stylebar.js';
 import {buildExportPanel, exportGeometry, normalizeExportChoice, canvasLimits} from './features/excerpt/qianmu-excerpt-export.js';
@@ -131,6 +131,7 @@ const ICONS = {
     fxBrush: '<path d="m19.5 4.5-8.2 8.2M11.3 12.7l-2.6-.1a2.8 2.8 0 0 0-2.8 2.8c0 1.8-.9 3.1-2.4 3.6 3.5 1.3 7.8.7 8-3.6z"/><path d="m21 3-1.5 1.5"/>',
     fxLiquid: '<path d="M12 12.3c.4-1.8 2.6-2 3.4-.6 1 1.8-.3 4.4-3.1 4.6-3.4.3-5.6-2.8-4.8-5.8 1-3.9 6-5.2 9.1-2.8 3.3 2.6 3.3 7.8.2 10.6-3.2 2.9-8.6 3-11.8.2"/>',
     fxWarp: '<path d="M3.5 6.5c2.8-2.4 5.7 2.4 8.5 0s5.7-2.4 8.5 0M3.5 12c2.8-2.4 5.7 2.4 8.5 0s5.7-2.4 8.5 0M3.5 17.5c2.8-2.4 5.7 2.4 8.5 0s5.7-2.4 8.5 0"/>',
+    swatchSet: '<rect x="3.5" y="4" width="7" height="16" rx="1.6"/><path d="M10.5 8.5 14 5a1.6 1.6 0 0 1 2.3 0l2.6 2.6a1.6 1.6 0 0 1 0 2.3l-8.4 8.4"/><path d="M10.5 20H19a1.6 1.6 0 0 0 1.6-1.6V15"/><circle cx="7" cy="16.5" r=".9"/>',
     fxPreset: '<path d="m11 3.5 1.9 4.6 4.6 1.9-4.6 1.9L11 16.5l-1.9-4.6L4.5 10l4.6-1.9z"/><path d="m18 14.5.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/>',
     // 页面形状里的圆角；背景图层；色板。
     roundRect: '<rect x="4" y="5" width="16" height="14" rx="4.5"/>',
@@ -253,7 +254,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     const status = make('span', 'qm-xs-status'), statusText = make('span', 'qm-xs-status-text'); status.setAttribute('role', 'status'); status.append(statusText);
     const fullButton = button('全屏', 'full', () => onFullButton());
     const exportButton = button('导出图片', 'download', () => exportJob ? exportJob.controller.abort() : openExportPanel(exportButton), {className: 'qm-xs-primary'});
-    top.append(button('关闭', 'close', () => void requestClose()), make('i', 'qm-xs-sep'), undoButton, redoButton, deletePageButton, make('i', 'qm-xs-sep'),
+    top.append(button('关闭', 'close', () => void requestClose()), make('i', 'qm-xs-sep'), undoButton, redoButton, make('i', 'qm-xs-sep'),
         templateButton, schemeButton, status, fullButton, exportButton);
 
     // 排布：宽屏左侧竖排工具条、中间画面与页面条、右侧「属性／图层」；窄屏依次是画面、属性抽屉、页面条、底部工具条（见样式表）。
@@ -304,12 +305,11 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     tabList.append(propsTab, layersTab);
     const panelBody = make('div', 'qm-xs-panel-body'), layersBody = make('div', 'qm-xs-panel-body qm-xs-layers');
     panelBody.setAttribute('role', 'tabpanel'); layersBody.setAttribute('role', 'tabpanel');
-    // 页签栏右边：恢复模板样式，层级（置顶、上移、下移、置底，对选中的元素），手机上再加收起抽屉。
+    // 页签栏右边：删除本页，层级（置顶、上移、下移、置底，对选中的元素），手机上再加收起抽屉。
     const arrangeBar = make('div', 'qm-xs-arrange');
-    const resetButton = button('恢复模板样式', 'reset', () => resetStyles());
     const arrangeButtons = [['top', '置于顶层', 'top'], ['up', '上移一层', 'up'], ['down', '下移一层', 'down'], ['bottom', '置于底层', 'bottom']]
         .map(([where, label, name]) => button(label, name, () => arrange(where)));
-    arrangeBar.append(resetButton, ...arrangeButtons);
+    arrangeBar.append(deletePageButton, ...arrangeButtons);
     const setCollapsed = on => { panel.classList.toggle('is-collapsed', on); collapseButton.setAttribute('aria-expanded', String(!on)); requestAnimationFrame(fit); };
     const collapseButton = button('收起', 'chevron', () => setCollapsed(!panel.classList.contains('is-collapsed')), {className: 'qm-xs-collapse'});
     collapseButton.setAttribute('aria-expanded', 'true');
@@ -864,7 +864,6 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     function syncArrange() {
         const off = !picks.length || !!exportJob;
         for (const node of arrangeButtons) node.disabled = off;
-        resetButton.disabled = off || pickedElements().every(styleLocked);
     }
     function select(id) { setPicks(id ? [id] : []); }
     function togglePick(id) { setPicks(picks.includes(id) ? picks.filter(item => item !== id) : [...picks, id]); }
@@ -1628,12 +1627,14 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     }
     // 清空选中而不重画（随后的 change 会整页重画）。
     function dropPicks() { picks = []; selected = null; cropping = null; }
-    function removeSelected() {
-        const page = currentPage(), ids = new Set(picks);
-        if (!page || !ids.size) return;
+    function removeSelected() { removeElements(picks); }
+    // 删掉这一页上的这些元素（选中的、或图层页里点了删除的那一层）；删的里面有正文框才重排。
+    function removeElements(list) {
+        const page = currentPage(), ids = new Set(list);
+        if (!page || !ids.size || exportJob) return;
         commitEditing();
-        const reflow = pickedElements().some(item => item.kind === 'body');
-        dropPicks();
+        const reflow = page.elements.some(item => ids.has(item.id) && item.kind === 'body');
+        if (picks.some(id => ids.has(id))) dropPicks();
         change(() => { page.elements = page.elements.filter(item => !ids.has(item.id)); }, {reflow});
         renderPanel(); renderMini(); renderLayers();
     }
@@ -1674,20 +1675,6 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         const probe = [...page.elements];
         if (!arrangeList(probe, ids, where)) return;
         change(() => { arrangeList(page.elements, ids, where); }, {reflow: false});
-    }
-    // 恢复模板样式：选中元素（样式没锁的）回到这份稿所用模板里它的样子——HTML 模板就是清掉这里改过的样式（回到模板的类样式），
-    // 存成版式的模板按元素的模板记号找回存下的样式；模板里没有它（自己加的）也是清掉。旋转角留着（它跟位置一起算）。
-    function templatePropsOf(element) {
-        const scheme = entryOf(doc?.templateId)?.scheme;
-        return scheme ? templateStyleOf(scheme, element.tpl, pageOf(element.id)?.kind) : null;
-    }
-    function resetStyles() {
-        const ids = pickedElements().filter(item => !styleLocked(item)).map(item => item.id);
-        if (!ids.length || exportJob) return;
-        commitEditing();
-        const styles = new Map(ids.map(id => [id, templatePropsOf(findElement(id))]));
-        change(value => { for (const id of ids) { const item = findIn(value, id); if (item) item.props = restoredProps(item.props, styles.get(id)); } },
-            {reflow: flowAffected(ids), paint: {elements: ids}}).then(() => { renderPanel(); renderLayers(); });
     }
     function goPage(index) {
         if (!doc || index === pageIndex) return;
@@ -1860,9 +1847,10 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     function openAvatarPicker(anchor, target) {
         if (!doc || exportJob) return;
         const current = target === 'bg' ? bgLayers()[0]?.bind : findElement(target)?.bind;
-        let characters = [];
+        let characters = [], personas = [];
         try { characters = avatars.characters(); } catch (error) { console.warn('[千幕] 书摘成图：角色列表读不出', error); }
-        const picker = buildAvatarPicker({ui, characters, current, thumb: avatarThumb, onPick: bind => { closePop(); setAvatarBind(target, bind); }});
+        try { personas = avatars.personas?.() || []; } catch (error) { console.warn('[千幕] 书摘成图：人设列表读不出', error); }
+        const picker = buildAvatarPicker({ui, characters, personas, current, thumb: avatarThumb, onPick: bind => { closePop(); setAvatarBind(target, bind); }});
         if (openPop(anchor, picker.node)) picker.focus();
     }
     function setAvatarBind(target, raw) {
@@ -2672,16 +2660,26 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         }, element);
     }
     // ── 色板（页面属性「色板」一行）──────────────────────────────────────
-    // 一格：点开改颜色（引用它的颜色跟着变）、改名字、删除（引用处的颜色留着）。
+    // 最前是色卡组（存下的几组颜色，点一组就按顺序换掉这份稿的色板；可存、改名、删）；然后是格子：点开改颜色（引用它的颜色跟着变）；
+    // 末尾「＋」添一格、「－」进入删除（与色盘一样：再点格子就删，点「✓」结束；删了引用处的颜色留着）。
+    let paletteRemoving = false;
     function paletteRow() {
-        const wrap = make('div', 'qm-xs-palette');
+        const wrap = make('div', `qm-xs-palette${paletteRemoving ? ' is-removing' : ''}`);
+        const sets = readSettings().paletteSets || [], now = sets.find(set => samePaletteColors(doc.palette, set.colors));
+        const group = button(now ? `色卡组：${now.name}` : '色卡组', 'swatchSet', event => openPaletteSetMenu(event.currentTarget), {className: 'qm-xs-swatch-tool has-flyout'});
+        wrap.append(group);
         for (const slot of doc.palette || []) {
             const node = make('button', 'qm-xs-swatch is-slot'); node.type = 'button';
-            node.dataset.slot = slot.id; node.style.background = slot.color; node.title = slot.name || slot.color; node.setAttribute('aria-label', `色板 ${slot.name || slot.color}`);
-            node.addEventListener('click', () => openSlotEditor(node, slot.id));
+            node.dataset.slot = slot.id; node.style.background = slot.color; node.title = slot.color; node.setAttribute('aria-label', `色板 ${slot.color}`);
+            node.addEventListener('click', () => { if (paletteRemoving) removeSlot(slot.id); else openSlotEditor(node, slot.id); });
             wrap.append(node);
         }
-        if ((doc.palette?.length || 0) < PALETTE_LIMIT) wrap.append(button('添加色板颜色', 'plus', event => addSlot(event.currentTarget), {className: 'qm-xs-swatch-tool'}));
+        if (!paletteRemoving && (doc.palette?.length || 0) < PALETTE_LIMIT) wrap.append(button('添加色板颜色', 'plus', event => addSlot(event.currentTarget), {className: 'qm-xs-swatch-tool'}));
+        if (doc.palette?.length || paletteRemoving) {
+            const remove = button(paletteRemoving ? '删完了' : '删除色板里的颜色', paletteRemoving ? 'check' : 'minus', () => { paletteRemoving = !paletteRemoving; closePop(); renderPanel(); }, {className: 'qm-xs-swatch-tool'});
+            remove.setAttribute('aria-pressed', String(paletteRemoving));
+            wrap.append(remove);
+        }
         return wrap;
     }
     function addSlot() {
@@ -2693,28 +2691,62 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             if (chip) openSlotEditor(chip, id);
         });
     }
+    function removeSlot(id) {
+        if (!doc || exportJob) return;
+        void change(value => { value.palette = (value.palette || []).filter(item => item.id !== id); if (!value.palette.length) { delete value.palette; paletteRemoving = false; } applyPalette(value); }, {reflow: false})
+            .then(() => { renderPanel(); });
+    }
     function openSlotEditor(anchor, id) {
         const slot = doc?.palette?.find(item => item.id === id);
         if (!slot) return;
-        const head = make('div', 'qm-xs-slot-head'), name = make('input', 'qm-xs-slot-name');
-        name.value = slot.name; name.maxLength = 12; name.spellcheck = false; name.setAttribute('aria-label', '色板名称');
-        name.addEventListener('change', () => {
-            const text = name.value.trim().slice(0, 12);
-            anchor.title = text || slot.color;
-            void change(value => { const found = value.palette?.find(item => item.id === id); if (found) found.name = text; }, {reflow: false, keepName: true, paint: 'none'});
-        });
-        const remove = button('删除这一格', 'trash', () => {
-            closePop();
-            void change(value => { value.palette = (value.palette || []).filter(item => item.id !== id); if (!value.palette.length) delete value.palette; applyPalette(value); }, {reflow: false})
-                .then(() => { renderPanel(); });
-        });
-        head.append(name, remove);
         openColorPicker(anchor, {solid: slot.color, grad: null}, next => {
             const hex = normalizeHex(next.solid, '');
             if (!hex) return;
-            anchor.style.background = hex;
+            anchor.style.background = hex; anchor.title = hex;
             void change(value => { const found = value.palette?.find(item => item.id === id); if (!found) return; found.color = hex; applyPalette(value); }, {key: `palette:${id}`, reflow: false});
-        }, {palette: false, head: [head]});
+        }, {palette: false});
+    }
+    // 色卡组菜单：点一组套用；每组可改名、删；底下「存为色卡组」把这份稿现在的色板存下来。
+    function writePaletteSets(mutate) { return writeSettings(state => mutate(state.paletteSets)); }
+    function openPaletteSetMenu(anchor) {
+        if (!doc || exportJob) return;
+        const list = make('div', 'qm-xs-menu'), sets = readSettings().paletteSets || [];
+        for (const set of sets) {
+            const chips = make('span', 'qm-xs-set-chips');
+            for (const color of set.colors) { const dot = make('i'); dot.style.background = color; chips.append(dot); }
+            const extra = [
+                button('改名', 'edit', async () => {
+                    const name = await askText(anchor, '色卡组名称', set.name, [], {maxLength: 20});
+                    if (name) { writePaletteSets(all => { const found = all.find(item => item.id === set.id); if (found) found.name = name.slice(0, 20); }); renderPanel(); }
+                }),
+                button('删除', 'trash', async () => {
+                    if (!await askConfirm(anchor, `删除色卡组「${set.name}」？`, '删除')) return;
+                    writePaletteSets(all => { const at = all.findIndex(item => item.id === set.id); if (at < 0) return false; all.splice(at, 1); });
+                    renderPanel();
+                }),
+            ];
+            const item = menuRow(set.name, () => { closePop(); applyPaletteSet(set); }, {current: samePaletteColors(doc.palette, set.colors), extra});
+            item.querySelector('.qm-xs-menu-main')?.prepend(chips);
+            list.append(item);
+        }
+        if (!sets.length) list.append(make('div', 'qm-xs-menu-empty', '还没有色卡组'));
+        const foot = make('div', 'qm-xs-menu-foot');
+        const save = textButton('存为色卡组', async () => {
+            const name = await askText(anchor, '色卡组名称', `色卡组 ${sets.length + 1}`, [], {maxLength: 20});
+            if (!name) return;
+            const colors = (doc.palette || []).map(slot => slot.color);
+            const ok = writePaletteSets(all => { if (all.length >= PALETTE_SET_LIMIT) { setStatus(`色卡组最多 ${PALETTE_SET_LIMIT} 组`); return false; } all.push({id: newId('ps'), name: name.slice(0, 20), colors}); });
+            if (ok) { setStatus('已存为色卡组'); renderPanel(); }
+        }, 'is-primary');
+        save.disabled = !doc.palette?.length;
+        foot.append(save);
+        list.append(foot);
+        openPop(anchor, list);
+    }
+    function applyPaletteSet(set) {
+        if (!doc || exportJob || samePaletteColors(doc.palette, set.colors)) return;
+        paletteRemoving = false;
+        void change(value => { setPaletteColors(value, set.colors); }, {reflow: false}).then(() => { renderPanel(); });
     }
     // ── 页面形状（页面属性「形状」一行）：矩形、圆角、圆形与形状菜单里的形状、导入过的黑白蒙版；形状外透明 ──
     const PAGE_SHAPE_ITEMS = [['rect', '矩形', 'rect'], ['round', '圆角', 'roundRect'], ['ellipse', '圆形', 'ellipse'], ['triangle', '三角形', 'triangle'],
@@ -2879,13 +2911,53 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         const original = normalizeBody(content?.body);
         if (doc.body !== original) row('正文', textButton('恢复收藏原文', () => { commitEditing(); change(item => { item.body = original; }, {keepName: true}).then(renderPanel); }));
     }
+    // 字体：点开是一列可以滚动的字体名，每个名字用它自己的字体写出来（字体库里的字体滚到看得见时才取）。
+    const fontCss = key => (!key ? '' : FONT_STACKS[key] || (families.has(key) ? `"${String(families.get(key)).replace(/["\\]/g, '')}",${FONT_STACKS.serif}` : ''));
+    const fontOptions = () => [['', '跟随模板'], ['serif', '宋体'], ['sans', '黑体'], ['kai', '楷体'], ...fontList.map(font => [font.id, font.name])];
     function fontSelect(value, onValue) {
-        const select = make('select', 'qm-xs-select');
-        const options = [['', '跟随模板'], ['serif', '宋体'], ['sans', '黑体'], ['kai', '楷体'], ...fontList.map(font => [font.id, font.name])];
-        for (const [key, label] of options) { const option = make('option', '', label); option.value = key; select.append(option); }
-        select.value = value || '';
-        select.addEventListener('change', () => onValue(select.value || undefined));
-        return select;
+        const current = fontOptions().find(([key]) => key === (value || '')) || ['', '跟随模板'];
+        const trigger = make('button', 'qm-xs-select qm-xs-font-trigger'); trigger.type = 'button';
+        trigger.setAttribute('aria-haspopup', 'listbox'); trigger.setAttribute('aria-label', `字体：${current[1]}`);
+        const face = make('span', 'qm-xs-font-name', current[1]); face.style.fontFamily = fontCss(current[0]);
+        trigger.append(face);
+        let now = value || '';
+        trigger.addEventListener('click', () => openFontMenu(trigger, now, next => {
+            closePop();
+            if (next === now) return;
+            now = next;
+            const picked = fontOptions().find(([key]) => key === next) || ['', '跟随模板'];
+            face.textContent = picked[1]; face.style.fontFamily = fontCss(next); trigger.setAttribute('aria-label', `字体：${picked[1]}`);
+            onValue(next || undefined);
+        }));
+        return trigger;
+    }
+    function openFontMenu(anchor, value, onPick) {
+        const list = make('div', 'qm-xs-menu qm-xs-fontlist'); list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', '字体');
+        const lazy = [];
+        for (const [key, label] of fontOptions()) {
+            const row = make('button', `qm-xs-font-row${key === value ? ' is-current' : ''}`, label); row.type = 'button';
+            row.setAttribute('role', 'option'); row.setAttribute('aria-selected', String(key === value));
+            const css = fontCss(key);
+            if (css) row.style.fontFamily = css;
+            else if (key && fontProvider && !fontFailed.has(key)) { row.dataset.font = key; lazy.push(row); }
+            row.addEventListener('click', () => onPick(key));
+            list.append(row);
+        }
+        const seen = lazy.length && typeof IntersectionObserver === 'function' ? new IntersectionObserver(entries => {
+            for (const entry of entries) {
+                if (!entry.isIntersecting) continue;
+                const row = entry.target, key = row.dataset.font;
+                seen.unobserve(row);
+                void Promise.resolve(families.has(key) ? families.get(key) : fontProvider.family(key)).then(family => {
+                    if (!family) { fontFailed.add(key); return; }
+                    families.set(key, family);
+                    row.style.fontFamily = fontCss(key);
+                }, error => { console.warn('[千幕] 书摘成图：字体预览没取到', key, error); });
+            }
+        }, {root: list, rootMargin: '80px 0px'}) : null;
+        if (!openPop(anchor, list, () => seen?.disconnect())) { seen?.disconnect(); return; }
+        list.querySelector('.is-current')?.scrollIntoView?.({block: 'nearest'});
+        for (const row of seen ? lazy : []) seen.observe(row);
     }
     // 换字体总要走一次重排：字体库里的字体在那里注册。
     const fontRow = (ids, value) => row('字体', fontSelect(value, next => setStyle(ids, 'font', next, true)));
@@ -3042,7 +3114,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     }
     // 头像绑定：现在绑的是谁（点开换），绑的是这条摘录的角色、稿里又插了别的摘录时可以选跟哪一段。
     function avatarBindRows(target, bind) {
-        const label = bind.avatar === 'user' ? '用户人设' : bind.avatar === 'pick' ? bind.name || bind.file : '这条摘录的角色';
+        const label = bind.avatar === 'user' ? '当前人设' : bind.avatar === 'pick' ? bind.name || bind.file : '这条摘录的角色';
         row('头像', textButton(label, event => openAvatarPicker(event.currentTarget, target)));
         if (bind.avatar !== 'char' || !originsOf(doc).size) return;
         row('来源', originSelect('头像来源', bind.from, from => setAvatarBind(target, {...bind, from: from || undefined})));
@@ -3187,7 +3259,9 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
                 commitEditing();
                 if (event.shiftKey || event.ctrlKey || event.metaKey || tool === 'multi') togglePick(element.id); else select(element.id);
             });
-            item.append(main, ...layerFlags([element]));
+            const remove = button('删除', 'trash', () => removeElements([element.id]), {className: 'qm-xs-flag is-danger'});
+            remove.disabled = !!exportJob;
+            item.append(main, ...layerFlags([element]), remove);
             list.append(item);
         }
         layersBody.replaceChildren(bar, list);
