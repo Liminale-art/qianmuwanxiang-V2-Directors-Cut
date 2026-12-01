@@ -168,7 +168,7 @@ test('the ST host sets the global selection through its select box and the chat 
   assert.equal(meta.world_info, '乙'); assert.equal(saved, 1);
   assert.deepEqual(host.charLore(), { file: 'card', main: '甲', aux: ['乙'], canAux: true });
   assert.equal(host.user(), 'me.png');
-  assert.deepEqual(host.users(), [{ id: 'me.png', name: '我' }]);
+  assert.deepEqual(host.users(), [{ id: 'me.png', name: '我', avatar: '' }]);
 });
 
 function fakeEl(tag, className = '', text) {
@@ -180,13 +180,14 @@ function fakeEl(tag, className = '', text) {
 }
 const walk = (n, out = []) => { out.push(n); for (const c of n.children || []) walk(c, out); return out; };
 
-test('the controller state lists every book in ST order with where it is mounted', async () => {
-  const h = fakeHost({ charLore: () => ({ file: 'card', main: '乙', aux: ['丙'], canAux: true }) });
-  h.chat = '丙';
+test('the controller state: the current character\'s books come first, the rest in ST order; books carry the characters using them', async () => {
+  const h = fakeHost({ charLore: () => ({ file: 'card', main: '丙', aux: [], canAux: true }), charBooks: () => [{ name: '阿杰', books: ['丙'] }, { name: '小林', books: ['乙', '丙'] }] });
+  h.chat = '乙';
   const { ctl } = controller(h);
   await ctl.ready();
   const s = ctl.state();
-  assert.deepEqual(s.books.map(b => [b.name, b.global, b.main, b.aux, b.chat]), [['甲', true, false, false, false], ['乙', false, true, false, false], ['丙', false, false, true, true]]);
+  assert.deepEqual(s.books.map(b => [b.name, b.global, b.main, b.aux, b.chat]), [['丙', false, true, false, false], ['甲', true, false, false, false], ['乙', false, false, false, true]]);
+  assert.deepEqual(s.books.find(b => b.name === '丙').chars, ['阿杰', '小林']);
   assert.equal(s.hasChar, true); assert.equal(s.canAux, true);
 });
 
@@ -200,62 +201,94 @@ test('an expanded book is read again after a world change clears the cache', asy
   assert.equal(ctl.state().books[0].loaded, true, 'not stuck on 正在读取');
 });
 
-const bookView = (name, over = {}) => ({ name, loaded: false, open: false, query: '', global: false, chat: false, main: false, aux: false, persona: false, entries: [], ...over });
+const bookView = (name, over = {}) => ({ name, loaded: false, open: false, chars: [], global: false, chat: false, main: false, aux: false, persona: false, entries: [], ...over });
+const uiState = over => ({ form: null, renaming: '', armed: '', filter: '', schemesOpen: false, userMenu: false, moreOpen: false, ...over });
+const baseState = over => ({
+  ready: true, available: true, inChat: true, modified: true, current: 's1', user: 'u1', users: [{ id: 'u1', name: '我', avatar: '/thumbnail?type=persona&file=u1.png' }], hasChar: true, canAux: true,
+  schemes: [{ id: 's1', name: '日常', def: true, bound: ['u1'] }, { id: 's2', name: '战斗', def: false, bound: [] }],
+  books: [
+    bookView('甲', { global: true, loaded: true, open: true, entries: [{ uid: 0, title: '城镇', on: true, constant: false }, { uid: 1, title: '地牢', on: false, constant: true }] }),
+    bookView('乙', { main: true, chars: ['阿杰'] }), bookView('丙', { chat: true }), bookView('丁'),
+  ], ...over,
+});
+const recorder = () => { const calls = []; return { calls, actions: new Proxy({}, { get: (_, k) => (...args) => { calls.push([k, ...args]); } }) }; };
 
-test('the directory view: schemes with save-as on the right, every book with global/character/chat icons', () => {
-  const calls = [];
-  const actions = new Proxy({}, { get: (_, k) => (...args) => { calls.push([k, ...args]); } });
-  const state = {
-    ready: true, available: true, inChat: true, modified: true, current: 's1', user: 'u1', users: [{ id: 'u1', name: '我' }], hasChar: true, canAux: true,
-    schemes: [{ id: 's1', name: '日常', def: true, bound: [''] }, { id: 's2', name: '战斗', def: false, bound: [] }],
-    books: [
-      bookView('甲', { global: true, loaded: true, open: true, entries: [{ uid: 0, title: '城镇', on: true, constant: false }, { uid: 1, title: '地牢', on: false, constant: true }] }),
-      bookView('乙', { main: true }), bookView('丙', { chat: true }), bookView('丁'),
-    ],
-  };
-  const ui = { form: null, renaming: '', armed: '', pickUser: new Map(), filter: '' };
+test('the directory view: a search row ending in ＋, a folded scheme bar, every book with global/character/chat icons', () => {
+  const { calls, actions } = recorder();
+  const state = baseState(), ui = uiState();
   let rerenders = 0;
-  const root = renderWorldDirectory({ el: fakeEl, state, actions, ui, rerender: () => { rerenders++; } });
-  const all = walk(root), key = k => all.find(n => n.dataset.key === k);
-  const top = all.find(n => n.className === 'qm-world-top');
-  assert.equal(top.children.at(-1).dataset.key, 'world-saveas', 'save-as sits at the right end of the scheme row');
-  assert.equal(key('world-scheme:s1').attrs['aria-checked'], 'true');
-  key('world-scheme:s2').listeners.click();
-  assert.deepEqual(calls.pop(), ['apply', 's2']);
-  assert.equal(key('world-overwrite').disabled, false, 'modified: overwrite is offered');
-  assert.equal(key('world-bind').attrs['aria-pressed'], 'true');
-  // 条目开关是按钮，不是 checkbox（ST 给 checkbox 画的对号会叠在圆钮上）
+  const all = walk(renderWorldDirectory({ el: fakeEl, state, actions, ui, rerender: () => { rerenders++; } }));
+  const key = k => all.find(n => n.dataset.key === k);
+  const row = all.find(n => n.className === 'qm-world-searchrow');
+  assert.equal(row.children[0].className, 'qm-regex-search', 'same search box as the regex page');
+  assert.equal(row.children.at(-1).dataset.key, 'world-saveas', '＋ sits at the end of the search row');
+  // 方案栏收起：显示当前方案，改动过时名字前一个点，绑定的用户头像，更多
+  assert.equal(key('world-schemes').attrs['aria-expanded'], 'false');
+  assert.equal(key('world-scheme:s1'), undefined, 'folded: no chips');
+  assert.ok(walk(key('world-schemes')).some(n => n.className === 'qm-world-dot'));
+  assert.ok(walk(key('world-users')).some(n => n.tag === 'img' && n.src.includes('u1.png')));
+  assert.equal(key('world-overwrite'), undefined, 'update/restore live behind 更多');
+  // 条目开关是按钮，不是 checkbox（ST 给 checkbox 画的对号会叠在圆钮上）；没有条目搜索
   const sw = key('world-entry:甲:1');
   assert.equal(sw.tag, 'button'); assert.equal(sw.attrs.role, 'switch'); assert.equal(sw.attrs['aria-checked'], 'false');
   sw.listeners.click({});
   assert.deepEqual(calls.pop(), ['toggleEntry', '甲', 1, true]);
-  // 全局多本：点亮的取消、没亮的加上
+  assert.equal(key('world-q:甲'), undefined);
+  assert.equal(all.find(n => n.className === 'qm-world-const')?.title, '常驻');
   key('world-global:甲').listeners.click(); assert.deepEqual(calls.pop(), ['toggleGlobal', '甲', false]);
   key('world-global:丁').listeners.click(); assert.deepEqual(calls.pop(), ['toggleGlobal', '丁', true]);
-  // 角色：附加书可点，卡里的主书只显示
   key('world-char:丁').listeners.click(); assert.deepEqual(calls.pop(), ['toggleAux', '丁', true]);
   assert.equal(key('world-char:乙').disabled, true); assert.equal(key('world-char:乙').attrs['aria-pressed'], 'true');
-  // 聊天只一本：点别的书即换过去，点已挂的取下
   key('world-chat:丁').listeners.click(); assert.deepEqual(calls.pop(), ['setChatBook', '丁']);
   key('world-chat:丙').listeners.click(); assert.deepEqual(calls.pop(), ['setChatBook', '']);
-  key('world-saveas').listeners.click();
-  assert.equal(rerenders, 1); assert.equal(ui.form.bind, true);
+  key('world-schemes').listeners.click();
+  assert.equal(ui.schemesOpen, true); assert.equal(rerenders, 1);
+});
+
+test('the scheme bar opens into chips, the avatar into a user list that binds, 更多 into update/restore/default/rename/delete', () => {
+  const { calls, actions } = recorder();
+  const state = baseState(), ui = uiState({ schemesOpen: true, userMenu: true });
+  let all = walk(renderWorldDirectory({ el: fakeEl, state, actions, ui, rerender: () => {} }));
+  const key = k => all.find(n => n.dataset.key === k);
+  assert.equal(key('world-scheme:s1').attrs['aria-checked'], 'true');
+  key('world-scheme:s2').listeners.click(); assert.deepEqual(calls.pop(), ['apply', 's2']);
+  assert.equal(key('world-bind:u1').attrs['aria-pressed'], 'true');
+  key('world-bind:u1').listeners.click(); assert.deepEqual(calls.pop(), ['bind', 's1', false, 'u1']);
+  key('world-bind:').listeners.click(); assert.deepEqual(calls.pop(), ['bind', 's1', true, '']);
+  key('world-more').listeners.click();
+  assert.equal(ui.moreOpen, true); assert.equal(ui.userMenu, false, 'one fold at a time');
+  all = walk(renderWorldDirectory({ el: fakeEl, state, actions, ui, rerender: () => {} }));
+  assert.equal(key('world-overwrite').disabled, false, 'modified: update is offered');
+  key('world-restore').listeners.click(); assert.deepEqual(calls.pop(), ['apply', 's1']);
+  key('world-default').listeners.click(); assert.deepEqual(calls.pop(), ['setDefault', 's1', false]);
+  const clean = walk(renderWorldDirectory({ el: fakeEl, state: baseState({ modified: false }), actions, ui, rerender: () => {} }));
+  assert.equal(clean.find(n => n.dataset.key === 'world-overwrite').disabled, true);
+  assert.equal(clean.find(n => n.dataset.key === 'world-restore').disabled, true);
+});
+
+test('save-as: ＋ opens the form under the search row, saving sends the form', () => {
+  const { calls, actions } = recorder();
+  const state = baseState(), ui = uiState();
+  walk(renderWorldDirectory({ el: fakeEl, state, actions, ui, rerender: () => {} })).find(n => n.dataset.key === 'world-saveas').listeners.click();
+  assert.equal(ui.form.bind, true);
   ui.form.name = '新的';
   const again = walk(renderWorldDirectory({ el: fakeEl, state, actions, ui, rerender: () => {} }));
-  assert.equal(again.some(n => n.dataset.key === 'world-overwrite'), false, 'the form replaces the scheme icons while open');
+  assert.equal(again.find(n => n.dataset.key === 'world-saveas').attrs['aria-expanded'], 'true');
   again.find(n => n.dataset.key === 'world-form-save').listeners.click();
   const [name, value] = calls.pop();
   assert.equal(name, 'save'); assert.deepEqual({ ...value, focused: undefined }, { name: '新的', bind: true, user: '', def: false, focused: undefined });
   assert.equal(ui.form, null);
 });
 
-test('the directory view filters books by name once the list is long, and no character disables the character icons', () => {
-  const books = Array.from({ length: 10 }, (_, i) => bookView(`书${i}`));
-  const state = { ready: true, available: true, inChat: false, modified: false, current: '', user: '', users: [], hasChar: false, canAux: false, schemes: [], books };
-  const ui = { form: null, renaming: '', armed: '', pickUser: new Map(), filter: '书1' };
-  const all = walk(renderWorldDirectory({ el: fakeEl, state, actions: {}, ui, rerender: () => {} }));
-  assert.ok(all.find(n => n.dataset.key === 'world-books-q'));
-  assert.deepEqual(all.filter(n => n.className?.startsWith?.('qm-world-book ')).length + all.filter(n => n.className === 'qm-world-book').length, 1);
-  assert.equal(all.find(n => n.dataset.key === 'world-char:书1').disabled, true);
-  assert.equal(all.find(n => n.dataset.key === 'world-chat:书1').disabled, true, 'not in a chat');
+test('search matches scheme names, book names and the characters using a book; no character disables the character icons', () => {
+  const state = baseState({ inChat: false, hasChar: false, canAux: false });
+  const books = ui => walk(renderWorldDirectory({ el: fakeEl, state, actions: {}, ui, rerender: () => {} }));
+  const names = all => all.filter(n => n.className === 'qm-world-book-name').map(n => n.textContent);
+  assert.deepEqual(names(books(uiState({ filter: '阿杰' }))), ['乙'], 'by character name');
+  assert.deepEqual(names(books(uiState({ filter: '丁' }))), ['丁'], 'by book name');
+  const bySchemes = books(uiState({ filter: '战斗' }));
+  assert.deepEqual(bySchemes.filter(n => n.dataset.key?.startsWith?.('world-scheme:')).map(n => n.dataset.key), ['world-scheme:s2'], 'matching schemes show unfolded');
+  const all = books(uiState());
+  assert.equal(all.find(n => n.dataset.key === 'world-char:丁').disabled, true);
+  assert.equal(all.find(n => n.dataset.key === 'world-chat:丁').disabled, true, 'not in a chat');
 });

@@ -7,7 +7,7 @@
 // dropdown — the native one popped a full-page OS picker on mobile and couldn't match 幕外; a link mark shows which
 // preset this chat is bound to. The popup closes on outside-pointerdown / Esc (listeners cleaned on re-render & dispose).
 import { groupPresetNames } from '../../qianmu-st-context-sources.js?v=1.59.450';
-import { renderWorldDirectory } from './qianmu-chat-world-view.js?v=1.59.648';
+import { renderWorldDirectory } from './qianmu-chat-world-view.js?v=1.59.649';
 // C-15 s6: the dropdown groups version series the same way as 幕外目录 (groupPresetNames).
 // C-15 s9: one list mode — original order with adjacent same-family runs folded under a header (no view toggle).
 
@@ -1217,16 +1217,19 @@ export function mountChatRegexView({ root, actions, notify = () => {} }) {
     // 管理态选择工具条随状态条件渲染（撤销已并入回收站）。
     const dock = managing ? el('div', 'qm-regex-seldock') : null;
     if (dock) dock.append(selectionBar([...selectedSet], sources));
+    // 预设目录与世界书目录各自有内滚动：重绘换了节点会回到顶上（之后往上滚就滚不动），记下再放回。
+    const innerScroll = ['.qm-regex-preset-dir', '.qm-world-dir'].map(sel => [sel, root.querySelector?.(sel)?.scrollTop || 0]);
     root.replaceChildren(...head, toolsCard, ...(searchBox ? [searchBox] : []), ...(dock ? [dock] : []), globalCard, presetCard);
+    for (const [sel, top] of innerScroll) { const node = top > 0 ? root.querySelector?.(sel) : null; if (node) node.scrollTop = top; }
     // C-20：回到列表时还原进编辑页前的位置（重绘时 root 可见，scrollTop 已归 0）。
     if (typeof listScroll === 'number' && listScroll > 0) root.scrollTop = listScroll;
     // 改名输入框出现时直接聚焦并全选。
     if (renaming) { const field = [...(root.querySelectorAll?.('.qm-regex-rename') || [])][0]; try { field?.focus?.(); field?.select?.(); } catch (_) {} if (!field) renaming = ''; return; }
     if (keep) {
       const back = [...(root.querySelectorAll?.('[data-key]') || [])].find(node => node.dataset.key === keep);
-      back?.focus?.();
+      back?.focus?.({ preventScroll: true });   // 位置已经放回了；不让聚焦再把它滚到别处（展开的书名在上方时会把列表拽回顶上）
       // C-26：搜索框重绘后光标放回末尾，连续输入不被打断。
-      if (keep === 'search' && back && typeof back.setSelectionRange === 'function') { const n = String(back.value || '').length; try { back.setSelectionRange(n, n); } catch (_) {} }
+      if ((keep === 'search' || keep === 'world-books-q') && back && typeof back.setSelectionRange === 'function') { const n = String(back.value || '').length; try { back.setSelectionRange(n, n); } catch (_) {} }
     }
   }
 

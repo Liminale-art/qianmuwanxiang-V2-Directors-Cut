@@ -12,7 +12,11 @@ const SOURCE_SHORT = {openai: 'OpenAI', claude: 'Claude', custom: '自定义', o
 const sourceLabel = api => SOURCE_SHORT[api] || api;
 
 // ST 支持的对话补全来源：直接读 ST 自己的下拉（值与显示名都照 ST）。
-export function sourceOptions(doc = globalThis.document) {
+export function sourceOptions(doc = globalThis.document, mode = 'cc') {
+    if (mode === 'tc') {
+        const options = [...(doc?.getElementById?.('textgen_type')?.options || [])].map(option => ({value: text(option.value), label: text(option.textContent) || text(option.value)})).filter(option => option.value);
+        return options.length ? options : [{value: 'ooba', label: 'Default (oobabooga)'}];
+    }
     const select = doc?.getElementById?.('chat_completion_source');
     const options = [...(select?.options || [])].map(option => ({value: text(option.value), label: text(option.textContent) || text(option.value)})).filter(option => option.value);
     return options.length ? options : [{value: 'custom', label: 'Custom (OpenAI-compatible)'}, {value: 'openai', label: 'OpenAI'}, {value: 'claude', label: 'Claude'}, {value: 'makersuite', label: 'Google AI Studio'}, {value: 'openrouter', label: 'OpenRouter'}, {value: 'deepseek', label: 'DeepSeek'}];
@@ -26,13 +30,15 @@ export function secretKeyFor(source, secretKeys = {}) {
 }
 
 // 表单 → ST 连接配置。只写填了的项；没写的项切换时 ST 不动它们。
+// 文本补全（tc）的连接保持 tc：来源是 ST 的文本补全类型，服务地址总要写；对话补全（cc）只有自定义来源写地址。
 export function buildProfile(existing, values, makeId = () => globalThis.crypto.randomUUID()) {
     const profile = existing ? {...existing} : {id: makeId(), mode: 'cc', exclude: []};
+    const tc = existing?.mode === 'tc';
     profile.name = text(values.name);
-    profile.mode = 'cc';
-    profile.api = text(values.source) || 'custom';
+    profile.mode = tc ? 'tc' : 'cc';
+    profile.api = text(values.source) || (tc ? text(existing.api) : 'custom');
     const set = (key, value) => { if (text(value)) profile[key] = text(value); else delete profile[key]; };
-    set('api-url', profile.api === 'custom' ? values.url : '');
+    set('api-url', tc || profile.api === 'custom' ? values.url : '');
     set('model', values.model);
     set('preset', values.preset);
     set('secret-id', values.secretId);
@@ -313,8 +319,10 @@ export function createApiQuick({getContext, getOwner, save, notify = () => {}, c
             ${block('others', '最近使用', arranged.others)}`;
     }
     function formHtml(f, s) {
-        const sources = sourceOptions(doc), key = secretKeyFor(f.source, secretsModule?.SECRET_KEYS);
-        const presets = presetNames(ctx(), 'cc');
+        const tc = f.mode === 'tc';
+        const sources = sourceOptions(doc, f.mode), key = secretKeyFor(f.source, secretsModule?.SECRET_KEYS);
+        if (tc && f.source && !sources.some(item => item.value === f.source)) sources.unshift({value: f.source, label: f.source});
+        const presets = presetNames(ctx(), tc ? 'tc' : 'cc');
         const option = (value, label, selected) => `<option value="${esc(value)}"${selected ? ' selected' : ''}>${esc(label)}</option>`;
         const field = (label, body) => `<label class="qm-apiq-field"><span>${label}</span>${body}</label>`;
         // 带下拉的栏不用 <label> 包：点下拉里的项会被 label 转成点输入框。
@@ -326,9 +334,9 @@ export function createApiQuick({getContext, getOwner, save, notify = () => {}, c
         return `<form class="qm-apiq-form" novalidate data-id="${esc(f.id)}">
             ${field('名称', `<input class="qm-apiq-f-name" value="${esc(f.name)}" maxlength="80" autocomplete="off" spellcheck="false">`)}
             ${field('来源', `<select class="qm-apiq-f-source">${sources.map(item => option(item.value, item.label, item.value === f.source)).join('')}</select>`)}
-            ${f.source === 'custom' ? field('服务地址', `<input class="qm-apiq-f-url" value="${esc(f.url)}" placeholder="https://…/v1" autocomplete="off" spellcheck="false" inputmode="url">`) : ''}
+            ${tc || f.source === 'custom' ? field('服务地址', `<input class="qm-apiq-f-url" value="${esc(f.url)}" placeholder="${tc ? 'http://127.0.0.1:5000' : 'https://…/v1'}" autocomplete="off" spellcheck="false" inputmode="url">`) : ''}
             ${key ? field('密钥', `<input class="qm-apiq-f-key" type="password" value="${esc(f.key)}" placeholder="${f.secretId ? '留空不改' : '粘贴密钥'}" autocomplete="new-password" spellcheck="false">`) : ''}
-            ${plainField('模型', `<span class="qm-apiq-inline">${comboBox('model', `<input class="qm-apiq-f-model" value="${esc(f.model)}" placeholder="可留空" aria-label="模型"${comboAttrs('model')}>`, f.models.length > 0)}<button type="button" class="qm-apiq-text qm-apiq-fetch"${f.fetching ? ' disabled' : ''}>${f.fetching ? '获取中…' : '获取模型'}</button></span>`)}
+            ${plainField('模型', `<span class="qm-apiq-inline">${comboBox('model', `<input class="qm-apiq-f-model" value="${esc(f.model)}" placeholder="可留空" aria-label="模型"${comboAttrs('model')}>`, f.models.length > 0)}${tc ? '' : `<button type="button" class="qm-apiq-text qm-apiq-fetch"${f.fetching ? ' disabled' : ''}>${f.fetching ? '获取中…' : '获取模型'}</button>`}</span>`)}
             ${field('预设', `<select class="qm-apiq-f-preset">${option('', '不切换预设', !f.preset)}${[...new Set([...(f.preset ? [f.preset] : []), ...presets])].map(name => option(name, name, name === f.preset)).join('')}</select>`)}
             ${plainField('分组', comboBox('group', `<input class="qm-apiq-f-group" value="${esc(f.group)}" placeholder="不放进分组" maxlength="40" aria-label="分组"${comboAttrs('group')}>`, true))}
             ${f.error ? `<p class="qm-apiq-error" role="alert">${esc(f.error)}</p>` : ''}
@@ -470,9 +478,10 @@ export function createApiQuick({getContext, getOwner, save, notify = () => {}, c
         const raw = id ? (manager()?.profiles || []).find(item => item?.id === id) : null;
         if (id && !raw) return;
         const s = state(), sources = sourceOptions(doc), group = id ? s.groups.find(item => item.ids.includes(id))?.name || '' : '';
+        const mode = raw?.mode === 'tc' ? 'tc' : 'cc';
         formState = raw
-            ? {kind: 'profile', id: copy ? '' : id, copyOf: copy ? id : '', name: copy ? copyName(raw.name, manager()?.profiles) : raw.name || '', source: text(raw.api) === 'google' ? 'makersuite' : text(raw.api) || 'custom', url: raw['api-url'] || '', key: '', secretId: raw['secret-id'] || '', model: raw.model || '', preset: raw.preset || '', group, models: [...(s.models[id] || [])], pending: null, error: ''}
-            : {kind: 'profile', id: '', copyOf: '', name: '', source: sources.some(item => item.value === 'custom') ? 'custom' : sources[0]?.value || 'custom', url: '', key: '', secretId: '', model: '', preset: '', group: '', models: [], pending: null, error: ''};
+            ? {kind: 'profile', mode, id: copy ? '' : id, copyOf: copy ? id : '', name: copy ? copyName(raw.name, manager()?.profiles) : raw.name || '', source: text(raw.api) === 'google' && mode === 'cc' ? 'makersuite' : text(raw.api) || (mode === 'tc' ? '' : 'custom'), url: raw['api-url'] || '', key: '', secretId: raw['secret-id'] || '', model: raw.model || '', preset: raw.preset || '', group, models: [...(s.models[id] || [])], pending: null, error: ''}
+            : {kind: 'profile', mode: 'cc', id: '', copyOf: '', name: '', source: sources.some(item => item.value === 'custom') ? 'custom' : sources[0]?.value || 'custom', url: '', key: '', secretId: '', model: '', preset: '', group: '', models: [], pending: null, error: ''};
         showForm();
     }
     function startSnapshot() {
@@ -553,7 +562,7 @@ export function createApiQuick({getContext, getOwner, save, notify = () => {}, c
         if (!store || !Array.isArray(store.profiles)) { formState.error = '没有找到 ST 的连接配置'; renderPanel(); return; }
         const problem = checkProfileName(formState.name, readProfiles(ctx()).profiles, formState.id);
         if (problem) { formState.error = problem; renderPanel(); return; }
-        if (formState.source === 'custom' && !text(formState.url)) { formState.error = '自定义来源要填服务地址'; renderPanel(); return; }
+        if (formState.mode !== 'tc' && formState.source === 'custom' && !text(formState.url)) { formState.error = '自定义来源要填服务地址'; renderPanel(); return; }
         busy = true; formState.error = ''; renderPanel();
         try {
             const typed = text(formState.key) ? await writePendingKey() : '';

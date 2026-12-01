@@ -122,3 +122,12 @@ test('while switching, only ST’s "preset has regex, reload chat" notice is mut
   assert.deepEqual(presetState({}), { mainApi: '', preset: '' });
   const noop = muteRegexReloadNotice(undefined, () => current); noop();
 });
+
+test('editing or copying a text-completion connection keeps it text-completion, with its server address', () => {
+  const tc = { id: 't', mode: 'tc', name: '本地', api: 'koboldcpp', 'api-url': 'http://127.0.0.1:5001', model: 'm', preset: '文本', instruct: 'ChatML', 'instruct-state': 'true', exclude: [] };
+  const edited = buildProfile(tc, { name: '本地 2', source: 'koboldcpp', url: 'http://127.0.0.1:5002', model: 'm2', preset: '文本', secretId: '' });
+  assert.equal(edited.mode, 'tc'); assert.equal(edited.api, 'koboldcpp'); assert.equal(edited['api-url'], 'http://127.0.0.1:5002');
+  assert.equal(edited.instruct, 'ChatML', 'tc-only fields stay');
+  const copy = copyProfile(tc, { name: '本地 副本', source: 'koboldcpp', url: 'http://127.0.0.1:5001', model: 'm', preset: '文本', secretId: '' }, () => 'n');
+  assert.equal(copy.mode, 'tc'); assert.equal(copy.id, 'n'); assert.equal(copy['api-url'], 'http://127.0.0.1:5001');
+});

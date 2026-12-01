@@ -129,7 +129,7 @@ export function patchProfile(context, id, patch) {
 
 // 某种模式下可选的预设名（cc 用对话补全的预设，tc 用当前文本补全的预设）。
 export function presetNames(context, mode) {
-  const manager = attempt(() => context.getPresetManager?.(mode === 'cc' ? 'openai' : undefined), null);
+  const manager = attempt(() => context.getPresetManager?.(mode === 'cc' ? 'openai' : 'textgenerationwebui'), null);
   const raw = attempt(() => manager?.getAllPresets?.(), []);
   return [...new Set((Array.isArray(raw) ? raw : []).map(text).filter(Boolean))];
 }
