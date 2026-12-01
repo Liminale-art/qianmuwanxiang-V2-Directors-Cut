@@ -236,7 +236,7 @@ export function buildElement(document, doc, page, element, layoutPage, ctx, z) {
         return node;
     }
     node.setAttribute('style', elementCss(element, style));
-    if (element.kind === 'text') fillRuns(document, node, element.text, element.spans);
+    if (element.kind === 'text') fillRuns(document, node, element.text, element.spans, {font: key => fontFamily(key, ctx.families)});
     else if (element.kind === 'dialog') {
         (element.lines || []).forEach((line, index) => {
             const say = document.createElement('p'), who = document.createElement('span'), words = document.createElement('span');

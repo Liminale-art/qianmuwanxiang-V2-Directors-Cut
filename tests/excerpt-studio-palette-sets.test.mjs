@@ -82,3 +82,14 @@ test('the avatar picker: one row of 这条摘录的角色 / USER / CHAR, each sh
   assert.deepEqual(names(), ['这条摘录的角色']);
   assert.equal(walk(node).find(n => n.tag === 'input').hidden, true, 'no search on the single-row tab');
 });
+
+test('a few selected characters can take their own font and size: stored on the span, drawn with the resolved family', async () => {
+  const {normalizeSpanStyle, applySpanStyle, spanCss, SPAN_SIZE} = await import('../features/excerpt/qianmu-excerpt-spans.js');
+  assert.deepEqual(normalizeSpanStyle({font: 'kai', size: 60.4}), {font: 'kai', size: 60});
+  assert.deepEqual(normalizeSpanStyle({font: 'bad key!', size: 9999}), {size: SPAN_SIZE.max});
+  const spans = applySpanStyle([], 2, 5, {font: 'lib-1', size: 72, color: '#aa0000'});
+  assert.deepEqual(spans, [{s: 2, e: 5, color: '#aa0000', font: 'lib-1', size: 72}]);
+  assert.match(spanCss(spans[0], {font: key => (key === 'lib-1' ? '"库字体",serif' : '')}), /font-family:"库字体",serif;font-size:72px/);
+  assert.doesNotMatch(spanCss(spans[0]), /font-family/, 'an unresolved font writes no family');
+  assert.deepEqual(applySpanStyle(spans, 2, 5, {font: undefined}), [{s: 2, e: 5, color: '#aa0000', size: 72}], '跟随模板 removes the span font');
+});

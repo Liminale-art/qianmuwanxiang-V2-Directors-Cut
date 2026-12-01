@@ -70,8 +70,7 @@ export function mountManageView({ document = globalThis.document, journal = null
     const clearLog = iconAction('清空日志', 'trash', async () => { journal?.clear(); open.clear(); }, { needsConfirm: () => true });
     const logList = el('div', 'ym-log-list');
     // 标题同排右侧：最近一轮最终发出的请求有多大（含 ST 自己的提示词、世界书、角色卡与忆幕带上的记忆）。
-    const requestLine = el('span', 'ym-muted ym-manage-count ym-log-request');
-    logCard.append(head('日志', requestLine, clearLog), logList);
+    logCard.append(head('日志', clearLog), logList);
 
     // ---------- 当前聊天 ----------
     const chatCard = el('section', 'ym-card ym-settings-group ym-manage-chat');
@@ -322,8 +321,6 @@ export function mountManageView({ document = globalThis.document, journal = null
         const busy = !usable || Boolean(state.busy), chosen = scopeOf().id;
         scope.disabled = !state.snapshot;
         clean.disabled = chosen === 'local' ? !state.snapshot : busy || (chosen === 'traces' ? !traces : !entries.length);
-        const requestTokens = state.requestSize?.tokens;
-        requestLine.textContent = `本轮请求发送统计：${Number.isFinite(requestTokens) ? `${requestTokens.toLocaleString()} Token（预估）` : '---'}`;
         renderFiles(); renderLog();
     }
     const unsubscribe = journal?.subscribe?.(() => { if (!disposed && !element.hidden) renderLog(); });

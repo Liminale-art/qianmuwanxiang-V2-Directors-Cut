@@ -1,10 +1,12 @@
-// 书摘成图 · 文本框里的局部样式：选中几个字改字色、加粗、斜体、底色、着重号、下划线／波浪线、描边。
+// 书摘成图 · 文本框里的局部样式：选中几个字改字色、加粗、斜体、底色、着重号、下划线／波浪线、描边，以及字体、字号（12-01）。
 // 按字的区间记在元素上（spans: [{s, e, …样式}]，s／e 是在 text 里的位置，左闭右开），不存 HTML；区间互不重叠、按先后排。
 // 改字时区间跟着挪：前面插字整体后移，在一段末尾接着打的字沿用这段样式，删掉的字连同样式一起去掉。纯数据（fillRuns 只建节点）。
 import {normalizeHex} from './qianmu-excerpt-template.js';
 
 export const SPAN_LIMIT = 200;
 export const SPAN_STROKE = Object.freeze({min: 0.5, max: 12, value: 1.5});
+export const SPAN_SIZE = Object.freeze({min: 8, max: 400});
+const FONT_KEY = /^[\w-]{1,64}$/;
 // 可以引用色板格子的几项（字色、底色、描边色）。
 export const SPAN_REF_KEYS = Object.freeze(['color', 'bg', 'stroke']);
 const DECOS = new Set(['underline', 'wavy']);
@@ -21,6 +23,9 @@ export function normalizeSpanStyle(raw) {
     if (style.stroke && raw.strokeW !== undefined && Number.isFinite(Number(raw.strokeW))) style.strokeW = Math.round(clamp(Number(raw.strokeW), SPAN_STROKE.min, SPAN_STROKE.max) * 10) / 10;
     for (const key of FLAGS) if (raw[key] === true) style[key] = true;
     if (DECOS.has(raw.deco)) style.deco = raw.deco;
+    // 字体存的是字体键（serif／sans／kai 或字体库里那款字体的编号），字号是页面里的像素。
+    if (typeof raw.font === 'string' && FONT_KEY.test(raw.font)) style.font = raw.font;
+    if (raw.size !== undefined && Number.isFinite(Number(raw.size))) style.size = Math.round(clamp(Number(raw.size), SPAN_SIZE.min, SPAN_SIZE.max));
     if (isRecord(raw.refs)) {
         const refs = {};
         for (const key of SPAN_REF_KEYS) if (style[key] && typeof raw.refs[key] === 'string' && SLOT_ID.test(raw.refs[key])) refs[key] = raw.refs[key];
@@ -155,9 +160,12 @@ export function remapSpans(spans, before, after) {
     return normalizeSpans(before === text ? spans : shiftSpans(spans, diffEdit(before, text)), text.length);
 }
 
-// 一段的行内样式（编辑页、缩略图与导出同一份）。
-export function spanCss(style) {
+// 一段的行内样式（编辑页、缩略图与导出同一份）。font(key) 把字体键换成 font-family 的值（换不出就不写字体）。
+export function spanCss(style, {font = () => ''} = {}) {
     const parts = [];
+    const family = style.font ? font(style.font) : '';
+    if (family) parts.push(`font-family:${family}`);
+    if (style.size) parts.push(`font-size:${style.size}px`);
     if (style.color) parts.push(`color:${style.color}`, `-webkit-text-fill-color:${style.color}`);
     if (style.bold) parts.push('font-weight:700');
     if (style.italic) parts.push('font-style:italic');
@@ -171,7 +179,7 @@ export function spanCss(style) {
     return parts.join(';');
 }
 // 把一段字按区间放进框里：没有样式的部分是文字节点，有样式的各是一个 span。
-export function fillRuns(document, node, text, spans) {
+export function fillRuns(document, node, text, spans, options = {}) {
     const value = String(text ?? ''), runs = normalizeSpans(spans, value.length);
     if (!runs.length) { node.textContent = value; return; }
     const parts = [];
@@ -180,7 +188,7 @@ export function fillRuns(document, node, text, spans) {
         if (run.s > at) parts.push(document.createTextNode(value.slice(at, run.s)));
         const span = document.createElement('span');
         span.className = 'qm-run';
-        span.setAttribute('style', spanCss(run));
+        span.setAttribute('style', spanCss(run, options));
         span.textContent = value.slice(run.s, run.e);
         parts.push(span);
         at = run.e;

@@ -43,8 +43,8 @@ export function mountVariableView({ document = globalThis.document, onAction = a
     const form = el('form', 'ym-card ym-var-form'); form.hidden = true;
     const field = (name, label) => { const wrap = el('label', 'ym-field'), input = el('input'); input.name = name; input.setAttribute('aria-label', label); wrap.append(el('span', '', label), input); return { wrap, input }; };
     const entity = field('entity', '对象'), key = field('key', '项目'), value = field('value', '值');
-    const tempRow = el('label', 'ym-switch-row'), temp = el('input', 'ym-switch'); temp.type = 'checkbox'; temp.setAttribute('aria-label', '一时的');
-    tempRow.append(el('span', '', '一时的'), temp);
+    const tempRow = el('label', 'ym-switch-row'), temp = el('input', 'ym-switch'); temp.type = 'checkbox'; temp.setAttribute('aria-label', '临时');
+    tempRow.append(el('span', '', '临时'), temp);
     const save = el('button', 'ym-button ym-primary ym-small', '存下'); save.type = 'submit';
     const cancel = button('算了', () => hideForm());
     const foot = el('div', 'ym-actions ym-var-form-foot'); foot.append(cancel, save);
@@ -75,7 +75,7 @@ export function mountVariableView({ document = globalThis.document, onAction = a
         node.setAttribute('role', 'button'); node.tabIndex = 0; node.setAttribute('aria-expanded', String(open.has(item.id)));
         const main = el('div', 'ym-var-main');
         main.append(el('span', 'ym-var-key', item.key), el('span', 'ym-var-value', item.value || '—'));
-        if (item.temp && item.value) main.append(el('span', 'ym-var-tag', item.expired ? '已过' : '一时'));
+        if (item.temp && item.value) main.append(el('span', 'ym-var-tag', item.expired ? '已过' : '临时'));
         if (item.lock) main.append(el('span', 'ym-var-tag is-lock', '锁定'));
         if (item.from > 0) main.append(el('span', 'ym-var-from', `#${shownFloor(item.from)}`));
         const acts = el('div', 'ym-actions ym-var-acts');

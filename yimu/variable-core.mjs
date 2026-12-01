@@ -31,20 +31,20 @@ export function variableLines(document, settings, snapshot, type = '', floor = f
     return live.filter(record => self.has(plain(record.entity)) || plain(record.entity).length >= 1 && spoken.includes(plain(record.entity)))
         .sort((a, b) => b.from - a.from).slice(0, VARIABLE_MAX);
 }
-const stateLines = lines => lines.map(record => `${record.entity}｜${record.key}：${record.value}${record.temp ? '（一时的）' : ''}`).join('\n');
+const stateLines = lines => lines.map(record => `${record.entity}｜${record.key}：${record.value}${record.temp ? '（临时）' : ''}`).join('\n');
 /** 带给主模型的当前状态；没有记着的项时返回空。 */
 export function variableState(document, settings, snapshot, type = '') {
     const lines = variableLines(document, settings, snapshot, type);
     return lines.length ? `<yimu_state>\n以下是故事进行到现在各人各物的当前状态，与角色设定不同处以此为准；写到时自然体现，不必复述。\n${stateLines(lines)}\n</yimu_state>` : '';
 }
-// 格式（写死）：每行「对象｜项目 = 新值」；一时的 ~=；数量 += / -=；不再成立的等号后留空。
-const FORMAT = '每行一项，写成「对象｜项目 = 新值」。只是一时的状态用 ~=；数量增减用 += 或 -= 加数字；某项不再成立（含一时的状态过去了）就写「对象｜项目 =」，等号后留空。';
+// 格式（写死）：每行「对象｜项目 = 新值」；临时状态 ~=；数量 += / -=；要移除的条目等号后留空。措辞与「状态变量」提示词对上（存续／临时状态、移除条目）。
+const FORMAT = '每行一项，写成「对象｜项目 = 新值」：存续状态用 =；临时状态用 ~=（这就是它的时效标识）；数量增减用 += 或 -= 加数字；要移除的条目（状态终止、失效或不再成立，含临时状态结束）写成「对象｜项目 =」，等号后留空。';
 
 /** 正文主模型来写时并进请求的那一段：当前状态＋要求；提示词被停用或清空时只带当前状态。 */
 export function variableRequest(document, settings, snapshot, type = '') {
     const state = variableState(document, settings, snapshot, type), guide = variablePrompt(settings);
     if (!guide) return state;
-    return `${state ? `${state}\n` : ''}写完本轮正文后，按下面的要求在回复最末单独追加一段：\n<${VARIABLE_TAG}>\n对象｜项目 = 新值\n</${VARIABLE_TAG}>\n${guide}\n${FORMAT}没有变化就整段省略。`;
+    return `${state ? `${state}\n` : ''}写完本轮正文后，按下面的「状态变量」要求在回复最末单独追加一段：\n<${VARIABLE_TAG}>\n对象｜项目 = 新值\n</${VARIABLE_TAG}>\n${guide}\n${FORMAT}没有变化就整段省略。`;
 }
 
 /** 忆幕来记时的那一次请求：身份＋变量记录的要求＋格式，资料是此刻的状态与这一层（连同它前面那一层）的正文。提示词被停用或清空时返回空。 */
@@ -57,7 +57,7 @@ export function variableTaskPrompt(document, settings, snapshot, floor) {
         .map(at => ({ at, message: snapshot.messages[at - 1] })).filter(row => String(row.message?.mes || '').trim());
     if (!rows.some(row => row.at === floor)) return '';
     const lines = variableLines(document, settings, snapshot, '', floor);
-    const protocol = `${FORMAT}\n只输出这些行，不要别的文字；这一层没有变化就只输出「无」。只记第 ${floor - 1} 层（下面最后一段）里写到的变化，它前面那一层只用来看清来龙去脉。`;
+    const protocol = `${FORMAT}\n只输出这些行，不要别的文字；这一层没有变动就只输出「无」。只录入第 ${floor - 1} 层（下面最后一段）里的变动，它前面那一层只用来看清来龙去脉。`;
     const data = [`<当前状态>\n${lines.length ? stateLines(lines) : '（还没有记着的项）'}\n</当前状态>`,
         ...rows.map(row => `<第${row.at - 1}层 ${speaker(row.message)}>\n${String(row.message.mes).trim()}\n</第${row.at - 1}层>`)].join('\n');
     return composePrompt(settings, 'state', { only: entry => entry.id === 'state-variables', protocol, data });
@@ -73,7 +73,7 @@ export function parseVariableLines(text) {
         const match = line.match(LINE);
         if (!match || changes.length >= VARIABLE_LIMITS.batch) continue;
         const entity = match[1].trim().slice(0, VARIABLE_LIMITS.entity), key = match[2].trim().slice(0, VARIABLE_LIMITS.key);
-        let value = match[4].replace(/^["“「]|["”」]$/g, '').replace(/[（(](?:一时的|暂时)[)）]$/, '').trim();
+        let value = match[4].replace(/^["“「]|["”」]$/g, '').replace(/[（(](?:一时的|暂时|临时)[)）]$/, '').trim();
         const op = match[3] === '~=' ? 'temp' : match[3] === '+=' ? 'add' : match[3] === '-=' ? 'sub' : 'set';
         if (op === 'add' || op === 'sub') { const number = value.match(NUMBER); if (!number) continue; value = number[0]; }
         if (!entity || !key || value.length > VARIABLE_LIMITS.value) continue;

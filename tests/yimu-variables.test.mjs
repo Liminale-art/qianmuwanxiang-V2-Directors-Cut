@@ -78,7 +78,7 @@ test('the request lists live state (all of it while short) and asks for changes 
     assert.ok(variableDue(settings, snapshot, 'normal')); assert.ok(!variableDue({ ...settings, variables: false }, snapshot)); assert.ok(!variableDue(settings, { ...snapshot, mainApi: 'kobold' }));
     assert.ok(!variableDue(settings, snapshot, 'quiet'), '后台静默生成不带');
     const ask = variableRequest(doc, settings, snapshot, 'normal');
-    assert.ok(ask.startsWith('<yimu_state>') && ask.includes('林夏｜鞋：帆布鞋') && ask.includes('林夏｜状况：淋湿了（一时的）') && !ask.includes('旧伞'));
+    assert.ok(ask.startsWith('<yimu_state>') && ask.includes('林夏｜鞋：帆布鞋') && ask.includes('林夏｜状况：淋湿了（临时）') && !ask.includes('旧伞'));
     assert.ok(ask.includes(`<${VARIABLE_TAG}>`) && ask.includes('~=') && ask.includes('-='));
     assert.ok(!variableRequest(fresh(), settings, snapshot).includes('<yimu_state>'), '还没有记录时只有要求');
     // 多了只带最近提到的对象与角色、用户自己。

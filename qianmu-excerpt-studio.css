@@ -144,8 +144,6 @@
 .qm-xs-handle:is(.is-e, .is-w) { cursor: ew-resize; }
 .qm-xs-handle:is(.is-a, .is-b) { border-radius: 50%; cursor: crosshair; }
 /* 线条外框的手柄：命中区小一圈，不跟端点抢。 */
-.qm-xs-handle.is-linebox::before { inset: calc(-4px / var(--s, 1)); }
-@media (pointer: coarse) { .qm-xs-handle.is-linebox::before { inset: calc(-7px / var(--s, 1)); } }
 /* 旋转手柄：选框上边中点往上一截细线，顶端一个圆钮。 */
 .qm-xs-handle.is-rot { border-radius: 50%; cursor: grab; }
 .qm-xs-sel.has-rot::before { content: ""; position: absolute; left: 50%; bottom: 100%; width: calc(1.5px / var(--s, 1)); height: calc(26px / var(--s, 1)); transform: translateX(-50%); background: var(--xs-accent); }
@@ -578,3 +576,6 @@
     .qm-xs-pop:has(> .qm-xs-source) { left: 8px !important; right: 8px !important; top: auto !important; bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important; max-width: none; max-height: calc(100% - 64px); }
     .qm-xs-pop > .qm-xs-source { width: 100%; height: min(520px, calc(100dvh - 120px)); }
 }
+
+/* 画布、缩略图、预览里是用户的稿：不继承主题界面的字体，与导出时一样从浏览器默认字体起算（稿与模板自己写了字体的照写的）。 */
+.qm-xs-host, .qm-xs-thumb-frame, .qm-xs-preview-host { font-family: initial; }

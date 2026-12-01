@@ -33,7 +33,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         await new Promise(resolve => setTimeout(resolve, sourceRetryMs));
         return api.read(binding);
     }
-    const state = { loading: false, error: '', errorPage: '', status: '', streamPreview: '', streamSlices: [], snapshot: null, document: null, defaults: null, busy: false, profiles: [], lastUsed: null, lastSkip: null, requestSize: null, retrieval: { mode: 'lexical', vector: { status: 'planned' }, rerank: { status: 'planned' }, candidates: [], lastRun: null }, failedWork: null, backlogAsk: null, sourceAvailable: false, invalidSourceIds: [], manage: { items: null, loading: false, error: '' },
+    const state = { loading: false, error: '', errorPage: '', status: '', streamPreview: '', streamSlices: [], snapshot: null, document: null, defaults: null, busy: false, profiles: [], lastUsed: null, lastSkip: null, retrieval: { mode: 'lexical', vector: { status: 'planned' }, rerank: { status: 'planned' }, candidates: [], lastRun: null }, failedWork: null, backlogAsk: null, sourceAvailable: false, invalidSourceIds: [], manage: { items: null, loading: false, error: '' },
         service: { status: 'unknown', version: '', requiredVersion: SERVICE_VERSION } };
     let sequence = 0, serviceSequence = 0, disposed = false, generation = 0, generating = false, prepared = null, refreshing = null, skipSeq = 0, offered = false;
     const jobs = new Map(), localStops = new Set(), failedJobs = new Map(), failures = new Map();
@@ -62,7 +62,6 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
     const settled = () => {
         clearTimeout(settleTimer); settleTimer = null; settleIdle = 0;
         generating = false; prepared = null; host.clear();
-        countPendingRequest();
         const binding = state.snapshot?.binding;
         // 心迹先摘走并存下，再去做回复后的刷新与自动总结（它们读的应该是去掉那一段之后的正文）。
         const after = () => { if (binding && !disposed) deferFor(binding, () => refresh({ quiet: true, auto: true })); };
@@ -315,7 +314,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                         const data = await api.defaults();
                         if (ticket !== sequence || disposed) return;
                         host.clear(); prepared = null;
-                        state.snapshot = null; state.document = null; state.lastUsed = null; state.lastSkip = null; state.requestSize = null; state.retrieval = { mode: 'lexical', vector: { status: 'planned' }, rerank: { status: 'planned' }, candidates: [], lastRun: null }; state.sourceAvailable = false; state.invalidSourceIds = [];
+                        state.snapshot = null; state.document = null; state.lastUsed = null; state.lastSkip = null; state.retrieval = { mode: 'lexical', vector: { status: 'planned' }, rerank: { status: 'planned' }, candidates: [], lastRun: null }; state.sourceAvailable = false; state.invalidSourceIds = [];
                         state.story = {}; state.companion = {};
                         state.defaults = data.defaults; state.profiles = host.profiles(); state.busy = false; state.streamPreview = ''; state.status = '';
                         state.error = error.message === '请先打开一个角色的聊天' ? '' : error.message;
@@ -327,7 +326,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 const switched = !equalBinding(snapshot.binding, state.snapshot?.binding);
                 if (switched) {
                     host.clear(); prepared = null;
-                    state.document = null; state.defaults = null; state.lastUsed = null; state.lastSkip = null; state.requestSize = null; state.retrieval = { mode: 'lexical', vector: { status: 'planned' }, rerank: { status: 'planned' }, candidates: [], lastRun: null }; state.streamPreview = ''; state.status = ''; state.error = ''; state.sourceAvailable = false; state.busy = false; state.invalidSourceIds = []; state.backlogAsk = null;
+                    state.document = null; state.defaults = null; state.lastUsed = null; state.lastSkip = null; state.retrieval = { mode: 'lexical', vector: { status: 'planned' }, rerank: { status: 'planned' }, candidates: [], lastRun: null }; state.streamPreview = ''; state.status = ''; state.error = ''; state.sourceAvailable = false; state.busy = false; state.invalidSourceIds = []; state.backlogAsk = null;
                     state.story = storyActions.forBinding(snapshot.binding); state.companion = {};
                 }
                 state.snapshot = snapshot; state.profiles = host.profiles(); emit();
@@ -371,7 +370,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             } catch (error) {
                 if (ticket !== sequence || disposed) return;
                 if (identityFailed) {
-                    state.snapshot = null; state.document = null; state.defaults = null; state.lastUsed = null; state.lastSkip = null; state.requestSize = null; state.retrieval = { mode: 'lexical', vector: { status: 'planned' }, rerank: { status: 'planned' }, candidates: [], lastRun: null };
+                    state.snapshot = null; state.document = null; state.defaults = null; state.lastUsed = null; state.lastSkip = null; state.retrieval = { mode: 'lexical', vector: { status: 'planned' }, rerank: { status: 'planned' }, candidates: [], lastRun: null };
                     state.busy = false; state.streamPreview = ''; state.status = ''; state.invalidSourceIds = [];
                 }
                 host.clear(); prepared = null; state.sourceAvailable = false; state.error = error.message; state.errorPage = 'overview'; state.loading = false; emit();
@@ -1180,7 +1179,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         // 清本机记录：上一轮注入记录、回暖记录、向量打分缓存。只在这台设备的浏览器里，账户与聊天都不动。
         if (type === 'clearLocal') {
             try { roundStore?.removeItem(roundKey(binding)); } catch { /* 本机存储不可用时没有东西可清 */ }
-            state.lastUsed = null; state.lastSkip = null; state.requestSize = null; roundSaved = null;
+            state.lastUsed = null; state.lastSkip = null; roundSaved = null;
             const vectors = typeof host.connectionApi?.clearVectorCache === 'function' ? host.connectionApi.clearVectorCache() : 0;
             emit(); notice(`已清本机记录${vectors ? `与 ${vectors} 条向量缓存` : ''}`, 'success');
             return true;
@@ -1505,43 +1504,6 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         } catch (error) { console.warn('[忆幕] 心迹这一轮未带入：', error?.message || error); }
     }
 
-    // 本轮实际发出的请求有多大：用户看不到忆幕对聊天记录的改动，就必须能直接看到请求的体积。
-    // 先用零等待的估算立刻显示，等 ST 的分词器算完再换成实测；分词在请求发出之后才跑，
-    // 不在生成路径上等（ST 对 OpenAI 类连接是逐条网络请求，等它就会拖慢回复）。
-    // 估算口径与正文一致：中日韩等宽字符按 1 token，ASCII 按 0.35（原先按字节数的一半算高估约一倍）。
-    function estimateRequestTokens(messages) {
-        const raw = JSON.stringify(messages);
-        let tokens = 0;
-        for (const ch of raw) tokens += ch.codePointAt(0) > 127 ? 1 : 0.35;
-        return Math.ceil(tokens);
-    }
-    let measureTicket = 0;
-    function measureRequest(messages, patch = {}) {
-        if (!Array.isArray(messages) || !messages.length) return;
-        const ticket = ++measureTicket, text = JSON.stringify(messages);
-        const route = state.snapshot?.route || {};
-        const base = { contextTokens: Number(route.context) || null, responseTokens: Number(route.response) || null,
-            messageCount: messages.length, at: Date.now(), ...patch };
-        state.requestSize = { tokens: estimateRequestTokens(messages), method: 'estimate', ...base };
-        emit();
-        // 实测要把整份请求再上传给 ST 的分词接口。此刻生成请求正要发出，两份大请求会抢同一条上行带宽，
-        // 所以只先记下，等这一轮回复结束（settled）再去量；期间换了聊天或又发了一轮，这份读数作废。
-        pendingCount = { ticket, text };
-    }
-    let pendingCount = null;
-    function countPendingRequest() {
-        const pending = pendingCount; pendingCount = null;
-        if (!pending || pending.ticket !== measureTicket || disposed) return;
-        let counted = null;
-        try { counted = host.countTokens?.(pending.text); } catch { return; }
-        if (counted && typeof counted.then === 'function') Promise.resolve(counted).then(value => {
-            if (pending.ticket !== measureTicket || disposed || !state.requestSize) return;
-            if (!Number.isFinite(value) || value <= 0) return;
-            state.requestSize = { ...state.requestSize, tokens: Math.ceil(value), method: 'st-tokenizer' };
-            emit();
-        }).catch(() => {});
-    }
-
     async function event(name, args = []) {
         if (disposed) return;
         if (name === 'GENERATION_STARTED') {
@@ -1562,12 +1524,6 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             // 文本/指令补全无可靠消息边界，不做原文替换，也不主张保底投递（文本模式对注入槽的
             // 取用与 chat-completion 不同，不过度声明）。保持原回退语义。
             if (prepared) { prepared = null; host.clear(); state.lastSkip = { stage: 'boundary', reason: 'text-completion-boundary-unavailable', at: ++skipSeq }; state.status = '当前请求不支持安全原文替换，本轮保留 ST 原上下文。'; emit(); }
-            return;
-        }
-        if (name === 'CHAT_COMPLETION_PROMPT_READY') {
-            // 最终请求已经装配完（含 ST 自己的全部注入与忆幕的记忆改写）：这时统计的才是用户真正付出的 token。
-            const data = args[0];
-            if (data && data.dryRun !== true && Array.isArray(data.chat)) void measureRequest(data.chat);
             return;
         }
         if (name === 'CHAT_COMPLETION_SETTINGS_READY') {

@@ -7,7 +7,7 @@
 // dropdown — the native one popped a full-page OS picker on mobile and couldn't match 幕外; a link mark shows which
 // preset this chat is bound to. The popup closes on outside-pointerdown / Esc (listeners cleaned on re-render & dispose).
 import { groupPresetNames } from '../../qianmu-st-context-sources.js?v=1.59.450';
-import { renderWorldDirectory } from './qianmu-chat-world-view.js?v=1.59.651';
+import { renderWorldDirectory } from './qianmu-chat-world-view.js?v=1.59.652';
 // C-15 s6: the dropdown groups version series the same way as 幕外目录 (groupPresetNames).
 // C-15 s9: one list mode — original order with adjacent same-family runs folded under a header (no view toggle).
 
@@ -532,7 +532,7 @@ export function mountChatRegexView({ root, actions, notify = () => {} }) {
     line.append(el('span', 'qm-regex-half-head', head), el('span', 'qm-regex-half-tail', m[1]));
     return line;
   }
-  const worldUi = { form: null, renaming: '', armed: '', armTimer: 0, pickUser: new Map(), filter: '' };
+  const worldUi = { form: null, renaming: '', armed: '', armTimer: 0, filter: '', picking: false, picked: new Set(), groupOpen: new Map() };
   // 预设栏：左边预设、右边世界书，各有一块靠边的色块；当前那一边划开占满整行、显示当前名，另一边只剩色块。
   // 停在哪一边、目录开没开，记在本机（只是界面习惯，读不到就从预设、收起开始）。
   const BAR_KEY = 'qianmu.chatToolkit.presetBar';

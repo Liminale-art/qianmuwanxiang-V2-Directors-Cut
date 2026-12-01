@@ -136,6 +136,6 @@ test('the heart tab follows stage, then 形迹亲历 is the last visible tab; fo
     assert.equal(f.get('心迹脉络').getAttribute('aria-selected'),'true');
     for(const name of ['心间存照','关系年表','心迹'])assert.ok(f.get(`${name}提示词正文`),`${name} 这一条可编辑`);
     f.get('形迹亲历').click();
-    for(const name of ['变量记录','角色记忆'])assert.ok(f.get(`${name}提示词正文`),`${name} 这一条可编辑`);
+    for(const name of ['状态变量','私忆存录'])assert.ok(f.get(`${name}提示词正文`),`${name} 这一条可编辑`);
     f.render({recallEnabled:false});assert.equal(row.dataset.count,'4');
 });

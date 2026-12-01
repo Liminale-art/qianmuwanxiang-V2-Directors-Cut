@@ -9,7 +9,7 @@ import {BASE_CSS, FONT_STACKS, buildPage, buildElement, buildGrain, pageStyle, e
     embedFonts, blobToDataUrl, imageGeometry, renderPageCanvas, canvasToPng, svgStroke, strokeWidthOf, pageMaskUrl} from './features/excerpt/qianmu-excerpt-render.js';
 import {createExcerptStore, prepareImage, imageIdsOf} from './features/excerpt/qianmu-excerpt-store.js';
 import {safeImageBlob} from './features/reader/qianmu-reader-media.js';
-import {FRAME_SHAPES, SIDES, PAGE_RADIUS, maskIdsOf, normalizeAngle, rotatePoint, rotatedBounds, angleFromCenter, resizeRotated, pinchDelta, pinchBox, pinchLine, scaleLineAbout}
+import {FRAME_SHAPES, SIDES, PAGE_RADIUS, maskIdsOf, normalizeAngle, rotatePoint, rotatedBounds, angleFromCenter, resizeRotated, pinchDelta, pinchBox, pinchLine}
     from './features/excerpt/qianmu-excerpt-shape.js';
 import {nextCopyName, stampTemplateRefs, packTemplateFile, readTemplateFile, TEMPLATE_FILE_LIMITS} from './features/excerpt/qianmu-excerpt-library.js';
 import {normalizeGradient, gradientCss, sampleGradient, prepareMask, blurRegion, BLUR_LIMITS, GRADIENT_STOPS} from './features/excerpt/qianmu-excerpt-paint.js';
@@ -444,6 +444,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         for (const layoutItem of [...doc.pages, doc.restLayout]) for (const element of layoutItem.elements) {
             const font = element.props?.font;
             if (font && !FONT_STACKS[font]) ids.add(font);
+            for (const run of element.spans || []) if (run.font && !FONT_STACKS[run.font]) ids.add(run.font);
         }
         return ids;
     }
@@ -721,8 +722,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     const HANDLE_SPOTS = {nw: [0, 0], n: [.5, 0], ne: [1, 0], e: [1, .5], se: [1, 1], s: [.5, 1], sw: [0, 1], w: [0, .5]};
     // 手柄在转过的框上的位置；光标按转过后的方向挑四种缩放光标之一。旋转手柄在上边中点再往上一段（不随缩放变长）。
     const RESIZE_CURSORS = ['ns-resize', 'nesw-resize', 'ew-resize', 'nwse-resize'];
-    // 线条外框让出的一圈（屏幕像素）：大过端点手柄命中区的一半（鼠标 16、触屏 22），外框手柄的中心就不落在端点的命中区里。
-    const ROTATE_REACH = 26, coarseQuery = view?.matchMedia?.('(pointer: coarse)') || null, linePad = () => coarseQuery?.matches ? 30 : 22;
+    const ROTATE_REACH = 26;
     function spotAt(box, turn, fx, fy, lift = 0) {
         const [dx, dy] = rotatePoint([box.w * (fx - 0.5), box.h * (fy - 0.5) - lift], turn);
         return {x: box.x + box.w / 2 + dx, y: box.y + box.h / 2 + dy};
@@ -762,19 +762,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         }
         const element = elements[0], box = renderedBox(element), locked = posLocked(element);
         if (element.kind === 'line' && !locked && !element.hidden) {
-            // 线条：外框四周让出一圈（框角的手柄不压着端点的命中区），带缩放手柄，整条等比缩放；两端的圆点照旧单独拖，叠在最上面。
-            // 横线没有上下两个手柄、竖线没有左右两个（那一边没有长度可缩）。外框手柄的命中区比别的手柄小一圈（样式表 is-linebox）。
-            const pad = linePad() / scale, frameBox = {x: box.x - pad, y: box.y - pad, w: box.w + pad * 2, h: box.h + pad * 2};
-            const frame = overlayNode('sel', 'qm-xs-sel is-line');
-            frame.style.cssText = frameStyle(frameBox);
-            parts.push(frame);
+            // 线条：只有两端的圆点（拖着改角度与长短），不画外框（用户 2026-12-01）。改字（编辑）时也不出手柄。
             if (editing) return parts;
-            for (const [name, [fx, fy]] of Object.entries(HANDLE_SPOTS)) {
-                if ((name === 'n' || name === 's') && box.h < 1 || (name === 'e' || name === 'w') && box.w < 1) continue;
-                const node = overlayNode(`lh:${name}`, `qm-xs-handle is-${name} is-linebox`);
-                node.dataset.handle = name; node.style.left = `${frameBox.x + frameBox.w * fx}px`; node.style.top = `${frameBox.y + frameBox.h * fy}px`;
-                parts.push(node);
-            }
             const [y1, y2] = element.dir === -1 ? [box.y + box.h, box.y] : [box.y, box.y + box.h];
             parts.push(handleNode('a', box.x, y1), handleNode('b', box.x + box.w, y2));
             return parts;
@@ -837,7 +826,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (!sheetOffset) { const a = sheet.getBoundingClientRect(), b = stage.getBoundingClientRect(); sheetOffset = {left: a.left - b.left, top: a.top - b.top, width: stage.clientWidth}; }
         const {width, height} = miniSize;
         // 有旋转手柄时让开它（手柄在框外一截，转过以后可能朝上也可能朝下）。
-        const gap = 10 + (overlay.querySelector('.qm-xs-handle.is-rot') ? ROTATE_REACH + 10 : overlay.querySelector('.qm-xs-sel.is-line') ? linePad() : 0);
+        const gap = 10 + (overlay.querySelector('.qm-xs-handle.is-rot') ? ROTATE_REACH + 10 : 0);
         let left = (box.x + box.w / 2) * scale - width / 2, topAt = box.y * scale - height - gap;
         if (topAt < -sheetOffset.top + 4) topAt = (box.y + box.h) * scale + gap;
         left = clamp(left, -sheetOffset.left + 4, Math.max(-sheetOffset.left + 4, -sheetOffset.left + sheetOffset.width - width - 4));
@@ -1007,12 +996,6 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         } else if (handle?.dataset.handle === 'rot') {
             drag = {type: 'rotate', id, start: point(event), center: {x: element.x + element.w / 2, y: element.y + element.h / 2}, orig: structuredClone(element),
                 before: snapshot(), moved: false, wasSelected, pointer: event.pointerId};
-        } else if (handle && element.kind === 'line' && !['a', 'b'].includes(handle.dataset.handle)) {
-            // 线条外框的手柄：以对边（对角）上的那一点为定点整条等比缩放。
-            // ref 是手柄在线条外接框（不含让出的那圈）上对应的点；拖动时按指针相对按下处的位移挪它。
-            const [fx, fy] = HANDLE_SPOTS[handle.dataset.handle] || [1, 1], box = renderedBox(element);
-            drag = {type: 'lineScale', id, handle: handle.dataset.handle, start: point(event), anchor: {x: box.x + box.w * (1 - fx), y: box.y + box.h * (1 - fy)},
-                ref: {x: box.x + box.w * fx, y: box.y + box.h * fy}, orig: structuredClone(element), before: snapshot(), moved: false, wasSelected, pointer: event.pointerId};
         } else if (handle) {
             drag = {type: element.kind === 'line' ? 'line' : 'resize', id, handle: handle.dataset.handle, start: point(event), orig: structuredClone(element),
                 before: snapshot(), moved: false, wasSelected, pointer: event.pointerId};
@@ -1071,7 +1054,6 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             if (turn) Object.assign(element, resizeRotated(o, turn, dx, dy, (box, lx, ly) => resizeTo(box, renderedBox(o), drag.handle, lx, ly, keep)));
             else resizeTo(element, o, drag.handle, dx, dy, keep);
         } else if (drag.type === 'line') lineTo(element, o, drag.handle, p, event.shiftKey);
-        else if (drag.type === 'lineScale') Object.assign(element, scaleLineAbout(o, drag.anchor, drag.ref, {x: drag.ref.x + dx, y: drag.ref.y + dy}));
         else if (drag.type === 'pan') { const [lx, ly] = rotatePoint([dx, dy], -turn); panTo(element, o, lx, ly); }
         refreshNode(element);
         renderOverlay(); positionMini();
@@ -1373,6 +1355,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     function syncStyleBar() {
         if (editing?.kind !== 'text' || exportJob) { hideStyleBar(); return; }
         const sel = editing.hold || editSelection();
+        if (!editing.hold) editing.lastSel = sel && sel.e > sel.s ? sel : null;
         if (!sel || sel.e <= sel.s) { if (!editing.hold) hideStyleBar(); return; }
         styleBar.sync(spanStyleAt(editing.spans, sel.s, sel.e), styleLocked(findElement(editing.id)));
         styleBar.node.hidden = false;
@@ -1390,7 +1373,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     function setEditSpans(next, sel) {
         if (editing?.kind !== 'text') return;
         editing.spans = next;
-        fillRuns(document, editing.node, editing.text, next);
+        fillRuns(document, editing.node, editing.text, next, {font: fontCss});
         if (!editing.hold) setEditSelection(sel);
         syncStyleBar();
     }
@@ -1472,8 +1455,16 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     // 焦点挪到局部样式的取色盘里时不算改完（取色盘关上时焦点与选区放回框里）。
     const onEditBlur = event => {
         if (!editing || editing.hold || event.relatedTarget && (editing.node.contains(event.relatedTarget) || styleBar.node.contains(event.relatedTarget))) return;
+        // 选着几个字去属性页（或它弹出的浮层）改样式：按住那一截，属性页的字体、字号、颜色改的就是它。
+        const toward = event.relatedTarget || lastDown;
+        if (editing.kind === 'text' && editing.lastSel && toward && (panel.contains(toward) || pop.contains(toward))) { editing.hold = editing.lastSel; editing.panelHold = true; syncStyleBar(); return; }
         commitEditing();
     };
+    // 点回框里：松开按住的那一截，接着改字。
+    const onEditFocus = () => { if (editing?.panelHold) { editing.hold = null; editing.panelHold = false; } };
+    // 失焦时 relatedTarget 不可靠（Safari 点按钮不给焦点）：另记最近一次按下的是什么。
+    let lastDown = null;
+    dialog.addEventListener('pointerdown', event => { lastDown = event.target; }, true);
     function startEdit(id) {
         const element = findElement(id);
         if (!element || !EDITABLE.has(element.kind) || element.hidden || exportJob) return;
@@ -1493,7 +1484,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (slice && slice.end <= slice.start) fillParagraphs(document, node, [''], false);
         node.setAttribute('contenteditable', 'true'); node.spellcheck = false;
         node.classList.add('qm-editing');
-        node.addEventListener('focusout', onEditBlur); node.addEventListener('paste', onEditPaste); node.addEventListener('beforeinput', onEditBeforeInput);
+        node.addEventListener('focusout', onEditBlur); node.addEventListener('focusin', onEditFocus); node.addEventListener('paste', onEditPaste); node.addEventListener('beforeinput', onEditBeforeInput);
         node.addEventListener('input', onEditInput); node.addEventListener('keyup', onSelectionChange); node.addEventListener('pointerup', onSelectionChange);
         node.focus({preventScroll: true});
         const selection = selectionFor();
@@ -1510,7 +1501,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (state.kind === 'text') trackEdit();
         editing = null; fxPaused = null;
         const {node} = state;
-        node.removeEventListener('focusout', onEditBlur); node.removeEventListener('paste', onEditPaste); node.removeEventListener('beforeinput', onEditBeforeInput);
+        node.removeEventListener('focusout', onEditBlur); node.removeEventListener('focusin', onEditFocus); node.removeEventListener('paste', onEditPaste); node.removeEventListener('beforeinput', onEditBeforeInput);
         node.removeEventListener('input', onEditInput); node.removeEventListener('keyup', onSelectionChange); node.removeEventListener('pointerup', onSelectionChange);
         if (state.hold) { state.hold = null; closePop(); }
         node.removeAttribute('contenteditable'); node.classList.remove('qm-editing');
@@ -2442,7 +2433,17 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     // 改样式：ids 里样式没锁的一起改。patch 是 {键: 值}（undefined 表示去掉），也可以是按元素给 patch 的函数。
     // 只改 CSS 的项只换行内样式；描边画在 SVG 里的（线条、形状、用了新线型或渐变的框）要重建这个框。
     const STROKE_KEYS = new Set(['stroke', 'strokeWidth', 'dash', 'dashStyle', 'dashGap', 'strokeGrad', 'radius']);
+    // 按住着正在改的文本框里的一截时：字体、字号、颜色只改那一截（局部样式）；别的项照常改整个框。
+    const SPAN_PATCH = {font: 'font', size: 'size', color: 'color'};
+    function spanHoldFor(ids) {
+        if (editing?.kind !== 'text' || !editing.panelHold || !editing.hold || ids.length !== 1 || ids[0] !== editing.id) return null;
+        const element = findElement(editing.id);
+        return element && !styleLocked(element) ? editing.hold : null;
+    }
+    function setSpanPatch(sel, patch) { trackEdit(); setEditSpans(applySpanStyle(editing.spans, sel.s, sel.e, patch), sel); return Promise.resolve(); }
     function setStyles(ids, patch, reflow = false) {
+        const held = typeof patch === 'function' ? null : spanHoldFor(ids);
+        if (held && Object.keys(patch).every(key => SPAN_PATCH[key])) return setSpanPatch(held, Object.fromEntries(Object.entries(patch).map(([key, value]) => [SPAN_PATCH[key], value])));
         const targets = ids.map(findElement).filter(item => item && !styleLocked(item));
         if (!targets.length) return Promise.resolve();
         const patches = new Map(targets.map(item => [item.id, typeof patch === 'function' ? patch(item) : patch]));
@@ -2468,6 +2469,9 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     }
     // 颜色项改成纯色或渐变：渐变存在 gradKey，纯色仍记在 key（透明度渐变用它当底色）。
     function setPaint(ids, key, gradKey, {solid, grad, ref = null}) {
+        // 按住着文本框里的一截时，字色的纯色只改那一截（渐变没有局部的，照常改整个框）。
+        const held = key === 'color' && !grad ? spanHoldFor(ids) : null;
+        if (held) { const value = solid && solid !== 'none' ? solid : undefined; return setSpanPatch(held, {color: value, refs: {color: value ? ref || null : null}}); }
         return setStyles(ids, item => ({[key]: solid || undefined, [gradKey]: grad || undefined, refs: refsWith(item.props.refs, key, solid && solid !== 'none' ? ref : null),
             ...(grad && key === 'stroke' ? strokeBake(item) : {})}), false);
     }
@@ -2918,7 +2922,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         const current = fontOptions().find(([key]) => key === (value || '')) || ['', '跟随模板'];
         const trigger = make('button', 'qm-xs-select qm-xs-font-trigger'); trigger.type = 'button';
         trigger.setAttribute('aria-haspopup', 'listbox'); trigger.setAttribute('aria-label', `字体：${current[1]}`);
-        const face = make('span', 'qm-xs-font-name', current[1]); face.style.fontFamily = fontCss(current[0]);
+        // data-font-sample：主题（极简、纸间）不拿自己的字体盖掉它。
+        const face = make('span', 'qm-xs-font-name', current[1]); face.style.fontFamily = fontCss(current[0]); face.dataset.fontSample = '';
         trigger.append(face);
         let now = value || '';
         trigger.addEventListener('click', () => openFontMenu(trigger, now, next => {
@@ -2936,7 +2941,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         const lazy = [];
         for (const [key, label] of fontOptions()) {
             const row = make('button', `qm-xs-font-row${key === value ? ' is-current' : ''}`, label); row.type = 'button';
-            row.setAttribute('role', 'option'); row.setAttribute('aria-selected', String(key === value));
+            row.setAttribute('role', 'option'); row.setAttribute('aria-selected', String(key === value)); row.dataset.fontSample = '';
             const css = fontCss(key);
             if (css) row.style.fontFamily = css;
             else if (key && fontProvider && !fontFailed.has(key)) { row.dataset.font = key; lazy.push(row); }
@@ -3744,12 +3749,12 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             const usage = new Map();
             for (const page of doc.pages) {
                 const info = layoutFor(page);
+                const use = (font, text) => { if (font && !FONT_STACKS[font] && families.has(font) && text) usage.set(font, `${usage.get(font) || ''}${text}`); };
                 for (const element of page.elements) {
-                    const font = element.props?.font;
-                    if (!font || FONT_STACKS[font] || !families.has(font)) continue;
                     const slice = info.slices[element.id];
-                    const text = element.kind === 'text' ? element.text : element.kind === 'body' && slice ? doc.body.slice(slice.start, slice.end) : '';
-                    usage.set(font, `${usage.get(font) || ''}${text}`);
+                    use(element.props?.font, element.kind === 'text' ? element.text : element.kind === 'body' && slice ? doc.body.slice(slice.start, slice.end) : '');
+                    // 文本框里局部换了字体的那几个字
+                    if (element.kind === 'text') for (const run of element.spans || []) use(run.font, element.text.slice(run.s, run.e));
                 }
             }
             if (usage.size) setStatus('正在准备字体…', true);

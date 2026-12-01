@@ -597,7 +597,7 @@ test('one manual batch that returns several slices replaces every old one-floor 
     assert.equal(f.controller.state.document.entries.filter(entry => entry.status === 'active').length, 2);
 });
 
-test('the generation path waits for one read only: no service probe before a reply, and the tokenizer upload waits until the reply has ended', async t => {
+test('the generation path waits for one read only: no service probe before a reply, and nothing is sent to the tokenizer', async t => {
     const f = await fixture(t); await f.enable(); await f.flush();
     // 用户两次发言通常隔一分钟以上：「刚确认过服务就跳过探测」的窗口早已过期。
     const realNow = Date.now; Date.now = () => realNow() + 10 * 60 * 1000; t.after(() => { Date.now = realNow; });
@@ -607,14 +607,12 @@ test('the generation path waits for one read only: no service probe before a rep
     const coreChat = clone(f.context.chat).filter(message => !message.is_system).map((message, index) => ({...message, index}));
     await f.controller.intercept(coreChat, 65536, () => {}, 'normal');
     assert.deepEqual(f.seen, ['/read'], '生成前只有一次读取，没有额外的服务探测');
-    // 最终请求装配完：体积卡先用零等待的估算，不在此刻把整份请求再上传给分词接口。
+    // 本轮请求发送统计已去掉（2026-12-01）：请求装配完与回复结束后都不再把整份请求送去分词。
     const chat = [{role: 'system', content: '合成设定'}, ...coreChat.map(message => ({role: message.is_user ? 'user' : 'assistant', content: message.mes}))];
     await f.controller.event('CHAT_COMPLETION_PROMPT_READY', [{chat, dryRun: false}]);
-    assert.equal(f.controller.state.requestSize.method, 'estimate'); assert.deepEqual(counted, []);
-    // 回复结束后才去实测，并把读数换成实测值。
     await f.controller.event('GENERATION_ENDED', []);
     await new Promise(resolve => setTimeout(resolve, 0));
-    assert.equal(counted.length, 1); assert.equal(f.controller.state.requestSize.method, 'st-tokenizer');
+    assert.deepEqual(counted, []); assert.equal('requestSize' in f.controller.state, false);
 });
 
 test('every summary batch leaves one journal entry: what was sent, what came back, how long, why it failed', async t => {

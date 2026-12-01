@@ -1395,7 +1395,7 @@ test('the paired update notice is visible in settings without leaking a memory n
     view.render(state({document:{...state().document,entries:[entry({candidate:{text:'新稿'}})]},status:'两版记忆，请确认采用哪一版'}));
     d.get('设置').click();const notice=d.document.querySelector('.ym-status');assert.equal(notice.hidden,true);
     d.document.querySelector('.ym-version-tag').click();await d.flush();
-    assert.equal(notice.hidden,false);assert.equal(notice.textContent,'忆幕前端 v0.8.86 的修订请使用忆幕安装器落盘；服务端未变更时无需单独升级服务端功能。');assert.equal(requests.length,0);assert.deepEqual(actions,[]);
+    assert.equal(notice.hidden,false);assert.equal(notice.textContent,'忆幕前端 v0.8.87 的修订请使用忆幕安装器落盘；服务端未变更时无需单独升级服务端功能。');assert.equal(requests.length,0);assert.deepEqual(actions,[]);
     d.get('记忆').click();assert.equal(notice.hidden,true);d.get('设置').click();assert.equal(notice.hidden,false);
     view.render(state({document:{...state().document,entries:[entry({candidate:{text:'新稿'}})]},status:'两版记忆，请确认采用哪一版'}));
     assert.equal(notice.hidden,true);assert.doesNotMatch(notice.textContent,/两版/);
@@ -1528,7 +1528,7 @@ test('standalone manifest and styles stay within Yimu and include narrow-screen 
     const pkg = JSON.parse(await readFile(new URL('package.json', root), 'utf8'));
     const css = await readFile(new URL('style.css', root), 'utf8');
     assert.equal(manifest.generate_interceptor, 'yimuGenerationInterceptor');
-    assert.equal(manifest.js, `index.bundle.mjs?v=${manifest.version}`); assert.equal(manifest.css, `style.css?v=${manifest.version}`); assert.equal(manifest.version, '0.8.86'); assert.equal(pkg.version, '0.8.41');
+    assert.equal(manifest.js, `index.bundle.mjs?v=${manifest.version}`); assert.equal(manifest.css, `style.css?v=${manifest.version}`); assert.equal(manifest.version, '0.8.87'); assert.equal(pkg.version, '0.8.42');
     assert.match(css, /max-width: 480px/); assert.match(css, /100dvh/); assert.match(css, /overflow-wrap: anywhere/); assert.match(css, /prefers-reduced-motion/);
     assert.doesNotMatch(css, /(?:^|\n)(?:body|html|#chat|#send_form)\s*[{,]/);
     assert.match(css, /url\('\.\/logo\.svg'\)/);
@@ -1903,7 +1903,7 @@ test('the memory page lists newest first, 15 per page, with a pager at the botto
     assert.equal(pager.hidden, true);
 });
 
-test('the overview opens with the chat info; the two switches are the second card and the request size lives in the log card', t => {
+test('the overview opens with the chat info; the two switches are the second card; no request-size line anywhere', t => {
     const f = fixture(); t.after(() => f.view.destroy());
     const page = f.all().find(node => node.dataset.page === 'overview');
     assert.ok(page.children[0].querySelector('.ym-overview-name'), '聊天信息是首卡');
@@ -1911,14 +1911,9 @@ test('the overview opens with the chat info; the two switches are the second car
     assert.ok(second.className.split(/\s+/).includes('ym-hero-switches'), '双开关在第二卡位');
     assert.deepEqual(second.querySelectorAll('input').map(node => node.attrs['aria-label']), ['启用忆幕', '自动总结']);
     assert.equal(page.querySelector('.ym-request-size'), null, '请求体积不再占导览页一张卡');
-    // 本轮请求统计固定在日志卡首：没有数据时只显示 ---。
+    // 本轮请求发送统计已去掉（2026-12-01）。
     f.get('管理').click();
-    const line = f.document.querySelector('.ym-manage-log .ym-log-request');
-    assert.equal(line.textContent, '本轮请求发送统计：---');
-    assert.equal(line.closest('.ym-manage-head'), f.document.querySelector('.ym-manage-log .ym-manage-head'), '与「日志」标题同排');
-    assert.ok(line.parentNode.className.includes('ym-manage-head-side'), '靠右');
-    f.render({ requestSize: { tokens: 12345, method: 'estimate', messageCount: 9 } });
-    assert.equal(line.textContent, '本轮请求发送统计：12,345 Token（预估）');
+    assert.equal(f.document.querySelector('.ym-manage-log .ym-log-request'), null);
 });
 
 test('an unmatched import offers the current chat first (as independent memory) and marks same-character chats', async t => {

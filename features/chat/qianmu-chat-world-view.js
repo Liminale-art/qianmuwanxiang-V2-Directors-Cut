@@ -1,12 +1,17 @@
 // 快切里的世界书目录（预设栏切到「世界书」展开后）：
-// 顶上一行搜索（方案名、角色名、书名都能搜）＋末尾「＋」存为方案；
-// 下面一条可折叠的方案栏：收起时显示当前方案（改动过时名字前一个小点）、绑定了此聊天的用户头像、「更多」；
-// 展开是全部方案（点即套用）；点头像出用户名单（点谁就绑定／解绑谁），「更多」向下展开更新、还原、默认、改名、删除。
-// 再下面列出全部世界书（当前角色的书排最前），每行书名后三个图标：全局（可多本）、角色（附加书可多本；卡里的主书只显示不改）、聊天（只一本）。
-// 点书名展开各条开关。ui 是视图自己的界面状态（重绘后保持）：{ form, renaming, armed, filter, schemesOpen, userMenu, moreOpen }。
+// 顶上一行搜索（方案名、角色名、书名都能搜），末尾三个小图标：按系列分组、多选删除、「＋」存为方案；
+// 下面一条可折叠的方案栏：收起时显示当前方案（改动过时名字前一个小点）、绑定此聊天、「更多」；展开是全部方案（点一个即套用并收起）；
+// 「更多」向下展开更新、还原、默认、改名、删除。再下面列出全部世界书（当前角色的书排最前），每行书名后三个图标：
+// 全局（可多本）、角色（附加书可多本；卡里的主书只显示不改）、聊天（只一本）。点书名展开各条开关。
+// ui 是视图自己的界面状态（重绘后保持）：{ form, renaming, armed, filter, schemesOpen, moreOpen, picking, picked, groupOpen }。
+import { groupPresetNames } from '../../qianmu-st-context-sources.js?v=1.59.450';
 
 const ICON = (el, glyph) => { const i = el('i', `fa-solid ${glyph}`); i.setAttribute('aria-hidden', 'true'); return i; };
 const CONFIRM_MS = 4000;
+// 按系列分组是一项界面习惯，记在本机。
+const GROUP_KEY = 'qianmu.chatToolkit.worldGroups';
+const readGrouped = () => { try { return globalThis.localStorage?.getItem(GROUP_KEY) === '1'; } catch { return false; } };
+const writeGrouped = on => { try { if (on) globalThis.localStorage?.setItem(GROUP_KEY, '1'); else globalThis.localStorage?.removeItem(GROUP_KEY); } catch { /* 存不下只是下次不分组 */ } };
 
 function iconButton(el, { key, glyph, label, on = false, danger = false, disabled = false }) {
   const b = el('button', `qm-world-icon${on ? ' is-on' : ''}${danger ? ' is-danger' : ''}`); b.type = 'button';
@@ -16,13 +21,6 @@ function iconButton(el, { key, glyph, label, on = false, danger = false, disable
   b.append(ICON(el, glyph));
   return b;
 }
-function userSelect(el, users, value, key) {
-  const sel = el('select', 'qm-world-user'); sel.dataset.key = key; sel.setAttribute('aria-label', '用户');
-  const add = (v, label) => { const o = el('option', '', label); o.value = v; if (v === value) o.selected = true; sel.append(o); };
-  add('', '任何用户');
-  for (const u of users) add(u.id, u.name || u.id);
-  return sel;
-}
 // 条目开关：与正则页同一种开关（按钮＋圆钮），不用 checkbox——ST 给所有 checkbox 画了对号，会叠在圆钮上。
 function entrySwitch(el, { key, on, label, onToggle }) {
   const sw = el('button', `qm-regex-switch qm-world-switch${on ? ' is-on' : ''}`); sw.type = 'button';
@@ -31,18 +29,27 @@ function entrySwitch(el, { key, on, label, onToggle }) {
   sw.addEventListener('click', event => { event?.preventDefault?.(); onToggle(!on); });
   return sw;
 }
-// 用户头像；user 为 null＝「任何用户」。
-function avatar(el, user) {
-  const a = el('span', `qm-world-avatar${user ? '' : ' is-any'}`); a.setAttribute('aria-hidden', 'true');
-  if (user?.avatar) { const img = el('img'); img.src = user.avatar; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; a.append(img); }
-  else a.append(ICON(el, user ? 'fa-user' : 'fa-users'));
-  return a;
+// 多选时行前的勾选框（与预设目录多选同一个样子）。
+function pickBox(el, on) {
+  const box = el('span', `qm-regex-check${on ? ' is-on' : ''}`); box.setAttribute('aria-hidden', 'true');
+  box.append(ICON(el, 'fa-check qm-regex-check-mark'));
+  return box;
 }
-// 一本书一行：书名（点开看条目）＋ 全局／角色／聊天三个图标。挂着的那几个亮起。
-function bookRow(el, book, state, actions) {
+
+// 一本书一行：书名（点开看条目）＋ 全局／角色／聊天三个图标。挂着的那几个亮起。多选时整行是勾选。
+function bookRow(el, book, state, actions, ui, rerender) {
   const mounted = book.global || book.chat || book.main || book.aux || book.persona;
   const box = el('div', `qm-world-book${book.open ? ' is-open' : ''}${mounted ? ' is-mounted' : ''}`);
   const head = el('div', 'qm-world-book-head');
+  if (ui.picking) {
+    const picked = ui.picked.has(book.name);
+    const row = el('button', `qm-world-book-toggle qm-world-pick${picked ? ' is-picked' : ''}`); row.type = 'button'; row.dataset.key = `world-pick:${book.name}`;
+    row.setAttribute('role', 'checkbox'); row.setAttribute('aria-checked', String(picked)); row.title = book.name;
+    row.append(pickBox(el, picked), el('span', 'qm-world-book-name', book.name));
+    row.addEventListener('click', () => { if (picked) ui.picked.delete(book.name); else ui.picked.add(book.name); ui.armed = ''; rerender(); });
+    head.append(row); box.append(head);
+    return box;
+  }
   const toggle = el('button', 'qm-world-book-toggle'); toggle.type = 'button'; toggle.dataset.key = `world-book:${book.name}`;
   toggle.setAttribute('aria-expanded', String(book.open)); toggle.title = book.name;
   toggle.append(ICON(el, 'fa-chevron-right qm-world-caret'), el('span', 'qm-world-book-name', book.name));
@@ -50,7 +57,6 @@ function bookRow(el, book, state, actions) {
   if (book.loaded) toggle.append(el('span', 'qm-world-book-count', `${book.entries.filter(e => e.on).length}/${book.entries.length}`));
   toggle.addEventListener('click', () => actions.expand(book.name, !book.open));
   head.append(toggle);
-
   const marks = el('div', 'qm-world-marks');
   const g = iconButton(el, { key: `world-global:${book.name}`, glyph: 'fa-globe', label: book.global ? '取消全局' : '设为全局', on: book.global });
   g.addEventListener('click', () => actions.toggleGlobal(book.name, !book.global));
@@ -84,8 +90,7 @@ function bookRow(el, book, state, actions) {
   }
   return box;
 }
-
-// 方案栏：收起时一行（当前方案、绑定用户头像、更多），展开是全部方案。搜索时只列名字对上的方案，有对上的就展开。
+// 方案栏：收起时一行（当前方案、绑定此聊天、更多），展开是全部方案。搜索时只列名字对上的方案，有对上的就展开。
 function schemeBar(el, { state, actions, ui, rerender, needle }) {
   if (!state.schemes.length) return null;
   const cur = state.schemes.find(s => s.id === state.current) || null;
@@ -103,36 +108,14 @@ function schemeBar(el, { state, actions, ui, rerender, needle }) {
   toggle.addEventListener('click', () => { ui.schemesOpen = !open; rerender(); });
   head.append(toggle);
   if (cur) {
-    const named = id => (id ? state.users.find(u => u.id === id) || { id, name: id } : null);
-    const who = el('button', `qm-world-avatars${cur.bound.length ? '' : ' is-none'}${ui.userMenu ? ' is-on' : ''}`); who.type = 'button'; who.dataset.key = 'world-users';
-    who.setAttribute('aria-expanded', String(!!ui.userMenu));
-    const whoLabel = cur.bound.length ? `绑定此聊天：${cur.bound.map(id => named(id)?.name || '任何用户').join('、')}` : '绑定此聊天';
-    who.setAttribute('aria-label', whoLabel); who.title = whoLabel;
-    who.disabled = !state.inChat;
-    if (cur.bound.length) for (const id of cur.bound) who.append(avatar(el, named(id)));
-    else who.append(ICON(el, 'fa-link'));
-    who.addEventListener('click', () => { ui.userMenu = !ui.userMenu; ui.moreOpen = false; rerender(); });
+    const link = iconButton(el, { key: 'world-bind', glyph: 'fa-link', label: cur.bound ? '取消绑定此聊天' : '绑定此聊天', on: cur.bound, disabled: !state.inChat });
+    link.addEventListener('click', () => actions.bind(cur.id, !cur.bound));
     const more = iconButton(el, { key: 'world-more', glyph: 'fa-ellipsis', label: '更多', on: !!ui.moreOpen });
     more.setAttribute('aria-expanded', String(!!ui.moreOpen));
-    more.addEventListener('click', () => { ui.moreOpen = !ui.moreOpen; ui.userMenu = false; ui.renaming = ''; rerender(); });
-    head.append(who, more);
+    more.addEventListener('click', () => { ui.moreOpen = !ui.moreOpen; ui.renaming = ''; rerender(); });
+    head.append(link, more);
   }
   box.append(head);
-
-  if (cur && ui.userMenu && state.inChat) {
-    // 用户名单：点谁就让这套方案在此聊天里绑定／解绑谁（「任何用户」＝不限人设）。每个用户只绑一套。
-    const menu = el('div', 'qm-world-usermenu');
-    for (const u of [null, ...state.users]) {
-      const id = u ? u.id : '', bound = cur.bound.includes(id);
-      const row = el('button', `qm-world-userrow${bound ? ' is-on' : ''}`); row.type = 'button'; row.dataset.key = `world-bind:${id}`;
-      row.setAttribute('aria-pressed', String(bound));
-      row.append(avatar(el, u), el('span', 'qm-world-username', u ? u.name || u.id : '任何用户'));
-      if (bound) row.append(ICON(el, 'fa-check qm-world-usercheck'));
-      row.addEventListener('click', () => actions.bind(cur.id, !bound, id));
-      menu.append(row);
-    }
-    box.append(menu);
-  }
   if (cur && ui.moreOpen) box.append(moreBar(el, { cur, state, actions, ui, rerender }));
   if (open) {
     const chips = el('div', 'qm-world-chips');
@@ -144,8 +127,9 @@ function schemeBar(el, { state, actions, ui, rerender, needle }) {
       if (on && state.modified) chip.append(el('span', 'qm-world-dot'));
       chip.append(el('span', 'qm-world-chip-name', s.name));
       if (s.def) chip.append(ICON(el, 'fa-star qm-world-chip-mark'));
-      if (s.bound.length) chip.append(ICON(el, 'fa-link qm-world-chip-mark'));
-      chip.addEventListener('click', () => { ui.renaming = ''; ui.armed = ''; if (!on || state.modified) void actions.apply(s.id); });
+      if (s.bound) chip.append(ICON(el, 'fa-link qm-world-chip-mark'));
+      // 点一个：套用（已一致时不动），并把列表收回去。
+      chip.addEventListener('click', () => { ui.renaming = ''; ui.armed = ''; ui.schemesOpen = false; if (!on || state.modified) void actions.apply(s.id); rerender(); });
       chips.append(chip);
     }
     box.append(chips);
@@ -184,12 +168,38 @@ function moreBar(el, { cur, state, actions, ui, rerender }) {
   return bar;
 }
 
+// 多选删除的底栏：已选几本、删除（点两下）、取消。
+function pickBar(el, { ui, actions, rerender }) {
+  const bar = el('div', 'qm-regex-selbar qm-world-pickbar');
+  bar.append(el('span', 'qm-regex-selbar-count', `已选 ${ui.picked.size} 本`));
+  const armed = ui.armed === '@books';
+  const remove = el('button', 'qm-regex-selact is-icon is-danger'); remove.type = 'button'; remove.dataset.key = 'world-pick-delete';
+  remove.disabled = !ui.picked.size; if (armed) remove.setAttribute('data-armed', 'true');
+  const label = armed ? '再点一次删除' : '删除所选世界书';
+  remove.setAttribute('aria-label', label); remove.title = label;
+  remove.append(ICON(el, armed ? 'fa-check' : 'fa-trash-can'));
+  remove.addEventListener('click', () => {
+    if (!ui.picked.size) return;
+    if (!armed) { ui.armed = '@books'; clearTimeout(ui.armTimer); ui.armTimer = setTimeout(() => { ui.armed = ''; rerender(); }, CONFIRM_MS); rerender(); return; }
+    const names = [...ui.picked]; ui.armed = ''; clearTimeout(ui.armTimer); ui.picking = false; ui.picked.clear();
+    void actions.removeBooks(names); rerender();
+  });
+  const cancel = el('button', 'qm-regex-selact is-icon is-quiet'); cancel.type = 'button'; cancel.dataset.key = 'world-pick-cancel';
+  cancel.setAttribute('aria-label', '取消'); cancel.title = '取消'; cancel.append(ICON(el, 'fa-xmark'));
+  cancel.addEventListener('click', () => { ui.picking = false; ui.picked.clear(); ui.armed = ''; rerender(); });
+  bar.append(remove, cancel);
+  return bar;
+}
+
 export function renderWorldDirectory({ el, state, actions, ui, rerender }) {
   const wrap = el('div', 'qm-world-dir');
   if (!state?.ready) { wrap.append(el('div', 'qm-world-empty', state?.available === false ? '读不到世界书' : '正在读取…')); return wrap; }
+  ui.picked ??= new Set(); ui.groupOpen ??= new Map();
+  if (ui.grouped === undefined) ui.grouped = readGrouped();
+  for (const name of [...ui.picked]) if (!state.books.some(b => b.name === name)) ui.picked.delete(name);
   const needle = String(ui.filter || '').trim().toLowerCase();
 
-  /* 搜索（与下方「搜索正则」同一个样子）＋末尾「＋」存为方案 */
+  /* 搜索（与下方「搜索正则」同一个样子）＋末尾：按系列分组、多选删除、「＋」存为方案 */
   const row = el('div', 'qm-world-searchrow');
   const box = el('div', 'qm-regex-search');
   const q = el('input', 'qm-regex-search-input'); q.type = 'search'; q.value = ui.filter || ''; q.dataset.key = 'world-books-q';
@@ -201,10 +211,14 @@ export function renderWorldDirectory({ el, state, actions, ui, rerender }) {
   q.addEventListener('input', () => { if (!composing) query(q.value); });
   q.addEventListener('keydown', e => { if (e?.key === 'Escape' && q.value) { e.preventDefault?.(); query(''); } });
   box.append(ICON(el, 'fa-magnifying-glass'), q);
+  const group = iconButton(el, { key: 'world-group', glyph: 'fa-layer-group', label: ui.grouped ? '不按系列分组' : '按系列分组', on: ui.grouped });
+  group.addEventListener('click', () => { ui.grouped = !ui.grouped; writeGrouped(ui.grouped); rerender(); });
+  const manage = iconButton(el, { key: 'world-manage', glyph: 'fa-list-check', label: ui.picking ? '退出多选' : '多选删除', on: !!ui.picking, disabled: !state.canDelete });
+  manage.addEventListener('click', () => { ui.picking = !ui.picking; ui.picked.clear(); ui.armed = ''; rerender(); });
   const add = iconButton(el, { key: 'world-saveas', glyph: 'fa-plus', label: '存为方案', on: !!ui.form });
   add.setAttribute('aria-expanded', String(!!ui.form));
-  add.addEventListener('click', () => { ui.form = ui.form ? null : { name: '', bind: state.inChat, user: '', def: false }; rerender(); });
-  row.append(box, add);
+  add.addEventListener('click', () => { ui.form = ui.form ? null : { name: '', bind: state.inChat, def: false }; rerender(); });
+  row.append(box, group, manage, add);
   wrap.append(row);
 
   /* 存为方案的表单（点「＋」打开，再点收起） */
@@ -215,17 +229,14 @@ export function renderWorldDirectory({ el, state, actions, ui, rerender }) {
     name.addEventListener('input', () => { f.name = name.value; });
     const bind = iconButton(el, { key: 'world-form-bind', glyph: 'fa-link', label: '绑定此聊天', on: f.bind, disabled: !state.inChat });
     bind.addEventListener('click', () => { f.bind = !f.bind; rerender(); });
-    const users = userSelect(el, state.users, f.user, 'world-form-user');
-    users.disabled = !f.bind;
-    users.addEventListener('change', () => { f.user = users.value; });
     const star = iconButton(el, { key: 'world-form-default', glyph: 'fa-star', label: '设为默认方案', on: f.def });
     star.addEventListener('click', () => { f.def = !f.def; rerender(); });
     const ok = iconButton(el, { key: 'world-form-save', glyph: 'fa-check', label: '保存' });
-    ok.addEventListener('click', () => { const value = ui.form; ui.form = null; void actions.save(value); });
+    ok.addEventListener('click', () => { const value = ui.form; ui.form = null; void actions.save({ name: value.name, bind: value.bind, def: value.def }); });
     const cancel = iconButton(el, { key: 'world-form-cancel', glyph: 'fa-xmark', label: '取消' });
     cancel.addEventListener('click', () => { ui.form = null; rerender(); });
     name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ok.click(); } else if (e.key === 'Escape') { e.preventDefault(); cancel.click(); } });
-    form.append(name, bind, users, star, ok, cancel);
+    form.append(name, bind, star, ok, cancel);
     wrap.append(form);
     if (!f.focused) { f.focused = true; queueMicrotask(() => { if (name.isConnected) name.focus(); }); }
   }
@@ -233,14 +244,34 @@ export function renderWorldDirectory({ el, state, actions, ui, rerender }) {
   const schemes = schemeBar(el, { state, actions, ui, rerender, needle });
   if (schemes) wrap.append(schemes);
 
-  /* 全部世界书：书名或用着它的角色名对上搜索 */
+  /* 全部世界书：书名或用着它的角色名对上搜索；分组时当前角色的书仍在最前，其余按系列收进可折叠的组 */
   const list = el('div', 'qm-world-books');
   list.setAttribute('aria-label', '世界书');
   const hit = b => b.name.toLowerCase().includes(needle) || (b.chars || []).some(n => n.toLowerCase().includes(needle));
   const shown = needle ? state.books.filter(hit) : state.books;
   if (!state.books.length) list.append(el('div', 'qm-world-empty', '还没有世界书'));
   else if (!shown.length) list.append(el('div', 'qm-world-empty', '没有对上的世界书'));
-  for (const book of shown) list.append(bookRow(el, book, state, actions));
+  const row1 = book => bookRow(el, book, state, actions, ui, rerender);
+  if (!ui.grouped || needle) for (const book of shown) list.append(row1(book));
+  else {
+    const mine = shown.filter(b => b.main || b.aux), rest = shown.filter(b => !(b.main || b.aux)), byName = new Map(rest.map(b => [b.name, b]));
+    for (const book of mine) list.append(row1(book));
+    for (const item of groupPresetNames(rest.map(b => b.name))) {
+      if (!item.grouped) { list.append(row1(byName.get(item.name))); continue; }
+      const members = item.items.map(entry => byName.get(entry.name)).filter(Boolean);
+      const holds = members.some(b => b.global || b.chat || b.persona);
+      const open = ui.groupOpen.has(item.base) ? ui.groupOpen.get(item.base) : holds;
+      const g = el('div', `qm-world-series${open ? ' is-open' : ''}`);
+      const head = el('button', 'qm-world-series-head'); head.type = 'button'; head.dataset.key = `world-series:${item.base}`;
+      head.setAttribute('aria-expanded', String(open));
+      head.append(ICON(el, 'fa-chevron-right qm-world-caret'), el('span', 'qm-world-book-name', item.base), el('span', 'qm-world-book-count', `${members.length} 本`));
+      head.addEventListener('click', () => { ui.groupOpen.set(item.base, !open); rerender(); });
+      g.append(head);
+      if (open) { const body = el('div', 'qm-world-series-body'); for (const book of members) body.append(row1(book)); g.append(body); }
+      list.append(g);
+    }
+  }
   wrap.append(list);
+  if (ui.picking) wrap.append(pickBar(el, { ui, actions, rerender }));
   return wrap;
 }

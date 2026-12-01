@@ -47,7 +47,7 @@ const SETTINGS = [
     ['thoughtInject', '心迹随记忆带入', 'checkbox'],
     ['variables', '变量记录', 'checkbox'],
     ['variableBy', '由谁记录', 'select'],
-    ['recollect', '角色记忆', 'checkbox'],
+    ['recollect', '私忆存录', 'checkbox'],
     ['recollectMax', '每次最多带入片段', 'number', 1],
     ['companionShareCustom', '允许伴读使用自定义切片', 'checkbox'],
 ];
@@ -376,8 +376,6 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
             && input.value !== '' && (floorValue(input.value) > Math.max(total, 1) || input === summarizeEnd && floorValue(input.value) > total);
         if (stale(summarizeStart) || stale(summarizeEnd)) summarizeStart.value = summarizeEnd.value = '';
     }
-    // 本轮请求体积：用户看不到忆幕对聊天记录的改动，就必须能直接看到这次请求到底发了多少。
-    // 本轮请求的 token 统计放在「管理」页日志卡的卡首（manage-view）。
     overview.append(heroTop);
     const manualSummaryCard = el('section', 'ym-card ym-manual-summary'); manualSummaryCard.append(summarizeRangeForm);
 
@@ -390,7 +388,7 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
         ['stage', '阶段总结', ['stageAuto', 'stageBasis', 'stageThreshold', 'stageRecent', 'stageChars']],
         ['heart', '心迹脉络', ['diary', 'diaryChars', 'diaryInject', 'chronicle', 'chronicleChars', 'thoughts', 'thoughtChars', 'thoughtCooldown', 'thoughtInject']],
         ['variables', '变量记录', ['variables', 'variableBy']],
-        ['recollect', '角色记忆', ['recollect', 'recollectMax']],
+        ['recollect', '私忆存录', ['recollect', 'recollectMax']],
         ['extra', '附加功能', ['companionShareCustom']],
     ]) {
         const group = el('section', `ym-card ym-settings-group${name === 'budget' ? ' ym-budget-group' : ''}${name === 'extra' ? ' ym-extra-settings' : ''}`);
@@ -700,7 +698,7 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
     const stateSearch = el('input'); stateSearch.type = 'search';
     const stateAdd = iconButton('补记', 'plus', () => stateViews[stateShown].add());
     const syncStateBar = () => {
-        const label = stateShown === 'variables' ? '搜索变量' : '搜索亲历';
+        const label = stateShown === 'variables' ? '搜索变量' : '搜索私忆';
         stateSearch.placeholder = label; stateSearch.setAttribute('aria-label', label); stateSearch.value = stateQuery[stateShown];
         stateAdd.disabled = !stateViews[stateShown].canAdd();
     };
@@ -710,7 +708,7 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
         for (const tab of stateSeg.children) tab.setAttribute('aria-selected', String(tab.dataset.view === name));
         syncStateBar();
     };
-    for (const [name, label] of [['variables', '变量'], ['recollect', '亲历']]) {
+    for (const [name, label] of [['variables', '变量'], ['recollect', '私忆']]) {
         const tab = el('button', 'ym-state-seg-tab', label); tab.type = 'button'; tab.dataset.view = name; tab.setAttribute('role', 'tab');
         tab.addEventListener('click', () => showState(name)); stateSeg.append(tab);
     }

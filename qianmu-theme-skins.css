@@ -23,6 +23,7 @@
 :is(#story-director-modal, [data-qm-theme])[data-qm-theme="glass"] :not(:is(
   i, svg, svg *, pre, pre *, code, code *, kbd, kbd *, samp, samp *,
   .sd-term, .sd-term *, .sd-storyboard-workflow, .sd-comfy-library-json,
+  [data-font-sample], [data-font-sample] *, .qm-xs-host, .qm-xs-thumb-frame, .qm-xs-preview-host,
   .fa, .fas, .far, .fab, .fal, .fad, .fat, [class^="fa-"], [class*=" fa-"]
 )) {
   font-family: var(--qm-glass-font) !important;
@@ -38,7 +39,7 @@
   i, svg, svg *, pre, pre *, code, code *, kbd, kbd *, samp, samp *,
   .sd-term, .sd-term *, .sd-version-tag, .sd-npc-index,
   .sd-storyboard-workflow, .sd-comfy-library-json,
-  [data-font-sample], [data-font-sample] *,
+  [data-font-sample], [data-font-sample] *, .qm-xs-host, .qm-xs-thumb-frame, .qm-xs-preview-host,
   .fa, .fas, .far, .fab, .fal, .fad, .fat, [class^="fa-"], [class*=" fa-"]
 )) {
   font-family: var(--qm-editorial-font) !important;

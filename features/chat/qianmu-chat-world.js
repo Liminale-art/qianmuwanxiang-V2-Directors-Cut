@@ -1,10 +1,10 @@
 // 聊天工具包快切：世界书方案。一套方案＝挂了哪些世界书（全局、聊天、角色附加）＋这些书（含角色主书、人设书）里各条的开关。
-// 方案存千幕设置（随账户），条目开关按 uid 区间压缩；绑定存本聊天的 chat_metadata：[{ id, user }]，user 空＝任何用户。
-// 进聊天（或在聊天里换人设）时按绑定套用：先找限定了当前用户的，再找不限用户的，都没有用默认方案；离开不还原。
+// 方案存千幕设置（随账户），条目开关按 uid 区间压缩；绑定存本聊天的 chat_metadata：[{ id }]（一个聊天绑一套；用户 2026-12-01 定不再按用户人设分，ST 自己能给聊天锁人设）。
+// 进聊天时按绑定套用，没有绑定用默认方案；离开不还原。
 // 套用只写有差别的：全局选择、聊天书、角色附加书、各书里开关不同的条目（改条目＝改书文件本身，ST 的世界书就是这样存的）。
 // 角色卡上的主书不改：方案记下时的主书与现在不同只提示一次。
 //
-// host（loadHost() 解析出的宿主接口，index.js 从 ST 的 world-info.js 与 personas.js 取）：
+// host（loadHost() 解析出的宿主接口，index.js 从 ST 的 world-info.js 取）：
 //   names()            全部世界书名
 //   globalNames()      全局选中的书
 //   setGlobal(names)   改全局选中（走 ST 自己的选择框 change）
@@ -14,7 +14,7 @@
 //   personaBook()      当前人设绑定的书（只读）
 //   load(name)         书的数据（ST 缓存里的那份，不要直接改）
 //   save(name, data)   立即写书文件，并刷新开着的世界书编辑器
-//   user()             当前用户人设 id；users() → [{ id, name, avatar }]
+//   deleteBook(name)   删掉这本世界书（ST 的删除）
 //   charBooks()        [{ name, books }]：每个角色卡里的主书与附加书（按角色名搜书用）
 
 export const WORLD_SCHEME_LIMIT = 40;
@@ -70,14 +70,10 @@ export function normalizeWorldSchemes(raw) {
   const def = text(raw?.def);
   return { list: out, def: out.some(s => s.id === def) ? def : '' };
 }
+/** 一个聊天绑一套：取第一条有效的（早先按用户分着存的几条也只认第一条）。 */
 export function normalizeWorldBinding(raw) {
-  const out = [], seen = new Set();
-  for (const b of Array.isArray(raw) ? raw : []) {
-    const id = text(b?.id), user = text(b?.user);
-    if (!id || seen.has(user)) continue;   // 每个用户（含「任何用户」）最多一条
-    seen.add(user); out.push(user ? { id, user } : { id });
-  }
-  return out;
+  const first = (Array.isArray(raw) ? raw : []).map(b => text(b?.id)).find(Boolean);
+  return first ? [{ id: first }] : [];
 }
 /** 名字不重：重了在后面加数字（「名字 2」起）。 */
 export function freeSchemeName(name, list, exceptId = '') {
@@ -87,13 +83,11 @@ export function freeSchemeName(name, list, exceptId = '') {
   for (let n = 2; ; n++) if (!taken.has(`${base} ${n}`)) return `${base} ${n}`;
 }
 
-/** 这个聊天此刻该用哪套：限定当前用户的 → 不限用户的 → 默认方案。 */
-export function pickWorldScheme({ binding = [], schemes, user = '' }) {
-  const has = id => schemes.list.some(s => s.id === id);
-  const mine = binding.find(b => b.user && b.user === user && has(b.id));
-  const any = binding.find(b => !b.user && has(b.id));
-  const id = mine?.id || any?.id || schemes.def || '';
-  return { id, from: mine ? 'user' : any ? 'chat' : id ? 'default' : '' };
+/** 这个聊天此刻该用哪套：绑定的 → 默认方案。 */
+export function pickWorldScheme({ binding = [], schemes }) {
+  const bound = binding.find(b => schemes.list.some(s => s.id === b.id));
+  const id = bound?.id || schemes.def || '';
+  return { id, from: bound ? 'chat' : id ? 'default' : '' };
 }
 
 /* ── 记下与套用 ── */
@@ -164,7 +158,7 @@ export function flipEntries(data, flips) {
 
 export function createChatWorld({ loadHost, readSchemes = () => ({}), writeSchemes = () => {}, readBinding = () => [], writeBinding = () => {},
   chatId = () => '', notify = () => {}, onChange = () => {}, warn = (m, e) => console.warn(`[qianmu] ${m}`, e) } = {}) {
-  let host = null, hostJob = null, busy = false, seenChat = '', lastApplied = { chat: '', id: '', user: '' };
+  let host = null, hostJob = null, busy = false, seenChat = '', lastApplied = { chat: '', id: '' };
   const open = new Set(), books = new Map();   // books：此刻展开或要比对的书（名 → 数据）
   let modified = false, mainNoticed = '', applySeq = 0;
   const schemes = () => normalizeWorldSchemes(readSchemes());
@@ -201,7 +195,7 @@ export function createChatWorld({ loadHost, readSchemes = () => ({}), writeSchem
     })().finally(() => { refreshJob = null; });
     return refreshJob;
   }
-  const currentId = () => (lastApplied.chat === chatId() ? lastApplied.id : pickWorldScheme({ binding: binding(), schemes: schemes(), user: host?.user?.() || '' }).id);
+  const currentId = () => (lastApplied.chat === chatId() ? lastApplied.id : pickWorldScheme({ binding: binding(), schemes: schemes() }).id);
 
   // 改动后比一下当前方案还一致不一致（标在顶上那半的「已改」）
   async function recheck() {
@@ -235,7 +229,7 @@ export function createChatWorld({ loadHost, readSchemes = () => ({}), writeSchem
     if (seq !== applySeq || chat !== chatId()) return 0;        // 套用中途换了聊天：放弃
     const plan = planWorldScheme(s, m, data);
     if (plan.changes) await writePlan(plan);
-    lastApplied = { chat, id, user: host.user() || '' };
+    lastApplied = { chat, id };
     modified = false;
     if (plan.mainDiffers && mainNoticed !== `${chat}\n${id}`) { mainNoticed = `${chat}\n${id}`; notify(`方案「${s.name}」记下时角色主书是「${s.main || '无'}」，现在是「${m.char.main || '无'}」；主书在角色卡里，没有改。`, 'info'); }
     if (plan.missing.length) notify(`方案「${s.name}」里有找不到的世界书：${plan.missing.join('、')}`, 'warning');
@@ -257,9 +251,9 @@ export function createChatWorld({ loadHost, readSchemes = () => ({}), writeSchem
     if (!s.list.length) return;
     try {
       await ensureHost();
-      const pick = pickWorldScheme({ binding: binding(), schemes: s, user: host.user() || '' });
+      const pick = pickWorldScheme({ binding: binding(), schemes: s });
       if (!pick.id) return;
-      if (lastApplied.chat === chat && lastApplied.id === pick.id && lastApplied.user === (host.user() || '')) return;
+      if (lastApplied.chat === chat && lastApplied.id === pick.id) return;
       busy = true;
       await apply(pick.id, { auto: true });
     } catch (error) { warn('world scheme auto apply', error); notify(`世界书方案没有套上：${error?.message || error}`, 'warning'); }
@@ -273,15 +267,15 @@ export function createChatWorld({ loadHost, readSchemes = () => ({}), writeSchem
   const actions = Object.freeze({
     load: () => run('世界书读取失败', async () => { const m = mounts(); await loadBooks([...open].filter(b => m.names.includes(b))); await recheck(); onChange(); }),
     apply: id => run('世界书方案没有套上', () => apply(id)),
-    async save({ name, bind = false, user = '', def = false } = {}) {
+    async save({ name, bind = false, def = false } = {}) {
       return run('方案没有存上', async () => {
         const s = schemes();
         if (s.list.length >= WORLD_SCHEME_LIMIT) { notify(`世界书方案最多 ${WORLD_SCHEME_LIMIT} 套`, 'warning'); return; }
         const m = mounts(), data = await loadBooks(mountedBooks(m));
         const scheme = captureWorldScheme(m, data, { id: uid(), name: freeSchemeName(name, s.list) });
         saveSchemes({ list: [...s.list, scheme], def: def ? scheme.id : s.def });
-        if (bind) actions.bind(scheme.id, true, user);
-        lastApplied = { chat: chatId(), id: scheme.id, user: host.user() || '' };
+        if (bind) actions.bind(scheme.id, true);
+        lastApplied = { chat: chatId(), id: scheme.id };
         modified = false; onChange();
         notify(`已存为世界书方案「${scheme.name}」`, 'success');
       });
@@ -292,7 +286,7 @@ export function createChatWorld({ loadHost, readSchemes = () => ({}), writeSchem
       const m = mounts(), data = await loadBooks(mountedBooks(m));
       const scheme = captureWorldScheme(m, data, { id, name: old.name });
       saveSchemes({ list: s.list.map(x => (x.id === id ? scheme : x)), def: s.def });
-      lastApplied = { chat: chatId(), id, user: host.user() || '' };
+      lastApplied = { chat: chatId(), id };
       modified = false; onChange();
       notify(`已覆盖方案「${old.name}」`, 'success');
     }),
@@ -307,15 +301,23 @@ export function createChatWorld({ loadHost, readSchemes = () => ({}), writeSchem
       saveSchemes({ list: s.list.filter(x => x.id !== id), def: s.def === id ? '' : s.def });
       const b = binding(), kept = b.filter(x => x.id !== id);
       if (kept.length !== b.length) writeBinding(kept);
-      if (lastApplied.id === id) lastApplied = { chat: '', id: '', user: '' };
+      if (lastApplied.id === id) lastApplied = { chat: '', id: '' };
       onChange();
     },
-    /** 绑定本聊天：user 空＝任何用户；同一用户只留一条。off 时去掉这套方案对该用户的绑定。 */
-    bind(id, on, user = '') {
-      const u = text(user), list = binding();
-      writeBinding(on ? [...list.filter(x => (x.user || '') !== u), u ? { id, user: u } : { id }] : list.filter(x => !((x.user || '') === u && x.id === id)));
+    /** 绑定本聊天（一个聊天绑一套）；off 时取消这一套的绑定。 */
+    bind(id, on) {
+      const list = binding();
+      writeBinding(on ? [{ id }] : list.filter(x => x.id !== id));
       onChange();
     },
+    /** 删掉这几本世界书（ST 的删除；方案里记着它们的，套用时会提示找不到）。 */
+    removeBooks: names => run('世界书没有删掉', async () => {
+      if (typeof host.deleteBook !== 'function') throw new Error('当前 ST 不能从这里删世界书');
+      let done = 0;
+      for (const name of uniq(names)) { await host.deleteBook(name); books.delete(name); open.delete(name); done++; }
+      changed();
+      notify(`已删除 ${done} 本世界书`, 'success');
+    }),
     setDefault(id, on) { const s = schemes(); saveSchemes({ list: s.list, def: on ? id : s.def === id ? '' : s.def }); onChange(); },
     toggleGlobal: (name, on) => run('全局世界书没有改上', () => { const g = mounts().global; host.setGlobal(on ? uniq([...g, name]) : g.filter(x => x !== name)); changed(); }),
     setChatBook: name => run('聊天世界书没有改上', async () => { await host.setChatBook(text(name)); changed(); }),
@@ -339,7 +341,7 @@ export function createChatWorld({ loadHost, readSchemes = () => ({}), writeSchem
     }
     let m;
     try { m = mounts(); } catch (error) { warn('world mounts', error); return { ready: false, available: false }; }
-    const s = schemes(), b = binding(), user = host.user() || '';
+    const s = schemes(), b = binding();
     const cur = currentId();
     // 每本书一行，带它此刻挂在哪：全局（可多本）、角色主书（卡里，只读）／附加（可多本）、聊天（只一本）、人设（只读），
     // 以及哪些角色用着它（主书或附加书，供按角色名搜）。当前角色的书排最前，其余照 ST 的顺序。
@@ -355,9 +357,9 @@ export function createChatWorld({ loadHost, readSchemes = () => ({}), writeSchem
     const mine = b => (b.main || b.aux ? 0 : 1);
     return {
       ready: true, available: true, busy, inChat: !!chatId(), modified,
-      schemes: s.list.map(x => ({ id: x.id, name: x.name, def: s.def === x.id, bound: b.filter(y => y.id === x.id).map(y => y.user || '') })),
+      schemes: s.list.map(x => ({ id: x.id, name: x.name, def: s.def === x.id, bound: b.some(y => y.id === x.id) })),
       current: s.list.some(x => x.id === cur) ? cur : '',
-      user, users: host.users(),
+      canDelete: typeof host.deleteBook === 'function',
       hasChar: !!m.char.file, canAux: m.char.canAux,
       books: list.map((book, i) => [book, i]).sort((x, y) => mine(x[0]) - mine(y[0]) || x[1] - y[1]).map(([book]) => book),
     };
@@ -370,7 +372,6 @@ export function createChatWorld({ loadHost, readSchemes = () => ({}), writeSchem
       seenChat = now; forget(); open.clear(); modified = false;
       void autoApply();
     },
-    personaChanged() { void autoApply(); },
     // 世界书改了：已读过的书重新读一遍，读好之前照旧显示旧的（先清空会让展开着的书闪成「正在读取…」、列表变短、滚动位置丢掉）。
     worldChanged() { if (!host) { forget(); return; } refreshBooks().then(changed, error => { warn('world books refresh', error); forget(); changed(); }); },
   });
@@ -378,10 +379,10 @@ export function createChatWorld({ loadHost, readSchemes = () => ({}), writeSchem
 }
 
 /**
- * ST 的世界书接口（wi＝world-info.js、pe＝personas.js 的模块对象；导出的 let 是活绑定，每次现读）。
+ * ST 的世界书接口（wi＝world-info.js 的模块对象；导出的 let 是活绑定，每次现读）。
  * 全局选择走 ST 自己的选择框：选好各项再发 change，由 ST 写 selected_world_info 并存设置。
  */
-export function createStWorldHost({ wi, pe, getContext, jq = globalThis.jQuery, warn = (m, e) => console.warn(`[qianmu] ${m}`, e) }) {
+export function createStWorldHost({ wi, getContext, jq = globalThis.jQuery, warn = (m, e) => console.warn(`[qianmu] ${m}`, e) }) {
   const ctx = () => getContext() || {};
   const names = () => (Array.isArray(wi.world_names) ? [...wi.world_names] : []);
   return {
@@ -413,15 +414,11 @@ export function createStWorldHost({ wi, pe, getContext, jq = globalThis.jQuery, 
     setAux(file, list) { wi.charSetAuxWorlds(file, list); },
     personaBook: () => text(ctx().powerUserSettings?.persona_description_lorebook),
     load: name => wi.loadWorldInfo(name),
+    deleteBook: async name => { if (typeof wi.deleteWorldInfo !== 'function') throw new Error('当前 ST 不能删世界书'); await wi.deleteWorldInfo(name); },
     async save(name, data) {
       await wi.saveWorldInfo(name, data, true);
       const reload = ctx().reloadWorldInfoEditor;
       if (typeof reload === 'function') { try { reload(name); } catch (error) { warn('world editor reload', error); } }
-    },
-    user: () => text(pe.user_avatar),
-    users() {
-      const c = ctx(), thumb = typeof c.getThumbnailUrl === 'function' ? id => c.getThumbnailUrl('persona', id) : () => '';
-      return Object.entries(c.powerUserSettings?.personas || {}).map(([id, name]) => ({ id, name: text(String(name || '')) || id, avatar: thumb(id) }));
     },
     /** 每个角色用着哪些书（卡里的主书＋附加书），只给有书的角色。 */
     charBooks() {

@@ -405,7 +405,7 @@ test('whole chain: by default 忆幕 records the variables — the main model on
     const asks = [];
     f.model(async prompt => {
         asks.push(prompt);
-        assert.ok(prompt.includes('记下这一层正文里明确写到的') && prompt.includes('<当前状态>'), '忆幕那次请求带上「形迹亲历·变量记录」与此刻的状态');
+        assert.ok(prompt.includes('叙事基准级动态记录单元') && prompt.includes('<当前状态>'), '忆幕那次请求带上「形迹亲历·变量记录」与此刻的状态');
         return prompt.includes('歇了口气') ? '小满｜状况 =' : '小满｜鞋 = 白色帆布鞋\n小满｜状况 ~= 喘着气';
     });
     await f.controller.refresh();
