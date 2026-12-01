@@ -194,9 +194,10 @@ export function createChatWorld({ loadHost, readSchemes = () => ({}), writeSchem
   // 改动后比一下当前方案还一致不一致（标在顶上那半的「已改」）
   async function recheck() {
     if (!host) return;
+    const m = mounts();
+    await loadBooks([...open].filter(b => m.names.includes(b)));   // 世界书一改缓存就清了，展开着的书要重读
     const s = schemes().list.find(x => x.id === currentId());
     if (!s) { modified = false; return; }
-    const m = mounts();
     const plan = planWorldScheme(s, m, await loadBooks(Object.keys(s.entries).filter(b => m.names.includes(b))));
     modified = plan.changes > 0;
   }
@@ -323,19 +324,20 @@ export function createChatWorld({ loadHost, readSchemes = () => ({}), writeSchem
     try { m = mounts(); } catch (error) { warn('world mounts', error); return { ready: false, available: false }; }
     const s = schemes(), b = binding(), user = host.user() || '';
     const cur = currentId();
+    // 每本书一行（ST 的顺序），带它此刻挂在哪：全局（可多本）、角色主书（卡里，只读）／附加（可多本）、聊天（只一本）、人设（只读）。
     const view = name => {
       const data = books.get(name);
       return { name, loaded: !!data, open: open.has(name), query: query.get(name) || '',
+        global: m.global.includes(name), chat: m.chat === name, main: m.char.main === name, aux: m.char.aux.includes(name), persona: m.persona === name,
         entries: data ? entryList(data).map(e => ({ uid: Number(e.uid), title: entryTitle(e), on: !e.disable, constant: !!e.constant })).sort((x, y) => x.uid - y.uid) : [] };
     };
     return {
       ready: true, available: true, busy, inChat: !!chatId(), modified,
       schemes: s.list.map(x => ({ id: x.id, name: x.name, def: s.def === x.id, bound: b.filter(y => y.id === x.id).map(y => y.user || '') })),
       current: s.list.some(x => x.id === cur) ? cur : '',
-      names: m.names, user, users: host.users(),
-      global: m.global.map(view), chatBook: m.chat ? view(m.chat) : null,
-      char: m.char.file ? { main: m.char.main ? view(m.char.main) : null, aux: m.char.aux.map(view), canAux: m.char.canAux } : null,
-      persona: m.persona ? view(m.persona) : null,
+      user, users: host.users(),
+      hasChar: !!m.char.file, canAux: m.char.canAux,
+      books: m.names.map(view),
     };
   }
 
