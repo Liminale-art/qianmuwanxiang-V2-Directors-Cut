@@ -24,6 +24,22 @@ export function recollectPeople(document, names) {
     return list;
 }
 
+/**
+ * 这一段要几条（用户 2026-12-02 采纳）：条数随层数涨——大约每五层一条，每人一批至多 4 条，一批合计至多 12 条
+ * （合计按「每人的条数 × 至少三个人」算：名单外有名有姓、在场的人也可以写）。
+ */
+export function recollectCaps(span, people = 2) {
+    const floors = Math.max(1, Math.round(Number(span) || 1));
+    const each = Math.min(4, Math.max(1, Math.ceil(floors / 5)));
+    return { floors, each, total: Math.min(RECOLLECT_LIMITS.batch, each * Math.max(3, people)) };
+}
+const RECENT_PER_PERSON = 2;
+/** 每人最近记下的两条（全文），给模型接着这个人的心绪往下记。 */
+function recentByPerson(recollect, people) {
+    return people.flatMap(name => recollect.fragments.filter(item => personKey(item.who) === personKey(name)).slice(-RECENT_PER_PERSON)
+        .map(item => ({ who: item.who, floor: item.floor, text: item.text })));
+}
+
 /** 单独存录时一次最多读这么多层（刚打开、或很久没存录时不一下读完整段历史）。 */
 export const RECOLLECT_WINDOW = 40;
 /** 单独存录的间隔；0＝跟着切片总结一起拾。 */
@@ -45,32 +61,38 @@ export function recollectDue(document, settings, total) {
 
 /** 单独存录的整份请求：共用的身份提示词＋私忆存录要求＋这几层原文。没有可读的返回空串。 */
 export function recollectTask(settings, names, document, messages, range) {
-    const ask = recollectAsk(settings, names, document, { alone: true });
+    const ask = recollectAsk(settings, names, document, { alone: true, span: range.end - range.start + 1 });
     if (!ask) return '';
+    // 背景：最近一条切片的大意（只看不记），让这几层接得上前面的事。
+    const last = (document?.entries || []).filter(entry => entry.kind === 'summary' && entry.status === 'active' && !entry.origin && entry.source && entry.source.end < range.start)
+        .sort((a, b) => b.source.end - a.source.end)[0];
+    const background = last ? `此前的经过（只作背景，不从这里拾）：${JSON.stringify({ title: last.title || '', text: String(last.text || '').slice(0, 400) })}` : '';
     const source = messages.slice(range.start - 1, range.end).map((message, i) => ({
         floor: range.start + i, speaker: String(message?.name || ''), role: message?.is_user ? 'user' : 'character', text: filterContextText(message?.mes || '', settings.contextRules),
     })).filter(row => String(row.text).trim());
     if (!source.length) return '';
-    return composePrompt(settings, 'state', { only: () => false, protocol: ask.protocol, data: [`原文：${JSON.stringify(source)}`, ask.data].filter(Boolean).join('\n') });
+    return composePrompt(settings, 'state', { only: () => false, protocol: ask.protocol, data: [background, `原文：${JSON.stringify(source)}`, ask.data].filter(Boolean).join('\n') });
 }
 
-/** 并进切片总结请求的两段文字；开关关着、没有角色名、或「形迹亲历·角色记忆」提示词被停用／清空时返回 null。alone：单独存录时整份只要这一项。 */
-export function recollectAsk(settings, names, document, { alone = false } = {}) {
+/** 并进切片总结请求的两段文字；开关关着、没有角色名、或「形迹亲历·角色记忆」提示词被停用／清空时返回 null。alone：单独存录时整份只要这一项；span：这一段几层。 */
+export function recollectAsk(settings, names, document, { alone = false, span = 1 } = {}) {
     if (settings?.recollect !== true || !String(names?.char || '').trim()) return null;
     const guide = recollectPrompt(settings);
     if (!guide) return null;
     const people = recollectPeople(document, names), recollect = recollectOf(document);
     const old = recollect.fragments.filter(item => people.some(name => personKey(name) === personKey(item.who))).slice(-OLD_FOR_LATER)
         .map(item => ({ id: item.id, who: item.who, gist: item.gist || item.text }));
+    const caps = recollectCaps(span, people.length), recent = recentByPerson(recollect, people);
     return {
-        protocol: `${alone ? `输出一个JSON对象，不用Markdown：{"memories":[]${old.length ? ',"later":[]' : ''}}。\n"memories"` : '另外返回"memories"'}（私忆存录）：${guide}\n优先给这些人写：${JSON.stringify(people)}；本段里有名有姓、亲身在场的其他人也可以写。每人至多一条，合计至多${RECOLLECT_LIMITS.batch}条，没有就返回空数组。格式：{"who":"名字","text":"第一人称，不超过60字","gist":"一句大意，不超过20字","feels":[此人当时的情绪，从${FEELS.join('、')}中选，按轻重排，心情复杂或矛盾时写几种，至多${FEELS_MAX}种],"strength":1到5的整数（越难忘越大）,"cues":["会勾起这段记忆的感官细节，如气味、声音、物件、天气，至多3个，每个不超过8字"],"with":["当时在场的人"],"floor":依据所在楼层整数}。`
+        caps,
+        protocol: `${alone ? `输出一个JSON对象，不用Markdown：{"memories":[]${old.length ? ',"later":[]' : ''}}。\n"memories"` : '另外返回"memories"'}（私忆存录）：${guide}\n优先给这些人写：${JSON.stringify(people)}；本段里有名有姓、亲身在场的其他人也可以写。这一段共 ${caps.floors} 层，每人至多 ${caps.each} 条、合计至多 ${caps.total} 条：按时间先后散在整段里，各写各的那一刻、各挂自己的楼层，不要都挑最后；平淡的段落可以少写，没有就返回空数组。${recent.length ? '下面「此前的私忆」是这个人最近记下的，接着他的心绪往下记，不要重复已记过的事。' : ''}格式：{"who":"名字","text":"第一人称，不超过60字","gist":"一句大意，不超过20字","feels":[此人当时的情绪，从${FEELS.join('、')}中选，按轻重排，心情复杂或矛盾时写几种，至多${FEELS_MAX}种],"strength":1到5的整数（越难忘越大）,"cues":["会勾起这段记忆的感官细节，如气味、声音、物件、天气，至多3个，每个不超过8字"],"with":["当时在场的人"],"floor":依据所在楼层整数}。`
             + (old.length ? `\n另外返回"later"：按补注规则为下面的旧条目追加的「后来才明白」补注，每条：{"id":"旧片段编号","text":"后来才明白……，不超过40字"}；没有就返回空数组。` : ''),
-        data: old.length ? `旧片段：${JSON.stringify(old)}` : '',
+        data: [recent.length ? `此前的私忆：${JSON.stringify(recent)}` : '', old.length ? `旧片段：${JSON.stringify(old)}` : ''].filter(Boolean).join('\n'),
     };
 }
 
-/** 从切片总结的返回里读出亲历片段。返回 { items, later, seen }：items 只留要记的人（算上这一批的出现），seen 是这一批出现过的名字。 */
-export function parseRecollect(response, { start, end }, names, document, slices = []) {
+/** 从切片总结的返回里读出亲历片段。返回 { items, later, seen }：items 只留要记的人（算上这一批的出现），seen 是这一批出现过的名字。caps：每人与合计的条数（recollectCaps）。 */
+export function parseRecollect(response, { start, end }, names, document, slices = [], caps = recollectCaps(end - start + 1)) {
     const parsed = parseJson(response);
     if (!parsed || typeof parsed !== 'object') return { items: [], later: [], seen: [] };
     const recollect = recollectOf(document), raw = Array.isArray(parsed.memories) ? parsed.memories : [];
@@ -79,16 +101,16 @@ export function parseRecollect(response, { start, end }, names, document, slices
     const seen = [...new Set(raw.flatMap(item => [clip(item?.who, 40), ...list(item?.with, RECOLLECT_LIMITS.with, 40)]).filter(Boolean))];
     // 算上这一批：已经出现过一批、这一批又出现的，这一批就开始记。
     const counted = { ...recollect, people: recollect.people.map(person => seen.some(name => personKey(name) === personKey(person.name)) ? { ...person, batches: [...new Set([...person.batches, start])] } : person) };
-    const taken = new Set();
+    const taken = new Map();
     const items = raw.flatMap(item => {
         const who = clip(item?.who, 40), text = clip(item?.text, RECOLLECT_LIMITS.text), floor = Number.isSafeInteger(item?.floor) && item.floor >= start && item.floor <= end ? item.floor : null;
         const strength = Number.isSafeInteger(item?.strength) ? Math.min(5, Math.max(1, item.strength)) : 3;
-        if (!who || !text || floor === null || taken.has(personKey(who)) || !tracked(counted, who, names)) return [];
-        taken.add(personKey(who));
+        if (!who || !text || floor === null || (taken.get(personKey(who)) || 0) >= caps.each || !tracked(counted, who, names)) return [];
+        taken.set(personKey(who), (taken.get(personKey(who)) || 0) + 1);
         const date = slices.find(entry => entry.source.start <= floor && entry.source.end >= floor)?.scenes?.find(scene => scene?.date)?.date;
         return [{ who, text, gist: clip(item.gist, RECOLLECT_LIMITS.gist), strength, cues: list(item.cues, RECOLLECT_LIMITS.cues, RECOLLECT_LIMITS.cue), with: list(item.with, RECOLLECT_LIMITS.with, 40),
             floor, ...((feels => feels.length ? { feels } : {})(feelsOf(Array.isArray(item.feels) ? item.feels : [item.feel]))), ...(date ? { date: String(date).slice(0, 60) } : {}) }];
-    }).slice(0, RECOLLECT_LIMITS.batch);
+    }).slice(0, Math.min(caps.total, RECOLLECT_LIMITS.batch));
     const known = new Set(recollect.fragments.filter(item => item.floor < start).map(item => item.id));
     const later = (Array.isArray(parsed.later) ? parsed.later : []).flatMap(note => {
         const text = clip(note?.text, RECOLLECT_LIMITS.note);

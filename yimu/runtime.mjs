@@ -15,7 +15,7 @@ import { buildRetrievalCandidates, retrievalContext } from './retrieval-contract
 import { discoverVectorCandidates, discoverRerankCandidates } from './vector-contract.mjs';
 import { completedSlices } from './stream-slices.mjs';
 import { variableDue, variableRequest, variableState, variableBy, variableTaskPrompt, parseVariableLines, takeVariables, VARIABLE_TAG } from './variable-core.mjs';
-import { recollectAsk, parseRecollect, recollectInjection, recollectEvery, recollectDue, recollectTask } from './recollect-core.mjs';
+import { recollectAsk, parseRecollect, recollectInjection, recollectEvery, recollectDue, recollectTask, recollectCaps, recollectPeople } from './recollect-core.mjs';
 import { diaryWork, diaryPrompt, parseDiary, thoughtDue, thoughtRequest, takeThought, heartInjection, chronicleAsk, parseChronicle, impressionDue, impressionRequest, impressionNotes, takeImpressions, IMPRESSION_TAG, fillPrompt, realDay, HEART_TAG } from './heart-core.mjs';
 
 const uniqueId = () => globalThis.crypto?.randomUUID?.() || `ym_${Date.now()}_${Math.random().toString(36).slice(2)}`;
@@ -574,7 +574,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 // 角色记忆（亲历片段）也跟着这一批要（用户 2026-11-30；总结模型读着原文，最适合拾）。
                 const people = { char: snapshot.name, user: snapshot.userName };
                 // 设了「每几层存录一次」时私忆单独存录（recordRecollect），总结里不再要。
-                let recollect = batch.redo || recollectEvery(settings) ? null : recollectAsk(settings, people, jobDocument);
+                let recollect = batch.redo || recollectEvery(settings) ? null : recollectAsk(settings, people, jobDocument, { span: batch.end - batch.start + 1 });
                 let prompt = summaryPrompt(snapshot.messages, batch, settings, { previousContext, names, chronicle, recollect });
                 if (!run.fitsPrompt(prompt) && previousContext.length) { previousContext = []; prompt = summaryPrompt(snapshot.messages, batch, settings, { names, chronicle, recollect }); }
                 // 角色记忆、印象与年表是顺带要的：连接容量放不下时依次让路，不能因为它们让切片总结做不成。
@@ -651,7 +651,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 let remembered = 0;
                 if (recollect && !controller.signal.aborted && !disposed && !localStops.has(key)) {
                     try {
-                        const read = parseRecollect(response, { start: batch.start, end: batch.end }, people, jobDocument, slices);
+                        const read = parseRecollect(response, { start: batch.start, end: batch.end }, people, jobDocument, slices, recollect.caps);
                         const stale = (jobDocument.recollect?.fragments || []).some(item => !item.own && item.floor >= batch.start && item.floor <= batch.end);
                         if (read.items.length || read.later.length || read.seen.length || stale) {
                             const result = await change(binding, { id: id(), type: 'memRecord', range: { start: batch.start, end: batch.end }, items: read.items, later: read.later, seen: read.seen, at: Date.now() });
@@ -1031,7 +1031,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         catch (error) { closeLog(log, { status: 'error', error: error?.message || '未知错误', ...failedReply(log, error) }); throw error; }
         if (log?.id) note(() => journal.update(log.id, { raw: response, responseTokens: estimateTokens(response) }));
         if (disposed || !isCurrent(binding)) { closeLog(log, { status: 'cancelled' }); return; }
-        const read = parseRecollect(response, range, people, state.document, []);
+        const read = parseRecollect(response, range, people, state.document, [], recollectCaps(range.end - range.start + 1, recollectPeople(state.document, people).length));
         // 没拾到也存一笔：记下读到了哪一层，下次从后面接着读。
         const operation = { id: id(), type: 'memRecord', range, items: read.items, later: read.later, seen: read.seen, at: Date.now() };
         try { await change(binding, operation); }

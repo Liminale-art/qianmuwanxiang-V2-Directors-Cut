@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, applyOperation, validateDocument, DEFAULTS, validateSettings } from '../yimu/contract.mjs';
 import { tracked, carryRecollect, mergeRecollect } from '../yimu/recollect-contract.mjs';
-import { recollectAsk, parseRecollect, recollectInjection, recollectPeople, recollectDue, recollectTask, recollectEvery, RECOLLECT_WINDOW, FADE_FLOORS, RECALL_COOLDOWN } from '../yimu/recollect-core.mjs';
+import { recollectAsk, parseRecollect, recollectInjection, recollectPeople, recollectDue, recollectTask, recollectEvery, recollectCaps, RECOLLECT_WINDOW, FADE_FLOORS, RECALL_COOLDOWN } from '../yimu/recollect-core.mjs';
 import { recollectGroups } from '../yimu/recollect-view.mjs';
 
 const binding = { avatar: 'Rec.png', file: 'Rec-chat', integrity: 'rec_identity' };
@@ -44,6 +44,9 @@ test('every N floors: blank follows the summary; set, it stores alone over the s
     assert.match(prompt, /第2层正文/);
     assert.doesNotMatch(prompt, /第1层正文|第4层正文/);
     assert.match(prompt, /"floor":3/);
+    assert.match(prompt, /这一段共 2 层，每人至多 1 条/);
+    const withSlice = recollectTask(on, names, { entries: [{ kind: 'summary', status: 'active', source: { start: 1, end: 1 }, title: '雨夜', text: '两人在屋檐下避雨。' }] }, messages, { start: 2, end: 3 });
+    assert.match(withSlice, /此前的经过（只作背景，不从这里拾）：\{"title":"雨夜","text":"两人在屋檐下避雨。"\}/);
 });
 
 test('a batch replaces what it had in its range (hand-written ones stay), notes go onto older fragments only, and appearances count towards 常驻', () => {
@@ -86,15 +89,19 @@ test('the summary asks for the tracked people and reads back only theirs (counti
     let doc = record(fresh(), 1, 10, [frag('林夏', 3)], { seen: ['阿青'] });
     const settings = { ...DEFAULTS, recollect: true };
     assert.equal(recollectAsk({ ...settings, recollect: false }, names, doc), null);
-    const ask = recollectAsk(settings, names, doc);
+    const ask = recollectAsk(settings, names, doc, { span: 10 });
+    assert.match(ask.protocol, /这一段共 10 层，每人至多 2 条、合计至多 6 条：按时间先后散在整段里/);
+    assert.match(ask.protocol, /下面「此前的私忆」是这个人最近记下的/); assert.ok(ask.data.includes('此前的私忆：[{"who":"林夏","floor":3'));
+    assert.deepEqual([recollectCaps(3), recollectCaps(30, 2), recollectCaps(30, 5), recollectCaps(200, 9)].map(c => [c.each, c.total]), [[1, 3], [4, 12], [4, 12], [4, 12]]);
+    assert.doesNotMatch(recollectAsk(settings, names, fresh(), { span: 4 }).protocol, /此前的私忆/, '没有旧的就不提');
     assert.ok(ask.protocol.includes('另外返回"memories"') && ask.protocol.includes('["林夏","小满"]') && ask.protocol.includes('另外返回"later"') && ask.data.includes(doc.recollect.fragments[0].id));
     assert.deepEqual(recollectPeople(doc, names), ['林夏', '小满']);
     const response = JSON.stringify({ slices: [], memories: [
         { who: '林夏', text: '雨下得很大，我闻到栀子花。', gist: '雨里的栀子花', feels: ['哀', '念', '哀', '乐', '惧', '安'], strength: 9, cues: ['栀子花', '雨声', '旧伞', '多的'], with: ['阿青'], floor: 12 },
-        { who: '林夏', text: '同一人第二条不收。', floor: 13 }, { who: '阿青', text: '她没看我。', feel: '怒', floor: 13 }, { who: '路人', text: '只出现一次的不收。', floor: 13 }, { who: '林夏', text: '越界', floor: 99 }],
+        { who: '林夏', text: '十层一段，每人可以两条。', floor: 13 }, { who: '林夏', text: '第三条就不收了。', floor: 14 }, { who: '阿青', text: '她没看我。', feel: '怒', floor: 13 }, { who: '路人', text: '只出现一次的不收。', floor: 13 }, { who: '林夏', text: '越界', floor: 99 }],
         later: [{ id: doc.recollect.fragments[0].id, text: '后来才明白她那天在等人。' }, { id: 'ghost', text: '编的' }] });
     const read = parseRecollect(response, { start: 11, end: 20 }, names, doc, [{ source: { start: 11, end: 20 }, scenes: [{ date: '三月初七' }] }]);
-    assert.deepEqual(read.items.map(item => [item.who, item.feels, item.strength, item.cues.length, item.date]), [['林夏', ['哀', '念', '惧'], 5, 3, '三月初七'], ['阿青', ['怒'], 3, 0, '三月初七']], '阿青这是第二批，开始记；路人第一次，不记');
+    assert.deepEqual(read.items.map(item => [item.who, item.feels, item.strength, item.cues.length, item.date]), [['林夏', ['哀', '念', '惧'], 5, 3, '三月初七'], ['林夏', undefined, 3, 0, '三月初七'], ['阿青', ['怒'], 3, 0, '三月初七']], '十层每人至多两条；阿青这是第二批，开始记；路人第一次，不记');
     assert.deepEqual(read.later, [{ id: doc.recollect.fragments[0].id, text: '后来才明白她那天在等人。', floor: 20 }]);
     assert.deepEqual(read.seen.sort(), ['林夏', '路人', '阿青'].sort());
     assert.deepEqual(parseRecollect('不是 JSON', { start: 1, end: 2 }, names, doc), { items: [], later: [], seen: [] });

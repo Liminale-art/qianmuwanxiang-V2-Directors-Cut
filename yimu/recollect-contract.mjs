@@ -9,7 +9,7 @@ const idOf = value => { need(typeof value === 'string' && /^[a-zA-Z0-9_-]{1,100}
 const stamp = value => { need(Number.isSafeInteger(value) && value >= 0, '亲历片段的记录时间无效'); return value; };
 const floorOf = value => { need(Number.isSafeInteger(value) && value >= 1, '亲历片段的楼层无效'); return value; };
 
-export const RECOLLECT_LIMITS = Object.freeze({ fragments: 600, people: 200, batch: 4, text: 120, gist: 40, cue: 16, cues: 3, with: 8, notes: 3, note: 80, batches: 20 });
+export const RECOLLECT_LIMITS = Object.freeze({ fragments: 600, people: 200, batch: 12, text: 120, gist: 40, cue: 16, cues: 3, with: 8, notes: 3, note: 80, batches: 20 });
 export const RECOLLECT_OPERATIONS = Object.freeze(['memRecord', 'memEdit', 'memRemove', 'memPerson']);
 /** 情绪只认这几种，好拿来比「心境相近」。一段记忆可以叠几种（用户 2026-11-30：情绪有复杂度），按轻重排，至多三种。 */
 export const FEELS = Object.freeze(['喜', '怒', '哀', '惧', '惊', '羞', '念', '安', '厌']);
