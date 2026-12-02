@@ -40,7 +40,9 @@ export const TYPE_ITEMS = Object.freeze([
   { id: 'headAlign', label: '对齐', text: '标题对齐', group: 'head', kind: 'seg', def: 'book', opts: [['book', '跟随书'], ['start', '居左'], ['center', '居中']] },
   { id: 'headSize', label: '字号', text: '标题字号', group: 'head', kind: 'seg', def: 'book', opts: [['book', '跟随书'], [1.2, '小'], [1.5, '中'], [1.9, '大']] },
   { id: 'contentWidthRem', label: '页宽', group: 'page', kind: 'range', min: 28, max: 66, step: 1, def: 42 },
-  { id: 'bookFonts', label: '使用书籍字体', text: '书籍字体', group: 'font', kind: 'bool', def: true },
+  // 阅读页自己的字体（用户 2026-12-02）：空＝跟随千幕；serif／sans／kai 或字体库里那一款的 id（qianmu-reader-fonts.js）。
+  { id: 'bodyFont', label: '正文', text: '正文字体', group: 'font', kind: 'font', def: '' },
+  { id: 'quoteFont', label: '引用', text: '引用字体', group: 'font', kind: 'font', def: '' },
 ]);
 const ITEM = new Map(TYPE_ITEMS.map(item => [item.id, item]));
 export const typeItem = id => ITEM.get(id) || null;
@@ -51,6 +53,7 @@ export function normalizeTypeValue(id, value) {
   const item = ITEM.get(id);
   if (!item) return undefined;
   if (item.kind === 'bool') return typeof value === 'boolean' ? value : item.def;
+  if (item.kind === 'font') return typeof value === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(value) ? value : '';
   if (item.kind === 'seg') { const hit = item.opts.find(([v]) => String(v) === String(value)); return hit ? hit[0] : item.def; }
   const n = Number(value);
   if (value === null || value === '' || typeof value === 'boolean' || !Number.isFinite(n)) return item.def;
@@ -149,11 +152,8 @@ export function readerThemeList(c) {
 }
 const findTheme = (c, id) => readerThemeList(c).find(t => t.id === id) || null;
 
-/** 这本书开着「本书主题」（且那套主题还在）。 */
-export const bookThemeOn = (c, meta) => !!meta && typeof meta.readerTheme === 'string' && !!findTheme(c, meta.readerTheme);
-/** 此刻用的主题 id：本书主题优先，其次全局，都认不出时跟随千幕。 */
-export function currentThemeId(c, meta) {
-  if (bookThemeOn(c, meta)) return meta.readerTheme;
+/** 此刻用的主题 id：认不出时跟随千幕。（「本书主题」2026-12-02 去掉，书目上旧的 readerTheme 不再读。） */
+export function currentThemeId(c) {
   return findTheme(c, c?.readerPaper) ? c.readerPaper : 'follow';
 }
 export const currentTheme = (c, meta) => findTheme(c, currentThemeId(c, meta));
@@ -245,17 +245,11 @@ export function toggleThemeOwn(c, meta, id) {
 
 /* ── 选主题、改颜色、增删改名 ── */
 
-/** 点一张主题卡：开着本书主题时换这本书的，否则换全局的。 */
+/** 点一张主题卡：换上这套主题。 */
 export function pickReaderTheme(c, meta, id) {
   if (!findTheme(c, id)) return false;
-  if (bookThemeOn(c, meta)) meta.readerTheme = id; else c.readerPaper = id;
+  c.readerPaper = id;
   return true;
-}
-/** 本书主题开关：打开时先用此刻的主题。 */
-export function setBookTheme(c, meta, on) {
-  if (!meta) return false;
-  if (on) meta.readerTheme = currentThemeId(c, meta); else delete meta.readerTheme;
-  return !!on;
 }
 
 /**
@@ -299,19 +293,19 @@ export function renameReaderTheme(c, id, name) {
   hit.name = clean; c.readerThemes = list;
   return true;
 }
-/** 删掉一套自建主题；正在用它的全局与书都回到跟随千幕。books：coread.books。 */
-export function deleteReaderTheme(c, id, books = []) {
+/** 删掉一套自建主题；正在用它时回到跟随千幕。 */
+export function deleteReaderTheme(c, id) {
   const list = normalizeReaderThemes(c.readerThemes);
   if (!list.some(t => t.id === id)) return false;
   c.readerThemes = list.filter(t => t.id !== id);
   if (c.readerPaper === id) c.readerPaper = 'follow';
-  for (const book of Array.isArray(books) ? books : []) if (book?.readerTheme === id) delete book.readerTheme;
   return true;
 }
 
 /* ── 复制／粘贴排版（纯文本） ── */
 
 export const TYPE_TEXT_HEAD = '千幕排版';
+const FOLLOW_TEXT = '跟随';
 const textName = item => item.text || item.label;
 const BOOL_TEXT = new Map([['是', true], ['开', true], ['true', true], ['否', false], ['关', false], ['false', false]]);
 /** 此刻生效的排版写成一段文本：第一行「千幕排版」，之后每行「名字 值」。 */
@@ -319,7 +313,7 @@ export function readerTypeText(c, meta) {
   const t = resolveReaderType(c, meta);
   return [TYPE_TEXT_HEAD, ...TYPE_ITEMS.map(item => {
     const v = t[item.id];
-    const shown = item.kind === 'bool' ? (v ? '是' : '否') : item.kind === 'seg' ? item.opts.find(([x]) => x === v)[1] : String(v);
+    const shown = item.kind === 'bool' ? (v ? '是' : '否') : item.kind === 'seg' ? item.opts.find(([x]) => x === v)[1] : item.kind === 'font' ? v || FOLLOW_TEXT : String(v);
     return `${textName(item)} ${shown}`;
   })].join('\n');
 }
@@ -334,6 +328,7 @@ export function parseReaderTypeText(text) {
     if (!item) continue;
     const raw = m[2].trim();
     if (item.kind === 'bool') { if (BOOL_TEXT.has(raw)) values[item.id] = BOOL_TEXT.get(raw); continue; }
+    if (item.kind === 'font') { values[item.id] = raw === FOLLOW_TEXT ? '' : normalizeTypeValue(item.id, raw); continue; }
     if (item.kind === 'seg') { const hit = item.opts.find(([v, label]) => label === raw || String(v) === raw); if (hit) values[item.id] = hit[0]; continue; }
     if (Number.isFinite(Number(raw)) && raw !== '') values[item.id] = normalizeTypeValue(item.id, raw);
   }

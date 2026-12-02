@@ -206,9 +206,10 @@ test('the comic quick drawer: paged rows or webtoon rows; double page greys out 
   assert.match(strip, /data-key="width"[^>]*value="62"/);
   assert.doesNotMatch(strip, /data-key="dir"|data-key="fit"|data-key="pages"/);
   assert.equal(renderComicQuick(null), '');
-  // 设置抽屉：漫画是主题卡、漫画几行与本书主题，没有字号、间距与「更多设置」
+  // 设置抽屉：漫画是主题卡与漫画几行，没有字号、间距与「更多设置」（本书主题 2026-12-02 去掉）
   const quick = renderReaderSettings({ readerThemes: [], books: [] }, { id: 'c' }, { ui: {}, info: { comic: true, comicView: resolveComicView({}, { wide: true }) } }, esc).quick;
-  assert.match(quick, /data-act="theme"[\s\S]*data-key="mode"[\s\S]*data-act="book-theme"/);
+  assert.match(quick, /data-act="theme"[\s\S]*data-key="mode"/);
+  assert.doesNotMatch(quick, /book-theme/);
   assert.doesNotMatch(quick, /fontSizePx|data-act="preset"|data-act="sheet"/);
 });
 

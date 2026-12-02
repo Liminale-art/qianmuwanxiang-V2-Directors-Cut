@@ -23,7 +23,7 @@
 :is(#story-director-modal, [data-qm-theme])[data-qm-theme="glass"] :not(:is(
   i, svg, svg *, pre, pre *, code, code *, kbd, kbd *, samp, samp *,
   .sd-term, .sd-term *, .sd-storyboard-workflow, .sd-comfy-library-json,
-  [data-font-sample], [data-font-sample] *, .qm-xs-host, .qm-xs-thumb-frame, .qm-xs-preview-host,
+  [data-font-sample], [data-font-sample] *, .qm-xs-host, .qm-xs-thumb-frame, .qm-xs-preview-host, .sd-reader-book,
   .fa, .fas, .far, .fab, .fal, .fad, .fat, [class^="fa-"], [class*=" fa-"]
 )) {
   font-family: var(--qm-glass-font) !important;
@@ -39,7 +39,7 @@
   i, svg, svg *, pre, pre *, code, code *, kbd, kbd *, samp, samp *,
   .sd-term, .sd-term *, .sd-version-tag, .sd-npc-index,
   .sd-storyboard-workflow, .sd-comfy-library-json,
-  [data-font-sample], [data-font-sample] *, .qm-xs-host, .qm-xs-thumb-frame, .qm-xs-preview-host,
+  [data-font-sample], [data-font-sample] *, .qm-xs-host, .qm-xs-thumb-frame, .qm-xs-preview-host, .sd-reader-book,
   .fa, .fas, .far, .fab, .fal, .fad, .fat, [class^="fa-"], [class*=" fa-"]
 )) {
   font-family: var(--qm-editorial-font) !important;
@@ -792,6 +792,8 @@ dialog[data-qm-theme] { background: var(--qm-bg); color: var(--qm-ink); border-c
   color: var(--qm-on-zhu) !important;
 }
 
+/* 纸间的伴读面板：外框是边线＋往里 6px 的一道细线。内容（导航与可滚动的那一块）收在细线里面，滚动时不从框线下穿过。 */
+#story-director-modal[data-qm-theme="editorial"].sd-coread-mode .sd-window { padding: 5px !important; }
 /* ==== 纸间 · 线装书骨架（与忆幕同款，只用在带页签的主面板上） ====
    版框只框正文；右缘留出书口，页签竖排在书口上，选中的那枚顶着朱砂鱼尾；左缘是装订线与线孔。
    版框以外（书口、书脊、连同页签）比书页略深一点，像一本合着的书露出的边。 */

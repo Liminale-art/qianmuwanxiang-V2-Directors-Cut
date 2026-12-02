@@ -16,14 +16,18 @@
 // }
 
 import {
-  readerThemeList, currentTheme, currentThemeId, bookThemeOn, readerPaperOf, resolveReaderType, typeSource, normalizeTypeScope,
+  readerThemeList, currentTheme, currentThemeId, readerPaperOf, resolveReaderType, typeSource, normalizeTypeScope,
   writeReaderType, writeReaderTypes, restoreReaderTypeDefaults, setTypeScopeDefault, setTypeScope, toggleThemeOwn,
-  pickReaderTheme, setBookTheme, setThemeColor, resetThemeColors, createReaderTheme, renameReaderTheme, deleteReaderTheme,
+  pickReaderTheme, setThemeColor, resetThemeColors, createReaderTheme, renameReaderTheme, deleteReaderTheme,
   readerTypeText, parseReaderTypeText, spacingPresetOf, SPACING_PRESETS, TYPE_ITEMS, THEME_LIMIT, READER_PAPERS, typeItem,
 } from './qianmu-reader-theme.js';
 import { renderReaderQuick, renderReaderSheet, renderReaderSheetPage, SHEET_PAGES } from './qianmu-reader-settings-view.js';
+import { guardTouchRanges } from '../../qianmu-touch-range.js';
+import { readerFontStack, readerFontOptions, loadReaderFont, fontLoaded } from './qianmu-reader-fonts.js';
 
 const PAGE_IDS = new Set(SHEET_PAGES.map(([id]) => id));
+// 字体库的字体来源：整个页面共用一份（每次重建外壳都会重新绑定，不每次另取一份）。
+let sharedFonts = null;
 const SHEET_W = 360, PHONE = '(max-width: 640px)';
 /** 设置窗的位置与不透明度（coread.readerSheet，很小）：{ opacity, x?, y? }，拖过才有位置。 */
 export function normalizeReaderSheet(value) {
@@ -39,18 +43,19 @@ const toHex = color => {
 };
 
 /** 设置窗与抽屉要的全部值。 */
-export function settingsModel(c, meta, { ui = {}, info = {}, shown = null, armed = '' } = {}) {
+export function settingsModel(c, meta, { ui = {}, info = {}, shown = null, armed = '', fonts = null } = {}) {
   const theme = currentTheme(c, meta), type = resolveReaderType(c, meta), themes = readerThemeList(c);
   const sources = Object.fromEntries(TYPE_ITEMS.map(i => [i.id, typeSource(c, meta, i.id, theme)]));
   const sheet = normalizeReaderSheet(c.readerSheet);
   return {
     comic: !!info.comic, comicView: info.comicView || null, styled: !!info.styled, fonts: info.fonts || {}, hasBook: !!meta,
-    themes, builtinCount: READER_PAPERS.length, limit: THEME_LIMIT, theme, themeId: theme.id, bookTheme: bookThemeOn(c, meta), armed,
+    themes, builtinCount: READER_PAPERS.length, limit: THEME_LIMIT, theme, themeId: theme.id, armed,
     type, sources, scope: normalizeTypeScope(c.typeScope), own: theme.own, preset: spacingPresetOf(type),
     readerMode: c.readerMode === 'scroll' ? 'scroll' : 'paged', zhConvert: c.zhConvert || '', showNotes: !!c.showNotes,
     open: !!ui.sheetOpen, page: PAGE_IDS.has(ui.sheetPage) ? ui.sheetPage : 'type', scopeOpen: !!ui.scopeOpen,
     opacity: sheet.opacity, pos: { x: sheet.x ?? 0, y: sheet.y ?? 64 },
     shown: shown || { paper: theme.paper || '#ffffff', ink: theme.ink || '#000000' },
+    fontOptions: readerFontOptions(fonts), fontStack: readerFontStack, fontOpen: ui.fontOpen || '',
   };
 }
 
@@ -61,6 +66,7 @@ export function renderReaderSettings(c, meta, opts, esc) {
 }
 
 export function bindReaderSettings(stageRoot, host) {
+  guardTouchRanges('.sd-reader-portal');
   const stage = stageRoot.querySelector('.sd-reader-stage') || stageRoot;
   const quick = stageRoot.querySelector('.sd-reader-typo-inner');
   const sheet = stageRoot.querySelector('.sd-reader-sheet');
@@ -68,6 +74,38 @@ export function bindReaderSettings(stageRoot, host) {
   const ui = host.ui;
   const c = () => host.coread(), meta = () => host.book();
   let armed = '', armTimer = 0, last = snapshot();
+  // 字体库（阅读页自己的字体要用）：开书时取一次；正在用的那两款先注册好，注册好了换一次排版。
+  let fonts = sharedFonts;
+  const fontsReady = (sharedFonts ? Promise.resolve(sharedFonts) : Promise.resolve(host.fonts?.()))
+    .then(provider => { fonts = sharedFonts = provider || null; return fonts; }, error => { host.warn('reader fonts: provider', error); return null; });
+  void fontsReady.then(provider => {
+    if (!provider) return;
+    const t = resolveReaderType(c(), meta()), keys = [t.bodyFont, t.quoteFont].filter(key => key && !fontLoaded(key));
+    if (!keys.length) { if (ui.sheetOpen) repaint(); return; }
+    void Promise.all(keys.map(key => loadReaderFont(key, provider))).then(done => { if (done.some(Boolean)) host.apply({ type: true }); if (ui.sheetOpen) repaint(); });
+  });
+  // 字体列表里还没注册的那几款，滚到看得见才取，取到了换上它自己的字。
+  let fontSeen = null;
+  function watchFontList() {
+    fontSeen?.disconnect(); fontSeen = null;
+    const list = body?.querySelector('.sd-reader-fontlist'), lazy = list ? [...list.querySelectorAll('[data-font]')] : [];
+    if (!lazy.length || !fonts || typeof IntersectionObserver !== 'function') return;
+    fontSeen = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const row = entry.target, key = row.dataset.font;
+        fontSeen?.unobserve(row);
+        void loadReaderFont(key, fonts).then(ok => { if (ok) { row.style.fontFamily = readerFontStack(key); delete row.dataset.font; } });
+      }
+    }, { root: list, rootMargin: '60px 0px' });
+    for (const row of lazy) fontSeen.observe(row);
+  }
+  async function pickFont(id, key) {
+    if (key && fonts && !await loadReaderFont(key, fonts)) { host.toast('这款字体没能载入。', 'warning'); return; }
+    writeReaderType(c(), meta(), id, key);
+    ui.fontOpen = '';
+    commit();
+  }
 
   // 跟随千幕的主题没有自己的颜色：从阅读层量出此刻的纸色与字色，配色页从这两色起改
   function shownColors() {
@@ -76,7 +114,7 @@ export function bindReaderSettings(stageRoot, host) {
     const portal = stage.closest('#sd-reader-portal') || stage, cs = getComputedStyle(stage);
     return { paper: toHex(getComputedStyle(portal).backgroundColor) || '#ffffff', ink: toHex(cs.color) || '#000000' };
   }
-  const model = () => settingsModel(c(), meta(), { ui, info: host.info(), shown: ui.sheetOpen && ui.sheetPage === 'color' ? shownColors() : null, armed });
+  const model = () => settingsModel(c(), meta(), { ui, info: host.info(), shown: ui.sheetOpen && ui.sheetPage === 'color' ? shownColors() : null, armed, fonts });
 
   function snapshot() {
     const t = resolveReaderType(c(), meta());
@@ -113,7 +151,7 @@ export function bindReaderSettings(stageRoot, host) {
       sheet.dataset.page = m.page;
       sheet.style.setProperty('--sheet-alpha', String(m.opacity));
       sheet.querySelectorAll('[data-act="page"]').forEach(b => { const on = b.dataset.v === m.page; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); });
-      if (m.open) { const top = body.scrollTop; body.innerHTML = renderReaderSheetPage(m, host.esc); host.icons(body); body.scrollTop = top; }
+      if (m.open) { const top = body.scrollTop; body.innerHTML = renderReaderSheetPage(m, host.esc); host.icons(body); body.scrollTop = top; watchFontList(); }
     }
     if (refocus && focusKey) stageRoot.querySelector(`[data-k="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
   }
@@ -141,7 +179,7 @@ export function bindReaderSettings(stageRoot, host) {
   }
   function close() {
     if (!sheet || sheet.hidden) return;
-    ui.sheetOpen = false; sheet.hidden = true; body.innerHTML = '';
+    ui.sheetOpen = false; ui.fontOpen = ''; sheet.hidden = true; body.innerHTML = ''; fontSeen?.disconnect(); fontSeen = null;
     stageRoot.querySelector('.sd-reader-typo-btn')?.focus({ preventScroll: true });
   }
   if (sheet && ui.sheetOpen) { place(); repaint(); }   // 重建外壳（如换繁简）后设置窗照开着；配色页要量一次颜色
@@ -196,7 +234,7 @@ export function bindReaderSettings(stageRoot, host) {
     if (act === 'delete') {
       if (armed !== theme.id) { armed = theme.id; clearTimeout(armTimer); armTimer = setTimeout(() => { armed = ''; repaint(); }, 4000); repaint(); return; }
       disarm();
-      deleteReaderTheme(cc, theme.id, cc.books);
+      deleteReaderTheme(cc, theme.id);
       commit();
     }
   }
@@ -243,10 +281,9 @@ export function bindReaderSettings(stageRoot, host) {
     if (act !== 'delete') disarm();
     switch (act) {
       case 'theme': if (pickReaderTheme(cc, m, el.dataset.id)) commit(); break;
-      case 'book-theme': setBookTheme(cc, m, !bookThemeOn(cc, m)); commit(); break;
       case 'sheet': open(); break;
       case 'close': close(); break;
-      case 'page': ui.sheetPage = v; repaint(); break;
+      case 'page': ui.sheetPage = v; ui.fontOpen = ''; repaint(); break;
       case 'preset': if (SPACING_PRESETS[v]) { writeReaderTypes(cc, m, SPACING_PRESETS[v]); commit(); } break;
       case 'mode': cc.readerMode = v === 'scroll' ? 'scroll' : 'paged'; commit(); break;
       case 'set': writeReaderType(cc, m, el.dataset.item, v); commit(); break;
@@ -255,7 +292,8 @@ export function bindReaderSettings(stageRoot, host) {
       case 'scope': setTypeScope(cc, el.dataset.item, v); commit(); break;
       case 'scope-list': ui.scopeOpen = !ui.scopeOpen; repaint(); break;
       case 'own': toggleThemeOwn(cc, m, el.dataset.item); commit(); break;
-      case 'anchor': body?.querySelector(`.sd-reader-sheet-group[data-group="${v}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); break;
+      case 'font-list': ui.fontOpen = ui.fontOpen === el.dataset.item ? '' : el.dataset.item; repaint(); if (ui.fontOpen) body?.querySelector('.sd-reader-fontlist .active')?.scrollIntoView?.({ block: 'nearest' }); break;
+      case 'font': void pickFont(el.dataset.item, v || ''); break;
       case 'new': case 'rename': case 'delete': void themeAction(act); break;
       case 'color-reset': if (resetThemeColors(cc, m)) commit(); break;
       case 'copy': void copyType(); break;

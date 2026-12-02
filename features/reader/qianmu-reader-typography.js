@@ -2,6 +2,8 @@
 // qm-base 是千幕的底子（版心、图片规则、注号、旧书与漫画的样子）；qm-book 是书的 CSS（已净化）；qm-user 是用户覆盖，
 // 改字号、行距只换 qm-user 这一张表。纯函数，只出 CSS 串，不碰 DOM、不读设置。
 
+import { readerFontStack } from './qianmu-reader-fonts.js';
+
 const clamp = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 
 const HEAD_ALIGNS = new Set(['start', 'center']);
@@ -22,7 +24,8 @@ export function readerTypography(coread = {}, book = {}) {
     justify: !!coread.justify,
     headAlign: pick(coread.headAlign, v => HEAD_ALIGNS.has(v), 'book'),
     headSize: coread.headSize !== 'book' && coread.headSize != null && Number.isFinite(headSize) ? clamp(headSize, 1, 3, 1.5) : 'book',
-    bookFonts: coread.bookFonts !== false,
+    bodyFont: typeof coread.bodyFont === 'string' ? coread.bodyFont : '',
+    quoteFont: typeof coread.quoteFont === 'string' ? coread.quoteFont : '',
     styled: !!book.styled,
     comic: !!book.comic,
   };
@@ -35,6 +38,16 @@ const UNMEASURED = '.qm-book-root:not(.qm-measure)';
 /** 要不要认出书里居中、靠右的段落（两端对齐、缩进都不作用在它们上面）。 */
 export const needsAligned = t => !!t && (!!t.justify || t.indent !== 'book');
 
+/**
+ * 阅读页选了字体（用户 2026-12-02）：正文选了一款就用它，书里自带的字体也让开（引用照旧）；引用选了一款，引号里的字用它。
+ * 跟随千幕（空）时不写：外层的字体（字体库或界面字体）照常传进来，书自带的字体照常用。字体库的字体还没注册好时也先不写。
+ */
+function fontCss(t) {
+  const body = readerFontStack(t.bodyFont), quote = readerFontStack(t.quoteFont);
+  return (body ? `.qm-book-root{font-family:${body};}.qm-html,.qm-body,.qm-body :where(*):not(.qm-q, .qm-q *){font-family:inherit;}` : '')
+    + (quote ? `.qm-q{font-family:${quote};}.qm-q :where(*){font-family:inherit;}` : '');
+}
+
 /** 用户覆盖层（qm-user）。 */
 export function typographyCss(t) {
   const fs = `${clamp(t.fontSize, 10, 40, 19)}px`, lh = String(clamp(t.lineHeight, 1, 3.2, 1.9)), para = `${clamp(t.paraSpacing, 0, 4, 1)}em`;
@@ -44,7 +57,7 @@ export function typographyCss(t) {
   // 旧书、TXT 与新书里排不出原样的单元（.qm-legacy）：没有书的样式，每一项直接用用户值（与从前的阅读页相同）
   const legacy = `.qm-legacy p{margin:0 0 var(--qm-para);text-indent:${indent === 'book' ? 2 : indent}em;line-height:var(--qm-lh);text-align:${t.justify ? 'justify' : 'left'};${ls ? `letter-spacing:${ls}em;` : ''}}`
     + (headAlign || headSize ? `.qm-legacy .qm-title{${headAlign ? `text-align:${headAlign};` : ''}${headSize ? `font-size:calc(var(--qm-fs) * ${headSize});` : ''}}` : '');
-  if (!t.styled) return `@layer qm-user{${vars}${legacy}}`;
+  if (!t.styled) return `@layer qm-user{${vars}${legacy}${fontCss(t)}}`;
   return `@layer qm-user{${vars}${legacy}`
     + '.qm-body{font-size:var(--qm-fs);}'
     + `.qm-body ${BODY_PARAS}{line-height:var(--qm-lh);margin-block:0 var(--qm-para);}`
@@ -53,8 +66,7 @@ export function typographyCss(t) {
     + (indent !== 'book' ? `${UNMEASURED} .qm-body ${BODY_PARAS}:not(.qm-al){text-indent:${indent}em;}` : '')
     + (headAlign ? `.qm-body :where(h1, h2, h3, h4, h5, h6){text-align:${headAlign};}` : '')
     + (headSize ? `.qm-body :where(h1, h2){font-size:calc(var(--qm-fs) * ${headSize});}.qm-body :where(h3, h4, h5, h6){font-size:calc(var(--qm-fs) * ${Math.max(1, Math.round(headSize * 80) / 100)});}` : '')
-    // 不用书的字体：书里映射过的字体名一律退回阅读字体（引用字体照旧）
-    + (t.bookFonts === false ? '.qm-html,.qm-body,.qm-body :where(*):not(.qm-q){font-family:inherit;}' : '')
+    + fontCss(t)
     // 正文用主题字色；书给整页铺的底色不要（深色配色下会成一块白）
     + '.qm-html,.qm-body,.qm-body :where(*){color:inherit !important;}'
     + '.qm-html,.qm-body{background:transparent !important;}'

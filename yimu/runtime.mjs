@@ -15,7 +15,7 @@ import { buildRetrievalCandidates, retrievalContext } from './retrieval-contract
 import { discoverVectorCandidates, discoverRerankCandidates } from './vector-contract.mjs';
 import { completedSlices } from './stream-slices.mjs';
 import { variableDue, variableRequest, variableState, variableBy, variableTaskPrompt, parseVariableLines, takeVariables, VARIABLE_TAG } from './variable-core.mjs';
-import { recollectAsk, parseRecollect, recollectInjection } from './recollect-core.mjs';
+import { recollectAsk, parseRecollect, recollectInjection, recollectEvery, recollectDue, recollectTask } from './recollect-core.mjs';
 import { diaryWork, diaryPrompt, parseDiary, thoughtDue, thoughtRequest, takeThought, heartInjection, chronicleAsk, parseChronicle, impressionDue, impressionRequest, impressionNotes, takeImpressions, IMPRESSION_TAG, fillPrompt, realDay, HEART_TAG } from './heart-core.mjs';
 
 const uniqueId = () => globalThis.crypto?.randomUUID?.() || `ym_${Date.now()}_${Math.random().toString(36).slice(2)}`;
@@ -64,7 +64,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         generating = false; prepared = null; host.clear();
         const binding = state.snapshot?.binding;
         // 心迹先摘走并存下，再去做回复后的刷新与自动总结（它们读的应该是去掉那一段之后的正文）。
-        const after = () => { if (binding && !disposed) deferFor(binding, () => refresh({ quiet: true, auto: true })); };
+        const after = () => { if (binding && !disposed) { deferFor(binding, () => refresh({ quiet: true, auto: true })); queueRecollect(binding); } };
         if (thoughtAsk) finishThought().catch(error => console.warn('[忆幕] 心迹未存入：', error?.message || error)).then(after); else after();
     };
     const pollSettle = stamp => {
@@ -573,7 +573,8 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 let chronicle = batch.redo ? null : chronicleAsk(settings, { char: snapshot.name, user: snapshot.userName }, jobDocument);
                 // 角色记忆（亲历片段）也跟着这一批要（用户 2026-11-30；总结模型读着原文，最适合拾）。
                 const people = { char: snapshot.name, user: snapshot.userName };
-                let recollect = batch.redo ? null : recollectAsk(settings, people, jobDocument);
+                // 设了「每几层存录一次」时私忆单独存录（recordRecollect），总结里不再要。
+                let recollect = batch.redo || recollectEvery(settings) ? null : recollectAsk(settings, people, jobDocument);
                 let prompt = summaryPrompt(snapshot.messages, batch, settings, { previousContext, names, chronicle, recollect });
                 if (!run.fitsPrompt(prompt) && previousContext.length) { previousContext = []; prompt = summaryPrompt(snapshot.messages, batch, settings, { names, chronicle, recollect }); }
                 // 角色记忆、印象与年表是顺带要的：连接容量放不下时依次让路，不能因为它们让切片总结做不成。
@@ -1000,6 +1001,43 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         }
         closeLog(log, { status: 'success' });
         variableWarned = false;
+    }
+    // 私忆单独存录（用户 2026-12-02）：设了「每几层存录一次」，回复落定后攒够层数就用忆幕的模型读这几层、拾亲历片段。
+    // 和忆幕来记变量排在同一条队里，免得同时写撞在一起；失败只提示一次，下一次落定时再试。
+    let recollectWarned = false;
+    function queueRecollect(binding) {
+        const doc = state.document;
+        if (!doc?.enabled || !recollectEvery(effectiveSettings(doc, state.defaults))) return;
+        const target = clone(binding);
+        variableQueue = variableQueue.then(() => recordRecollect(target)).catch(error => {
+            if (!recollectWarned) { recollectWarned = true; notice(`私忆这次没有存录：${error?.message || '未知错误'}`, 'warning'); }
+        });
+    }
+    async function recordRecollect(binding) {
+        if (disposed || generating || !isCurrent(binding) || !state.document?.enabled) return;
+        const snapshot = await host.snapshot();
+        if (!equalBinding(snapshot?.binding, binding)) return;
+        const doc = state.document, settings = effectiveSettings(doc, state.defaults);
+        const range = recollectDue(doc, settings, snapshot.messages.length);
+        if (!range) return;
+        const people = { char: snapshot.name, user: snapshot.userName };
+        const prompt = recollectTask(settings, people, doc, snapshot.messages, range);
+        if (!prompt) return;
+        const run = summaryRun(settings, snapshot);
+        if (!run.fitsPrompt(prompt)) throw new Error('这几层超过此连接的可用输入容量');
+        const log = openLog({ kind: 'state', chat: chatLabel(binding), range, prompt });
+        let response = '';
+        try { response = await host.generate(prompt, { ...run.options }); }
+        catch (error) { closeLog(log, { status: 'error', error: error?.message || '未知错误', ...failedReply(log, error) }); throw error; }
+        if (log?.id) note(() => journal.update(log.id, { raw: response, responseTokens: estimateTokens(response) }));
+        if (disposed || !isCurrent(binding)) { closeLog(log, { status: 'cancelled' }); return; }
+        const read = parseRecollect(response, range, people, state.document, []);
+        // 没拾到也存一笔：记下读到了哪一层，下次从后面接着读。
+        const operation = { id: id(), type: 'memRecord', range, items: read.items, later: read.later, seen: read.seen, at: Date.now() };
+        try { await change(binding, operation); }
+        catch { await new Promise(resolve => setTimeout(resolve, 400)); if (disposed || !isCurrent(binding)) return; await change(binding, operation); }
+        closeLog(log, { status: 'success', ...(read.items.length ? { memories: read.items.length } : {}) });
+        recollectWarned = false;
     }
     // 存照记在哪一天：最近一条带剧情日期的切片的日期；没有就用今天。
     const storyDay = document => {

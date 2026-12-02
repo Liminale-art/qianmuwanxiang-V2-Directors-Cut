@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, applyOperation, validateDocument, DEFAULTS, validateSettings } from '../yimu/contract.mjs';
 import { tracked, carryRecollect, mergeRecollect } from '../yimu/recollect-contract.mjs';
-import { recollectAsk, parseRecollect, recollectInjection, recollectPeople, FADE_FLOORS, RECALL_COOLDOWN } from '../yimu/recollect-core.mjs';
+import { recollectAsk, parseRecollect, recollectInjection, recollectPeople, recollectDue, recollectTask, recollectEvery, RECOLLECT_WINDOW, FADE_FLOORS, RECALL_COOLDOWN } from '../yimu/recollect-core.mjs';
 import { recollectGroups } from '../yimu/recollect-view.mjs';
 
 const binding = { avatar: 'Rec.png', file: 'Rec-chat', integrity: 'rec_identity' };
@@ -18,6 +18,32 @@ test('settings: off by default, at most 3 fragments a round, bounded', () => {
     assert.deepEqual([DEFAULTS.recollect, DEFAULTS.recollectMax], [false, 3]);
     assert.deepEqual(validateSettings({ recollect: true, recollectMax: 5 }), { recollect: true, recollectMax: 5 });
     assert.throws(() => validateSettings({ recollectMax: 0 }), /超出范围/);
+});
+
+test('every N floors: blank follows the summary; set, it stores alone over the settled floors since the last read, and remembers where it read to', () => {
+    assert.equal(DEFAULTS.recollectFloors, 0);
+    assert.deepEqual(validateSettings({ recollectFloors: 3 }), { recollectFloors: 3 });
+    assert.throws(() => validateSettings({ recollectFloors: -1 }), /超出范围/);
+    const on = { ...DEFAULTS, recollect: true, recollectFloors: 3 };
+    assert.equal(recollectEvery({ ...on, recollectFloors: 0 }), 0, '留空：跟着总结');
+    assert.equal(recollectEvery({ ...on, recollect: false }), 0, '私忆关着：不存录');
+    assert.equal(recollectAsk(on, names, fresh(), { alone: true }).protocol.startsWith('输出一个JSON对象'), true);
+    let doc = fresh();
+    assert.equal(recollectDue(doc, on, 3), null, '最新一层不算，只有两层：未到');
+    assert.deepEqual(recollectDue(doc, on, 4), { start: 1, end: 3 });
+    doc = record(doc, 1, 3, []);
+    assert.equal(doc.recollect.readTo, 3, '没拾到也记下读到哪');
+    assert.equal(validateDocument(doc).recollect.readTo, 3);
+    assert.equal(recollectDue(doc, on, 6), null);
+    assert.deepEqual(recollectDue(doc, on, 7), { start: 4, end: 6 });
+    assert.deepEqual(recollectDue(fresh(), on, 200), { start: 200 - 1 - RECOLLECT_WINDOW + 1, end: 199 }, '很久没存录：只读最近一段');
+    assert.equal(carryRecollect(doc.recollect, 2).readTo, 2, '续接：进度不超过续接点');
+    const messages = [1, 2, 3, 4].map(n => ({ name: n % 2 ? '林夏' : '小满', is_user: n % 2 === 0, mes: `第${n}层正文` }));
+    const prompt = recollectTask(on, names, fresh(), messages, { start: 2, end: 3 });
+    assert.match(prompt, /私忆存录/);
+    assert.match(prompt, /第2层正文/);
+    assert.doesNotMatch(prompt, /第1层正文|第4层正文/);
+    assert.match(prompt, /"floor":3/);
 });
 
 test('a batch replaces what it had in its range (hand-written ones stay), notes go onto older fragments only, and appearances count towards 常驻', () => {

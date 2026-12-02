@@ -69,12 +69,16 @@ export function validateRecollect(value) {
     const fragments = value.fragments ?? [], people = value.people ?? [];
     need(Array.isArray(fragments) && fragments.length <= RECOLLECT_LIMITS.fragments && Array.isArray(people) && people.length <= RECOLLECT_LIMITS.people, '角色记忆数量无效');
     const ids = new Set(), keys = new Set();
-    return {
+    const result = {
         fragments: fragments.map(item => { const result = validateFragment(item); need(!ids.has(result.id), '亲历片段标识重复'); ids.add(result.id); return result; }),
         people: people.map(item => { const result = validatePerson(item); need(!keys.has(personKey(result.name)), '记忆名单重名'); keys.add(personKey(result.name)); return result; }),
     };
+    // readTo：已经读过、存录到的最后一层（单独存录按它接着往下读）。
+    if (value.readTo !== undefined) { need(Number.isSafeInteger(value.readTo) && value.readTo >= 0, '私忆存录进度无效'); if (value.readTo) result.readTo = value.readTo; }
+    return result;
 }
 export const recollectOf = document => document?.recollect ? clone(document.recollect) : { fragments: [], people: [] };
+const emptyRecollect = recollect => !recollect.fragments.length && !recollect.people.length && !recollect.readTo;
 /** 这个人记不记：角色与用户一直记；不记的不记；手动常驻的记；其余出现过两批以上的记。 */
 export function tracked(recollect, name, { char = '', user = '' } = {}) {
     const key = personKey(name);
@@ -119,6 +123,7 @@ export function applyRecollectOperation(doc, op, opId) {
         }
         recollect.fragments.sort((a, b) => a.floor - b.floor || a.at - b.at);
         if (recollect.fragments.length > RECOLLECT_LIMITS.fragments) recollect.fragments = recollect.fragments.slice(-RECOLLECT_LIMITS.fragments);
+        recollect.readTo = Math.max(recollect.readTo || 0, op.range.end);
     } else if (op.type === 'memEdit') {
         // 用户改一条或补记一条：记为用户写的，重新总结时不换掉。
         const fields = { who: op.who, text: op.text, gist: op.gist ?? '', strength: op.strength ?? 3, cues: op.cues ?? [], with: op.with ?? [], feels: feelsOf(op.feels), ...(op.date ? { date: op.date } : {}) };
@@ -144,7 +149,7 @@ export function applyRecollectOperation(doc, op, opId) {
         if (op.mute !== undefined) { if (op.mute === true) { person.mute = true; delete person.pin; } else delete person.mute; }
     } else fail('未知的角色记忆操作');
     doc.recollect = validateRecollect(recollect);
-    if (!doc.recollect.fragments.length && !doc.recollect.people.length) delete doc.recollect;
+    if (emptyRecollect(doc.recollect)) delete doc.recollect;
 }
 
 /** 故事续接：只带续接点之前的片段与注；名单照带（出现记录只留之前的）。 */
@@ -156,7 +161,8 @@ export function carryRecollect(value, cutoff) {
         return later.length ? { ...rest, later } : rest;
     });
     const people = recollect.people.map(person => ({ ...person, batches: person.batches.filter(start => start <= cutoff) })).filter(person => person.pin || person.mute || person.batches.length);
-    return fragments.length || people.length ? { fragments, people } : undefined;
+    const readTo = Math.min(recollect.readTo || 0, cutoff);
+    return fragments.length || people.length || readTo ? { fragments, people, ...(readTo ? { readTo } : {}) } : undefined;
 }
 /** 导入备份时合并：片段按标识去重，名单以当前这份为准、只补上没有的名字。 */
 export function mergeRecollect(current, imported) {
@@ -165,5 +171,6 @@ export function mergeRecollect(current, imported) {
     const ids = new Set(base.fragments.map(item => item.id)), keys = new Set(base.people.map(item => personKey(item.name)));
     base.fragments = [...base.fragments, ...extra.fragments.filter(item => !ids.has(item.id))].sort((a, b) => a.floor - b.floor || a.at - b.at).slice(-RECOLLECT_LIMITS.fragments);
     base.people = [...base.people, ...extra.people.filter(item => !keys.has(personKey(item.name)))].slice(0, RECOLLECT_LIMITS.people);
-    return base.fragments.length || base.people.length ? validateRecollect(base) : undefined;
+    if (!base.readTo && extra.readTo) base.readTo = extra.readTo;
+    return emptyRecollect(base) ? undefined : validateRecollect(base);
 }

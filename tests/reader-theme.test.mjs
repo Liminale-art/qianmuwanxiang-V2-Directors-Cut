@@ -2,9 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  READER_PAPERS, readerPaperOf, readerPaperVars, normalizeReaderThemes, normalizeThemeTweaks, readerThemeList, currentThemeId, bookThemeOn,
+  READER_PAPERS, readerPaperOf, readerPaperVars, normalizeReaderThemes, normalizeThemeTweaks, readerThemeList, currentThemeId,
   resolveReaderType, typeSource, writeReaderType, writeReaderTypes, restoreReaderTypeDefaults, setTypeScopeDefault, setTypeScope, toggleThemeOwn,
-  pickReaderTheme, setBookTheme, setThemeColor, resetThemeColors, createReaderTheme, renameReaderTheme, deleteReaderTheme,
+  pickReaderTheme, setThemeColor, resetThemeColors, createReaderTheme, renameReaderTheme, deleteReaderTheme,
   readerTypeText, parseReaderTypeText, normalizeTypeValue, normalizeTypeScope, contrastRatio, readableInk, spacingPresetOf, SPACING_PRESETS,
   TYPE_ITEMS, TYPE_DEFAULTS, THEME_LIMIT,
 } from '../features/reader/qianmu-reader-theme.js';
@@ -98,20 +98,12 @@ test('items a theme carries are locked to it whatever the scope says; locking ke
   assert.equal(typeSource(c, null, 'writingMode'), 'global');
 });
 
-test('book theme: off by default; on takes the current theme; card picks then go to the book only', () => {
-  const book = { id: 'b1' }, c = settings({ readerPaper: 'white', books: [book] });
-  assert.equal(bookThemeOn(c, book), false);
-  setBookTheme(c, book, true);
-  assert.equal(book.readerTheme, 'white');
-  pickReaderTheme(c, book, 'night');
-  assert.equal(book.readerTheme, 'night');
-  assert.equal(c.readerPaper, 'white', 'the global theme is untouched');
-  assert.equal(currentThemeId(c, book), 'night');
-  assert.equal(currentThemeId(c, { id: 'b2' }), 'white');
-  setBookTheme(c, book, false);
-  assert.equal('readerTheme' in book, false);
+test('no per-book theme any more: a book that still carries an old readerTheme follows the global one; card picks go to the global one', () => {
+  const book = { id: 'b1', readerTheme: 'night' }, c = settings({ readerPaper: 'white', books: [book] });
   assert.equal(currentThemeId(c, book), 'white');
-  assert.equal(bookThemeOn(c, { readerTheme: 'gone' }), false, 'a book pointing at a deleted theme follows the global one');
+  pickReaderTheme(c, book, 'green');
+  assert.equal(c.readerPaper, 'green');
+  assert.equal(book.readerTheme, 'night', 'the old field is left alone, just not read');
 });
 
 test('colours: editing paper keeps the ink readable, editing ink is taken as is; built-ins can be reset', () => {
@@ -148,18 +140,16 @@ test('new copies the current theme and switches to it; rename; delete clears use
   assert.equal(renameReaderTheme(c, 'mine', '  晚上  '), true);
   assert.equal(readerThemeList(c).find(x => x.id === 'mine').name, '晚上');
   assert.equal(renameReaderTheme(c, 'white', 'x'), false, 'built-ins cannot be renamed');
-  book.readerTheme = 'mine';
-  assert.equal(deleteReaderTheme(c, 'mine', c.books), true);
+  assert.equal(deleteReaderTheme(c, 'mine'), true);
   assert.equal(c.readerPaper, 'follow');
-  assert.equal('readerTheme' in book, false);
-  assert.equal(deleteReaderTheme(c, 'night', c.books), false);
+  assert.equal(deleteReaderTheme(c, 'night'), false);
   for (let i = 0; i < THEME_LIMIT; i++) createReaderTheme(c, null, `主题${i}`, `t${i}`);
   assert.equal(createReaderTheme(c, null, '再一个', 'over'), null);
   assert.equal(normalizeReaderThemes(c.readerThemes).length, THEME_LIMIT);
 });
 
 test('copy and paste typography as plain text; paste writes each item by its scope; restore defaults by scope', () => {
-  const c = settings({ readerPaper: 'night', fontSizePx: 23, letterSpacing: 0.05, indent: 2, justify: true, headSize: 1.9, bookFonts: false });
+  const c = settings({ readerPaper: 'night', fontSizePx: 23, letterSpacing: 0.05, indent: 2, justify: true, headSize: 1.9, bodyFont: 'kai', quoteFont: 'lib-9' });
   const text = readerTypeText(c, null);
   assert.equal(text.split('\n')[0], '千幕排版');
   assert.match(text, /^字号 23$/m);
@@ -167,7 +157,8 @@ test('copy and paste typography as plain text; paste writes each item by its sco
   assert.match(text, /^缩进 2字$/m);
   assert.match(text, /^两端对齐 是$/m);
   assert.match(text, /^标题字号 大$/m);
-  assert.match(text, /^书籍字体 否$/m);
+  assert.match(text, /^正文字体 kai$/m);
+  assert.match(text, /^引用字体 lib-9$/m);
   assert.equal(text.split('\n').length, TYPE_ITEMS.length + 1);
   const values = parseReaderTypeText(text);
   assert.deepEqual(values, Object.fromEntries(TYPE_ITEMS.map(i => [i.id, resolveReaderType(c, null)[i.id]])));
@@ -178,11 +169,12 @@ test('copy and paste typography as plain text; paste writes each item by its sco
   assert.equal(d.fontSizePx, 19, 'the theme-scoped item went to the theme');
   assert.equal(d.readerThemeTweaks.white.type.fontSizePx, 23);
   assert.equal(d.indent, 2);
-  assert.equal(d.bookFonts, false);
+  assert.equal(d.bodyFont, 'kai');
   restoreReaderTypeDefaults(d, null);
   assert.equal(d.readerThemeTweaks.white.type.fontSizePx, 19);
   assert.equal(d.indent, 'book');
-  assert.equal(d.bookFonts, true);
+  assert.equal(d.bodyFont, '');
+  assert.equal(parseReaderTypeText(['千幕排版', '正文字体 跟随'].join('\n')).bodyFont, '');
   // 文本不对：没有开头那行、一项都认不出、值不合法
   assert.equal(parseReaderTypeText('字号 20'), null);
   assert.equal(parseReaderTypeText('千幕排版\n别的 1'), null);
@@ -196,7 +188,9 @@ test('values are normalised; spacing presets light up only on an exact match', (
   assert.equal(normalizeTypeValue('fontSizePx', true), 19);
   assert.equal(normalizeTypeValue('indent', '3'), 3);
   assert.equal(normalizeTypeValue('headSize', '1.5'), 1.5);
-  assert.equal(normalizeTypeValue('bookFonts', 'no'), true);
+  assert.equal(normalizeTypeValue('bodyFont', 'serif'), 'serif');
+  assert.equal(normalizeTypeValue('bodyFont', 'bad key!'), '');
+  assert.equal(normalizeTypeValue('quoteFont', 3), '');
   assert.equal(normalizeTypeValue('nope', 1), undefined);
   assert.equal(spacingPresetOf({ lineHeight: 1.9, paraSpacing: 1 }), 'normal');
   assert.equal(spacingPresetOf({ lineHeight: 1.9, paraSpacing: 1.1 }), '');

@@ -16,8 +16,8 @@ export {recallBlockReason, excerptDependenciesValid} from './recall-contract.mjs
 // Shared contract file is copied to both sides. Keep VERSION as the legacy
 // service alias for existing data/tests; UI and packaging use the explicit
 // FRONTEND_VERSION/SERVICE_VERSION names below.
-export const FRONTEND_VERSION = '0.8.87';
-export const SERVICE_VERSION = '0.8.42';
+export const FRONTEND_VERSION = '0.8.88';
+export const SERVICE_VERSION = '0.8.43';
 export const VERSION = SERVICE_VERSION;
 // Floors are 1-based internally and in storage (floor N = messages[N - 1]); ST numbers
 // its messages from #0. Every floor number shown to the user goes through shownFloor so
@@ -36,7 +36,8 @@ export const DEFAULTS = Object.freeze({ recent: 5, trigger: 50000, triggerFloors
     // 一时的状态何时过去交给模型判断（用户 2026-12-01）；variableTemp 已不用，留着键名，旧资料里存过的值仍能通过校验。
     variables: false, variableTemp: TEMP_FLOORS, variableBy: 'yimu',
     // 角色记忆（用户 2026-11-30）：默认关；开着时切片总结顺带给在场的人记亲历片段，生成前按在场、触景、心境挑几条带入。
-    recollect: false, recollectMax: 3,
+    // recollectFloors（用户 2026-12-02）：0＝跟着切片总结一起拾（默认）；填了就每隔这么多层单独存录一次。
+    recollect: false, recollectMax: 3, recollectFloors: 0,
     contextRules: DEFAULT_CONTEXT_RULES });
 const clone = value => structuredClone(value);
 // 召回冷却有自己的开关（用户 2026-11-26，默认关）：关着时间隔层数照存不用，一律按 0 算。
@@ -59,7 +60,7 @@ export function validateSettings(input, partial = true) {
     requireThat(input && typeof input === 'object' && !Array.isArray(input), '设置格式无效');
     const result = {};
     const bounds = { recent: [1, 2000], trigger: [256, 1000000], triggerFloors: [1, 2000], batch: [256, 100000], budget: [0, 1000000], maxSlices: [0, 2000], recallCooldown: [0, 2000], summarySlices: [0, 2000], stageThreshold: [1, 1000000],
-        stageRecent: [0, 2000], sliceChars: [1, 100000], stageChars: [1, 100000], diaryChars: [10, 400], chronicleChars: [20, 600], thoughtChars: [20, 2000], thoughtCooldown: [1, 2000], variableTemp: [1, 2000], recollectMax: [1, 12] };
+        stageRecent: [0, 2000], sliceChars: [1, 100000], stageChars: [1, 100000], diaryChars: [10, 400], chronicleChars: [20, 600], thoughtChars: [20, 2000], thoughtCooldown: [1, 2000], variableTemp: [1, 2000], recollectMax: [1, 12], recollectFloors: [1, 2000] };
     for (const [key, value] of Object.entries(input)) {
         requireThat(Object.hasOwn(DEFAULTS, key), '未知的忆幕设置');
         if (value === null && partial) { result[key] = null; continue; }

@@ -13,7 +13,7 @@ import {FRAME_SHAPES, SIDES, PAGE_RADIUS, maskIdsOf, normalizeAngle, rotatePoint
     from './features/excerpt/qianmu-excerpt-shape.js';
 import {nextCopyName, stampTemplateRefs, packTemplateFile, readTemplateFile, TEMPLATE_FILE_LIMITS} from './features/excerpt/qianmu-excerpt-library.js';
 import {normalizeGradient, gradientCss, sampleGradient, prepareMask, blurRegion, BLUR_LIMITS, GRADIENT_STOPS} from './features/excerpt/qianmu-excerpt-paint.js';
-import {BIND_FIELDS, bindToken, normalizeOrigin, normalizeOrigins, originsOf, originLabel, refreshTextBindings, avatarTarget, avatarImageId, normalizeAvatarBind}
+import {BIND_FIELDS, bindToken, normalizeOrigin, normalizeOrigins, originsOf, originLabel, refreshTextBindings, avatarTarget, avatarImageId, normalizeAvatarBind, normalizeAvatarFile}
     from './features/excerpt/qianmu-excerpt-bind.js';
 import {createStAvatarHost, avatarThumb, fetchImageLink, fetchGalleryImage} from './features/excerpt/qianmu-excerpt-host.js';
 import {buildExcerptPicker, buildAvatarPicker, buildGalleryPicker} from './features/excerpt/qianmu-excerpt-picker.js';
@@ -25,6 +25,7 @@ import {applyPalette, nextSlotId, refsWith, PALETTE_LIMIT, PALETTE_SET_LIMIT, se
 import {normalizeSpans, applySpanStyle, clearSpanStyle, toggleSpanStyle, spanStyleAt, diffEdit, shiftSpans, fillRuns, SPAN_STROKE} from './features/excerpt/qianmu-excerpt-spans.js';
 import {buildStyleBar, STYLE_ICONS} from './features/excerpt/qianmu-excerpt-stylebar.js';
 import {buildExportPanel, exportGeometry, normalizeExportChoice, canvasLimits} from './features/excerpt/qianmu-excerpt-export.js';
+import {guardTouchRanges} from './qianmu-touch-range.js';
 
 export {excerptFields} from './features/excerpt/qianmu-excerpt-template.js';
 export {collectionExcerptSource, collectionOrigin as collectionExcerptOrigin, readerExcerptInput} from './features/excerpt/qianmu-excerpt-sources.js';
@@ -245,6 +246,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
 
     const dialog = make('dialog', 'qm-xs');
     dialog.setAttribute('aria-label', '书摘成图');
+    guardTouchRanges('.qm-xs', {document});
     const top = make('header', 'qm-xs-top');
     const undoButton = button('撤销', 'undo', () => undo()), redoButton = button('重做', 'redo', () => redo());
     const deletePageButton = button('删除本页', 'trash', () => deletePage(pageIndex));
@@ -1841,8 +1843,21 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         let characters = [], personas = [];
         try { characters = avatars.characters(); } catch (error) { console.warn('[千幕] 书摘成图：角色列表读不出', error); }
         try { personas = avatars.personas?.() || []; } catch (error) { console.warn('[千幕] 书摘成图：人设列表读不出', error); }
-        const picker = buildAvatarPicker({ui, characters, personas, current, thumb: avatarThumb, onPick: bind => { closePop(); setAvatarBind(target, bind); }});
+        const picker = buildAvatarPicker({ui, characters, personas, related: relatedAvatars(characters, personas), current, thumb: avatarThumb, onPick: bind => { closePop(); setAvatarBind(target, bind); }});
         if (openPop(anchor, picker.node)) picker.focus();
+    }
+    // 本摘录相关的角色与人设（这张稿本来那条摘录在前，再是插入的几段）：CHAR 选它绑「这条摘录的角色」（换摘录跟着换），
+    // USER 按名字认出人设、选它就绑那一个人设。
+    function relatedAvatars(characters, personas) {
+        const main = content?.origin || null, chars = [], users = [], seenChar = new Set(), seenUser = new Set();
+        const charFileOf = origin => normalizeAvatarFile(origin?.avatar) || normalizeAvatarFile(avatars.charFile?.(origin) || '');
+        for (const origin of [main, ...originsOf(doc).values()].filter(Boolean)) {
+            const file = charFileOf(origin), name = origin.char || characters.find(item => item.file === file)?.name || '';
+            if (file && name && !seenChar.has(file)) { seenChar.add(file); chars.push({name, file, bind: origin === main ? {avatar: 'char'} : {avatar: 'char', from: origin.id}}); }
+            const persona = origin.user ? personas.find(item => item.name === origin.user) : null;
+            if (persona && !seenUser.has(persona.file)) { seenUser.add(persona.file); users.push({name: persona.name, file: persona.file, bind: {avatar: 'pick', kind: 'user', file: persona.file, name: persona.name}}); }
+        }
+        return {chars, users};
     }
     function setAvatarBind(target, raw) {
         if (!doc || exportJob) return;
@@ -3119,7 +3134,9 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     }
     // 头像绑定：现在绑的是谁（点开换），绑的是这条摘录的角色、稿里又插了别的摘录时可以选跟哪一段。
     function avatarBindRows(target, bind) {
-        const label = bind.avatar === 'user' ? '当前人设' : bind.avatar === 'pick' ? bind.name || bind.file : '这条摘录的角色';
+        // 绑的是这条摘录的角色时写那个角色的名字（2026-12-02 起头像列表里不再单列「这条摘录的角色」）。
+        const origin = bind.avatar === 'char' ? (bind.from && originsOf(doc).get(bind.from)) || content?.origin : null;
+        const label = bind.avatar === 'user' ? '当前人设' : bind.avatar === 'pick' ? bind.name || bind.file : origin?.char || '本摘录角色';
         row('头像', textButton(label, event => openAvatarPicker(event.currentTarget, target)));
         if (bind.avatar !== 'char' || !originsOf(doc).size) return;
         row('来源', originSelect('头像来源', bind.from, from => setAvatarBind(target, {...bind, from: from || undefined})));

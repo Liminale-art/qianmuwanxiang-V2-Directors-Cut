@@ -746,6 +746,8 @@
 .ym-dialog[data-ym-theme="editorial"] .ym-heading .ym-version-tag.is-update-available { background: none; box-shadow: none; text-decoration: underline; text-underline-offset: 3px; }
 /* 版框里的内容离左右框线近一点（只收左右，上下不动）。 */
 .ym-dialog[data-ym-theme="editorial"] .ym-scroll { padding-inline: 12px; }
+/* 纸间的标题栏下面有一道墨线：每页第一行（状态页的「变量｜私忆」一行、记忆页的按钮行）离它留一点距离，不贴着。 */
+.ym-dialog[data-ym-theme="editorial"] .ym-page > :first-child { margin-top: 12px; }
 @media (max-width: 480px) { .ym-dialog[data-ym-theme="editorial"] .ym-scroll { padding-inline: 7px; } }
 /* API 设置卡的三个操作只留文字，窄屏也不折行。 */
 .ym-dialog[data-ym-theme="editorial"] .ym-api-card .ym-api-actions > .ym-button > .ym-icon { display: none; }

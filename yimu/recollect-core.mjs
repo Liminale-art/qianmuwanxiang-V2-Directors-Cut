@@ -6,7 +6,8 @@
 //   褪色——久远的只带大意，强烈的褪得慢；后来才明白——加注随片段一起带。
 // 数据规则在 recollect-contract.mjs。
 import { recollectOf, tracked, personKey, FEELS, FEELS_MAX, feelsOf, RECOLLECT_LIMITS, STEADY_BATCHES } from './recollect-contract.mjs';
-import { recollectPrompt } from './prompt-settings.mjs';
+import { recollectPrompt, composePrompt } from './prompt-settings.mjs';
+import { filterContextText } from './context-filter.mjs';
 
 const plain = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
 const parseJson = response => { try { return JSON.parse(String(response || '').trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/, '$1')); } catch { return null; } };
@@ -23,8 +24,38 @@ export function recollectPeople(document, names) {
     return list;
 }
 
-/** 并进切片总结请求的两段文字；开关关着、没有角色名、或「形迹亲历·角色记忆」提示词被停用／清空时返回 null。 */
-export function recollectAsk(settings, names, document) {
+/** 单独存录时一次最多读这么多层（刚打开、或很久没存录时不一下读完整段历史）。 */
+export const RECOLLECT_WINDOW = 40;
+/** 单独存录的间隔；0＝跟着切片总结一起拾。 */
+export const recollectEvery = settings => settings?.recollect === true && Number.isSafeInteger(settings.recollectFloors) && settings.recollectFloors > 0 ? settings.recollectFloors : 0;
+
+/**
+ * 单独存录（用户 2026-12-02：设了「每几层存录一次」就按它来）：到了该存录的时候返回要读的楼层段，否则 null。
+ * 最新一层还可能被重新生成，不读；读到哪一层记在 recollect.readTo，没有时从最后一条切片之后接着读。
+ */
+export function recollectDue(document, settings, total) {
+    const every = recollectEvery(settings), end = total - 1;
+    if (!every || end < 1) return null;
+    const recollect = recollectOf(document);
+    const summarized = (document?.entries || []).filter(entry => entry.kind === 'summary' && entry.status === 'active' && !entry.origin && entry.source)
+        .reduce((max, entry) => Math.max(max, entry.source.end || 0), 0);
+    const from = Math.max(Math.min(recollect.readTo ?? summarized, end), end - RECOLLECT_WINDOW);
+    return end - from >= every ? { start: from + 1, end } : null;
+}
+
+/** 单独存录的整份请求：共用的身份提示词＋私忆存录要求＋这几层原文。没有可读的返回空串。 */
+export function recollectTask(settings, names, document, messages, range) {
+    const ask = recollectAsk(settings, names, document, { alone: true });
+    if (!ask) return '';
+    const source = messages.slice(range.start - 1, range.end).map((message, i) => ({
+        floor: range.start + i, speaker: String(message?.name || ''), role: message?.is_user ? 'user' : 'character', text: filterContextText(message?.mes || '', settings.contextRules),
+    })).filter(row => String(row.text).trim());
+    if (!source.length) return '';
+    return composePrompt(settings, 'state', { only: () => false, protocol: ask.protocol, data: [`原文：${JSON.stringify(source)}`, ask.data].filter(Boolean).join('\n') });
+}
+
+/** 并进切片总结请求的两段文字；开关关着、没有角色名、或「形迹亲历·角色记忆」提示词被停用／清空时返回 null。alone：单独存录时整份只要这一项。 */
+export function recollectAsk(settings, names, document, { alone = false } = {}) {
     if (settings?.recollect !== true || !String(names?.char || '').trim()) return null;
     const guide = recollectPrompt(settings);
     if (!guide) return null;
@@ -32,7 +63,7 @@ export function recollectAsk(settings, names, document) {
     const old = recollect.fragments.filter(item => people.some(name => personKey(name) === personKey(item.who))).slice(-OLD_FOR_LATER)
         .map(item => ({ id: item.id, who: item.who, gist: item.gist || item.text }));
     return {
-        protocol: `另外返回"memories"（私忆存录）：${guide}\n优先给这些人写：${JSON.stringify(people)}；本段里有名有姓、亲身在场的其他人也可以写。每人至多一条，合计至多${RECOLLECT_LIMITS.batch}条，没有就返回空数组。格式：{"who":"名字","text":"第一人称，不超过60字","gist":"一句大意，不超过20字","feels":[此人当时的情绪，从${FEELS.join('、')}中选，按轻重排，心情复杂或矛盾时写几种，至多${FEELS_MAX}种],"strength":1到5的整数（越难忘越大）,"cues":["会勾起这段记忆的感官细节，如气味、声音、物件、天气，至多3个，每个不超过8字"],"with":["当时在场的人"],"floor":依据所在楼层整数}。`
+        protocol: `${alone ? `输出一个JSON对象，不用Markdown：{"memories":[]${old.length ? ',"later":[]' : ''}}。\n"memories"` : '另外返回"memories"'}（私忆存录）：${guide}\n优先给这些人写：${JSON.stringify(people)}；本段里有名有姓、亲身在场的其他人也可以写。每人至多一条，合计至多${RECOLLECT_LIMITS.batch}条，没有就返回空数组。格式：{"who":"名字","text":"第一人称，不超过60字","gist":"一句大意，不超过20字","feels":[此人当时的情绪，从${FEELS.join('、')}中选，按轻重排，心情复杂或矛盾时写几种，至多${FEELS_MAX}种],"strength":1到5的整数（越难忘越大）,"cues":["会勾起这段记忆的感官细节，如气味、声音、物件、天气，至多3个，每个不超过8字"],"with":["当时在场的人"],"floor":依据所在楼层整数}。`
             + (old.length ? `\n另外返回"later"：按补注规则为下面的旧条目追加的「后来才明白」补注，每条：{"id":"旧片段编号","text":"后来才明白……，不超过40字"}；没有就返回空数组。` : ''),
         data: old.length ? `旧片段：${JSON.stringify(old)}` : '',
     };

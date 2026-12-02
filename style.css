@@ -5414,7 +5414,6 @@ html[data-qm-theme-switching] [data-qm-theme] * {
   display: block; height: 4px; border-radius: 999px; background: var(--sd-hairline); overflow: hidden;
 }
 #story-director-modal .sd-coread-progress > span, #story-director-modal .sd-coread-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--sd-accent); }
-#story-director-modal .sd-coread-today strong { font-size: 26px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 #story-director-modal .sd-coread-mini { display: flex; gap: 6px; margin-top: 4px; }
 #story-director-modal .sd-coread-mini span { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 0; border-radius: 10px; background: var(--sd-glass-weak); font-size: 11.5px; color: var(--sd-muted); }
 #story-director-modal .sd-coread-mini b { font-size: 17px; color: var(--sd-text); font-variant-numeric: tabular-nums; }
@@ -5489,7 +5488,6 @@ html[data-qm-theme-switching] [data-qm-theme] * {
   #story-director-modal .sd-coread-home { grid-template-columns: minmax(0, 1fr); }
   #story-director-modal .sd-coread-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #story-director-modal .sd-coread-day-cover:nth-child(2) { display: none; }
-  #story-director-modal .sd-coread-day-mark { font-size: 9px; }
 }
 /* R7 首页：标题「幕伴」、宽块占满一行、在读的另几本、阅读目标圆环、月历、读过的书（书脊）、摘句、最近书友 */
 #story-director-modal .sd-coread-home-head { justify-content: space-between; align-items: center; margin-bottom: 0; }
@@ -5504,16 +5502,6 @@ html[data-qm-theme-switching] [data-qm-theme] * {
 #story-director-modal .sd-coread-other { all: unset; flex: 0 0 56px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
 #story-director-modal .sd-coread-other .sd-reader-card-cover { border-radius: 6px; font-size: 9px; }
 #story-director-modal .sd-coread-other:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 2px; border-radius: 6px; }
-#story-director-modal .sd-coread-today { flex-direction: row; align-items: center; gap: 14px; }
-#story-director-modal .sd-coread-goal { position: relative; flex: 0 0 88px; width: 88px; height: 88px; }
-#story-director-modal .sd-coread-goal svg { width: 100%; height: 100%; transform: rotate(-90deg); }
-#story-director-modal .sd-coread-ring-bg, #story-director-modal .sd-coread-ring { fill: none; stroke-width: 7; }
-#story-director-modal .sd-coread-ring-bg { stroke: var(--sd-hairline); }
-#story-director-modal .sd-coread-ring { stroke: var(--sd-accent); stroke-linecap: round; transition: stroke-dasharray .5s ease; }
-#story-director-modal .sd-coread-goal-num { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
-#story-director-modal .sd-coread-goal-num strong { font-size: 22px; font-variant-numeric: tabular-nums; }
-#story-director-modal .sd-coread-goal-side { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-#story-director-modal .sd-coread-goal-step { display: flex; gap: 6px; }
 #story-director-modal .sd-coread-goal-step button, #story-director-modal .sd-coread-month-head button, #story-director-modal .sd-coread-span button, #story-director-modal .sd-coread-to-rank {
   display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 28px; padding: 0 10px !important; margin: 0 !important;
   border: 1px solid var(--sd-hairline) !important; border-radius: 9px !important; background: transparent !important; color: var(--sd-muted) !important; cursor: pointer; box-shadow: none !important; font-size: 12px;
@@ -5521,7 +5509,6 @@ html[data-qm-theme-switching] [data-qm-theme] * {
 #story-director-modal :is(.sd-coread-goal-step, .sd-coread-month-head) button:disabled { opacity: .3; cursor: default; }
 #story-director-modal .sd-coread-span button[aria-pressed="true"] { color: var(--sd-accent) !important; border-color: var(--sd-accent) !important; }
 #story-director-modal .sd-coread-month-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-#story-director-modal .sd-coread-month-head strong { font-size: 14px; font-variant-numeric: tabular-nums; }
 #story-director-modal .sd-coread-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 #story-director-modal .sd-coread-wd { text-align: center; font-size: 11px; color: var(--sd-muted); }
 #story-director-modal .sd-coread-day {
@@ -5530,40 +5517,174 @@ html[data-qm-theme-switching] [data-qm-theme] * {
 }
 #story-director-modal .sd-coread-day.has { color: var(--sd-text); }
 #story-director-modal .sd-coread-day.is-today { box-shadow: inset 0 0 0 1.5px var(--sd-accent); }
-#story-director-modal .sd-coread-day.on { background: var(--sd-glass); box-shadow: inset 0 0 0 2px var(--sd-text); }
 #story-director-modal .sd-coread-day:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 1px; }
 #story-director-modal .sd-coread-day-n { font-size: 11px; font-variant-numeric: tabular-nums; }
 #story-director-modal .sd-coread-day-books { display: flex; gap: 2px; justify-content: center; }
 #story-director-modal .sd-coread-day-cover { position: relative; flex: 0 0 auto; width: 18px; aspect-ratio: 3 / 4; border-radius: 2px; overflow: hidden; }
 #story-director-modal .sd-coread-day-cover .sd-reader-cover-ph { padding: 0; font-size: 0; }
-#story-director-modal .sd-coread-day-mark { font-size: 10px; line-height: 1.2; color: var(--sd-accent); text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#story-director-modal .sd-coread-month-day, #story-director-modal .sd-coread-spine-note { margin: 2px 0 0; min-height: 1.4em; font-size: 12.5px; color: var(--sd-muted); overflow-wrap: anywhere; }
 #story-director-modal .sd-coread-span { display: flex; gap: 6px; }
-#story-director-modal .sd-coread-spines { display: flex; align-items: flex-end; gap: 6px; overflow-x: auto; padding: 6px 2px 2px; perspective: 600px; scrollbar-width: thin; }
-#story-director-modal .sd-coread-spine { all: unset; position: relative; flex: 0 0 34px; height: 148px; cursor: pointer; transition: flex-basis .45s ease; transform-style: preserve-3d; }
-#story-director-modal .sd-coread-spine:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 2px; border-radius: 4px; }
-#story-director-modal .sd-coread-spine-face, #story-director-modal .sd-coread-spine-cover { position: absolute; inset: 0; border-radius: 4px; backface-visibility: hidden; transition: transform .45s ease; }
-#story-director-modal .sd-coread-spine-face {
-  display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 8px 0; box-sizing: border-box;
-  background: hsl(var(--h) 32% 42%); color: #fff; box-shadow: inset -3px 0 0 rgba(0,0,0,.18);
-}
-#story-director-modal .sd-coread-spine-title { writing-mode: vertical-rl; font-size: 12px; letter-spacing: .1em; max-height: 120px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#story-director-modal .sd-coread-spine-face i { font-size: 10px; opacity: .8; }
-#story-director-modal .sd-coread-spine-cover { transform: rotateY(-90deg); transform-origin: left center; overflow: hidden; }
-#story-director-modal .sd-coread-spine-cover .sd-reader-cover-ph { padding: 8px; font-size: 10px; }
-#story-director-modal .sd-coread-spine.is-open { flex-basis: 104px; }
-#story-director-modal .sd-coread-spine.is-open .sd-coread-spine-face { transform: rotateY(90deg); transform-origin: right center; }
-#story-director-modal .sd-coread-spine.is-open .sd-coread-spine-cover { transform: rotateY(0); }
 #story-director-modal .sd-coread-spine-empty { margin: 4px 0; font-size: 13px; color: var(--sd-muted); }
-#story-director-modal .sd-coread-quote p { margin: 0; font-size: 15px; line-height: 1.8; }
-#story-director-modal .sd-coread-quote small { align-self: flex-end; }
-#story-director-modal .sd-coread-faces { display: flex; gap: 8px; flex-wrap: wrap; }
-#story-director-modal .sd-coread-pal-pick { all: unset; cursor: pointer; border-radius: 50%; }
-#story-director-modal .sd-coread-pal-pick.on .sd-coread-face { box-shadow: 0 0 0 2px var(--sd-accent); }
-#story-director-modal .sd-coread-pal-pick:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 2px; }
-#story-director-modal .sd-coread-pal-detail { display: flex; flex-direction: column; gap: 2px; }
 #story-director-modal .sd-coread-to-rank { align-self: flex-start; }
-@media (prefers-reduced-motion: reduce) { #story-director-modal :is(.sd-coread-spine, .sd-coread-spine-face, .sd-coread-spine-cover, .sd-coread-ring) { transition: none; } }
+/* ── 伴读首页 2026-12-02（用户反馈）：表盘式阅读目标、书友（最近那位＋前十名的榜）、月历（挑年月、印记的样子、点格放大、当天小字）、立体书架 ── */
+#story-director-modal .sd-coread-home:not(.is-editing) { grid-auto-flow: row; }
+/* 当天／翻开那本书下面的小字：每本书一行（书名在左、时长在右、字数小一点），下面一排小标签 */
+#story-director-modal .sd-coread-dayinfo { display: flex; flex-direction: column; gap: 6px; min-height: 22px; margin-top: 4px; padding-top: 10px; border-top: 1px dashed var(--sd-hairline); font-size: 13px; }
+#story-director-modal .sd-coread-dayinfo[hidden] { display: none; }
+#story-director-modal .sd-coread-dayrow { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+#story-director-modal .sd-coread-dayrow b { flex: 1 1 auto; min-width: 0; font-weight: 600; color: var(--sd-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#story-director-modal .sd-coread-dayrow span { flex: 0 0 auto; color: var(--sd-accent); font-variant-numeric: tabular-nums; }
+#story-director-modal .sd-coread-dayrow small { flex: 0 0 auto; min-width: 4.5em; text-align: right; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+#story-director-modal .sd-coread-dayinfo-none { margin: 0; color: var(--sd-muted); font-size: 12.5px; }
+#story-director-modal .sd-coread-mtags { display: flex; flex-wrap: wrap; gap: 6px; }
+#story-director-modal .sd-coread-mtag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; line-height: 18px; color: var(--mc); background: color-mix(in srgb, var(--mc) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mc) 30%, transparent); }
+#story-director-modal .sd-coread-mtag::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+#story-director-modal .sd-coread-mtag.is-plain { --mc: var(--sd-muted); }
+#story-director-modal .sd-coread-mtag.is-plain::before { display: none; }
+
+/* 阅读目标：表盘在左边贴着卡片边，右边数字 */
+#story-director-modal .sd-coread-card.sd-coread-today { position: relative; flex-direction: row; align-items: stretch; min-height: 176px; padding: 0; overflow: hidden; }
+#story-director-modal .sd-coread-dial { flex: 0 0 auto; width: 147px; height: 176px; align-self: center; overflow: hidden; }
+#story-director-modal .sd-coread-dial-ticks line { stroke: var(--sd-muted); stroke-width: 1.2; stroke-linecap: round; opacity: .45; }
+#story-director-modal .sd-coread-dial-ticks line.is-major { stroke-width: 1.8; opacity: .8; }
+#story-director-modal .sd-coread-dial-ticks line.is-over { opacity: .2; }
+#story-director-modal .sd-coread-dial-read { fill: var(--sd-accent); }
+#story-director-modal .sd-coread-dial-left { fill: color-mix(in srgb, var(--sd-accent) 28%, transparent); }
+#story-director-modal .sd-coread-dial-labels text { fill: var(--sd-muted); font-size: 10.5px; font-style: italic; text-anchor: middle; dominant-baseline: middle; font-variant-numeric: tabular-nums; }
+#story-director-modal .sd-coread-dial-needle { stroke: var(--sd-text); stroke-width: 2; stroke-linecap: round; }
+#story-director-modal .sd-coread-dial-tip { fill: var(--sd-text); }
+#story-director-modal .sd-coread-dial-main { position: relative; flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 6px; padding: 18px 18px 16px 6px; }
+#story-director-modal .sd-coread-dial-chip { position: absolute; top: 12px; right: 14px; display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--sd-hairline); font-size: 11.5px; color: var(--sd-text); font-variant-numeric: tabular-nums; }
+#story-director-modal .sd-coread-dial-chip i { width: 6px; height: 6px; border-radius: 50%; background: var(--sd-accent); box-shadow: 0 0 6px color-mix(in srgb, var(--sd-accent) 70%, transparent); }
+#story-director-modal .sd-coread-dial-label { display: flex; align-items: baseline; gap: 6px; font-size: 13px !important; color: var(--sd-muted); letter-spacing: .06em; }
+#story-director-modal .sd-coread-dial-label span { font-size: 10px; letter-spacing: .14em; opacity: .8; }
+#story-director-modal .sd-coread-dial-num { padding: 2px 20px 4px; border-radius: 999px; background: color-mix(in srgb, var(--sd-text) 7%, transparent); font-size: 46px; line-height: 1.12; font-weight: 600; color: var(--sd-text); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+#story-director-modal .sd-coread-dial-num .is-pad { color: var(--sd-muted); opacity: .45; }
+#story-director-modal .sd-coread-today.is-reached .sd-coread-dial-num { background: color-mix(in srgb, var(--sd-accent) 16%, transparent); }
+#story-director-modal .sd-coread-dial-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+#story-director-modal .sd-coread-goal-step { display: inline-flex; align-items: center; gap: 2px; }
+#story-director-modal .sd-coread-goal-step b { padding: 0 6px; font-size: 14px; font-weight: 600; color: var(--sd-accent); font-variant-numeric: tabular-nums; }
+#story-director-modal .sd-coread-goal-step button { min-width: 24px; height: 24px; padding: 0 !important; border-color: transparent !important; font-size: 11px; }
+#story-director-modal .sd-coread-goal-step button:hover:not(:disabled) { color: var(--sd-text) !important; border-color: var(--sd-hairline) !important; }
+
+/* 书友：一行最近那位；底部中间一个小箭头展开前十名的榜 */
+#story-director-modal .sd-coread-card.sd-coread-pals { gap: 0; padding-bottom: 4px; }
+#story-director-modal .sd-coread-pal-now { display: flex; align-items: center; gap: 14px; min-height: 56px; }
+#story-director-modal .sd-coread-pal-now > .sd-coread-face { width: 56px; height: 56px; font-size: 20px; box-shadow: 0 0 0 2px var(--sd-card), 0 0 0 3px color-mix(in srgb, var(--sd-accent) 45%, transparent); }
+#story-director-modal .sd-coread-pal-info { flex: 1 1 auto; min-width: 0; height: 56px; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+#story-director-modal .sd-coread-pal-info strong { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#story-director-modal .sd-coread-pal-info small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#story-director-modal .sd-coread-pal-min { flex: 0 0 auto; height: 56px; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; }
+#story-director-modal .sd-coread-pal-min b { font-size: 30px; line-height: 1; font-weight: 600; color: var(--sd-accent); font-variant-numeric: tabular-nums; }
+#story-director-modal .sd-coread-pal-min small { font-size: 11px; margin-top: 4px; }
+#story-director-modal .sd-coread-board { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .42s cubic-bezier(.22, 1, .36, 1); }
+#story-director-modal .sd-coread-pals.is-open .sd-coread-board { grid-template-rows: 1fr; }
+#story-director-modal .sd-coread-board-inner { min-height: 0; overflow: hidden; }
+#story-director-modal .sd-coread-board-toggle { all: unset; align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 22px; margin-top: 2px; border-radius: 999px; color: var(--sd-muted); cursor: pointer; }
+#story-director-modal .sd-coread-board-toggle:hover { color: var(--sd-text); background: var(--sd-glass-weak); }
+#story-director-modal .sd-coread-board-toggle:focus-visible { outline: 2px solid var(--sd-accent); }
+#story-director-modal .sd-coread-board-toggle i { font-size: 11px; transition: transform .35s ease; }
+#story-director-modal .sd-coread-pals.is-open .sd-coread-board-toggle i { transform: rotate(180deg); }
+/* 领奖台：二、一、三；台子上写着名次 */
+#story-director-modal .sd-coread-podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 6px; max-width: 420px; margin: 18px auto 0; }
+#story-director-modal .sd-coread-podium-col { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; text-align: center; }
+#story-director-modal .sd-coread-podium-face { position: relative; margin-bottom: 4px; }
+#story-director-modal .sd-coread-podium-face .sd-coread-face { width: 48px; height: 48px; box-shadow: 0 0 0 2px var(--sd-card), 0 0 0 3.5px var(--pc, var(--sd-hairline)); }
+#story-director-modal .sd-coread-podium-col.is-1 .sd-coread-podium-face .sd-coread-face { width: 62px; height: 62px; font-size: 22px; }
+#story-director-modal .sd-coread-podium-face i { position: absolute; right: -4px; top: -4px; width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 10.5px; font-weight: 700; color: #fff; background: var(--pc, var(--sd-muted)); box-shadow: 0 0 0 2px var(--sd-card); }
+#story-director-modal .sd-coread-podium-col.is-1 { --pc: #c99a2e; }
+#story-director-modal .sd-coread-podium-col.is-2 { --pc: #9aa3ad; }
+#story-director-modal .sd-coread-podium-col.is-3 { --pc: #b0764a; }
+#story-director-modal .sd-coread-podium-col strong { max-width: 100%; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#story-director-modal .sd-coread-podium-col.is-1 strong { color: var(--sd-accent); }
+#story-director-modal .sd-coread-podium-col small b { color: var(--sd-text); font-variant-numeric: tabular-nums; }
+#story-director-modal .sd-coread-podium-step { align-self: stretch; display: flex; align-items: flex-start; justify-content: center; margin-top: 6px; border-radius: 6px 6px 0 0;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--sd-text) 13%, transparent), color-mix(in srgb, var(--sd-text) 3%, transparent)); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--sd-text) 18%, transparent); }
+#story-director-modal .sd-coread-podium-step span { font-size: 30px; font-weight: 700; line-height: 1.3; color: color-mix(in srgb, var(--sd-text) 40%, transparent); }
+#story-director-modal .sd-coread-podium-col.is-1 .sd-coread-podium-step { height: 70px; background: linear-gradient(to bottom, color-mix(in srgb, var(--sd-accent) 26%, transparent), color-mix(in srgb, var(--sd-accent) 4%, transparent)); }
+#story-director-modal .sd-coread-podium-col.is-2 .sd-coread-podium-step { height: 50px; }
+#story-director-modal .sd-coread-podium-col.is-3 .sd-coread-podium-step { height: 36px; }
+#story-director-modal .sd-coread-podium-col.is-3 .sd-coread-podium-step span { font-size: 24px; }
+#story-director-modal .sd-coread-podium-col.is-empty { visibility: hidden; }
+#story-director-modal .sd-coread-board-list { display: flex; flex-direction: column; gap: 6px; padding: 10px 0 6px; border-top: 1px solid var(--sd-hairline); }
+#story-director-modal .sd-coread-board-row { position: relative; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 14px 6px 66px; border-radius: 12px; background: var(--sd-glass-weak); overflow: hidden; }
+#story-director-modal .sd-coread-board-n { position: absolute; left: 6px; bottom: -9px; font-size: 42px; letter-spacing: -.04em; font-weight: 800; line-height: 1; color: color-mix(in srgb, var(--sd-text) 14%, transparent); font-variant-numeric: tabular-nums; pointer-events: none; }
+#story-director-modal .sd-coread-board-row .sd-coread-face { width: 34px; height: 34px; font-size: 13px; }
+#story-director-modal .sd-coread-board-row strong { flex: 1 1 auto; min-width: 0; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#story-director-modal .sd-coread-board-row small b { color: var(--sd-text); font-size: 14px; font-variant-numeric: tabular-nums; }
+
+/* 月历：点年月挑年份月份；印记不写字，各有各的样子；点一格放大，点别处收回 */
+#story-director-modal .sd-coread-calendar { overflow: visible; }
+#story-director-modal .sd-coread-month-head button.sd-coread-month-title { gap: 6px; height: 30px; padding: 0 12px !important; border-color: transparent !important; color: var(--sd-text) !important; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#story-director-modal .sd-coread-month-head button.sd-coread-month-title i { font-size: 9px; color: var(--sd-muted); transition: transform .25s ease; }
+#story-director-modal .sd-coread-month-head button.sd-coread-month-title:hover, #story-director-modal .sd-coread-month-head button.sd-coread-month-title.active { border-color: var(--sd-hairline) !important; }
+#story-director-modal .sd-coread-month-title.active i { transform: rotate(180deg); }
+#story-director-modal .sd-coread-monthpick { display: flex; flex-direction: column; gap: 10px; padding: 6px 0 4px; animation: sd-coread-fade .22s ease; }
+#story-director-modal .sd-coread-monthpick-year { display: flex; align-items: center; justify-content: center; gap: 18px; }
+#story-director-modal .sd-coread-monthpick-year strong { min-width: 5em; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
+#story-director-modal .sd-coread-monthpick-year button, #story-director-modal .sd-coread-monthpick-grid button { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 10px; color: var(--sd-text); font-size: 13px; }
+#story-director-modal .sd-coread-monthpick-year button { width: 30px; height: 30px; color: var(--sd-muted); }
+#story-director-modal .sd-coread-monthpick-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+#story-director-modal .sd-coread-monthpick-grid button { height: 40px; background: var(--sd-glass-weak); font-variant-numeric: tabular-nums; }
+#story-director-modal :is(.sd-coread-monthpick-year, .sd-coread-monthpick-grid) button:hover:not(:disabled) { background: var(--sd-glass); }
+#story-director-modal .sd-coread-monthpick-grid button.on { color: var(--sd-accent); box-shadow: inset 0 0 0 1.5px var(--sd-accent); font-weight: 600; }
+#story-director-modal :is(.sd-coread-monthpick-year, .sd-coread-monthpick-grid) button:disabled { opacity: .3; cursor: default; }
+#story-director-modal .sd-coread-month[hidden] { display: none; }
+@keyframes sd-coread-fade { from { opacity: 0; transform: translateY(-4px); } }
+#story-director-modal .sd-coread-day { transition: transform .32s cubic-bezier(.34, 1.56, .64, 1), box-shadow .25s ease, background .2s ease; }
+#story-director-modal .sd-coread-day.on { z-index: 3; transform: scale(1.22); background: var(--sd-card); box-shadow: 0 8px 22px rgba(0, 0, 0, .18), inset 0 0 0 1.5px var(--sd-text); }
+#story-director-modal .sd-coread-day.is-today.on { box-shadow: 0 8px 22px rgba(0, 0, 0, .18), inset 0 0 0 1.5px var(--sd-accent); }
+/* 印记的六种样子，颜色是 --mc */
+#story-director-modal .sd-coread-day.has-mark::after { content: ''; position: absolute; pointer-events: none; }
+#story-director-modal .sd-coread-day.mark-0::after { top: 0; right: 0; width: 13px; height: 13px; border-radius: 0 8px 0 0; background: linear-gradient(225deg, var(--mc) 50%, transparent 50%); }
+#story-director-modal .sd-coread-day.mark-1::after { inset: 3px; border-radius: 6px; border: 1.5px dashed color-mix(in srgb, var(--mc) 75%, transparent); }
+#story-director-modal .sd-coread-day.mark-2::after { left: 22%; right: 22%; bottom: 3px; height: 3px; border-radius: 3px; background: var(--mc); }
+#story-director-modal .sd-coread-day.mark-3::after { top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--mc); box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--mc) 22%, transparent); }
+#story-director-modal .sd-coread-day.mark-4 { background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--mc) 16%, transparent) 0 2px, transparent 2px 7px); }
+#story-director-modal .sd-coread-day.mark-5::after { inset: 2px; border-radius: 7px; box-shadow: inset 0 0 0 1px var(--mc), inset 0 0 0 3px var(--sd-card), inset 0 0 0 4px color-mix(in srgb, var(--mc) 55%, transparent); }
+
+/* 读过的书：立着的书，书脊朝外；点一本转过来露出封面（书脊、封面、书口三面），点别处合上。厚度 --t 跟字数走 */
+#story-director-modal .sd-coread-spines { display: flex; align-items: flex-end; gap: 4px; overflow-x: auto; overflow-y: hidden; padding: 14px 6px 10px; perspective: 900px; perspective-origin: 50% 40%; scrollbar-width: thin; }
+#story-director-modal .sd-coread-spine { all: unset; --w: 104px; --hgt: 150px; position: relative; flex: 0 0 var(--t); height: var(--hgt); cursor: pointer; transition: flex-basis .55s cubic-bezier(.22, 1, .36, 1); }
+#story-director-modal .sd-coread-spine.is-open { flex-basis: calc(var(--w) * .94 + var(--t) * .55); }
+#story-director-modal .sd-coread-spine:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 3px; border-radius: 3px; }
+#story-director-modal .sd-coread-b3d { position: absolute; top: 0; left: calc(var(--t) / 2); width: var(--w); height: 100%; transform-style: preserve-3d;
+  transform-origin: 0 50% calc(var(--t) / 2); transform: rotateY(90deg); transition: transform .55s cubic-bezier(.22, 1, .36, 1); }
+@media (hover: hover) { #story-director-modal .sd-coread-spine:not(.is-open):hover .sd-coread-b3d { transform: translateY(-6px) rotateY(90deg); } }
+#story-director-modal .sd-coread-spine.is-open .sd-coread-b3d { transform: translateY(-4px) rotateY(24deg); }
+#story-director-modal .sd-coread-b3d > span { position: absolute; top: 0; height: 100%; box-sizing: border-box; overflow: hidden; backface-visibility: hidden; }
+#story-director-modal .sd-coread-b3d-cover { left: 0; width: var(--w); transform: translateZ(var(--t)); border-radius: 1px 4px 4px 1px; box-shadow: inset 4px 0 6px -3px rgba(0, 0, 0, .35); }
+#story-director-modal .sd-coread-b3d-cover > * { border-radius: inherit; }
+#story-director-modal .sd-coread-b3d-cover .sd-reader-cover-ph { padding: 10px; font-size: 11px; }
+#story-director-modal .sd-coread-b3d-spine { left: 0; width: var(--t); transform-origin: left center; transform: rotateY(-90deg);
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 10px 0 8px; border-radius: 2px;
+  background: hsl(var(--h) 30% 40%); color: #fff; }
+/* 书脊：封面最左边那一截，模糊开；再压一层弧面的明暗 */
+#story-director-modal .sd-coread-b3d-spine > .sd-coread-b3d-strip { position: absolute !important; inset: -6px auto -6px -6px !important; width: calc(var(--w) + 12px) !important; height: calc(100% + 12px) !important; max-width: none !important; object-fit: cover; object-position: left center; filter: blur(5px) saturate(1.15); opacity: 0; z-index: 0; }
+#story-director-modal .sd-coread-b3d-spine > .sd-coread-b3d-strip.sd-reader-cover-img-on { opacity: 1; }
+#story-director-modal .sd-coread-b3d-spine::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(90deg, rgba(0, 0, 0, .28), rgba(255, 255, 255, .14) 30%, rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, .22)); }
+#story-director-modal .sd-coread-b3d-spine > :not(img) { position: relative; z-index: 2; }
+#story-director-modal .sd-coread-spine[data-tone="light"] .sd-coread-b3d-spine { color: #1d1b19; }
+#story-director-modal .sd-coread-spine[data-tone="dark"] .sd-coread-b3d-spine { text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+#story-director-modal .sd-coread-spine-title { writing-mode: vertical-rl; font-size: 12px; font-weight: 600; letter-spacing: .12em; max-height: 118px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#story-director-modal .sd-coread-b3d-spine i { font-size: 9px; opacity: .85; }
+/* 书口：一摞纸的边 */
+#story-director-modal .sd-coread-b3d-edge { left: calc(var(--w) - var(--t)); width: var(--t); transform-origin: right center; transform: rotateY(90deg) translateX(0); border-radius: 0 2px 2px 0;
+  background: repeating-linear-gradient(90deg, #f3eee2 0 1.5px, #ddd6c6 1.5px 2.5px); box-shadow: inset 0 0 6px rgba(0, 0, 0, .18); }
+/* 立着的书下面一道浅影 */
+#story-director-modal .sd-coread-spine::after { content: ''; position: absolute; left: -2px; right: -2px; bottom: -6px; height: 8px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .22), transparent); filter: blur(1px); transition: opacity .4s; }
+#story-director-modal .sd-coread-spine.is-open::after { left: 6%; right: -4%; }
+@media (prefers-reduced-motion: reduce) { #story-director-modal :is(.sd-coread-spine, .sd-coread-b3d, .sd-coread-day, .sd-coread-board, .sd-coread-board-toggle i) { transition: none; } }
+@media (max-width: 640px) {
+  #story-director-modal .sd-coread-card.sd-coread-today { min-height: 160px; }
+  #story-director-modal .sd-coread-dial { width: 132px; height: 160px; }
+  #story-director-modal .sd-coread-dial-num { font-size: 40px; padding-inline: 16px; }
+  #story-director-modal .sd-coread-pal-min b { font-size: 26px; }
+  #story-director-modal .sd-coread-day.on { transform: scale(1.4); }
+  #story-director-modal .sd-coread-dial-chip { position: static; order: 3; }
+  #story-director-modal .sd-coread-board-row { padding-left: 56px; }
+  #story-director-modal .sd-coread-board-n { font-size: 36px; }
+}
 /* R7 统计页：时段与星期竖条、速度、印记、今年 */
 #story-director-modal .sd-coread-cols { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; align-items: end; height: 96px; }
 #story-director-modal .sd-coread-cols > span { position: relative; height: 72px; display: flex; flex-direction: column; justify-content: flex-end; }
@@ -6902,7 +7023,7 @@ details.sd-reader-mcard > summary.sd-reader-mcard-head .sd-reader-inj-tag { marg
 .sd-reader-sheet-head { display: flex; align-items: center; gap: 6px; padding: 8px 8px 7px 10px; border-bottom: 1px solid var(--sd-hairline); cursor: move; touch-action: none; }
 .sd-reader-sheet-grip { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 32px; color: var(--sd-muted); opacity: .6; }
 .sd-reader-sheet-tabs { flex: 1; min-width: 0; display: flex; gap: 2px; }
-.sd-reader-sheet-tabs button, .sd-reader-anchors button {
+.sd-reader-sheet-tabs button {
   flex: 1; min-width: 0; background: transparent; border: 0; color: var(--sd-muted); font: inherit; font-size: .88em; padding: 7px 4px;
   border-radius: var(--qm-button-radius, 8px); cursor: pointer;
 }
@@ -6914,8 +7035,12 @@ details.sd-reader-mcard > summary.sd-reader-mcard-head .sd-reader-inj-tag { marg
 .sd-reader-sheet-title { font-weight: 600; color: var(--sd-text); font-size: .92em; }
 .sd-reader-sheet-group { display: flex; flex-direction: column; gap: 12px; scroll-margin-top: 44px; }
 .sd-reader-sheet-group h4 { margin: 6px 0 0; font-size: .78em; font-weight: 600; color: var(--sd-muted); letter-spacing: .08em; }
-.sd-reader-anchors { position: sticky; top: -12px; z-index: 1; display: flex; gap: 2px; margin: 0 -14px; padding: 4px 10px; background: var(--sd-folder-head); border-block: 1px solid var(--sd-hairline); }
-.sd-reader-anchors button { font-size: .82em; padding: 5px 4px; }
+/* 小标题一行：右边可放一个开关（两端对齐）或小按钮（恢复原色） */
+.sd-reader-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; margin-top: 6px; }
+.sd-reader-group-head h4 { margin: 0; }
+.sd-reader-group-head .sd-reader-preset-custom { width: 26px; height: 26px; }
+.sd-reader-group-check { display: inline-flex; align-items: center; gap: 5px; font-size: .82em; color: var(--sd-muted); cursor: pointer; }
+.sd-reader-group-check input { margin: 0; }
 .sd-reader-sheet-tools { display: flex; flex-wrap: wrap; gap: 8px; }
 .sd-reader-src.is-theme { width: 6px; height: 6px; border-radius: 50%; background: var(--sd-accent); display: inline-block; flex: 0 0 auto; }
 .sd-reader-src.is-locked { color: var(--sd-accent); font-size: 10px; display: inline-flex; }
@@ -6929,8 +7054,15 @@ details.sd-reader-mcard > summary.sd-reader-mcard-head .sd-reader-inj-tag { marg
 .sd-reader-lock.active { color: var(--sd-accent); opacity: 1; }
 .sd-reader-swatch { position: relative; flex: 0 0 auto; width: 46px; height: 28px; box-sizing: border-box; border-radius: var(--qm-button-radius, 8px); border: 1px solid var(--sd-border); background: var(--sw); overflow: hidden; cursor: pointer; }
 .sd-reader-swatch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
-.sd-reader-color-row code { color: var(--sd-text); font-size: .92em; }
-.sd-reader-font-row > b { width: auto !important; flex: 1; min-width: 0; text-align: left !important; font-weight: 500 !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* ST 给 code 铺了深底：这里只是一行色值，不要底 */
+.sd-reader-color-row code { color: var(--sd-text) !important; background: transparent !important; border: 0; padding: 0; font-size: .92em; }
+/* 字体：当前那款是一个按钮（用它自己的字写），点开在下面列出全部 */
+.sd-reader-font-pick { flex: 1; min-width: 0; height: 32px; padding: 0 10px; text-align: left; border: 1px solid var(--sd-border); border-radius: var(--qm-button-radius, 8px); background: transparent; color: var(--sd-text); font-size: .95em; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-reader-font-pick.active { border-color: var(--sd-accent); }
+.sd-reader-fontlist { display: flex; flex-direction: column; max-height: 232px; overflow-y: auto; overscroll-behavior: contain; margin-top: -4px; padding: 4px; border: 1px solid var(--sd-hairline); border-radius: var(--qm-card-radius, 10px); background: var(--sd-glass-weak); scrollbar-width: thin; }
+.sd-reader-font-opt { flex: 0 0 auto; padding: 8px 10px; border: 0; border-radius: var(--qm-button-radius, 7px); background: transparent; color: var(--sd-text); font-size: 1.02em; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-reader-font-opt:hover { background: color-mix(in srgb, var(--sd-accent) 8%, transparent); }
+.sd-reader-font-opt.active { color: var(--sd-accent); background: color-mix(in srgb, var(--sd-accent) 12%, transparent); }
 @media (max-width: 640px) {
   .sd-reader-sheet {
     left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: min(68%, 560px); opacity: 1;

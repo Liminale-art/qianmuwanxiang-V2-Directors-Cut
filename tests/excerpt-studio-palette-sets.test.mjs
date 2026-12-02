@@ -64,23 +64,28 @@ function fakeUi() {
 }
 const walk = (n, out = []) => { out.push(n); for (const c of n.children || []) walk(c, out); return out; };
 
-test('the avatar picker: one row of 这条摘录的角色 / USER / CHAR, each showing its own list', () => {
+test('the avatar picker: USER / CHAR, the excerpt’s own people first with a tag, not listed twice', () => {
   const picks = [];
-  const {node} = buildAvatarPicker({ui: fakeUi(), characters: [{name: '阿杰', file: 'a.png'}], personas: [{name: '我', file: 'me.png'}, {name: '旅人', file: 'trip.png'}],
-    current: {avatar: 'pick', kind: 'user', file: 'trip.png', name: '旅人'}, thumb: ({kind, file}) => `${kind}:${file}`, onPick: bind => picks.push(bind)});
+  const related = {users: [{name: '旅人', file: 'trip.png', bind: {avatar: 'pick', kind: 'user', file: 'trip.png', name: '旅人'}}],
+    chars: [{name: '阿杰', file: 'a.png', bind: {avatar: 'char'}}]};
+  const {node} = buildAvatarPicker({ui: fakeUi(), characters: [{name: '阿杰', file: 'a.png'}, {name: '小林', file: 'b.png'}], personas: [{name: '我', file: 'me.png'}, {name: '旅人', file: 'trip.png'}],
+    related, current: {avatar: 'pick', kind: 'user', file: 'trip.png', name: '旅人'}, thumb: ({kind, file}) => `${kind}:${file}`, onPick: bind => picks.push(bind)});
   const tabs = walk(node).filter(n => n.attrs.role === 'tab');
-  assert.deepEqual(tabs.map(n => n.textContent), ['这条摘录的角色', 'USER', 'CHAR']);
-  assert.equal(tabs[1].attrs['aria-selected'], 'true', 'a picked persona opens on USER');
+  assert.deepEqual(tabs.map(n => n.textContent), ['USER', 'CHAR']);
+  assert.equal(tabs[0].attrs['aria-selected'], 'true', 'a picked persona opens on USER');
   const names = () => walk(node).filter(n => n.className === 'qm-xs-avatar-name').map(n => n.textContent);
-  assert.deepEqual(names(), ['当前人设', '我', '旅人']);
+  const tags = () => walk(node).filter(n => n.className === 'qm-xs-avatar-tag').map(n => n.textContent);
+  assert.deepEqual(names(), ['旅人', '当前人设', '我']);
+  assert.deepEqual(tags(), ['本摘录相关角色']);
   assert.ok(walk(node).some(n => n.className === 'qm-xs-avatar-row is-current' && walk(n).some(k => k.textContent === '旅人')));
   walk(node).filter(n => n.className?.startsWith?.('qm-xs-avatar-row')).find(n => walk(n).some(k => k.textContent === '我')).listeners.click();
   assert.deepEqual(picks.pop(), {avatar: 'pick', kind: 'user', file: 'me.png', name: '我'});
-  tabs[2].listeners.click();
-  assert.deepEqual(names(), ['阿杰']);
-  tabs[0].listeners.click();
-  assert.deepEqual(names(), ['这条摘录的角色']);
-  assert.equal(walk(node).find(n => n.tag === 'input').hidden, true, 'no search on the single-row tab');
+  tabs[1].listeners.click();
+  assert.deepEqual(names(), ['阿杰', '小林']);
+  const top = walk(node).filter(n => n.className?.startsWith?.('qm-xs-avatar-row'))[0];
+  assert.ok(walk(top).some(n => n.tag === 'img' && n.src === 'char:a.png'), 'the excerpt’s character shows its face');
+  top.listeners.click();
+  assert.deepEqual(picks.pop(), {avatar: 'char'}, 'choosing it binds 这条摘录的角色 (follows the excerpt)');
 });
 
 test('a few selected characters can take their own font and size: stored on the span, drawn with the resolved family', async () => {

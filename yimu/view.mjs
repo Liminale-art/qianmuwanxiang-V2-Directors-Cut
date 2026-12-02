@@ -48,10 +48,12 @@ const SETTINGS = [
     ['variables', '变量记录', 'checkbox'],
     ['variableBy', '由谁记录', 'select'],
     ['recollect', '私忆存录', 'checkbox'],
+    ['recollectFloors', '每几层存录一次', 'number', 0],
     ['recollectMax', '每次最多带入片段', 'number', 1],
     ['companionShareCustom', '允许伴读使用自定义切片', 'checkbox'],
 ];
-const BLANK_ZERO = new Set(['budget']);
+// 私忆「每几层存录一次」留空（0）＝跟着自动总结一起存录。
+const BLANK_ZERO = new Set(['budget', 'recollectFloors']);
 // 「每次最多注入切片」0 表示不限，按普通数字显示。
 const STAGE_BASES = [{ id: 'tokens', name: '记忆切片 token 数' }, { id: 'slices', name: '记忆切片份数' }];
 // 变量记录由谁记：忆幕（回复落定后用忆幕的模型读这一层）或正文模型（回复末尾顺带写）。
@@ -388,7 +390,7 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
         ['stage', '阶段总结', ['stageAuto', 'stageBasis', 'stageThreshold', 'stageRecent', 'stageChars']],
         ['heart', '心迹脉络', ['diary', 'diaryChars', 'diaryInject', 'chronicle', 'chronicleChars', 'thoughts', 'thoughtChars', 'thoughtCooldown', 'thoughtInject']],
         ['variables', '变量记录', ['variables', 'variableBy']],
-        ['recollect', '私忆存录', ['recollect', 'recollectMax']],
+        ['recollect', '私忆存录', ['recollect', 'recollectFloors', 'recollectMax']],
         ['extra', '附加功能', ['companionShareCustom']],
     ]) {
         const group = el('section', `ym-card ym-settings-group${name === 'budget' ? ' ym-budget-group' : ''}${name === 'extra' ? ' ym-extra-settings' : ''}`);
@@ -402,7 +404,7 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
         if (type !== 'textarea' && type !== 'select') input.type = type;
         if (type === 'checkbox') input.className = 'ym-switch';
         if (min !== undefined) { input.min = String(min); input.step = '1'; }
-        if (type === 'number') input.placeholder = key === 'budget' ? '留空自动' : String(DEFAULTS[key] ?? '');
+        if (type === 'number') input.placeholder = key === 'budget' ? '留空自动' : key === 'recollectFloors' ? '跟随总结' : String(DEFAULTS[key] ?? '');
         const readInput = event => {
             if (settingsDraftRevision === null || settingsSaveFailed) settingsDraftRevision = state.document?.configRevision ?? 0;
             settingsSaveFailed = false;

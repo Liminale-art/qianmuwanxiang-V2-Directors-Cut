@@ -447,23 +447,27 @@ export function createFontLibrary({ getOwner, save, resolveNamespace, isCurrent,
   function detach() { close(); removeEntry?.(); removeEntry = null; attached = null; }
   function dispose() { disposed = true; lifecycle++; operation++; detach(); release(); busy = false; }
   function activate() { if (disposed) { disposed = false; lifecycle++; } }
-  // 书摘成图的字体来源：列字体库里的字体，按需注册（只给成图页用，不改正文与界面的字体）。
+  // 书摘成图与阅读页的字体来源：列字体库里的字体，按需注册（只给用的那一页，不改正文与界面的字体）。
+  // 几处同时开着（阅读页里打开书摘成图）时各记各的，留住的是它们的并集，一处放手不连带另一处。
+  const holders = new Set();
+  const holdAll = () => runtime?.hold([...holders].flatMap(set => [...set]));
   function excerptFonts() {
     const used = new Set();
+    holders.add(used);
     const fontOf = id => { try { return read().fonts.find(font => font.id === id) || null; } catch { return null; } };
     return Object.freeze({
       list: () => { try { return read().fonts.map(font => ({ id: font.id, name: font.name })); } catch { return []; } },
       async family(id) {
         const token = await ensure(), font = fontOf(id);
         if (!font || !current(token)) return null;
-        used.add(id); runtime.hold([...used]);
+        holders.add(used); used.add(id); holdAll();
         return runtime.use(font, read().previewText);
       },
       async faces(id) {
         if (!used.has(id) && !(await this.family(id))) return [];
         return runtime?.exportFaces(id) || [];
       },
-      release() { used.clear(); runtime?.hold([]); if (runtime && !disposed) void sync().catch(() => {}); },
+      release() { used.clear(); holders.delete(used); holdAll(); if (runtime && !disposed) void sync().catch(() => {}); },
     });
   }
   return { attach, detach, sync, dispose, activate, action, read, excerptFonts };

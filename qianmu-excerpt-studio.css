@@ -411,6 +411,7 @@
 .qm-xs-avatar-face { flex: none; width: 32px; height: 32px; overflow: hidden; border-radius: 50%; background: var(--xs-soft); }
 .qm-xs-avatar-face img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .qm-xs-avatar-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qm-xs-avatar-tag { flex: none; padding: 1px 6px; border-radius: 999px; background: var(--xs-tint); color: var(--xs-accent); font-size: 10px; font-weight: 500; line-height: 16px; }
 /* 从分镜图库选图：方格缩略图，三列（窄屏也是三列，格子随宽度变）。 */
 .qm-xs-gallery-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-content: start; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .qm-xs-gallery-tile { position: relative; aspect-ratio: 1; padding: 0; overflow: hidden; border: 1px solid var(--xs-line); --xs-r: 8px; border-radius: var(--xs-r); background: var(--xs-soft); }

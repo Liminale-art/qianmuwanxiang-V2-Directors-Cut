@@ -5,7 +5,7 @@ import { readerTypography, typographyCss, baseCss, highlightGroup, highlightCss,
 import { sanitizeBookCss } from '../features/reader/qianmu-reader-css.js';
 
 test('the resolved typography takes the reader settings, clamped, with the old defaults', () => {
-  const plain = { letterSpacing: 0, indent: 'book', headAlign: 'book', headSize: 'book', bookFonts: true };
+  const plain = { letterSpacing: 0, indent: 'book', headAlign: 'book', headSize: 'book', bodyFont: '', quoteFont: '' };
   assert.deepEqual(readerTypography({}, {}), { fontSize: 19, lineHeight: 1.9, paraSpacing: 1, justify: false, styled: false, comic: false, ...plain });
   assert.deepEqual(readerTypography({ fontSizePx: 26, lineHeight: 2.3, paraSpacing: 1.6, justify: true }, { styled: true }),
     { fontSize: 26, lineHeight: 2.3, paraSpacing: 1.6, justify: true, styled: true, comic: false, ...plain });
@@ -68,15 +68,18 @@ test('at render time a book font-family without an embedded font falls back to t
   assert.match(sanitizeBookCss(css), /p\{font-family:serif;text-indent:2em\}/, 'import keeps the book CSS as it was');
 });
 
-test('R3 items: letter spacing, indent, heading align and size, book fonts; nothing is emitted at their defaults', () => {
-  const t = readerTypography({ letterSpacing: 0.05, indent: 3, headAlign: 'center', headSize: 1.5, bookFonts: false }, { styled: true });
-  assert.deepEqual([t.letterSpacing, t.indent, t.headAlign, t.headSize, t.bookFonts], [0.05, 3, 'center', 1.5, false]);
+test('R3 items: letter spacing, indent, heading align and size, reader fonts; nothing is emitted at their defaults', () => {
+  const t = readerTypography({ letterSpacing: 0.05, indent: 3, headAlign: 'center', headSize: 1.5, bodyFont: 'kai', quoteFont: 'sans' }, { styled: true });
+  assert.deepEqual([t.letterSpacing, t.indent, t.headAlign, t.headSize, t.bodyFont, t.quoteFont], [0.05, 3, 'center', 1.5, 'kai', 'sans']);
   const css = typographyCss(t);
   assert.match(css, /:not\(:where\(h1, h2, h3, h4, h5, h6, blockquote, pre, table, figure, \.qm-center\) \*\)\{letter-spacing:0\.05em;\}/, 'letter spacing on body paragraphs only');
   assert.match(css, /\.qm-book-root:not\(\.qm-measure\) \.qm-body [^{]+:not\(\.qm-al\)\{text-indent:3em;\}/, 'indent skips centred paragraphs and pauses while they are measured');
   assert.match(css, /\.qm-body :where\(h1, h2, h3, h4, h5, h6\)\{text-align:center;\}/);
   assert.match(css, /\.qm-body :where\(h1, h2\)\{font-size:calc\(var\(--qm-fs\) \* 1\.5\);\}\.qm-body :where\(h3, h4, h5, h6\)\{font-size:calc\(var\(--qm-fs\) \* 1\.2\);\}/);
-  assert.match(css, /\.qm-html,\.qm-body,\.qm-body :where\(\*\):not\(\.qm-q\)\{font-family:inherit;\}/, 'book fonts off: the reading font, quotes keep theirs');
+  assert.match(css, /\.qm-book-root\{font-family:[^}]*KaiTi[^}]*\}\.qm-html,\.qm-body,\.qm-body :where\(\*\):not\(\.qm-q, \.qm-q \*\)\{font-family:inherit;\}/, 'a picked body font wins over the book’s own fonts; quotes keep theirs');
+  assert.match(css, /\.qm-q\{font-family:[^}]*Microsoft YaHei[^}]*\}\.qm-q :where\(\*\)\{font-family:inherit;\}/);
+  const lib = typographyCss(readerTypography({ bodyFont: 'lib-1' }, { styled: false }));
+  assert.doesNotMatch(lib, /font-family/, 'a library font not yet registered writes nothing (the outer font shows meanwhile)');
   assert.equal((css.match(/!important/g) || []).length, 2);
   const plain = typographyCss(readerTypography({}, { styled: true }));
   assert.doesNotMatch(plain.slice(plain.indexOf('.qm-body{')), /letter-spacing|text-indent|font-family|:where\(h1, h2\)\{/);
