@@ -111,7 +111,7 @@ test('an unknown position or a missing selection is skipped without asking Yimu'
 
 // ---- index.js wiring ----
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
-function host({linked = true, busy = false} = {}) {
+function host({linked = true, busy = false, autoText = false} = {}) {
   const trace = [], prompts = [], toasts = [];
   const bridge = {linkAvailable: () => linked, linkStatus: async () => null};
   const c = vm.createContext({trace, prompts, toasts, formatReadLabel, Number, Date,
@@ -127,7 +127,10 @@ function host({linked = true, busy = false} = {}) {
     offerLinkUpdate: async (given, captured, ui) => { trace.push(['offer', given === bridge, captured]); return c.next?.(ui); },
     runLink: async (given, captured, ui) => { trace.push(['run', given === bridge, captured]); return c.next?.(ui); },
     coreadPromptText: async (...args) => { prompts.push(args); return '记一笔'; }, confirmDialog: async (...args) => { prompts.push(args); return true; },
-    toast: (...args) => toasts.push(args)});
+    toast: (...args) => toasts.push(args),
+    coreadMemory: () => ({autoDistillText: autoText}), coreadDialogBucket: id => `scope::${id}`,
+    coreadDistillReadText: async (m, options) => { trace.push(['distill', options.maxBatches, !!c.readerView]); return {ok: true, made: 1}; }});
+  c.readerDialog.loaded = true; c.readerDialog.bucket = 'scope::book';
   vm.runInContext(['coreadCloseReader', 'coreadCaptureLink', 'coreadOfferLinkUpdate'].map(section).join('\n'), c);   // the second section carries `let coreadLinkState`
   return {c, trace, prompts, toasts};
 }
@@ -138,10 +141,13 @@ test('the reader records who, which book and how far before it tears down, and o
   const {c, trace} = host();
   c.coreadCloseReader();
   assert.equal(c.readerView, null); assert.equal(c.readerContentCache, null);
-  const plain = JSON.parse(JSON.stringify(trace));
-  assert.deepEqual(plain.slice(0, 5), ['saved', ['boundary', 'book', true], 'unmounted', 'rendered', ['offer', true, expected]],
-    'the position is taken while the reader is still open; the offer starts after the modal is repainted and is not awaited');
+  assert.deepEqual(JSON.parse(JSON.stringify(trace)), ['saved', ['boundary', 'book', true], 'unmounted', 'rendered'], 'the position is taken while the reader is still open; nothing waits on the close');
   await settle();
+  assert.deepEqual(JSON.parse(JSON.stringify(trace)).at(-1), ['offer', true, expected], 'the offer starts after the modal is repainted');
+  assert.ok(!trace.some(step => step[0] === 'distill'), 'with 自动总结正文 off nothing is summarised at close');
+  const on = host({autoText: true}); on.c.coreadCloseReader(); await settle(); await settle();
+  assert.deepEqual(JSON.parse(JSON.stringify(on.trace)).slice(-2), [['distill', 1, false], ['offer', true, expected]], 'with it on: the tail of the read text is summarised first (one batch, after the UI closed), then the offer');
+  assert.equal(on.toasts.length, 1);
 });
 
 test('the offer hands the dialog texts to the reader popup and failures to a toast, and never throws into the close path', async () => {
@@ -184,7 +190,7 @@ test('the input popup takes custom buttons and a placeholder without changing it
   assert.match(body, /async function coreadPromptText\(title, label, defaultValue = '', \{ okButton = '确定', cancelButton = '取消', placeholder = '' \} = \{\}\)/);
   assert.match(body, /new Popup\(header, context\.POPUP_TYPE\.INPUT, String\(defaultValue \|\| ''\), \{ okButton, cancelButton \}\)/);
   assert.match(body, /if \(placeholder && popup\.mainInput\) popup\.mainInput\.placeholder = placeholder;/);
-  assert.match(source, /if \(linkCapture\) void coreadOfferLinkUpdate\(linkCapture\);/);
+  assert.match(source, /if \(linkCapture\) void tail\.then\(\(\) => coreadOfferLinkUpdate\(linkCapture\)\);/);
   assert.match(source, /readDictionary: bound => coreadDictFor\(bound\),/);
 });
 

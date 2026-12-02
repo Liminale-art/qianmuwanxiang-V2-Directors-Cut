@@ -8,6 +8,9 @@ import {bridgeSourceValid} from './story-contract.mjs';
 import {createStoryHandlers} from './story-store.mjs';
 import {createBackupHandlers} from './backup-store.mjs';
 import {validateGeneratedLength} from './scene-contract.mjs';
+import {carryHeart} from './heart-contract.mjs';
+import {carryVariables} from './variable-contract.mjs';
+import {carryRecollect} from './recollect-contract.mjs';
 
 const STORE_DIRECTORY = '.yimu';
 const MAX_DOCUMENT_BYTES = 64 * 1024 * 1024;
@@ -781,6 +784,61 @@ export function createYimuStore({hostCwd = process.cwd(), io = fs, lockTimeoutMs
         });
     }
 
+    // ST 原生分支（用户 2026-12-02：先问再带）：分出来的聊天 chat_metadata 里带着 main_chat（原聊天的文件名，同一个角色）。
+    // 这个聊天还没有忆幕记忆时，按「两边从头一致的最后一层」截，把原聊天那一层以前的记忆复制成这个聊天自己的一份：
+    // 只收楼层指纹在新聊天里对得上的切片、父切片都在的阶段；带着别处出处的（续接来的）照带；心迹、变量、私忆按续接规则截。
+    // dry：只算能带多少（问用户之前用），不写。原聊天被删了也行：这时按切片自己记的指纹核，截点取最后一条对得上的切片。
+    async function manageBranch(request, body) {
+        const ctx = context(request);
+        await prepare(ctx);
+        const target = normalizeStoreBinding(body?.target), sourceFile = body?.sourceFile;
+        if (typeof sourceFile !== 'string' || !sourceFile || sourceFile.length > 240 || /[\u0000-\u001f/\\]/.test(sourceFile) || sourceFile === target.file) fail('manage', '原聊天无效', 400);
+        const targetHashes = [];
+        await requireSource(ctx, target, null, [], (message, floor, hash) => targetHashes.push(hash));
+        const sourceName = chatStorageName({avatar: target.avatar, file: sourceFile});
+        const source = await readFile(ctx, sourceName, contract.validateDocument, () => null);
+        if (!source.value || source.value.movedTo || equal(source.value.binding, target)) return {copied: false, missing: true};
+        let prefix = null;
+        try {
+            const sourceHashes = [];
+            await requireSource(ctx, source.value.binding, null, [], (message, floor, hash) => sourceHashes.push(hash));
+            prefix = 0;
+            while (prefix < sourceHashes.length && prefix < targetHashes.length && sourceHashes[prefix] === targetHashes[prefix]) prefix++;
+        } catch (caught) {
+            if (!['yimu_source_missing', 'yimu_source_changed', 'yimu_source_identity', 'yimu_source_access'].includes(caught?.code)) throw caught;
+        }
+        const from = source.value, kept = new Set();
+        const fits = entry => contract.sourceRanges(entry).every(range => prefix === null || range.end <= prefix) && contract.sourceMatches(entry.source, targetHashes);
+        for (const entry of from.entries) {
+            if (entry.status === 'deleted' || entry.kind === 'stage') continue;
+            if (entry.origin || !entry.source ? true : fits(entry)) kept.add(entry.id);
+        }
+        // 阶段：父切片都留下了才留。
+        for (const entry of from.entries) if (entry.kind === 'stage' && entry.status !== 'deleted' && entry.source?.parents?.every(ref => kept.has(ref.id))) kept.add(entry.id);
+        const entries = from.entries.filter(entry => kept.has(entry.id));
+        const cutoff = prefix ?? entries.filter(entry => entry.kind === 'summary' && !entry.origin).reduce((max, entry) => Math.max(max, ...contract.sourceRanges(entry).map(range => range.end)), 0);
+        const slices = entries.filter(entry => entry.kind === 'summary').length;
+        if (!cutoff || !entries.length) return {copied: false, empty: true, cutoff};
+        if (body?.dry === true) return {copied: false, dry: true, cutoff, slices, title: from.binding.file};
+        const storage = chatStorageName(target);
+        return exclusive(ctx, storage, async () => {
+            const existing = await documentRead(ctx, target);
+            if (existing.fingerprint) return {copied: false, exists: true};
+            const document = {...clone(from), binding: target, entries: clone(entries), revision: 1};
+            delete document.movedTo; delete document.creation;
+            document.entryOrder = (from.entryOrder || []).filter(id => kept.has(id));
+            const observations = (from.observations || []).filter(item => item.floor <= cutoff);
+            if (observations.length) document.observations = clone(observations); else delete document.observations;
+            for (const [key, carry] of [['heart', carryHeart], ['variables', carryVariables], ['recollect', carryRecollect]]) {
+                const value = carry(from[key], cutoff);
+                if (value) document[key] = value; else delete document[key];
+            }
+            contract.validateDocument(document);
+            await writeFile(ctx, storage, document, null, contract.validateDocument);
+            return {copied: true, cutoff, slices};
+        });
+    }
+
     // 删除一个聊天的忆幕文件。必须同时给出文件名与它记的聊天身份，且修订号没变——
     // 避免列表显示之后那份记忆又有了新内容，却被这里按旧印象删掉。聊天原文从不触碰。
     async function manageDelete(request, body) {
@@ -829,5 +887,5 @@ export function createYimuStore({hostCwd = process.cwd(), io = fs, lockTimeoutMs
         }
     }
 
-    return Object.freeze({read, change, defaults, rename, recallSource, manageList, manageDelete, manageAssign, manageFollow, ...stories, ...backups});
+    return Object.freeze({read, change, defaults, rename, recallSource, manageList, manageDelete, manageAssign, manageFollow, manageBranch, ...stories, ...backups});
 }

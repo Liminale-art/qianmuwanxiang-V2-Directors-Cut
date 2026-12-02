@@ -155,6 +155,19 @@ export function createHost({
         });
     }
 
+    // ST 原生分支：chat_metadata.main_chat 是分出来的那个原聊天的文件名（同一个角色）。不是分支就是空串。
+    function branchOrigin() {
+        const file = text(context().chatMetadata?.main_chat);
+        return file && file !== text(context().chatId || context().getCurrentChatId?.()) ? file : '';
+    }
+    // 分支后头一次打开：问一次要不要带上原聊天截点以前的记忆（用户 2026-12-02：先问再带）。
+    async function confirmBranch({title = '', cutoff = 0, slices = 0} = {}) {
+        const popup = context().Popup?.show;
+        if (typeof popup?.confirm !== 'function') return false;
+        return await popup.confirm('带上原聊天的记忆？', `这个聊天是从「${title}」分出来的。要带上那边第 ${shownFloor(cutoff)} 层以前的忆幕记忆（${slices} 条切片）吗？不带就当新聊天，以后不再问。`,
+            {okButton: '带上', cancelButton: '不带'}) === 1;
+    }
+
     async function confirmStoryBoundary({ranges} = {}) {
         if (!Array.isArray(ranges) || !ranges.length || ranges.some(range => !Number.isSafeInteger(range?.start)
             || !Number.isSafeInteger(range?.end) || range.start < 1 || range.end < range.start)) throw new Error('续接边界范围无效，未调用总结 API');
@@ -583,7 +596,7 @@ export function createHost({
         return body?.dataset ? body.dataset.generating === 'true' : null;
     }
 
-    return { floors, snapshot, generate, profiles, busyGenerating, characters, clear, offer, offerHeart, lastReply, rewriteReply, veilHeart, stopHeartVeil, prepare, applyPrepared, setHidden, applyHidden, subscribe, openStory, openBackup, confirmStoryBoundary,
+    return { floors, snapshot, generate, profiles, busyGenerating, characters, clear, offer, offerHeart, lastReply, rewriteReply, veilHeart, stopHeartVeil, prepare, applyPrepared, setHidden, applyHidden, subscribe, openStory, openBackup, confirmStoryBoundary, branchOrigin, confirmBranch,
         connectionApi,
         // 最终请求的 token 数量用 ST 自己的分词器算，取不到时由调用方退回估算。
         countTokens: value => {

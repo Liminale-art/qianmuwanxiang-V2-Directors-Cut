@@ -340,6 +340,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 if (!equalBinding(live.binding, snapshot.binding)) return;
                 state.snapshot = live;
                 adopt(snapshot.binding, data);
+                if (state.document?.revision === 0 && !state.document.entries.length) void offerBranch(snapshot.binding);
                 const inspection = await inspectSources(state.document, live.messages);
                 for (const entry of state.document.entries) {
                     if (state.invalidSourceIds.includes(entry.id) && entry.status === 'active' && !inspection.invalid.some(i => i.id === entry.id)) inspection.invalid.push({ id: entry.id, revision: entry.revision });
@@ -1001,6 +1002,27 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         }
         closeLog(log, { status: 'success' });
         variableWarned = false;
+    }
+    // ST 原生分支后头一次打开（用户 2026-12-02：先问再带）：这个聊天还没有忆幕记忆、又是从别的聊天分出来的，
+    // 问一次要不要带上原聊天截点以前的记忆。答过（带或不带）这台设备上就不再问；原聊天没有记忆或截不出东西时不问。
+    const branchAsked = new Set();
+    const branchKey = binding => `yimu:branch-asked:${bindingKey(binding)}`;
+    async function offerBranch(binding) {
+        const key = bindingKey(binding);
+        if (branchAsked.has(key) || typeof api.manageBranch !== 'function' || typeof host.branchOrigin !== 'function') return;
+        try {
+            if (roundStore?.getItem(branchKey(binding))) return;
+            const sourceFile = host.branchOrigin();
+            if (!sourceFile) return;   // 不是分支（或 ST 还没写好分支记号）：下次读取再看
+            branchAsked.add(key);
+            const plan = await api.manageBranch(binding, sourceFile, { dry: true }).catch(error => { branchAsked.delete(key); throw error; });
+            if (!plan?.dry || !plan.cutoff || disposed || !isCurrent(binding)) return;
+            const yes = await host.confirmBranch({ title: plan.title || sourceFile, cutoff: plan.cutoff, slices: plan.slices || 0 });
+            try { roundStore?.setItem(branchKey(binding), yes ? 'carried' : 'declined'); } catch { /* 记不下就下次再问 */ }
+            if (!yes || disposed || !isCurrent(binding)) return;
+            const result = await api.manageBranch(binding, sourceFile);
+            if (result?.copied) { notice(`已带上原聊天第 ${shownFloor(result.cutoff)} 层以前的记忆`, 'success'); if (isCurrent(binding)) void refresh({ quiet: true }); }
+        } catch (error) { console.warn('[忆幕] 分支的记忆没有带上：', error?.message || error); }
     }
     // 私忆单独存录（用户 2026-12-02）：设了「每几层存录一次」，回复落定后攒够层数就用忆幕的模型读这几层、拾亲历片段。
     // 和忆幕来记变量排在同一条队里，免得同时写撞在一起；失败只提示一次，下一次落定时再试。
