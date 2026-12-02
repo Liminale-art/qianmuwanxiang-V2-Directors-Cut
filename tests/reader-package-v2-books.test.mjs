@@ -79,6 +79,8 @@ test('a v2 book exports docs, footnotes, css, fonts and its source file, and res
   // 新书的书记录保留自己的 meta（语言、出版方），chapters 原样
   const record = target.stores.books.get('v2');
   assert.equal(record.format, 2);
+  assert.equal('fullText' in record, false, 'S6: the empty fullText of a new book is not carried any more');
+  assert.equal([...target.stores.books.values()].find(item => item.format !== 2)?.fullText, 'old', 'an old book keeps its full text');
   assert.equal(record.meta.publisher, '占位社');
   assert.deepEqual(record.chapters, v2Record().chapters);
   assert.deepEqual(coread.books.map(b => b.id).sort(), ['old', 'v2']);

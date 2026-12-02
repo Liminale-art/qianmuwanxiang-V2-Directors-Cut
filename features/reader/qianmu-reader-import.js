@@ -77,7 +77,7 @@ export function buildTxtBook(analysis, { title, author, source }) {
     format: 2, projectionVersion: PROJECTION_VERSION,
     parser: { name: 'txt', version: TXT_PARSER_VERSION },
     meta: { title, author: author || '', lang: '', identifier: '', publisher: '', mode: 'text' },
-    source, chapters, fullText: '', sig: projectionSignature(chapters),
+    source, chapters, sig: projectionSignature(chapters),
     units: analysis.units.map(u => ({ title: u.title, kind: u.kind, start: u.start, length: u.length, parts: [] })),
     spine: [], toc: analysis.toc, tocSource: 'rule', landmarks: [],
     pageProgression: 'ltr', writing: 'horizontal-tb', css: [], fonts: [], images: {}, footnotes: { count: 0 },
@@ -110,7 +110,7 @@ export async function buildEpubBook(parsed, bookId, { title, author, source }, p
     format: 2, projectionVersion: PROJECTION_VERSION,
     parser: parsed.parser || { name: 'epub', version: EPUB_PARSER_VERSION },
     meta: { title, author: author || '', lang: parsed.meta.lang || '', identifier: parsed.meta.identifier || '', publisher: parsed.meta.publisher || '', mode: 'text' },
-    source, chapters: parsed.chapters, fullText: '', sig: projectionSignature(parsed.chapters),
+    source, chapters: parsed.chapters, sig: projectionSignature(parsed.chapters),
     units: parsed.units, spine: parsed.spine, toc: parsed.toc, tocSource: parsed.tocSource, landmarks: parsed.landmarks,
     pageProgression: parsed.pageProgression, writing: parsed.writing,
     css: parsed.css.map(c => c.n), fonts: parsed.fonts.map(f => ({ n: f.n, family: f.family, weight: f.weight, style: f.style })),
@@ -139,7 +139,7 @@ export function shelfEntryOf(bookId, record, { hasCover, imageCount, addedAt = D
   return {
     id: bookId, title: record.meta.title, author: record.meta.author || '',
     addedAt, lastReadAt: 0, chapterCount: record.units.length, charCount,
-    tags: [], boundChar: '', progress: 0, lastChapterIndex: 0, lastOffset: 0, lastScrollRatio: 0, noteCount: 0, ragEnabled: false,
+    tags: [], boundChar: '', progress: 0, lastChapterIndex: 0, lastOffset: 0, noteCount: 0, ragEnabled: false,
     hasCover: !!hasCover, imageCount: imageCount || 0, mode: 'text', pageCount: 0,
     fmt: 2, projSig: record.sig, srcSha: String(record.source?.sha256 || '').slice(0, 16), writing: record.writing || 'horizontal-tb',
   };

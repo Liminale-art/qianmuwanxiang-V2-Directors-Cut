@@ -7,7 +7,7 @@ import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, 
 import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOptions, recentInterludeHint } from './qianmu-creative-runtime.js?v=1.59.484';
 import { readGagaMemoryContext } from './qianmu-memory-context.js?v=1.59.448';
 import {resolveImageAccountNamespace} from './qianmu-account-identity.js';
-import { inspectAccountFiles, cleanAccountFiles } from './qianmu-account-file-cleanup.js?v=1.59.653';
+import { inspectAccountFiles, cleanAccountFiles } from './qianmu-account-file-cleanup.js?v=1.59.654';
 import {createYimuCompanionBridge, offerLinkUpdate, runLink, formatReadLabel} from './qianmu-yimu-companion.js';
 import {captureForeignAccountOriginals,persistStoryboardGatewayImage,storyboardImageExtension} from './qianmu-storyboard-result-inbox.js';
 import {drainStoryboardDeliveries} from './qianmu-storyboard-delivery-drain.js';
@@ -21,7 +21,7 @@ import {attachSettingsPersistence} from './qianmu-settings-persistence.js?v=1.59
 import {createSettingsSidecars} from './qianmu-settings-sidecars.js?v=1.59.529';
 import {createReaderChatSync} from './qianmu-reader-chat-sync.js?v=1.59.531';
 import {createTtsFavoritesSync} from './qianmu-tts-favorites-sync.js?v=1.59.531';
-import {createReaderCoverSync} from './qianmu-reader-cover-sync.js?v=1.59.653';
+import {createReaderCoverSync} from './qianmu-reader-cover-sync.js?v=1.59.654';
 import {createReaderNotesSync} from './qianmu-reader-notes-sync.js';
 import {scheduleQianmuIdlePreload} from './qianmu-idle-preload.js?v=1.59.484';
 globalThis.qianmuPerf ||= createPerfProbe();
@@ -33,15 +33,15 @@ import {readBuiltinFont} from './qianmu-font-builtins.js';
 import {scanTtsFloor,followTextOrder} from './features/tts/qianmu-tts-floor-ui.js?v=1.59.484';
 import {clearRichProseRuns,proseLayoutTargets,prepareRichProseRuns,clearProseBreakMarks,changedProseRoots,syncDropCap,markProseBreaks,markDropCaps,clearDropCapInk} from './qianmu-prose-rich-compat.js?v=1.59.414';
 import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from './qianmu-hive-commands.js?v=1.59.477';
-import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './qianmu-usage-tracker.js?v=1.59.653';
-import { openUsagePanel } from './qianmu-usage-view.js?v=1.59.653';
-import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.653';
-import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.653';
-import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './qianmu-quick-dial.js?v=1.59.653';
-import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './qianmu-storage-card.js?v=1.59.653';
-import { createStorageDialogs, runStorageExport, runStorageImport } from './qianmu-storage-transfer.js?v=1.59.653';
+import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './qianmu-usage-tracker.js?v=1.59.654';
+import { openUsagePanel } from './qianmu-usage-view.js?v=1.59.654';
+import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.654';
+import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.654';
+import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './qianmu-quick-dial.js?v=1.59.654';
+import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './qianmu-storage-card.js?v=1.59.654';
+import { createStorageDialogs, runStorageExport, runStorageImport } from './qianmu-storage-transfer.js?v=1.59.654';
 import { modelCacheText } from './qianmu-model-response.js?v=1.59.452';
-import { createStorageLibraryTransfer } from './qianmu-storage-library-transfer.js?v=1.59.653';
+import { createStorageLibraryTransfer } from './qianmu-storage-library-transfer.js?v=1.59.654';
 import {renderQianmuStMenuEntry} from './qianmu-st-menu-entry.js?v=1.59.484';
 import {QIANMU_DETACHED_OWNED_SELECTOR,isQianmuOwnedDockDescriptor} from './qianmu-hive-ownership.js';
 import {completeStoryboardParagraphs} from './qianmu-storyboard-complete-context.js';
@@ -74,12 +74,12 @@ import { captureDirectorSaveSnapshot, confirmDirectorSave } from './qianmu-direc
 import { createChatWriteGuard } from './features/chat/qianmu-chat-write-guard.js?v=1.59.477';
 import { forgetChatSettings, renameChatSettings } from './features/chat/qianmu-chat-scoped-settings.js?v=1.59.527';
 import { createChatSaveFollowup } from './features/chat/qianmu-chat-save-followup.js?v=1.59.521';
-import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.653';
+import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.654';
 import { createApiQuick } from './qianmu-api-quick.js';
 import { sceneTurns, canContinue, buildContinueMessages, flattenContinueMessages, renderTheaterTurns, lengthLine, normalizeWordCount, THEATER_TURN_INPUT_LIMIT } from './features/theater/qianmu-theater-continue.js';
 import { ensureToastLiquid } from './qianmu-toast-liquid.js';
-import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.653';
-import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.653';
+import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.654';
+import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.654';
 // Refresh only pure world labels; stateful helpers (notably uid) retain their shared module identity.
 import { heatTier, geoRelationLabel } from './qianmu-storyboard-utils.js?v=1.59.456';
 import { stCurrentPresetName, stCurrentPresetEntries, stPresetNames, stPresetEntries, stWorldBookEntries, stWorldBookNames, groupPresetNames } from './qianmu-st-context-sources.js?v=1.59.450';
@@ -110,7 +110,7 @@ import { createConfigUndoAction } from './qianmu-config-undo-action.js';
 import { preserveCapturedPlanArchives, preserveCapturedSnapshotArchives } from './qianmu-plan-archive-write.js';
 import {migrateGallerySnapshots} from './features/gallery/qianmu-gallery-snapshot-migration.js';
 import {createGalleryShotReader} from './features/gallery/qianmu-gallery-shot-reader.js';
-import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './qianmu-storage-backup-view.js?v=1.59.653';
+import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './qianmu-storage-backup-view.js?v=1.59.654';
 import { createStorageCleanupSession } from './qianmu-storage-cleanup-session.js';
 import { readQianmuLatestRelease, showQianmuUpdateGuide } from './qianmu-release-version.js';
 import { storyboardTagContent, storyboardTagText, validateStoryboardTagContent, createStoryboardTagIndex, searchStoryboardTags } from './qianmu-tags.js';
@@ -353,7 +353,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.653';
+const VERSION = '1.59.654';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -1254,7 +1254,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   // 重数据（书正文/封面/会话/检索日志）在 IndexedDB(qianmu-blobstore)，此处只存轻量书目索引 + 阅读偏好。
   coread: {
     enabled: false,                 // 总开关，默认关
-    books: [],                      // 轻量书目索引：[{ id, title, author, addedAt, chapterCount, charCount, tags:[], boundChar, progress, lastChapterIndex, lastScrollRatio, ragEnabled }]，正文在 IndexedDB
+    books: [],                      // 轻量书目索引：[{ id, title, author, addedAt, chapterCount, charCount, tags:[], boundChar, progress, lastChapterIndex, lastOffset, ragEnabled }]，正文在 IndexedDB
     collections: [],                // 书架合集：[{id,name,bookIds:[],createdAt,updatedAt}]；正文仍按书独立存储
     libCollectionId: '',            // 当前打开的合集；空=书架根层
     page: 'home',                   // 伴读面板停在哪一页：home | shelf | stats
@@ -25680,7 +25680,7 @@ function coreadReadAt(bookId, projection) {
   const ci = Math.max(0, Math.min(Number(open ? readerView.chapterIndex : meta.lastChapterIndex) || 0, Math.max(0, projection.starts.length - 1)));
   if (open && Number.isFinite(readerView.seenTo)) return reader.positionAt(projection, Number.isInteger(readerView.seenCh) ? readerView.seenCh : ci, readerView.seenTo);
   const offset = open ? readerView.offset
-    : Number.isFinite(meta.lastOffset) ? meta.lastOffset : reader.offsetFromRatio(projection.lengthOf(ci), meta.lastScrollRatio);
+    : Number(meta.lastOffset) || 0;
   return reader.positionAt(projection, ci, offset);
 }
 
@@ -29567,7 +29567,7 @@ async function coreadImportText(rawText, title = '', author = '', preChapters = 
   coread().books.unshift({
     id: bookId, title: finalTitle, author: String(author || ''),
     addedAt: Date.now(), lastReadAt: 0, chapterCount: finalChapters.length, charCount,
-    tags: [], boundChar: '', progress: 0, lastChapterIndex: 0, lastOffset: 0, lastScrollRatio: 0, noteCount: 0, ragEnabled: false, hasCover, imageCount,
+    tags: [], boundChar: '', progress: 0, lastChapterIndex: 0, lastOffset: 0, noteCount: 0, ragEnabled: false, hasCover, imageCount,
     mode: bookOptions.mode || 'text', pageCount: Number(bookOptions.pageCount) || 0, ...bookOptions.meta,
   });
   // 在合集内点「＋」导入时，新书留在当前合集；根层导入仍保持未分类。
@@ -30102,7 +30102,7 @@ async function coreadDeleteBook(bookId, options = {}) {
       const snapshot = {
         id: bookId, title: meta.title || '未命名书籍', author: meta.author || '', deletedAt: Date.now(),
         charCount: Number(meta.charCount) || 0, progress: Number(meta.progress) || 0,
-        lastChapterIndex: Number(meta.lastChapterIndex) || 0, lastScrollRatio: Number(meta.lastScrollRatio) || 0,
+        lastChapterIndex: Number(meta.lastChapterIndex) || 0,
         ...(Number.isFinite(meta.lastOffset) ? { lastOffset: meta.lastOffset } : {}),
       };
       if (retainedIndex >= 0) retained[retainedIndex] = snapshot;
@@ -30169,8 +30169,7 @@ async function coreadOpenBook(bookId, { isCurrent = () => true } = {}) {
   void coreadComicLoad(bookId);
   const startCh = Number.isInteger(meta.lastChapterIndex) ? meta.lastChapterIndex : 0;
   const chapterIndex = Math.max(0, Math.min(startCh, rec.chapters.length - 1)), chapterLength = readerContentCache.projection.lengthOf(chapterIndex);
-  // 读位以章内偏移为准（书视图按它落回同一个字）。旧书只存了滚动比例：开书时按本章长度折一次写回。
-  if (meta.mode !== 'comic' && !Number.isFinite(meta.lastOffset)) meta.lastOffset = reader.offsetFromRatio(chapterLength, meta.lastScrollRatio);
+  // 读位以章内偏移为准（书视图按它落回同一个字）。
   readerView = {
     bookId, chapterIndex,
     offset: Math.max(0, Math.min(chapterLength, Number(meta.lastOffset) || 0)), seenTo: null, barHidden: false, activePanel: '', dialogPinned: false,
@@ -30297,7 +30296,6 @@ function coreadFlushSave() {
 }
 
 // 保存阅读进度（章节 + 章内偏移 + 累计阅读时长 → 轻量索引）。读位的真源是 lastOffset（页首那个字）；
-// lastScrollRatio = 偏移 / 本章长度 只是派生值，S6 之前一并写着，回退到旧版时它按比例落位。
 // flush：立刻写设置（关书）；否则按上面的节流。
 function coreadSaveProgress({ summarize = true, flush = false } = {}) {
   if (!readerView || !readerContentCache) return;
@@ -30308,12 +30306,11 @@ function coreadSaveProgress({ summarize = true, flush = false } = {}) {
   const length = projection.lengthOf(ci), offset = Math.max(0, Math.min(length, Math.round(Number(readerView.offset) || 0)));
   meta.lastChapterIndex = readerView.chapterIndex;
   meta.lastOffset = offset;
-  meta.lastScrollRatio = length ? offset / length : 0;
   meta.lastReadAt = Date.now();
   const total = readerContentCache.chapters.length || 1;
   // 进度按字数算，与防剧透水位同一把尺；漫画没有字，仍按页折算。
   meta.progress = meta.mode === 'comic' ? Math.round(((readerView.chapterIndex + 1) / total) * 100)
-    : !projection.total ? Math.round(((readerView.chapterIndex + meta.lastScrollRatio) / total) * 100)
+    : !projection.total ? Math.round(((readerView.chapterIndex + (length ? offset / length : 0)) / total) * 100)
     : Math.round((readTo / projection.total) * 100);
   // 读到过的最远处（只增不减）：幕伴小助手的大纲、人物卡按它截，往回翻或换设备（一屏字数不同）不缩回（用户 11-30）。
   if (meta.mode !== 'comic' && Number.isFinite(readTo)) meta.readMax = Math.max(Number(meta.readMax) || 0, readTo);
@@ -31341,25 +31338,14 @@ function coreadFindReaderNote(noteId) {
   return coreadReaderNotes().notes.find((n) => n.id === noteId && n.kind === 'highlight') || null;
 }
 
-// 开书时读一次这本书的笔记。旧笔记还在设置里（meta.notes）且没换算过时，这里是唯一的换算点：
-// 先向账户取一次（别的设备可能已换好），取到就用那份；没有才由本机换算、写入，确认上传后才记 notesAt。
-// 旧的 meta.notes 原样冻结，新代码不再读写它。读取期间新划的线先留在内存，读完与读到的合在一起再存。
+// 开书时读一次这本书的笔记（设置里冻结的旧笔记由收尾清理 coreadCleanupShelf 换算，这里不再管）。读取期间新划的线先留在内存，读完与读到的合在一起再存。
 async function coreadLoadReaderNotes(view) {
   const bookId = view.bookId, meta = coreadBookMeta(bookId);
   const current = () => readerView === view && coreadBookMeta(bookId) === meta;
-  const legacy = !!meta && Array.isArray(meta.notes) && meta.notes.length > 0 && !meta.notesAt;
   let record = null, failed = false;
   try {
     record = reader.normalizeNotesRecord(await blobStore.getReaderNotes(bookId));
-    if (!record && legacy) {
-      await readerNotesSync.refresh(bookId);
-      record = reader.normalizeNotesRecord(await blobStore.getReaderNotes(bookId));
-      if (!record && current()) {
-        record = reader.convertLegacyNotes(meta.notes, readerContentCache.projection);
-        await blobStore.putReaderNotes(bookId, record);
-        readerNotesSync.request(bookId);
-      }
-    } else void readerNotesSync.refresh(bookId);   // 别的设备改过的一份取回后由 coreadAccountNotes 换上
+    void readerNotesSync.refresh(bookId);   // 别的设备改过的一份取回后由 coreadAccountNotes 换上
   } catch (error) {
     failed = true;
     console.warn(`[${MODULE_NAME}] reader notes load failed`, error);
@@ -31372,7 +31358,6 @@ async function coreadLoadReaderNotes(view) {
   if (failed) toast('这本书的笔记没能读出来，新划的线暂不保存，请重新打开这本书。', 'warning');
   else if (added.some((note) => !known.has(note.id))) coreadNotesCommit(view);
   else coreadSyncNoteCount(view);
-  if (record && legacy) void coreadConfirmNotes(bookId, meta);
   updateReaderArticle();
 }
 
@@ -31547,6 +31532,7 @@ function bindCoreadTabEvents(root) {
     return;
   }
   unmountReaderPortal();
+  void coreadCleanupShelf();
   if (coreadPage() === 'shelf') bindLibraryViewEvents(root);
   else {
     loadShelfCovers(root);
@@ -33380,10 +33366,45 @@ function coreadMergePackageValue(target, source, top = true) {
   return target;
 }
 
+// S6 收尾清理（features/reader/qianmu-reader-cleanup.js）：书架条目里冻结的旧笔记与派生的读位比例。每次载入页面最多跑一次；
+// 清之前先导出一次伴读整包（每台设备一次；导不出就不清，等下次载入页面再试）。
+async function coreadCleanupShelf() {
+  if (coreadCleanupShelf.ran) return;
+  coreadCleanupShelf.ran = true;
+  try {
+    const model = await ensureCoreadReaderRuntime();
+    if (!model.readerCleanupDue(coread())) return;
+    const mark = 'qianmu.reader.s6Backup';
+    let backed = false; try { backed = !!localStorage.getItem(mark); } catch (_) {}
+    if (!backed) { toast('伴读资料收尾整理前，先导出一份伴读整包。', 'info'); if (!await coreadExportData(document.getElementById(MODAL_ID))) return; try { localStorage.setItem(mark, String(Date.now())); } catch (_) {} }
+    const result = await model.cleanupReaderShelf(coread(), {
+      chapterLength: async (id, ch) => { const c = (await blobStore.getBook(id))?.chapters?.[ch]; return typeof c?.content === 'string' ? c.content.length : null; },
+      migrateNotes: (id, meta) => coreadMigrateLegacyNotes(id, meta, model),
+    });
+    if (result.changed) saveSettings();
+  } catch (error) { console.warn(`[${MODULE_NAME}] reader cleanup`, error); }
+}
+// 一本书冻结的旧笔记：账户里已有就用那份，没有就用本机正文换算并送上账户；账户确认后才算完成（之后删旧的）。
+async function coreadMigrateLegacyNotes(bookId, meta, model) {
+  let record = model.normalizeNotesRecord(await blobStore.getReaderNotes(bookId));
+  if (!record) { await readerNotesSync.refresh(bookId); record = model.normalizeNotesRecord(await blobStore.getReaderNotes(bookId)); }
+  if (!record) {
+    const rec = await blobStore.getBook(bookId);
+    if (!Array.isArray(rec?.chapters) || !rec.chapters.length) return false;   // 这台设备上没有正文：等有正文的设备来换
+    record = model.convertLegacyNotes(meta.notes, model.createProjection(rec.chapters));
+    await blobStore.putReaderNotes(bookId, record);
+    readerNotesSync.request(bookId);
+  }
+  if (!await readerNotesSync.confirm(bookId)) return false;
+  meta.notesAt ||= Date.now();
+  meta.noteCount = record.notes?.length || 0;
+  return true;
+}
+
 async function coreadExportData(origin) {
-  if (coreadExportData.busy) return toast('伴读备份正在打包，请勿重复导出。', 'info');
-  if (Object.values(configRestoreActivity(true, coreadExportData)).some(Boolean)) return toast('请先结束正在写入的任务或关闭清理选择，再导出伴读备份。', 'warning');
-  if (!blobStore.blobStoreAvailable()) { toast('当前环境不支持本地存储，无法导出。', 'error'); return; }
+  if (coreadExportData.busy) { toast('伴读备份正在打包，请勿重复导出。', 'info'); return false; }
+  if (Object.values(configRestoreActivity(true, coreadExportData)).some(Boolean)) { toast('请先结束正在写入的任务或关闭清理选择，再导出伴读备份。', 'warning'); return false; }
+  if (!blobStore.blobStoreAvailable()) { toast('当前环境不支持本地存储，无法导出。', 'error'); return false; }
   coreadExportData.busy = true;
   let viewGuard;
   try {
@@ -33403,7 +33424,8 @@ async function coreadExportData(origin) {
   check();
   ttsDownloadBlob(pack.blob, `qianmu-coread-pack-${fileStamp()}.zip`);
   toast(coreadPackageExportText(pack), pack.skipped.length ? 'warning' : 'success');
-  } catch (error) { toast(`伴读备份未完成：${error?.message || '请保留本机资料并重试。'}`, 'error'); }
+  return true;
+  } catch (error) { toast(`伴读备份未完成：${error?.message || '请保留本机资料并重试。'}`, 'error'); return false; }
   finally { viewGuard?.release(); coreadExportData.busy = false; }
 }
 

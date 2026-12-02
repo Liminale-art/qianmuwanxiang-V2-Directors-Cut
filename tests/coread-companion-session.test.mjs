@@ -288,7 +288,7 @@ test('a memory operation starting during content retrieval keeps the original bo
 
 test('restoring a reading lock preserves its companion identity without reviving continue-last progress',async()=>{
   const e=fixture();const session=e.context.coreadEnsureCompanionSession('a.png');
-  e.books[0].lastChapterIndex=2;e.books[0].lastScrollRatio=.8;
+  e.books[0].lastChapterIndex=2;e.books[0].lastOffset=4;
   e.context.focusClockActiveLock=()=>({activity:'reading',bookId:'book',reader:{avatar:'a.png',scope:session.scope,persona:{key:'',name:'User',description:'User desc'}}});
   e.host.characterId=1;e.host.chatId='another';await e.context.coreadOpenBook('book');
   assert.equal(e.context.readerView.companionAvatar,'a.png');assert.equal(e.context.readerView.companionScope,session.scope);

@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 
 // S3：读位由书视图报来（页首那个字、看到的最后一个字），不再是滚动比例。lastOffset 是真源，
-// lastScrollRatio = 偏移 / 本章长度 只是派生值（回退到旧版时它按比例落位）。
+// S6 起不再写派生的 lastScrollRatio，旧书留着的比例由收尾清理折进 lastOffset。
 import * as model from '../features/reader/qianmu-reader-model.js';
 function fixture({meta={id:'b',lastChapterIndex:1,lastOffset:0}}={}){
   const timers=new Map(),saved=[],painted=[];let id=0;const pagesEl={textContent:''};
@@ -27,7 +27,7 @@ test('the view reports the first visible and the last seen character; the save w
   assert.equal(e.timers.size,1,'one pending save for a burst of positions');
   [...e.timers.values()][0]();
   assert.equal(e.meta.lastOffset,70,'lastOffset is the first visible character');
-  assert.equal(e.meta.lastScrollRatio,70/200,'the ratio is only derived from the offset');
+  assert.equal('lastScrollRatio' in e.meta,false,'no derived ratio is written any more (S6)');
   assert.equal(e.meta.progress,Math.round((100+130)/350*100),'progress follows the last seen character, the spoiler waterline');
   assert.deepEqual(e.saved,['queue']);
 });
@@ -43,16 +43,16 @@ test('a position in the next unit moves the chapter in place; the waterline may 
   e.context.coreadReaderLocated({start:{ch:0,off:95},end:{ch:0,off:99}});
   assert.deepEqual(e.painted,[2,0],'same chapter: no repaint');
 });
-test('read position: open book uses what is on screen, a closed book its stored offset, an old book its ratio once', () => {
+test('read position: open book uses what is on screen, a closed book its stored offset, no offset the chapter start', () => {
   const e=fixture();
   assert.equal(e.context.coreadReadAt('b',e.projection),140,'before the view reports: the page start');
   e.context.readerView.seenTo=180;assert.equal(e.context.coreadReadAt('b',e.projection),280);
   e.context.readerView=null;e.meta.lastOffset=33;assert.equal(e.context.coreadReadAt('b',e.projection),133);
-  delete e.meta.lastOffset;e.meta.lastScrollRatio=.5;assert.equal(e.context.coreadReadAt('b',e.projection),200,'legacy ratio: round(length × ratio)');
+  delete e.meta.lastOffset;e.meta.lastScrollRatio=.5;assert.equal(e.context.coreadReadAt('b',e.projection),100,'an old ratio is not read (the S6 cleanup folds it into lastOffset)');
 });
 test('offsets beyond the chapter are clamped before they are stored', () => {
   const e=fixture();e.context.readerView.offset=999;e.context.coreadSaveProgress({summarize:false});
-  assert.equal(e.meta.lastOffset,200);assert.equal(e.meta.lastScrollRatio,1);
+  assert.equal(e.meta.lastOffset,200);
 });
 
 // 阅读中写设置节流：每次 saveSettings 都会把整份 ST 设置传上去。滚动 30 秒最多 6 次；页面藏起时攒着的那次立刻写。

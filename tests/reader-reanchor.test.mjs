@@ -160,5 +160,5 @@ test('same-name lookup only matches old-format text books; refill scaling rounds
   assert.deepEqual(recordImageNumbers({ chapters: [{ content: 'a⟦img:3⟧b⟦img:1⟧' }], images: { 7: {} } }), [1, 3, 7]);
   const p = createProjection([{ title: '', content: 'x'.repeat(100) }, { title: '', content: 'y'.repeat(50) }]);
   assert.equal(metaReadPos({ lastChapterIndex: 1, lastOffset: 20 }, p), 120);
-  assert.equal(metaReadPos({ lastChapterIndex: 1, lastScrollRatio: 0.5 }, p), 125);
+  assert.equal(metaReadPos({ lastChapterIndex: 1, lastScrollRatio: 0.5 }, p), 100, 'an old ratio is not read any more: the chapter start');
 });

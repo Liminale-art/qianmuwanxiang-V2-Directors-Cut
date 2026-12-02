@@ -7,7 +7,7 @@
 //
 // 补正文：另一台设备上只有书目。投影签名相同（同一原件、同一解析器）就直接写进去，笔记与切片照用；不同时只能按笔记的原文
 // 搜索重挂，读位与切片水位按总长比例放大、向上取整。
-import { createProjection, positionAt, offsetFromRatio } from './qianmu-reader-model.js';
+import { createProjection, positionAt } from './qianmu-reader-model.js';
 import { normalizeNotesRecord, convertLegacyNotes, NOTES_RECORD_VERSION } from './qianmu-reader-notes.js';
 import { normalizeForAlign } from './qianmu-reader-reanchor.js';
 import { shelfEntryOf } from './qianmu-reader-import.js';
@@ -194,19 +194,19 @@ export function reanchorQueries({ notes = [], chats = [], readPos = null, linkRe
   return [...set.values()];
 }
 
-/** 读位：章号与章内偏移 → 全局位置（旧书只存了比例的按比例折算）。 */
+/** 读位：章号与章内偏移 → 全局位置。 */
 export function metaReadPos(meta, projection) {
   const ci = Math.max(0, Math.min(Number(meta?.lastChapterIndex) || 0, Math.max(0, projection.starts.length - 1)));
-  const off = Number.isFinite(meta?.lastOffset) ? meta.lastOffset : offsetFromRatio(projection.lengthOf(ci), meta?.lastScrollRatio);
+  const off = Number(meta?.lastOffset) || 0;
   return positionAt(projection, ci, off);
 }
 
-/** 新读位写回书架条目（章号、章内偏移、派生比例、按字数的百分比）。 */
+/** 新读位写回书架条目（章号、章内偏移、按字数的百分比）。 */
 function applyReadPos(meta, projection, pos) {
   const p = Math.max(0, Math.min(projection.total, pos));
   const ch = Math.min(unitAt(projection, p), Math.max(0, projection.starts.length - 1));
   const len = projection.lengthOf(ch), off = Math.max(0, Math.min(len, p - projection.starts[ch]));
-  meta.lastChapterIndex = ch; meta.lastOffset = off; meta.lastScrollRatio = len ? off / len : 0;
+  meta.lastChapterIndex = ch; meta.lastOffset = off;
   delete meta.readMax; // 读到过的最远处按旧书的字算，重新导入后作废，下次读时重记
   meta.progress = projection.total ? Math.round((p / projection.total) * 100) : 0;
 }

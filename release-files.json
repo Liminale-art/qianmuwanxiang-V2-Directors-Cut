@@ -97,6 +97,7 @@
     "features/reader/qianmu-reader-anchor.js",
     "features/reader/qianmu-reader-typography.js",
     "features/reader/qianmu-reader-fonts.js",
+    "features/reader/qianmu-reader-cleanup.js",
     "features/reader/qianmu-reader-view.js",
     "features/reader/qianmu-reader-paginator.js",
     "features/reader/qianmu-reader-footnote-pop.js",

@@ -146,7 +146,9 @@ test('the reader wires the mirror: background round, request after a write, remo
   assert.match(source, /void readerNotesSync\.remove\(\[bookId\]\);/);
   assert.match(source, /void readerNotesSync\.put\(bookId, record\)\.catch\(/);
   const load = source.slice(source.indexOf('async function coreadLoadReaderNotes'), source.indexOf('// 账户里确认已是本机这一份之后'));
-  assert.match(load, /if \(!record && legacy\) \{\s*await readerNotesSync\.refresh\(bookId\);[\s\S]*reader\.convertLegacyNotes\(meta\.notes, readerContentCache\.projection\)/, 'refresh first, adopt, otherwise convert');
+  assert.doesNotMatch(load, /convertLegacyNotes|legacy/, 'opening a book no longer converts old notes (the S6 cleanup does)');
+  const migrate = source.slice(source.indexOf('async function coreadMigrateLegacyNotes'), source.indexOf('async function coreadExportData'));
+  assert.match(migrate, /readerNotesSync\.refresh\(bookId\)[\s\S]*model\.convertLegacyNotes\(meta\.notes, model\.createProjection\(rec\.chapters\)\)[\s\S]*if \(!await readerNotesSync\.confirm\(bookId\)\) return false;/, 'cleanup: refresh first, adopt, otherwise convert; done only after the upload is confirmed');
   assert.doesNotMatch(load, /meta\.notes\s*=/, 'the old notes stay frozen');
   const confirm = source.slice(source.indexOf('async function coreadConfirmNotes'), source.indexOf('function coreadSyncNoteCount'));
   assert.match(confirm, /if \(!await readerNotesSync\.confirm\(bookId\)\) return;[\s\S]*meta\.notesAt = Date\.now\(\);/, 'notesAt only after the upload is confirmed');

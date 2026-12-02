@@ -23,7 +23,7 @@ test('a TXT book record v2: chapters are the units of the projection; old consum
   const analysis = analyzeTxtBuffer(new TextEncoder().encode(text));
   const { record, docs, assets, images } = buildTxtBook(analysis, { title: '占位', author: '', source });
   assert.equal(record.format, 2);
-  assert.equal(record.fullText, '');
+  assert.equal('fullText' in record, false, 'S6: new records no longer carry an empty fullText');
   assert.deepEqual(record.chapters.map(c => c.title), ['扉页', '第一章 甲', '第二章 乙']);
   assert.equal(record.chapters.map(c => c.content).join(''), analysis.projection);
   assert.deepEqual(record.units.map(u => u.start), [...createProjection(record.chapters).starts]);

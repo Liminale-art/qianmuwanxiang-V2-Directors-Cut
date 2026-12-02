@@ -4,7 +4,7 @@
 // 与 shared/（语音、认不出属于哪本书的条目、检索记录）。逐条以 Blob 写入，不拼成一份大 JSON，也不转 base64。v1–v5 的单个 JSON
 // 照常能恢复；它们的笔记还在书架条目的 notes 里，恢复时经 notesFromLegacy 换成笔记记录（与开书时的一次性换算同一条路）。
 import {parseBoundedJson,base64DecodedLength} from './qianmu-json-input.js';
-import {buildZip,isStoragePack,readZipDirectory,zipEntryBlob} from './qianmu-storage-transfer.js?v=1.59.653';
+import {buildZip,isStoragePack,readZipDirectory,zipEntryBlob} from './qianmu-storage-transfer.js?v=1.59.654';
 import {safeImageBlob} from './features/reader/qianmu-reader-media.js';
 export const COREAD_PACKAGE_LIMITS = Object.freeze({bytes:256*1048576,depth:40,nodes:500000});
 // v6 每个条目各自的上限（JSON 解析前按目录里记的大小先拦）。向量条目数字多，节点上限放宽，字节上限不变。
@@ -118,12 +118,14 @@ export async function buildCoreadPackage({bookMetas, prefs, blobStore, check = (
       // 笔记已有自己的一份时，书架条目里冻结的旧 notes 不再带上。
       const {notes:_frozen, ...shelfEntry} = meta;
       put(entry.meta, asJson(entry.annotations ? shelfEntry : meta), true);
-      if (isRecord(rec) && typeof rec.fullText === 'string') {
+      // 正文：旧书（format 1）带着全文 fullText；新书（format 2）没有（S6 起不再写空的 fullText）。
+      if (isRecord(rec) && (typeof rec.fullText === 'string' || rec.format === 2)) {
         // 新书（format 2）的 meta 里有语言、标识符、出版方，随记录一起走；旧书的 meta 与书架条目重复，照旧不带。
         const {meta:_meta, savedAt:_saved, ...rest} = rec;
+        if (rec.format === 2) delete rest.fullText;   // 新书库里留着的空 fullText 不带
         const body = rec.format === 2 && isRecord(rec.meta) ? {...rest, meta:rec.meta} : rest;
         entry.book = `${dir}book.json`;
-        put(entry.book, asJson({...body, fullText:rec.fullText, chapters:Array.isArray(rec.chapters) ? rec.chapters : [], sig:rec.sig || '', comicDescriptions:isRecord(rec.comicDescriptions) ? rec.comicDescriptions : {}}), true);
+        put(entry.book, asJson({...body, ...(rec.format === 2 ? {} : {fullText:rec.fullText}), chapters:Array.isArray(rec.chapters) ? rec.chapters : [], sig:rec.sig || '', comicDescriptions:isRecord(rec.comicDescriptions) ? rec.comicDescriptions : {}}), true);
         counts.books++;
         category = '书籍封面';
         const cover = await read(() => blobStore.getCover(meta.id));
@@ -443,7 +445,7 @@ async function applyCoreadZipPackage(data, {blobStore, coread, isPlainObject, wa
       if (!isPlainObject(meta) || meta.id !== book.id) throw TypeError('book meta does not match its folder');
       if (book.book) {
         const rec = await readJson(book.book, '伴读正文');
-        if (!isPlainObject(rec) || typeof rec.fullText !== 'string' || (rec.chapters !== undefined && !Array.isArray(rec.chapters)) || (rec.comicDescriptions !== undefined && !isPlainObject(rec.comicDescriptions))) throw TypeError('book record is invalid');
+        if (!isPlainObject(rec) || (rec.format === 2 ? rec.fullText !== undefined && typeof rec.fullText !== 'string' : typeof rec.fullText !== 'string') || (rec.chapters !== undefined && !Array.isArray(rec.chapters)) || (rec.comicDescriptions !== undefined && !isPlainObject(rec.comicDescriptions))) throw TypeError('book record is invalid');
         const cover = book.cover ? await coverOf(await readMedia(book.cover.file, book.cover.mime), warn) : null;
         check();
         await restoreBookParts(book, {readJson, readMedia, readText}, blobStore, check, checkXhtml);
