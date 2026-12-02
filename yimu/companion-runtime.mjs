@@ -88,17 +88,19 @@ export function createCompanionActions({ state, api, change, emit, lifecycle, br
         try { return await Promise.race([work.catch(empty), new Promise(resolve => {timer = setTimeout(() => resolve(empty()), context?.purpose === 'story' ? 3000 : 500);})]); }
         finally { clearTimeout(timer); }
     };
-    // Only Yimu knows where in the story a reading memory belongs: the last floor at this moment.
-    const anchorNow = async () => {
+    // Only Yimu knows where in the story a reading memory belongs: the last floor at this moment,
+    // or the floor of the memory the user started the link from (从正文发起「关联伴读」，用户 2026-11-17 定的入口).
+    const anchorNow = async (floor = null) => {
         const messages = state.snapshot?.messages || [];
-        return messages.length ? { floor: messages.length, hash: (await fingerprintMessages(messages)).at(-1) } : null;
+        const at = Number.isSafeInteger(floor) && floor >= 1 && floor <= messages.length ? floor : messages.length;
+        return at ? { floor: at, hash: (await fingerprintMessages([messages[at - 1]]))[0] } : null;
     };
     const noteHash = async (key, text) => (await fingerprintMessages([{ name: 'companion-note', mes: JSON.stringify([key, text]) }]))[0];
     const confirmed = (result, next) => next ? !!result?.document?.companion && JSON.stringify(validateCompanion(result.document.companion)) === JSON.stringify(next)
         : !!result?.document && result.document.companion == null;
-    async function store(binding, expectedRevision, value, note = '') {
+    async function store(binding, expectedRevision, value, note = '', floor = null) {
         const said = typeof note === 'string' ? note.trim().slice(0, 200) : '';
-        const next = mergeCompanionBook(state.document.companion, value, { anchor: await anchorNow(), now: now(),
+        const next = mergeCompanionBook(state.document.companion, value, { anchor: await anchorNow(floor), now: now(),
             note: said ? { text: said, hash: await noteHash(value.key, said) } : null });
         return { next, result: await change(binding, { id: id(), type: 'companion', action: 'set', expectedRevision, snapshot: next }) };
     }
@@ -171,6 +173,8 @@ export function createCompanionActions({ state, api, change, emit, lifecycle, br
                 if (!current()) return;
                 view.list = list; view.preview = null; view.query = null; view.omitted = null;
                 view.pick = typeof payload?.key === 'string' ? payload.key : '';
+                // 从某条记忆发起：新关联的记忆记在那一层之后；从关联伴读卡发起：记在此刻的最后一层之后。
+                view.anchorFloor = Number.isSafeInteger(payload?.anchorFloor) && payload.anchorFloor >= 1 ? payload.anchorFloor : null;
             } else if (type === 'companionPreview') {
                 view.preview = null; view.query = null;
                 const item = view.list?.items?.find(item => item.key === payload.key);
@@ -189,10 +193,10 @@ export function createCompanionActions({ state, api, change, emit, lifecycle, br
                 const checked = validateBookSnapshot(await attached.readSnapshot({...view.query, expectedHash: view.preview.hash}));
                 if (!current()) return;
                 if (JSON.stringify(checked) !== JSON.stringify(view.preview)) throw new Error('伴读摘要已变化，请重新预览后确认');
-                const { next, result } = await store(binding, view.expectedRevision, checked);
+                const { next, result } = await store(binding, view.expectedRevision, checked, '', view.anchorFloor);
                 if (!current()) return;
                 if (!confirmed(result, next)) throw new Error('关联保存尚未确认，请保留预览并刷新核对');
-                view.preview = null; view.list = null; view.status = '已关联。之后读了新内容，关闭阅读器时会问你要不要更新。';
+                view.preview = null; view.list = null; view.anchorFloor = null; view.status = '已关联。之后读了新内容，关闭阅读器时会问你要不要更新。';
             } else if (type === 'companionClear') {
                 const { next, result } = await remove(binding, typeof payload?.key === 'string' ? payload.key : '');
                 if (!current()) return;

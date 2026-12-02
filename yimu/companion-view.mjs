@@ -73,7 +73,10 @@ export function mountCompanionView({ document, el, button, onAction, onNotice = 
             own.setAttribute('aria-label', '确认伴读记录与已读位置');
             own.checked = draft.own;
             const confirm = el('label', 'ym-backup-check'); confirm.append(own, el('span', '', '确认此记录及共同已读位置'));
-            body.append(field('伴读记录', select), field('共同已读位置', cutoff), confirm);
+            body.append(field('伴读记录', select), field('共同已读位置', cutoff));
+            // 从某条记忆点「关联伴读」进来的：这次关联的记忆记在那一层之后。
+            if (value.anchorFloor) body.append(field('记在', el('span', 'ym-companion-anchor', `第 #${shownFloor(value.anchorFloor)} 层之后`)));
+            body.append(confirm);
             const preview = button('读取并预览摘要', () => invoke('companionPreview', {key: select.value, confirmedReadTo: Number(cutoff.value), confirmedLocalOwnership: own.checked}));
             const enabled = () => {
                 preview.disabled = value.busy || unavailable || !own.checked || !select.value || cutoff.value === '' || !Number.isSafeInteger(Number(cutoff.value)) || Number(cutoff.value) < 0;

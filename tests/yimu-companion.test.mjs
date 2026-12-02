@@ -58,6 +58,15 @@ async function fixture(t) {
         lifecycle(value){lifecycle={...lifecycle,...value};},invalid(value){invalid=value;},attached(value){attached=value;controller.connect();}};
 }
 
+test('linking from a memory (从正文发起) records the new reading memories after that floor, not the latest one',async t=>{
+    const f=await fixture(t);
+    await f.controller.action('companionList',{anchorFloor:3});assert.equal(f.state.companion.anchorFloor,3);
+    await f.controller.action('companionPreview',consent);await f.controller.action('companionSave');
+    assert.deepEqual(f.state.document.companion.books[0].entries.map(item=>item.anchor),f.state.document.companion.books[0].entries.map(()=>({floor:3,hash:f.hashes[2]})));
+    assert.equal(f.state.companion.anchorFloor,null,'a later plain link goes back to the latest floor');
+    await f.controller.action('companionList',{anchorFloor:99});assert.equal(f.state.companion.anchorFloor,99,'kept as given; a floor past the end anchors at the latest floor');
+});
+
 test('opening/listing/unauthorized preview cannot read summaries or write an association',async t=>{
     const f=await fixture(t);assert.equal(f.archiveReads,0);assert.equal(f.apiReads,0);
     await assert.rejects(()=>f.controller.action('companionSave'),/预览/);

@@ -20,6 +20,7 @@ import { mountHeartView } from './heart-view.mjs';
 import { mountVariableView } from './variable-view.mjs';
 import { mountRecollectView } from './recollect-view.mjs';
 import { memoryWarmth, FADING, SUNKEN } from './decay.mjs';
+import { sourceRanges } from './budget.mjs';
 
 const SETTINGS = [
     ['budget', '记忆注入上限', 'number', 0],
@@ -722,6 +723,15 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
     pages.get('settings').append(apiSection, interfaceCard, settings, serviceStatus);
     pages.get('manual').append(manualForm);
 
+    // 记忆卡上的「从这里关联伴读」：到总览打开关联伴读一卡，列出伴读记录，这次关联记在那一层之后。
+    function linkFromEntry(floor) {
+        closeMore();
+        navigate('overview');
+        const card = toolCards.get('companion');
+        if (card && !card.open) card.button.click();
+        card?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+        void dispatch('companionList', { anchorFloor: floor });
+    }
     function setToolOpen(card, open) {
         card.open = open; card.panel.hidden = !open; card.button.setAttribute('aria-expanded', String(open)); card.setAttribute('data-open', String(open));
     }
@@ -1100,6 +1110,9 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
             const index = order.findIndex(item => item.id === entry.id); if (index > 0) void moveEntry(entry.id, order[index - 1].id);
         });
         moreActions.append(edit, insert, use);
+        // 从正文发起「关联伴读」（用户 2026-11-17 定的入口）：正文写到两人读了某本书，就在那条记忆上关联，读过的内容记在这一层之后。
+        const linkFloor = sourceRanges(entry).reduce((max, range) => Math.max(max, Number(range?.end) || 0), 0);
+        if (linkFloor && entry.kind !== 'excerpt') moreActions.append(iconButton('从这里关联伴读', 'link', () => linkFromEntry(linkFloor)));
         // 钉住：永不沉底、固定在上方；不提高带入优先级。已屏蔽或已删除的不能钉住。钉子立起＝钉住，斜 45 度＝没钉。
         if (entry.kind !== 'excerpt' && !['excluded', 'deleted'].includes(entry.status)) {
             const pinning = !entry.pinned;
