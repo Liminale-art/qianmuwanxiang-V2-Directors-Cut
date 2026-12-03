@@ -23,6 +23,21 @@ test('要遮的名字：当前角色与各角色楼层的名字、当前人设�
         [['沈砚', 'Char'], ['林舟', 'Char'], ['阿遥', 'User'], ['旧名', 'User'], ['城南', '***']]);
     assert.deepEqual(chatTerms({char: false, user: true, words: []}, context).map(item => item.term), ['阿遥', '旧名']);
     assert.deepEqual(chatTerms({char: true, user: false, words: []}, {chat: null}), []);
+    const own = normalizeChatRedact({rule: {words: ['城南'], look: 'blur', styles: {user: {look: 'stamp'}, words: {城南: {look: 'tape', variant: 't09'}}}}}).rule;
+    assert.deepEqual(chatTerms(own, context).map(item => [item.term, item.style.look]),
+        [['沈砚', 'blur'], ['林舟', 'blur'], ['阿遥', 'stamp'], ['旧名', 'stamp'], ['城南', 'tape']], '角色名、用户名、各个词各用各的效果');
+});
+
+test('打码设置页：各项单设效果里用着的图留着；用这个改成对号；标题大两档；入口居中；纸间主题直角', () => {
+    const value = normalizeChatRedact({rule: {words: ['城南'], styles: {words: {城南: {look: 'image', image: {id: 'rimg_a'}}}}},
+        images: {rimg_a: 'https://example.com/a.png'}});
+    assert.deepEqual(value.rule.styles.words.城南, {look: 'image', image: {id: 'rimg_a'}});
+    const source = readFileSync(new URL('../features/chat/qianmu-chat-redact.js', import.meta.url), 'utf8');
+    assert.match(source, /\.flatMap\(ruleStyles\)\.map\(style => style\.image\?\.id\)/);
+    assert.match(source, /iconButton\('fa-check', '用这个链接', useLink\)/);
+    assert.match(source, /\.qm-cr-page>\.qm-ring-subhead h4\{font-size:var\(--qm-type-card-title,14px\)\}/);
+    assert.match(source, /\.qm-cr-open\{position:absolute;/);
+    assert.match(source, /\[data-qm-theme="editorial"\] :is\(\.qm-cr-seg,/);
 });
 
 test('排版不因打码重排：只是包进／拆出遮罩的变动跳过，别的照旧', () => {

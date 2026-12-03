@@ -26,7 +26,7 @@ import {normalizeSpans, applySpanStyle, clearSpanStyle, toggleSpanStyle, spanSty
 import {buildStyleBar, STYLE_ICONS} from './features/excerpt/qianmu-excerpt-stylebar.js';
 import {buildExportPanel, exportGeometry, normalizeExportChoice, canvasLimits} from './features/excerpt/qianmu-excerpt-export.js';
 import {guardTouchRanges} from './qianmu-touch-range.js';
-import {normalizeRedact, clearRedaction, REDACT_LOOKS, redactVariants, REDACT_WORD_LIMIT, usesArt, redactArtUrl, prepareRedaction, onRedactArt, REDACT_VAR_NAMES}
+import {normalizeRedact, clearRedaction, REDACT_LOOKS, redactVariants, REDACT_WORD_LIMIT, usesArt, redactArtUrl, prepareRedaction, onRedactArt, isRedactVar}
     from './features/excerpt/qianmu-excerpt-redact.js';
 import {appendStroke, sketchRoom, normalizeBrushSettings, clearInkCaches, loadInkAssets, setUserBrushes, userBrushImages, alphaCanvas, USER_BRUSH_LIMIT}
     from './features/excerpt/qianmu-excerpt-ink.js';
@@ -964,7 +964,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         const node = nodeOf(element.id), page = currentPage();
         if (!node || !page) return;
         // 打码挂在框上的变量（遮罩用的图、墨色）不是框的样式，换样式时留着。
-        const keep = REDACT_VAR_NAMES.map(name => [name, node.style.getPropertyValue(name)]).filter(([, value]) => value);
+        const keep = [...node.style].filter(isRedactVar).map(name => [name, node.style.getPropertyValue(name)]);
         node.setAttribute('style', elementCss(element, {families, z: zOf(page, element), ink: doc.ink, imageSrc: id => imageUrls.get(id) || '', fxHost: node.classList.contains('qm-fxhost')}));
         for (const [name, value] of keep) node.style.setProperty(name, value);
     }
@@ -1189,7 +1189,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         const head = make('div', 'qm-xs-props-head');
         head.append(make('span', 'qm-xs-props-title', '画笔'));
         panelBody.append(head);
-        buildInkPanel({ui: {row, slider, segmented, colorControl, textButton, make}, document, state: brushSettings, update: updateBrush, ink: doc.ink,
+        buildInkPanel({ui: {row, slider, segmented, colorControl, textButton, make, icon}, document, state: brushSettings, update: updateBrush, ink: doc.ink,
             layer: inkLayer(), newLayer: () => select(null), rerender: () => renderPanel(), importBrushes: () => brushInput.click(), removeBrush});
     }
     // 笔刷的图：内置的从扩展目录读；导入的从书摘图片库读成透明度图（按编号记着，笔刷列表变了才重读）。笔迹要画之前等它们好。

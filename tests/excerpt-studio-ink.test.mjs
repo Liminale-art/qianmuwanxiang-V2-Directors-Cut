@@ -87,7 +87,7 @@ test('画笔设置：默认钢笔／喷枪橡皮，颜色留空跟墨色，大�
     assert.deepEqual(normalizeBrushSettings({mode: 'erase', draw: {b: 'crayon', s: 999, o: 0, c: '#FF0000'}, erase: {b: 'x', s: 0.2}}),
         {mode: 'erase', draw: {b: 'crayon', s: 200, o: 0.01, c: '#ff0000'}, erase: {b: 'air', s: 1, o: 1}, memo: {draw: {}, erase: {}}});
     assert.equal(normalizeStudioSettings({brush: {mode: 'erase'}}).brush.mode, 'erase');
-    assert.deepEqual(INK_BRUSHES.map(brush => brush.key), ['pen', 'brush', 'pencil', 'marker', 'crayon', 'air', 'fine', 'sketch', 'rough', 'wash']);
+    assert.deepEqual(INK_BRUSHES.map(brush => brush.key), ['pen', 'brush', 'pencil', 'marker', 'crayon', 'air', 'fine', 'sketch', 'rough']);
 });
 
 test('接线：工具条有画笔，画面按下交给画笔，两指缩放时丢掉正画的一笔；新模块进发行清单', () => {

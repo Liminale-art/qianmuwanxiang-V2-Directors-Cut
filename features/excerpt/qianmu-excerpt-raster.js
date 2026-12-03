@@ -30,7 +30,7 @@ export function contentSignature(element, doc, info) {
     const {rotate, opacity, blend, effects, fxPreset, refs, ...props} = element.props || {};
     const slice = element.kind === 'body' ? info?.slices?.[element.id] : null;
     // 打码规则改了，带字的图层要重画（规则里是遮哪些词、怎么遮）。
-    const redact = doc.redact && TEXT_KINDS.has(element.kind) ? redactTerms(doc).map(item => item.term).concat(doc.redact.look, doc.redact.variant || '', doc.redact.image?.id || '', redactArtReady(doc)) : null;
+    const redact = doc.redact && TEXT_KINDS.has(element.kind) ? redactTerms(doc).map(item => item.term).concat(JSON.stringify(doc.redact), redactArtReady(doc)) : null;
     return JSON.stringify([rest.kind, {...rest, props}, doc.ink, doc.paper, slice ? doc.body.slice(slice.start, slice.end) : null, redact]);
 }
 

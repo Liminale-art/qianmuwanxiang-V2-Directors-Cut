@@ -46,16 +46,12 @@ const BUILTIN = [
     {key: 'marker', label: '马克笔', tip: 'chisel', spacing: 0.05, sizeMin: 0.85, flow: 1, flowMin: 1},
     {key: 'crayon', label: '蜡笔', tip: 'crayon', spacing: 0.1, sizeMin: 0.7, flow: 0.85, flowMin: 0.5, grain: 0.8, spin: true},
     {key: 'air', label: '喷枪', tip: 'soft', spacing: 0.06, sizeMin: 0.9, flow: 0.08, flowMin: 0.015},
-    // 以下四支是用户自己做的笔刷（12-03 给的笔刷文件，按参数换算；文件里引用的软件自带图换成内置的笔尖、纸纹）。
+    // 以下三支是用户自己做的笔刷（12-03 给的笔刷文件，按参数换算；文件里引用的软件自带图换成内置的笔尖、纸纹）。
     {key: 'fine', label: '细笔', tip: 'image', spacing: 0.03, sizeMin: 0, flow: 1, flowMin: 0.45, grain: 1, grainKind: 'image', grainScale: 640, size: 4, opacity: 0.61,
         assets: {tip: 'fine-tip.png', grain: 'fine-grain.webp'}},
     {key: 'sketch', label: '打稿', tip: 'pencil', spacing: 0.03, sizeMin: 0, flow: 1, flowMin: 1, grain: 1, grainKind: 'paper', grainScale: 67, size: 5, opacity: 0.99},
     {key: 'rough', label: '粗糙铅笔', tip: 'image', spacing: 0.054, sizeMin: 1, flow: 1, flowMin: 0, jitter: 0.032, jitterSize: 0.289, spin: true, follow: 1,
         grain: 1, grainKind: 'paper', grainScale: 130, size: 10, opacity: 0.98, assets: {tip: 'rough-tip.png'}},
-    {key: 'wash', label: '渐变底色', tip: 'image', spacing: 0.049, sizeMin: 0.828, flow: 1, flowMin: 1, jitter: 0.41, jitterSize: 0.035, jitterOpacity: 0.188, scatter: 0.532,
-        spin: true, follow: -1, count: 4, grain: 1, grainKind: 'image', grainScale: 202, size: 150, opacity: 0.83, assets: {tip: 'wash-tip.png', grain: 'wash-grain.webp'},
-        dual: {ratio: 0.282, spec: {tip: 'image', spacing: 0.062, sizeMin: 0, flow: 1, flowMin: 1, jitter: 0.042, jitterOpacity: 0.824, scatter: 0.056, follow: -0.673, count: 4,
-            grain: 0.782, grainKind: 'image', grainScale: 1024}, assets: {tip: 'wash-dual-tip.png', grain: 'wash-dual-grain.webp'}}},
 ];
 // 运行时的笔刷：参数（normalizeBrushSpec）＋ key、label、size、opacity ＋ 笔尖图 tipImage、纸纹图 grainImage（都是透明度图：笔尖 α＝颜料，纸纹 α＝挖掉多少）。
 const brushes = new Map(), userKeys = new Set();

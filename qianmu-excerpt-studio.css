@@ -401,6 +401,8 @@
 .qm-xs-art-item canvas { display: block; max-width: 100%; max-height: 100%; pointer-events: none; }
 /* 画笔：笔刷格子稍高一些（小样是一道 S 形）；画面上是十字光标，选中的笔迹图层只留细框、不出手柄。 */
 .qm-xs-brushes .qm-xs-art-item { height: 40px; }
+.qm-xs-brush-add { color: var(--xs-muted); }
+.qm-xs-brush-add:hover { color: var(--xs-text); }
 .qm-xs.is-brush:not(.is-hand) :is(.qm-xs-canvas, .qm-xs-host) { cursor: crosshair; }
 .qm-xs.is-brush .qm-xs-handle { display: none; }
 .qm-xs-live { position: absolute; left: 0; top: 0; pointer-events: none; }

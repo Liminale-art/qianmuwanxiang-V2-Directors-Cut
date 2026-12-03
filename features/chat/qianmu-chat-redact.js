@@ -1,15 +1,16 @@
 // 聊天工具包 · 排版 · 打码：聊天正文（.mes_text）里的角色名、用户名（各自开关）与自定义的词按选的样式遮起来。
 // 只改页面上画出来的样子，聊天记录、复制、发给模型的都是原文；关掉就把遮罩拿掉。样式与书摘成图同一套（features/redact/qianmu-redact-core.js）。
 // 设置存在 settings.chatRedact：{on, rule, schemes:[{id, name, rule}], images:{rimg_…: 地址}}（本地选的图压小存成 data: 地址，链接原样存）。
+// 角色名、用户名与每个自定义词各自的效果记在 rule.styles 里（没单设的用 rule 本身的 look）。
 import {normalizeRedactRule, sortTerms, compileRedaction, markRedaction, redactVars, usesArt, redactArtUrl, REDACT_LOOKS,
-    redactVariants, REDACT_WORD_LIMIT, REDACT_LABELS, REDACT_CSS} from '../redact/qianmu-redact-core.js';
+    redactVariants, variantOf, styleOf, withStyle, ruleStyles, isRedactVar, REDACT_WORD_LIMIT, REDACT_LABELS, REDACT_CSS} from '../redact/qianmu-redact-core.js';
 
 const IMAGE_ID = /^rimg_[\w-]{1,40}$/;
 const SCHEME_LIMIT = 30, IMAGE_LIMIT = 12, IMAGE_EDGE = 480, NAME_MAX = 30;
 const STYLE_ID = 'qm-chat-redact-style';
 const SKIP = 'pre, code, script, style, textarea, input, select, .qm-rd';
 const isRecord = value => !!value && typeof value === 'object' && !Array.isArray(value);
-export const normalizeChatRule = raw => normalizeRedactRule(raw, {imageId: IMAGE_ID});
+export const normalizeChatRule = raw => normalizeRedactRule(raw, {imageId: IMAGE_ID, styles: true});
 const DEFAULT_RULE = Object.freeze({char: true, user: true, words: [], look: 'blur'});
 const newId = prefix => `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 const isImageSrc = value => typeof value === 'string' && (/^data:image\/(png|jpeg|webp|gif);base64,[\w+/=]+$/.test(value) && value.length < 1_500_000 || /^https?:\/\/[^\s"'()\\]+$/i.test(value));
@@ -29,7 +30,7 @@ export function normalizeChatRedact(raw) {
 }
 // 图片只留规则与方案里还用着的。
 function pruneImages(state) {
-    const used = new Set([state.rule, ...state.schemes.map(item => item.rule)].map(rule => rule.image?.id).filter(Boolean));
+    const used = new Set([state.rule, ...state.schemes.map(item => item.rule)].flatMap(ruleStyles).map(style => style.image?.id).filter(Boolean));
     for (const id of Object.keys(state.images)) if (!used.has(id)) delete state.images[id];
 }
 const sameRule = (a, b) => JSON.stringify(normalizeChatRule(a)) === JSON.stringify(normalizeChatRule(b));
@@ -38,17 +39,17 @@ const sameRule = (a, b) => JSON.stringify(normalizeChatRule(a)) === JSON.stringi
 export function chatTerms(rule, context) {
     if (!rule) return [];
     const chat = Array.isArray(context?.chat) ? context.chat : [], entries = [];
-    const add = (term, kind) => entries.push({term, label: REDACT_LABELS[kind]});
+    const add = (term, kind, word = '') => entries.push({term, label: REDACT_LABELS[kind], style: styleOf(rule, kind, word)});
     if (rule.char) { add(context?.name2, 'char'); for (const message of chat) if (!message?.is_user && !message?.is_system) add(message?.name, 'char'); }
     if (rule.user) { add(context?.name1, 'user'); for (const message of chat) if (message?.is_user) add(message?.name, 'user'); }
-    for (const word of rule.words || []) add(word, 'word');
+    for (const word of rule.words || []) add(word, 'word', word);
     return sortTerms(entries);
 }
 
 // 页面上的样式（只在聊天里用，书摘成图在自己的影子根里另有一份）。
 const VIEW_CSS = `
-#story-director-floor-nav .sd-prose-checks .qm-cr-check{position:relative;padding-right:4px}
-#story-director-floor-nav .qm-cr-open{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:28px;height:28px;margin-left:auto;padding:0;border:0;border-radius:999px;background:transparent;color:var(--sd-muted);cursor:pointer}
+#story-director-floor-nav .sd-prose-checks .qm-cr-check{position:relative}
+#story-director-floor-nav .qm-cr-open{position:absolute;top:50%;right:5px;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:999px;background:transparent;color:var(--sd-muted);cursor:pointer;transform:translateY(-50%)}
 #story-director-floor-nav .qm-cr-open:hover{background:var(--sd-glass-weak);color:var(--sd-text)}
 #story-director-floor-nav .qm-cr-open i{font-size:12px}
 #story-director-floor-nav .sd-floor-panel.qm-cr-open-page{height:var(--qm-cr-lock-h,auto)}
@@ -56,6 +57,7 @@ const VIEW_CSS = `
 #story-director-floor-nav .sd-floor-panel.qm-cr-open-page>[data-floor-view="layout"]{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
 #story-director-floor-nav .sd-floor-panel.qm-cr-open-page>[data-floor-view="layout"]>:not(.qm-cr-page){display:none!important}
 #story-director-floor-nav .qm-cr-page{display:flex;flex-direction:column;gap:10px;min-width:0;animation:qm-ring-sub-in .22s ease-out}
+#story-director-floor-nav .qm-cr-page>.qm-ring-subhead h4{font-size:var(--qm-type-card-title,14px)}
 #story-director-floor-nav .qm-cr-card{display:flex;flex-direction:column;gap:8px;min-width:0;padding:var(--qm-floor-card-pad,11px);border:1px solid var(--sd-hairline);border-radius:var(--qm-card-radius,13px);background:var(--sd-card)}
 #story-director-floor-nav[data-qm-theme] .qm-cr-card{background:var(--qm-skin-material,var(--sd-card))!important;border-color:var(--qm-line,var(--sd-hairline))!important}
 #story-director-floor-nav .qm-cr-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
@@ -63,8 +65,21 @@ const VIEW_CSS = `
 #story-director-floor-nav .qm-cr-btn{min-height:32px;padding:0 12px;border:1px solid var(--sd-border);border-radius:999px;background:var(--sd-glass-weak);color:var(--sd-text);font-size:var(--qm-type-body);cursor:pointer;white-space:nowrap}
 #story-director-floor-nav .qm-cr-btn[aria-pressed="true"]{border-color:var(--sd-primary);color:var(--sd-primary);font-weight:600}
 #story-director-floor-nav .qm-cr-row>:is(select,input){flex:1 1 8em;box-sizing:border-box;min-width:0;min-height:32px;padding:5px 10px;border:1px solid var(--sd-border);border-radius:var(--qm-button-radius,8px);background:var(--sd-input-bg);color:var(--sd-text);font:inherit;font-size:var(--qm-type-body)}
-#story-director-floor-nav .qm-cr-chip{display:inline-flex;align-items:center;gap:2px;height:26px;padding:0 2px 0 10px;border-radius:13px;background:var(--sd-glass-weak);color:var(--sd-text);font-size:var(--qm-type-caption)}
-#story-director-floor-nav .qm-cr-chip button{width:22px;height:22px;padding:0;border:0;border-radius:11px;background:transparent;color:var(--sd-muted);cursor:pointer}
+#story-director-floor-nav .qm-cr-who{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+#story-director-floor-nav .qm-cr-entry{display:inline-flex;align-items:center;gap:7px;min-width:0;max-width:100%;min-height:40px;padding:0 14px 0 11px;border:1px solid var(--sd-border);border-radius:999px;background:var(--sd-glass-weak);color:var(--sd-text)}
+#story-director-floor-nav .qm-cr-entry.is-picked{border-color:var(--sd-primary);box-shadow:inset 0 0 0 1px var(--sd-primary)}
+#story-director-floor-nav .qm-cr-entry>input{flex:0 0 auto;margin:0;accent-color:var(--sd-accent)}
+#story-director-floor-nav .qm-cr-entry>button{display:inline-flex;align-items:baseline;gap:7px;min-width:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer}
+#story-director-floor-nav .qm-cr-kind{flex:0 0 auto;color:var(--sd-muted);font-size:var(--qm-type-caption);letter-spacing:.04em}
+#story-director-floor-nav .qm-cr-sample{min-width:0;color:var(--sd-text);font-size:calc(var(--qm-type-body,13px) + 2px);line-height:1.8;white-space:nowrap}
+#story-director-floor-nav .qm-cr-entry.is-off .qm-cr-sample{opacity:.4}
+#story-director-floor-nav .qm-cr-words{display:flex;flex-direction:column;min-width:0;border:1px solid var(--sd-hairline);border-radius:10px;overflow:hidden}
+#story-director-floor-nav .qm-cr-word{display:flex;align-items:center;gap:2px;min-width:0;border-top:1px solid var(--sd-hairline)}
+#story-director-floor-nav .qm-cr-word:first-child{border-top:0}
+#story-director-floor-nav .qm-cr-word>button:first-child{flex:1 1 auto;min-width:0;min-height:40px;padding:0 16px;border:0;background:transparent;text-align:left;overflow:hidden;cursor:pointer}
+#story-director-floor-nav .qm-cr-word.is-picked{background:color-mix(in srgb,var(--sd-primary) 9%,transparent);box-shadow:inset 3px 0 0 var(--sd-primary)}
+#story-director-floor-nav .qm-cr-word>.qm-ring-iconbtn{width:30px;height:30px;margin-right:4px;border:0;background:transparent;color:var(--sd-muted)}
+#story-director-floor-nav .qm-cr-row>.qm-ring-iconbtn{flex:0 0 auto;width:32px;height:32px;border:1px solid var(--sd-border);border-radius:999px;background:var(--sd-glass-weak);color:var(--sd-text)}
 #story-director-floor-nav .qm-cr-seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);flex:1 1 100%;gap:3px;padding:3px;border:1px solid var(--sd-hairline);border-radius:999px;background:var(--sd-glass-weak)}
 #story-director-floor-nav .qm-cr-seg button{min-height:28px;padding:0 6px;border:0;border-radius:999px;background:transparent;color:var(--sd-muted);font-size:var(--qm-type-caption);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 #story-director-floor-nav .qm-cr-seg button[aria-pressed="true"]{background:var(--sd-card);color:var(--sd-text);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.08)}
@@ -72,7 +87,6 @@ const VIEW_CSS = `
 #story-director-floor-nav .qm-cr-art button{display:flex;align-items:center;justify-content:center;height:36px;padding:3px;border:1px solid var(--sd-hairline);border-radius:8px;background:var(--sd-glass-weak);cursor:pointer}
 #story-director-floor-nav .qm-cr-art button[aria-pressed="true"]{border-color:var(--sd-primary);box-shadow:inset 0 0 0 1px var(--sd-primary)}
 #story-director-floor-nav .qm-cr-art img{display:block;max-width:100%;max-height:100%;object-fit:contain;pointer-events:none}
-#story-director-floor-nav .qm-cr-preview{padding:10px 12px;border-radius:10px;background:var(--sd-input-bg);color:var(--sd-text);font-size:calc(var(--qm-type-body,13px) + 2px);line-height:1.8;overflow-wrap:anywhere}
 #story-director-floor-nav .qm-cr-schemes{display:flex;flex-direction:column;min-width:0;border:1px solid var(--sd-hairline);border-radius:10px;overflow:hidden}
 #story-director-floor-nav .qm-cr-scheme{display:flex;align-items:center;gap:2px;min-width:0;border-top:1px solid var(--sd-hairline)}
 #story-director-floor-nav .qm-cr-scheme:first-child{border-top:0}
@@ -80,11 +94,12 @@ const VIEW_CSS = `
 #story-director-floor-nav .qm-cr-scheme.is-current>button:first-child{color:var(--sd-primary);font-weight:600}
 #story-director-floor-nav .qm-cr-scheme>input{flex:1 1 auto;min-width:0;margin:4px 6px;min-height:30px;padding:3px 8px;border:1px solid var(--sd-border);border-radius:8px;background:var(--sd-input-bg);color:var(--sd-text);font:inherit}
 #story-director-floor-nav .qm-cr-scheme>.qm-ring-iconbtn{width:30px;height:30px;margin-right:4px;border:0;background:transparent;color:var(--sd-muted)}
+#story-director-floor-nav[data-qm-theme="editorial"] :is(.qm-cr-seg,.qm-cr-seg button,.qm-cr-entry,.qm-cr-words,.qm-cr-schemes,.qm-cr-art button,.qm-cr-open,.qm-cr-row>.qm-ring-iconbtn){border-radius:0!important}
 @media (prefers-reduced-motion: reduce){#story-director-floor-nav .qm-cr-page{animation:none}}
 `;
 
 export function createChatRedact({getOwner, save, getContext, notify = () => {}, document = globalThis.document}) {
-    let observer = null, frame = 0, key = '', compiled = null, disposed = false;
+    let observer = null, frame = 0, key = '', compiled = null, disposed = false, chatVars = [];
     const pending = new Set();
     const view = () => document?.defaultView || globalThis;
     const state = () => {
@@ -109,7 +124,12 @@ export function createChatRedact({getOwner, save, getContext, notify = () => {},
         document.head.append(style);
     };
     const skip = node => !!node.parentElement?.closest?.(SKIP);
-    const vars = (rule, images) => redactVars(rule, {img: rule.image ? images[rule.image.id] || '' : '', art: usesArt(rule.look) ? redactArtUrl(rule.variant || redactVariants(rule.look)[0]?.[0]) : ''});
+    const vars = (styles, images) => redactVars(styles, {img: id => images[id] || '', art: key => ({art: redactArtUrl(key)})});
+    // 挂图的变量：先拿掉上回挂的，再挂这回的。
+    const setVars = (node, list) => {
+        for (const name of [...node.style].filter(isRedactVar)) node.style.removeProperty(name);
+        for (const [name, value] of list) node.style.setProperty(name, value);
+    };
     function unmarkAll() {
         const chat = chatRoot();
         if (!chat) return;
@@ -154,7 +174,7 @@ export function createChatRedact({getOwner, save, getContext, notify = () => {},
     function refreshKey() {
         const current = state();
         const terms = current.on ? chatTerms(current.rule, getContext?.()) : [];
-        const next = current.on && terms.length ? JSON.stringify([current.rule, terms, current.rule.image ? current.images[current.rule.image.id] || '' : '']) : '';
+        const next = current.on && terms.length ? JSON.stringify([current.rule, terms, ruleStyles(current.rule).map(style => style.image ? current.images[style.image.id] || '' : '')]) : '';
         if (next === key) return false;
         key = next;
         compiled = next ? compileRedaction(current.rule, terms) : null;
@@ -162,9 +182,12 @@ export function createChatRedact({getOwner, save, getContext, notify = () => {},
         quietly(() => {
             unmarkAll();
             if (!chat) return;
-            for (const name of ['--qm-rd-img', '--qm-rd-art', '--qm-rd-art-v']) chat.style.removeProperty(name);
+            for (const name of chatVars) chat.style.removeProperty(name);
+            chatVars = [];
             if (!compiled) return;
-            for (const [name, value] of vars(current.rule, current.images)) chat.style.setProperty(name, value);
+            const list = vars(compiled.styles, current.images);
+            for (const [name, value] of list) chat.style.setProperty(name, value);
+            chatVars = list.map(([name]) => name);
             markRoots(chat.querySelectorAll('.mes_text'));
         });
         return true;
@@ -189,7 +212,8 @@ export function createChatRedact({getOwner, save, getContext, notify = () => {},
             key = ''; compiled = null;
             unmarkAll();
             const chat = chatRoot();
-            for (const name of ['--qm-rd-img', '--qm-rd-art', '--qm-rd-art-v']) chat?.style.removeProperty(name);
+            for (const name of chatVars) chat?.style.removeProperty(name);
+            chatVars = [];
         }
     }
 
@@ -217,10 +241,13 @@ export function createChatRedact({getOwner, save, getContext, notify = () => {},
             const toggle = section.querySelector('[data-chat-redact-toggle]');
             if (toggle) toggle.checked = state().on;
         };
-        renderPage(page, back);
+        // 下面「样式」改的是哪一项：{kind: 'char' | 'user' | 'word', word}（只在这一页里记着）。
+        renderPage(page, back, {pick: {kind: 'char', word: ''}});
     }
-    function renderPage(page, back) {
+    function renderPage(page, back, view) {
         const current = state(), rule = current.rule;
+        if (view.pick.kind === 'word' && !rule.words.includes(view.pick.word)) view.pick = {kind: 'char', word: ''};
+        const pick = view.pick, picked = (kind, word = '') => pick.kind === kind && (kind !== 'word' || pick.word === word);
         const el = (tag, className, text) => {
             const node = document.createElement(tag);
             if (className) node.className = className;
@@ -234,9 +261,26 @@ export function createChatRedact({getOwner, save, getContext, notify = () => {},
         const pressed = (node, on) => { node.setAttribute('aria-pressed', String(!!on)); return node; };
         const row = (label, ...children) => { const node = el('div', 'qm-cr-row'); if (label) node.append(el('span', 'qm-cr-label', label)); node.append(...children); return node; };
         const card = (...children) => { const node = el('div', 'qm-cr-card'); node.append(...children.filter(Boolean)); return node; };
-        const change = mutate => { commit(value => mutate(value)); renderPage(page, back); };
+        const rerender = () => renderPage(page, back, view);
+        const change = mutate => { commit(value => mutate(value)); rerender(); };
         const setRule = patch => change(value => { value.rule = normalizeChatRule({...value.rule, ...patch}) || value.rule; });
+        const choose = (kind, word = '') => { view.pick = {kind, word}; rerender(); };
+        // 改选中那一项的效果（extra 先改别的，比如存下新图）。
+        const setStyle = (patch, extra = null) => change(value => {
+            extra?.(value);
+            const next = {...styleOf(value.rule, pick.kind, pick.word), ...patch};
+            value.rule = normalizeChatRule(withStyle(value.rule, pick.kind, pick.word, next)) || value.rule;
+        });
         page.replaceChildren();
+        // 各项的效果用到的图挂在这一页上，小样都认得。
+        setVars(page, vars(ruleStyles(rule), current.images));
+        // 一项的小样：名字按它的效果遮起来。
+        const sample = (term, kind, word = '') => {
+            const node = el('span', 'qm-cr-sample', term);
+            const compiled = compileRedaction(rule, [{term, label: REDACT_LABELS[kind], style: styleOf(rule, kind, word)}]);
+            if (compiled) markRedaction(document, node, compiled);
+            return node;
+        };
 
         const head = el('div', 'qm-ring-subhead');
         const on = el('label', 'qm-ring-cap');
@@ -246,69 +290,79 @@ export function createChatRedact({getOwner, save, getContext, notify = () => {},
         box.addEventListener('change', () => change(value => { value.on = box.checked; }));
         head.append(iconButton('fa-arrow-left', '返回', back), el('h4', '', '打码'), on);
 
-        // 遮哪些
+        // 角色名、用户名：用这个聊天里的名字，按各自的效果显示；勾选框管遮不遮，点名字改它的效果。
+        const context = getContext?.() || {};
+        const who = el('div', 'qm-cr-who');
+        for (const [kind, label, name, aria] of [['char', 'Char', context.name2, '遮角色名'], ['user', 'User', context.name1, '遮用户名']]) {
+            const entry = el('div', `qm-cr-entry${picked(kind) ? ' is-picked' : ''}${rule[kind] ? '' : ' is-off'}`);
+            const check = el('input'); check.type = 'checkbox'; check.checked = rule[kind]; check.setAttribute('aria-label', aria);
+            check.addEventListener('change', () => { view.pick = {kind, word: ''}; setRule({[kind]: check.checked}); });
+            const main = pressed(el('button'), picked(kind)); main.type = 'button'; main.setAttribute('aria-label', `${label} 的效果`);
+            main.append(el('span', 'qm-cr-kind', label), sample(String(name || '').trim() || label, kind));
+            main.addEventListener('click', () => choose(kind));
+            entry.append(check, main);
+            who.append(entry);
+        }
+
+        // 自定义词：一条一条列着，按各自的效果显示；新加的词沿用选中那一项的效果。
         const words = el('input'); words.type = 'text'; words.maxLength = 400; words.placeholder = '自定义词'; words.setAttribute('aria-label', '自定义要遮的词');
         const addWords = () => {
             const list = String(words.value || '').split(/[,，、\n]/).map(word => word.trim()).filter(Boolean);
-            if (list.length) setRule({words: [...rule.words, ...list].slice(0, REDACT_WORD_LIMIT)});
+            if (!list.length) return;
+            const base = styleOf(rule, pick.kind, pick.word);
+            change(value => {
+                let next = normalizeChatRule({...value.rule, words: [...value.rule.words, ...list].slice(0, REDACT_WORD_LIMIT)}) || value.rule;
+                const fresh = next.words.filter(word => !value.rule.words.includes(word));
+                for (const word of fresh) next = withStyle(next, 'word', word, base);
+                value.rule = normalizeChatRule(next) || value.rule;
+                if (fresh.length) view.pick = {kind: 'word', word: fresh.at(-1)};
+            });
         };
         words.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); addWords(); } });
-        const who = card(
-            row('', pressed(button('角色名', () => setRule({char: !rule.char})), rule.char), pressed(button('用户名', () => setRule({user: !rule.user})), rule.user)),
-            row('', words, button('添加', addWords)),
-            rule.words.length ? row('', ...rule.words.map(word => {
-                const chip = el('span', 'qm-cr-chip', word);
-                const remove = el('button'); remove.type = 'button'; remove.setAttribute('aria-label', `不再遮「${word}」`); remove.append(icon('fa-xmark'));
-                remove.addEventListener('click', () => setRule({words: rule.words.filter(item => item !== word)}));
-                chip.append(remove); return chip;
-            })) : null);
+        let wordList = null;
+        if (rule.words.length) {
+            wordList = el('div', 'qm-cr-words');
+            for (const word of rule.words) {
+                const item = el('div', `qm-cr-word${picked('word', word) ? ' is-picked' : ''}`);
+                const main = pressed(el('button'), picked('word', word)); main.type = 'button'; main.setAttribute('aria-label', `「${word}」的效果`);
+                main.append(sample(word, 'word', word));
+                main.addEventListener('click', () => choose('word', word));
+                item.append(main, iconButton('fa-xmark', `不再遮「${word}」`, () => setRule({words: rule.words.filter(entry => entry !== word)})));
+                wordList.append(item);
+            }
+        }
 
-        // 样式
+        // 选中那一项的效果
+        const style = styleOf(rule, pick.kind, pick.word);
         const looks = el('select'); looks.setAttribute('aria-label', '打码样式');
         for (const [value, label] of REDACT_LOOKS) { const option = el('option', '', label); option.value = value; looks.append(option); }
-        looks.value = rule.look;
-        looks.addEventListener('change', () => setRule({look: looks.value, variant: undefined}));
-        const variants = redactVariants(rule.look), chosen = rule.variant || variants[0]?.[0];
+        looks.value = style.look;
+        looks.addEventListener('change', () => setStyle({look: looks.value, variant: undefined}));
+        const variants = redactVariants(style.look), chosen = variantOf(style);
         let kinds = null;
-        if (variants.length && usesArt(rule.look)) {
+        if (variants.length && usesArt(style.look)) {
             kinds = el('div', 'qm-cr-art');
             for (const [value, label] of variants) {
-                const pick = pressed(el('button'), value === chosen); pick.type = 'button'; pick.title = label; pick.setAttribute('aria-label', label);
+                const art = pressed(el('button'), value === chosen); art.type = 'button'; art.title = label; art.setAttribute('aria-label', label);
                 const img = el('img'); img.src = redactArtUrl(value); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
-                pick.append(img); pick.addEventListener('click', () => setRule({variant: value}));
-                kinds.append(pick);
+                art.append(img); art.addEventListener('click', () => setStyle({variant: value}));
+                kinds.append(art);
             }
         } else if (variants.length) {
             kinds = el('div', 'qm-cr-seg');
-            for (const [value, label] of variants) kinds.append(pressed(button(label, () => setRule({variant: value}), ''), value === chosen));
+            for (const [value, label] of variants) kinds.append(pressed(button(label, () => setStyle({variant: value}), ''), value === chosen));
         }
         let picture = null;
-        if (rule.look === 'image') {
+        if (style.look === 'image') {
             const link = el('input'); link.type = 'url'; link.placeholder = 'https://'; link.setAttribute('aria-label', '图片链接');
+            const useImage = src => { const id = newId('rimg'); setStyle({image: {id}}, value => { value.images[id] = src; }); };
             const useLink = () => {
                 const url = link.value.trim();
                 if (!/^https?:\/\/[^\s"'()\\]+$/i.test(url)) { notify('请填一个 http 或 https 开头的图片地址。', 'warning'); return; }
-                const id = newId('rimg');
-                change(value => { value.images[id] = url; value.rule = normalizeChatRule({...value.rule, image: {id}}) || value.rule; });
+                useImage(url);
             };
             link.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); useLink(); } });
-            picture = row('图片', button('本地', () => pickLocal(src => { const id = newId('rimg'); change(value => { value.images[id] = src; value.rule = normalizeChatRule({...value.rule, image: {id}}) || value.rule; }); })), link, button('用这个', useLink));
-        }
-        const style = card(row('样式', looks), kinds ? row('', kinds) : null, picture);
-
-        // 预览：用这个聊天里的名字
-        const context = getContext?.() || {};
-        const sample = el('div', 'qm-cr-preview');
-        const entries = [
-            ...(rule.char ? [{term: context.name2 || 'Char', label: REDACT_LABELS.char}] : []),
-            ...(rule.user ? [{term: context.name1 || 'User', label: REDACT_LABELS.user}] : []),
-            ...rule.words.slice(0, 2).map(term => ({term, label: REDACT_LABELS.word})),
-        ];
-        sample.textContent = entries.length ? entries.map(item => item.term).join('，') : '—';
-        const preview = compileRedaction(rule, sortTerms(entries));
-        if (preview) {
-            for (const [name, value] of vars(rule, current.images)) sample.style.setProperty(name, value);
-            markRedaction(document, sample, preview);
+            picture = row('图片', button('本地', () => pickLocal(useImage)), link, iconButton('fa-check', '用这个链接', useLink));
         }
 
         // 方案
@@ -325,7 +379,7 @@ export function createChatRedact({getOwner, save, getContext, notify = () => {},
                     if (done) return; done = true;
                     const name = input.value.trim();
                     if (keep && name && name !== scheme.name) change(value => { const hit = value.schemes.find(item => item.id === scheme.id); if (hit) hit.name = name; });
-                    else renderPage(page, back);
+                    else rerender();
                 };
                 input.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing) finish(true); if (event.key === 'Escape') { event.stopPropagation(); finish(false); } });
                 input.addEventListener('blur', () => finish(true));
@@ -343,9 +397,10 @@ export function createChatRedact({getOwner, save, getContext, notify = () => {},
             change(value => { value.schemes.push({id: newId('rs'), name: label, rule: structuredClone(value.rule)}); });
         };
         name.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); saveScheme(); } });
-        const schemes = card(current.schemes.length ? list : null, row('方案', name, button('存为方案', saveScheme)));
 
-        page.append(head, who, style, card(sample), schemes);
+        page.append(head, card(who), card(wordList, row('', words, button('添加', addWords))),
+            card(row('样式', looks), kinds ? row('', kinds) : null, picture),
+            card(current.schemes.length ? list : null, row('方案', name, button('存为方案', saveScheme))));
     }
     // 本地选图：压到长边 480 以内存成 data: 地址（随设置走，各设备都有）。
     function pickLocal(done) {

@@ -124,12 +124,63 @@ test('胶带与贴纸：每样素材都在、宽对得上、进了发行清单�
         assert.equal(bytes.toString('latin1', 8, 12), 'WEBP', art.key);
         // VP8X 头里的画布宽（24 位，减一）
         if (bytes.toString('latin1', 12, 16) === 'VP8X') assert.equal(bytes.readUIntLE(24, 3) + 1, art.w, `${art.key} 宽`);
-        assert.ok(REDACT_CSS.includes(`.qm-rd.is-${art.key}{`), `${art.key} 有样式`);
-        if (art.mode === 'slice') assert.ok(art.cap[0] + art.cap[1] < art.w);
+        assert.ok(REDACT_CSS.includes(`.qm-rd.is-${art.key}${art.mode === 'tape' ? '' : '::before'}{`), `${art.key} 有样式`);
+        if (art.mode === 'tape') assert.ok(art.cap[0] + art.cap[1] < art.w);
     }
     const kinds = Object.fromEntries(looks.map(([key, , variants]) => [key, variants.length]));
     assert.equal(kinds.tape, 14); assert.equal(kinds.sticker, 6);
-    assert.deepEqual(redactVars({look: 'tape'}, {art: 'data:a', artV: 'data:b'}), [['--qm-rd-art', 'url("data:a")'], ['--qm-rd-art-v', 'url("data:b")']]);
-    assert.deepEqual(redactVars({look: 'image'}, {img: 'data:"x'}), [['--qm-rd-img', 'url("data:x")']]);
-    assert.deepEqual(redactVars({look: 'blur'}, {art: 'data:a'}), []);
+    const art = key => ({art: `data:${key}`, artV: `data:${key}v`});
+    assert.deepEqual(redactVars([{look: 'tape'}, {look: 'sticker', variant: 's05'}], {art}),
+        [['--qm-rd-art-t01', 'url("data:t01")'], ['--qm-rd-art-v-t01', 'url("data:t01v")'], ['--qm-rd-art-s05', 'url("data:s05")']], '每张素材一个变量；贴纸不转，没有竖排那份');
+    assert.deepEqual(redactVars([{look: 'image', image: {id: 'img_a'}}, {look: 'image', image: {id: 'img_b'}}], {img: id => id === 'img_a' ? 'data:"x' : ''}), [['--qm-rd-img-img_a', 'url("data:x")']]);
+    assert.deepEqual(redactVars([{look: 'blur'}], {art}), []);
+    assert.equal(kinds.barcode, 0, '条码不再分几种');
+});
+
+test('打码样子：胶带按字高等比铺、两头在字外；贴纸整张换掉名字；图片等比放进去；模糊类不跟首行缩进', async () => {
+    const {REDACT_ART, compileRedaction, markRedaction} = await import('../features/redact/qianmu-redact-core.js');
+    for (const art of REDACT_ART) {
+        assert.equal(art.mode, art.key[0] === 't' ? 'tape' : 'pic', art.key);
+        if (art.mode === 'tape') assert.ok(REDACT_CSS.includes(`.qm-rd.is-${art.key}::before{width:`), `${art.key} 左头`);
+        else assert.ok(REDACT_CSS.includes(`.qm-rd.is-${art.key}::before{width:${Number((1.4 * art.w / art.h).toFixed(3))}em`), `${art.key} 宽按比例`);
+    }
+    assert.ok(!/border-image|stretch/.test(REDACT_CSS), '素材不再拉伸');
+    assert.match(REDACT_CSS, /\.qm-rd\.is-sticker>\.qm-rd-o\{display:none\}/);
+    assert.match(REDACT_CSS, /\.qm-rd\.is-image\{[^}]*var\(--qm-rd-i,[^}]*center\/contain no-repeat\}/);
+    assert.match(REDACT_CSS, /\.qm-rd:is\(\.is-blur,\.is-frost,\.is-stamp\)>\.qm-rd-o\{display:inline-block;text-indent:0\}/);
+    assert.match(REDACT_CSS, /\.is-blur>\.qm-rd-o\{filter:blur\(\.18em\)\}/);
+    assert.match(REDACT_CSS, /\.is-frost>\.qm-rd-o\{filter:blur\(\.13em\);/);
+    assert.ok(!REDACT_CSS.includes('is-serial') && !REDACT_CSS.includes('is-bars'));
+    // 各词各自的效果：图片的那一截认自己那张图
+    const terms = [{term: '沈砚', label: 'Char', style: {look: 'image', image: {id: 'img_a'}}}, {term: '城南', label: '***', style: {look: 'sticker', variant: 's03'}}];
+    const rule = compileRedaction({look: 'blur'}, terms);
+    assert.deepEqual(rule.styles.map(style => style.look), ['image', 'sticker']);
+    assert.deepEqual(redactRanges('城南的沈砚', rule).map(range => range.style.look), ['sticker', 'image']);
+    const spans = [];
+    const node = {nodeValue: '城南的沈砚', parentNode: {closest: () => null}, replaceWith: fragment => spans.push(...fragment.items)};
+    const document = {
+        createTreeWalker: () => { let done = false; return {nextNode: () => done ? null : (done = true, node)}; },
+        createDocumentFragment: () => ({items: [], append(...items) { this.items.push(...items); }}),
+        createElement: () => ({className: '', dataset: {}, children: [], classList: {add() {}}, style: {props: {}, setProperty(name, value) { this.props[name] = value; }}, append(child) { this.children.push(child); }}),
+    };
+    assert.equal(markRedaction(document, {}, rule), 2);
+    const masks = spans.filter(item => typeof item === 'object');
+    assert.deepEqual(masks.map(span => span.className), ['qm-rd is-sticker is-s03', 'qm-rd is-image']);
+    assert.equal(masks[1].style.props['--qm-rd-i'], 'var(--qm-rd-img-img_a)');
+});
+
+test('每项单设效果：只有聊天收 styles；没单设的用规则本身的；词删了它的效果也不留', async () => {
+    const {normalizeRedactRule, styleOf, withStyle, ruleStyles} = await import('../features/redact/qianmu-redact-core.js');
+    const raw = {words: ['城南', '旧事'], look: 'tape', variant: 't06', styles: {char: {look: 'stamp', variant: 'blue'}, user: {look: 'nope'}, words: {城南: {look: 'image', image: {id: 'img_a'}}, 别的: {look: 'blur'}}}};
+    assert.equal(normalizeRedact(raw).styles, undefined, '书摘成图不收各项的效果');
+    const rule = normalizeRedactRule(raw, {imageId: /^img_\w+$/, styles: true});
+    assert.deepEqual(rule.styles, {char: {look: 'stamp', variant: 'blue'}, user: {look: 'blur'}, words: {城南: {look: 'image', image: {id: 'img_a'}}}});
+    assert.deepEqual(styleOf(rule, 'word', '旧事'), {look: 'tape', variant: 't06'}, '没单设的用规则的');
+    assert.deepEqual(styleOf(rule, 'char'), {look: 'stamp', variant: 'blue'});
+    assert.deepEqual(ruleStyles(rule).map(style => style.look), ['tape', 'stamp', 'blur', 'image']);
+    const changed = normalizeRedactRule(withStyle(rule, 'word', '旧事', {look: 'ink', variant: 'blot'}), {styles: true});
+    assert.deepEqual(changed.styles.words.旧事, {look: 'ink', variant: 'blot'});
+    assert.equal(changed.styles.words.城南.image, undefined, '不认的图片编号不收');
+    const dropped = normalizeRedactRule({...changed, words: ['城南']}, {styles: true});
+    assert.deepEqual(Object.keys(dropped.styles.words), ['城南']);
 });

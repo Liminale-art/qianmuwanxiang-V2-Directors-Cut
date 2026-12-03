@@ -105,12 +105,12 @@ export function createInkTool({document, view, host, point, page, zoom, target, 
     };
 }
 
-// 属性页里的画笔设置。ui：工作台的几样控件（row、slider、segmented、colorControl、textButton、make）；
+// 属性页里的画笔设置。ui：工作台的几样控件（row、slider、segmented、colorControl、textButton、make、icon）；
 // state() → 画笔设置；update(mutate) 改设置；ink → 墨色（颜色留空时跟着它）；layer：现在画到的笔迹图层（没有是 null）；newLayer() 下一笔另起一层；
-// importBrushes() 选笔刷文件导入；removeBrush(key, anchor) 删掉一支导入的笔刷。
+// importBrushes() 选笔刷文件导入（笔刷格子的最后一格）；removeBrush(key, anchor) 删掉一支导入的笔刷。
 // 换笔刷时，大小与不透明度换成这支笔刷上回用的（没用过就用它自己的默认，没有默认的不变）。
 export function buildInkPanel({ui, document, state, update, ink, layer, newLayer, rerender, importBrushes, removeBrush}) {
-    const {row, slider, segmented, colorControl, textButton, make} = ui;
+    const {row, slider, segmented, colorControl, textButton, make, icon} = ui;
     const value = state(), mode = value.mode, part = value[mode];
     row('工具', segmented([{label: '画笔', value: 'draw'}, {label: '橡皮', value: 'erase'}], mode, next => { update(draft => { draft.mode = next; }); rerender(); }));
     const grid = make('div', 'qm-xs-art qm-xs-brushes'), color = mode === 'draw' ? part.c || ink : '#555555';
@@ -134,12 +134,14 @@ export function buildInkPanel({ui, document, state, update, ink, layer, newLayer
         });
         grid.append(item);
     }
+    const add = make('button', 'qm-xs-art-item qm-xs-brush-add');
+    add.type = 'button'; add.title = '导入笔刷'; add.setAttribute('aria-label', '导入笔刷');
+    add.append(icon('plus'));
+    add.addEventListener('click', () => importBrushes());
+    grid.append(add);
     row('笔刷', grid);
     const chosen = list.find(brush => brush.key === part.b);
-    const own = make('div', 'qm-xs-inline');
-    own.append(textButton('导入笔刷', () => importBrushes()));
-    if (chosen?.user) { const drop = textButton('删除这支', () => removeBrush(chosen.key, drop)); own.append(drop); }
-    row('', own);
+    if (chosen?.user) { const drop = textButton('删除这支', () => removeBrush(chosen.key, drop)); row('', drop); }
     if (mode === 'draw') row('颜色', colorControl(part.c || ink, hex => { update(draft => { draft.draw.c = hex; }); rerender(); }));
     row('大小', slider({value: part.s, min: INK_LIMITS.size.min, max: INK_LIMITS.size.max, step: 1, unit: 'px', label: '笔刷大小'}, next => update(draft => { draft[mode].s = Math.round(next); }, true)));
     row('不透明度', slider({value: Math.round(part.o * 100), min: 1, max: 100, step: 1, unit: '%', label: '笔刷不透明度'}, next => update(draft => { draft[mode].o = r2(next / 100); }, true)));
