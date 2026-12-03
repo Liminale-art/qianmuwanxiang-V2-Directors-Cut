@@ -28,6 +28,8 @@ import {buildExportPanel, exportGeometry, normalizeExportChoice, canvasLimits} f
 import {guardTouchRanges} from './qianmu-touch-range.js';
 import {normalizeRedact, clearRedaction, REDACT_LOOKS, redactVariants, REDACT_WORD_LIMIT, usesArt, redactArtUrl, prepareRedaction, onRedactArt, REDACT_VAR_NAMES}
     from './features/excerpt/qianmu-excerpt-redact.js';
+import {appendStroke, sketchRoom, normalizeBrushSettings, clearInkCaches} from './features/excerpt/qianmu-excerpt-ink.js';
+import {createInkTool, buildInkPanel} from './features/excerpt/qianmu-excerpt-ink-tool.js';
 
 export {excerptFields} from './features/excerpt/qianmu-excerpt-template.js';
 export {collectionExcerptSource, collectionOrigin as collectionExcerptOrigin, readerExcerptInput} from './features/excerpt/qianmu-excerpt-sources.js';
@@ -152,8 +154,8 @@ const IMAGE_SOURCES = Object.freeze([['local', '本地', 'upload'], ['link', '�
 const SHAPE_ITEMS = [['rect', '矩形', 'rect'], ['ellipse', '圆形', 'ellipse'], ['triangle', '三角形', 'triangle'], ['polygon', '多边形', 'polygon'],
     ['heart', '心形', 'heart'], ['star', '五角星', 'star']];
 const SHAPE_LABEL = {triangle: '三角形', polygon: '多边形', heart: '心形', star: '星形', mask: '蒙版形状'};
-const KIND_LABEL = {text: '文本框', body: '正文框', image: '图片框', line: '线条', rect: '矩形', ellipse: '圆形', dialog: '书友对话', shape: '形状', annot: '批注'};
-const KIND_ICON = {text: 'text', body: 'body', image: 'image', line: 'line', rect: 'rect', ellipse: 'ellipse', dialog: 'talk', shape: 'shapes'};
+const KIND_LABEL = {text: '文本框', body: '正文框', image: '图片框', line: '线条', rect: '矩形', ellipse: '圆形', dialog: '书友对话', shape: '形状', annot: '批注', ink: '笔迹'};
+const KIND_ICON = {text: 'text', body: 'body', image: 'image', line: 'line', rect: 'rect', ellipse: 'ellipse', dialog: 'talk', shape: 'shapes', ink: 'fxBrush'};
 const kindLabel = element => element.kind === 'shape' ? SHAPE_LABEL[element.shape?.type] || KIND_LABEL.shape : element.bg ? '背景' : element.kind === 'image' && element.bind ? '头像框' : KIND_LABEL[element.kind];
 const kindIcon = element => element.kind === 'shape' ? element.shape?.type || 'shapes' : element.bg ? 'background' : element.kind === 'image' && element.bind ? 'avatar' : KIND_ICON[element.kind];
 const TEXT_KINDS = new Set(['text', 'body', 'dialog', 'annot']);
@@ -283,6 +285,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     multiTool.title = '多选（Shift＋点选）';
     const handTool = button('抓手', 'hand', () => setTool(tool === 'hand' ? 'select' : 'hand'), {className: 'qm-xs-tool'});
     handTool.title = '抓手（按住空格）';
+    // 画笔：在画面上画（笔迹图层）；再点一下回到选择。
+    const brushTool = button('画笔', 'fxBrush', () => setTool(tool === 'brush' ? 'select' : 'brush'), {className: 'qm-xs-tool'});
     const dialogueButton = button('书友对话', 'talk', () => addElement('dialog'));
     dialogueButton.hidden = true;
     // 批注（伴读）：这本书有批注过的划线时才出现。
@@ -296,7 +300,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     excerptTool.hidden = true;
     insertGroup.append(button('文本框', 'text', () => addElement('text')), button('图片框', 'image', () => addElement('image')),
         button('头像框', 'avatar', () => addAvatarFrame()), button('线条', 'line', () => addElement('line')), shapeTool, excerptTool, dialogueButton, annotButton);
-    tools.append(selectTool, multiTool, handTool, make('i', 'qm-xs-sep'), insertGroup);
+    tools.append(selectTool, multiTool, handTool, brushTool, make('i', 'qm-xs-sep'), insertGroup);
     const panel = make('aside', 'qm-xs-panel'), panelHead = make('div', 'qm-xs-panel-head'), tabList = make('div', 'qm-xs-tabs');
     tabList.setAttribute('role', 'tablist');
     // 手机上属性／图层是可收起的抽屉：再点一下已选的页签就收起，收起时点任一页签展开。
@@ -798,7 +802,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     function renderMini() {
         const element = selected && findElement(selected);
         const multi = isMulti();
-        const key = element && !exportJob && pageOf(selected) === currentPage()
+        const key = element && !exportJob && tool !== 'brush' && pageOf(selected) === currentPage()
             ? multi ? `multi|${picks.length}` : [element.id, element.kind, !!element.image, !!element.bind, editing?.id, cropping].join('|') : '';
         // 工具条内容只随选中、编辑、裁切变；没变时只挪位置。
         if (key === miniKey && (key ? !mini.hidden : mini.hidden)) { positionMini(); return; }
@@ -866,10 +870,17 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     function select(id) { setPicks(id ? [id] : []); }
     function togglePick(id) { setPicks(picks.includes(id) ? picks.filter(item => item !== id) : [...picks, id]); }
     function setTool(next) {
-        tool = next === 'multi' || next === 'hand' ? next : 'select';
+        const was = tool;
+        tool = next === 'multi' || next === 'hand' || next === 'brush' ? next : 'select';
         selectTool.setAttribute('aria-pressed', String(tool === 'select')); multiTool.setAttribute('aria-pressed', String(tool === 'multi'));
-        handTool.setAttribute('aria-pressed', String(tool === 'hand'));
+        handTool.setAttribute('aria-pressed', String(tool === 'hand')); brushTool.setAttribute('aria-pressed', String(tool === 'brush'));
         dialog.classList.toggle('is-multi', tool === 'multi'); dialog.classList.toggle('is-hand', tool === 'hand' || spaceHand);
+        dialog.classList.toggle('is-brush', tool === 'brush');
+        if ((was === 'brush') !== (tool === 'brush')) {
+            inkTool.cancel();
+            if (tool === 'brush') { commitEditing(); if (cropping) toggleCrop(cropping); if (isMulti()) select(null); }
+            renderPanel(); renderMini(); renderOverlay();
+        }
     }
     // 吸附：box 是正在拖的框（或一组框的外接矩形），对齐页面中线、边缘与其余可见元素的边。
     function snapMove(box, x, y, exclude) {
@@ -970,6 +981,12 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (!doc || event.button > 0 || exportJob || gesture) return;
         if (picking) { event.preventDefault(); void pickAt(event); return; }
         closePop();
+        if (tool === 'brush') {
+            commitEditing();
+            if (inkTool.down(event) === 'pan') startPan(event);
+            event.preventDefault();
+            return;
+        }
         const handle = event.target.closest?.('[data-handle]');
         const additive = event.shiftKey || event.ctrlKey || event.metaKey || tool === 'multi';
         const id = handle ? selected : hit(event);
@@ -1023,6 +1040,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         event.preventDefault();
     });
     canvas.addEventListener('pointermove', event => {
+        if (inkTool.move(event)) return;
         if (!drag || event.pointerId !== drag.pointer) return;
         const p = point(event), dx = p.x - drag.start.x, dy = p.y - drag.start.y;
         if (!drag.moved && Math.hypot(dx * scale, dy * scale) < 4) return;
@@ -1094,9 +1112,10 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (element.kind === 'image' && !element.image && !element.bind) { pickImage(element.id); return; }
         if (state.wasSelected && EDITABLE.has(element.kind)) startEdit(element.id);
     }
-    canvas.addEventListener('pointerup', event => endDrag(event, false));
-    canvas.addEventListener('pointercancel', event => endDrag(event, true));
+    canvas.addEventListener('pointerup', event => { if (!inkTool.up(event, false)) endDrag(event, false); });
+    canvas.addEventListener('pointercancel', event => { if (!inkTool.up(event, true)) endDrag(event, true); });
     canvas.addEventListener('dblclick', event => {
+        if (tool === 'brush') return;
         const id = hit(event), element = id && findElement(id);
         if (!element || exportJob) return;
         if (EDITABLE.has(element.kind) && editing?.id !== id) startEdit(id);
@@ -1115,6 +1134,62 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             zoomBy(Math.exp(clamp(-event.deltaY, -120, 120) * 0.001), {x: event.clientX, y: event.clientY});
         }
     }, {passive: false});
+    // ── 画笔：笔迹图层 ────────────────────────────────────────────────────
+    // 画到哪一层：选中的笔迹图层（没藏、没锁、在这一页）；橡皮没选中时擦落笔处最上面的那一层；画笔没选中时新开一层（画完选中它，接着画都进这一层）。
+    let brushState = null, brushTimer = null;
+    const brushSettings = () => (brushState ??= readSettings().brush);
+    function updateBrush(mutate, lazy = false) {
+        const next = structuredClone(brushSettings());
+        mutate(next);
+        brushState = normalizeBrushSettings(next);
+        clearTimeout(brushTimer);
+        brushTimer = setTimeout(flushBrush, lazy ? 500 : 0);
+    }
+    function flushBrush() { clearTimeout(brushTimer); brushTimer = null; if (brushState) { const value = brushState; writeSettings(state => { state.brush = value; }); } }
+    const drawable = element => element?.kind === 'ink' && !element.hidden && !isLocked(element) && pageOf(element.id) === currentPage();
+    function inkLayer() { const element = !isMulti() && selected ? findElement(selected) : null; return drawable(element) ? element : null; }
+    function inkTarget(at, mode) {
+        const chosen = inkLayer();
+        if (chosen || mode !== 'erase') return chosen;
+        const under = element => {
+            const [lx, ly] = rotatePoint([at.x - element.x - element.w / 2, at.y - element.y - element.h / 2], -turnOf(element));
+            return Math.abs(lx) <= element.w / 2 && Math.abs(ly) <= element.h / 2;
+        };
+        return [...(currentPage()?.elements || [])].reverse().find(element => drawable(element) && under(element)) || null;
+    }
+    // 收下一笔：加进那一层（框按需要外扩，原来的笔画不动）；那一层笔画满了就另起一层。橡皮只擦已有的层。
+    function commitInk(stroke, targetId) {
+        const page = currentPage();
+        if (!doc || !page || exportJob) return;
+        let element = targetId ? findElement(targetId) : null;
+        if (element && !sketchRoom(element.sketch, stroke)) {
+            if (stroke.e) { setStatus('这一层笔画太多，擦不动了'); return; }
+            element = null;
+        }
+        if (!element && stroke.e) return;
+        const next = appendStroke(element, stroke);
+        if (element) {
+            void edit(element.id, item => { Object.assign(item, {x: next.x, y: next.y, w: next.w, h: next.h}); item.sketch = next.sketch; }, {reflow: false});
+            return;
+        }
+        const created = normalizeElement({kind: 'ink', x: next.x, y: next.y, w: next.w, h: next.h, sketch: next.sketch}, pageH);
+        if (!created) return;
+        change(() => { page.elements.push(created); }, {reflow: false});
+        select(created.id);
+    }
+    const inkTool = createInkTool({document, view, host: canvas, point, page: () => ({w: PAGE_WIDTH, h: pageH}), zoom: () => scale, target: inkTarget, nodeOf,
+        commit: commitInk, brush: () => {
+            const value = brushSettings(), part = value[value.mode];
+            return {mode: value.mode, b: part.b, c: value.mode === 'draw' ? part.c || doc?.ink || '#222222' : '#000000', s: part.s, o: part.o};
+        }});
+    canvas.insertBefore(inkTool.node, overlay);
+    function inkPanel() {
+        const head = make('div', 'qm-xs-props-head');
+        head.append(make('span', 'qm-xs-props-title', '画笔'));
+        panelBody.append(head);
+        buildInkPanel({ui: {row, slider, segmented, colorControl, textButton, make}, document, state: brushSettings, update: updateBrush, ink: doc.ink,
+            layer: inkLayer(), newLayer: () => select(null), rerender: () => renderPanel()});
+    }
     // ── 画面：抓手平移、双指缩放 ──────────────────────────────────────────
     // 抓手：工具条的「抓手」、按住空格、鼠标中键，或在纸外的空白处按住拖；触屏上一指在空白处（或锁住的元素上）拖也是平移。
     // 点纸外（没拖）照旧取消选中。双指：一指正按着一个能动的元素时变换它（等比缩放、转动、跟着移动），否则缩放并平移画面。
@@ -1130,6 +1205,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (!state.moved && !cancelled && state.clear) select(null);
     }
     function startGesture() {
+        inkTool.cancel();
         const ids = [...touches.keys()].slice(0, 2), [a, b] = ids.map(id => touches.get(id));
         // 一指正拖着的东西先收住：拖的是单个能动的元素就改成双指变换它；别的（多选、手柄、端点、取景）按已拖的落定，再缩放画面。
         const state = drag; drag = null; guides = [];
@@ -1262,6 +1338,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             else if (!editor.hidden) editor.hidden = true;
             else if (editing) commitEditing();
             else if (cropping) toggleCrop(cropping);
+            else if (inkTool.drawing) inkTool.cancel();
+            else if (tool === 'brush') setTool('select');
             else if (selected) select(null);
             else void requestClose();
             return;
@@ -2825,6 +2903,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         propsDirty = false;
         panelBody.replaceChildren(); panelShows = null; rowTarget = panelBody;
         if (!doc) return;
+        if (tool === 'brush') { panelShows = `brush:${selected || ''}`; inkPanel(); rowTarget = panelBody; return; }
         const elements = pickedElements();
         if (elements.length > 1) { panelShows = `multi:${picks.join(',')}`; multiPanel(elements); rowTarget = panelBody; return; }
         const element = elements[0];
@@ -3931,6 +4010,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
                 const out = exportGeometry(choice, PAGE_WIDTH, Math.round(info.h), {long: doc.ratio === 'long', limits});
                 if (out.clamped) clamped = true;
                 // 有效果的图层：与编辑页同一画法算效果图；放大导出时按导出的比例算（效果参数按页面 px，放大后样子不变、更细）。
+                // 笔迹图层按导出的比例画（至少每页面 px 两个像素）。
+                context.inkScale = Math.max(2, out.scale);
                 const fx = await pageFxMap(document, doc, page, info, context, css, {signal, scale: Math.max(1, out.scale)});
                 stopped();
                 // 选了 GIF 且这页有动图：这页导出 GIF；别的页照旧 PNG。
@@ -4167,6 +4248,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         for (const url of [...imageUrls.values(), ...maskPreviews.values()]) if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
         imageUrls.clear(); maskPreviews.clear(); families.clear(); fontFailed.clear();
         layerFx.clear(); disposeFxWorker(); fxData.clear(); fxFonts.clear(); fxFontFiles.clear(); fxDraft.clear(); fxPaused = null;
+        inkTool.cancel(); clearInkCaches(); if (brushTimer) flushBrush(); brushState = null;
         endPick(); pan = null; gesture = null; touches.clear(); setSpaceHand(false);
         measurer?.dispose(); measurer = null; measurerCss = null;
         try { fontProvider?.release?.(); } catch { /* 字体库已关 */ }

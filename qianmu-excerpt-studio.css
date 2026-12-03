@@ -398,6 +398,12 @@
 .qm-xs-art-item { display: flex; align-items: center; justify-content: center; height: 34px; padding: 3px; border: 1px solid var(--xs-line); border-radius: 6px; background: var(--xs-soft); cursor: pointer; }
 .qm-xs-art-item[aria-pressed="true"] { border-color: var(--xs-accent); box-shadow: inset 0 0 0 1px var(--xs-accent); }
 .qm-xs-art-item img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: none; }
+.qm-xs-art-item canvas { display: block; max-width: 100%; max-height: 100%; pointer-events: none; }
+/* 画笔：笔刷格子稍高一些（小样是一道 S 形）；画面上是十字光标，选中的笔迹图层只留细框、不出手柄。 */
+.qm-xs-brushes .qm-xs-art-item { height: 40px; }
+.qm-xs.is-brush:not(.is-hand) :is(.qm-xs-canvas, .qm-xs-host) { cursor: crosshair; }
+.qm-xs.is-brush .qm-xs-handle { display: none; }
+.qm-xs-live { position: absolute; left: 0; top: 0; pointer-events: none; }
 
 /* 插入摘录与选头像：定高（打开时就按这个高摆位置，读完来源不再撑开），列表在里面滚。 */
 .qm-xs-pop:has(> .qm-xs-source) { max-width: min(400px, calc(100% - 16px)); overflow: hidden; }

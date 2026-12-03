@@ -9,6 +9,7 @@ import {normalizeEffects, presetEffects} from './qianmu-excerpt-effects.js';
 import {normalizePalette, normalizeRefs, applyPalette, PAGE_REF_KEYS, normalizePaletteSets} from './qianmu-excerpt-palette.js';
 import {normalizeSpans, remapSpans} from './qianmu-excerpt-spans.js';
 import {normalizeRedact} from './qianmu-excerpt-redact.js';
+import {normalizeSketch, normalizeBrushSettings} from './qianmu-excerpt-ink.js';
 
 export {PAGE_WIDTH};
 export const MAX_PAGE_HEIGHT = 15000;       // iOS 画布面积上限约 1678 万像素，1080 宽时留一点余量
@@ -25,7 +26,8 @@ export const RATIOS = Object.freeze([
     Object.freeze({key: 'custom', label: '自定义'}),
 ]);
 const RATIO_KEYS = new Set(RATIOS.map(ratio => ratio.key));
-const KIND_SET = new Set(ELEMENT_KINDS);
+// ink（笔迹）只在画布上画出来，模板代码里没有这一种。
+const KIND_SET = new Set([...ELEMENT_KINDS, 'ink']);
 export const PAGE_BREAK = '\f';
 
 export function newId(prefix = 'e') {
@@ -186,6 +188,7 @@ export function normalizeElement(raw, pageH = 1440) {
         if (raw.bg === true) element.bg = true;
     }
     if (element.kind === 'shape') element.shape = normalizeShape(raw.shape, FREE_SHAPES) || {type: 'star', sides: 5};
+    if (element.kind === 'ink') element.sketch = normalizeSketch(raw.sketch);
     if (element.kind !== 'line') { element.w = Math.max(element.w, 4); element.h = Math.max(element.h, 4); }
     return element;
 }
@@ -330,7 +333,8 @@ export function createBlankDoc({body, fields = {}, ratio = 'tpl', customRatio = 
 
 // 方案 = 稿件去掉内容：保留名称、模板样式、比例、纸色与杂色、背景、首页与续页的元素（文本框记占位原样，没改过的跟着新收藏换名字）。
 function schemeLayout(page) {
-    return {decor: page.decor, elements: page.elements.map(element => {
+    // 笔迹是画上去的内容（又大），不进方案、模板与上次的版式。
+    return {decor: page.decor, elements: page.elements.filter(element => element.kind !== 'ink').map(element => {
         const copy = structuredClone(element);
         if (copy.kind === 'text' && copy.src !== null) { if (copy.spans) copy.spanText = copy.text; delete copy.text; }
         if (copy.kind === 'dialog') copy.lines = [];   // 对话是内容，方案只记它的位置与样式
@@ -489,5 +493,6 @@ export function normalizeStudioSettings(raw) {
         return scheme && {id: typeof item.id === 'string' && /^[\w-]{1,48}$/.test(item.id) ? item.id : newId('s'), name: shortString(item.name, 40).trim() || '未命名方案', scheme};
     }).filter(Boolean);
     const templates = (Array.isArray(value.templates) ? value.templates : []).slice(0, TEMPLATE_LIMIT).map(normalizeTemplateRecord).filter(Boolean);
-    return {last, lastReader, schemes, templates, swatches: normalizeSwatches(value.swatches), masks: normalizeMasks(value.masks), fxPresets: normalizeFxPresets(value.fxPresets), paletteSets: normalizePaletteSets(value.paletteSets)};
+    return {last, lastReader, schemes, templates, swatches: normalizeSwatches(value.swatches), masks: normalizeMasks(value.masks), fxPresets: normalizeFxPresets(value.fxPresets), paletteSets: normalizePaletteSets(value.paletteSets),
+        brush: normalizeBrushSettings(value.brush)};
 }

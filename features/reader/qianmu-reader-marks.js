@@ -1,6 +1,6 @@
 // 伴读的印记：读着读着自然达成的几件事，只有文字（用户 2026-11-30：不做图标收集、不分档，专注读书与交流本身）。
 // 达成时提示一句，月历那天标一笔。判断只看阅读记录里已有的数字，不另记什么。
-import { dayKey, zoneShift } from '../../qianmu-usage-tracker.js?v=1.59.657';
+import { dayKey, zoneShift } from '../../qianmu-usage-tracker.js?v=1.59.658';
 
 const HOUR = 3600000;
 export const READER_MARKS = Object.freeze([

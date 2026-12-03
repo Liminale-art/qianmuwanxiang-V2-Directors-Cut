@@ -135,6 +135,8 @@
     "features/excerpt/qianmu-excerpt-store.js",
     "features/excerpt/qianmu-excerpt-bind.js",
     "features/excerpt/qianmu-excerpt-redact.js",
+    "features/excerpt/qianmu-excerpt-ink.js",
+    "features/excerpt/qianmu-excerpt-ink-tool.js",
     "features/redact/qianmu-redact-core.js",
     "features/excerpt/qianmu-excerpt-sources.js",
     "features/excerpt/qianmu-excerpt-host.js",

@@ -7,6 +7,7 @@ import {growElements, longPageHeight, stretchBackgrounds, LONG_MARGIN} from './q
 import {shapePath, pageShapePath} from './qianmu-excerpt-shape.js';
 import {gradientCss, svgGradient, dashArray, featherMaskUrl, wavePath} from './qianmu-excerpt-paint.js';
 import {REDACT_CSS, redactElement} from './qianmu-excerpt-redact.js';
+import {inkNode} from './qianmu-excerpt-ink.js';
 
 export const BASE_CSS = `
 .page{position:relative;width:${PAGE_WIDTH}px;margin:0;overflow:hidden;background:var(--paper);color:var(--ink);font-size:24px;line-height:1.6;box-sizing:border-box;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;font-kerning:normal;isolation:isolate}
@@ -53,6 +54,8 @@ export const BASE_CSS = `
 .qm-fxhost:not(.qm-fxclip){-webkit-mask-image:none!important;mask-image:none!important}
 .qm-fxhost::before,.qm-fxhost::after{content:none!important}
 .qm-fx{position:absolute;max-width:none;max-height:none;margin:0;pointer-events:none;user-select:none}
+.qm-ink{overflow:visible}
+.qm-ink>.qm-ink-art{position:absolute;left:0;top:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;pointer-events:none;user-select:none}
 ${REDACT_CSS}`;
 
 export const FONT_STACKS = Object.freeze({
@@ -309,6 +312,9 @@ export function buildElement(document, doc, page, element, layoutPage, ctx, z) {
         else if (!p.dashStyle && p.dash) attrs['stroke-dasharray'] = `${width * 4} ${width * 3}`;
         mark.append(svg(document, 'line', attrs));
         node.append(mark);
+    } else if (element.kind === 'ink') {
+        const art = inkNode(document, element, ctx);
+        if (art) node.append(art);
     }
     if (doc.redact && WORDED.has(element.kind)) redactElement(document, doc, element, node, ctx, slice);
     return node;
