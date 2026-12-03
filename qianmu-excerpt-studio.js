@@ -26,7 +26,8 @@ import {normalizeSpans, applySpanStyle, clearSpanStyle, toggleSpanStyle, spanSty
 import {buildStyleBar, STYLE_ICONS} from './features/excerpt/qianmu-excerpt-stylebar.js';
 import {buildExportPanel, exportGeometry, normalizeExportChoice, canvasLimits} from './features/excerpt/qianmu-excerpt-export.js';
 import {guardTouchRanges} from './qianmu-touch-range.js';
-import {normalizeRedact, clearRedaction, REDACT_LOOKS, redactVariants, REDACT_WORD_LIMIT} from './features/excerpt/qianmu-excerpt-redact.js';
+import {normalizeRedact, clearRedaction, REDACT_LOOKS, redactVariants, REDACT_WORD_LIMIT, usesArt, redactArtUrl, prepareRedaction, onRedactArt, REDACT_VAR_NAMES}
+    from './features/excerpt/qianmu-excerpt-redact.js';
 
 export {excerptFields} from './features/excerpt/qianmu-excerpt-template.js';
 export {collectionExcerptSource, collectionOrigin as collectionExcerptOrigin, readerExcerptInput} from './features/excerpt/qianmu-excerpt-sources.js';
@@ -561,7 +562,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     }
     async function prepareSolo(element, value, info) {
         const ids = [element.image?.id, element.shape?.mask?.id, value.redact?.look === 'image' && WORDED_KINDS.has(element.kind) ? value.redact.image?.id : ''].filter(Boolean);
-        await Promise.all(ids.map(soloImage));
+        await Promise.all([...ids.map(soloImage), WORDED_KINDS.has(element.kind) ? prepareRedaction(value, view) : null]);
         const embedded = await soloFonts(element, info);
         return {ctx: {families: embedded.families, imageSrc: id => fxData.get(id) || ''},
             css: `${embedded.css}\n${BASE_CSS}\n${value.template.css}`, key: `${cssIdOf(value.template.css)}|${embedded.css.length}|${ids.map(id => fxData.get(id) ? 1 : 0).join('')}`};
@@ -949,7 +950,10 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     function restyleNode(element) {
         const node = nodeOf(element.id), page = currentPage();
         if (!node || !page) return;
+        // 打码挂在框上的变量（遮罩用的图、墨色）不是框的样式，换样式时留着。
+        const keep = REDACT_VAR_NAMES.map(name => [name, node.style.getPropertyValue(name)]).filter(([, value]) => value);
         node.setAttribute('style', elementCss(element, {families, z: zOf(page, element), ink: doc.ink, imageSrc: id => imageUrls.get(id) || '', fxHost: node.classList.contains('qm-fxhost')}));
+        for (const [name, value] of keep) node.style.setProperty(name, value);
     }
     // 整组缩放：各元素在组框里的相对位置与大小按组框的伸缩换算（字号不变，与单个框缩放一样）。
     function scaleGroup(origs, from, to) {
@@ -2005,6 +2009,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     }
     async function rasterForPick() {
         const page = currentPage(), info = currentLayout(), images = new Map();
+        await prepareRedaction(doc, view);
         for (const id of new Set(imageIdsOf(doc))) {
             const url = await exportImageData(id);
             if (url) images.set(id, url);
@@ -2987,7 +2992,19 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         looks.addEventListener('change', () => void setRedact({look: looks.value, variant: undefined}));
         row('样式', looks);
         const variants = redactVariants(rule.look);
-        if (variants.length) row('种类', segmented(variants.map(([value, label]) => ({label, value})), rule.variant || variants[0][0], variant => void setRedact({variant})));
+        if (variants.length && usesArt(rule.look)) {
+            // 胶带、贴纸：一格一张小图，名字在提示里。
+            const grid = make('div', 'qm-xs-art'), chosen = rule.variant || variants[0][0];
+            for (const [value, label] of variants) {
+                const pick = make('button', 'qm-xs-art-item');
+                pick.type = 'button'; pick.title = label; pick.setAttribute('aria-label', label); pick.setAttribute('aria-pressed', String(value === chosen));
+                const img = make('img'); img.src = redactArtUrl(value); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
+                pick.append(img);
+                pick.addEventListener('click', () => { if (value !== chosen) void setRedact({variant: value}); });
+                grid.append(pick);
+            }
+            row('种类', grid);
+        } else if (variants.length) row('种类', segmented(variants.map(([value, label]) => ({label, value})), rule.variant || variants[0][0], variant => void setRedact({variant})));
         if (rule.look === 'image') {
             const sources = make('div', 'qm-xs-inline');
             for (const [key, label] of [['local', '本地'], ['link', '链接']]) {
@@ -3892,6 +3909,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             const embedded = usage.size && fontProvider?.faces ? await embedFonts(usage, {faces: id => fontProvider.faces(id), signal}) : {families: new Map(), css: ''};
             stopped();
             const images = new Map();
+            await prepareRedaction(doc, view);
             for (const id of new Set(imageIdsOf(doc))) {
                 // 动图用第一帧（PNG 导出就是第一帧；GIF 导出时只有要动的那几层逐帧换）。
                 let url = '';
@@ -4067,6 +4085,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     // input：{key 稿件键, stamp 原文更新标记, body 原文, fields 占位字段, scope, dialogue, lines, filename}
     // 连点几下（第一次载入慢时常见）只认最后一次：前面的在每个等待点后停下。
     let openSeq = 0;
+    // 胶带、贴纸的素材读好了：画面与缩略图重画一遍（先前画的遮罩没有图）。
+    onRedactArt(() => { if (visible && doc) { renderStage(); scheduleThumbs(); } });
     async function open(input) {
         if (!current() || typeof input?.key !== 'string' || typeof input.body !== 'string' || !input.body.trim()) return false;
         const seq = ++openSeq, stale = () => seq !== openSeq || !visible;
@@ -4108,6 +4128,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             history = []; future = []; pageIndex = 0; picks = []; selected = null; editing = null; cropping = null; layersKey = ''; zoom = 0; dirtyLast = false; recenter = true; sessionEdits = false; margins = null;
             layoutHints.clear(); miniKey = ''; setFullIcon(false);
             setStatus('');
+            await prepareRedaction(doc, view);
+            if (stale()) return false;
             await relayout();
             if (stale()) return false;
             renderPanel(); renderLayers(); renderStrip(); updateTop();

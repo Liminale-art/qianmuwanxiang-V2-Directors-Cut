@@ -847,7 +847,8 @@ html body #zmer-universal-toast-theme-layer { z-index: 2147483646 !important; }
 #story-director-floor-nav .sd-prose-control input[type="range"] { width: 100%; min-width: 0; accent-color: var(--sd-accent); }
 #story-director-floor-nav .sd-prose-control input[type="number"] { width: 100%; min-width: 0; box-sizing: border-box; padding: 6px 5px; border: 0; border-bottom: 1px solid var(--sd-hairline); border-radius: 7px 7px 2px 2px; outline: 0; background: var(--sd-input-bg); color: inherit; text-align: center; font-variant-numeric: tabular-nums; }
 #story-director-floor-nav .sd-prose-control small { color: var(--sd-muted); font-size: var(--qm-type-caption); text-align: left; }
-#story-director-floor-nav .sd-prose-checks { display: flex; flex-wrap: wrap; gap: 8px; }
+#story-director-floor-nav .sd-prose-checks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#story-director-floor-nav .sd-prose-checks .sd-prose-check-wide { grid-column: span 2; }
 #story-director-floor-nav .sd-prose-checks label { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 42px; padding: 0 12px; border: 1px solid var(--sd-border); border-radius: 999px; background: var(--sd-glass-weak); color: inherit; white-space: nowrap; }
 #story-director-floor-nav .sd-prose-checks input { accent-color: var(--sd-accent); flex: 0 0 auto; }
 /* 聊天工具包 · 通知 */
@@ -1492,7 +1493,7 @@ html[data-qm-toast-stack="8"] body #toast-container > div:nth-child(n+9) { displ
   /* 窄屏：三个短开关一行等分，「换行整理为段落」单独占第二行。 */
   #story-director-floor-nav .sd-prose-checks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
   #story-director-floor-nav .sd-prose-checks label { min-height: 39px; gap: 5px; padding-inline: 6px; }
-  #story-director-floor-nav .sd-prose-checks .sd-prose-check-wide { grid-column: 1 / -1; }
+  #story-director-floor-nav .sd-prose-checks .sd-prose-check-wide { grid-column: span 2; }
 }
 
 /* 富卡保留整条消息的原生宽度，正文只在各自的段落区域内套用排版。 */

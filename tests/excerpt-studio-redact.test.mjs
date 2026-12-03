@@ -28,8 +28,10 @@ test('打码规则：校验、默认两样都遮、词去重限长限数、坏�
     assert.equal(rule.char, false);
     assert.equal(rule.look, 'blur');
     assert.equal(rule.variant, undefined, '模糊没有几种，别的样式的种类不记');
-    assert.equal(normalizeRedact({look: 'tape', variant: 'grid'}).variant, 'grid');
-    assert.equal(normalizeRedact({look: 'ink', variant: 'grid'}).variant, undefined);
+    assert.equal(normalizeRedact({look: 'tape', variant: 't06'}).variant, 't06');
+    assert.equal(normalizeRedact({look: 'tape', variant: 's03'}).variant, undefined, '贴纸不是胶带的一种');
+    assert.equal(normalizeRedact({look: 'sticker', variant: 's03'}).variant, 's03');
+    assert.equal(normalizeRedact({look: 'ink', variant: 't06'}).variant, undefined);
     assert.deepEqual(rule.image, {id: 'img_ok'});
     assert.equal(rule.words[0], '城南');
     assert.equal(rule.words[1].length, 40);
@@ -107,4 +109,27 @@ test('波浪线：密度定波长、两端落在线上、校验进样式', () =>
     assert.equal(wavePath(5, 5, 5, 5), 'M5 5');
     assert.equal(normalizeElement({kind: 'line', x: 0, y: 0, w: 100, h: 0, props: {dashStyle: 'wave', wave: 99}}).props.wave, WAVE_DENSITY.max);
     assert.equal(normalizeElement({kind: 'line', x: 0, y: 0, w: 100, h: 0, props: {dashStyle: 'wave'}}).props.dashStyle, 'wave');
+});
+
+test('胶带与贴纸：每样素材都在、宽对得上、进了发行清单与样式；遮罩的图挂在框上', async () => {
+    const {REDACT_ART, redactArtUrl, redactVars, REDACT_LOOKS: looks} = await import('../features/redact/qianmu-redact-core.js');
+    const {readFileSync} = await import('node:fs');
+    const {fileURLToPath} = await import('node:url');
+    const release = JSON.parse(readFileSync(new URL('../release-files.json', import.meta.url), 'utf8'));
+    assert.equal(REDACT_ART.length, 20);
+    assert.ok(release.directories.includes('assets'), '素材随 assets 整个目录发行');
+    assert.ok(release.files.includes('features/redact/qianmu-redact-core.js'));
+    for (const art of REDACT_ART) {
+        const bytes = readFileSync(fileURLToPath(redactArtUrl(art.key)));
+        assert.equal(bytes.toString('latin1', 8, 12), 'WEBP', art.key);
+        // VP8X 头里的画布宽（24 位，减一）
+        if (bytes.toString('latin1', 12, 16) === 'VP8X') assert.equal(bytes.readUIntLE(24, 3) + 1, art.w, `${art.key} 宽`);
+        assert.ok(REDACT_CSS.includes(`.qm-rd.is-${art.key}{`), `${art.key} 有样式`);
+        if (art.mode === 'slice') assert.ok(art.cap[0] + art.cap[1] < art.w);
+    }
+    const kinds = Object.fromEntries(looks.map(([key, , variants]) => [key, variants.length]));
+    assert.equal(kinds.tape, 14); assert.equal(kinds.sticker, 6);
+    assert.deepEqual(redactVars({look: 'tape'}, {art: 'data:a', artV: 'data:b'}), [['--qm-rd-art', 'url("data:a")'], ['--qm-rd-art-v', 'url("data:b")']]);
+    assert.deepEqual(redactVars({look: 'image'}, {img: 'data:"x'}), [['--qm-rd-img', 'url("data:x")']]);
+    assert.deepEqual(redactVars({look: 'blur'}, {art: 'data:a'}), []);
 });

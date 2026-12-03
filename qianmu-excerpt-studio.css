@@ -393,6 +393,11 @@
 .qm-xs-chip { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; height: 26px; padding: 0 2px 0 9px; border-radius: 13px; background: var(--xs-soft); color: var(--xs-text); font-size: 12px; overflow: hidden; }
 .qm-xs-chip > .qm-xs-chip-x { flex: none; width: 22px; min-width: 22px; height: 22px; padding: 0; --xs-r: 11px; border-radius: var(--xs-r); }
 .qm-xs-chip > .qm-xs-chip-x svg { width: 12px; height: 12px; }
+/* 打码的胶带、贴纸：一格一张小图。 */
+.qm-xs-art { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 4px; width: 100%; min-width: 0; }
+.qm-xs-art-item { display: flex; align-items: center; justify-content: center; height: 34px; padding: 3px; border: 1px solid var(--xs-line); border-radius: 6px; background: var(--xs-soft); cursor: pointer; }
+.qm-xs-art-item[aria-pressed="true"] { border-color: var(--xs-accent); box-shadow: inset 0 0 0 1px var(--xs-accent); }
+.qm-xs-art-item img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: none; }
 
 /* 插入摘录与选头像：定高（打开时就按这个高摆位置，读完来源不再撑开），列表在里面滚。 */
 .qm-xs-pop:has(> .qm-xs-source) { max-width: min(400px, calc(100% - 16px)); overflow: hidden; }

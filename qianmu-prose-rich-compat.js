@@ -342,12 +342,20 @@ export function layoutProseRoot(message) {
   markDropCaps([{ message, on: classes.contains('sd-prose-drop-cap') }]);
 }
 
+// 打码（features/chat/qianmu-chat-redact.js）只把字包进／拆出 span.qm-rd，段落结构不变，不必重排。
+const isRedactNode = (node) => node.nodeType === 3 || (node.nodeType === 1 && node.classList?.contains('qm-rd'));
+function redactionOnly(added, removed) {
+  const nodes = [...added, ...removed];
+  return nodes.length > 0 && nodes.every(isRedactNode) && nodes.some((node) => node.nodeType === 1);
+}
+
 export function changedProseRoots(mutations, layout) {
   const roots = new Set();
   for (const mutation of mutations) {
     const added = Array.from(mutation.addedNodes), removed = Array.from(mutation.removedNodes);
     if (!removed.length && added.length && added.every((node) => node.nodeType === 1
       && (node.dataset?.sdProseGap === '1' || node.dataset?.sdProseIndent === '1'))) continue;
+    if (redactionOnly(added, removed)) continue;
     const owner = mutation.target?.closest?.('.mes_text');
     if (owner) {
       if (mutation.target === owner || layout.splitBreaks || layout.dropCap || layout.contentWidth > 80
