@@ -83,11 +83,11 @@ test('盖印：直线上按印距排开，压感改大小与浓度，单点也�
 });
 
 test('画笔设置：默认钢笔／喷枪橡皮，颜色留空跟墨色，大小与不透明度有上下限；随书摘设置', () => {
-    assert.deepEqual(normalizeBrushSettings(null), {mode: 'draw', draw: {b: 'pen', s: 6, o: 1, c: ''}, erase: {b: 'air', s: 40, o: 1}});
+    assert.deepEqual(normalizeBrushSettings(null), {mode: 'draw', draw: {b: 'pen', s: 6, o: 1, c: ''}, erase: {b: 'air', s: 40, o: 1}, memo: {draw: {}, erase: {}}});
     assert.deepEqual(normalizeBrushSettings({mode: 'erase', draw: {b: 'crayon', s: 999, o: 0, c: '#FF0000'}, erase: {b: 'x', s: 0.2}}),
-        {mode: 'erase', draw: {b: 'crayon', s: 200, o: 0.01, c: '#ff0000'}, erase: {b: 'pen', s: 1, o: 1}});
+        {mode: 'erase', draw: {b: 'crayon', s: 200, o: 0.01, c: '#ff0000'}, erase: {b: 'air', s: 1, o: 1}, memo: {draw: {}, erase: {}}});
     assert.equal(normalizeStudioSettings({brush: {mode: 'erase'}}).brush.mode, 'erase');
-    assert.deepEqual(INK_BRUSHES.map(brush => brush.key), ['pen', 'brush', 'pencil', 'marker', 'crayon', 'air']);
+    assert.deepEqual(INK_BRUSHES.map(brush => brush.key), ['pen', 'brush', 'pencil', 'marker', 'crayon', 'air', 'fine', 'sketch', 'rough', 'wash']);
 });
 
 test('接线：工具条有画笔，画面按下交给画笔，两指缩放时丢掉正画的一笔；新模块进发行清单', () => {

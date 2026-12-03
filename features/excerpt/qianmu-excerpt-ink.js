@@ -6,24 +6,6 @@
 import {normalizeHex} from './qianmu-excerpt-template.js';
 import {rotatePoint} from './qianmu-excerpt-shape.js';
 
-export const INK_LIMITS = Object.freeze({size: Object.freeze({min: 1, max: 200}), strokes: 1500, points: 6000, total: 150_000});
-// 内置笔刷。tip：笔尖的样子；spacing：印距（笔尖直径的几分之一）；sizeMin／flowMin：压感最轻时大小／浓度剩几成；
-// flow：每一下的浓度；grain：纸纹挖掉多少（0–1）；spin：每一下随机转个角度（有纹理的笔尖不显出重复）。
-export const INK_BRUSHES = Object.freeze([
-    {key: 'pen', label: '钢笔', tip: 'hard', spacing: 0.05, sizeMin: 0.3, flow: 1, flowMin: 1},
-    {key: 'brush', label: '毛笔', tip: 'hard', spacing: 0.04, sizeMin: 0.04, flow: 1, flowMin: 1},
-    {key: 'pencil', label: '铅笔', tip: 'pencil', spacing: 0.12, sizeMin: 0.55, flow: 0.5, flowMin: 0.2, grain: 0.55, spin: true},
-    {key: 'marker', label: '马克笔', tip: 'chisel', spacing: 0.05, sizeMin: 0.85, flow: 1, flowMin: 1},
-    {key: 'crayon', label: '蜡笔', tip: 'crayon', spacing: 0.1, sizeMin: 0.7, flow: 0.85, flowMin: 0.5, grain: 0.8, spin: true},
-    {key: 'air', label: '喷枪', tip: 'soft', spacing: 0.06, sizeMin: 0.9, flow: 0.08, flowMin: 0.015},
-].map(Object.freeze));
-const BRUSH_MAP = new Map(INK_BRUSHES.map(brush => [brush.key, brush]));
-export const brushOf = key => BRUSH_MAP.get(key) || INK_BRUSHES[0];
-export const INK_EDIT_SCALE = 2;          // 编辑页里笔迹图层的位图：每页面 px 两个像素
-const MAX_EDGE = 4096;
-const TIP_SIZES = [16, 32, 64, 128, 256];
-const GRAIN_TILE = 128, GRAIN_UNITS = 64;   // 纸纹一块 128 像素，铺在 64 个单位（页面 px）上
-
 const clamp = (value, min, max, fallback) => {
     const number = Number(value);
     return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback;
@@ -31,9 +13,77 @@ const clamp = (value, min, max, fallback) => {
 const isRecord = value => !!value && typeof value === 'object' && !Array.isArray(value);
 const r1 = value => Math.round(value * 10) / 10 + 0;
 const r2 = value => Math.round(value * 100) / 100 + 0;
+const r3 = value => Math.round(value * 1000) / 1000 + 0;
+
+export const INK_LIMITS = Object.freeze({size: Object.freeze({min: 1, max: 200}), strokes: 1500, points: 6000, total: 150_000});
+// 笔刷的画法参数（内置的、导入的都是这一套）。
+// tip：笔尖（hard 硬圆、medium 中软圆、soft 软圆、chisel 斜头、pencil 铅笔、crayon 蜡笔、image 一张图）；spacing：印距（笔尖直径的几分之一）；
+// sizeMin／flowMin：压感最轻时大小／浓度剩几成；flow：每一下的浓度；grain：纸纹挖掉多少（0–1），grainKind paper 内置纸纹／image 笔刷自带，grainScale 一块纸纹铺多大（页面 px）；
+// spin 每一下随机转、scatter 随机转的幅度（0–1 ＝ ±180°）、follow 跟着走向转（-1–1）；jitter 横向抖开（笔尖直径的几倍）、jitterSize／jitterOpacity 每一下大小／浓度随机少几成；
+// count 每一下盖几次；dual：第二支笔刷（{spec, ratio}，ratio 是它的大小比主笔刷），沿同一条路径再画一遍叠在上面（各挖各的纸纹）。
+const TIPS = new Set(['hard', 'medium', 'soft', 'chisel', 'pencil', 'crayon', 'image']);
+export function normalizeBrushSpec(raw, depth = 0) {
+    const value = isRecord(raw) ? raw : {};
+    const spec = {tip: TIPS.has(value.tip) ? value.tip : 'hard', spacing: r3(clamp(value.spacing, 0.02, 1.5, 0.05)), sizeMin: r3(clamp(value.sizeMin, 0, 1, 1)),
+        flow: r3(clamp(value.flow, 0.01, 1, 1)), flowMin: r3(clamp(value.flowMin, 0, 1, 1))};
+    for (const [key, min, max] of [['jitter', 0, 2], ['jitterSize', 0, 1], ['jitterOpacity', 0, 1], ['scatter', 0, 1], ['follow', -1, 1]]) {
+        const number = r3(clamp(value[key], min, max, 0));
+        if (number) spec[key] = number;
+    }
+    if (value.spin === true) spec.spin = true;
+    const count = Math.round(clamp(value.count, 1, 4, 1));
+    if (count > 1) spec.count = count;
+    const grain = r3(clamp(value.grain, 0, 1, 0));
+    if (grain) { spec.grain = grain; spec.grainKind = value.grainKind === 'image' ? 'image' : 'paper'; spec.grainScale = Math.round(clamp(value.grainScale, 16, 2048, 64)); }
+    if (depth === 0 && isRecord(value.dual)) spec.dual = {spec: normalizeBrushSpec(value.dual.spec, 1), ratio: r3(clamp(value.dual.ratio, 0.05, 4, 1))};
+    return spec;
+}
+// 内置笔刷。size／opacity：头一回选它时的大小与不透明度。assets：笔尖、纸纹图（assets/brush/ 下），读好以前先用同名圆头。
+const BUILTIN = [
+    {key: 'pen', label: '钢笔', tip: 'hard', spacing: 0.05, sizeMin: 0.3, flow: 1, flowMin: 1},
+    {key: 'brush', label: '毛笔', tip: 'hard', spacing: 0.04, sizeMin: 0.04, flow: 1, flowMin: 1},
+    {key: 'pencil', label: '铅笔', tip: 'pencil', spacing: 0.12, sizeMin: 0.55, flow: 0.5, flowMin: 0.2, grain: 0.55, spin: true},
+    {key: 'marker', label: '马克笔', tip: 'chisel', spacing: 0.05, sizeMin: 0.85, flow: 1, flowMin: 1},
+    {key: 'crayon', label: '蜡笔', tip: 'crayon', spacing: 0.1, sizeMin: 0.7, flow: 0.85, flowMin: 0.5, grain: 0.8, spin: true},
+    {key: 'air', label: '喷枪', tip: 'soft', spacing: 0.06, sizeMin: 0.9, flow: 0.08, flowMin: 0.015},
+    // 以下四支是用户自己做的笔刷（12-03 给的笔刷文件，按参数换算；文件里引用的软件自带图换成内置的笔尖、纸纹）。
+    {key: 'fine', label: '细笔', tip: 'image', spacing: 0.03, sizeMin: 0, flow: 1, flowMin: 0.45, grain: 1, grainKind: 'image', grainScale: 640, size: 4, opacity: 0.61,
+        assets: {tip: 'fine-tip.png', grain: 'fine-grain.webp'}},
+    {key: 'sketch', label: '打稿', tip: 'pencil', spacing: 0.03, sizeMin: 0, flow: 1, flowMin: 1, grain: 1, grainKind: 'paper', grainScale: 67, size: 5, opacity: 0.99},
+    {key: 'rough', label: '粗糙铅笔', tip: 'image', spacing: 0.054, sizeMin: 1, flow: 1, flowMin: 0, jitter: 0.032, jitterSize: 0.289, spin: true, follow: 1,
+        grain: 1, grainKind: 'paper', grainScale: 130, size: 10, opacity: 0.98, assets: {tip: 'rough-tip.png'}},
+    {key: 'wash', label: '渐变底色', tip: 'image', spacing: 0.049, sizeMin: 0.828, flow: 1, flowMin: 1, jitter: 0.41, jitterSize: 0.035, jitterOpacity: 0.188, scatter: 0.532,
+        spin: true, follow: -1, count: 4, grain: 1, grainKind: 'image', grainScale: 202, size: 150, opacity: 0.83, assets: {tip: 'wash-tip.png', grain: 'wash-grain.webp'},
+        dual: {ratio: 0.282, spec: {tip: 'image', spacing: 0.062, sizeMin: 0, flow: 1, flowMin: 1, jitter: 0.042, jitterOpacity: 0.824, scatter: 0.056, follow: -0.673, count: 4,
+            grain: 0.782, grainKind: 'image', grainScale: 1024}, assets: {tip: 'wash-dual-tip.png', grain: 'wash-dual-grain.webp'}}},
+];
+// 运行时的笔刷：参数（normalizeBrushSpec）＋ key、label、size、opacity ＋ 笔尖图 tipImage、纸纹图 grainImage（都是透明度图：笔尖 α＝颜料，纸纹 α＝挖掉多少）。
+const brushes = new Map(), userKeys = new Set();
+function makeBrush(key, label, spec, extra = {}) {
+    const brush = {key, label, ...spec, size: extra.size, opacity: extra.opacity, tipImage: extra.tipImage || null, grainImage: extra.grainImage || null};
+    if (spec.dual) brush.dual = {key: `${key}#2`, ...spec.dual.spec, ratio: spec.dual.ratio, tipImage: extra.dual?.tipImage || null, grainImage: extra.dual?.grainImage || null};
+    return brush;
+}
+for (const item of BUILTIN) {
+    const {key, label, size, opacity, assets, dual, ...rest} = item;
+    brushes.set(key, makeBrush(key, label, normalizeBrushSpec({...rest, dual: dual && {spec: dual.spec, ratio: dual.ratio}}), {size, opacity}));
+}
+export const INK_BRUSHES = Object.freeze(BUILTIN.map(item => Object.freeze({key: item.key, label: item.label})));
+export const USER_BRUSH_ID = /^ub_[\w-]{1,40}$/;
+export const USER_BRUSH_LIMIT = 30;
+export const brushOf = key => brushes.get(key) || brushes.get('pen');
+export const hasBrush = key => brushes.has(key);
+// 现在可选的笔刷：内置的在前，导入的接在后面。
+export const brushList = () => [...brushes.values()].map(brush => ({key: brush.key, label: brush.label, user: userKeys.has(brush.key), size: brush.size, opacity: brush.opacity}));
+export const INK_EDIT_SCALE = 2;          // 编辑页里笔迹图层的位图：每页面 px 两个像素
+const MAX_EDGE = 4096;
+const TIP_SIZES = [16, 32, 64, 128, 256];
+const GRAIN_TILE = 128, GRAIN_UNITS = 64;   // 内置纸纹一块 128 像素，默认铺在 64 页面 px 上
+
 
 // ── 数据 ──────────────────────────────────────────────────────────────
-// 一笔：b 笔刷、c 颜色、s 大小（单位同 sketch 的坐标）、o 不透明度、e 橡皮、p 点（x, y, 压感 依次排开）。
+// 一笔：b 笔刷、c 颜色、s 大小（单位同 sketch 的坐标）、o 不透明度、e 橡皮、p 点（x, y, 压感 依次排开）、
+// r 随机种子（笔刷的抖开、转角按它取；画的时候与收进图层以后一样）。
 export function normalizeStroke(raw) {
     if (!isRecord(raw) || !Array.isArray(raw.p)) return null;
     const points = [];
@@ -44,8 +94,9 @@ export function normalizeStroke(raw) {
         points.push(r1(clamp(x, -50000, 50000, 0)), r1(clamp(y, -50000, 50000, 0)), r2(clamp(p, 0, 1, 1)));
     }
     if (!points.length) return null;
-    const stroke = {b: brushOf(raw.b).key, c: normalizeHex(raw.c, '#222222'), s: r2(clamp(raw.s, 0.2, 2000, 8)), o: r2(clamp(raw.o, 0.01, 1, 1)), p: points};
+    const stroke = {b: knownBrush(raw.b) ? raw.b : 'pen', c: normalizeHex(raw.c, '#222222'), s: r2(clamp(raw.s, 0.2, 2000, 8)), o: r2(clamp(raw.o, 0.01, 1, 1)), p: points};
     if (raw.e === 1 || raw.e === true) stroke.e = 1;
+    if (Number.isSafeInteger(raw.r)) stroke.r = raw.r | 0;
     return stroke;
 }
 // sketch：x0 y0 w h 是位图铺满图层框的那一块（在笔画的坐标里）；框缩放后笔画跟着伸缩，坐标不改。
@@ -63,21 +114,27 @@ export function normalizeSketch(raw) {
     return {x0: Math.round(clamp(value.x0, -50000, 50000, 0)), y0: Math.round(clamp(value.y0, -50000, 50000, 0)),
         w: Math.round(clamp(value.w, 1, 20000, 1)), h: Math.round(clamp(value.h, 1, 20000, 1)), strokes};
 }
+// 认得的笔刷：内置的，或导入的编号（这台设备上没有也留着，画的时候按钢笔代替）。
+const knownBrush = key => typeof key === 'string' && (brushes.has(key) && !userKeys.has(key) || USER_BRUSH_ID.test(key));
 export const sketchPoints = sketch => (sketch?.strokes || []).reduce((sum, stroke) => sum + stroke.p.length / 3, 0);
 // 还能不能往这一层加一笔（笔数、点数都有上限；满了就另起一层）。
 export function sketchRoom(sketch, stroke) {
     return (sketch?.strokes.length || 0) < INK_LIMITS.strokes && sketchPoints(sketch) + stroke.p.length / 3 <= INK_LIMITS.total;
 }
 
-// 画笔设置（随书摘设置）：现在是画还是擦，画笔与橡皮各自的笔刷、大小、不透明度，画笔的颜色。
+// 画笔设置（随书摘设置）：现在是画还是擦，画笔与橡皮各自的笔刷、大小、不透明度，画笔的颜色；
+// memo：画笔与橡皮各自记着每支笔刷上回用的大小与不透明度（换回那支笔刷时还原）。
 export function normalizeBrushSettings(raw) {
     const value = isRecord(raw) ? raw : {};
+    const size = (input, fallback) => Math.round(clamp(input, INK_LIMITS.size.min, INK_LIMITS.size.max, fallback));
     const part = (item, fallback) => {
         const source = isRecord(item) ? item : {};
-        return {b: brushOf(source.b ?? fallback.b).key, s: Math.round(clamp(source.s, INK_LIMITS.size.min, INK_LIMITS.size.max, fallback.s)), o: r2(clamp(source.o, 0.01, 1, 1))};
+        return {b: knownBrush(source.b) ? source.b : fallback.b, s: size(source.s, fallback.s), o: r2(clamp(source.o, 0.01, 1, 1))};
     };
+    const memo = item => Object.fromEntries(Object.entries(isRecord(item) ? item : {}).filter(([key, entry]) => knownBrush(key) && isRecord(entry)).slice(0, 60)
+        .map(([key, entry]) => [key, {s: size(entry.s, 6), o: r2(clamp(entry.o, 0.01, 1, 1))}]));
     return {mode: value.mode === 'erase' ? 'erase' : 'draw', draw: {...part(value.draw, {b: 'pen', s: 6}), c: normalizeHex(value.draw?.c, '')},
-        erase: part(value.erase, {b: 'air', s: 40})};
+        erase: part(value.erase, {b: 'air', s: 40}), memo: {draw: memo(value.memo?.draw), erase: memo(value.memo?.erase)}};
 }
 
 // ── 把一笔加进图层：算出图层新的框与 sketch ───────────────────────────
@@ -120,15 +177,16 @@ export function strokeBounds(points, reach = 0) {
 
 // ── 沿路径盖印 ────────────────────────────────────────────────────────
 // 点连成二次曲线（过相邻两点的中点，以点为控制点），按弧长每隔一个印距盖一下；压感沿曲线插值。
-// dab(x, y, 直径, 浓度)：单位同点的坐标。push 一个个点进来（画的时候边画边盖），finish 收尾到最后一点。
+// dab(x, y, 直径, 浓度, 走向弧度)：单位同点的坐标。push 一个个点进来（画的时候边画边盖），finish 收尾到最后一点。
 export function createStamper(brush, size, dab) {
-    let prev = null, mid = null, carry = 0, px = 0, py = 0, pp = 0;
+    let prev = null, mid = null, carry = 0, px = 0, py = 0, pp = 0, dir = 0;
     const diameter = p => size * (brush.sizeMin + (1 - brush.sizeMin) * p);
     const alpha = p => brush.flow * (brush.flowMin + (1 - brush.flowMin) * p);
     const gap = p => Math.max(0.3, brush.spacing * diameter(p));
-    const stamp = (x, y, p) => dab(x, y, diameter(p), alpha(p));
+    const stamp = (x, y, p) => dab(x, y, diameter(p), alpha(p), dir);
     const to = (qx, qy, qp) => {
         let segment = Math.hypot(qx - px, qy - py);
+        if (segment > 0) dir = Math.atan2(qy - py, qx - px);
         let need = gap(pp) - carry;
         while (segment >= need && segment > 0) {
             const u = need / segment;
@@ -162,12 +220,13 @@ export function createStamper(brush, size, dab) {
 const rng = seed => () => { seed = seed + 0x6d2b79f5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const canvasOf = (document, w, h) => { const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h; return canvas; };
 const tipShapes = new Map(), tipColors = new Map();
-let grainCanvas = null, scratch = null;
+let grainCanvas = null, scratch = null, dualScratch = null;
 function drawTipShape(document, tip, size) {
     const canvas = canvasOf(document, size, size), ctx = canvas.getContext('2d'), r = size / 2;
-    if (tip === 'soft') {
+    if (tip === 'soft' || tip === 'medium') {
         const gradient = ctx.createRadialGradient(r, r, 0, r, r, r);
-        gradient.addColorStop(0, 'rgba(0,0,0,1)'); gradient.addColorStop(0.35, 'rgba(0,0,0,.72)'); gradient.addColorStop(0.7, 'rgba(0,0,0,.22)'); gradient.addColorStop(1, 'rgba(0,0,0,0)');
+        const stops = tip === 'soft' ? [[0, 1], [0.35, 0.72], [0.7, 0.22], [1, 0]] : [[0, 1], [0.6, 0.95], [0.85, 0.45], [1, 0]];
+        for (const [at, a] of stops) gradient.addColorStop(at, `rgba(0,0,0,${a})`);
         ctx.fillStyle = gradient; ctx.fillRect(0, 0, size, size);
         return canvas;
     }
@@ -193,35 +252,45 @@ function drawTipShape(document, tip, size) {
     ctx.putImageData(image, 0, 0);
     return canvas;
 }
+// 图片笔尖还没读好时，先用中软圆头画（读好以后调用方重画）。
+const tipKeyOf = brush => brush.tip === 'image' ? (brush.tipImage ? `img:${brush.key}` : 'medium') : brush.tip;
+// 大的一档画出来，小的逐档减半缩（不让细节一下子缩没了出锯齿）。
+function halvings(document, top) {
+    const levels = [top];
+    for (let index = TIP_SIZES.length - 2; index >= 0; index--) {
+        const size = TIP_SIZES[index], canvas = canvasOf(document, size, size), ctx = canvas.getContext('2d');
+        ctx.imageSmoothingQuality = 'high'; ctx.drawImage(levels[0], 0, 0, size, size);
+        levels.unshift(canvas);
+    }
+    return levels;
+}
 function tipLevels(document, brush) {
-    let levels = tipShapes.get(brush.tip);
+    const key = tipKeyOf(brush);
+    let levels = tipShapes.get(key);
     if (levels) return levels;
-    if (brush.tip === 'pencil' || brush.tip === 'crayon') {
-        // 有纹理的笔尖：大的一档画出来，小的逐档减半缩（不让细节一下子缩没了出锯齿）。
-        levels = [drawTipShape(document, brush.tip, TIP_SIZES.at(-1))];
-        for (let index = TIP_SIZES.length - 2; index >= 0; index--) {
-            const size = TIP_SIZES[index], canvas = canvasOf(document, size, size), ctx = canvas.getContext('2d');
-            ctx.imageSmoothingQuality = 'high'; ctx.drawImage(levels[0], 0, 0, size, size);
-            levels.unshift(canvas);
-        }
-    } else levels = TIP_SIZES.map(size => drawTipShape(document, brush.tip, size));
-    tipShapes.set(brush.tip, levels);
+    if (key.startsWith('img:')) {
+        const top = canvasOf(document, 256, 256), ctx = top.getContext('2d');
+        ctx.imageSmoothingQuality = 'high'; ctx.drawImage(brush.tipImage, 0, 0, 256, 256);
+        levels = halvings(document, top);
+    } else if (key === 'pencil' || key === 'crayon') levels = halvings(document, drawTipShape(document, key, TIP_SIZES.at(-1)));
+    else levels = TIP_SIZES.map(size => drawTipShape(document, key, size));
+    tipShapes.set(key, levels);
     return levels;
 }
 function coloredTip(document, brush, color, pixels) {
     const found = TIP_SIZES.findIndex(size => size >= pixels), index = found < 0 ? TIP_SIZES.length - 1 : found;
-    const key = `${brush.tip}|${color}|${index}`;
+    const key = `${tipKeyOf(brush)}|${color}|${index}`;
     let canvas = tipColors.get(key);
     if (canvas) return canvas;
     const shape = tipLevels(document, brush)[index];
     canvas = canvasOf(document, shape.width, shape.height);
     const ctx = canvas.getContext('2d');
     ctx.drawImage(shape, 0, 0); ctx.globalCompositeOperation = 'source-in'; ctx.fillStyle = color; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    if (tipColors.size > 160) tipColors.delete(tipColors.keys().next().value);
+    if (tipColors.size > 200) tipColors.delete(tipColors.keys().next().value);
     tipColors.set(key, canvas);
     return canvas;
 }
-// 纸纹：几层平滑的随机起伏叠在一起（四周接得上，铺开看不出接缝），透明度就是这一点挖掉多少。
+// 内置纸纹：几层平滑的随机起伏叠在一起（四周接得上，铺开看不出接缝），透明度就是这一点挖掉多少。
 function grainTile(document) {
     if (grainCanvas) return grainCanvas;
     const size = GRAIN_TILE, canvas = canvasOf(document, size, size), ctx = canvas.getContext('2d'), image = ctx.createImageData(size, size);
@@ -241,57 +310,75 @@ function grainTile(document) {
     return (grainCanvas = canvas);
 }
 // 按纸纹挖掉一些：纸纹铺在笔画坐标上（ox, oy 是坐标原点在这张画布上的位置），随图层走，不随这一笔的位置变。
-function applyGrain(document, ctx, width, height, ox, oy, scale, depth) {
-    const pattern = ctx.createPattern(grainTile(document), 'repeat');
+// 笔刷自带的纸纹（读好了的）一块铺 grainScale 页面 px；内置的默认 64。
+function applyGrain(document, ctx, width, height, ox, oy, scale, brush) {
+    const own = brush.grainKind === 'image' && brush.grainImage, tile = own ? brush.grainImage : grainTile(document);
+    const pattern = ctx.createPattern(tile, 'repeat');
     if (!pattern) return;
-    const k = scale * GRAIN_UNITS / GRAIN_TILE;
+    const k = scale * (brush.grainScale || GRAIN_UNITS) / tile.width;
     ctx.save();
-    ctx.globalCompositeOperation = 'destination-out'; ctx.globalAlpha = depth;
+    ctx.globalCompositeOperation = 'destination-out'; ctx.globalAlpha = brush.grain;
     ctx.setTransform(k, 0, 0, k, ox, oy);
     ctx.fillStyle = pattern; ctx.fillRect(-ox / k, -oy / k, width / k, height / k);
     ctx.restore();
 }
 const seedOf = (x, y) => (Math.round(x * 10) * 73856093 ^ Math.round(y * 10) * 19349663) | 0;
-const seedOfStroke = stroke => seedOf(stroke.p[0], stroke.p[1]);
-// 在 ctx 上盖印（单位 × scale + 原点 = 像素）。spin 的笔尖每一下按一串定好的随机数转，重画出来一样。
+const seedOfStroke = stroke => stroke.r ?? seedOf(stroke.p[0], stroke.p[1]);
+// 在 ctx 上盖印（单位 × scale + 原点 = 像素）。随机的几样（转角、抖开、大小与浓度的起伏）按一串定好的随机数取，重画出来一样。
 function inkPen(document, ctx, brush, color, size, scale, ox, oy, seed) {
-    const random = rng(seed);
-    return createStamper(brush, size, (x, y, d, a) => {
-        let s = d * scale;
-        if (!(s > 0)) return;
-        if (s < 1) { a *= s; s = 1; }
-        const tip = coloredTip(document, brush, color, s), cx = x * scale + ox, cy = y * scale + oy;
-        ctx.globalAlpha = Math.min(1, a);
-        if (brush.spin) {
-            const angle = random() * Math.PI * 2, c = Math.cos(angle), n = Math.sin(angle);
-            ctx.setTransform(c, n, -n, c, cx, cy); ctx.drawImage(tip, -s / 2, -s / 2, s, s); ctx.setTransform(1, 0, 0, 1, 0, 0);
-        } else ctx.drawImage(tip, cx - s / 2, cy - s / 2, s, s);
+    const random = rng(seed), count = brush.count || 1;
+    const turns = brush.spin || brush.scatter || brush.follow;
+    return createStamper(brush, size, (x, y, d, a, dir) => {
+        for (let n = 0; n < count; n++) {
+            let s = d * scale * (brush.jitterSize ? 1 - brush.jitterSize * random() : 1), alpha = a * (brush.jitterOpacity ? 1 - brush.jitterOpacity * random() : 1);
+            if (!(s > 0)) continue;
+            if (s < 1) { alpha *= s; s = 1; }
+            let cx = x * scale + ox, cy = y * scale + oy;
+            if (brush.jitter) { const off = (random() * 2 - 1) * brush.jitter * d * scale; cx -= Math.sin(dir) * off; cy += Math.cos(dir) * off; }
+            const tip = coloredTip(document, brush, color, s);
+            ctx.globalAlpha = Math.min(1, alpha);
+            if (turns) {
+                const angle = (brush.spin ? random() * Math.PI * 2 : 0) + (brush.follow ? brush.follow * dir : 0) + (brush.scatter ? (random() * 2 - 1) * brush.scatter * Math.PI : 0);
+                const c = Math.cos(angle), m = Math.sin(angle);
+                ctx.setTransform(c, m, -m, c, cx, cy); ctx.drawImage(tip, -s / 2, -s / 2, s, s); ctx.setTransform(1, 0, 0, 1, 0, 0);
+            } else ctx.drawImage(tip, cx - s / 2, cy - s / 2, s, s);
+        }
     });
 }
-function scratchCanvas(document, w, h) {
-    if (!scratch || scratch.width < w || scratch.height < h) {
-        if (scratch) scratch.width = scratch.height = 0;
-        scratch = canvasOf(document, Math.min(MAX_EDGE, Math.max(w, scratch?.width || 0, 256)), Math.min(MAX_EDGE, Math.max(h, scratch?.height || 0, 256)));
-    }
-    return scratch;
+function sheetOf(document, current, w, h) {
+    if (current && current.width >= w && current.height >= h) return current;
+    if (current) current.width = current.height = 0;
+    return canvasOf(document, Math.min(MAX_EDGE, Math.max(w, current?.width || 0, 256)), Math.min(MAX_EDGE, Math.max(h, current?.height || 0, 256)));
 }
-// 一笔画到 target 上：单位 × scale + (ox, oy) = target 的像素。先在一张刚够大的草稿上盖完、挖纸纹，再整笔叠上（或挖掉）。
+// 一支笔刷在 ctx 的一块（w×h，原点 ox oy）上盖完这一笔、挖纸纹。
+function paintPass(document, ctx, brush, stroke, color, size, scale, ox, oy, w, h, seed) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.clearRect(0, 0, w, h);
+    const pen = inkPen(document, ctx, brush, color, size, scale, ox, oy, seed);
+    for (let index = 0; index < stroke.p.length; index += 3) pen.push(stroke.p[index], stroke.p[index + 1], stroke.p[index + 2]);
+    pen.finish();
+    if (brush.grain) applyGrain(document, ctx, w, h, ox, oy, scale, brush);
+}
+// 一笔的够得着的范围（笔尖半径，加上抖开；双笔刷取两支里大的）。
+const reachOne = (brush, size) => size / 2 * (1 + (brush.jitter || 0) * 2) + 1;
+const reachOf = (brush, size) => Math.max(reachOne(brush, size), brush.dual ? reachOne(brush.dual, size * brush.dual.ratio) : 0);
+// 一笔画到 target 上：单位 × scale + (ox, oy) = target 的像素。先在一张刚够大的草稿上盖完、挖纸纹（双笔刷的第二支另画一张叠上去），再整笔叠上（或挖掉）。
 export function drawStroke(document, target, stroke, scale, ox, oy) {
-    const brush = brushOf(stroke.b), reach = stroke.s / 2 + 1;
-    const box = strokeBounds(stroke.p, reach);
+    const brush = brushOf(stroke.b), box = strokeBounds(stroke.p, reachOf(brush, stroke.s));
     const bx = Math.max(0, Math.floor(box.minX * scale + ox)), by = Math.max(0, Math.floor(box.minY * scale + oy));
     const bw = Math.min(target.width, Math.ceil(box.maxX * scale + ox)) - bx, bh = Math.min(target.height, Math.ceil(box.maxY * scale + oy)) - by;
     if (bw <= 0 || bh <= 0) return;
-    const sheet = scratchCanvas(document, bw, bh), w = Math.min(bw, sheet.width), h = Math.min(bh, sheet.height), ctx = sheet.getContext('2d');
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.clearRect(0, 0, w, h);
-    const pen = inkPen(document, ctx, brush, stroke.e ? '#000000' : stroke.c, stroke.s, scale, ox - bx, oy - by, seedOfStroke(stroke));
-    for (let index = 0; index < stroke.p.length; index += 3) pen.push(stroke.p[index], stroke.p[index + 1], stroke.p[index + 2]);
-    pen.finish();
-    if (brush.grain) applyGrain(document, ctx, w, h, ox - bx, oy - by, scale, brush.grain);
+    scratch = sheetOf(document, scratch, bw, bh);
+    const w = Math.min(bw, scratch.width), h = Math.min(bh, scratch.height), ctx = scratch.getContext('2d'), color = stroke.e ? '#000000' : stroke.c;
+    paintPass(document, ctx, brush, stroke, color, stroke.s, scale, ox - bx, oy - by, w, h, seedOfStroke(stroke));
+    if (brush.dual) {
+        dualScratch = sheetOf(document, dualScratch, w, h);
+        paintPass(document, dualScratch.getContext('2d'), brush.dual, stroke, color, stroke.s * brush.dual.ratio, scale, ox - bx, oy - by, w, h, seedOfStroke(stroke) ^ 0x5bd1e995);
+        ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.drawImage(dualScratch, 0, 0, w, h, 0, 0, w, h); ctx.restore();
+    }
     const out = target.getContext('2d');
     out.save();
     out.globalAlpha = stroke.o; out.globalCompositeOperation = stroke.e ? 'destination-out' : 'source-over';
-    out.drawImage(sheet, 0, 0, w, h, bx, by, w, h);
+    out.drawImage(scratch, 0, 0, w, h, bx, by, w, h);
     out.restore();
 }
 
@@ -363,7 +450,8 @@ export function dropInkCache(id) {
 export function clearInkCaches() {
     for (const entry of layerCache.values()) entry.canvas.width = entry.canvas.height = 0;
     layerCache.clear(); urlCache.clear();
-    if (scratch) { scratch.width = scratch.height = 0; scratch = null; }
+    for (const sheet of [scratch, dualScratch]) if (sheet) sheet.width = sheet.height = 0;
+    scratch = dualScratch = null;
 }
 const canvasReady = new WeakMap();
 function hasCanvas(document) {
@@ -401,24 +489,40 @@ export function inkNode(document, element, ctx = {}) {
 
 // ── 正在画的一笔（编辑页）：边画边盖在一张页面大小的草稿上，每帧按不透明度叠到实时画布上 ──
 // scale：实时画布每页面 px 几个像素；点按页面 px。
-export function createLiveStroke(document, {b, c, s, o, e}, {scale, width, height}) {
+export function createLiveStroke(document, {b, c, s, o, e, r}, {scale, width, height}) {
     const brush = brushOf(b), sheet = canvasOf(document, width, height), ctx = sheet.getContext('2d');
-    let pen = null, grained = null;
+    const second = brush.dual ? canvasOf(document, width, height) : null;
+    let pen = null, dualPen = null, grained = null, dualCopy = null;
+    // 第二支的纸纹每帧在一份副本上挖（草稿上的印是一下下累起来的，纸纹只挖一遍）。
+    const dualLayer = () => {
+        if (!brush.dual.grain) return second;
+        dualCopy ??= canvasOf(document, width, height);
+        const g = dualCopy.getContext('2d');
+        g.globalCompositeOperation = 'copy'; g.globalAlpha = 1; g.drawImage(second, 0, 0); g.globalCompositeOperation = 'source-over';
+        applyGrain(document, g, width, height, 0, 0, scale, brush.dual);
+        return dualCopy;
+    };
     return {
-        push(x, y, p) { pen ??= inkPen(document, ctx, brush, e ? '#000000' : c, s, scale, 0, 0, seedOf(x, y)); pen.push(x, y, p); },
-        finish() { pen?.finish(); },
+        push(x, y, p) {
+            const seed = r ?? seedOf(x, y);
+            pen ??= inkPen(document, ctx, brush, e ? '#000000' : c, s, scale, 0, 0, seed);
+            if (second) dualPen ??= inkPen(document, second.getContext('2d'), brush.dual, e ? '#000000' : c, s * brush.dual.ratio, scale, 0, 0, seed ^ 0x5bd1e995);
+            pen.push(x, y, p); dualPen?.push(x, y, p);
+        },
+        finish() { pen?.finish(); dualPen?.finish(); },
         compose(out) {
             let source = sheet;
-            if (brush.grain) {
+            if (brush.grain || second) {
                 grained ??= canvasOf(document, width, height);
                 const g = grained.getContext('2d');
                 g.globalCompositeOperation = 'copy'; g.globalAlpha = 1; g.drawImage(sheet, 0, 0); g.globalCompositeOperation = 'source-over';
-                applyGrain(document, g, width, height, 0, 0, scale, brush.grain);
+                if (brush.grain) applyGrain(document, g, width, height, 0, 0, scale, brush);
+                if (second) g.drawImage(dualLayer(), 0, 0);
                 source = grained;
             }
             out.save(); out.globalAlpha = o; out.globalCompositeOperation = e ? 'destination-out' : 'source-over'; out.drawImage(source, 0, 0); out.restore();
         },
-        dispose() { sheet.width = sheet.height = 0; if (grained) grained.width = grained.height = 0; },
+        dispose() { for (const canvas of [sheet, second, grained, dualCopy]) if (canvas) canvas.width = canvas.height = 0; },
     };
 }
 // 笔刷格子里的小样：一道 S 形，压感由轻到重再到轻。
@@ -430,4 +534,76 @@ export function drawBrushPreview(document, canvas, key, color) {
         points.push(w * (0.12 + 0.76 * t), h * (0.5 - 0.22 * Math.sin(t * Math.PI * 2)), Math.sin(t * Math.PI));
     }
     drawStroke(document, canvas, {b: key, c: color, s: h * 0.36, o: 1, p: points}, 1, 0, 0);
+}
+
+// ── 笔刷的图：内置的从 assets/brush/ 读，导入的由调用方从本机读好给进来 ──────
+// 图 → 透明度图：笔尖 α＝亮度（白＝颜料），纸纹 α＝1−亮度（白＝留下颜料、黑＝挖掉）。原图透明的地方当黑。
+export function alphaCanvas(document, source, {grain = false} = {}) {
+    const w = Math.max(1, source.width), h = Math.max(1, source.height), canvas = canvasOf(document, w, h), ctx = canvas.getContext('2d', {willReadFrequently: true});
+    ctx.drawImage(source, 0, 0, w, h);
+    const image = ctx.getImageData(0, 0, w, h), data = image.data;
+    for (let index = 0; index < data.length; index += 4) {
+        const lum = (data[index] * 0.299 + data[index + 1] * 0.587 + data[index + 2] * 0.114) * data[index + 3] / 255;
+        data[index] = data[index + 1] = data[index + 2] = 0;
+        data[index + 3] = Math.round(grain ? 255 - lum : lum);
+    }
+    ctx.putImageData(image, 0, 0);
+    return canvas;
+}
+const assetUrl = file => new URL(`../../assets/brush/${file}`, import.meta.url).href;
+async function readBitmap(view, url) {
+    const response = await view.fetch(url);
+    if (!response.ok) throw new Error(`笔刷图 ${response.status}`);
+    return view.createImageBitmap(await response.blob());
+}
+let assetJob = null;
+// 调用方在画笔迹之前等它（没读到的先用中软圆头画，下回再读）。
+export function loadInkAssets(view = globalThis) {
+    if (assetJob) return assetJob;
+    const jobs = [];
+    for (const item of BUILTIN) {
+        const brush = brushes.get(item.key);
+        for (const [target, assets] of [[brush, item.assets], [brush?.dual, item.dual?.assets]]) {
+            if (!target || !assets) continue;
+            for (const [slot, file] of [['tipImage', assets.tip], ['grainImage', assets.grain]]) {
+                if (!file) continue;
+                jobs.push(readBitmap(view, assetUrl(file)).then(bitmap => {
+                    try { target[slot] = alphaCanvas(view.document, bitmap, {grain: slot === 'grainImage'}); } finally { bitmap.close?.(); }
+                }));
+            }
+        }
+    }
+    assetJob = Promise.allSettled(jobs).then(results => {
+        const failed = results.filter(result => result.status === 'rejected');
+        if (failed.length) { console.warn('[千幕] 书摘成图：有几张笔刷图没读到，先用圆头代替', failed.map(result => result.reason)); assetJob = null; }
+        resetTips(); clearInkCaches();
+        return !failed.length;
+    });
+    return assetJob;
+}
+function resetTips() { tipShapes.clear(); tipColors.clear(); }
+
+// 导入的笔刷（存在这台设备上）：settings 里记参数与图的编号，图在书摘的图片库里。
+export function normalizeUserBrush(raw) {
+    if (!isRecord(raw) || !USER_BRUSH_ID.test(String(raw.id))) return null;
+    const image = value => typeof value === 'string' && /^img_[\w-]{1,64}$/.test(value) ? value : null;
+    return {id: raw.id, name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 20) : '导入的笔刷', spec: normalizeBrushSpec(raw.spec),
+        size: Math.round(clamp(raw.size, INK_LIMITS.size.min, INK_LIMITS.size.max, 10)), opacity: r2(clamp(raw.opacity, 0.01, 1, 1)),
+        tip: image(raw.tip), grain: image(raw.grain), dualTip: image(raw.dualTip), dualGrain: image(raw.dualGrain)};
+}
+export function normalizeUserBrushes(raw) {
+    const seen = new Set();
+    return (Array.isArray(raw) ? raw : []).map(normalizeUserBrush).filter(item => item && !seen.has(item.id) && seen.add(item.id)).slice(0, USER_BRUSH_LIMIT);
+}
+// 这些笔刷用到的图：[编号, 是不是纸纹]。
+export const userBrushImages = records => records.flatMap(record => [[record.tip, false], [record.grain, true], [record.dualTip, false], [record.dualGrain, true]]).filter(([id]) => id);
+// 换上这一组导入的笔刷。images：图片编号 → 读好的透明度图（alphaCanvas）。
+export function setUserBrushes(records, images = new Map()) {
+    for (const key of userKeys) brushes.delete(key);
+    userKeys.clear(); resetTips(); clearInkCaches();
+    for (const record of records) {
+        const brush = makeBrush(record.id, record.name, record.spec, {size: record.size, opacity: record.opacity, tipImage: images.get(record.tip) || null,
+            grainImage: images.get(record.grain) || null, dual: {tipImage: images.get(record.dualTip) || null, grainImage: images.get(record.dualGrain) || null}});
+        brushes.set(record.id, brush); userKeys.add(record.id);
+    }
 }

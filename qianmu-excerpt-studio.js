@@ -28,7 +28,8 @@ import {buildExportPanel, exportGeometry, normalizeExportChoice, canvasLimits} f
 import {guardTouchRanges} from './qianmu-touch-range.js';
 import {normalizeRedact, clearRedaction, REDACT_LOOKS, redactVariants, REDACT_WORD_LIMIT, usesArt, redactArtUrl, prepareRedaction, onRedactArt, REDACT_VAR_NAMES}
     from './features/excerpt/qianmu-excerpt-redact.js';
-import {appendStroke, sketchRoom, normalizeBrushSettings, clearInkCaches} from './features/excerpt/qianmu-excerpt-ink.js';
+import {appendStroke, sketchRoom, normalizeBrushSettings, clearInkCaches, loadInkAssets, setUserBrushes, userBrushImages, alphaCanvas, USER_BRUSH_LIMIT}
+    from './features/excerpt/qianmu-excerpt-ink.js';
 import {createInkTool, buildInkPanel} from './features/excerpt/qianmu-excerpt-ink-tool.js';
 
 export {excerptFields} from './features/excerpt/qianmu-excerpt-template.js';
@@ -332,7 +333,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     const imageInput = make('input'); imageInput.type = 'file'; imageInput.accept = 'image/*'; imageInput.hidden = true;
     const templateInput = make('input'); templateInput.type = 'file'; templateInput.accept = '.json,.html,.htm,.txt,application/json,text/html,text/plain'; templateInput.hidden = true;
     const maskInput = make('input'); maskInput.type = 'file'; maskInput.accept = 'image/*'; maskInput.hidden = true;
-    dialog.append(top, tools, stageWrap, panel, strip, pop, editor, imageInput, templateInput, maskInput);
+    const brushInput = make('input'); brushInput.type = 'file'; brushInput.accept = '.brush,.brushset'; brushInput.multiple = true; brushInput.hidden = true;
+    dialog.append(top, tools, stageWrap, panel, strip, pop, editor, imageInput, templateInput, maskInput, brushInput);
     // 编辑页里的按键与输入不传给 ST（免得触发 ST 的快捷键）。
     for (const type of ['keyup', 'keypress', 'beforeinput', 'input', 'change', 'paste', 'cut', 'copy', 'click', 'wheel']) dialog.addEventListener(type, event => event.stopPropagation());
     // ── 状态、撤销与保存 ──────────────────────────────────────────────────
@@ -566,7 +568,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     }
     async function prepareSolo(element, value, info) {
         const ids = [element.image?.id, element.shape?.mask?.id, value.redact?.look === 'image' && WORDED_KINDS.has(element.kind) ? value.redact.image?.id : ''].filter(Boolean);
-        await Promise.all([...ids.map(soloImage), WORDED_KINDS.has(element.kind) ? prepareRedaction(value, view) : null]);
+        await Promise.all([...ids.map(soloImage), WORDED_KINDS.has(element.kind) ? prepareRedaction(value, view) : null, element.kind === 'ink' ? prepareInk() : null]);
         const embedded = await soloFonts(element, info);
         return {ctx: {families: embedded.families, imageSrc: id => fxData.get(id) || ''},
             css: `${embedded.css}\n${BASE_CSS}\n${value.template.css}`, key: `${cssIdOf(value.template.css)}|${embedded.css.length}|${ids.map(id => fxData.get(id) ? 1 : 0).join('')}`};
@@ -1188,7 +1190,81 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         head.append(make('span', 'qm-xs-props-title', '画笔'));
         panelBody.append(head);
         buildInkPanel({ui: {row, slider, segmented, colorControl, textButton, make}, document, state: brushSettings, update: updateBrush, ink: doc.ink,
-            layer: inkLayer(), newLayer: () => select(null), rerender: () => renderPanel()});
+            layer: inkLayer(), newLayer: () => select(null), rerender: () => renderPanel(), importBrushes: () => brushInput.click(), removeBrush});
+    }
+    // 笔刷的图：内置的从扩展目录读；导入的从书摘图片库读成透明度图（按编号记着，笔刷列表变了才重读）。笔迹要画之前等它们好。
+    let userBrushKey = null, userBrushJob = null;
+    const userBrushArt = new Map();
+    function loadUserBrushes() {
+        const records = readSettings().brushes, key = JSON.stringify(records);
+        if (userBrushJob && key === userBrushKey) return userBrushJob;
+        userBrushKey = key;
+        return (userBrushJob = (async () => {
+            const wanted = new Map(userBrushImages(records));
+            for (const [id, art] of userBrushArt) if (!wanted.has(id)) { art.width = art.height = 0; userBrushArt.delete(id); }
+            for (const [id, grain] of wanted) {
+                if (userBrushArt.has(id) || !store) continue;
+                try {
+                    const blob = await safeImageBlob((await store.getImage(id))?.blob);
+                    if (!blob) { console.warn('[千幕] 书摘成图：导入的笔刷少了图，先用圆头代替', id); continue; }
+                    const bitmap = await view.createImageBitmap(blob);
+                    try { userBrushArt.set(id, alphaCanvas(document, bitmap, {grain})); } finally { bitmap.close?.(); }
+                } catch (error) { console.warn('[千幕] 书摘成图：导入的笔刷图没读到，先用圆头代替', id, error); }
+            }
+            setUserBrushes(records, userBrushArt);
+        })());
+    }
+    const prepareInk = () => Promise.all([loadInkAssets(view), loadUserBrushes()]);
+    // 导入 .brush／.brushset：参数换算成千幕的笔刷，笔尖、纸纹图存进书摘图片库（只在这台设备上）。
+    let brushImporting = false;
+    brushInput.addEventListener('change', () => { const files = [...brushInput.files]; brushInput.value = ''; if (files.length) void importBrushes(files); });
+    async function importBrushes(files) {
+        if (brushImporting || !doc || !store) return;
+        brushImporting = true;
+        setStatus('正在导入笔刷…', true);
+        const added = [];
+        try {
+            const [zip, reader] = await Promise.all([import('./vendor/zip-js-2.24.0/index-native.min.js'), import('./features/excerpt/qianmu-excerpt-brush-file.js')]);
+            let room = USER_BRUSH_LIMIT - readSettings().brushes.length;
+            const put = async image => { if (!image) return null; const id = newId('img'); await store.putImage(id, image.blob, image.w, image.h); return id; };
+            for (const file of files) {
+                if (room <= 0) break;
+                let list = [];
+                try { list = await reader.readBrushFile(file, zip, {limit: room}); } catch (error) { console.warn('[千幕] 书摘成图：这个笔刷文件没读出来', file.name, error); continue; }
+                for (const brush of list) {
+                    if (room <= 0) break;
+                    try {
+                        const baked = await reader.bakeBrushImages(view, brush);
+                        const spec = brush.dual ? {...brush.spec, dual: {spec: brush.dual.spec, ratio: baked.ratio}} : brush.spec;
+                        added.push({id: newId('ub'), name: brush.name || file.name.replace(/\.brush(set)?$/i, ''), spec, size: baked.size, opacity: brush.opacity,
+                            tip: await put(baked.tip), grain: await put(baked.grain), dualTip: await put(baked.dualTip), dualGrain: await put(baked.dualGrain)});
+                        room--;
+                    } catch (error) { console.warn('[千幕] 书摘成图：这支笔刷没导入成', file.name, error); }
+                }
+            }
+            if (added.length) { writeSettings(state => { state.brushes = [...state.brushes, ...added]; }); await loadUserBrushes(); }
+            setStatus(added.length ? `已导入 ${added.length} 个笔刷` : room <= 0 ? `导入的笔刷最多 ${USER_BRUSH_LIMIT} 个` : '没有读到能用的笔刷');
+        } catch (error) { console.warn('[千幕] 书摘成图：笔刷没导入成', error); setStatus('笔刷没导入成'); }
+        finally { brushImporting = false; if (visible && tool === 'brush') renderPanel(); }
+    }
+    // 删掉一支导入的笔刷：用过它的笔画改按钢笔画；它的图下次整理时清掉。
+    async function removeBrush(key, anchor) {
+        const record = readSettings().brushes.find(item => item.id === key);
+        if (!record || !await askConfirm(anchor, `删除笔刷「${record.name}」？`, '删除')) return;
+        if (brushTimer) flushBrush();
+        writeSettings(state => {
+            state.brushes = state.brushes.filter(item => item.id !== key);
+            for (const mode of ['draw', 'erase']) {
+                const part = state.brush[mode], memo = state.brush.memo[mode];
+                if (part.b === key) { part.b = mode === 'draw' ? 'pen' : 'air'; Object.assign(part, memo[part.b] || {s: mode === 'draw' ? 6 : 40, o: 1}); }
+                delete memo[key];
+            }
+        });
+        brushState = null;
+        await loadUserBrushes();
+        if (!visible || !doc) return;
+        renderStage(); scheduleThumbs(); renderPanel();
+        void sweep();
     }
     // ── 画面：抓手平移、双指缩放 ──────────────────────────────────────────
     // 抓手：工具条的「抓手」、按住空格、鼠标中键，或在纸外的空白处按住拖；触屏上一指在空白处（或锁住的元素上）拖也是平移。
@@ -2088,6 +2164,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     async function rasterForPick() {
         const page = currentPage(), info = currentLayout(), images = new Map();
         await prepareRedaction(doc, view);
+        await prepareInk();
         for (const id of new Set(imageIdsOf(doc))) {
             const url = await exportImageData(id);
             if (url) images.set(id, url);
@@ -3989,6 +4066,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             stopped();
             const images = new Map();
             await prepareRedaction(doc, view);
+            await prepareInk();
             for (const id of new Set(imageIdsOf(doc))) {
                 // 动图用第一帧（PNG 导出就是第一帧；GIF 导出时只有要动的那几层逐帧换）。
                 let url = '';
@@ -4159,7 +4237,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             const state = readSettings();
             const keep = [...imageIdsOf(state.last), ...imageIdsOf(state.lastReader), ...state.schemes.flatMap(item => imageIdsOf(item.scheme)), ...imageIdsOf(doc),
                 ...state.templates.flatMap(item => imageIdsOf(item.scheme)),
-                ...imageIdsOf({masks: state.masks})];
+                ...imageIdsOf({masks: state.masks}), ...userBrushImages(state.brushes).map(([id]) => id)];
             await store.sweepImages(keep);
         } catch (error) { console.warn('[千幕] 书摘成图图片整理没完成，下次打开再清', error); }
     }
@@ -4210,6 +4288,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             layoutHints.clear(); miniKey = ''; setFullIcon(false);
             setStatus('');
             await prepareRedaction(doc, view);
+            await prepareInk();
             if (stale()) return false;
             await relayout();
             if (stale()) return false;

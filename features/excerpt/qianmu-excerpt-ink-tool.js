@@ -1,7 +1,7 @@
 // 书摘成图 · 画笔工具：画面上的一笔（指针、压感、边画边看）与属性页里的画笔设置。
 // 笔与鼠标画；有过笔以后手指只管平移、缩放（手掌碰到不画），没有笔的设备一指画、两指缩放画面。
 // 压感只认笔（pointerType pen）；鼠标与手指按满压画（不按速度模拟粗细）。
-import {INK_BRUSHES, INK_LIMITS, brushOf, createLiveStroke, sketchCanvas, drawBrushPreview} from './qianmu-excerpt-ink.js';
+import {INK_LIMITS, brushOf, brushList, createLiveStroke, sketchCanvas, drawBrushPreview} from './qianmu-excerpt-ink.js';
 
 const r1 = value => Math.round(value * 10) / 10 + 0;
 const r2 = value => Math.round(value * 100) / 100 + 0;
@@ -66,7 +66,7 @@ export function createInkTool({document, view, host, point, page, zoom, target, 
             live.width = box.width; live.height = box.height;
             live.style.width = `${box.w}px`; live.style.height = `${box.h}px`;
             live.style.opacity = String(element?.props?.opacity ?? 1);
-            const params = {b: brushOf(settings.b).key, c: settings.c, s: settings.s, o: settings.o, ...(settings.mode === 'erase' ? {e: 1} : {})};
+            const params = {b: brushOf(settings.b).key, c: settings.c, s: settings.s, o: settings.o, r: Math.floor(Math.random() * 0x7fffffff), ...(settings.mode === 'erase' ? {e: 1} : {})};
             const node = element ? nodeOf(element.id) : null;
             active = {pointer: event.pointerId, element, params, points: [], k: box.k, node, minGap: Math.max(0.2, 0.5 / zoom()),
                 base: element?.sketch?.strokes.length ? sketchCanvas(document, element) : null,
@@ -106,25 +106,40 @@ export function createInkTool({document, view, host, point, page, zoom, target, 
 }
 
 // 属性页里的画笔设置。ui：工作台的几样控件（row、slider、segmented、colorControl、textButton、make）；
-// state() → 画笔设置；update(mutate) 改设置；ink → 墨色（颜色留空时跟着它）；layer：现在画到的笔迹图层（没有是 null）；newLayer() 下一笔另起一层。
-export function buildInkPanel({ui, document, state, update, ink, layer, newLayer, rerender}) {
+// state() → 画笔设置；update(mutate) 改设置；ink → 墨色（颜色留空时跟着它）；layer：现在画到的笔迹图层（没有是 null）；newLayer() 下一笔另起一层；
+// importBrushes() 选笔刷文件导入；removeBrush(key, anchor) 删掉一支导入的笔刷。
+// 换笔刷时，大小与不透明度换成这支笔刷上回用的（没用过就用它自己的默认，没有默认的不变）。
+export function buildInkPanel({ui, document, state, update, ink, layer, newLayer, rerender, importBrushes, removeBrush}) {
     const {row, slider, segmented, colorControl, textButton, make} = ui;
     const value = state(), mode = value.mode, part = value[mode];
     row('工具', segmented([{label: '画笔', value: 'draw'}, {label: '橡皮', value: 'erase'}], mode, next => { update(draft => { draft.mode = next; }); rerender(); }));
     const grid = make('div', 'qm-xs-art qm-xs-brushes'), color = mode === 'draw' ? part.c || ink : '#555555';
-    for (const brush of INK_BRUSHES) {
+    const list = brushList();
+    for (const brush of list) {
         const item = make('button', 'qm-xs-art-item'), preview = make('canvas');
         item.type = 'button'; item.title = brush.label; item.setAttribute('aria-label', brush.label); item.setAttribute('aria-pressed', String(brush.key === part.b));
         preview.width = 92; preview.height = 52;
         try { drawBrushPreview(document, preview, brush.key, color); } catch (error) { console.warn('[千幕] 书摘成图：笔刷小样没画出来', brush.key, error); }
         item.append(preview);
         item.addEventListener('click', () => {
-            update(draft => { draft[mode].b = brush.key; });
-            for (const node of grid.children) node.setAttribute('aria-pressed', String(node === item));
+            if (brush.key === state()[mode].b) return;
+            update(draft => {
+                const now = draft[mode], memo = draft.memo[mode];
+                memo[now.b] = {s: now.s, o: now.o};
+                const back = memo[brush.key] || (brush.size ? {s: brush.size, o: brush.opacity ?? 1} : null);
+                now.b = brush.key;
+                if (back) { now.s = back.s; now.o = back.o; }
+            });
+            rerender();
         });
         grid.append(item);
     }
     row('笔刷', grid);
+    const chosen = list.find(brush => brush.key === part.b);
+    const own = make('div', 'qm-xs-inline');
+    own.append(textButton('导入笔刷', () => importBrushes()));
+    if (chosen?.user) { const drop = textButton('删除这支', () => removeBrush(chosen.key, drop)); own.append(drop); }
+    row('', own);
     if (mode === 'draw') row('颜色', colorControl(part.c || ink, hex => { update(draft => { draft.draw.c = hex; }); rerender(); }));
     row('大小', slider({value: part.s, min: INK_LIMITS.size.min, max: INK_LIMITS.size.max, step: 1, unit: 'px', label: '笔刷大小'}, next => update(draft => { draft[mode].s = Math.round(next); }, true)));
     row('不透明度', slider({value: Math.round(part.o * 100), min: 1, max: 100, step: 1, unit: '%', label: '笔刷不透明度'}, next => update(draft => { draft[mode].o = r2(next / 100); }, true)));

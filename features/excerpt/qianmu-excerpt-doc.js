@@ -9,7 +9,7 @@ import {normalizeEffects, presetEffects} from './qianmu-excerpt-effects.js';
 import {normalizePalette, normalizeRefs, applyPalette, PAGE_REF_KEYS, normalizePaletteSets} from './qianmu-excerpt-palette.js';
 import {normalizeSpans, remapSpans} from './qianmu-excerpt-spans.js';
 import {normalizeRedact} from './qianmu-excerpt-redact.js';
-import {normalizeSketch, normalizeBrushSettings} from './qianmu-excerpt-ink.js';
+import {normalizeSketch, normalizeBrushSettings, normalizeUserBrushes} from './qianmu-excerpt-ink.js';
 
 export {PAGE_WIDTH};
 export const MAX_PAGE_HEIGHT = 15000;       // iOS 画布面积上限约 1678 万像素，1080 宽时留一点余量
@@ -494,5 +494,5 @@ export function normalizeStudioSettings(raw) {
     }).filter(Boolean);
     const templates = (Array.isArray(value.templates) ? value.templates : []).slice(0, TEMPLATE_LIMIT).map(normalizeTemplateRecord).filter(Boolean);
     return {last, lastReader, schemes, templates, swatches: normalizeSwatches(value.swatches), masks: normalizeMasks(value.masks), fxPresets: normalizeFxPresets(value.fxPresets), paletteSets: normalizePaletteSets(value.paletteSets),
-        brush: normalizeBrushSettings(value.brush)};
+        brush: normalizeBrushSettings(value.brush), brushes: normalizeUserBrushes(value.brushes)};
 }
