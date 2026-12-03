@@ -108,6 +108,11 @@ export function remapSchemeImages(scheme, map) {
         const id = map.get(next.pageShape.mask.id);
         if (id) next.pageShape.mask.id = id; else delete next.pageShape;
     }
+    // 打码的图没带进来：图去掉，样式退回模糊。
+    if (next.redact?.image?.id) {
+        const id = map.get(next.redact.image.id);
+        if (id) next.redact.image.id = id; else { delete next.redact.image; if (next.redact.look === 'image') next.redact.look = 'blur'; }
+    }
     for (const layout of [next.first, next.rest]) {
         if (!layout?.elements) continue;
         layout.elements = layout.elements.filter(element => {

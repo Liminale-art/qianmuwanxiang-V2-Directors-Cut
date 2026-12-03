@@ -113,6 +113,18 @@ export function unbindImages(scheme) {
     for (const layout of layoutsOf(next)) for (const element of layout.elements || []) if (element.kind === 'image' && element.bind) element.image = null;
     return next;
 }
+// 绑定下拉里列哪些字段：只列取得到值的（正文收藏没有书名、章节，楼层对不上就没有楼层）；现在绑着的那项总列着。
+// 绑着某段插入的摘录时看那一段；绑着原摘录时看这张稿本来的字段；还没绑时原摘录与插入的各段有一处有值就列。
+export function bindFieldOptions(doc, bind = null) {
+    const origins = originsOf(doc), sets = [];
+    const has = fields => key => String(fields?.[key] ?? '').trim() !== '';
+    if (bind?.from && origins.has(bind.from)) sets.push(has(originFields(origins.get(bind.from))));
+    else {
+        sets.push(has(doc?.fields || {}));
+        if (!bind) for (const origin of origins.values()) sets.push(has(originFields(origin)));
+    }
+    return BIND_FIELDS.filter(([key]) => key === bind?.field || sets.some(test => test(key)));
+}
 // 出处在下拉里的名字：角色（或书名）＋那段话的开头。
 export function originLabel(origin) {
     const who = origin.kind === 'reader' ? [origin.book, origin.chapter].filter(Boolean).join(' · ') : [origin.char, Number.isSafeInteger(origin.floor) ? `#${origin.floor}` : ''].filter(Boolean).join(' ');

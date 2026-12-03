@@ -23,8 +23,13 @@ export async function createTextCollectionView({document, collection, isCurrent,
         studio?.dispose(); capture?.dispose(); panel?.dispose(); detach?.(); parent.remove();
         for (const link of links) link.remove();
     }
-    // 书摘成图页较大，第一次点「存图」时才载入。
-    async function openStudio(item) {
+    // 书摘成图页较大，第一次点「存图」时才载入。载入中再点不另开一次（连开几次会互相打断，见排版台 open）。
+    let opening = null;
+    function openStudio(item) {
+        opening ??= startStudio(item).finally(() => { opening = null; });
+        return opening;
+    }
+    async function startStudio(item) {
         if (disposed || !isCurrent()) return;
         try {
             studioModule ??= loadLocalChunk('./qianmu-excerpt-studio.js');
@@ -64,7 +69,7 @@ export async function createTextCollectionView({document, collection, isCurrent,
         })));
         if (disposed || !isCurrent()) throw Error('Collection view is no longer current');
         document.body.append(parent); detach = mountPortal?.(parent); typography?.(parent);
-        panel = createTextCollectionPanel({parent, collection, isCurrent, onExportImage: item => { void openStudio(item); }, locateFloor, onJumpFloor: jumpToFloor,
+        panel = createTextCollectionPanel({parent, collection, isCurrent, onExportImage: item => openStudio(item), locateFloor, onJumpFloor: jumpToFloor,
             enabled: collectionEnabled, tagRules: collectionTagRules, formatRaw});
         capture = createTextCollectionCapture({parent, isCurrent, onSelect: (input, selection) => panel.collect(input, selection),
             ...textCollectionCaptureEntries(collection)});

@@ -2,7 +2,23 @@
 // 形状内模糊在出图时的合成。编辑页与导出用同一套写法（CSS 渐变、SVG 渐变、data: 蒙版），画面才一致。
 import {normalizeHex} from './qianmu-excerpt-template.js';
 
-export const DASH_STYLES = Object.freeze(['solid', 'dash', 'dot']);
+// wave 波浪线只给线条用（框的描边不认，按实线画）。
+export const DASH_STYLES = Object.freeze(['solid', 'dash', 'dot', 'wave']);
+// 波浪线：密度＝每 100px 几个波（1–30，默认 6），波高跟粗细走。
+export const WAVE_DENSITY = Object.freeze({min: 1, max: 30, value: 6});
+// 从 (x1,y1) 到 (x2,y2) 的波浪路径：每半个波一段二次曲线，峰谷交替，两端落在线上。
+export function wavePath(x1, y1, x2, y2, width = 1.5, density = WAVE_DENSITY.value) {
+    const length = Math.hypot(x2 - x1, y2 - y1);
+    if (!(length > 0)) return `M${r3(x1)} ${r3(y1)}`;
+    const per = Math.min(WAVE_DENSITY.max, Math.max(WAVE_DENSITY.min, Number(density) || WAVE_DENSITY.value));
+    const halves = Math.min(4000, Math.max(1, Math.round(length / (100 / per) * 2)));
+    const step = length / halves, amp = 2 + width * 1.2;
+    const ux = (x2 - x1) / length, uy = (y2 - y1) / length, nx = -uy, ny = ux;
+    const at = (t, off) => `${r3(x1 + ux * t + nx * off)} ${r3(y1 + uy * t + ny * off)}`;
+    let d = `M${at(0, 0)}`;
+    for (let index = 0; index < halves; index++) d += `Q${at(step * (index + 0.5), (index % 2 ? 1 : -1) * amp * 2)} ${at(step * (index + 1), 0)}`;
+    return d;
+}
 export const GRADIENT_STOPS = Object.freeze({min: 2, max: 8});
 export const BLUR_LIMITS = Object.freeze({blur: 80, feather: 300});
 const clamp = (value, min, max, fallback) => {

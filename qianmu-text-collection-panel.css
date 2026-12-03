@@ -28,6 +28,7 @@
 .qm-collection-panel button { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; margin: 0; padding: 8px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .qm-collection-panel button:hover { background: var(--sd-input-bg, #8882); }
 .qm-collection-panel button:disabled { opacity: .4; cursor: default; }
+.qm-collection-panel button[aria-busy="true"] { opacity: .55; cursor: progress; }
 .qm-collection-panel button:focus-visible { outline: 2px solid var(--sd-accent, #8aafcf); outline-offset: -2px; }
 .qm-collection-panel button svg { width: 17px; height: 17px; }
 .qm-collection-panel :is(input, select) { margin: 0; color: inherit; background: var(--sd-input-bg, #8881); font: inherit; border: 0; border-radius: 8px; box-shadow: none; outline: none; }

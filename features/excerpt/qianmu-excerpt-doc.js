@@ -3,11 +3,12 @@
 import {PAGE_WIDTH, ELEMENT_KINDS, BUILTIN_TEMPLATES, parseExcerptTemplate, resolveFields, hasFieldToken,
     sanitizeCss, sanitizeClass, sanitizeDecor, normalizeHex} from './qianmu-excerpt-template.js';
 import {normalizeShape, normalizeAngle, normalizePageShape, FRAME_SHAPES, FREE_SHAPES} from './qianmu-excerpt-shape.js';
-import {normalizeGradient, DASH_STYLES, BLUR_LIMITS} from './qianmu-excerpt-paint.js';
+import {normalizeGradient, DASH_STYLES, BLUR_LIMITS, WAVE_DENSITY} from './qianmu-excerpt-paint.js';
 import {normalizeTextBind, normalizeAvatarBind, normalizeOrigins} from './qianmu-excerpt-bind.js';
 import {normalizeEffects, presetEffects} from './qianmu-excerpt-effects.js';
 import {normalizePalette, normalizeRefs, applyPalette, PAGE_REF_KEYS, normalizePaletteSets} from './qianmu-excerpt-palette.js';
 import {normalizeSpans, remapSpans} from './qianmu-excerpt-spans.js';
+import {normalizeRedact} from './qianmu-excerpt-redact.js';
 
 export {PAGE_WIDTH};
 export const MAX_PAGE_HEIGHT = 15000;       // iOS 画布面积上限约 1678 万像素，1080 宽时留一点余量
@@ -97,7 +98,7 @@ export function normalizeProps(raw) {
     if (BLEND_SET.has(raw.blend)) props.blend = raw.blend;
     // 第三批：线型与间隙、渐变（填充 fillGrad、文字 colorGrad、描边 strokeGrad）、形状内模糊与羽化。没写时与旧稿一样。
     if (DASH_STYLES.includes(raw.dashStyle)) props.dashStyle = raw.dashStyle;
-    number('dashGap', 0, 200);
+    number('dashGap', 0, 200); number('wave', WAVE_DENSITY.min, WAVE_DENSITY.max);
     for (const key of ['fillGrad', 'colorGrad', 'strokeGrad']) { const grad = normalizeGradient(raw[key]); if (grad) props[key] = grad; }
     number('blur', 0, BLUR_LIMITS.blur); number('feather', 0, BLUR_LIMITS.feather);
     // 第四批：颜色项引用的色板格子（refs）、效果（effects，从上到下依次作用）与它出自的效果方案（fxPreset，导出模板时带上那个方案）。
@@ -224,6 +225,8 @@ function pageExtras(raw) {
     if (palette.length) extras.palette = palette;
     if (refs) extras.refs = refs;
     if (pageShape) extras.pageShape = pageShape;
+    const redact = normalizeRedact(raw.redact);   // 打码规则（见 qianmu-excerpt-redact.js）
+    if (redact) extras.redact = redact;
     return extras;
 }
 

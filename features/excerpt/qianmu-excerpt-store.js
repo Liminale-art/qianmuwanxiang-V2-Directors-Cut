@@ -109,6 +109,7 @@ export function imageIdsOf(value) {
     if (!value || typeof value !== 'object') return ids;
     if (value.bg?.image) ids.push(value.bg.image);      // 旧稿的背景图（打开时改成背景图层）
     if (value.pageShape?.mask?.id) ids.push(value.pageShape.mask.id);   // 页面形状用的蒙版
+    if (value.redact?.image?.id) ids.push(value.redact.image.id);        // 打码用的图
     for (const layout of [...(value.pages || []), value.restLayout, value.first, value.rest]) {
         for (const element of layout?.elements || []) {
             if (element?.image?.id) ids.push(element.image.id);

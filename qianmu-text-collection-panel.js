@@ -152,9 +152,14 @@ export function createTextCollectionPanel({parent, collection, isCurrent, copyTe
     const editor = editorControl.element;
     const footer = make('footer');
     const readActions = make('nav');
+    // 第一次打开书摘成图要载入一阵：载入中按钮标成忙，再点不重复打开。
     const imageButton = button('收藏存图', 'image', () => {
         const item = activeItem();
-        if (item && !busy()) onExportImage?.(structuredClone(item));
+        if (!item || busy() || imageButton.getAttribute('aria-busy') === 'true') return;
+        const pending = onExportImage?.(structuredClone(item));
+        if (typeof pending?.finally !== 'function') return;
+        imageButton.setAttribute('aria-busy', 'true');
+        void pending.finally(() => imageButton.removeAttribute('aria-busy'));
     });
     const copyButton = button('复制收藏正文', 'copy', async () => {
         const item = activeItem();

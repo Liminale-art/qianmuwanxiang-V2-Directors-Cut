@@ -12,8 +12,8 @@ import {safeImageBlob} from './features/reader/qianmu-reader-media.js';
 import {FRAME_SHAPES, SIDES, PAGE_RADIUS, maskIdsOf, normalizeAngle, rotatePoint, rotatedBounds, angleFromCenter, resizeRotated, pinchDelta, pinchBox, pinchLine}
     from './features/excerpt/qianmu-excerpt-shape.js';
 import {nextCopyName, stampTemplateRefs, packTemplateFile, readTemplateFile, TEMPLATE_FILE_LIMITS} from './features/excerpt/qianmu-excerpt-library.js';
-import {normalizeGradient, gradientCss, sampleGradient, prepareMask, blurRegion, BLUR_LIMITS, GRADIENT_STOPS} from './features/excerpt/qianmu-excerpt-paint.js';
-import {BIND_FIELDS, bindToken, normalizeOrigin, normalizeOrigins, originsOf, originLabel, refreshTextBindings, avatarTarget, avatarImageId, normalizeAvatarBind, normalizeAvatarFile}
+import {normalizeGradient, gradientCss, sampleGradient, prepareMask, blurRegion, BLUR_LIMITS, GRADIENT_STOPS, WAVE_DENSITY} from './features/excerpt/qianmu-excerpt-paint.js';
+import {bindFieldOptions, bindToken, normalizeOrigin, normalizeOrigins, originsOf, originLabel, refreshTextBindings, avatarTarget, avatarImageId, normalizeAvatarBind, normalizeAvatarFile}
     from './features/excerpt/qianmu-excerpt-bind.js';
 import {createStAvatarHost, avatarThumb, fetchImageLink, fetchGalleryImage} from './features/excerpt/qianmu-excerpt-host.js';
 import {buildExcerptPicker, buildAvatarPicker, buildGalleryPicker} from './features/excerpt/qianmu-excerpt-picker.js';
@@ -26,6 +26,7 @@ import {normalizeSpans, applySpanStyle, clearSpanStyle, toggleSpanStyle, spanSty
 import {buildStyleBar, STYLE_ICONS} from './features/excerpt/qianmu-excerpt-stylebar.js';
 import {buildExportPanel, exportGeometry, normalizeExportChoice, canvasLimits} from './features/excerpt/qianmu-excerpt-export.js';
 import {guardTouchRanges} from './qianmu-touch-range.js';
+import {normalizeRedact, clearRedaction, REDACT_LOOKS, redactVariants, REDACT_WORD_LIMIT} from './features/excerpt/qianmu-excerpt-redact.js';
 
 export {excerptFields} from './features/excerpt/qianmu-excerpt-template.js';
 export {collectionExcerptSource, collectionOrigin as collectionExcerptOrigin, readerExcerptInput} from './features/excerpt/qianmu-excerpt-sources.js';
@@ -94,6 +95,8 @@ const ICONS = {
     solid: '<path d="M4 12h16"/>',
     dashed: '<path d="M3 12h4M10 12h4M17 12h4"/>',
     dotted: '<path d="M4 12h.01M9.3 12h.01M14.7 12h.01M20 12h.01" stroke-width="3"/>',
+    waved: '<path d="M3 12c1.5-3 3-3 4.5 0s3 3 4.5 0 3-3 4.5 0 3 3 4.5 0"/>',
+    guide: '<path d="M6 3.5h8.5l3.5 3.5v13.5H6z"/><path d="M14 3.5V7h4M9 11.5h6M9 15h6M9 18.5h3.5"/>',
     noStroke: '<circle cx="12" cy="12" r="7.5"/><path d="M6.7 17.3 17.3 6.7"/>',
     lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
     lockOn: '<rect x="5" y="10.5" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
@@ -141,6 +144,8 @@ const ICONS = {
     ...STYLE_ICONS,
 };
 // 图片框与背景图的图从哪来：本地文件、链接、角色头像（绑定）、分镜图库（当前聊天的图库里有图时才有这一项）。
+// 模板菜单里展开着的分组：这一页载入期间记着（关掉排版台、换一条摘录再开还是那样）；重新打开 ST 时都收着。
+const openTemplateGroups = new Set();
 const IMAGE_SOURCES = Object.freeze([['local', '本地', 'upload'], ['link', '链接', 'link'], ['avatar', '角色头像', 'avatar'], ['gallery', '图库', 'gallery']]);
 // 形状菜单与属性页「形状」一行：前两个是各自的元素（rect / ellipse），其余是 kind: shape。
 const SHAPE_ITEMS = [['rect', '矩形', 'rect'], ['ellipse', '圆形', 'ellipse'], ['triangle', '三角形', 'triangle'], ['polygon', '多边形', 'polygon'],
@@ -523,6 +528,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     const editorContext = () => ({families, imageSrc: id => imageUrls.get(id) || '', grainTile});
     // ── 图层效果：单独画图层（与导出同一画法）→ 算效果 → 放回图层的框里；按（图层内容, 效果参数）缓存 ──
     // 画面、缩略图、预览用的现成效果图：正在改字、取景的图层照原样显示。
+    const WORDED_KINDS = new Set(['text', 'body', 'dialog', 'annot']);
     const fxView = {get: id => id === fxPaused || id === editing?.id || id === cropping || !hasEffects(findElement(id)) ? undefined : layerFx.get(id)};
     const stageContext = () => ({...editorContext(), fx: fxView, shareFx: true});
     const cssIdOf = css => { if (cssStamp.css !== css) cssStamp = {css, id: cssStamp.id + 1}; return cssStamp.id; };
@@ -554,7 +560,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         catch (error) { console.warn('[千幕] 书摘成图：图层效果要的图读不出', id, error); fxData.set(id, ''); }
     }
     async function prepareSolo(element, value, info) {
-        const ids = [element.image?.id, element.shape?.mask?.id].filter(Boolean);
+        const ids = [element.image?.id, element.shape?.mask?.id, value.redact?.look === 'image' && WORDED_KINDS.has(element.kind) ? value.redact.image?.id : ''].filter(Boolean);
         await Promise.all(ids.map(soloImage));
         const embedded = await soloFonts(element, info);
         return {ctx: {families: embedded.families, imageSrc: id => fxData.get(id) || ''},
@@ -1476,6 +1482,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (nodeOf(id)?.classList.contains('qm-fxhost')) { fxPaused = id; refreshNode(element); }
         const node = nodeOf(id);
         if (!node) return;
+        // 打着码的字：改字时露出原文（改完重画时再遮上）。
+        if (doc.redact) clearRedaction(node);
         const slice = element.kind === 'body' ? currentLayout().slices[id] || {start: doc.body.length, end: doc.body.length} : null;
         const readLines = element.kind === 'dialog' ? () => JSON.stringify(dialogTexts(node)) : null;
         editing = {id, kind: element.kind, node, slice, before: snapshot(), original: slice ? doc.body.slice(slice.start, slice.end) : readLines ? readLines() : element.text};
@@ -1814,6 +1822,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         imageUrls.set(id, URL.createObjectURL(prepared.blob));
         animInfo.set(id, prepared.anim || null);
         if (target === 'bg') await setBackground(layer => { layer.image = {id, w: prepared.w, h: prepared.h, cx: 0.5, cy: 0.5, zoom: 1}; delete layer.bind; }, {reflow: false});
+        else if (target === 'redact') await setRedact({look: 'image', image: {id}});
         else await edit(target, element => { element.image = {id, w: prepared.w, h: prepared.h, cx: 0.5, cy: 0.5, zoom: 1}; delete element.bind; }, {reflow: false});
         // 动图存不下（超过 16MB 或边长 2560）时存的是第一帧：说一声，不悄悄变成静图。
         if (prepared.dropped) warn(prepared.dropped === 'bytes' ? '动图超过 16MB，存成了静图（第一帧）' : '动图边长超过 2560，存成了静图（第一帧）');
@@ -1935,7 +1944,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     // 在画面上取色时浮层留着（取到的色要填回去）；点的是打开它的按钮时留给按钮自己收起。
     dialog.addEventListener('pointerdown', event => {
         if (pop.hidden || picking || pop.contains(event.target) || popAnchor?.contains?.(event.target)) return;
-        if (!event.target.closest?.('.qm-xs-color')) closePop();
+        // 模板说明那一层开着时，底下贴了一半代码的模板菜单留着。
+        if (!event.target.closest?.('.qm-xs-color, .qm-xs-guide')) closePop();
     }, true);
     function menuRow(label, action, {current: isNow = false, extra = []} = {}) {
         const row = make('div', `qm-xs-menu-row${isNow ? ' is-current' : ''}`);
@@ -2447,7 +2457,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     }
     // 改样式：ids 里样式没锁的一起改。patch 是 {键: 值}（undefined 表示去掉），也可以是按元素给 patch 的函数。
     // 只改 CSS 的项只换行内样式；描边画在 SVG 里的（线条、形状、用了新线型或渐变的框）要重建这个框。
-    const STROKE_KEYS = new Set(['stroke', 'strokeWidth', 'dash', 'dashStyle', 'dashGap', 'strokeGrad', 'radius']);
+    const STROKE_KEYS = new Set(['stroke', 'strokeWidth', 'dash', 'dashStyle', 'dashGap', 'strokeGrad', 'radius', 'wave']);
     // 按住着正在改的文本框里的一截时：字体、字号、颜色只改那一截（局部样式）；别的项照常改整个框。
     const SPAN_PATCH = {font: 'font', size: 'size', color: 'color'};
     function spanHoldFor(ids) {
@@ -2573,7 +2583,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     const dashStyleOf = (element, none = false) => none ? 'none' : element.props.dashStyle || (element.props.dash ? 'dash' : 'solid');
     function lineStyleMenu(element, c = null) {
         const stroke = !!c, style = dashStyleOf(element, stroke && strokeWidthNow(element, c) === 0);
-        const options = [...(stroke ? [['none', '无描边', 'noStroke']] : []), ['solid', '实线', 'solid'], ['dash', '方块虚线', 'dashed'], ['dot', '圆点虚线', 'dotted']];
+        const options = [...(stroke ? [['none', '无描边', 'noStroke']] : []), ['solid', '实线', 'solid'], ['dash', '方块虚线', 'dashed'], ['dot', '圆点虚线', 'dotted'],
+            ...(stroke ? [] : [['wave', '波浪线', 'waved']])];
         return iconMenu('线型', options, style, value => {
             if (value === 'none') { void strokeOff(element, c).then(renderPanel); return; }
             void setStyles([element.id], item => ({dashStyle: value, dash: undefined, ...(value === 'solid' ? {} : strokeBake(item)), ...(stroke ? strokeBack(item, c) : {})}), false).then(renderPanel);
@@ -2582,6 +2593,11 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     // 虚线时下面多一行「间隙」（两段之间空出多少 px）。
     function gapRow(element, width, none = false) {
         const p = element.props, style = dashStyleOf(element, none);
+        if (style === 'wave') {
+            row('密度', slider({value: p.wave ?? WAVE_DENSITY.value, min: WAVE_DENSITY.min, max: WAVE_DENSITY.max, step: 1, label: '波浪密度'},
+                value => setStyle([element.id], 'wave', value, false)));
+            return;
+        }
         if (style !== 'dash' && style !== 'dot') return;
         row('间隙', slider({value: p.dashGap ?? width * 2, min: 0, max: 120, step: 1, unit: 'px', label: '间隙'},
             value => setStyles([element.id], item => ({dashGap: value, ...(item.props.dashStyle ? {} : {dashStyle: 'dash', dash: undefined}), ...strokeBake(item)}), false)));
@@ -2927,8 +2943,58 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
                 {key: 'bg-opacity', reflow: false, paint: here.length ? {elements: here, restyle: true} : 'none'});
             scheduleThumbs();
         }));
+        redactRows();
         const original = normalizeBody(content?.body);
         if (doc.body !== original) row('正文', textButton('恢复收藏原文', () => { commitEditing(); change(item => { item.body = original; }, {keepName: true}).then(renderPanel); }));
+    }
+    // ── 打码（页面属性）：遮角色名、用户名（各自开关）与自定义的词；样式模糊／文字／图片／胶带。都关掉、没有词时就是不打码。──
+    function setRedact(patch) {
+        if (!doc || exportJob) return Promise.resolve();
+        commitEditing();
+        return change(value => {
+            const next = patch === null ? null : normalizeRedact({char: false, user: false, ...(value.redact || {}), ...patch});
+            if (next && (next.char || next.user || next.words.length)) value.redact = next; else delete value.redact;
+        }, {keepName: true}).then(renderPanel);
+    }
+    function redactRows() {
+        const rule = doc.redact || null;
+        const toggle = (label, key) => {
+            const node = textButton(label, () => void setRedact({[key]: !rule?.[key]}));
+            node.setAttribute('aria-pressed', String(!!rule?.[key]));
+            return node;
+        };
+        const add = textButton('自定义', async event => {
+            const text = await askText(event.currentTarget, '要遮的词（多个用逗号隔开）', '', [], {maxLength: 400});
+            const words = String(text || '').split(/[,，、\n]/).map(word => word.trim()).filter(Boolean);
+            if (words.length) void setRedact({words: [...(rule?.words || []), ...words].slice(0, REDACT_WORD_LIMIT)});
+        });
+        const toggles = make('div', 'qm-xs-inline');
+        toggles.append(toggle('角色名', 'char'), toggle('用户名', 'user'), add);
+        row('打码', toggles);
+        if (rule?.words.length) {
+            const chips = make('div', 'qm-xs-inline qm-xs-chips');
+            for (const word of rule.words) {
+                const chip = make('span', 'qm-xs-chip', word);
+                chip.append(button(`不再遮「${word}」`, 'close', () => void setRedact({words: rule.words.filter(item => item !== word)}), {className: 'qm-xs-chip-x'}));
+                chips.append(chip);
+            }
+            row('', chips);
+        }
+        if (!rule) return;
+        const looks = make('select', 'qm-xs-select'); looks.setAttribute('aria-label', '打码样式');
+        for (const [key, label] of REDACT_LOOKS) { const option = make('option', '', label); option.value = key; looks.append(option); }
+        looks.value = rule.look;
+        looks.addEventListener('change', () => void setRedact({look: looks.value, variant: undefined}));
+        row('样式', looks);
+        const variants = redactVariants(rule.look);
+        if (variants.length) row('种类', segmented(variants.map(([value, label]) => ({label, value})), rule.variant || variants[0][0], variant => void setRedact({variant})));
+        if (rule.look === 'image') {
+            const sources = make('div', 'qm-xs-inline');
+            for (const [key, label] of [['local', '本地'], ['link', '链接']]) {
+                sources.append(textButton(label, event => { if (key === 'local') pickImage('redact'); else void pickLink(event.currentTarget, 'redact'); }));
+            }
+            row('图片', sources);
+        }
     }
     // 字体：点开是一列可以滚动的字体名，每个名字用它自己的字体写出来（字体库里的字体滚到看得见时才取）。
     const fontCss = key => (!key ? '' : FONT_STACKS[key] || (families.has(key) ? `"${String(families.get(key)).replace(/["\\]/g, '')}",${FONT_STACKS.serif}` : ''));
@@ -3158,7 +3224,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     function textBindRows(element) {
         const select = make('select', 'qm-xs-select'); select.setAttribute('aria-label', '绑定');
         const composite = !element.bind && typeof element.src === 'string' && hasFieldToken(element.src) ? element.src : '';
-        for (const [key, name] of [['', '无'], ...BIND_FIELDS, ...(composite ? [['tpl', composite]] : [])]) {
+        for (const [key, name] of [['', '无'], ...bindFieldOptions(doc, element.bind), ...(composite ? [['tpl', composite]] : [])]) {
             const option = make('option', '', name); option.value = key; select.append(option);
         }
         select.value = element.bind?.field || (composite ? 'tpl' : '');
@@ -3179,7 +3245,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     function linePanel(element) {
         const p = element.props, width = p.strokeWidth ?? 1.5;
         row('线条', bar(swatchControl('线条颜色', {solid: p.stroke || doc.ink, grad: p.strokeGrad || null, ref: p.refs?.stroke}, next => setPaint([element.id], 'stroke', 'strokeGrad', next), {gradient: true}),
-            widthCombo(width, value => setStyle([element.id], 'strokeWidth', value, false), {min: 0.5, max: 30, label: '线条粗细'}), lineStyleMenu(element)));
+            lineStyleMenu(element)));
+        row('粗细', slider({value: width, min: 0.5, max: 30, step: 0.1, unit: 'px', digits: 1, label: '线条粗细'}, value => setStyle([element.id], 'strokeWidth', value, false)));
         gapRow(element, width);
     }
     // 位置格子里一项的值：角度读旋转（线条没有），其余是框的 x y 宽 高。
@@ -3382,7 +3449,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (entry.scheme) {
             const next = createDocFromScheme(entry.scheme, {body: value.body, fields: value.fields, lines: currentLines(value), notes: currentNotes(value), name: entry.name});
             next.templateId = entry.id; delete next.modified; delete next.schemeId;
-            return next;
+            return keepRedact(next, value);
         }
         const parsed = parseExcerptTemplate(entry.source);
         if (!parsed.ok) return {error: parsed.error};
@@ -3394,6 +3461,11 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             if (value.palette) next.palette = structuredClone(value.palette);
             if (value.pageShape) next.pageShape = structuredClone(value.pageShape);
         }
+        return keepRedact(next, value);
+    }
+    // 打码跟着人走、不跟模板：换模板、新建画布都沿用这份稿现在的打码。
+    function keepRedact(next, value) {
+        if (value?.redact) next.redact = structuredClone(value.redact); else delete next.redact;
         return next;
     }
     // 整份换掉（换模板、新建画布、套方案）：进撤销记录，回到第一页、适应窗口。
@@ -3513,9 +3585,10 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (!doc || exportJob) return;
         closePop();
         if (!await settleUnsaved() || !doc) return;
-        void replaceDoc(createBlankDoc({body: doc.body, fields: doc.fields, lines: currentLines(doc), notes: currentNotes(doc)}));
+        void replaceDoc(keepRedact(createBlankDoc({body: doc.body, fields: doc.fields, lines: currentLines(doc), notes: currentNotes(doc)}), doc));
     }
-    async function newTemplate() {
+    // 另存为：当前画布存成一个模板（存成版式）。
+    async function saveAsTemplate() {
         if (!doc || exportJob) return;
         const names = templateEntries().map(entry => entry.name), base = doc.name || CUSTOM_GROUP;
         const name = await askText(templateButton, '模板名称', names.includes(base) ? nextCopyName(base, names) : base);
@@ -3531,9 +3604,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         } catch (error) { console.warn('[千幕] 书摘模板导出失败', template.name, error); setStatus('模板没能导出'); }
     }
     const exportCanvas = () => { closePop(); if (doc) void exportTemplate({name: doc.name || '未命名模板', scheme: canvasScheme(doc.name || '未命名模板')}); };
-    // 模板菜单：一组一段，组名一行（点一下收起或展开，这次打开期间记着）；自建模板行尾是编辑（HTML 模板）、导出、分组、删除。
-    // 底部四项：新建画布、新建模板（当前画布存成模板）、导入模板、导出模板（当前画布）。
-    const foldedGroups = new Set();
+    // 模板菜单：一组一段，组名一行（默认收着，点一下展开或收起，展开的组这一页载入期间记着）；自建模板行尾是编辑（HTML 模板）、导出、分组、删除。
+    // 底部五项：新建画布、新建模板（就地贴一段模板代码）、另存为（当前画布存成模板）、导入模板、导出模板（当前画布）。
     function openTemplateMenu(anchor) {
         if (!doc || exportJob) return;
         const list = make('div', 'qm-xs-menu qm-xs-tpl-menu');
@@ -3543,8 +3615,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             head.type = 'button';
             head.append(icon('chevron'), make('span', 'qm-xs-menu-head-name', group), make('span', 'qm-xs-menu-count', String(entries.length)));
             const fold = on => { section.classList.toggle('is-folded', on); head.setAttribute('aria-expanded', String(!on)); rows.hidden = on; };
-            fold(foldedGroups.has(group) && !entries.some(entry => entry.id === doc.templateId));
-            head.addEventListener('click', () => { const on = !section.classList.contains('is-folded'); if (on) foldedGroups.add(group); else foldedGroups.delete(group); fold(on); });
+            fold(!openTemplateGroups.has(group));
+            head.addEventListener('click', () => { const on = !section.classList.contains('is-folded'); if (on) openTemplateGroups.delete(group); else openTemplateGroups.add(group); fold(on); });
             for (const entry of entries) {
                 const extra = [];
                 if (entry.builtin) extra.push(button('以此为底版新建', 'copy', () => openTemplateEditor(null, entry.source.replace(/data-name="([^"]*)"/, (m, name) => `data-name="${name} 副本"`))));
@@ -3568,10 +3640,56 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             list.append(section);
         }
         const foot = make('div', 'qm-xs-menu-foot qm-xs-tpl-foot');
-        foot.append(textButton('新建画布', () => void newCanvas()), textButton('新建模板', () => void newTemplate()),
+        const composer = templateComposer(list);
+        foot.append(textButton('新建画布', () => void newCanvas()), textButton('新建模板', () => composer.show()), textButton('另存为', () => void saveAsTemplate()),
             textButton('导入模板', () => { closePop(); templateInput.value = ''; templateInput.click(); }), textButton('导出模板', exportCanvas));
-        list.append(foot);
+        list.append(foot, composer.node);
         openPop(anchor, list);
+    }
+    // 新建模板：菜单就地换成一个贴代码的框（说明图标看写法、一键复制给 AI 代写），点对号存下、回到模板列表，画布换成这个模板。
+    function templateComposer(list) {
+        const node = make('div', 'qm-xs-tpl-compose'); node.hidden = true;
+        const head = make('div', 'qm-xs-tpl-compose-head'), error = make('div', 'qm-xs-tpl-error'); error.setAttribute('role', 'alert');
+        const area = make('textarea', 'qm-xs-code'); area.spellcheck = false; area.placeholder = '粘贴模板代码'; area.setAttribute('aria-label', '模板代码');
+        const back = () => { node.hidden = true; area.value = ''; error.textContent = ''; for (const child of list.children) if (child !== node) child.hidden = false; };
+        const confirm = async () => {
+            const result = saveTemplate(null, area.value);
+            if (result.error) { error.textContent = result.error; return; }
+            const entry = entryOf(result.id);
+            if (!entry) return;
+            openTemplateGroups.add(entry.group);
+            closePop();
+            await switchTemplate(entry);
+            if (doc && visible) openTemplateMenu(templateButton);
+        };
+        head.append(make('span', 'qm-xs-tpl-compose-title', '新建模板'), button('模板说明', 'guide', () => openTemplateGuide()),
+            button('取消', 'close', back), button('存下并使用', 'check', () => void confirm(), {className: 'is-primary'}));
+        node.append(head, error, area);
+        return {node, show() {
+            for (const child of list.children) if (child !== node) child.hidden = true;
+            node.hidden = false; area.focus({preventScroll: true});
+        }};
+    }
+    // 模板说明：单独一层，整段可读、一键复制（连同底版，交给 AI 代写时它照着写）。
+    const guideText = () => `${TEMPLATE_GUIDE}\n\n—— 底版 ——\n${TEMPLATE_STARTER}`;
+    function openTemplateGuide() {
+        dialog.querySelector('.qm-xs-guide')?.remove();
+        const sheet = make('section', 'qm-xs-guide'), head = make('div', 'qm-xs-tpl-head'), text = make('pre', 'qm-xs-guide-text', guideText());
+        const done = () => sheet.remove();
+        const copy = async () => {
+            try { await view.navigator.clipboard.writeText(guideText()); setStatus('说明已复制'); }
+            catch {
+                // 读不到剪贴板时选中全文，让用户自己复制。
+                const range = document.createRange(); range.selectNodeContents(text);
+                const selection = view.getSelection?.(); selection?.removeAllRanges(); selection?.addRange(range);
+                setStatus('已选中全文，请复制');
+            }
+        };
+        head.append(make('span', 'qm-xs-tpl-title', '模板说明'), button('复制说明', 'copy', () => void copy()), button('关闭', 'close', done));
+        sheet.append(head, text);
+        sheet.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); done(); } });
+        dialog.append(sheet);
+        sheet.tabIndex = -1; sheet.focus({preventScroll: true});
     }
     function saveTemplate(raw, source) {
         const parsed = parseExcerptTemplate(source);
@@ -3592,10 +3710,6 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         const area = make('textarea', 'qm-xs-code'); area.spellcheck = false; area.value = source; area.placeholder = TEMPLATE_PLACEHOLDER;
         area.setAttribute('aria-label', '模板源码');
         const error = make('div', 'qm-xs-tpl-error'); error.setAttribute('role', 'alert');
-        const copyGuide = async () => {
-            try { await view.navigator.clipboard.writeText(`${TEMPLATE_GUIDE}\n\n—— 底版 ——\n${TEMPLATE_STARTER}`); setStatus('说明与底版已复制'); }
-            catch { area.value = `<!--\n${TEMPLATE_GUIDE}\n-->\n${area.value}`; setStatus('说明已放进编辑框'); }
-        };
         const save = () => {
             const result = saveTemplate(raw, area.value);
             if (result.error) { error.textContent = result.error; return; }
@@ -3603,7 +3717,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             const entry = entryOf(result.id);
             if (entry) void switchTemplate(entry);
         };
-        head.append(title, textButton('复制说明', copyGuide), textButton('取消', () => { editor.hidden = true; editor.replaceChildren(); }), textButton('保存并使用', save, 'is-primary'));
+        head.append(title, button('模板说明', 'guide', () => openTemplateGuide()), textButton('取消', () => { editor.hidden = true; editor.replaceChildren(); }), textButton('保存并使用', save, 'is-primary'));
         editor.append(head, error, area);
         editor.hidden = false; area.focus();
     }
@@ -3646,7 +3760,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (!await settleUnsaved() || !doc) return;
         const next = createDocFromScheme(item.scheme, {body: doc.body, fields: doc.fields, lines: currentLines(doc), notes: currentNotes(doc), name: item.name});
         delete next.modified; next.schemeId = item.id;
-        void replaceDoc(next);
+        void replaceDoc(keepRedact(next, doc));
     }
     // 存成方案或覆盖方案后，这份稿就叫这个方案名、没有改动标记（不进撤销记录）。
     function nameDoc(name, schemeId) {
@@ -3951,8 +4065,11 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         } catch (error) { console.warn('[千幕] 书摘成图图片整理没完成，下次打开再清', error); }
     }
     // input：{key 稿件键, stamp 原文更新标记, body 原文, fields 占位字段, scope, dialogue, lines, filename}
+    // 连点几下（第一次载入慢时常见）只认最后一次：前面的在每个等待点后停下。
+    let openSeq = 0;
     async function open(input) {
         if (!current() || typeof input?.key !== 'string' || typeof input.body !== 'string' || !input.body.trim()) return false;
+        const seq = ++openSeq, stale = () => seq !== openSeq || !visible;
         if (visible) close();
         // scope：collection 正文收藏／reader 伴读；dialogue：伴读里这本书的对话（可选入图）；lines：这条摘录默认配的几句。
         const messages = (Array.isArray(input.dialogue?.messages) ? input.dialogue.messages : []).slice(-200).flatMap(message => normalizeLines([message]));
@@ -3969,30 +4086,36 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         excerptTool.hidden = !sources.length;
         avatarJobs.clear(); personaFile = null; avatars.resetPersona?.();
         visible = true;
-        try { await ensureStyles(); } catch (error) { visible = false; content = null; throw error; }
-        if (!visible || !current()) return false;
-        parent.append(dialog);
-        if (!dialog.open) dialog.showModal();
+        try { await ensureStyles(); } catch (error) { if (seq === openSeq) { visible = false; content = null; } throw error; }
+        if (stale() || !current()) return false;
+        // 已经挂着、开着的对话框不再挪：挪动 DOM 会把它移出顶层（open 还是 true），就被别的弹层盖住。
+        if (dialog.parentNode !== parent) parent.append(dialog);
+        let modal = dialog.open;
+        try { modal = dialog.matches(':modal'); } catch { /* 老浏览器不认 :modal，按 open 算 */ }
+        if (!modal) { if (dialog.open) dialog.close(); dialog.showModal(); }
         setStatus('正在排版…', true);
         try {
             store ??= createExcerptStore({namespace});
-            try { fontProvider = (await fonts?.()) || null; } catch { fontProvider = null; }
+            let provider = null;
+            try { provider = (await fonts?.()) || null; } catch { provider = null; }
+            if (stale()) { try { provider?.release?.(); } catch { /* 字体库已关 */ } return false; }
+            fontProvider = provider;
             fontList = (() => { try { return fontProvider?.list?.() || []; } catch { return []; } })();
             let saved = null;
             try { saved = await store.loadDraft(content.key); } catch { saved = null; }
-            if (!visible) return false;
+            if (stale()) return false;
             doc = (saved && saved.stamp === content.stamp && normalizeDoc(saved.doc)) || freshDoc();
             history = []; future = []; pageIndex = 0; picks = []; selected = null; editing = null; cropping = null; layersKey = ''; zoom = 0; dirtyLast = false; recenter = true; sessionEdits = false; margins = null;
             layoutHints.clear(); miniKey = ''; setFullIcon(false);
             setStatus('');
             await relayout();
-            if (!visible) return false;
+            if (stale()) return false;
             renderPanel(); renderLayers(); renderStrip(); updateTop();
             if (!swept) { swept = true; void sweep(); }
             return true;
         } catch (error) {
             console.warn('[千幕] 书摘成图打开失败', error);
-            setStatus('打开没完成，请关闭后重试', true);
+            if (!stale()) setStatus('打开没完成，请关闭后重试', true);
             return false;
         }
     }
@@ -4018,7 +4141,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (dialog.open) dialog.close();
         dialog.remove();
         avatarJobs.clear(); personaFile = null;
-        editor.hidden = true; editor.replaceChildren();
+        editor.hidden = true; editor.replaceChildren(); dialog.querySelector('.qm-xs-guide')?.remove();
         for (const url of [...imageUrls.values(), ...maskPreviews.values()]) if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
         imageUrls.clear(); maskPreviews.clear(); families.clear(); fontFailed.clear();
         layerFx.clear(); disposeFxWorker(); fxData.clear(); fxFonts.clear(); fxFontFiles.clear(); fxDraft.clear(); fxPaused = null;

@@ -2,6 +2,7 @@
 // 编辑页与导出用同一组函数、同一个比例，得到的是同一张图；编辑页按（图层内容, 效果参数）缓存，拖滑杆时先算一张小图，松手再算原大。
 // 画好的效果图放回图层的框里（buildPage 的 ctx.fx），框照旧管位置、层级、透明、混合与旋转。
 import {buildElement, pageSvg, svgToCanvas} from './qianmu-excerpt-render.js';
+import {redactTerms} from './qianmu-excerpt-redact.js';
 import {applyEffects, activeEffects, effectsSpread, effectsKey, seedOf, hasEffects, pixelKernels, usesPalette, paletteColors} from './qianmu-excerpt-effects.js';
 
 // 单独画一个图层时：页面不画纸、不裁形；图层自己的透明、混合与旋转不画进去（它们在框上，叠到页面时才起作用）。
@@ -28,7 +29,9 @@ export function contentSignature(element, doc, info) {
     const {x, y, hidden, lock, tpl, ...rest} = element;
     const {rotate, opacity, blend, effects, fxPreset, refs, ...props} = element.props || {};
     const slice = element.kind === 'body' ? info?.slices?.[element.id] : null;
-    return JSON.stringify([rest.kind, {...rest, props}, doc.ink, doc.paper, slice ? doc.body.slice(slice.start, slice.end) : null]);
+    // 打码规则改了，带字的图层要重画（规则里是遮哪些词、怎么遮）。
+    const redact = doc.redact && TEXT_KINDS.has(element.kind) ? redactTerms(doc).map(item => item.term).concat(doc.redact.look, doc.redact.variant || '', doc.redact.image?.id || '') : null;
+    return JSON.stringify([rest.kind, {...rest, props}, doc.ink, doc.paper, slice ? doc.body.slice(slice.start, slice.end) : null, redact]);
 }
 
 // 把一个图层单独画成透明底的画布（scale：每页面 px 几个像素）。ctx 同 buildPage（字体、data: 图片）；css 是导出用的那份样式。

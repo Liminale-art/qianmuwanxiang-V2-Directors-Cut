@@ -5,7 +5,8 @@ import {PAGE_WIDTH, MAX_PAGES, MAX_PAGE_HEIGHT, MIN_PAGE_HEIGHT, PAGE_BREAK, pag
 import {fillRuns} from './qianmu-excerpt-spans.js';
 import {growElements, longPageHeight, stretchBackgrounds, LONG_MARGIN} from './qianmu-excerpt-long.js';
 import {shapePath, pageShapePath} from './qianmu-excerpt-shape.js';
-import {gradientCss, svgGradient, dashArray, featherMaskUrl} from './qianmu-excerpt-paint.js';
+import {gradientCss, svgGradient, dashArray, featherMaskUrl, wavePath} from './qianmu-excerpt-paint.js';
+import {REDACT_CSS, redactElement} from './qianmu-excerpt-redact.js';
 
 export const BASE_CSS = `
 .page{position:relative;width:${PAGE_WIDTH}px;margin:0;overflow:hidden;background:var(--paper);color:var(--ink);font-size:24px;line-height:1.6;box-sizing:border-box;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;font-kerning:normal;isolation:isolate}
@@ -52,7 +53,7 @@ export const BASE_CSS = `
 .qm-fxhost:not(.qm-fxclip){-webkit-mask-image:none!important;mask-image:none!important}
 .qm-fxhost::before,.qm-fxhost::after{content:none!important}
 .qm-fx{position:absolute;max-width:none;max-height:none;margin:0;pointer-events:none;user-select:none}
-`;
+${REDACT_CSS}`;
 
 export const FONT_STACKS = Object.freeze({
     serif: '"Noto Serif SC","Source Han Serif SC","Songti SC","STSong","SimSun",serif',
@@ -297,6 +298,11 @@ export function buildElement(document, doc, page, element, layoutPage, ctx, z) {
             defs.append(svgGradient(document, id, p.strokeGrad, p.stroke || doc.ink, Math.max(1, w), Math.max(1, h)));
             mark.append(defs); paint = `url(#${id})`;
         }
+        if (p.dashStyle === 'wave') {
+            mark.append(svg(document, 'path', {d: wavePath(0, y1, w, y2, width, p.wave), fill: 'none', stroke: paint, 'stroke-width': width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'}));
+            node.append(mark);
+            return node;
+        }
         const attrs = {x1: 0, y1, x2: w, y2, stroke: paint, 'stroke-width': width, 'stroke-linecap': 'butt'};
         const dash = dashArray(p.dashStyle, width, p.dashGap);
         if (dash) { attrs['stroke-dasharray'] = dash.array; attrs['stroke-linecap'] = dash.cap; }
@@ -304,8 +310,10 @@ export function buildElement(document, doc, page, element, layoutPage, ctx, z) {
         mark.append(svg(document, 'line', attrs));
         node.append(mark);
     }
+    if (doc.redact && WORDED.has(element.kind)) redactElement(document, doc, element, node, ctx, slice);
     return node;
 }
+const WORDED = new Set(['text', 'body', 'dialog', 'annot']);
 
 // 效果图：导出时是 data: 图（src），编辑页是画布（canvas；shareFx 时直接放进去，否则照画一份，fxScale 给缩略图用小一些的）。
 // 位置与大小按页面 px，相对元素框左上（效果画到框外的那一圈是负的起点）。
@@ -588,9 +596,10 @@ export function createMeasurer(document, css) {
     page.className = 'page'; page.style.height = '20000px';
     shadow.append(style, page);
     document.body.append(host);
-    let box = null;
+    let box = null, now = null;
     return {
         prepare(doc, element, ctx) {
+            now = {doc, element, ctx};
             page.style.setProperty('--paper', doc.paper); page.style.setProperty('--ink', doc.ink);
             box?.remove();
             box = buildElement(document, doc, {elements: [element]}, element, {slices: {}}, ctx, 1);
@@ -608,7 +617,11 @@ export function createMeasurer(document, css) {
         fits(vertical) {
             return vertical ? box.scrollWidth <= box.clientWidth + 1 : box.scrollHeight <= box.clientHeight + 1;
         },
-        fill(paragraphs, cont) { fillParagraphs(document, box, paragraphs, cont); },
+        // range：这几段在正文里的区间（打码时按它认跨页的名字，量出来的与画出来的一样宽）。
+        fill(paragraphs, cont, range = null) {
+            fillParagraphs(document, box, paragraphs, cont);
+            if (range && now?.doc.redact) redactElement(document, now.doc, now.element, box, now.ctx, range);
+        },
         // 长图页：框里现在的字要多高。横排把高放开量；竖排的列高越长列越少，框宽里放不下时找放得下的最短列高（放不下就是 limit）。
         need(element, limit = MAX_PAGE_HEIGHT) {
             const was = box.style.height;
@@ -636,7 +649,7 @@ function fitCount(measurer, doc, element, ctx, start, limit, hint) {
     const body = doc.body;
     const fits = count => {
         const {paragraphs, cont} = bodyParagraphs(body, start, start + count);
-        measurer.fill(paragraphs, cont);
+        measurer.fill(paragraphs, cont, {start, end: start + count});
         return measurer.fits(element.vertical);
     };
     const guess = Math.min(total, Math.max(1, Math.round(hint || measurer.estimate?.(element) || 512)));
@@ -695,7 +708,7 @@ function flowLong(measurer, doc, page, bodies, ctx, pos, segmentEnd, hints) {
         const cap = Math.max(MIN_PAGE_HEIGHT, MAX_PAGE_HEIGHT - Math.max(0, element.y) - LONG_MARGIN.max);
         measurer.prepare(doc, element, ctx);
         const {paragraphs, cont} = bodyParagraphs(doc.body, cursor, segmentEnd);
-        measurer.fill(paragraphs, cont);
+        measurer.fill(paragraphs, cont, {start: cursor, end: segmentEnd});
         const need = measurer.need(element, cap);
         if (need <= cap) { needs.set(element.id, need); slices[element.id] = {start: cursor, end: segmentEnd}; cursor = segmentEnd; return; }
         element.h = cap;

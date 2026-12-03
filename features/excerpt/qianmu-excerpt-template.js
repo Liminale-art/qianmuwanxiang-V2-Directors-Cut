@@ -648,10 +648,15 @@ export const BUILTIN_TEMPLATES = Object.freeze([
 // 交给自建模板的人（或交给 AI 代写）的说明与底版。
 export const TEMPLATE_GUIDE = `千幕书摘模板说明（可以整段交给 AI 代写）
 
+【给代写的 AI】请按下面的格式写一个「书摘成图」模板：只输出一段代码（<style> 加一个或两个 <section>），不要解释，不要用 Markdown 代码块包起来。
+用户会把这段代码贴进千幕的「新建模板」。成图是一张竖版的书摘卡片：一段摘录的正文，配上角色名、日期等小字和装饰。
+先想好一个明确的视觉主题（如旧书扉页、电影胶片、杂志专栏、信笺、票根、晒蓝图、手账拼贴），再用版式、字体、颜色和装饰把它做足。
+
 一个模板是一段 HTML＋CSS：
 1. <style> 里写样式。页面根节点类名是 .page，宽度固定 1080px。可用变量 var(--paper)（纸色）与 var(--ink)（文字色）。
 2. 每种页面一个 <section data-page="…">：first 是第一页；rest 是正文排不下时接着用的页（可省，省略时沿用 first）。
    first 上可写 data-name="模板名" data-height="1440"（页高，宽固定 1080）data-paper="#ffffff" data-ink="#222222"。
+   常用页高：1440（3:4）、1920（9:16）、1350（4:5）、1080（1:1）。
 3. section 里带 data-qm 的元素可在成图页上拖动、缩放、改样式，必须用行内 style 写 left/top/width/height（px）：
    data-qm="body"     正文框。正文按出现顺序依次流入各个正文框，排不下自动加页。加 data-vertical 为竖排（从右往左读）。
    data-qm="text"     文本框。可写占位：{{char}} 角色名、{{user}} 用户名、{{pair}} 两人名、{{floor}} 楼层号、
@@ -667,9 +672,20 @@ export const TEMPLATE_GUIDE = `千幕书摘模板说明（可以整段交给 AI 
    data-qm="annot"    批注（伴读）：划线原文与它的批注成对；data-look="margin"（旁批，默认）/"foot"（脚注）/"sticky"（便签）。
                       每条是 .qm-ann，原文 .qm-quote，批注 .qm-note（颜色用变量 --qm-who），脚注的序号 .qm-ref、批注列表 .qm-foot，条距用 --qm-gap。
    这些元素可以带 class，用 <style> 里的类来定字号、字体、颜色、行距等；用户在成图页上改的会盖在上面。
+   行内 style 里除了位置和大小，也可以写别的样式（如 transform: rotate(-3deg)、opacity、mix-blend-mode）。
    正文框的段首缩进用 text-indent（默认 2em），段距用变量 --qm-gap（默认 .55em）。
-4. 不带 data-qm 的元素是固定装饰（线、色块、SVG 纹样、固定文字），照原样画在最底层。
-5. 不能用：脚本、事件属性、<img>（图片请用图片框）、外部链接（url() 只认 data: 地址）。`;
+   占位全是空值的文本框（比如没有楼层号）不会出现，所以「第 {{floor}} 层」这类框要单独放，不要和别的字挤在一个框里。
+4. 不带 data-qm 的元素是固定装饰（线、色块、SVG 纹样、固定文字），画在杂色之上、所有 data-qm 元素之下。
+   装饰要自己写定位，例如 <div class="band" style="position:absolute;left:0;top:120px;width:1080px;height:8px"></div>。
+   可用的标签：div、span、p、b、i、em、small、h1–h6、ul、ol、li、hr、br，以及 svg 里的 g、path、line、rect、circle、ellipse、polyline、polygon。
+5. CSS 能用的都可以用：渐变（linear-gradient、radial-gradient、repeating-*）、阴影（box-shadow、text-shadow）、
+   filter、mix-blend-mode、mask、clip-path、border-radius、writing-mode（竖排）、-webkit-text-stroke（空心字）、::before／::after。
+   字体：写常见的中文字体名（"Noto Serif SC"、"Source Han Serif SC"、"Songti SC"、"Kaiti SC"、"Noto Sans SC"）并留通用兜底（serif／sans-serif）；
+   也可以用 @font-face 内嵌 data: 字体。纸纹、噪点等纹理用 CSS 渐变或 data: 地址的小图（SVG 也行）。
+6. 不能用：脚本、事件属性、<img>（图片请用图片框）、外部链接（url() 只认 data: 地址；@import 会被去掉）、
+   以 qm- 开头的类名（留给千幕自己用）。整段代码不超过 200KB。
+7. 版式建议：页边留白 100–160px；正文 26–32px、行高 1.8–2；标题 48–72px；正文框要留足高度（正文多时自动续页）；
+   rest 页通常只放正文框和少量页眉页脚；颜色写死在类里时，记得和 data-paper、data-ink 配得上。`;
 
 export const TEMPLATE_STARTER = `<style>
 .page { font-family: "Noto Serif SC", serif; }
