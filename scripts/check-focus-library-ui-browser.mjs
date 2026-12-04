@@ -17,7 +17,7 @@ await context.route('**/*',async route=>{const url=new URL(route.request().url()
 try {
   const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));await page.goto('https://qianmu.test/');
   await page.evaluate(async appearance=>{
-    const {createFocusLibraryStore}=await import('/qianmu-focus-library-store.js'),{openFocusLibrary}=await import('/qianmu-focus-library-ui.js');
+    const {createFocusLibraryStore}=await import('/features/focus/qianmu-focus-library-store.js'),{openFocusLibrary}=await import('/qianmu-focus-library-ui.js');
     const {createQianmuAppearanceSession}=await import('/qianmu-appearance-session.js'),{updateAppearancePreferences}=await import('/qianmu-appearance-settings.js'),{applyQianmuIcons}=await import('/qianmu-icon-renderer.js');
     window.appearanceSettings={theme:'dark'};window.appearanceSession=createQianmuAppearanceSession({readSettings:()=>appearanceSettings,loadStyles:()=>({promise:Promise.resolve(true),cancel(){}})});
     window.setAppearance=async(family,mode)=>{appearanceSettings.appearance=updateAppearancePreferences(appearanceSettings,{family:family||'classic',mode:mode||'dark'});await appearanceSession.sync();};

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {exportFocusWeekImage} from '../qianmu-focus-export.js';
-import {focusClockDateKey} from '../qianmu-focus-time.js';
+import {exportFocusWeekImage} from '../features/focus/qianmu-focus-export.js';
+import {focusClockDateKey} from '../features/focus/qianmu-focus-time.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 
 function fixture({empty=false,contextAvailable=true,blob=new Blob(['png']),deferred=false,theme='light'}={}) {

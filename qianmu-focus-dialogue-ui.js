@@ -1,5 +1,5 @@
-import {focusVoiceCharacterKey} from './qianmu-focus-voice.js';
-import {createFocusDialogueAutosave} from './qianmu-focus-dialogue-autosave.js';
+import {focusVoiceCharacterKey} from './features/focus/qianmu-focus-voice.js';
+import {createFocusDialogueAutosave} from './features/focus/qianmu-focus-dialogue-autosave.js';
 const moments={'focus:mid':'专注途中','focus:complete':'专注结束','shortBreak:complete':'小憩结束','longBreak:complete':'长休结束'};
 
 // No audio generation, provider selection or credentials in the dialogue editor.

@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createFocusDialogueLibrary} from '../qianmu-focus-dialogue.js';
-import {createFocusVoiceCache} from '../qianmu-focus-voice-cache.js';
-import {createFocusVoicePreparation} from '../qianmu-focus-preparation.js';
+import {createFocusVoiceCache} from '../features/focus/qianmu-focus-voice-cache.js';
+import {createFocusVoicePreparation} from '../features/focus/qianmu-focus-preparation.js';
 import {focusFixture} from './helpers/focus-lock-fixture.mjs';
-import {focusVoiceOptions} from '../qianmu-focus-voice.js';
+import {focusVoiceOptions} from '../features/focus/qianmu-focus-voice.js';
 const row={characterKey:'character:A.png',speaker:'甲',text:'慢慢来',moments:['focus:complete']};
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function libraryFixture(legacy=async()=>[]){let owner={focusClock:{}},saved=0,id=0;const library=createFocusDialogueLibrary({owner:()=>owner,legacy,save:()=>saved++,uid:()=>`id${++id}`,random:()=>0});return {library,get owner(){return owner;},switch(){owner={focusClock:{}};},get saves(){return saved;}};}

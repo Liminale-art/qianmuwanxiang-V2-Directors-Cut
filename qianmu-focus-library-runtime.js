@@ -1,5 +1,5 @@
-import {createFocusLibraryStore} from './qianmu-focus-library-store.js';
-import {createFocusLibraryPicker} from './qianmu-focus-library.js';
+import {createFocusLibraryStore} from './features/focus/qianmu-focus-library-store.js';
+import {createFocusLibraryPicker} from './features/focus/qianmu-focus-library.js';
 import {loadLocalChunk} from './qianmu-feature-runtime.js?v=1.59.425';
 // Lazy media storage and UI: no generation outside an explicit editor action.
 export function createFocusLibraryRuntime({resolveNamespace,owner,context,choices,generate,ui,notify,save,available=()=>true,watchView=()=>null}) {

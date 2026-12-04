@@ -1,5 +1,5 @@
 import vm from 'node:vm';
-import {bindFocusClockPage} from '../../qianmu-focus-events.js';
+import {bindFocusClockPage} from '../../features/focus/qianmu-focus-events.js';
 import {focusFixture} from './focus-lock-fixture.mjs';
 import {storyboardFunctionSource as section} from './storyboard-form-fixture.mjs';
 

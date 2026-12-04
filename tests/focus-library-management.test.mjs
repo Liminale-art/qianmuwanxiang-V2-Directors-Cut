@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createFocusLibraryEditor} from '../qianmu-focus-library-editor.js';
-import {exportFocusLibrary,inspectFocusLibraryBackup} from '../qianmu-focus-library-backup.js';
-import {createFocusVoicePreparation} from '../qianmu-focus-preparation.js';
-import {createFocusSpeechPlayer} from '../qianmu-focus-speech.js';
+import {createFocusLibraryEditor} from '../features/focus/qianmu-focus-library-editor.js';
+import {exportFocusLibrary,inspectFocusLibraryBackup} from '../features/focus/qianmu-focus-library-backup.js';
+import {createFocusVoicePreparation} from '../features/focus/qianmu-focus-preparation.js';
+import {createFocusSpeechPlayer} from '../features/focus/qianmu-focus-speech.js';
 import {focusFixture} from './helpers/focus-lock-fixture.mjs';
-import {pickFocusStockLines} from '../qianmu-focus-scene-prompts.js';
+import {pickFocusStockLines} from '../features/focus/qianmu-focus-scene-prompts.js';
 const scope={namespace:'st-user:tester',characterKey:'character:a.png'};
 const initial={...scope,id:'clip',text:'这一程完成了',moments:['focus:complete'],voice:{voiceId:'v'},revision:1};
 const blob=new Blob(['sound'],{type:'audio/wav'});

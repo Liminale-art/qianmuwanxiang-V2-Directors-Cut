@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {prepareConfigRestore,resetRestoredFocusSession,configRestoreSummary} from '../qianmu-config-connections.js';
-import {createFocusClockRuntime} from '../qianmu-focus-runtime.js';
-import {inspectFocusLock} from '../qianmu-focus-lock.js';
+import {createFocusClockRuntime} from '../features/focus/qianmu-focus-runtime.js';
+import {inspectFocusLock} from '../features/focus/qianmu-focus-lock.js';
 import {clone,mergeDefaults} from '../qianmu-storyboard-utils.js';
 const options={clone,mergeDefaults,normalizeStoryboardState:clone};
 const liveFocus=()=>({phase:'focus',status:'running',focusMinutes:35,endsAt:9999999999999,runStartedAt:1,sessionStartedAt:1,sessionElapsedMs:999,

@@ -23,7 +23,7 @@ await context.route('**/*',async route=>{
 try{
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto('https://qianmu.test/');
   await page.evaluate(async syncSource=>{
-    const {createFocusSoundPlayer}=await import('/qianmu-focus-sound.js'),{bindFocusClockPage}=await import('/qianmu-focus-events.js');
+    const {createFocusSoundPlayer}=await import('/features/focus/qianmu-focus-sound.js'),{bindFocusClockPage}=await import('/features/focus/qianmu-focus-events.js');
     const {applyQianmuIcons,refreshQianmuIcon}=await import('/qianmu-icon-renderer.js');
     window.MODAL_ID='story-director-modal';window.setQianmuIconClass=(icon,name)=>{icon.className=name;refreshQianmuIcon(icon);};
     window.sync=new Function(syncSource+';return focusClockSyncPreviewButton();');

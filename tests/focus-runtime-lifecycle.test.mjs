@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { focusRuntimeFixture } from './helpers/focus-runtime-fixture.mjs';
-import {createFocusVoiceDrawer} from '../qianmu-focus-drawer.js';
+import {createFocusVoiceDrawer} from '../features/focus/qianmu-focus-drawer.js';
 
 test('repeated runtime reconciliation owns exactly one ticker and one copy of each listener', () => {
   const e=focusRuntimeFixture(),before=JSON.stringify(e.state);

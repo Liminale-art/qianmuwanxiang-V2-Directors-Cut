@@ -1,5 +1,5 @@
-import {focusVoiceCharacterKey,cleanFocusVoice} from './qianmu-focus-voice.js';
-import {createFocusLibraryEditor} from './qianmu-focus-library-editor.js';
+import {focusVoiceCharacterKey,cleanFocusVoice} from './features/focus/qianmu-focus-voice.js';
+import {createFocusLibraryEditor} from './features/focus/qianmu-focus-library-editor.js';
 
 const moments={'focus:mid':'专注途中','focus:complete':'专注结束','shortBreak:complete':'小憩结束','longBreak:complete':'长休结束'};
 // One portal for ordinary editing and storage selection; no ST chat navigation or shared favorites.
@@ -74,7 +74,7 @@ export async function openFocusLibrary({document,host,store,namespace,guard,isAc
       const row=editor.snapshot().draft;if(!await confirm('删除语音','删除此条音频原件与记录？此操作不可恢复。'))return;await check();
       await store.batch(namespace,{remove:[row]},{isCurrent:live});await check();await reload();status.textContent='已删除，可从此前导出的备份恢复';
     }else if(name==='all'){for(const row of rows.filter(row=>!folder||row.characterKey===folder))selected.add(JSON.stringify([row.characterKey,row.id]));render();}
-    else if(name==='export'){const frozen=picked();const {exportFocusLibrary}=await import('./qianmu-focus-library-backup.js');const file=await exportFocusLibrary(frozen,{readAudio:store.readAudio,guard:check});await check();download(file,`qianmu-focus-voices-${Date.now()}.json`);status.textContent=`已导出 ${frozen.length} 条语音（含原件）`;}
+    else if(name==='export'){const frozen=picked();const {exportFocusLibrary}=await import('./features/focus/qianmu-focus-library-backup.js');const file=await exportFocusLibrary(frozen,{readAudio:store.readAudio,guard:check});await check();download(file,`qianmu-focus-voices-${Date.now()}.json`);status.textContent=`已导出 ${frozen.length} 条语音（含原件）`;}
     else if(name==='import')body.querySelector('[data-field=import]').click();
     else if(name==='delete'||name==='undo'){
       const frozen=name==='undo'?undo:picked();if(!frozen?.length)throw new Error('请先选择语音');
@@ -97,7 +97,7 @@ export async function openFocusLibrary({document,host,store,namespace,guard,isAc
     if(el.dataset.select){el.checked?selected.add(el.dataset.select):selected.delete(el.dataset.select);return;}
     if(el.dataset.field==='folder'){folder=el.value;render();return;}
     if(el.dataset.field==='import'){const file=el.files?.[0];el.value='';if(file)void run(async()=>{
-      const {inspectFocusLibraryBackup}=await import('./qianmu-focus-library-backup.js');const items=await inspectFocusLibraryBackup(file,{guard:check});
+      const {inspectFocusLibraryBackup}=await import('./features/focus/qianmu-focus-library-backup.js');const items=await inspectFocusLibraryBackup(file,{guard:check});
       if(!await confirm('导入专注语音',`已校验 ${items.length} 条语音与原件。将按角色身份新增到当前账户，不覆盖已有语音；重复导入会产生副本。继续？`))return;await check();
       const result=await store.batch(namespace,{add:items.map(({clip,blob})=>({clip:{...clip,namespace,id:crypto.randomUUID()},blob}))},{isCurrent:live});
       await check();undo=result.added;await reload();status.textContent=`已导入 ${undo.length} 条，可在关闭本页前撤回本次导入`;

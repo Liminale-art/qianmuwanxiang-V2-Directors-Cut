@@ -3,16 +3,16 @@ import { readFile, stat } from 'node:fs/promises';
 
 // 设置默认值在 qianmu-default-settings.js，放在前面一起看（原本就在 index.js 前部）
 const source = await readFile(new URL('../qianmu-default-settings.js', import.meta.url), 'utf8') + await readFile(new URL('../index.js', import.meta.url), 'utf8');
-const scenePrompt = await readFile(new URL('../qianmu-focus-scene-prompts.js', import.meta.url), 'utf8');
-const view = await readFile(new URL('../qianmu-focus-view.js', import.meta.url), 'utf8');
-const events = await readFile(new URL('../qianmu-focus-events.js', import.meta.url), 'utf8');
-const imageExport = await readFile(new URL('../qianmu-focus-export.js', import.meta.url), 'utf8');
-const cueRecords = await readFile(new URL('../qianmu-focus-cue-records.js', import.meta.url), 'utf8');
-const drawer = await readFile(new URL('../qianmu-focus-drawer.js', import.meta.url), 'utf8');
-const runtime = await readFile(new URL('../qianmu-focus-runtime.js', import.meta.url), 'utf8');
-const session = await readFile(new URL('../qianmu-focus-session.js', import.meta.url), 'utf8');
-const sound = await readFile(new URL('../qianmu-focus-sound.js', import.meta.url), 'utf8');
-const preparation = await readFile(new URL('../qianmu-focus-preparation.js', import.meta.url), 'utf8');
+const scenePrompt = await readFile(new URL('../features/focus/qianmu-focus-scene-prompts.js', import.meta.url), 'utf8');
+const view = await readFile(new URL('../features/focus/qianmu-focus-view.js', import.meta.url), 'utf8');
+const events = await readFile(new URL('../features/focus/qianmu-focus-events.js', import.meta.url), 'utf8');
+const imageExport = await readFile(new URL('../features/focus/qianmu-focus-export.js', import.meta.url), 'utf8');
+const cueRecords = await readFile(new URL('../features/focus/qianmu-focus-cue-records.js', import.meta.url), 'utf8');
+const drawer = await readFile(new URL('../features/focus/qianmu-focus-drawer.js', import.meta.url), 'utf8');
+const runtime = await readFile(new URL('../features/focus/qianmu-focus-runtime.js', import.meta.url), 'utf8');
+const session = await readFile(new URL('../features/focus/qianmu-focus-session.js', import.meta.url), 'utf8');
+const sound = await readFile(new URL('../features/focus/qianmu-focus-sound.js', import.meta.url), 'utf8');
+const preparation = await readFile(new URL('../features/focus/qianmu-focus-preparation.js', import.meta.url), 'utf8');
 const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
 for (const name of ['light.mp3', 'daylight.mp3', 'silver-bell.mp3', 'bright.mp3', 'horizon.mp3', 'sunrise.mp3']) {
   const file = await stat(new URL(`../assets/focus-sounds/${name}`, import.meta.url));

@@ -5,7 +5,7 @@ import vm from 'node:vm';
 const root = new URL('../', import.meta.url);
 // 设置默认值在 qianmu-default-settings.js，放在前面一起看（原本就在 index.js 前部）
 const source = await readFile(new URL('qianmu-default-settings.js', root), 'utf8') + await readFile(new URL('index.js', root), 'utf8');
-const focusView = await readFile(new URL('qianmu-focus-view.js', root), 'utf8');
+const focusView = await readFile(new URL('features/focus/qianmu-focus-view.js', root), 'utf8');
 const styles = await readFile(new URL('style.css', root), 'utf8');
 const manifest = JSON.parse(await readFile(new URL('manifest.json', root), 'utf8'));
 

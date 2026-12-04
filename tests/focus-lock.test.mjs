@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {inspectFocusLock,FOCUS_LOCK_MAX_MS} from '../qianmu-focus-lock.js';
+import {inspectFocusLock,FOCUS_LOCK_MAX_MS} from '../features/focus/qianmu-focus-lock.js';
 import {focusFixture} from './helpers/focus-lock-fixture.mjs';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 

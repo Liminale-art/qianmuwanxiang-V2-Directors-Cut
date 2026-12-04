@@ -1,6 +1,6 @@
 import vm from 'node:vm';
-import {createFocusVoiceCache} from '../../qianmu-focus-voice-cache.js';
-import { createFocusClockRuntime } from '../../qianmu-focus-runtime.js';
+import {createFocusVoiceCache} from '../../features/focus/qianmu-focus-voice-cache.js';
+import { createFocusClockRuntime } from '../../features/focus/qianmu-focus-runtime.js';
 import { storyboardFunctionSource } from './storyboard-form-fixture.mjs';
 
 // Characterization seam: only this loader changes when the runtime becomes a real module.

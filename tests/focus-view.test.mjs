@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {renderFocusClockView,updateFocusClockView} from '../qianmu-focus-view.js';
+import {renderFocusClockView,updateFocusClockView} from '../features/focus/qianmu-focus-view.js';
 import {focusFixture} from './helpers/focus-lock-fixture.mjs';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 

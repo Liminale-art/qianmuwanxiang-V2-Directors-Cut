@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {createFocusVoiceDrawer} from '../qianmu-focus-drawer.js';
+import {createFocusVoiceDrawer} from '../features/focus/qianmu-focus-drawer.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 
 function fixture() {

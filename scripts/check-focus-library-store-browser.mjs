@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),{chromium}=require(process.env.QIANMU_PLAYWRIGHT_MODULE||'playwright');
-const sources=new Map(await Promise.all(['qianmu-focus-library.js','qianmu-focus-library-store.js','qianmu-focus-voice.js'].map(async file=>['https://qianmu.test/'+file,await readFile(new URL('../'+file,import.meta.url),'utf8')])));
+const sources=new Map(await Promise.all(['features/focus/qianmu-focus-library.js','features/focus/qianmu-focus-library-store.js','features/focus/qianmu-focus-voice.js'].map(async file=>['https://qianmu.test/'+file,await readFile(new URL('../'+file,import.meta.url),'utf8')])));
 const browser=await chromium.launch({channel:process.env.QIANMU_BROWSER_CHANNEL||undefined,headless:true}),context=await browser.newContext(),errors=[];let external=0;
 await context.route('**/*',route=>{const url=route.request().url();return url==='https://qianmu.test/'?route.fulfill({contentType:'text/html',body:'<!doctype html>'}):sources.has(url)?route.fulfill({contentType:'application/javascript',body:sources.get(url)}):(external++,route.abort());});
 try{
   const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));await page.goto('https://qianmu.test/');
   const checks=await page.evaluate(async()=>{
-    const {createFocusLibraryStore}=await import('/qianmu-focus-library-store.js'),checks=[];
+    const {createFocusLibraryStore}=await import('/features/focus/qianmu-focus-library-store.js'),checks=[];
     const check=(name,ok)=>{if(!ok)throw Error(name);checks.push(name);};
     const owner={namespace:'st-user:one',characterKey:'character:A.png'},other={...owner,characterKey:'character:B.png'},second={...owner,namespace:'st-user:two'};
     const blob=new Blob(['RIFF fixture'],{type:'audio/wav'}),draft={id:'one',text:'Original',moments:['focus:complete'],speaker:'Same Name',voice:{voiceId:'v',apiKey:'never saved'}};

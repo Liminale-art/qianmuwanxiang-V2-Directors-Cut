@@ -27,7 +27,7 @@ try{
   const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));await page.goto('https://qianmu.test/');
   await page.evaluate(async defaults=>{
     const {createFocusLibraryRuntime}=await import('/qianmu-focus-library-runtime.js');
-    const {createFocusLibraryStore}=await import('/qianmu-focus-library-store.js');
+    const {createFocusLibraryStore}=await import('/features/focus/qianmu-focus-library-store.js');
     const {applyQianmuIcons}=await import('/qianmu-icon-renderer.js');
     window.owner={focusClock:defaults};window.saved=0;window.generation=0;window.active=true;window.confirmations=[];window.allowConfirm=true;
     window.scope={namespace:'st-user:dialogue-fixture',characterKey:'character:A.png'};
@@ -97,7 +97,7 @@ try{
   ok('legacy management is read-only playback without pre-generation',await page.locator('audio').count()===1&&await page.locator('[data-action=generate],[data-action=save]').count()===0);
   await page.evaluate(()=>library.close());
   await page.evaluate(async()=>{
-    const {renderFocusClockView}=await import('/qianmu-focus-view.js');const {bindFocusClockPage}=await import('/qianmu-focus-events.js');window.currentChannel='MiniMax';window.selectedVoiceKey='v';window.render=mode=>{
+    const {renderFocusClockView}=await import('/features/focus/qianmu-focus-view.js');const {bindFocusClockPage}=await import('/features/focus/qianmu-focus-events.js');window.currentChannel='MiniMax';window.selectedVoiceKey='v';window.render=mode=>{
       owner.focusClock.voiceMode=mode;const data={f:owner.focusClock,remaining:1500000,total:1500000,phase:{label:'专注'},strongLocked:false,today:[],week:{days:Array.from({length:7},()=>({minutes:0})),history:[],minutes:0,count:0,readingMinutes:0},books:[],weekStart:new Date(),
         voiceContext:{hasCharacter:true,characterName:'甲',characterKey:'character:A',providerId:currentChannel,voice:{voiceId:'v'},options:[{key:'v',label:'清雅'}],selected:selectedVoiceKey,enabled:true},voiceCharacters:[],voiceDrawerCount:0,providerLabel:currentChannel,FOCUS_CLOCK_PHASES:{focus:{label:'专注',icon:'fa-clock'}},FOCUS_CLOCK_RELATIONS:{neutral:{label:'普通'}},FOCUS_CLOCK_VOICE_FREQUENCIES:{low:{label:'低',chance:.3}},FOCUS_CLOCK_SOUND_PRESETS:{}};
       document.querySelector('main').innerHTML=renderFocusClockView(data,escape);document.querySelector('.sd-focus-settings').open=true;

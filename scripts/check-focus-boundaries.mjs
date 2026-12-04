@@ -4,23 +4,24 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
+import { posix } from 'node:path';
 
 const rules = {
-  'qianmu-focus-time.js': [],
-  'qianmu-focus-history.js': ['./qianmu-focus-time.js'],
-  'qianmu-focus-voice.js': [],
-  'qianmu-focus-lock.js': [],
-  'qianmu-focus-runtime.js': [],
-  'qianmu-focus-session.js': [],
-  'qianmu-focus-sound.js': [],
-  'qianmu-focus-speech.js': [],
-  'qianmu-focus-preparation.js': [],
-  'qianmu-focus-voice-cache.js': [],
-  'qianmu-focus-view.js': ['./qianmu-focus-time.js'],
-  'qianmu-focus-events.js': [],
-  'qianmu-focus-export.js': [],
-  'qianmu-focus-cue-records.js': [],
-  'qianmu-focus-drawer.js': [],
+  'features/focus/qianmu-focus-time.js': [],
+  'features/focus/qianmu-focus-history.js': ['./qianmu-focus-time.js'],
+  'features/focus/qianmu-focus-voice.js': [],
+  'features/focus/qianmu-focus-lock.js': [],
+  'features/focus/qianmu-focus-runtime.js': [],
+  'features/focus/qianmu-focus-session.js': [],
+  'features/focus/qianmu-focus-sound.js': [],
+  'features/focus/qianmu-focus-speech.js': [],
+  'features/focus/qianmu-focus-preparation.js': [],
+  'features/focus/qianmu-focus-voice-cache.js': [],
+  'features/focus/qianmu-focus-view.js': ['./qianmu-focus-time.js'],
+  'features/focus/qianmu-focus-events.js': [],
+  'features/focus/qianmu-focus-export.js': [],
+  'features/focus/qianmu-focus-cue-records.js': [],
+  'features/focus/qianmu-focus-drawer.js': [],
   'features/reader/qianmu-reader-identity-view.js': [],
   'features/reader/qianmu-reader-center-view.js': [],
   'features/reader/qianmu-reader-panel-view.js': [],
@@ -29,7 +30,7 @@ const rules = {
 if (!vm.SourceTextModule) throw new Error('Run this development check with --experimental-vm-modules.');
 // Intentional cache-busting entry addresses; still exactly one identity per module.
 // 71b57128 changed the exported image slogan, so the entry refreshed the export URL.
-const entryAddresses = {'qianmu-focus-export.js': './qianmu-focus-export.js?v=1.59.484-font-slogan-1'};
+const entryAddresses = {'features/focus/qianmu-focus-export.js': './features/focus/qianmu-focus-export.js?v=1.59.484-font-slogan-1'};
 
 function inspect(sources, entry) {
   const context = vm.createContext({}), modules = new Map();
@@ -51,18 +52,18 @@ const sources = Object.fromEntries(entries);
 const entry = await readFile(new URL('../index.js',import.meta.url),'utf8');
 const modules = inspect(sources,entry);
 for (const module of modules.values()) {
-  if (module.status === 'unlinked') await module.link(ref => modules.get(ref.slice(2)));
+  if (module.status === 'unlinked') await module.link((ref, from) => modules.get(posix.join(posix.dirname(from.identifier), ref)));
 }
 // Link export names and imports without evaluating module bodies or starting UI/timers.
 assert.ok([...modules.values()].every(module=>module.status === 'linked'));
 
 // Negative fixtures change strings in memory only, never user files or real settings.
 const change = (file, text) => ({...sources,[file]:text});
-assert.throws(()=>inspect(change('qianmu-focus-time.js',"import './index.js';"),entry),/boundary changed/);
-assert.throws(()=>inspect(change('qianmu-focus-time.js',"export * from './qianmu-focus-history.js';"),entry),/boundary changed/);
-assert.throws(()=>inspect(change('qianmu-focus-history.js',"import './qianmu-focus-time.js?v=other';"),entry),/boundary changed/);
-assert.throws(()=>inspect(change('qianmu-focus-time.js','export function broken('),entry),{name:'SyntaxError'});
-assert.throws(()=>inspect(sources,entry+"\nimport './qianmu-focus-time.js?v=other';"),/canonical module identity/);
+assert.throws(()=>inspect(change('features/focus/qianmu-focus-time.js',"import '../../index.js';"),entry),/boundary changed/);
+assert.throws(()=>inspect(change('features/focus/qianmu-focus-time.js',"export * from './qianmu-focus-history.js';"),entry),/boundary changed/);
+assert.throws(()=>inspect(change('features/focus/qianmu-focus-history.js',"import './qianmu-focus-time.js?v=other';"),entry),/boundary changed/);
+assert.throws(()=>inspect(change('features/focus/qianmu-focus-time.js','export function broken('),entry),{name:'SyntaxError'});
+assert.throws(()=>inspect(sources,entry+"\nimport './features/focus/qianmu-focus-time.js?v=other';"),/canonical module identity/);
 assert.throws(()=>inspect(change('features/reader/qianmu-reader-identity-view.js',"import './index.js';"),entry),/boundary changed/);
 assert.throws(()=>inspect(sources,entry+"\nimport './features/reader/qianmu-reader-identity-view.js?v=other';"),/canonical module identity/);
 assert.throws(()=>inspect(change('features/reader/qianmu-reader-center-view.js',"import './index.js';"),entry),/boundary changed/);
@@ -71,5 +72,5 @@ assert.throws(()=>inspect(change('features/reader/qianmu-reader-panel-view.js',"
 assert.throws(()=>inspect(sources,entry+"\nimport './features/reader/qianmu-reader-panel-view.js?v=other';"),/canonical module identity/);
 assert.throws(()=>inspect(change('features/reader/qianmu-reader-library-view.js',"import './index.js';"),entry),/boundary changed/);
 assert.throws(()=>inspect(sources,entry+"\nimport './features/reader/qianmu-reader-library-view.js?v=other';"),/canonical module identity/);
-assert.doesNotThrow(()=>inspect(change('qianmu-focus-time.js',sources['qianmu-focus-time.js']+"\n// import './index.js';\nthrow new Error('must not execute');"),entry));
+assert.doesNotThrow(()=>inspect(change('features/focus/qianmu-focus-time.js',sources['features/focus/qianmu-focus-time.js']+"\n// import '../../index.js';\nthrow new Error('must not execute');"),entry));
 console.log(JSON.stringify({modules:Object.keys(rules).length,linked:true,executed:false,negativeFixtures:13,nonExecutionFixture:true,scope:'static imports/re-exports and canonical entry paths only',dependencies:rules}));

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {createFocusSpeechPlayer} from '../qianmu-focus-speech.js';
-import {createFocusVoiceCache} from '../qianmu-focus-voice-cache.js';
+import {createFocusSpeechPlayer} from '../features/focus/qianmu-focus-speech.js';
+import {createFocusVoiceCache} from '../features/focus/qianmu-focus-voice-cache.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 
 function fixture(){

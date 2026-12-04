@@ -206,7 +206,7 @@ export function createStorageLibraryTransfer({ resolveNamespace, confirm, downlo
   const withFocus = async ({ guard }, work) => {
     if (!focusFree()) return notify('请先结束当前任务或关闭其他数据管理窗口。', 'info');
     const [{ createFocusLibraryStore }, codec, { FOCUS_LIBRARY_LIMITS }] = await Promise.all([
-      import('./qianmu-focus-library-store.js'), import('./qianmu-focus-library-backup.js'), import('./qianmu-focus-library.js')]);
+      import('./features/focus/qianmu-focus-library-store.js'), import('./features/focus/qianmu-focus-library-backup.js'), import('./features/focus/qianmu-focus-library.js')]);
     await guard();
     const store = createFocusLibraryStore();
     try { return await work(store, codec, FOCUS_LIBRARY_LIMITS); } finally { store.close(); }

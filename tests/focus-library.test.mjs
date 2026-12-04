@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {focusVoiceCharacterKey} from '../qianmu-focus-voice.js';
-import {normalizeFocusLibraryClip,focusLibraryClipKey,createFocusLibraryPicker,FOCUS_LIBRARY_MOMENTS} from '../qianmu-focus-library.js';
-import {createFocusLibraryStore} from '../qianmu-focus-library-store.js';
+import {focusVoiceCharacterKey} from '../features/focus/qianmu-focus-voice.js';
+import {normalizeFocusLibraryClip,focusLibraryClipKey,createFocusLibraryPicker,FOCUS_LIBRARY_MOMENTS} from '../features/focus/qianmu-focus-library.js';
+import {createFocusLibraryStore} from '../features/focus/qianmu-focus-library-store.js';
 const scope={namespace:'st-user:test',characterKey:focusVoiceCharacterKey('A.png')};
 const clip=(id='one')=>({...scope,schemaVersion:1,id,text:'这一程做得很好',speaker:'A',moments:['focus:complete'],revision:1});
 

@@ -1,4 +1,4 @@
-import {FOCUS_LIBRARY_MOMENTS,focusLibraryScope} from './qianmu-focus-library.js';
+import {FOCUS_LIBRARY_MOMENTS,focusLibraryScope} from './features/focus/qianmu-focus-library.js';
 
 // Small text assets live with account settings; existing audio originals remain untouched.
 export function createFocusDialogueLibrary({owner,legacy,save,random=Math.random,uid=()=>crypto.randomUUID()}) {

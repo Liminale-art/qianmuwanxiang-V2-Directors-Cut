@@ -3,7 +3,7 @@
 > 由 `scripts/generate-module-map.mjs` 生成，勿手改；新增或删除根目录文件后运行 `node scripts/generate-module-map.mjs`。
 > 只是导航：文件仍平铺在根目录，分组按文件名前缀推断，“首行说明”取自文件开头注释（无则留空）。“发行”指是否列入 `release-files.json`。
 
-根目录文件 395 个，其中 `qianmu-*` 模块 379 个。
+根目录文件 374 个，其中 `qianmu-*` 模块 358 个。
 
 ## 入口、宿主与安装
 
@@ -35,7 +35,7 @@
 | `assets/tab-icons/` | 2 |
 | `bundle/` | 210 |
 | `evaluation/` | 2 |
-| `features/` | 328 |
+| `features/` | 349 |
 | `scripts/` | 160 |
 | `server/` | 66 |
 | `tests/` | 1089 |
@@ -303,35 +303,14 @@
 | --- | --- | --- |
 | `qianmu-historical-gallery-consumer.js` | 是 | Optional read-only history consumer. The directory owns source validation; |
 
-## 专注／阅读／文本（31）
+## 专注／阅读／文本（10）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
-| `qianmu-focus-cue-records.js` | 是 | Keeps cue record identity and legacy favorite contracts; persistent storage stays with the host. |
-| `qianmu-focus-dialogue-autosave.js` | 是 | Serial editor writes: never replace a live textarea or rebase over another editor. |
 | `qianmu-focus-dialogue-ui.js` | 是 |  |
 | `qianmu-focus-dialogue.js` | 是 |  |
-| `qianmu-focus-drawer.js` | 是 | Owns only drawer DOM; closing does not cancel media or change records. |
-| `qianmu-focus-events.js` | 是 | Bind controls only for a freshly rendered focus page; no application singleton or timers. |
-| `qianmu-focus-export.js` | 是 | Weekly image generation owns no persistent state and downloads only after successful PNG encoding. |
-| `qianmu-focus-history.js` | 是 |  |
-| `qianmu-focus-library-backup.js` | 是 | Reuse the bounded strict JSON reader used by resource packages. No URLs or credentials in this format. |
-| `qianmu-focus-library-editor.js` | 是 |  |
 | `qianmu-focus-library-runtime.js` | 是 |  |
-| `qianmu-focus-library-store.js` | 是 | Lazy, separate IndexedDB namespace. Never upgrades the shared reader/TTS database. |
 | `qianmu-focus-library-ui.js` | 是 |  |
-| `qianmu-focus-library.js` | 是 | Dedicated focus recordings, not narration favorites or chat identity. |
-| `qianmu-focus-lock.js` | 是 | Focus locks are application navigation boundaries, not an OS/browser security mechanism. |
-| `qianmu-focus-preparation.js` | 是 | Owns preparation tickets only; adapters keep provider requests, storage and identity resolution outside. |
-| `qianmu-focus-runtime.js` | 是 | Own only timer/listener lifetimes. Session state, media and persistence stay with callers. |
-| `qianmu-focus-scene-prompts.js` | 是 | PROMPT-PENDING-FOCUS-SCENE: revise in the unified prompt-writing unit, not in this UI iteration. |
-| `qianmu-focus-session.js` | 是 | Session transitions only. The host owns normalization, persistence, media and navigation. |
-| `qianmu-focus-sound.js` | 是 | Owns only the completion/preview sound, never character speech or narration. |
-| `qianmu-focus-speech.js` | 是 | Own only focus speech admission and audio identity; the shared TTS channel stays with the host. |
-| `qianmu-focus-time.js` | 是 | Presentation/calendar helpers only. No settings, timers, DOM or storage ownership. |
-| `qianmu-focus-view.js` | 是 | Transient view inputs only: no settings ownership, persistence, timers or host access. |
-| `qianmu-focus-voice-cache.js` | 是 | Focus owns bounded memory references; persistent audio remains in the shared store. |
-| `qianmu-focus-voice.js` | 是 | Persistent focus voice identity is a character avatar, never a chat or display name. |
 | `qianmu-narrative-context.js` | 是 | Optional provenance on existing records, not a second ledger or an authorization grant. |
 | `qianmu-narrative-ledger.js` | 是 | 千幕·共享叙事账本。纯数据合同：不读写 DOM、聊天、存储或网络。 |
 | `qianmu-reader.js` | 是 | 千幕 · 伴读模块纯逻辑层（解析 / 分章 / 切片） |

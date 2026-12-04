@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createFocusDialogueLibrary} from '../qianmu-focus-dialogue.js';
-import {createFocusDialogueAutosave} from '../qianmu-focus-dialogue-autosave.js';
+import {createFocusDialogueAutosave} from '../features/focus/qianmu-focus-dialogue-autosave.js';
 const row={characterKey:'character:A.png',speaker:'甲',text:'',moments:['focus:complete']};
 async function fixture(){
   const account={focusClock:{}};let id=0;

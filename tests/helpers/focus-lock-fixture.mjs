@@ -1,7 +1,7 @@
 import vm from 'node:vm';
-import {inspectFocusLock} from '../../qianmu-focus-lock.js';
-import {focusClockFormat} from '../../qianmu-focus-time.js';
-import {createFocusSessionController} from '../../qianmu-focus-session.js';
+import {inspectFocusLock} from '../../features/focus/qianmu-focus-lock.js';
+import {focusClockFormat} from '../../features/focus/qianmu-focus-time.js';
+import {createFocusSessionController} from '../../features/focus/qianmu-focus-session.js';
 import {storyboardFunctionSource as section} from './storyboard-form-fixture.mjs';
 import {DEFAULT_SETTINGS} from '../../qianmu-default-settings.js';
 

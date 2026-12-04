@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {sanitizeFolder} from '../qianmu-storyboard-utils.js';
-import {createFocusVoiceCache} from '../qianmu-focus-voice-cache.js';
-import {createFocusCueRecords} from '../qianmu-focus-cue-records.js';
+import {createFocusVoiceCache} from '../features/focus/qianmu-focus-voice-cache.js';
+import {createFocusCueRecords} from '../features/focus/qianmu-focus-cue-records.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 
 function fixture(state={sessionVoiceCues:[],history:[]}) {

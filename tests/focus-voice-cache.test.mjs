@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createFocusVoiceCache} from '../qianmu-focus-voice-cache.js';
+import {createFocusVoiceCache} from '../features/focus/qianmu-focus-voice-cache.js';
 
 test('construction and memory access never probe persistent storage, and clear releases only memory',async()=>{
   let reads=0,checks=0;

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
-import {createFocusSoundPlayer} from '../qianmu-focus-sound.js';
+import {createFocusSoundPlayer} from '../features/focus/qianmu-focus-sound.js';
 
 const functions=['focusClockSound','focusClockResetMedia','focusClockPrimeSound','focusClockPlayDoneSound'];
 const flush=()=>new Promise(resolve=>setImmediate(resolve));

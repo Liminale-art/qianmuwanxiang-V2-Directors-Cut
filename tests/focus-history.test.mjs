@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { focusWeekHistory, focusTodayHistory, focusWeekStats } from '../qianmu-focus-history.js';
+import { focusWeekHistory, focusTodayHistory, focusWeekStats } from '../features/focus/qianmu-focus-history.js';
 
 const time = (day, hour = 12) => new Date(2026,8,day,hour).getTime();
 const row = (day, extra = {}) => Object.freeze({kind:'focus',finishedAt:time(day),durationMs:60000,activity:'task',...extra});
@@ -47,11 +47,11 @@ test('empty history and year-crossing week have seven days and no fabricated com
 });
 
 test('history module has only the calendar dependency and ships with a thin state-owning entry adapter', async () => {
-  const [source,entry,release]=await Promise.all(['qianmu-focus-history.js','index.js','release-files.json'].map(file=>readFile(new URL(`../${file}`,import.meta.url),'utf8')));
+  const [source,entry,release]=await Promise.all(['features/focus/qianmu-focus-history.js','index.js','release-files.json'].map(file=>readFile(new URL(`../${file}`,import.meta.url),'utf8')));
   assert.match(source,/from '\.\/qianmu-focus-time\.js'/);
   assert.doesNotMatch(source,/\b(?:settings|document|saveSettings|localStorage|setInterval|fetch)\b/);
   for(const name of ['WeekHistory','TodayHistory','WeekStats']) {
     assert.ok(entry.includes(`return focus${name}(state.history);`));
   }
-  assert.ok(JSON.parse(release).files.includes('qianmu-focus-history.js'));
+  assert.ok(JSON.parse(release).files.includes('features/focus/qianmu-focus-history.js'));
 });

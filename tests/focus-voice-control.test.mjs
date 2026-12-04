@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {focusScenePrompts} from '../qianmu-focus-scene-prompts.js';
-import {createFocusVoiceCache} from '../qianmu-focus-voice-cache.js';
-import * as profiles from '../qianmu-focus-voice.js';
-import {createFocusSpeechPlayer} from '../qianmu-focus-speech.js';
-import {createFocusVoicePreparation} from '../qianmu-focus-preparation.js';
+import {focusScenePrompts} from '../features/focus/qianmu-focus-scene-prompts.js';
+import {createFocusVoiceCache} from '../features/focus/qianmu-focus-voice-cache.js';
+import * as profiles from '../features/focus/qianmu-focus-voice.js';
+import {createFocusSpeechPlayer} from '../features/focus/qianmu-focus-speech.js';
+import {createFocusVoicePreparation} from '../features/focus/qianmu-focus-preparation.js';
 import {focusFixture} from './helpers/focus-lock-fixture.mjs';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 
