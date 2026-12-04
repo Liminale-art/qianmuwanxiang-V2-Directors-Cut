@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bindComfyCloudProtocol as bind, bindComfyCloudTask, planComfyCloudOperation as plan, requireComfyCloudImageSubmission, canSubmitComfyCloudImages } from '../qianmu-comfy-cloud-protocol.js';
+import { bindComfyCloudProtocol as bind, bindComfyCloudTask, planComfyCloudOperation as plan, requireComfyCloudImageSubmission, canSubmitComfyCloudImages } from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 const cloud = bind('https://cloud.comfy.org', 'comfy-cloud-v2');
 const rh = bind('https://www.runninghub.cn', 'runninghub-workflow-v1');
 

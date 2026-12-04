@@ -1,6 +1,6 @@
 import vm from 'node:vm';
 import * as contract from '../../qianmu-storyboard-contract.js';
-import * as prompts from '../../qianmu-comfy-prompt.js';
+import * as prompts from '../../features/comfy/qianmu-comfy-prompt.js';
 import {applyCharacterCasting,CHARACTER_CASTING_SCHEMA} from '../../features/character/qianmu-character-casting.js';
 import {routeEnvironment} from './comfy-route-fixture.mjs';
 import {installCompilerDiagnosticsFixture} from './compiler-diagnostics-fixture.mjs';

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {prepareEnsembleStyleBindings} from '../features/ensemble/qianmu-ensemble-bindings.js';
 import {ENSEMBLE_LIBRARY_SCHEMA,ENSEMBLE_SELECTION_SCHEMA} from '../features/ensemble/qianmu-ensemble-selection.js';
 import {prepareComfyRouteRecipes,assertComfyRouteProfile} from '../qianmu-comfy-route.js';
-import {checkComfyConfiguration} from '../qianmu-comfy-preflight.js';
+import {checkComfyConfiguration} from '../features/comfy/qianmu-comfy-preflight.js';
 import {routeEnvironment,namespace} from './helpers/comfy-route-fixture.mjs';
 
 async function fixture(){

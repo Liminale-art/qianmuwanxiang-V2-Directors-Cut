@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {COMFY_SELECTION_SCHEMA} from '../qianmu-comfy-selection.js';
+import {COMFY_SELECTION_SCHEMA} from '../features/comfy/qianmu-comfy-selection.js';
 import {captureComfySceneStyleLink as capture,copyComfySceneStyleRecord as link,changeComfySceneRecord as change,
-  inspectComfySceneRecord as inspect,normalizeComfySceneRecord as normalize} from '../qianmu-comfy-scene-lock.js';
-import {createComfySceneLockStore} from '../qianmu-comfy-lock-store.js';
-import {createComfySceneCoordinator} from '../qianmu-comfy-lock-runtime.js';
+  inspectComfySceneRecord as inspect,normalizeComfySceneRecord as normalize} from '../features/comfy/qianmu-comfy-scene-lock.js';
+import {createComfySceneLockStore} from '../features/comfy/qianmu-comfy-lock-store.js';
+import {createComfySceneCoordinator} from '../features/comfy/qianmu-comfy-lock-runtime.js';
 const namespace='st-user:link',from={namespace,chatKey:'chat',continuityId:'source',narrativeLayer:'present'},to={...from,continuityId:'target'};
 const style={schema:COMFY_SELECTION_SCHEMA,scope:from,poolKey:'a'.repeat(64),candidateId:'portrait',executionKey:'b'.repeat(64)};
 const copy=value=>JSON.parse(JSON.stringify(value));

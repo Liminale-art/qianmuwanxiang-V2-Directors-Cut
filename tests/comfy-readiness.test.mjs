@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
-import { checkComfyReadiness, prepareComfyReadiness, inspectComfyDefinitions } from '../qianmu-comfy-readiness.js';
+import { checkComfyReadiness, prepareComfyReadiness, inspectComfyDefinitions } from '../features/comfy/qianmu-comfy-readiness.js';
 import { checkServerComfyReadiness, pinnedComfyInspectionFetch } from '../server/qianmu-comfy-readiness-server.js';
 
 const node = (class_type, inputs) => ({ class_type, inputs });

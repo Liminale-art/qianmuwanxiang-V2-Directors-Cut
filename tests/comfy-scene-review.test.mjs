@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {createNativeComfySceneStore} from '../qianmu-comfy-scene-native-store.js';
-import {createComfySceneCoordinator} from '../qianmu-comfy-lock-runtime.js';
-import {COMFY_SCENE_NATIVE_SLOT as slot,validateSceneEvent,validateSceneEventLink,sceneHash} from '../qianmu-comfy-scene-native-contract.js';
-import {COMFY_SELECTION_SCHEMA} from '../qianmu-comfy-selection.js';
-import {renderComfySceneReview,mountComfySceneReview} from '../qianmu-comfy-scene-view.js';
+import {createNativeComfySceneStore} from '../features/comfy/qianmu-comfy-scene-native-store.js';
+import {createComfySceneCoordinator} from '../features/comfy/qianmu-comfy-lock-runtime.js';
+import {COMFY_SCENE_NATIVE_SLOT as slot,validateSceneEvent,validateSceneEventLink,sceneHash} from '../features/comfy/qianmu-comfy-scene-native-contract.js';
+import {COMFY_SELECTION_SCHEMA} from '../features/comfy/qianmu-comfy-selection.js';
+import {renderComfySceneReview,mountComfySceneReview} from '../features/comfy/qianmu-comfy-scene-view.js';
 import {characterNativeFixture,namespace} from './helpers/character-native-fixture.mjs';
 import {comfySceneIdbFixture,comfySceneJournalFixture} from './helpers/comfy-scene-idb-fixture.mjs';
 import {fakeWebLocks} from './helpers/web-locks-fixture.mjs';

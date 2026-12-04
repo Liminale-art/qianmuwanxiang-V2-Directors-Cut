@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {normalizeComfyLibraryDocument,inspectComfyLibraryDocument,createComfyWorkflowStore} from '../qianmu-comfy-library.js';
-import * as codec from '../qianmu-comfy-library-backup.js';
+import {normalizeComfyLibraryDocument,inspectComfyLibraryDocument,createComfyWorkflowStore} from '../features/comfy/qianmu-comfy-library.js';
+import * as codec from '../features/comfy/qianmu-comfy-library-backup.js';
 import {renderComfyLibrary} from '../qianmu-comfy-library-view.js';
 const namespace='st-user:source',target='st-user:target';
 const graph={one:{class_type:'CLIPTextEncode',inputs:{text:'%qianmu_prompt%'}},two:{class_type:'SaveImage',inputs:{images:['one',0]}}};
@@ -62,5 +62,5 @@ test('restore requires explicit approval before opening storage; no backup work 
 test('whole-library backup lives in data management; the library page keeps only per-workflow actions',async()=>{
   const html=renderComfyLibrary({rows:[]});assert.doesNotMatch(html,/data-comfy-action="(?:backup|restore)-library"|data-comfy-backup-file/);assert.match(html,/data-comfy-file/);
   const source=await readFile(new URL('../qianmu-storage-library-transfer.js',import.meta.url),'utf8');assert.match(source,/planComfyLibraryRestore[\s\S]*workflowStore\.restoreBackup\(namespace, packet, \{ expectedDigest, confirmed: true, isCurrent \}\)/);
-  const release=JSON.parse(await readFile(new URL('../release-files.json',import.meta.url),'utf8'));assert.ok(release.files.includes('qianmu-comfy-library-backup.js'));
+  const release=JSON.parse(await readFile(new URL('../release-files.json',import.meta.url),'utf8'));assert.ok(release.files.includes('features/comfy/qianmu-comfy-library-backup.js'));
 });

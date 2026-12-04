@@ -7,7 +7,7 @@ import * as storyboard from '../qianmu-storyboard.js';
 import {normalizeCharacterCastingSnapshot} from '../features/character/qianmu-character-casting.js';
 import {normalizeCharacterArchive,newCharacterArchive,exportCharacterArchive,importCharacterArchive} from '../features/character/qianmu-character-archive.js';
 import {buildStoryboardPlanContractRequest,parseStoryboardContractResponse,STORYBOARD_PLAN_RESPONSE_SCHEMA} from '../qianmu-storyboard-contract.js';
-import {readStaticReferenceImages} from '../qianmu-comfy-references.js';
+import {readStaticReferenceImages} from '../features/comfy/qianmu-comfy-references.js';
 import {generateDirectImage} from '../features/gallery/qianmu-image-direct.js';
 import {generateImage} from '../server/qianmu-image-gateway.js';
 import {createStoryboardFormFixture,storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';

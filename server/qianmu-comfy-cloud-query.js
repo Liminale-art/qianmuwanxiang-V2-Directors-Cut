@@ -1,5 +1,5 @@
 // One authenticated status read, not a scheduler, submitter, downloader or public route.
-import { bindComfyCloudTask } from '../qianmu-comfy-cloud-protocol.js';
+import { bindComfyCloudTask } from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 import { readComfyCloudJsonResponse, readComfyCloudTaskStatus, comfyCloudReadFailureDiagnostic } from './qianmu-comfy-cloud-response.js';
 import { createComfyCloudServerTransport } from './qianmu-comfy-server-transport.js';
 import { imageServiceAccount, imageServiceAccountStillMatches } from './qianmu-image-service-access.js';

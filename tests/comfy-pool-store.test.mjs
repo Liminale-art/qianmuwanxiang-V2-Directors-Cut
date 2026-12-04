@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { COMFY_SELECTION_SCHEMA } from '../qianmu-comfy-selection.js';
-import { createComfyPoolStore, exportComfyPoolDocument, importComfyPoolDocument, COMFY_POOL_DOCUMENT_SCHEMA, COMFY_POOL_LIMITS } from '../qianmu-comfy-pool-store.js';
-import { createComfyWorkflowStore } from '../qianmu-comfy-library.js';
+import { COMFY_SELECTION_SCHEMA } from '../features/comfy/qianmu-comfy-selection.js';
+import { createComfyPoolStore, exportComfyPoolDocument, importComfyPoolDocument, COMFY_POOL_DOCUMENT_SCHEMA, COMFY_POOL_LIMITS } from '../features/comfy/qianmu-comfy-pool-store.js';
+import { createComfyWorkflowStore } from '../features/comfy/qianmu-comfy-library.js';
 
 const namespace = 'st-user:pool-tester';
 export function poolFixture() {
@@ -95,10 +95,10 @@ for (const scenario of ['blocked', 'timeout', 'closed']) test(`pool ${scenario} 
   assert.equal(closes, 1); store.close();
 });
 test('new storage is packaged but not loaded at startup or connected to generation in this foundation unit', async () => {
-  const module = await readFile(new URL('../qianmu-comfy-pool-store.js', import.meta.url), 'utf8');
+  const module = await readFile(new URL('../features/comfy/qianmu-comfy-pool-store.js', import.meta.url), 'utf8');
   assert.doesNotMatch(module, /fetch\(|\.generate\(|qianmu-blobstore|localStorage|extension_settings/);
   const index = await readFile(new URL('../index.js', import.meta.url), 'utf8'); assert.doesNotMatch(index, /import[^\n]*qianmu-comfy-pool-store/);
-  const release = JSON.parse(await readFile(new URL('../release-files.json', import.meta.url), 'utf8')); assert.ok(release.files.includes('qianmu-comfy-pool-store.js'));
+  const release = JSON.parse(await readFile(new URL('../release-files.json', import.meta.url), 'utf8')); assert.ok(release.files.includes('features/comfy/qianmu-comfy-pool-store.js'));
 });
 for (const kind of ['pool', 'workflow']) test(`${kind} native numeric-code storage exceptions reject immediately without a second handler exception`, async () => {
   const request = result => { const item = {}; queueMicrotask(() => { item.result = result; item.onsuccess?.(); }); return item; };

@@ -1,6 +1,6 @@
 // Server-internal metadata coordination. Returned source URLs are short-lived
 // download inputs, never HTTP responses, ledger rows, logs or archived results.
-import { bindComfyCloudTask, comfyCloudAssetId } from '../qianmu-comfy-cloud-protocol.js';
+import { bindComfyCloudTask, comfyCloudAssetId } from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 import { queryComfyCloudTask } from './qianmu-comfy-cloud-query.js';
 import { createComfyCloudAssetTransport, createComfyCloudFileTransport } from './qianmu-comfy-server-transport.js';
 import { readComfyCloudJsonResponse, readComfyCloudImageResponse } from './qianmu-comfy-cloud-response.js';

@@ -6,7 +6,7 @@ import { comfyCloudResourceKey } from './qianmu-comfy-cloud-ledger.js';
 import { createComfyCloudServerTransport } from './qianmu-comfy-server-transport.js';
 import { readComfyCloudJsonResponse, readComfyCloudAcceptance, normalizeComfyCloudFailureDiagnostic } from './qianmu-comfy-cloud-response.js';
 import { COMFY_CLOUD_RECEIPT_SCHEMA } from './qianmu-comfy-cloud-receipt.js';
-import { hasComfyCloudReadinessBasis } from '../qianmu-comfy-cloud-protocol.js';
+import { hasComfyCloudReadinessBasis } from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 import { imageServiceAccount, imageServiceAccountStillMatches } from './qianmu-image-service-access.js';
 
 export async function submitComfyCloudTask(req, { request, apiKey, expectedAccount, attemptId } = {}, {

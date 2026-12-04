@@ -5,7 +5,7 @@ import {mappingHead,validateMappingHead,mappingHeadKey} from './qianmu-storyboar
 import {inspectBundleMappingReceipt} from './qianmu-bundle-mappings.js';
 import {sameBundleMappingHead,validateBundleMappingHeads} from './qianmu-bundle-mapping-contract.js';
 import {inspectHistoricalChatMutation,historicalChatMutationNext} from './features/chat/qianmu-historical-chat-journal.js';
-import {comfyLibraryBackupDigest as mappingDigest} from './qianmu-comfy-library-backup.js';
+import {comfyLibraryBackupDigest as mappingDigest} from './features/comfy/qianmu-comfy-library-backup.js';
 import {isStAccountStorageConfigured} from './qianmu-st-account-storage.js';
 import {createNativeHistoricalJournal} from './features/chat/qianmu-historical-journal-native.js';
 import {createNativeMappingJournal} from './qianmu-mapping-journal-native.js';

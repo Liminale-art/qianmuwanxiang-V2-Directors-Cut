@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import * as core from '../qianmu-storyboard.js';
-import * as runtime from '../qianmu-comfy-auto-runtime.js';
-import {retainComfyAutoBinding} from '../qianmu-comfy-auto-binding.js';
-import {normalizeComfyAutoPool,COMFY_SELECTION_SCHEMA} from '../qianmu-comfy-selection.js';
+import * as runtime from '../features/comfy/qianmu-comfy-auto-runtime.js';
+import {retainComfyAutoBinding} from '../features/comfy/qianmu-comfy-auto-binding.js';
+import {normalizeComfyAutoPool,COMFY_SELECTION_SCHEMA} from '../features/comfy/qianmu-comfy-selection.js';
 import {pinComfyRouteWorkflow,readPinnedComfyRouteWorkflow,applyComfyRouteRecipe} from '../qianmu-comfy-route.js';
 import {bindStoryboardPromptRenderings} from '../qianmu-prompt-formats.js';
-import {prepareComfyPromptJob} from '../qianmu-comfy-prompt.js';
-import {checkComfyConfiguration} from '../qianmu-comfy-preflight.js';
-import {prepareComfyWorkflow} from '../qianmu-comfy-workflow.js';
+import {prepareComfyPromptJob} from '../features/comfy/qianmu-comfy-prompt.js';
+import {checkComfyConfiguration} from '../features/comfy/qianmu-comfy-preflight.js';
+import {prepareComfyWorkflow} from '../features/comfy/qianmu-comfy-workflow.js';
 import {recipesFixture,namespace} from './helpers/comfy-route-fixture.mjs';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 const copy=value=>JSON.parse(JSON.stringify(value));
@@ -170,8 +170,8 @@ test('actual pool choice changes only selection and is cancelled after a late pa
   }
 });
 test('runtime has no provider submission/LLM/lock writes and is not loaded at startup',async()=>{
-  const source=await readFile(new URL('../qianmu-comfy-auto-runtime.js',import.meta.url),'utf8');assert.doesNotMatch(source,/\b(fetch|WebSocket|XMLHttpRequest)\b|store\.(save|archive|purge)\(/);
-  const index=await readFile(new URL('../index.js',import.meta.url),'utf8');assert.match(index,/comfyAuto:[\s\S]*?load: \(\) => import\('\.\/qianmu-comfy-auto-runtime/);
+  const source=await readFile(new URL('../features/comfy/qianmu-comfy-auto-runtime.js',import.meta.url),'utf8');assert.doesNotMatch(source,/\b(fetch|WebSocket|XMLHttpRequest)\b|store\.(save|archive|purge)\(/);
+  const index=await readFile(new URL('../index.js',import.meta.url),'utf8');assert.match(index,/comfyAuto:[\s\S]*?load: \(\) => import\('\.\/features\/comfy\/qianmu-comfy-auto-runtime/);
   assert.match(section('storyboardPrepareComfyRoutes'),/prepareComfyAutoSession/);assert.match(section('storyboardSetComfyAuto'),/prepareComfyAutoSession/);
   assert.doesNotMatch(index,/^import .*qianmu-comfy-auto-runtime/m);
 });

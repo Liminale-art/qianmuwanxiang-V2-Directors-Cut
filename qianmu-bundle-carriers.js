@@ -3,7 +3,7 @@ import {bundleCarrierHead,sameCarrierFields,summarizeBundleCarrierStorage,summar
 import {inspectBundleCarrierProof,inspectBundleCarrierOriginal} from './qianmu-bundle-carrier.js';
 import {sameBundleMappingHead,sameBundleMappingReview} from './qianmu-bundle-mapping-contract.js';
 import {vibeDigest} from './features/vibe/qianmu-vibe-file.js';
-import {comfyLibraryBackupDigest as digest} from './qianmu-comfy-library-backup.js';
+import {comfyLibraryBackupDigest as digest} from './features/comfy/qianmu-comfy-library-backup.js';
 const fail=message=>{throw Object.assign(new Error(message),{code:'storyboard_bundle_carriers',submissionState:'not_submitted'});};
 const file=value=>new Blob([JSON.stringify(value)],{type:'application/json'});
 const sorted=rows=>[...rows].sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0);

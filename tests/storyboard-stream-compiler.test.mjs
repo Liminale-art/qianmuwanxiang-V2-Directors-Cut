@@ -21,11 +21,11 @@ import {prepareEnsembleStyleBindings} from '../features/ensemble/qianmu-ensemble
 import {createEnsembleStorage} from '../features/ensemble/qianmu-ensemble-storage.js';
 import {prepareComfyRouteRecipes,assertComfyRouteProfile} from '../qianmu-comfy-route.js';
 import {sanitizeStoryboardSnapshot} from '../qianmu-storyboard.js';
-import * as comfyAutoRuntime from '../qianmu-comfy-auto-runtime.js';
-import {normalizeComfyAutoPool,COMFY_SELECTION_SCHEMA} from '../qianmu-comfy-selection.js';
+import * as comfyAutoRuntime from '../features/comfy/qianmu-comfy-auto-runtime.js';
+import {normalizeComfyAutoPool,COMFY_SELECTION_SCHEMA} from '../features/comfy/qianmu-comfy-selection.js';
 import {readPinnedComfyRouteWorkflow} from '../qianmu-comfy-route.js';
 import {createStoryboardEnsembleController} from '../qianmu-ensemble-ui.js';
-import {inspectComfyImageExecution,requireComfyExecution} from '../qianmu-comfy-audit.js';
+import {inspectComfyImageExecution,requireComfyExecution} from '../features/comfy/qianmu-comfy-audit.js';
 
 const copy=value=>JSON.parse(JSON.stringify(value));
 function deferred(){let resolve;return {promise:new Promise(yes=>resolve=yes),resolve:()=>resolve()};}

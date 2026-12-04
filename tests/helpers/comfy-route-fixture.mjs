@@ -1,9 +1,9 @@
 import vm from 'node:vm';
 import * as storyboard from '../../qianmu-storyboard.js';
 import * as runtime from '../../qianmu-comfy-route.js';
-import * as preflight from '../../qianmu-comfy-preflight.js';
+import * as preflight from '../../features/comfy/qianmu-comfy-preflight.js';
 import {hashText} from '../../qianmu-storyboard-utils.js';
-import {projectNewComfyExecution} from '../../qianmu-comfy-new-execution.js';
+import {projectNewComfyExecution} from '../../features/comfy/qianmu-comfy-new-execution.js';
 import {prepareEnsembleStyleBindings} from '../../features/ensemble/qianmu-ensemble-bindings.js';
 import {attachEnsembleCompilerResult,sealEnsembleCompilerResult,resolveEnsembleCompiledRoutes} from './ensemble-handoff-runtime.mjs';
 import {createStoryboardQueueWindow} from '../../qianmu-storyboard-queue-window.js';

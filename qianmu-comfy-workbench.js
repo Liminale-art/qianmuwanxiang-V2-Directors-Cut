@@ -1,8 +1,8 @@
 // Presentation-only, loaded on entry to the Comfy workbench. No network, storage or node execution.
-import { normalizeComfyReferenceSelection } from './qianmu-comfy-reference-contract.js';
-import { storyboardComfyPromptFormat } from './qianmu-comfy-workbench-binding.js';
-import { resolveStoryboardComfyCloud, RUNNINGHUB_INSTANCE_TYPES } from './qianmu-comfy-cloud-protocol.js';
-import { comfyWorkbenchConsoleLink, normalizeRunningHubConsoleUrl, runningHubWorkflowId } from './qianmu-comfy-console.js?v=1.59.435';
+import { normalizeComfyReferenceSelection } from './features/comfy/qianmu-comfy-reference-contract.js';
+import { storyboardComfyPromptFormat } from './features/comfy/qianmu-comfy-workbench-binding.js';
+import { resolveStoryboardComfyCloud, RUNNINGHUB_INSTANCE_TYPES } from './features/comfy/qianmu-comfy-cloud-protocol.js';
+import { comfyWorkbenchConsoleLink, normalizeRunningHubConsoleUrl, runningHubWorkflowId } from './features/comfy/qianmu-comfy-console.js?v=1.59.435';
 const escape = value => String(value ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const fields = [
   ['width','Width','number','min="64" max="8192" step="64"'],

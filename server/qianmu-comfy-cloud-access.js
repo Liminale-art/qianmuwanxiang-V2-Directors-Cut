@@ -2,7 +2,7 @@
 // not the administrator's native/private-network target registry. This grant
 // does not authorize a job, a CDN URL, private DNS, redirects or credentials.
 import { imageServiceAccount, imageServiceAccountStillMatches } from './qianmu-image-service-access.js';
-import { resolveStoryboardComfyCloud } from '../qianmu-comfy-cloud-protocol.js';
+import { resolveStoryboardComfyCloud } from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 import { ImageGatewayError } from './qianmu-image-gateway.js';
 
 const fail=(code,message,status=403)=>Object.assign(new ImageGatewayError(status,`comfy_cloud_access_${code}`,message),{submissionState:'not_submitted',retryable:false});

@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import * as storyboard from '../qianmu-storyboard.js';
-import {projectNewComfyExecution} from '../qianmu-comfy-new-execution.js';
-import {resolveStoryboardComfyCloud} from '../qianmu-comfy-cloud-protocol.js';
-import {runningHubWorkflowId} from '../qianmu-comfy-console.js';
+import {projectNewComfyExecution} from '../features/comfy/qianmu-comfy-new-execution.js';
+import {resolveStoryboardComfyCloud} from '../features/comfy/qianmu-comfy-cloud-protocol.js';
+import {runningHubWorkflowId} from '../features/comfy/qianmu-comfy-console.js';
 import {job as roleJob} from './helpers/comfy-character-fixture.mjs';
 import { storyboardFunctionSource, createStoryboardFormFixture } from './helpers/storyboard-form-fixture.mjs';
 

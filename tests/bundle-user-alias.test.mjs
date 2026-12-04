@@ -6,7 +6,7 @@ import {captureStoryboardSubjectEvidence,storyboardSubjectTargets} from '../qian
 import {deriveStoryboardSubjectBindings,compareMappedStoryboardSubjects,createStoryboardSubjectMapReview,inspectStoryboardSubjectMapReview,normalizeStoryboardSubjectMappings,assertSubjectMappingTargetsUnambiguous} from '../qianmu-storyboard-subject-map.js';
 import {planCharacterLibraryRestore,validateCharacterLibraryBackup} from '../features/character/qianmu-character-library-backup.js';
 import {selectCharacterBinding} from '../features/character/qianmu-character-archive.js';
-import {comfyLibraryBackupDigest as digest} from '../qianmu-comfy-library-backup.js';
+import {comfyLibraryBackupDigest as digest} from '../features/comfy/qianmu-comfy-library-backup.js';
 import {createBundleSubjectMapReview,inspectBundleSubjectMapReview,bundleSubjectMapDetailRows} from '../qianmu-bundle-subject-map.js';
 import {mappingHead,validateMappingDetail} from '../qianmu-storyboard-mapping-contract.js';
 import {runMappingRegistry} from '../qianmu-storyboard-mapping-registry.js';

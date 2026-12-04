@@ -7,10 +7,10 @@ import * as core from '../qianmu-storyboard.js';
 import * as formats from '../qianmu-prompt-formats.js';
 import * as contract from '../qianmu-storyboard-contract.js';
 import * as routes from '../qianmu-comfy-route.js';
-import * as prompts from '../qianmu-comfy-prompt.js';
-import * as workbench from '../qianmu-comfy-workbench-binding.js';
+import * as prompts from '../features/comfy/qianmu-comfy-prompt.js';
+import * as workbench from '../features/comfy/qianmu-comfy-workbench-binding.js';
 import {applyCharacterCasting,CHARACTER_CASTING_SCHEMA} from '../features/character/qianmu-character-casting.js';
-import {prepareComfyWorkflow} from '../qianmu-comfy-workflow.js';
+import {prepareComfyWorkflow} from '../features/comfy/qianmu-comfy-workflow.js';
 import {routeEnvironment,recipesFixture,namespace} from './helpers/comfy-route-fixture.mjs';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 import {compilerEnvironment as environment,casting} from './helpers/comfy-compiler-fixture.mjs';
@@ -160,7 +160,7 @@ test('unknown receipt versions and invalid v2 combinations cannot be re-signed o
 test('enqueue and pre-submission verify expressions; workflow selection stays outside the pure prompt compiler',async()=>{
   assert.match(section('storyboardConfirmComfyExecution'),/storyboardPrepareComfyPromptJob\(job,\{prepare:true,valid\}\)/);
   assert.match(section('storyboardPrepareGatewayAssets'),/storyboardPrepareComfyPromptJob\(job\)/);
-  const source=await readFile(new URL('../qianmu-comfy-prompt.js',import.meta.url),'utf8');assert.doesNotMatch(source,/\b(fetch|XMLHttpRequest|WebSocket|indexedDB)\b/);
+  const source=await readFile(new URL('../features/comfy/qianmu-comfy-prompt.js',import.meta.url),'utf8');assert.doesNotMatch(source,/\b(fetch|XMLHttpRequest|WebSocket|indexedDB)\b/);
   assert.doesNotMatch(section('storyboardGenerate'),/selectComfyWorkflow/);
 });
 test('the actual last-moment submission callback rejects altered expressions before admission',async()=>{
@@ -296,10 +296,10 @@ test('in-flight workbench prompt preparation cannot sign payload text changed du
   assert.equal(job.payload.promptRendering,undefined);
 });
 test('light workbench declarations do not pull candidate selection or reference storage into startup',async()=>{
-  const source=await readFile(new URL('../qianmu-comfy-workbench-binding.js',import.meta.url),'utf8');
+  const source=await readFile(new URL('../features/comfy/qianmu-comfy-workbench-binding.js',import.meta.url),'utf8');
   assert.doesNotMatch(source,/^import .*from ['"].*(?:selection|references|library)\.js['"]/m);
   assert.equal(workbench.retainComfyWorkbenchBinding({schemaVersion:3}).invalid,true);
-  const declaration=await readFile(new URL('../qianmu-comfy-classification.js',import.meta.url),'utf8');assert.doesNotMatch(declaration,/\b(fetch|indexedDB|WebSocket)\b/);
+  const declaration=await readFile(new URL('../features/comfy/qianmu-comfy-classification.js',import.meta.url),'utf8');assert.doesNotMatch(declaration,/\b(fetch|indexedDB|WebSocket)\b/);
 });
 test('workbench additions are typed and bounded, never object-to-string prompt coercion',async()=>{
   const e=await workbenchEnvironment(),plan={id:'plan',chatKey:'chat-a',status:'screening',shots:[]};e.state.shotPlans.push(plan);

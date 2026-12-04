@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { auditComfyWorkflow, requireComfyExecution } from '../qianmu-comfy-audit.js';
+import { auditComfyWorkflow, requireComfyExecution } from '../features/comfy/qianmu-comfy-audit.js';
 import { normalizeComfyReceipt } from '../server/qianmu-comfy-receipt.js';
 import { prepareComfyCloudSubmission } from '../server/qianmu-comfy-cloud-prepare.js';
 import { normalizeComfyCloudReceipt } from '../server/qianmu-comfy-cloud-receipt.js';
@@ -8,12 +8,12 @@ import { collectRunningHubStillResults } from '../server/qianmu-runninghub-resul
 import { collectComfyCloudStillResults } from '../server/qianmu-comfy-cloud-results.js';
 import { normalizeComfyCloudStage, RUNNINGHUB_STAGE_SCHEMA } from '../server/qianmu-comfy-cloud-stage-contract.js';
 import { normalizeComfyCloudChannel, COMFY_CLOUD_CHANNEL_SCHEMA } from '../server/qianmu-comfy-cloud-channel-state.js';
-import { bindComfyCloudProtocol, bindComfyCloudTask } from '../qianmu-comfy-cloud-protocol.js';
+import { bindComfyCloudProtocol, bindComfyCloudTask } from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 import { imageGatewayCapabilities, generateImage } from '../server/qianmu-image-gateway.js';
 import { generateDirectImage } from '../features/gallery/qianmu-image-direct.js';
 import { probeQianmuImageCapabilities, checkQianmuComfyExecutionBinding } from '../qianmu-service-capabilities.js';
 import { planStoryboardProviderRequests, buildStoryboardProviderPlan } from '../qianmu-storyboard.js';
-import { prepareComfyWorkflow } from '../qianmu-comfy-workflow.js';
+import { prepareComfyWorkflow } from '../features/comfy/qianmu-comfy-workflow.js';
 import { stillInput } from './helpers/runninghub-validation-fixture.mjs';
 
 const policy = () => ({version:2,automatic:true,maxImages:8,outputNodeIds:['save'],allowUnverified:false});

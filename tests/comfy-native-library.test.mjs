@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeComfyWorkflowStore} from '../qianmu-comfy-native-store.js';
-import {COMFY_NATIVE_SLOT as slot} from '../qianmu-comfy-native-contract.js';
-import {normalizeComfyLibraryDocument} from '../qianmu-comfy-library.js';
-import {comfyLibraryBackupDigest,validateComfyLibraryBackup} from '../qianmu-comfy-library-backup.js';
+import {createNativeComfyWorkflowStore} from '../features/comfy/qianmu-comfy-native-store.js';
+import {COMFY_NATIVE_SLOT as slot} from '../features/comfy/qianmu-comfy-native-contract.js';
+import {normalizeComfyLibraryDocument} from '../features/comfy/qianmu-comfy-library.js';
+import {comfyLibraryBackupDigest,validateComfyLibraryBackup} from '../features/comfy/qianmu-comfy-library-backup.js';
 import {pinComfyRouteWorkflow,readPinnedComfyRouteWorkflow} from '../qianmu-comfy-route.js';
 import {characterNativeFixture,namespace} from './helpers/character-native-fixture.mjs';
 

@@ -58,7 +58,7 @@ try{
       appearanceSession.mount(document.getElementById('story-director-modal'));await appearanceSession.sync();
     }
     const {renderComfyWorkbench}=await import('/qianmu-comfy-workbench.js');
-    const {createComfyWorkflowStore}=await import('/qianmu-comfy-library.js');
+    const {createComfyWorkflowStore}=await import('/features/comfy/qianmu-comfy-library.js');
     const {createComfyLibraryController}=await import('/qianmu-comfy-library-view.js');
     const {applyQianmuIcons}=await import('/qianmu-icon-renderer.js');
     window.scope='st-user:synthetic';window.host=document.querySelector('#host');window.applied=[];window.downloads=[];window.notices=[];
@@ -128,12 +128,12 @@ try{
   ok('list application targets the new revision, account and saved RH tier',await page.evaluate(()=>applied[1].namespace===scope&&applied[1].version===2&&applied[1].document.positivePrompt===''&&applied[1].document.runninghubInstanceType==='plus'));
   await page.evaluate(async()=>{
     controller.dispose();
-    const {createComfyWorkflowStore}=await import('/qianmu-comfy-library.js');
-    const {openComfyRoutePicker}=await import('/qianmu-comfy-route-view.js');
+    const {createComfyWorkflowStore}=await import('/features/comfy/qianmu-comfy-library.js');
+    const {openComfyRoutePicker}=await import('/features/comfy/qianmu-comfy-route-view.js');
     const {pinComfyRouteWorkflow,readPinnedComfyRouteWorkflow}=await import('/qianmu-comfy-route.js');
-    const {createComfyPoolStore}=await import('/qianmu-comfy-pool-store.js');
+    const {createComfyPoolStore}=await import('/features/comfy/qianmu-comfy-pool-store.js');
     const {createComfyPoolController,createComfyPoolCandidate}=await import('/qianmu-comfy-pool-view.js');
-    const {COMFY_SELECTION_SCHEMA}=await import('/qianmu-comfy-selection.js');
+    const {COMFY_SELECTION_SCHEMA}=await import('/features/comfy/qianmu-comfy-selection.js');
     const {applyQianmuIcons}=await import('/qianmu-icon-renderer.js');
     const createStore=()=>createComfyWorkflowStore({dbName:'qianmu-comfy-browser-synthetic'});
     window.store=createStore();await store.save(scope,{name:'可择流方案',document:{...original,classification:{version:1,contentClasses:['sfw'],promptFormat:'tags'}}});

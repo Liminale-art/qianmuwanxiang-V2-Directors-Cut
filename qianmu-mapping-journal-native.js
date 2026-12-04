@@ -4,7 +4,7 @@ import {inspectStoryboardSubjectMapReview} from './qianmu-storyboard-subject-map
 import {inspectBundleMappingReceipt} from './qianmu-bundle-mappings.js';
 import {mappingHead,mappingBytes} from './qianmu-storyboard-mapping-contract.js';
 import {BUNDLE_MAPPING_LIMITS,validateBundleMappingHeads,sameBundleMappingHead} from './qianmu-bundle-mapping-contract.js';
-import {comfyLibraryBackupDigest as digest} from './qianmu-comfy-library-backup.js';
+import {comfyLibraryBackupDigest as digest} from './features/comfy/qianmu-comfy-library-backup.js';
 import {MAPPING_NATIVE_SLOT,MAPPING_RECORD_SLOT,mappingNativeFail as fail,mappingNativeAccount,emptyMappingNativeIndex,validateMappingNativeIndex,planMappingNativeSources} from './qianmu-mapping-native-contract.js';
 
 // Append-only native receipts. Recovery checkpoints remain a separate journal;

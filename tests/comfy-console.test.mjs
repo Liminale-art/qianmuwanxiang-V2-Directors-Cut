@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeRunningHubConsoleUrl as normalize,comfyWorkbenchConsoleLink as link,runningHubWorkflowId} from '../qianmu-comfy-console.js';
+import {normalizeRunningHubConsoleUrl as normalize,comfyWorkbenchConsoleLink as link,runningHubWorkflowId} from '../features/comfy/qianmu-comfy-console.js';
 import {normalizeStoryboardParameterProfile} from '../qianmu-storyboard.js';
-import {normalizeComfyLibraryDocument,importComfyLibraryDocument,exportComfyLibraryDocument} from '../qianmu-comfy-library.js';
+import {normalizeComfyLibraryDocument,importComfyLibraryDocument,exportComfyLibraryDocument} from '../features/comfy/qianmu-comfy-library.js';
 import {renderComfyWorkbench} from '../qianmu-comfy-workbench.js';
 import {recipesFixture} from './helpers/comfy-route-fixture.mjs';
 import {applyComfyRouteRecipe} from '../qianmu-comfy-route.js';

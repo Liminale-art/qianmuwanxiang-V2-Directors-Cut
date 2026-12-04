@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {projectNewComfyExecution} from '../qianmu-comfy-new-execution.js';
+import {projectNewComfyExecution} from '../features/comfy/qianmu-comfy-new-execution.js';
 import {routeEnvironment} from './helpers/comfy-route-fixture.mjs';
 import {compilerEnvironment} from './helpers/comfy-compiler-fixture.mjs';
 

@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
-import { createComfyRecoveryClient } from '../qianmu-comfy-recovery-client.js';
-import { receiveComfyImage, resolveComfyRecoveryKey } from '../qianmu-comfy-recovery-action.js';
-import { normalizeComfyDelivery, assertComfyDeliveryUpdate, createComfyDeliveryStore } from '../qianmu-comfy-delivery-store.js';
-import { bindComfyCloudProtocol, bindComfyCloudTask, resolveStoryboardComfyCloud } from '../qianmu-comfy-cloud-protocol.js';
-import { comfyArchiveFilename } from '../qianmu-comfy-submission.js';
+import { createComfyRecoveryClient } from '../features/comfy/qianmu-comfy-recovery-client.js';
+import { receiveComfyImage, resolveComfyRecoveryKey } from '../features/comfy/qianmu-comfy-recovery-action.js';
+import { normalizeComfyDelivery, assertComfyDeliveryUpdate, createComfyDeliveryStore } from '../features/comfy/qianmu-comfy-delivery-store.js';
+import { bindComfyCloudProtocol, bindComfyCloudTask, resolveStoryboardComfyCloud } from '../features/comfy/qianmu-comfy-cloud-protocol.js';
+import { comfyArchiveFilename } from '../features/comfy/qianmu-comfy-submission.js';
 import { sanitizeStoryboardSnapshot, getStoryboardComfyTransport } from '../qianmu-storyboard.js';
 import { storyboardFunctionSource } from './helpers/storyboard-form-fixture.mjs';
-import {readComfySceneArchiveProof} from '../qianmu-comfy-scene-result.js';
+import {readComfySceneArchiveProof} from '../features/comfy/qianmu-comfy-scene-result.js';
 
 const origin = 'https://st.test', receipt = 'a'.repeat(64);
 const sceneOrigin=job=>({version:1,mode:'scene',scope:{namespace:job.imageAdmission.namespace,chatKey:job.chatKey,continuityId:'scene',narrativeLayer:'present'},
@@ -420,7 +420,7 @@ test('production generation and automatic original recovery share the client wit
   assert.doesNotMatch(source, /sd-storyboard-receive-comfy|sd-storyboard-open-comfy-inbox/); assert.match(source, /storyboardComfyRecovery\?\.close\(\)/);
   assert.match(storyboardFunctionSource('storyboardRecoverOriginalTasks'), /storyboardReceiveComfyImage\(log,\{refresh:false,silent:true,valid\}\)/);
   const receive = storyboardFunctionSource('storyboardReceiveComfyImage');
-  const action = await readFile(new URL('../qianmu-comfy-recovery-action.js', import.meta.url), 'utf8');
+  const action = await readFile(new URL('../features/comfy/qianmu-comfy-recovery-action.js', import.meta.url), 'utf8');
   assert.match(storyboardFunctionSource('storyboardResolveComfyRecoveryKey'), /exact:\s*true/);
   assert.match(receive, /resolveKey:storyboardResolveComfyRecoveryKey,deliver:storyboardDeliverGatewayResult/);
   assert.match(action, /archiveFiles, checkpoint,/); assert.doesNotMatch(receive + action, /storyboardRetryLog|generateImage/);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { collectComfyStillResults, comfyStillMime, comfyTaskId, readComfyImageBytes } from '../qianmu-comfy-results.js';
+import { collectComfyStillResults, comfyStillMime, comfyTaskId, readComfyImageBytes } from '../features/comfy/qianmu-comfy-results.js';
 import { generateDirectImage } from '../features/gallery/qianmu-image-direct.js';
 import { generateImage, imageGatewayErrorPayload } from '../server/qianmu-image-gateway.js';
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==', 'base64');
@@ -102,7 +102,7 @@ for(const [name,run] of [['direct',generateDirectImage],['gateway',generateImage
   });
 }
 test('shared result implementation is shipped and final UI failure includes a safe original task ID',async()=>{
-  const release=JSON.parse(await readFile(new URL('../release-files.json',import.meta.url),'utf8'));assert.ok(release.files.includes('qianmu-comfy-results.js'));
+  const release=JSON.parse(await readFile(new URL('../release-files.json',import.meta.url),'utf8'));assert.ok(release.files.includes('features/comfy/qianmu-comfy-results.js'));
   const source=await readFile(new URL('../index.js',import.meta.url),'utf8');assert.match(source,/ComfyUI 原任务/);
   assert.equal(imageGatewayErrorPayload({message:'failure',upstreamId:'https://private.example/secret'}).body.upstreamId,undefined);
 });

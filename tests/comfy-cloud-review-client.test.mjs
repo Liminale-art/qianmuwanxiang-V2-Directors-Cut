@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createComfyRecoveryClient } from '../qianmu-comfy-recovery-client.js';
+import { createComfyRecoveryClient } from '../features/comfy/qianmu-comfy-recovery-client.js';
 import { imageServiceAccount } from '../server/qianmu-image-service-access.js';
 
 const channelKey = 'a'.repeat(64), confirmation = 'b'.repeat(64);

@@ -1,4 +1,4 @@
-import { comfyReferencePath } from '../../qianmu-comfy-reference-contract.js';
+import { comfyReferencePath } from '../comfy/qianmu-comfy-reference-contract.js';
 
 export const GALLERY_PREVIEW_MAX_BYTES = 24 * 1024 * 1024;
 const fail = message => Object.assign(new Error(message), { code: 'gallery_preview_media' });

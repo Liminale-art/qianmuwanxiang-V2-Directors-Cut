@@ -5,9 +5,9 @@ import * as codec from '../features/character/qianmu-character-library-backup.js
 import * as files from '../features/character/qianmu-character-backup-file.js';
 import { createCharacterArchiveStore } from '../features/character/qianmu-character-archive-store.js';
 import { newCharacterArchive, normalizeCharacterArchive, selectCharacterBinding } from '../features/character/qianmu-character-archive.js';
-import { normalizeComfyLibraryDocument, inspectComfyLibraryDocument } from '../qianmu-comfy-library.js';
-import { COMFY_LIBRARY_BACKUP_SCHEMA } from '../qianmu-comfy-library-backup.js';
-import { comfyWorkflowReferenceHash } from '../qianmu-comfy-references.js';
+import { normalizeComfyLibraryDocument, inspectComfyLibraryDocument } from '../features/comfy/qianmu-comfy-library.js';
+import { COMFY_LIBRARY_BACKUP_SCHEMA } from '../features/comfy/qianmu-comfy-library-backup.js';
+import { comfyWorkflowReferenceHash } from '../features/comfy/qianmu-comfy-references.js';
 import { vibeDigest } from '../features/vibe/qianmu-vibe-file.js';
 import { renderCharacterArchive } from '../qianmu-character-archive-view.js';
 const namespace = 'st-user:character-backup', clone = structuredClone;

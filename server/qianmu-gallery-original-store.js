@@ -6,7 +6,7 @@ import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {imageServiceAccount,imageServiceAccountStillMatches} from './qianmu-image-service-access.js';
 import {IMAGE_RESTORE_MAX_BYTES} from '../features/gallery/qianmu-image-restore-contract.js';
-import {comfyReferenceStillMime} from '../qianmu-comfy-results.js?v=1.59.440';
+import {comfyReferenceStillMime} from '../features/comfy/qianmu-comfy-results.js?v=1.59.440';
 import {galleryOriginalReference} from '../features/gallery/qianmu-gallery-original-contract.js';
 export {galleryOriginalReference} from '../features/gallery/qianmu-gallery-original-contract.js';
 

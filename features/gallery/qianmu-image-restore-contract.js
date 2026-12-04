@@ -1,4 +1,4 @@
-import { comfyReferencePath } from '../../qianmu-comfy-reference-contract.js';
+import { comfyReferencePath } from '../comfy/qianmu-comfy-reference-contract.js';
 
 export const IMAGE_RESTORE_VERSION = 1;
 // Gallery originals support 24 MiB. Role/Comfy reference selections retain their own 16 MiB limits.

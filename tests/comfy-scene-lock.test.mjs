@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {COMFY_SELECTION_SCHEMA} from '../qianmu-comfy-selection.js';
+import {COMFY_SELECTION_SCHEMA} from '../features/comfy/qianmu-comfy-selection.js';
 import {COMFY_SCENE_LOCK_SCHEMA,COMFY_SCENE_RESERVATION_MS as TTL,normalizeComfySceneRecord,normalizeComfySceneReceipt,
-  comfySceneScopeKey,changeComfySceneRecord as change,inspectComfySceneRecord as inspect,createComfyBatchSceneScopes,createComfyDraftSceneScopes} from '../qianmu-comfy-scene-lock.js';
-import {createComfySceneLockStore,COMFY_SCENE_STORE_LIMITS} from '../qianmu-comfy-lock-store.js';
+  comfySceneScopeKey,changeComfySceneRecord as change,inspectComfySceneRecord as inspect,createComfyBatchSceneScopes,createComfyDraftSceneScopes} from '../features/comfy/qianmu-comfy-scene-lock.js';
+import {createComfySceneLockStore,COMFY_SCENE_STORE_LIMITS} from '../features/comfy/qianmu-comfy-lock-store.js';
 const namespace='st-user:scene-test',scope={namespace,chatKey:'chat-a',continuityId:'confirmed-scene-a',narrativeLayer:'present'};
 const lock={schema:COMFY_SELECTION_SCHEMA,scope,poolKey:'a'.repeat(64),candidateId:'candidate-a',executionKey:'b'.repeat(64)};
 const request=(overrides={})=>({type:'reserve',expectedRevision:0,lock,attemptId:'attempt-a',ownerId:'page-a',token:'token-a',...overrides});
@@ -135,6 +135,6 @@ test('blocked and expired opens close late handles and do not revive a cancelled
 });
 test('capacity configuration cannot remove hard bounds; lifecycle code has no network or timer-based unlocking',async()=>{
   assert.throws(()=>createComfySceneLockStore({limits:{scopes:COMFY_SCENE_STORE_LIMITS.scopes+1}}));
-  const pure=await readFile(new URL('../qianmu-comfy-scene-lock.js',import.meta.url),'utf8');assert.doesNotMatch(pure,/fetch\(|indexedDB|setInterval|setTimeout/);
+  const pure=await readFile(new URL('../features/comfy/qianmu-comfy-scene-lock.js',import.meta.url),'utf8');assert.doesNotMatch(pure,/fetch\(|indexedDB|setInterval|setTimeout/);
   assert.equal(COMFY_SCENE_LOCK_SCHEMA,'qianmu.comfy.scene-lock.v1');
 });

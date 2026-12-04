@@ -1,5 +1,5 @@
 import { sourceIdentityResponse, sourceIdentityForNamespace, sourceIdentityLabelsMatch } from './features/chat/qianmu-source-identity-contract.js';
-import { comfyLibraryBackupDigest as digest } from './qianmu-comfy-library-backup.js';
+import { comfyLibraryBackupDigest as digest } from './features/comfy/qianmu-comfy-library-backup.js';
 
 // An explicit installation-label mapping, NOT account/subject rebinding or identity authentication.
 export const STORYBOARD_ENVIRONMENT_MAP_SCHEMA = 'qianmu.storyboard.environment-map.v1';

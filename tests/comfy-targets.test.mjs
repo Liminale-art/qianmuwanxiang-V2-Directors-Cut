@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { Writable, PassThrough } from 'node:stream';
 import { createComfyTargetStore, comfyTargetId } from '../server/qianmu-comfy-target-store.js';
 import { createComfyTargets } from '../server/qianmu-comfy-targets.js';
-import { requestComfyTargets, requireTrustedComfyConnection } from '../qianmu-comfy-targets-view.js';
+import { requestComfyTargets, requireTrustedComfyConnection } from '../features/comfy/qianmu-comfy-targets-view.js';
 import { init } from '../server-plugin.js';
 import { imageServiceAccount } from '../server/qianmu-image-service-access.js';
 

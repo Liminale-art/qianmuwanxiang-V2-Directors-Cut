@@ -70,9 +70,9 @@ function exact(file, source, pattern, replacement, expected) {
 }
 function rewrite(file, source, table) {
   if (file === 'qianmu-feature-runtime.js') source = table + source;
-  if (file === 'qianmu-comfy-lock-runtime.js') source = exact(file, source, /import\(sceneChunk\('([\w-]+)'\)\)/g, (_, name) => `import('./${name}.js')`, 2);
+  if (file === 'features/comfy/qianmu-comfy-lock-runtime.js') source = exact(file, source, /import\(sceneChunk\('([\w-]+)'\)\)/g, (_, name) => `import('./${name}.js')`, 2);
   if (file === 'index.js') {
-    source = exact(file, source, /import\(`\.\/qianmu-comfy-lock-runtime\.js\?v=\$\{VERSION\}`\)/g, "import('./qianmu-comfy-lock-runtime.js')", 1);
+    source = exact(file, source, /import\(`\.\/features\/comfy\/qianmu-comfy-lock-runtime\.js\?v=\$\{VERSION\}`\)/g, "import('./features/comfy/qianmu-comfy-lock-runtime.js')", 1);
     for (const [from, to] of Object.entries(HOST_IMPORTS)) source = source.replaceAll(`import('${from}')`, `import('${to}')`);
     if (/import\('\.\.\/\.\.\/\.\.\//.test(source)) fail('index.js still imports a host module by relative path');
   }

@@ -6,8 +6,8 @@ import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
 import {createComfyReferenceSource} from '../server/qianmu-comfy-reference-source.js';
 import {imageServiceAccount} from '../server/qianmu-image-service-access.js';
-import {planComfyCloudUpload} from '../qianmu-comfy-cloud-upload-contract.js';
-import {bindComfyCloudProtocol} from '../qianmu-comfy-cloud-protocol.js';
+import {planComfyCloudUpload} from '../features/comfy/qianmu-comfy-cloud-upload-contract.js';
+import {bindComfyCloudProtocol} from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==','base64');
 async function fixture(t,io){

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createComfyReadinessSession,checkComfyCharacterReadiness} from '../qianmu-comfy-character-readiness.js';
+import {createComfyReadinessSession,checkComfyCharacterReadiness} from '../features/comfy/qianmu-comfy-character-readiness.js';
 const result=()=>({ok:true,schemaVersion:1,actualGenerationVerified:false,errors:0,warnings:0,ready:true,issues:[],unverifiedWarnings:0,pendingReferenceUploads:0});
 const request=()=>({baseUrl:'https://comfy.test',apiKey:'secret-a',workflow:{save:{class_type:'SaveImage',inputs:{images:['image',0]}},image:{class_type:'EmptyImage',inputs:{width:512,height:768,batch_size:1}}},model:'comfy-workflow',parameters:{count:1},referenceCount:0});
 const options=()=>({transport:'gateway',headers:{'x-csrf-token':'token-a'},guard:async()=>{}});

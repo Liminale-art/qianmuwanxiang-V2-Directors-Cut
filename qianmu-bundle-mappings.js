@@ -2,7 +2,7 @@ import {BUNDLE_MAPPING_SCHEMA,BUNDLE_MAPPING_LIMITS,bundleMappingEntryId,isBundl
 import {mappingHead,mappingBytes} from './qianmu-storyboard-mapping-contract.js';
 import {inspectStoryboardEnvironmentReview,validateStoryboardEnvironmentReceipt} from './qianmu-storyboard-environment-map.js';
 import {inspectStoryboardSubjectMapReview} from './qianmu-storyboard-subject-map.js';
-import {comfyLibraryBackupDigest as digest} from './qianmu-comfy-library-backup.js';
+import {comfyLibraryBackupDigest as digest} from './features/comfy/qianmu-comfy-library-backup.js';
 import {vibeDigest} from './features/vibe/qianmu-vibe-file.js';
 import {bundleCarrierOriginalHead,summarizeBundleCarrierOriginals} from './qianmu-bundle-carrier-storage-contract.js';
 

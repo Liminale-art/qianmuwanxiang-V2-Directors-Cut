@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createComfyRecoveryClient} from '../qianmu-comfy-recovery-client.js';
-import {resolveComfyCloudRecoveryKey} from '../qianmu-comfy-recovery-action.js';
-import {bindComfyCloudProtocol,bindComfyCloudTask} from '../qianmu-comfy-cloud-protocol.js';
+import {createComfyRecoveryClient} from '../features/comfy/qianmu-comfy-recovery-client.js';
+import {resolveComfyCloudRecoveryKey} from '../features/comfy/qianmu-comfy-recovery-action.js';
+import {bindComfyCloudProtocol,bindComfyCloudTask} from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 import {comfyCloudResourceKey} from '../server/qianmu-comfy-cloud-ledger.js';
 import {imageServiceAccount} from '../server/qianmu-image-service-access.js';
 

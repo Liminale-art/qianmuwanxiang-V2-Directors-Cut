@@ -9,10 +9,10 @@ import {
 } from '../../qianmu-openai-image-compat.js';
 import { NOVEL_STATIC_MODELS, finalizeModelList, collectImageModelPages, modelsFromComfyObjectInfo, novelModelCapabilities, novelReferenceIssue, novelPreciseReferenceParameters, isImageModelMetadataField } from './qianmu-image-models.js';
 import {normalizeNovelVibeEntries,novelVibeParameters} from '../vibe/qianmu-novel-vibe.js';
-import { prepareComfyWorkflow, comfyCandidateCount } from '../../qianmu-comfy-workflow.js?v=1.59.440';
-import { collectComfyStillResults, comfyTaskId, comfyStillMime, comfyReferenceStillMime, readComfyImageBytes } from '../../qianmu-comfy-results.js?v=1.59.440';
-import { auditComfyWorkflow, requireComfyExecution } from '../../qianmu-comfy-audit.js?v=1.59.440';
-export { inspectComfyImageExecution, requireComfyExecution } from '../../qianmu-comfy-audit.js?v=1.59.440';
+import { prepareComfyWorkflow, comfyCandidateCount } from '../comfy/qianmu-comfy-workflow.js?v=1.59.440';
+import { collectComfyStillResults, comfyTaskId, comfyStillMime, comfyReferenceStillMime, readComfyImageBytes } from '../comfy/qianmu-comfy-results.js?v=1.59.440';
+import { auditComfyWorkflow, requireComfyExecution } from '../comfy/qianmu-comfy-audit.js?v=1.59.440';
+export { inspectComfyImageExecution, requireComfyExecution } from '../comfy/qianmu-comfy-audit.js?v=1.59.440';
 import { imageTransportProvider, prepareImageTransportRequest, resolveImageTransportBinding } from './qianmu-image-transport.js';
 
 const MAX_IMAGES = 8;

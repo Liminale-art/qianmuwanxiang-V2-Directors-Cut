@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createComfySceneOwnerLease,createComfySceneCoordinator,createComfyBatchSceneScopes} from '../qianmu-comfy-lock-runtime.js';
-import {changeComfySceneRecord as change,inspectComfySceneRecord as inspect} from '../qianmu-comfy-scene-lock.js';
+import {createComfySceneOwnerLease,createComfySceneCoordinator,createComfyBatchSceneScopes} from '../features/comfy/qianmu-comfy-lock-runtime.js';
+import {changeComfySceneRecord as change,inspectComfySceneRecord as inspect} from '../features/comfy/qianmu-comfy-scene-lock.js';
 import {fakeWebLocks} from './helpers/web-locks-fixture.mjs';
 const scope={namespace:'st-user:recovery',chatKey:'chat',continuityId:'scene',narrativeLayer:'present'};
 const lock={schema:'qianmu.comfy.selection.v1',scope,poolKey:'a'.repeat(64),candidateId:'candidate',executionKey:'b'.repeat(64)};

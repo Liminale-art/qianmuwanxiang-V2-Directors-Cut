@@ -1,6 +1,6 @@
-import {changeComfySceneRecord,comfySceneScopeKey} from '../../qianmu-comfy-scene-lock.js';
-import {COMFY_SCENE_SNAPSHOT_SCHEMA,comfySceneSnapshotBytes} from '../../qianmu-comfy-scene-backup.js';
-import {COMFY_SELECTION_SCHEMA} from '../../qianmu-comfy-selection.js';
+import {changeComfySceneRecord,comfySceneScopeKey} from '../../features/comfy/qianmu-comfy-scene-lock.js';
+import {COMFY_SCENE_SNAPSHOT_SCHEMA,comfySceneSnapshotBytes} from '../../features/comfy/qianmu-comfy-scene-backup.js';
+import {COMFY_SELECTION_SCHEMA} from '../../features/comfy/qianmu-comfy-selection.js';
 
 export function completedComfySceneSource(namespace,count){
   const rows=[];

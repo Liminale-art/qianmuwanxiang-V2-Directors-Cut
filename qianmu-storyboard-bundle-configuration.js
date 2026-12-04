@@ -2,7 +2,7 @@ import { STORYBOARD_SOURCES, sanitizeStoryboardSnapshot, createStoryboardMessage
 import { hashText } from './qianmu-storyboard-utils.js?v=1.59.456';
 import { prepareStoryboardPackageDraft } from './qianmu-storyboard-package-draft.js?v=1.59.427';
 import { createStoryboardMutation, inspectStoryboardMutation, applyStoryboardMutation } from './qianmu-storyboard-package-mutation.js?v=1.59.202';
-import { comfyLibraryBackupDigest as digest } from './qianmu-comfy-library-backup.js';
+import { comfyLibraryBackupDigest as digest } from './features/comfy/qianmu-comfy-library-backup.js';
 import { captureStoryboardChatEvidence, inspectStoryboardChatEvidence, createStoryboardEvidenceLinkResolver, projectStoryboardChatMessages, storyboardChatProjectionMatches } from './qianmu-storyboard-chat-evidence.js';
 import { inspectStoryboardSubjectEvidence, compareStoryboardSubjectEvidence } from './qianmu-storyboard-subject-evidence.js?v=1.59.202';
 import { mappedStoryboardSubjectTargets, compareMappedStoryboardSubjects } from './qianmu-storyboard-subject-map.js';

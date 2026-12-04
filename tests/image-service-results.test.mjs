@@ -11,7 +11,7 @@ import { pinnedImageResultFetch, validateGatewayBaseUrl } from '../server/qianmu
 import { verifyComfyCloudImageDigest } from '../server/qianmu-comfy-cloud-digest.js';
 import { COMFY_CLOUD_STAGE_SCHEMA } from '../server/qianmu-comfy-cloud-stage-contract.js';
 import { COMFY_CLOUD_RECEIPT_SCHEMA } from '../server/qianmu-comfy-cloud-receipt.js';
-import { bindComfyCloudProtocol, bindComfyCloudTask } from '../qianmu-comfy-cloud-protocol.js';
+import { bindComfyCloudProtocol, bindComfyCloudTask } from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aKuoAAAAASUVORK5CYII=';
 const identity = (attemptId = 'one', extra = {}) => ({ namespace: 'account', channelKey: 'a'.repeat(64), requestDigest: 'b'.repeat(64), fence: 'private-fence', attemptId, ...extra });

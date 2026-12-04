@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createComfyRecoveryClient} from '../qianmu-comfy-recovery-client.js';
-import {normalizeComfyDelivery,assertComfyDeliveryUpdate} from '../qianmu-comfy-delivery-store.js';
-import {bindComfyCloudProtocol,bindComfyCloudTask} from '../qianmu-comfy-cloud-protocol.js';
+import {createComfyRecoveryClient} from '../features/comfy/qianmu-comfy-recovery-client.js';
+import {normalizeComfyDelivery,assertComfyDeliveryUpdate} from '../features/comfy/qianmu-comfy-delivery-store.js';
+import {bindComfyCloudProtocol,bindComfyCloudTask} from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 const connection=bindComfyCloudProtocol('https://cloud.comfy.org','comfy-cloud-v2');
 const job=()=>({source:'comfy',id:'original',chatKey:'chat',logId:'log',automatic:false,
   imageAdmission:{version:1,namespace:'st-user:alice',attemptId:'original'},connection:{baseUrl:connection.origin,credentialId:'original-key'}});

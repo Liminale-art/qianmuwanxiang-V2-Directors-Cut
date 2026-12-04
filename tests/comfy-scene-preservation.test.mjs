@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {COMFY_SELECTION_SCHEMA} from '../qianmu-comfy-selection.js';
-import {COMFY_SCENE_RESERVATION_MS,comfySceneScopeKey} from '../qianmu-comfy-scene-lock.js';
-import {validateComfySceneSnapshot,comfySceneSnapshotBytes,comfySceneSnapshotDigest} from '../qianmu-comfy-scene-backup.js';
-import {createComfyScenePreservation,COMFY_SCENE_SOURCE_SLOT as slot,COMFY_SCENE_ORIGINAL_SLOT} from '../qianmu-comfy-scene-preservation.js';
+import {COMFY_SELECTION_SCHEMA} from '../features/comfy/qianmu-comfy-selection.js';
+import {COMFY_SCENE_RESERVATION_MS,comfySceneScopeKey} from '../features/comfy/qianmu-comfy-scene-lock.js';
+import {validateComfySceneSnapshot,comfySceneSnapshotBytes,comfySceneSnapshotDigest} from '../features/comfy/qianmu-comfy-scene-backup.js';
+import {createComfyScenePreservation,COMFY_SCENE_SOURCE_SLOT as slot,COMFY_SCENE_ORIGINAL_SLOT} from '../features/comfy/qianmu-comfy-scene-preservation.js';
 import {characterNativeFixture,namespace} from './helpers/character-native-fixture.mjs';
 import {comfySceneIdbFixture} from './helpers/comfy-scene-idb-fixture.mjs';
 

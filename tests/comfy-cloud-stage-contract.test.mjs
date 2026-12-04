@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeComfyCloudStage as normalize, COMFY_CLOUD_STAGE_SCHEMA as schema, RUNNINGHUB_STAGE_SCHEMA } from '../server/qianmu-comfy-cloud-stage-contract.js';
-import { bindComfyCloudProtocol, bindComfyCloudTask } from '../qianmu-comfy-cloud-protocol.js';
+import { bindComfyCloudProtocol, bindComfyCloudTask } from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 import { COMFY_CLOUD_RECEIPT_SCHEMA } from '../server/qianmu-comfy-cloud-receipt.js';
 
 const owner = { namespace: 'st-user:alice', channelKey: 'a'.repeat(64), attemptId: 'original', requestDigest: 'b'.repeat(64), fence: 'original-fence' };

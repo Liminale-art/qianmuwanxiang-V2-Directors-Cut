@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import * as storyboard from '../qianmu-storyboard.js';
-import {projectNewComfyExecution} from '../qianmu-comfy-new-execution.js';
+import {projectNewComfyExecution} from '../features/comfy/qianmu-comfy-new-execution.js';
 import {renderComfyLibrary,createComfyLibraryController} from '../qianmu-comfy-library-view.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 const document={workflow:JSON.stringify({save:{class_type:'SaveImage',inputs:{text:'%qianmu_prompt%'}}}),outputNodeId:'save',parameters:{width:'832',height:'1216'},positivePrompt:'prefix',negativePrompt:'exclusion'};
@@ -107,6 +107,6 @@ test('workflow route and selection survive reload without library documents in s
 test('library and its document store are shipped lazily, and the existing legacy DB is unchanged',async()=>{
   const source=await readFile(new URL('../index.js',import.meta.url),'utf8'),release=JSON.parse(await readFile(new URL('../release-files.json',import.meta.url),'utf8'));
   assert.match(source,/load: \(\) => (?:import|loadLocalChunk)\('\.\/qianmu-comfy-library-view\.js\?v=/);
-  for(const file of ['qianmu-comfy-library.js','qianmu-comfy-library-view.js'])assert.ok(release.files.includes(file));
-  const module=await readFile(new URL('../qianmu-comfy-library.js',import.meta.url),'utf8');assert.doesNotMatch(module,/qianmu-blobstore|fetch\(|\.generate\(/);
+  for(const file of ['features/comfy/qianmu-comfy-library.js','qianmu-comfy-library-view.js'])assert.ok(release.files.includes(file));
+  const module=await readFile(new URL('../features/comfy/qianmu-comfy-library.js',import.meta.url),'utf8');assert.doesNotMatch(module,/qianmu-blobstore|fetch\(|\.generate\(/);
 });

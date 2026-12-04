@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import * as core from '../qianmu-storyboard.js';
-import * as runtime from '../qianmu-comfy-lock-runtime.js';
+import * as runtime from '../features/comfy/qianmu-comfy-lock-runtime.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 const copy=value=>JSON.parse(JSON.stringify(value));
 const namespace='st-user:draft-scope',group={id:'scene-1',shotIds:['shot'],sceneFingerprint:{sceneId:'LLM-id',location:'kitchen',time:'day',narrativeLayer:'present'}};

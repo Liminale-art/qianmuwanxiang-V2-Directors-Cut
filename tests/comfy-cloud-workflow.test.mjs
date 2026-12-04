@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bindComfyCloudWorkflow} from '../qianmu-comfy-cloud-workflow.js';
-import {planComfyCloudUpload,readComfyCloudUpload} from '../qianmu-comfy-cloud-upload-contract.js';
-import {bindComfyCloudProtocol} from '../qianmu-comfy-cloud-protocol.js';
-import {prepareComfyWorkflow} from '../qianmu-comfy-workflow.js';
+import {bindComfyCloudWorkflow} from '../features/comfy/qianmu-comfy-cloud-workflow.js';
+import {planComfyCloudUpload,readComfyCloudUpload} from '../features/comfy/qianmu-comfy-cloud-upload-contract.js';
+import {bindComfyCloudProtocol} from '../features/comfy/qianmu-comfy-cloud-protocol.js';
+import {prepareComfyWorkflow} from '../features/comfy/qianmu-comfy-workflow.js';
 const graph=()=>({model:{class_type:'CheckpointLoaderSimple',inputs:{ckpt_name:'fixed.safetensors'}},
   text:{class_type:'CLIPTextEncode',inputs:{text:'fixed style, %qianmu_prompt%',clip:['model',1]},_meta:{title:'%qianmu_reference%'}},
   negative:{class_type:'CLIPTextEncode',inputs:{text:'fixed negative'}},

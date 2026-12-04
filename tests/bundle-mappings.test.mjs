@@ -5,7 +5,7 @@ import {captureBundleMappings,inspectBundleMappings,inspectBundleMappingIndex,in
 import {BUNDLE_MAPPING_LIMITS,bundleMappingEntryId,validateBundleMappingHeads,validateBundleMappingSummary,validateBundleMappingTransportSummary} from '../qianmu-bundle-mapping-contract.js';
 import {mappingBytes,mappingHead} from '../qianmu-storyboard-mapping-contract.js';
 import {buildStoryboardBundle,openStoryboardBundle} from '../qianmu-storyboard-bundle.js';
-import {comfyLibraryBackupDigest as digest} from '../qianmu-comfy-library-backup.js';
+import {comfyLibraryBackupDigest as digest} from '../features/comfy/qianmu-comfy-library-backup.js';
 const clone=structuredClone,file=value=>new Blob([JSON.stringify(value)],{type:'application/json'});
 async function fixture(){
   const rows=await mappingReceiptsFixture(),e={rows,reads:0,lists:0,current:true};

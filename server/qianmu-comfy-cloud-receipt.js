@@ -1,8 +1,8 @@
 // Versioned cloud acceptance/output evidence, not a credential or permission grant.
 // Existing node/count validation is shared; the native receipt shape itself is unchanged.
-import { bindComfyCloudTask, planComfyCloudOperation } from '../qianmu-comfy-cloud-protocol.js';
+import { bindComfyCloudTask, planComfyCloudOperation } from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 import { normalizeComfyReceipt } from './qianmu-comfy-receipt.js';
-import { normalizeComfyRouteBinding } from '../qianmu-comfy-route-contract.js';
+import { normalizeComfyRouteBinding } from '../features/comfy/qianmu-comfy-route-contract.js';
 
 export const COMFY_CLOUD_RECEIPT_SCHEMA = 'qianmu.comfy-cloud-receipt.v1';
 export const COMFY_CLOUD_INTENT_SCHEMA = 'qianmu.comfy-cloud-intent.v1';

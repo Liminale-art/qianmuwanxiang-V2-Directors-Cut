@@ -5,14 +5,14 @@ import {galleryMembershipSnapshot} from '../features/gallery/qianmu-gallery-memb
 import * as casting from '../features/character/qianmu-character-casting.js';
 import * as world from '../qianmu-world-shot.js';
 import * as core from '../qianmu-storyboard.js';
-import {projectNewComfyExecution} from '../qianmu-comfy-new-execution.js';
+import {projectNewComfyExecution} from '../features/comfy/qianmu-comfy-new-execution.js';
 import * as decisions from '../qianmu-director-decision.js';
 import * as orders from '../qianmu-director-work-order.js';
 import { adaptProductionPacketToNarrativeLedgerEntry } from '../qianmu-narrative-ledger.js';
 import { scoreNarrativeDirectorCandidate } from '../qianmu-director-candidate.js';
 import * as comfyRoutes from '../qianmu-comfy-route.js';
 import * as formats from '../qianmu-prompt-formats.js';
-import {prepareComfyPromptJob} from '../qianmu-comfy-prompt.js';
+import {prepareComfyPromptJob} from '../features/comfy/qianmu-comfy-prompt.js';
 import { recipesFixture } from './helpers/comfy-route-fixture.mjs';
 import {normalizeQianmuProductionPacket} from '../qianmu-production-packet.js';
 import {newCharacterArchive,normalizeCharacterArchive} from '../features/character/qianmu-character-archive.js';

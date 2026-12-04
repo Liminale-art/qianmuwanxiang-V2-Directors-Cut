@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {createLocalComfyWorkflowStore} from '../../qianmu-comfy-library.js';
-import {unpackComfyLibraryRecord} from '../../qianmu-comfy-library-backup.js';
-import {createLocalComfyPoolStore} from '../../qianmu-comfy-pool-store.js';
-import {unpackComfyPoolRecord} from '../../qianmu-comfy-pool-backup.js';
+import {createLocalComfyWorkflowStore} from '../../features/comfy/qianmu-comfy-library.js';
+import {unpackComfyLibraryRecord} from '../../features/comfy/qianmu-comfy-library-backup.js';
+import {createLocalComfyPoolStore} from '../../features/comfy/qianmu-comfy-pool-store.js';
+import {unpackComfyPoolRecord} from '../../features/comfy/qianmu-comfy-pool-backup.js';
 
 // Bounded three-table protocol double, not browser acceptance. Production
 // save/backup/census methods execute, with serialized atomic transactions.

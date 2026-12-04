@@ -4,7 +4,7 @@ import {createChatGalleryReceiptClient,createChatGalleryRecordClient} from '../c
 import {captureHistoricalStoryboardSource} from '../chat/qianmu-historical-storyboard-source.js';
 import {captureHistoricalStoryboardBundle} from '../chat/qianmu-historical-storyboard-bundle.js';
 import {loadGalleryPreviewImage} from './qianmu-gallery-preview-media.js';
-import {comfyReferencePath} from '../../qianmu-comfy-reference-contract.js';
+import {comfyReferencePath} from '../comfy/qianmu-comfy-reference-contract.js';
 
 const fail=message=>{throw Object.assign(new Error(message),{code:'gallery_history_export',submissionState:'not_submitted'});};
 // One explicitly confirmed saved chat, not the catalog's subset/count and not a

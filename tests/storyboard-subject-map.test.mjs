@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {fixture,namespace,chatKey} from './fixtures/storyboard-bundle.mjs';
 import {captureStoryboardSubjectEvidence,listStoryboardSubjectTargets,readStoryboardSubjectProfiles} from '../qianmu-storyboard-subject-evidence.js';
 import {deriveStoryboardSubjectBindings,normalizeStoryboardSubjectMappings,compareMappedStoryboardSubjects,createStoryboardSubjectMapReview,inspectStoryboardSubjectMapReview,validStoryboardSubjectTargetPage,assertSubjectMappingTargetsUnambiguous} from '../qianmu-storyboard-subject-map.js';
-import {comfyLibraryBackupDigest as digest} from '../qianmu-comfy-library-backup.js';
+import {comfyLibraryBackupDigest as digest} from '../features/comfy/qianmu-comfy-library-backup.js';
 const mappings=[{category:'char',sourceKey:'char:alice.png',targetKey:'char:renamed.png'}],sourceDigest='a'.repeat(64);
 async function sample(){const f=await fixture(),library=structuredClone(f.sources.characters);library.bindings[0].archiveId='alice';
   const source=await captureStoryboardSubjectEvidence([{category:'char',subjectKey:'char:alice.png',state:'present',profile:{name:'Alice',description:'original'}}]);

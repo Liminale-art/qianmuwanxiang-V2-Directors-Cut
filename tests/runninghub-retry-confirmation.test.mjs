@@ -6,9 +6,9 @@ import * as runtime from '../features/gallery/qianmu-image-direct.js';
 import {confirmRunningHubRetryExecution} from '../qianmu-comfy-workbench.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 import {stillInput} from './helpers/runninghub-validation-fixture.mjs';
-import {buildComfyCloudRequest} from '../qianmu-comfy-cloud-request.js';
+import {buildComfyCloudRequest} from '../features/comfy/qianmu-comfy-cloud-request.js';
 import {prepareComfyCloudSubmission} from '../server/qianmu-comfy-cloud-prepare.js';
-import {normalizeRunningHubConsoleUrl,runningHubWorkflowId} from '../qianmu-comfy-console.js';
+import {normalizeRunningHubConsoleUrl,runningHubWorkflowId} from '../features/comfy/qianmu-comfy-console.js';
 const plain=value=>JSON.parse(JSON.stringify(value));
 const workflowId='2105524436618268674',workflowUrl=`https://www.runninghub.cn/workflow/${workflowId}`;
 function fixture({tier,consoleUrl=workflowUrl,choice={instanceType:'default',consoleUrl:workflowUrl},change,baseUrl='https://www.runninghub.cn'}={}){

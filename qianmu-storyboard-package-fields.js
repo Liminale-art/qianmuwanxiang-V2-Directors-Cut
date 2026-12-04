@@ -1,5 +1,5 @@
-import {normalizeComfyAutoBinding} from './qianmu-comfy-auto-binding.js';
-import {normalizeComfyRouteSelection} from './qianmu-comfy-route-contract.js';
+import {normalizeComfyAutoBinding} from './features/comfy/qianmu-comfy-auto-binding.js';
+import {normalizeComfyRouteSelection} from './features/comfy/qianmu-comfy-route-contract.js';
 
 // One field inventory for capture, strict input and reversible configuration patches.
 export const STORYBOARD_ADDED_IMPORT_FIELDS=Object.freeze(['directorBridge','prompt','negative','contentRating','paragraphMode','promptDraft','lastModelSource','comfyPoolSelection','comfyAutoEnabled','comfyLibrarySelection','characterArchive','collapsedCards','tagSort','galleryKeywords','compositionSchemes','compositionSchemeId']);

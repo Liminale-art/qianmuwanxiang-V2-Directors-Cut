@@ -1,7 +1,7 @@
 // Pure, closed staging metadata. Identity and the complete selection must come
 // from the original ledger/query, never a browser claim. This grants no IO.
 import { normalizeComfyCloudReceipt } from './qianmu-comfy-cloud-receipt.js';
-import { comfyCloudAssetId } from '../qianmu-comfy-cloud-protocol.js';
+import { comfyCloudAssetId } from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 import { normalizeRunningHubUsage } from '../qianmu-runninghub-usage.js';
 
 export const COMFY_CLOUD_STAGE_SCHEMA = 'qianmu.comfy-cloud-stage.v1';

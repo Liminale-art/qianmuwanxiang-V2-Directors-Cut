@@ -1,5 +1,5 @@
 // Explicit cancellation of one owned task. Not submission, retry, archive or deletion.
-import { bindComfyCloudTask } from '../qianmu-comfy-cloud-protocol.js';
+import { bindComfyCloudTask } from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 import { createComfyCloudServerTransport } from './qianmu-comfy-server-transport.js';
 import { readComfyCloudJsonResponse, readComfyCloudTaskStatus } from './qianmu-comfy-cloud-response.js';
 import { imageServiceAccount, imageServiceAccountStillMatches } from './qianmu-image-service-access.js';

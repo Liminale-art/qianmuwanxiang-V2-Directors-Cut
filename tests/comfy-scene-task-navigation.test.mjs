@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
-import {navigateComfySceneTask} from '../qianmu-comfy-scene-task-navigation.js';
-import {mountComfySceneReview,renderComfySceneReview} from '../qianmu-comfy-scene-view.js';
-import {COMFY_SELECTION_SCHEMA} from '../qianmu-comfy-selection.js';
+import {navigateComfySceneTask} from '../features/comfy/qianmu-comfy-scene-task-navigation.js';
+import {mountComfySceneReview,renderComfySceneReview} from '../features/comfy/qianmu-comfy-scene-view.js';
+import {COMFY_SELECTION_SCHEMA} from '../features/comfy/qianmu-comfy-selection.js';
 import {QIANMU_FA_ICON_MAP,qianmuIconMarkup} from '../qianmu-icon-renderer.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 
@@ -99,10 +99,10 @@ test('narrow task rows keep long identifiers in the flexible column and the loca
 });
 
 test('the actual versioned scene loader exposes task navigation and keeps its lazy views on the same release URL',async()=>{
-  const source=await readFile(new URL('../index.js',import.meta.url),'utf8'),runtimeSource=await readFile(new URL('../qianmu-comfy-lock-runtime.js',import.meta.url),'utf8');
-  assert.ok(source.includes('load: () => import(`./qianmu-comfy-lock-runtime.js?v=${VERSION}`)'));
+  const source=await readFile(new URL('../index.js',import.meta.url),'utf8'),runtimeSource=await readFile(new URL('../features/comfy/qianmu-comfy-lock-runtime.js',import.meta.url),'utf8');
+  assert.ok(source.includes('load: () => import(`./features/comfy/qianmu-comfy-lock-runtime.js?v=${VERSION}`)'));
   assert.match(runtimeSource,/new URL\(`\.\/\$\{name\}\.js\$\{new URL\(import\.meta\.url\)\.search\}`,import\.meta\.url\)/);
-  const versioned=await import('../qianmu-comfy-lock-runtime.js?v=scene-navigation-test'),log=makeLog();let opened='';
+  const versioned=await import('../features/comfy/qianmu-comfy-lock-runtime.js?v=scene-navigation-test'),log=makeLog();let opened='';
   await versioned.navigateComfySceneTask(request(),{namespace,chatKey,getLogs:()=>[log],guard:async()=>{},present:id=>{opened=id;}});assert.equal(opened,'original-log');
   const host=element();await versioned.mountComfySceneReview({host,manager:{review:async()=>snapshot()},namespace,chatKey,current:()=>true,guard:async()=>{},openTask:()=>{}});
   assert.match(host.innerHTML,/data-scene-action="task"/);

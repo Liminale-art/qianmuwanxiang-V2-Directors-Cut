@@ -3,7 +3,7 @@ import {parseStrictStoryboardJson} from './qianmu-storyboard-package-input.js?v=
 import {BUNDLE_CARRIER_SCHEMA,BUNDLE_CARRIER_SCOPE,BUNDLE_CARRIER_LIMITS,validateBundleCarrierProofShape,validateBundleCarrierSummary} from './qianmu-bundle-carrier-contract.js';
 import {bundleMappingEntryId,isBundleMappingEntry} from './qianmu-bundle-mapping-contract.js';
 import {inspectBundleMappingIndex,inspectBundleMappingReceipt} from './qianmu-bundle-mappings.js';
-import {comfyLibraryBackupDigest as digest} from './qianmu-comfy-library-backup.js';
+import {comfyLibraryBackupDigest as digest} from './features/comfy/qianmu-comfy-library-backup.js';
 import {vibeDigest} from './features/vibe/qianmu-vibe-file.js';
 import {mappingHead} from './qianmu-storyboard-mapping-contract.js';
 import {validateBundleCarrierOriginalHead} from './qianmu-bundle-carrier-storage-contract.js';

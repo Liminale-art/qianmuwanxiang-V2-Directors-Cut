@@ -10,7 +10,7 @@ import { performance } from 'node:perf_hooks';
 import { createStAccountStorage, configureStAccountStorage } from '../qianmu-st-account-storage.js';
 import { resolveImageAccountNamespace } from '../qianmu-account-identity.js';
 import { createCharacterArchiveSession } from '../features/character/qianmu-character-archive-session.js';
-import { createNativeComfyWorkflowStore } from '../qianmu-comfy-native-store.js';
+import { createNativeComfyWorkflowStore } from '../features/comfy/qianmu-comfy-native-store.js';
 import { createNativeVibeAssetStore } from '../features/vibe/qianmu-vibe-native-store.js';
 import { createVibeAssetStore } from '../features/vibe/qianmu-vibe-asset-store.js';
 import { createVibeEncodingStore } from '../features/vibe/qianmu-vibe-encoding-store.js';

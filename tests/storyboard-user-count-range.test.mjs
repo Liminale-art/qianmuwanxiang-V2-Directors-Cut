@@ -14,7 +14,7 @@ import {storyboardFunctionSource as section} from './helpers/storyboard-form-fix
 import {createPackageImportFixture} from './helpers/storyboard-package-fixture.mjs';
 import {createStoryboardQueueWindow} from '../qianmu-storyboard-queue-window.js';
 import {startStoryboardQueueWindowBatch} from '../qianmu-storyboard-queue-batch.js';
-import {inspectComfyImageExecution,requireComfyExecution} from '../qianmu-comfy-audit.js';
+import {inspectComfyImageExecution,requireComfyExecution} from '../features/comfy/qianmu-comfy-audit.js';
 
 const copy=value=>JSON.parse(JSON.stringify(value));
 const indexes=count=>Array.from({length:count},(_,index)=>index);

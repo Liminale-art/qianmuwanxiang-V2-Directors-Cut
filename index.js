@@ -102,11 +102,11 @@ import { readCoreadPackageFile, coreadPackageSafeKey, coreadPackageRestoreMessag
 import { dropExcerptDrafts } from './features/excerpt/qianmu-excerpt-backup.js';
 import { exportConfiguration } from './qianmu-config-export.js';
 import { exportLibraryBackup, readLibraryBackupFile, confirmLibraryRestore, FAVORITES_BACKUP_LIMITS, FAVORITE_TEXT_LIMITS } from './qianmu-library-backup.js';
-import { receiveComfyImage, resolveComfyRecoveryKey, resolveComfyCloudRecoveryKey } from './qianmu-comfy-recovery-action.js?v=1.59.440';
+import { receiveComfyImage, resolveComfyRecoveryKey, resolveComfyCloudRecoveryKey } from './features/comfy/qianmu-comfy-recovery-action.js?v=1.59.440';
 import { receiveServiceImage } from './qianmu-service-recovery-action.js?v=1.59.440';
 import { createOriginalTaskRecovery } from './qianmu-storyboard-original-recovery.js?v=1.59.440';
 import { runningHubUsageFields, renderRunningHubTaskUsage } from './qianmu-runninghub-usage.js';
-import { normalizeRunningHubConsoleUrl, runningHubWorkflowId } from './qianmu-comfy-console.js?v=1.59.435';
+import { normalizeRunningHubConsoleUrl, runningHubWorkflowId } from './features/comfy/qianmu-comfy-console.js?v=1.59.435';
 import { createConfigUndoSlot } from './qianmu-config-undo.js';
 import { createConfigUndoAction } from './qianmu-config-undo-action.js';
 import { preserveCapturedPlanArchives, preserveCapturedSnapshotArchives } from './qianmu-plan-archive-write.js';
@@ -116,8 +116,8 @@ import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSna
 import { createStorageCleanupSession } from './qianmu-storage-cleanup-session.js';
 import { readQianmuLatestRelease, showQianmuUpdateGuide } from './qianmu-release-version.js';
 import { storyboardTagContent, storyboardTagText, validateStoryboardTagContent, createStoryboardTagIndex, searchStoryboardTags } from './qianmu-tags.js';
-import { storyboardComfyPromptFormat } from './qianmu-comfy-workbench-binding.js';
-import { projectNewComfyExecution } from './qianmu-comfy-new-execution.js';
+import { storyboardComfyPromptFormat } from './features/comfy/qianmu-comfy-workbench-binding.js';
+import { projectNewComfyExecution } from './features/comfy/qianmu-comfy-new-execution.js';
 import { inspectFocusLock, createFocusLockGuard } from './features/focus/qianmu-focus-lock.js';
 import { focusVoiceCharacterKey, cleanFocusVoice, focusVoiceProfile, saveFocusVoiceProfile, focusVoiceOptions } from './features/focus/qianmu-focus-voice.js';
 import { focusClockFormat, focusClockDateKey, focusClockWeekStart } from './features/focus/qianmu-focus-time.js';
@@ -561,15 +561,15 @@ const featureRuntime = createFeatureRuntime({
   },
   comfySubmission: {
     label: 'Comfy 实例排队',
-    load: () => import('./qianmu-comfy-submission.js?v=1.59.202'),
+    load: () => import('./features/comfy/qianmu-comfy-submission.js?v=1.59.202'),
   },
   comfyRecovery: {
     label: 'Comfy 原图领取',
-    load: () => import('./qianmu-comfy-recovery-client.js?v=1.59.440'),
+    load: () => import('./features/comfy/qianmu-comfy-recovery-client.js?v=1.59.440'),
   },
   comfyReferences: {
     label: 'Comfy 参考图',
-    load: () => import('./qianmu-comfy-references.js?v=1.59.202'),
+    load: () => import('./features/comfy/qianmu-comfy-references.js?v=1.59.202'),
   },
   characterArchive: {
     label: '角色档案',
@@ -622,7 +622,7 @@ const featureRuntime = createFeatureRuntime({
   },
   comfyCharacters: {
     label: 'Comfy 角色实现',
-    load: () => import('./qianmu-comfy-character-plan.js?v=1.59.440'),
+    load: () => import('./features/comfy/qianmu-comfy-character-plan.js?v=1.59.440'),
   },
   comfyRoutes: {
     label: 'Comfy 镜头分工',
@@ -630,11 +630,11 @@ const featureRuntime = createFeatureRuntime({
   },
   comfyPrompt: {
     label: 'Comfy 提示表达',
-    load: () => import('./qianmu-comfy-prompt.js?v=1.59.439'),
+    load: () => import('./features/comfy/qianmu-comfy-prompt.js?v=1.59.439'),
   },
   comfyCharacterReadiness: {
     label: '角色节点检查',
-    load: () => import('./qianmu-comfy-character-readiness.js?v=1.59.440'),
+    load: () => import('./features/comfy/qianmu-comfy-character-readiness.js?v=1.59.440'),
   },
   comfyLibrary: {
     label: 'Comfy 工作流库',
@@ -646,27 +646,27 @@ const featureRuntime = createFeatureRuntime({
   },
   comfyScene: {
     label: 'Comfy 续场锁',
-    load: () => import(`./qianmu-comfy-lock-runtime.js?v=${VERSION}`),
+    load: () => import(`./features/comfy/qianmu-comfy-lock-runtime.js?v=${VERSION}`),
   },
   comfyStorage: {
     label: 'Comfy 储存盘点',
-    load: () => import('./qianmu-comfy-storage.js?v=1.59.202'),
+    load: () => import('./features/comfy/qianmu-comfy-storage.js?v=1.59.202'),
   },
   comfyAuto: {
     label: 'Comfy 候选调度',
-    load: () => import('./qianmu-comfy-auto-runtime.js?v=1.59.202'),
+    load: () => import('./features/comfy/qianmu-comfy-auto-runtime.js?v=1.59.202'),
   },
   comfyPreflight: {
     label: 'Comfy 配置检查',
-    load: () => import('./qianmu-comfy-preflight.js?v=1.59.440'),
+    load: () => import('./features/comfy/qianmu-comfy-preflight.js?v=1.59.440'),
   },
   comfyReadiness: {
     label: 'Comfy 节点检查',
-    load: () => import('./qianmu-comfy-readiness.js?v=1.59.440'),
+    load: () => import('./features/comfy/qianmu-comfy-readiness.js?v=1.59.440'),
   },
   comfyTargets: {
     label: 'Comfy 可信连接',
-    load: () => import('./qianmu-comfy-targets-view.js?v=1.59.202'),
+    load: () => import('./features/comfy/qianmu-comfy-targets-view.js?v=1.59.202'),
   },
   productionPacket: {
     label: '第二摄影机制片包',

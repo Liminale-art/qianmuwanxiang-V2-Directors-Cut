@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { comfyWorkflowValidationScope as scope } from '../server/qianmu-comfy-validation-scope.js';
 import { normalizeComfyCloudIntent, normalizeComfyCloudReceipt, assertComfyCloudReceiptForIntent } from '../server/qianmu-comfy-cloud-receipt.js';
 import { prepareComfyCloudSubmission } from '../server/qianmu-comfy-cloud-prepare.js';
-import { bindComfyCloudTask, hasComfyCloudReadinessBasis } from '../qianmu-comfy-cloud-protocol.js';
+import { bindComfyCloudTask, hasComfyCloudReadinessBasis } from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 import { stillInput } from './helpers/runninghub-validation-fixture.mjs';
 
 const node=(class_type,inputs)=>({class_type,inputs});

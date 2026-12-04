@@ -8,9 +8,9 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { ImageGatewayError, validateGatewayBaseUrl, pinnedImageResultFetch } from './qianmu-image-gateway.js';
 import { imageServiceAccount, imageServiceAccountStillMatches } from './qianmu-image-service-access.js';
-import { planComfyCloudOperation, bindComfyCloudTask, planComfyCloudConnectionCheck, planComfyCloudReadiness } from '../qianmu-comfy-cloud-protocol.js';
+import { planComfyCloudOperation, bindComfyCloudTask, planComfyCloudConnectionCheck, planComfyCloudReadiness } from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 import { planComfyCloudAssetMetadata } from './qianmu-comfy-cloud-asset.js';
-import { planComfyCloudUpload } from '../qianmu-comfy-cloud-upload-contract.js';
+import { planComfyCloudUpload } from '../features/comfy/qianmu-comfy-cloud-upload-contract.js';
 
 // Only the explicit cloud factory can add this capability; native callers stay native.
 const CLOUD_PLAN = Symbol('verified cloud operation');

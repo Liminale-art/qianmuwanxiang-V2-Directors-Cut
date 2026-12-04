@@ -1,6 +1,6 @@
 // Explicit, bounded account/queue probe. Never submits, lists model graphs,
 // mutates cloud state, returns upstream account details, or falls back to native.
-import { resolveStoryboardComfyCloud, planComfyCloudConnectionCheck } from '../qianmu-comfy-cloud-protocol.js';
+import { resolveStoryboardComfyCloud, planComfyCloudConnectionCheck } from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 import { authorizeComfyCloudTarget } from './qianmu-comfy-cloud-access.js';
 import { createComfyCloudCheckTransport } from './qianmu-comfy-server-transport.js';
 import { readComfyCloudJsonResponse } from './qianmu-comfy-cloud-response.js';

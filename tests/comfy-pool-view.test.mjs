@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
 import { createComfyPoolCandidate, prepareComfyPoolSave, verifyComfyPoolCandidate, renderComfyPools } from '../qianmu-comfy-pool-view.js';
-import { normalizeComfyClassification, COMFY_SELECTION_SCHEMA } from '../qianmu-comfy-selection.js';
+import { normalizeComfyClassification, COMFY_SELECTION_SCHEMA } from '../features/comfy/qianmu-comfy-selection.js';
 import { recipesFixture, namespace } from './helpers/comfy-route-fixture.mjs';
 import { storyboardFunctionSource as section } from './helpers/storyboard-form-fixture.mjs';
 import { createStoryboardDefaults, normalizeStoryboardState } from '../qianmu-storyboard.js';

@@ -1,6 +1,6 @@
 // Internal original-job download only. No submit, retry, archive or platform
 // deletion. Reuse the cloud transport, byte limits, digest and staging contracts.
-import { bindComfyCloudTask } from '../qianmu-comfy-cloud-protocol.js';
+import { bindComfyCloudTask } from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 import { queryComfyCloudTask } from './qianmu-comfy-cloud-query.js';
 import { createRunningHubFileTransport } from './qianmu-comfy-server-transport.js';
 import { readRunningHubImageResponse, comfyCloudReadFailureDiagnostic } from './qianmu-comfy-cloud-response.js';

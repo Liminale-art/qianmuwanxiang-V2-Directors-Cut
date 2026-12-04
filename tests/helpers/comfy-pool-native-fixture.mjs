@@ -1,8 +1,8 @@
 import {characterNativeFixture,namespace} from './character-native-fixture.mjs';
 import {comfyLibraryIdbFixture,comfyPoolIdbFixture} from './comfy-library-idb-fixture.mjs';
-import {createComfyWorkflowStore} from '../../qianmu-comfy-library.js';
-import {createComfyPoolStore} from '../../qianmu-comfy-pool-store.js';
-import {normalizeComfyAutoPool,COMFY_SELECTION_SCHEMA} from '../../qianmu-comfy-selection.js';
+import {createComfyWorkflowStore} from '../../features/comfy/qianmu-comfy-library.js';
+import {createComfyPoolStore} from '../../features/comfy/qianmu-comfy-pool-store.js';
+import {normalizeComfyAutoPool,COMFY_SELECTION_SCHEMA} from '../../features/comfy/qianmu-comfy-selection.js';
 import {pinComfyRouteWorkflow} from '../../qianmu-comfy-route.js';
 
 export {namespace};

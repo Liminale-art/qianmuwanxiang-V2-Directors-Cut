@@ -8,7 +8,7 @@ import { submitComfyCloudTask } from './qianmu-comfy-cloud-submit.js';
 import { createComfyCloudReceiver } from './qianmu-comfy-cloud-receive.js';
 import { queryComfyCloudTask } from './qianmu-comfy-cloud-query.js';
 import { cancelComfyCloudTask } from './qianmu-comfy-cloud-cancel.js';
-import { bindComfyCloudTask } from '../qianmu-comfy-cloud-protocol.js';
+import { bindComfyCloudTask } from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 import { imageServiceAccount, imageServiceAccountStillMatches, imageServiceTaskView } from './qianmu-image-service-access.js';
 import { describeImageServiceRequest } from './qianmu-image-service-queue.js';
 import { parseBoundedJson } from '../qianmu-json-input.js';

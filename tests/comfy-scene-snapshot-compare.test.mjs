@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateComfySceneSnapshot,sameComfySceneSnapshot,COMFY_SCENE_SNAPSHOT_SCHEMA} from '../qianmu-comfy-scene-backup.js';
+import {validateComfySceneSnapshot,sameComfySceneSnapshot,COMFY_SCENE_SNAPSHOT_SCHEMA} from '../features/comfy/qianmu-comfy-scene-backup.js';
 import {comfySceneIdbFixture} from './helpers/comfy-scene-idb-fixture.mjs';
 import {completedComfySceneSource} from './helpers/comfy-scene-source-fixture.mjs';
 

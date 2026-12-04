@@ -1,6 +1,6 @@
 import { createStoryboardBundleRestoreSession } from './qianmu-storyboard-bundle-restore.js';
-import { createComfyWorkflowStore } from './qianmu-comfy-library.js';
-import { createComfyPoolStore } from './qianmu-comfy-pool-store.js';
+import { createComfyWorkflowStore } from './features/comfy/qianmu-comfy-library.js';
+import { createComfyPoolStore } from './features/comfy/qianmu-comfy-pool-store.js';
 import { createCharacterArchiveStore } from './features/character/qianmu-character-archive-store.js';
 import { createVibeAssetStore } from './features/vibe/qianmu-vibe-asset-store.js?v=1.59.202';
 import { createStoryboardPackageJournal } from './qianmu-storyboard-package-journal.js?v=1.59.414';

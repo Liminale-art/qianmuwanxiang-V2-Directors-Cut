@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {executeComfyCloudJob} from '../qianmu-comfy-cloud-execution.js';
-import {bindComfyCloudProtocol} from '../qianmu-comfy-cloud-protocol.js';
+import {executeComfyCloudJob} from '../features/comfy/qianmu-comfy-cloud-execution.js';
+import {bindComfyCloudProtocol} from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 
 function setup({created=true,bound=false,states=['running','queued','ready']}={}){
   let submits=0,reads=0,time=0,active=true;const events=[];

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {runStorageInventoryJobs} from '../qianmu-storage-backup-view.js';
-import {collectComfyStorage,clearComfySceneStorage} from '../qianmu-comfy-storage.js';
+import {collectComfyStorage,clearComfySceneStorage} from '../features/comfy/qianmu-comfy-storage.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 const namespace='st-user:storage-test';
 const summary=(key,bytes,count=1)=>({status:'ready',bytes,count,documentBytes:bytes,indexBytes:0,...(key==='scenes'?{generation:2}:{archived:0,versions:count})});

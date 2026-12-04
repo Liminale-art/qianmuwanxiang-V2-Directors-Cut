@@ -1,8 +1,8 @@
 import { Buffer } from 'node:buffer';
-import { prepareComfyWorkflow, comfyCandidateCount } from '../qianmu-comfy-workflow.js?v=1.59.440';
-import { collectComfyStillResults, comfyTaskId, comfyStillMime, comfyReferenceStillMime } from '../qianmu-comfy-results.js?v=1.59.440';
+import { prepareComfyWorkflow, comfyCandidateCount } from '../features/comfy/qianmu-comfy-workflow.js?v=1.59.440';
+import { collectComfyStillResults, comfyTaskId, comfyStillMime, comfyReferenceStillMime } from '../features/comfy/qianmu-comfy-results.js?v=1.59.440';
 import { normalizeComfyReceipt } from './qianmu-comfy-receipt.js';
-import { auditComfyWorkflow, requireComfyExecution, normalizeComfyExecution, COMFY_EXECUTION_VERSION } from '../qianmu-comfy-audit.js?v=1.59.440';
+import { auditComfyWorkflow, requireComfyExecution, normalizeComfyExecution, COMFY_EXECUTION_VERSION } from '../features/comfy/qianmu-comfy-audit.js?v=1.59.440';
 import { imageTransportProvider, prepareImageTransportRequest, resolveImageTransportBinding } from '../features/gallery/qianmu-image-transport.js';
 import { IMAGE_PROTOCOL_BINDING_VERSION, IMAGE_COMPATIBLE_PROTOCOLS } from '../features/gallery/qianmu-image-models.js';
 import {normalizeNovelVibeEntries,novelVibeParameters,NOVEL_VIBE_VERSION} from '../features/vibe/qianmu-novel-vibe.js';

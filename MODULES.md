@@ -3,7 +3,7 @@
 > 由 `scripts/generate-module-map.mjs` 生成，勿手改；新增或删除根目录文件后运行 `node scripts/generate-module-map.mjs`。
 > 只是导航：文件仍平铺在根目录，分组按文件名前缀推断，“首行说明”取自文件开头注释（无则留空）。“发行”指是否列入 `release-files.json`。
 
-根目录文件 336 个，其中 `qianmu-*` 模块 320 个。
+根目录文件 276 个，其中 `qianmu-*` 模块 260 个。
 
 ## 入口、宿主与安装
 
@@ -35,7 +35,7 @@
 | `assets/tab-icons/` | 2 |
 | `bundle/` | 210 |
 | `evaluation/` | 2 |
-| `features/` | 387 |
+| `features/` | 447 |
 | `scripts/` | 160 |
 | `server/` | 66 |
 | `tests/` | 1089 |
@@ -164,74 +164,14 @@
 | `qianmu-storyboard-worldbooks.js` | 是 |  |
 | `qianmu-storyboard.js` | 是 |  |
 
-## Comfy／RunningHub 出图（65）
+## Comfy／RunningHub 出图（5）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
-| `qianmu-comfy-audit.js` | 是 | Static accounting for explicitly supported native Comfy nodes, never graph execution. |
-| `qianmu-comfy-auto-binding.js` | 是 | Persist only the chosen pool version. This reference is not an automation switch or execution permission. |
-| `qianmu-comfy-auto-runtime.js` | 是 | Request-scoped candidate preparation. No provider submission, workflow edits, permanent locks or LLM calls. |
-| `qianmu-comfy-character-contract.js` | 是 | Engine-specific character recipes. This module never reads files, contacts Comfy or edits a saved workflow. |
-| `qianmu-comfy-character-plan.js` | 是 | Optional preparation only. The caller must still run node readiness, output auditing and admission before dispatch. |
-| `qianmu-comfy-character-readiness.js` | 是 | Read-only per-shot verification, using the same explicitly selected requester as generation. |
-| `qianmu-comfy-classification.js` | 是 | Lightweight declarations; no candidate selection, storage, network or execution authority. |
-| `qianmu-comfy-cloud-execution.js` | 是 | One original shot through the existing cloud client. No topology mutation, |
-| `qianmu-comfy-cloud-protocol.js` | 是 | Cloud request plans only. No IO, credentials, workflow edits or automatic protocol fallback. |
-| `qianmu-comfy-cloud-readiness-client.js` | 是 | Reuse the existing account-bound cloud request path, without journal writes |
-| `qianmu-comfy-cloud-request.js` | 是 | Browser-safe projection of an already prepared storyboard gateway request. |
-| `qianmu-comfy-cloud-upload-contract.js` | 是 | Metadata-only upload plans and replies. Neither function grants file access, |
-| `qianmu-comfy-cloud-workflow.js` | 是 | Bind host-issued uploads only at reference slots in the ORIGINAL template. |
-| `qianmu-comfy-console.js` | 是 | Explicit workflow metadata only. Never an API target, authentication source or workflow import. |
-| `qianmu-comfy-delivery-store.js` | 是 | Lazy, bounded delivery journal. Never stores a workflow, prompt, image or Key. |
-| `qianmu-comfy-library-backup.js` | 是 |  |
 | `qianmu-comfy-library-view.js` | 是 | Loaded only when opening the workflow library. Drafts never live in global ST settings. |
-| `qianmu-comfy-library.js` | 是 | Account-scoped workflow documents. No generation or connection credentials. |
-| `qianmu-comfy-lock-runtime.js` | 是 | Scene claims surround, but never replace, the independent image-admission and provider gates. |
-| `qianmu-comfy-lock-store.js` | 是 | Independent lazy metadata store; never opens or upgrades voice, media or previous storyboard stores. |
-| `qianmu-comfy-native-contract.js` | 是 |  |
-| `qianmu-comfy-native-migration.js` | 是 |  |
-| `qianmu-comfy-native-store.js` | 是 |  |
-| `qianmu-comfy-new-execution.js` | 是 | Fresh generation only. Never apply this projection to archived jobs or retry payloads. |
-| `qianmu-comfy-pool-backup.js` | 是 |  |
-| `qianmu-comfy-pool-native-contract.js` | 是 |  |
-| `qianmu-comfy-pool-native-store.js` | 是 |  |
-| `qianmu-comfy-pool-store.js` | 是 | Lazy, account-scoped selection configuration. No workflow graphs, media, credentials or execution permissions. |
 | `qianmu-comfy-pool-view.js` | 是 | Candidate maintenance is not a generation surface. Only explicit saved workflow versions may be enrolled. |
-| `qianmu-comfy-preflight.js` | 是 | Local configuration checks before LLM spending; no remote readiness or paid probe is implied. |
-| `qianmu-comfy-prompt.js` | 是 | Final prompt projection for a classified workflow (fixed route or editable workbench). Never rewrites a graph. |
-| `qianmu-comfy-queue.js` | 是 | Page-local ordering only, never provider authorization or a durable lease. |
-| `qianmu-comfy-readiness.js` | 是 | Read-only legacy /object_info contract inspection. Never execute a workflow or a descriptor's remote route. |
-| `qianmu-comfy-recovery-action.js` | 是 | Manual receipt of an existing image. Never submit a new generation request. |
-| `qianmu-comfy-recovery-client.js` | 是 | Comfy delivery and single cloud acceptance. Selected file metadata only; |
-| `qianmu-comfy-reference-contract.js` | 是 | Lightweight file receipts only. No image bytes, implicit avatars or network access. |
-| `qianmu-comfy-references.js` | 是 | Explicitly selected, immutable ST files. Loaded only for Comfy reference work. |
-| `qianmu-comfy-resource-backup.js` | 是 | Portable configuration only. No execution, connection authority, media upload or workflow rewriting. |
-| `qianmu-comfy-results.js` | 是 | Shared native-Comfy result contract; no provider submission, storage or polling. |
-| `qianmu-comfy-route-contract.js` | 是 | Lightweight, version-pinned route identity. Not a workflow, credential, permission or execution receipt. |
-| `qianmu-comfy-route-view.js` | 是 |  |
 | `qianmu-comfy-route.js` | 是 | Lazy preparation may preserve same-account legacy originals. Saved graphs are |
-| `qianmu-comfy-scene-backup.js` | 是 |  |
-| `qianmu-comfy-scene-branch-result.js` | 是 |  |
-| `qianmu-comfy-scene-catalogue.js` | 是 |  |
-| `qianmu-comfy-scene-directory-write.js` | 是 |  |
-| `qianmu-comfy-scene-directory.js` | 是 |  |
-| `qianmu-comfy-scene-journal.js` | 是 |  |
-| `qianmu-comfy-scene-lock.js` | 是 | Pure lifecycle for a program-confirmed scene. No scope inference, workflow execution or storage. |
-| `qianmu-comfy-scene-native-contract.js` | 是 |  |
-| `qianmu-comfy-scene-native-store.js` | 是 |  |
-| `qianmu-comfy-scene-preservation.js` | 是 |  |
-| `qianmu-comfy-scene-result.js` | 是 | Ephemeral authority issued only by the validated original-image archive path. |
-| `qianmu-comfy-scene-review.js` | 是 |  |
-| `qianmu-comfy-scene-task-navigation.js` | 是 | Read-only navigation to an existing log. This is not an archive proof, |
-| `qianmu-comfy-scene-view.js` | 是 |  |
-| `qianmu-comfy-selection.js` | 是 | Pure selection contract. This module cannot open storage, call an LLM, mutate a graph or authorize execution. |
-| `qianmu-comfy-storage-accounting.js` | 是 |  |
-| `qianmu-comfy-storage.js` | 是 | On-demand metadata inventory. Does not load workflow documents, render galleries or submit requests. |
-| `qianmu-comfy-submission.js` | 是 | Lazy, identity-only preparation. No workflow copy, storage or provider IO. |
-| `qianmu-comfy-targets-view.js` | 是 | Lazy current-connection management. Never sends model keys or contacts Comfy. |
-| `qianmu-comfy-workbench-binding.js` | 是 | Small workbench provenance only. Parameters and prompt additions remain editable, not pinned to recipe defaults. |
 | `qianmu-comfy-workbench.js` | 是 | Presentation-only, loaded on entry to the Comfy workbench. No network, storage or node execution. |
-| `qianmu-comfy-workflow.js` | 是 | Qianmu's explicit API Workflow input slots. No node-name guessing, network or persistence. |
 | `qianmu-runninghub-usage.js` | 是 | Task-level reported usage, never a price estimate or per-image sum. |
 
 ## 图库与图片（4）

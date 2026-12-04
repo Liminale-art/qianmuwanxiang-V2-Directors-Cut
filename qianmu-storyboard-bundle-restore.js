@@ -1,7 +1,7 @@
 import { openStoryboardBundle } from './qianmu-storyboard-bundle.js?v=1.59.202';
 import { inspectStoryboardResourceBundle, collectStoryboardBundleRestoreOriginals } from './qianmu-storyboard-bundle-resources.js';
-import { planComfyLibraryRestore, comfyLibraryBackupDigest as digest } from './qianmu-comfy-library-backup.js';
-import { planComfyPoolRestore } from './qianmu-comfy-pool-backup.js';
+import { planComfyLibraryRestore, comfyLibraryBackupDigest as digest } from './features/comfy/qianmu-comfy-library-backup.js';
+import { planComfyPoolRestore } from './features/comfy/qianmu-comfy-pool-backup.js';
 import { planCharacterLibraryRestore } from './features/character/qianmu-character-library-backup.js';
 import { imageRestoreReceipt } from './features/gallery/qianmu-image-restore-contract.js';
 import { vibeDigest } from './features/vibe/qianmu-vibe-file.js';

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {createComfySceneLockStore} from '../../qianmu-comfy-lock-store.js';
-import {createComfySceneJournal} from '../../qianmu-comfy-scene-journal.js';
+import {createComfySceneLockStore} from '../../features/comfy/qianmu-comfy-lock-store.js';
+import {createComfySceneJournal} from '../../features/comfy/qianmu-comfy-scene-journal.js';
 
 // Actual production two-table code over serialized atomic IDB protocol double.
 // Deliberately no browser/network emulation or real-user database access.

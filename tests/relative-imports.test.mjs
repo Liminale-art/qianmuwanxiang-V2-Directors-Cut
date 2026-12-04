@@ -46,10 +46,12 @@ test('every ../ module reference in tests and scripts resolves to a tracked file
 test('relayout dry run reports moved references and refuses renames', async () => {
   const { planRelayout } = await import('../scripts/relayout.mjs');
   const plugin = await readFile(path.join(root, 'server-plugin.js'), 'utf8');
-  const name = [...plugin.matchAll(/from '\.\/(qianmu-[\w-]+\.js)/g)].map(match => match[1]).find(file => trackedSet.has(file));
-  const plan = await planRelayout([{ from: name, to: `relayout-probe/${name}` }]);
-  assert.ok(plan.edits.get('server-plugin.js').next.includes(`'./relayout-probe/${name}`));
-  assert.ok(plan.edits.get('release-files.json').next.includes(`"relayout-probe/${name}"`));
+  // 服务端直接引用的前端模块可能已在 features/ 下：探针连目录一起取，移到 relayout-probe/ 下同名文件。
+  const name = [...plugin.matchAll(/from '\.\/((?:[\w-]+\/)*qianmu-[\w-]+\.js)/g)].map(match => match[1]).find(file => trackedSet.has(file));
+  const base = path.posix.basename(name);
+  const plan = await planRelayout([{ from: name, to: `relayout-probe/${base}` }]);
+  assert.ok(plan.edits.get('server-plugin.js').next.includes(`'./relayout-probe/${base}`));
+  assert.ok(plan.edits.get('release-files.json').next.includes(`"relayout-probe/${base}"`));
   await assert.rejects(planRelayout([{ from: name, to: 'relayout-probe/other.js' }]), /renaming/);
 });
 

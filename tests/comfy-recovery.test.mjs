@@ -9,7 +9,7 @@ import { imageServiceAccount } from '../server/qianmu-image-service-access.js';
 import { normalizeComfyReceipt } from '../server/qianmu-comfy-receipt.js';
 import { recoverComfyImage } from '../server/qianmu-image-gateway.js';
 import { pinnedComfyFetch } from '../server/qianmu-comfy-server-transport.js';
-import { acknowledgeComfyImage } from '../qianmu-comfy-submission.js';
+import { acknowledgeComfyImage } from '../features/comfy/qianmu-comfy-submission.js';
 import { storyboardFunctionSource } from './helpers/storyboard-form-fixture.mjs';
 
 const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==';

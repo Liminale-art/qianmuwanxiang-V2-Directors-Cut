@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { captureStoryboardResourceBundle } from '../../qianmu-storyboard-bundle-resources.js';
-import { normalizeComfyLibraryDocument, inspectComfyLibraryDocument } from '../../qianmu-comfy-library.js';
-import { COMFY_LIBRARY_BACKUP_SCHEMA } from '../../qianmu-comfy-library-backup.js';
-import { COMFY_POOL_BACKUP_SCHEMA } from '../../qianmu-comfy-pool-backup.js';
-import { normalizeComfyAutoPool, COMFY_SELECTION_SCHEMA } from '../../qianmu-comfy-selection.js';
+import { normalizeComfyLibraryDocument, inspectComfyLibraryDocument } from '../../features/comfy/qianmu-comfy-library.js';
+import { COMFY_LIBRARY_BACKUP_SCHEMA } from '../../features/comfy/qianmu-comfy-library-backup.js';
+import { COMFY_POOL_BACKUP_SCHEMA } from '../../features/comfy/qianmu-comfy-pool-backup.js';
+import { normalizeComfyAutoPool, COMFY_SELECTION_SCHEMA } from '../../features/comfy/qianmu-comfy-selection.js';
 import { normalizeCharacterArchive, newCharacterArchive } from '../../features/character/qianmu-character-archive.js';
 import { CHARACTER_LIBRARY_BACKUP_SCHEMA } from '../../features/character/qianmu-character-library-backup.js';
-import { comfyWorkflowReferenceHash } from '../../qianmu-comfy-references.js';
+import { comfyWorkflowReferenceHash } from '../../features/comfy/qianmu-comfy-references.js';
 import { vibeDigest } from '../../features/vibe/qianmu-vibe-file.js';
 
 const namespace = 'st-user:bundle', chatKey = 'chat-one', clone = structuredClone;

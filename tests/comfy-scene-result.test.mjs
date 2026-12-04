@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {issueComfySceneArchiveProof,readComfySceneArchiveProof as read} from '../qianmu-comfy-scene-result.js';
+import {issueComfySceneArchiveProof,readComfySceneArchiveProof as read} from '../features/comfy/qianmu-comfy-scene-result.js';
 const issue=(job,row,verify)=>issueComfySceneArchiveProof(job,row,verify,{origin:'https://st.test'});
-import {bindComfyCloudProtocol,bindComfyCloudTask} from '../qianmu-comfy-cloud-protocol.js';
+import {bindComfyCloudProtocol,bindComfyCloudTask} from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 const fixture=()=>{
   const scope={namespace:'st-user:archive',chatKey:'chat',continuityId:'scene',narrativeLayer:'present'};
   const job={id:'original',source:'comfy',chatKey:'chat',imageAdmission:{version:1,namespace:scope.namespace,attemptId:'original'},

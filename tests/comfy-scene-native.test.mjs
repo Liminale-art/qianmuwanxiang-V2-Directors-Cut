@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {COMFY_SELECTION_SCHEMA} from '../qianmu-comfy-selection.js';
-import {createNativeComfySceneStore} from '../qianmu-comfy-scene-native-store.js';
-import {COMFY_SCENE_NATIVE_SLOT as slot,validateSceneIndex} from '../qianmu-comfy-scene-native-contract.js';
+import {COMFY_SELECTION_SCHEMA} from '../features/comfy/qianmu-comfy-selection.js';
+import {createNativeComfySceneStore} from '../features/comfy/qianmu-comfy-scene-native-store.js';
+import {COMFY_SCENE_NATIVE_SLOT as slot,validateSceneIndex} from '../features/comfy/qianmu-comfy-scene-native-contract.js';
 import {characterNativeFixture,namespace} from './helpers/character-native-fixture.mjs';
 import {comfySceneIdbFixture,comfySceneJournalFixture} from './helpers/comfy-scene-idb-fixture.mjs';
 

@@ -29,7 +29,7 @@ import { createComfyService } from './server/qianmu-comfy-service.js';
 import { createComfyCloudService } from './server/qianmu-comfy-cloud-service.js';
 import { authorizeComfyCloudTarget } from './server/qianmu-comfy-cloud-access.js';
 import { checkComfyCloudConnection } from './server/qianmu-comfy-cloud-check.js';
-import { resolveStoryboardComfyCloud, requireComfyCloudImageSubmission } from './qianmu-comfy-cloud-protocol.js';
+import { resolveStoryboardComfyCloud, requireComfyCloudImageSubmission } from './features/comfy/qianmu-comfy-cloud-protocol.js';
 import { createNativeBackupPolicyService, nativeBackupPolicyErrorPayload } from './server/qianmu-st-backup-policy-service.js';
 import {
   checkImageConnection,

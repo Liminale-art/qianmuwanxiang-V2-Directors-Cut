@@ -1,4 +1,4 @@
-import {comfyReferenceStillMime} from './qianmu-comfy-results.js?v=1.59.440';
+import {comfyReferenceStillMime} from './features/comfy/qianmu-comfy-results.js?v=1.59.440';
 import {captureStoryboardVibeRecipe} from './features/vibe/qianmu-vibe-recipe.js';
 import {VIBE_ENCODING_MODELS} from './features/vibe/qianmu-vibe-file.js';
 

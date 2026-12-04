@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {projectNewComfyExecution} from '../qianmu-comfy-new-execution.js';
-import {prepareComfyWorkflow} from '../qianmu-comfy-workflow.js';
+import {projectNewComfyExecution} from '../features/comfy/qianmu-comfy-new-execution.js';
+import {prepareComfyWorkflow} from '../features/comfy/qianmu-comfy-workflow.js';
 const graph={
   positive:{class_type:'CLIPTextEncode',inputs:{text:'fixed positive, %qianmu_prompt%'}},
   negative:{class_type:'CLIPTextEncode',inputs:{text:'fixed negative, %qianmu_negative%'}},

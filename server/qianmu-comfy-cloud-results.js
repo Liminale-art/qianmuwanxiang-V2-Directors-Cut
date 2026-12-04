@@ -2,7 +2,7 @@
 // grant: callers still need the original ledger/target authorization and bytes.
 import { normalizeComfyCloudReceipt } from './qianmu-comfy-cloud-receipt.js';
 import { readComfyCloudTaskStatus } from './qianmu-comfy-cloud-response.js';
-import { comfyCloudAssetId } from '../qianmu-comfy-cloud-protocol.js';
+import { comfyCloudAssetId } from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 
 const nodeId = value => typeof value === 'string' && /^[a-zA-Z0-9_:-]{1,120}$/.test(value);
 const mimes = new Set(['image/png', 'image/jpeg', 'image/webp']);

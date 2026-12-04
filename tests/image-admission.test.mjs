@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 import { generateDirectImage, isDirectImageTransportError } from '../features/gallery/qianmu-image-direct.js';
 import { createImageAdmission, createImageAdmissionIdentity, createImageHistorySeeds, resolveImageAccountNamespace } from '../qianmu-image-admission.js';
 import { beginImageAttempt, continueImageAttempt, claimImageAttempt, preflightImageAttempts, importImageAttempts, settleImageAttempt, imageAttemptScopeKey, summarizeImageAttempts, IMAGE_RESERVATION_TTL_MS } from '../features/gallery/qianmu-image-attempts.js';
-import { inspectComfyImageExecution, requireComfyExecution } from '../qianmu-comfy-audit.js';
+import { inspectComfyImageExecution, requireComfyExecution } from '../features/comfy/qianmu-comfy-audit.js';
 
 const NOW = 1_780_000_000_000;
 const job = (extra = {}) => ({ id: 'job-a', chatKey: 'chat-a', messageRef: { messageKey: 'floor-a', revisionId: 'rev-a' },

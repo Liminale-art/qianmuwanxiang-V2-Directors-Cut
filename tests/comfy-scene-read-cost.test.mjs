@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeComfySceneStore} from '../qianmu-comfy-scene-native-store.js';
+import {createNativeComfySceneStore} from '../features/comfy/qianmu-comfy-scene-native-store.js';
 import {characterNativeFixture,namespace} from './helpers/character-native-fixture.mjs';
 import {comfySceneIdbFixture,comfySceneJournalFixture} from './helpers/comfy-scene-idb-fixture.mjs';
 import {completedComfySceneSource} from './helpers/comfy-scene-source-fixture.mjs';

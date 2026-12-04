@@ -15,8 +15,8 @@ await context.route('**/*',async route=>{
 async function openPage(){
   const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));await page.goto('https://qianmu.test/');
   await page.evaluate(async()=>{
-    const {createComfyDeliveryStore}=await import('/qianmu-comfy-delivery-store.js');
-    const {bindComfyCloudProtocol,bindComfyCloudTask}=await import('/qianmu-comfy-cloud-protocol.js');
+    const {createComfyDeliveryStore}=await import('/features/comfy/qianmu-comfy-delivery-store.js');
+    const {bindComfyCloudProtocol,bindComfyCloudTask}=await import('/features/comfy/qianmu-comfy-cloud-protocol.js');
     window.makeStore=()=>createComfyDeliveryStore({dbName:'qianmu-delivery-browser-synthetic'});
     window.store=makeStore();window.ns='st-user:synthetic';
     window.connection=bindComfyCloudProtocol('https://cloud.comfy.org','comfy-cloud-v2');
@@ -33,11 +33,11 @@ async function openPage(){
 try{
   const page=await openPage();
   ok('a recovered archive settles the matching durable scene after reopening IndexedDB, without reviving cleared locks',await page.evaluate(async()=>{
-    const {createComfySceneLockStore}=await import('/qianmu-comfy-lock-store.js');
-    const {createComfySceneCoordinator}=await import('/qianmu-comfy-lock-runtime.js');
-    const {createComfyRecoveryClient}=await import('/qianmu-comfy-recovery-client.js');
-    const {createComfyDeliveryStore}=await import('/qianmu-comfy-delivery-store.js');
-    const {receiveComfyImage}=await import('/qianmu-comfy-recovery-action.js');
+    const {createComfySceneLockStore}=await import('/features/comfy/qianmu-comfy-lock-store.js');
+    const {createComfySceneCoordinator}=await import('/features/comfy/qianmu-comfy-lock-runtime.js');
+    const {createComfyRecoveryClient}=await import('/features/comfy/qianmu-comfy-recovery-client.js');
+    const {createComfyDeliveryStore}=await import('/features/comfy/qianmu-comfy-delivery-store.js');
+    const {receiveComfyImage}=await import('/features/comfy/qianmu-comfy-recovery-action.js');
     const scope={namespace:ns,chatKey:'chat',continuityId:'late-scene',narrativeLayer:'present'};
     const lock={schema:'qianmu.comfy.selection.v1',scope,poolKey:'a'.repeat(64),candidateId:'fixed',executionKey:'b'.repeat(64)};
     const options={dbName:'scene-archive-browser-synthetic'},first=createComfySceneLockStore(options);
@@ -68,7 +68,7 @@ try{
     }finally{client.close();await manager.close();}
   }));
   ok('Comfy ordering loads locally and groups alternate roots without blocking independent instances or NAI',await page.evaluate(async()=>{
-    const {canRunStoryboardComfyJob}=await import('/qianmu-comfy-queue.js');
+    const {canRunStoryboardComfyJob}=await import('/features/comfy/qianmu-comfy-queue.js');
     const job=baseUrl=>({source:'comfy',connection:{baseUrl}}),active=[job('https://cloud.comfy.org')];
     return !canRunStoryboardComfyJob(job('https://CLOUD.comfy.org:443/api/v2'),active)
       &&canRunStoryboardComfyJob(job('http://127.0.0.1:8188'),active)
@@ -76,9 +76,9 @@ try{
       &&!canRunStoryboardComfyJob(job(''),active);
   }));
   ok('lazy Cloud readiness uses the scoped client and leaves no generation journal in real IndexedDB',await page.evaluate(async()=>{
-    const {checkCloudComfyReadiness}=await import('/qianmu-comfy-readiness.js');
-    const {createComfyRecoveryClient}=await import('/qianmu-comfy-recovery-client.js');
-    const {createComfyDeliveryStore}=await import('/qianmu-comfy-delivery-store.js');
+    const {checkCloudComfyReadiness}=await import('/features/comfy/qianmu-comfy-readiness.js');
+    const {createComfyRecoveryClient}=await import('/features/comfy/qianmu-comfy-recovery-client.js');
+    const {createComfyDeliveryStore}=await import('/features/comfy/qianmu-comfy-delivery-store.js');
     const {imageChannelKey}=await import('/features/gallery/qianmu-image-channel.js');
     const calls=[],dbName='cloud-readiness-browser-synthetic';
     const input={baseUrl:connection.origin,apiKey:'synthetic-key',workflow:{text:{class_type:'CLIPTextEncode',inputs:{text:'%qianmu_prompt%'}}}};
@@ -95,10 +95,10 @@ try{
     return result.ready&&result.executionAuthorized===false&&rows.length===0&&calls.length===2&&input.apiKey==='synthetic-key';
   }));
   ok('real browser outer execution submits manual and supported automatic references without losing the selection or bypassing old host gates',await page.evaluate(async()=>{
-    const {createComfyRecoveryClient}=await import('/qianmu-comfy-recovery-client.js');
-    const {createComfyDeliveryStore}=await import('/qianmu-comfy-delivery-store.js');
-    const {comfyWorkflowReferenceHash}=await import('/qianmu-comfy-references.js');
-    const {bindComfyCloudProtocol,bindComfyCloudTask}=await import('/qianmu-comfy-cloud-protocol.js');
+    const {createComfyRecoveryClient}=await import('/features/comfy/qianmu-comfy-recovery-client.js');
+    const {createComfyDeliveryStore}=await import('/features/comfy/qianmu-comfy-delivery-store.js');
+    const {comfyWorkflowReferenceHash}=await import('/features/comfy/qianmu-comfy-references.js');
+    const {bindComfyCloudProtocol,bindComfyCloudTask}=await import('/features/comfy/qianmu-comfy-cloud-protocol.js');
     const {imageChannelKey}=await import('/features/gallery/qianmu-image-channel.js');
     for(const provider of ['comfy-cloud','runninghub'])for(const automatic of (provider==='comfy-cloud'?[false,true]:[false]))for(const enabled of [false,true]){
       const binding=bindComfyCloudProtocol(provider==='comfy-cloud'?'https://cloud.comfy.org':'https://www.runninghub.cn',provider==='comfy-cloud'?'comfy-cloud-v2':'runninghub-workflow-v1');
@@ -180,7 +180,7 @@ try{
     const reader=makeStore();try{return await reader.get(ns,'closed')===null&&(await reader.usage(ns)).count===2;}finally{reader.close();}
   }));
   ok('real journal and Web Locks retain pending cloud ACK without downloading again',await other.evaluate(async()=>{
-    const {createComfyRecoveryClient}=await import('/qianmu-comfy-recovery-client.js');
+    const {createComfyRecoveryClient}=await import('/features/comfy/qianmu-comfy-recovery-client.js');
     await store.put(accepted);let calls=[],cleanup='pending';
     const delivery={schema:'qianmu.comfy-cloud-delivery.v1',state:'stored',cacheReceipt:available.receipt,imageCount:2,bytes:8,storedAt:1};
     const client=createComfyRecoveryClient({store,account:async()=>ns,fetchImpl:async(url,init)=>{
@@ -201,7 +201,7 @@ try{
   const ui=await openPage();
   await ui.evaluate(async()=>{
     // The Comfy inbox view was retired; the recovery client it wrapped remains live and is exercised directly.
-    const {createComfyRecoveryClient}=await import('/qianmu-comfy-recovery-client.js');
+    const {createComfyRecoveryClient}=await import('/features/comfy/qianmu-comfy-recovery-client.js');
     window.cloudReadable=true;window.cleanupCalls=0;window.received=[];window.capabilityMode='ready';
     const item={attemptId:'cloud-original',createdAt:1,status:'succeeded',task,taskLocator:accepted.taskLocator,archiveState:'archived',
       cacheReceipt:available.receipt,canRetryCleanup:true,resultAvailable:false,imageCount:2,cacheBytes:8};
@@ -238,9 +238,9 @@ try{
   await ui.evaluate(()=>uiClient.close());
   const submitPage=await openPage();
   ok('real IndexedDB single-submit consumes its ticket before competing clicks and survives a fresh page',await submitPage.evaluate(async()=>{
-    const {createComfyRecoveryClient}=await import('/qianmu-comfy-recovery-client.js');
-    const {prepareComfyWorkflow}=await import('/qianmu-comfy-workflow.js');
-    const {auditComfyWorkflow,requireComfyExecution}=await import('/qianmu-comfy-audit.js');
+    const {createComfyRecoveryClient}=await import('/features/comfy/qianmu-comfy-recovery-client.js');
+    const {prepareComfyWorkflow}=await import('/features/comfy/qianmu-comfy-workflow.js');
+    const {auditComfyWorkflow,requireComfyExecution}=await import('/features/comfy/qianmu-comfy-audit.js');
     const {imageChannelKey}=await import('/features/gallery/qianmu-image-channel.js');let posts=0;
     const client=createComfyRecoveryClient({store,account:async()=>ns,fetchImpl:async(url,init)=>{
       if(url.endsWith('/capabilities'))return Response.json({ok:true,version:1,accountBindingVersion:1,catalogVersion:1,
@@ -267,7 +267,7 @@ try{
   }));
   const recipePage=await openPage();
   ok('full cloud recipe delivery preserves its paragraph anchor while sharing real image checkpoints and ACK',await recipePage.evaluate(async()=>{
-    const {createComfyRecoveryClient}=await import('/qianmu-comfy-recovery-client.js');
+    const {createComfyRecoveryClient}=await import('/features/comfy/qianmu-comfy-recovery-client.js');
     const row=await store.get(ns,'ticket-cloud'),receipt='e'.repeat(64);let shot;
     const client=createComfyRecoveryClient({store,account:async()=>ns,fetchImpl:async(url,init)=>{
       const body=JSON.parse(init.body),ack=url.endsWith('/acknowledge');if(ack&&body.apiKey)throw Error('ACK cannot use Key');
@@ -289,8 +289,8 @@ try{
   }));
   const rhPage=await openPage();
   ok('RH originals share real IndexedDB image checkpoints, preserve task/order and retry archive without Key or redownload',await rhPage.evaluate(async()=>{
-    const {createComfyRecoveryClient}=await import('/qianmu-comfy-recovery-client.js');
-    const {bindComfyCloudProtocol,bindComfyCloudTask}=await import('/qianmu-comfy-cloud-protocol.js');
+    const {createComfyRecoveryClient}=await import('/features/comfy/qianmu-comfy-recovery-client.js');
+    const {bindComfyCloudProtocol,bindComfyCloudTask}=await import('/features/comfy/qianmu-comfy-cloud-protocol.js');
     const connection=bindComfyCloudProtocol('https://www.runninghub.cn','runninghub-workflow-v1'),task=bindComfyCloudTask(connection,'1904152026220003329');
     const row={...accepted,attemptId:'rh-original',cloudConnection:connection,cloudTask:task,baseUrl:connection.origin};
     await store.put(row);window.rhRow=row;
@@ -319,10 +319,10 @@ try{
   }));
   const rhSubmit=await openPage();
   ok('RH explicit-tier generation uses one actual client ticket, freezes the original and survives page reopen',await rhSubmit.evaluate(async()=>{
-    const {createComfyRecoveryClient}=await import('/qianmu-comfy-recovery-client.js');
-    const {bindComfyCloudProtocol,bindComfyCloudTask}=await import('/qianmu-comfy-cloud-protocol.js');
-    const {prepareComfyWorkflow}=await import('/qianmu-comfy-workflow.js');
-    const {auditComfyWorkflow,requireComfyExecution}=await import('/qianmu-comfy-audit.js');
+    const {createComfyRecoveryClient}=await import('/features/comfy/qianmu-comfy-recovery-client.js');
+    const {bindComfyCloudProtocol,bindComfyCloudTask}=await import('/features/comfy/qianmu-comfy-cloud-protocol.js');
+    const {prepareComfyWorkflow}=await import('/features/comfy/qianmu-comfy-workflow.js');
+    const {auditComfyWorkflow,requireComfyExecution}=await import('/features/comfy/qianmu-comfy-audit.js');
     const {imageChannelKey}=await import('/features/gallery/qianmu-image-channel.js');
     const connection=bindComfyCloudProtocol('https://www.runninghub.cn','runninghub-workflow-v1'),task=bindComfyCloudTask(connection,'1904152026220003330');
     let posts=0;const client=createComfyRecoveryClient({store,account:async()=>ns,fetchImpl:async(url,init)=>{

@@ -2,7 +2,7 @@
 // completion inferred from a provider accepting a task. The host owns the store.
 import { createHash, randomUUID } from 'node:crypto';
 import { imageServiceAccount, imageServiceAccountStillMatches } from './qianmu-image-service-access.js';
-import { planComfyCloudOperation, requireComfyCloudTaskId, bindComfyCloudTask } from '../qianmu-comfy-cloud-protocol.js';
+import { planComfyCloudOperation, requireComfyCloudTaskId, bindComfyCloudTask } from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 import { normalizeComfyCloudIntent, assertComfyCloudReceiptForIntent } from './qianmu-comfy-cloud-receipt.js';
 import { normalizeComfyCloudChannel } from './qianmu-comfy-cloud-channel-state.js';
 import { normalizeComfyCloudStage } from './qianmu-comfy-cloud-stage-contract.js';

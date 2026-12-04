@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createComfyPoolStore} from '../qianmu-comfy-pool-store.js';
-import {comfyPoolBackupDigest,validateComfyPoolBackup} from '../qianmu-comfy-pool-backup.js';
-import {COMFY_POOL_NATIVE_SLOT as slot} from '../qianmu-comfy-pool-native-contract.js';
-import {pinComfyAutoPool,readPinnedComfyAutoPool,prepareComfyAutoSession} from '../qianmu-comfy-auto-runtime.js';
+import {createComfyPoolStore} from '../features/comfy/qianmu-comfy-pool-store.js';
+import {comfyPoolBackupDigest,validateComfyPoolBackup} from '../features/comfy/qianmu-comfy-pool-backup.js';
+import {COMFY_POOL_NATIVE_SLOT as slot} from '../features/comfy/qianmu-comfy-pool-native-contract.js';
+import {pinComfyAutoPool,readPinnedComfyAutoPool,prepareComfyAutoSession} from '../features/comfy/qianmu-comfy-auto-runtime.js';
 import {normalizeStoryboardShotSpec} from '../qianmu-storyboard.js';
 import {bindStoryboardPromptRenderings} from '../qianmu-prompt-formats.js';
 import {renderComfyPools,createComfyPoolController} from '../qianmu-comfy-pool-view.js';

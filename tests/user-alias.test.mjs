@@ -6,7 +6,7 @@ import {runUserAliasOperation} from '../features/character/qianmu-user-alias-run
 import {selectCharacterBinding} from '../features/character/qianmu-character-archive.js';
 import {prepareCharacterCasting} from '../features/character/qianmu-character-casting.js';
 import {inspectStoryboardSubjectMapReview} from '../qianmu-storyboard-subject-map.js';
-import {comfyLibraryBackupDigest as digest} from '../qianmu-comfy-library-backup.js';
+import {comfyLibraryBackupDigest as digest} from '../features/comfy/qianmu-comfy-library-backup.js';
 import {mappingHead,validateMappingDetail} from '../qianmu-storyboard-mapping-contract.js';
 import {runMappingRegistry} from '../qianmu-storyboard-mapping-registry.js';
 import {renderUserAliasReview} from '../features/character/qianmu-user-alias-view.js';

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import * as tags from '../qianmu-tags.js';
 import * as core from '../qianmu-storyboard.js';
-import {storyboardComfyPromptFormat} from '../qianmu-comfy-workbench-binding.js';
+import {storyboardComfyPromptFormat} from '../features/comfy/qianmu-comfy-workbench-binding.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 
 test('unnamed single semantic tags persist; multiple top-level terms require an explicit group name',()=>{

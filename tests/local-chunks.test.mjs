@@ -116,7 +116,7 @@ test('character first-use static graph excludes workflow backup and legacy recon
   }
   await visit(new URL('../qianmu-character-archive-view.js',import.meta.url));
   assert.ok(seen.size<=30,`角色库首开静态依赖回涨：${seen.size}`);
-  for(const name of ['qianmu-comfy-library-backup.js','qianmu-character-source-native.js','qianmu-character-reconciliation.js'])assert.ok(![...seen].some(file=>file.endsWith('/'+name)),name);
+  for(const name of ['features/comfy/qianmu-comfy-library-backup.js','qianmu-character-source-native.js','qianmu-character-reconciliation.js'])assert.ok(![...seen].some(file=>file.endsWith('/'+name)),name);
 });
 
 test('Comfy library cold graph does not eagerly load the explicit backup package parser and its transfer graph',async()=>{

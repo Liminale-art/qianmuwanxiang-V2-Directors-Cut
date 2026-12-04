@@ -17,7 +17,7 @@ const hasAliasRows=bindings=>bindings.some(row=>row.category==='user'&&canonical
 
 export async function saveCharacterReference(file,{save,guard,createBitmap=globalThis.createImageBitmap,createCanvas=()=>document.createElement('canvas')}={}) {
   if(typeof createBitmap!=='function')throw Error('当前浏览器不能生成档案封面，请更换浏览器后上传');
-  const {saveStaticReferenceFile}=await import('./qianmu-comfy-references.js?v=1.59.202');await guard();
+  const {saveStaticReferenceFile}=await import('./features/comfy/qianmu-comfy-references.js?v=1.59.202');await guard();
   const reference=await saveStaticReferenceFile(file,{save,guard});
   const bitmap=await createBitmap(file);let previewFile;
   try{
@@ -276,7 +276,7 @@ export function createCharacterArchiveController({resolveNamespace,getContext,ge
         if(!await confirm(`备份当前有效的 ${library.usage.count} 份角色档案、${library.usage.bindings} 处绑定、${sources.sources.length} 份完整旧端来源及 ${census.images.length} 份参考图/封面原件？包含普通形象、性征与 Comfy 实现，仅保存到本机文件，请妥善保管。不含模型/LoRA 磁盘文件、API 连接与授权。旧来源含已解决与未解决差异，恢复只保全原件，不自动采用旧绑定。请使用“恢复角色库与原图”入口核对同账户恢复；实测前保留旧环境和原文件。`))return;
         await guard();let workflows=null;
         if(census.workflows.length){
-          const module=await import('./qianmu-comfy-library.js');await guard();const workflowStore=module.createComfyWorkflowStore();
+          const module=await import('./features/comfy/qianmu-comfy-library.js');await guard();const workflowStore=module.createComfyWorkflowStore();
           try{workflows=codec.selectCharacterBackupWorkflows(library,await workflowStore.backup(account,{isCurrent:isSame}),sources);}finally{workflowStore.close();}
         }
         const result=await codec.buildCharacterBackupFile(library,{workflows,sources,guard});await guard();if(!isSame())throw Error('角色备份页面已变化');
@@ -357,7 +357,7 @@ export function createCharacterArchiveController({resolveNamespace,getContext,ge
         if(!same())throw Error('角色恢复页面或聊天已变化');
       };
       const packet=await files.readCharacterBackupFile(file,{guard:active});await active();
-      if(packet.workflows){const library=await import('./qianmu-comfy-library.js');await active();r.workflows=library.createComfyWorkflowStore();}
+      if(packet.workflows){const library=await import('./features/comfy/qianmu-comfy-library.js');await active();r.workflows=library.createComfyWorkflowStore();}
       r.session=await module.createCharacterRestoreSession(account,packet,{store,workflowStore:r.workflows,journal:r.journal,
         images:imageModule.createImageRestoreClient({namespace:account,headers:requestHeaders,guard:active}),guard:active,isCurrent:same});
       await active();r.preview=await r.session.preview();r.record=r.preview.record;await active();restore();

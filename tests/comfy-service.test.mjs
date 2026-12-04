@@ -8,7 +8,7 @@ import { createComfyService, comfyInstanceResource } from '../server/qianmu-comf
 import { createImageServiceStore } from '../server/qianmu-image-service-store.js';
 import { imageServiceAccount } from '../server/qianmu-image-service-access.js';
 import { imageServiceChannelKey, normalizeImageServiceChannel } from '../server/qianmu-image-service-queue.js';
-import { prepareComfySubmission } from '../qianmu-comfy-submission.js';
+import { prepareComfySubmission } from '../features/comfy/qianmu-comfy-submission.js';
 import { generateImage } from '../server/qianmu-image-gateway.js';
 
 const req = (handle = 'alice') => ({ user: { profile: { handle, enabled: true, admin: true } } });

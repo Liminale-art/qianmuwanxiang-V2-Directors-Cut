@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bindComfyCloudProtocol} from '../qianmu-comfy-cloud-protocol.js';
-import {planComfyCloudUpload,readComfyCloudUpload} from '../qianmu-comfy-cloud-upload-contract.js';
+import {bindComfyCloudProtocol} from '../features/comfy/qianmu-comfy-cloud-protocol.js';
+import {planComfyCloudUpload,readComfyCloudUpload} from '../features/comfy/qianmu-comfy-cloud-upload-contract.js';
 
 const source={url:'/user/images/Qianmu-References/example.png',name:'private character name',mime:'image/png',bytes:4096,sha256:'a'.repeat(64)};
 const bindings=['https://cloud.comfy.org','https://saved.run.comfy.app','https://www.runninghub.cn','https://www.runninghub.ai']

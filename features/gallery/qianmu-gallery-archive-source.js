@@ -11,7 +11,7 @@ import {galleryLocalRecipeReference,readLegacyGalleryRecipe} from './qianmu-gall
 import {galleryLegacyRecipeReference,captureGalleryRecipeReview} from './qianmu-gallery-reviewed-recipe.js';
 import {createGalleryOriginalClient} from './qianmu-gallery-original-client.js';
 import {GALLERY_ORIGINAL_BATCH_LIMIT} from './qianmu-gallery-original-contract.js';
-import {comfyReferencePath} from '../../qianmu-comfy-reference-contract.js';
+import {comfyReferencePath} from '../comfy/qianmu-comfy-reference-contract.js';
 import {captureGallerySupplement} from './qianmu-gallery-archive-supplement.js';
 import {vibeDigest} from '../vibe/qianmu-vibe-file.js';
 import {scanGalleryEvidenceSource} from './qianmu-gallery-evidence-source.js';

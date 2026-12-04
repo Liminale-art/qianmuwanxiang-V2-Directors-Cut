@@ -79,7 +79,7 @@ export function createStorageLibraryTransfer({ resolveNamespace, confirm, downlo
       await guard();
       let workflows = null;
       if (census.workflows.length) {
-        const workflowStore = (await import('./qianmu-comfy-library.js')).createComfyWorkflowStore();
+        const workflowStore = (await import('./features/comfy/qianmu-comfy-library.js')).createComfyWorkflowStore();
         try { workflows = codec.selectCharacterBackupWorkflows(library, await workflowStore.backup(namespace, { isCurrent }), sources); } finally { workflowStore.close(); }
       }
       const result = await codec.buildCharacterBackupFile(library, { workflows, sources, guard });
@@ -103,7 +103,7 @@ export function createStorageLibraryTransfer({ resolveNamespace, confirm, downlo
       const pending = await journal.loadResource(namespace); await guard();
       if (pending && pending.phase !== 'verified') return handOver('角色库有一次尚未完成的恢复，请在角色库的「恢复角色库与原图」里续接或结束它。');
       const packet = await files.readCharacterBackupFile(file, { guard }); await guard();
-      if (packet.workflows) workflowStore = (await import('./qianmu-comfy-library.js')).createComfyWorkflowStore();
+      if (packet.workflows) workflowStore = (await import('./features/comfy/qianmu-comfy-library.js')).createComfyWorkflowStore();
       session = await module.createCharacterRestoreSession(namespace, packet, { store, workflowStore, journal,
         images: imageModule.createImageRestoreClient({ namespace, headers, guard }), guard, isCurrent });
       const preview = await session.preview(); await guard();
@@ -139,7 +139,7 @@ export function createStorageLibraryTransfer({ resolveNamespace, confirm, downlo
   // ── Comfy 工作流与候选方案（同一份资源包）──
   const withComfy = async ({ namespace, guard, isCurrent }, work) => {
     const [codec, { createComfyWorkflowStore }, { createComfyPoolStore }] = await Promise.all([
-      import('./qianmu-comfy-resource-backup.js'), import('./qianmu-comfy-library.js'), import('./qianmu-comfy-pool-store.js')]);
+      import('./features/comfy/qianmu-comfy-resource-backup.js'), import('./features/comfy/qianmu-comfy-library.js'), import('./features/comfy/qianmu-comfy-pool-store.js')]);
     await guard();
     const workflowStore = createComfyWorkflowStore(), poolStore = createComfyPoolStore();
     try { return await work(codec, { workflowStore, poolStore, guard, isCurrent }, namespace); } finally { workflowStore.close(); poolStore.close(); }
@@ -165,7 +165,7 @@ export function createStorageLibraryTransfer({ resolveNamespace, confirm, downlo
     let packet;
     try { packet = await codec.readComfyResourcesBackup(file, options); }
     catch (error) {
-      const legacy = await import('./qianmu-comfy-library-backup.js'), old = await legacy.readComfyLibraryBackup(file).catch(() => null);
+      const legacy = await import('./features/comfy/qianmu-comfy-library-backup.js'), old = await legacy.readComfyLibraryBackup(file).catch(() => null);
       if (!old) throw error;
       await scope.guard(); return restoreWorkflowsOnly(scope, legacy, old, options, namespace);
     }

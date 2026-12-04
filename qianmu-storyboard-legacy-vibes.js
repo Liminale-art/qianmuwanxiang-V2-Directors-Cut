@@ -1,5 +1,5 @@
-import { comfyReferencePath } from './qianmu-comfy-reference-contract.js';
-import { comfyReferenceStillMime } from './qianmu-comfy-results.js?v=1.59.440';
+import { comfyReferencePath } from './features/comfy/qianmu-comfy-reference-contract.js';
+import { comfyReferenceStillMime } from './features/comfy/qianmu-comfy-results.js?v=1.59.440';
 import { imageRestoreReceipt } from './features/gallery/qianmu-image-restore-contract.js';
 import { vibeDigest } from './features/vibe/qianmu-vibe-file.js';
 

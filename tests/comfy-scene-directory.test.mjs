@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {COMFY_SELECTION_SCHEMA} from '../qianmu-comfy-selection.js';
-import {createNativeComfySceneStore} from '../qianmu-comfy-scene-native-store.js';
-import {COMFY_SCENE_NATIVE_SLOT as slot,sceneLeaves,sceneBytes} from '../qianmu-comfy-scene-native-contract.js';
-import {comfySceneScopeKey} from '../qianmu-comfy-scene-lock.js';
-import {COMFY_SCENE_SNAPSHOT_SCHEMA} from '../qianmu-comfy-scene-backup.js';
+import {COMFY_SELECTION_SCHEMA} from '../features/comfy/qianmu-comfy-selection.js';
+import {createNativeComfySceneStore} from '../features/comfy/qianmu-comfy-scene-native-store.js';
+import {COMFY_SCENE_NATIVE_SLOT as slot,sceneLeaves,sceneBytes} from '../features/comfy/qianmu-comfy-scene-native-contract.js';
+import {comfySceneScopeKey} from '../features/comfy/qianmu-comfy-scene-lock.js';
+import {COMFY_SCENE_SNAPSHOT_SCHEMA} from '../features/comfy/qianmu-comfy-scene-backup.js';
 import {COMFY_SCENE_DIRECTORY_SCHEMA as schema,COMFY_SCENE_HISTORY_SCHEMA as pageSchema,COMFY_SCENE_HISTORY_SLOT as pageSlot,
-  validateSceneDirectory,validateSceneHistoryPage,readSceneDirectory,sceneHistoryLocator} from '../qianmu-comfy-scene-directory.js';
+  validateSceneDirectory,validateSceneHistoryPage,readSceneDirectory,sceneHistoryLocator} from '../features/comfy/qianmu-comfy-scene-directory.js';
 import {characterNativeFixture,namespace} from './helpers/character-native-fixture.mjs';
 import {comfySceneIdbFixture,comfySceneJournalFixture} from './helpers/comfy-scene-idb-fixture.mjs';
 

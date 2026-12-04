@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createComfyWorkflowStore,normalizeComfyLibraryDocument,inspectComfyLibraryDocument,importComfyLibraryDocument,exportComfyLibraryDocument,COMFY_LIBRARY_SCHEMA} from '../qianmu-comfy-library.js';
-import {normalizeComfyClassification} from '../qianmu-comfy-selection.js';
+import {createComfyWorkflowStore,normalizeComfyLibraryDocument,inspectComfyLibraryDocument,importComfyLibraryDocument,exportComfyLibraryDocument,COMFY_LIBRARY_SCHEMA} from '../features/comfy/qianmu-comfy-library.js';
+import {normalizeComfyClassification} from '../features/comfy/qianmu-comfy-selection.js';
 import {createHash} from 'node:crypto';
 const graph={one:{class_type:'CLIPTextEncode',inputs:{text:'%qianmu_prompt%'}},two:{class_type:'SaveImage',inputs:{images:['one',0]}}};
 const document={workflow:JSON.stringify(graph),outputNodeId:'two',parameters:{width:832,seed:-1},positivePrompt:'added',negativePrompt:'excluded'};

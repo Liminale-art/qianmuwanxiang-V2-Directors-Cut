@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import * as pools from '../qianmu-comfy-pool-backup.js';
-import * as resources from '../qianmu-comfy-resource-backup.js';
-import * as workflows from '../qianmu-comfy-library-backup.js';
-import { normalizeComfyLibraryDocument, inspectComfyLibraryDocument } from '../qianmu-comfy-library.js';
-import { normalizeComfyAutoPool, COMFY_SELECTION_SCHEMA } from '../qianmu-comfy-selection.js';
-import { createComfyPoolStore, importComfyPoolDocument, exportComfyPoolDocument } from '../qianmu-comfy-pool-store.js';
-import { comfyWorkflowReferenceHash } from '../qianmu-comfy-references.js';
+import * as pools from '../features/comfy/qianmu-comfy-pool-backup.js';
+import * as resources from '../features/comfy/qianmu-comfy-resource-backup.js';
+import * as workflows from '../features/comfy/qianmu-comfy-library-backup.js';
+import { normalizeComfyLibraryDocument, inspectComfyLibraryDocument } from '../features/comfy/qianmu-comfy-library.js';
+import { normalizeComfyAutoPool, COMFY_SELECTION_SCHEMA } from '../features/comfy/qianmu-comfy-selection.js';
+import { createComfyPoolStore, importComfyPoolDocument, exportComfyPoolDocument } from '../features/comfy/qianmu-comfy-pool-store.js';
+import { comfyWorkflowReferenceHash } from '../features/comfy/qianmu-comfy-references.js';
 import { vibeDigest } from '../features/vibe/qianmu-vibe-file.js';
 import { renderComfyPools } from '../qianmu-comfy-pool-view.js';
 const namespace = 'st-user:backup', clone = value => JSON.parse(JSON.stringify(value));
@@ -136,5 +136,5 @@ test('whole-resource backup lives in data management; the pool page keeps single
   const transfer = await readFile(new URL('../qianmu-storage-library-transfer.js', import.meta.url), 'utf8');
   assert.match(transfer, /captureComfyResourcesBackup[\s\S]*restoreComfyResourcesBackup\(namespace, packet, \{ \.\.\.options, prepared, confirmed: true \}\)/);
   const release = JSON.parse(await readFile(new URL('../release-files.json', import.meta.url), 'utf8'));
-  for (const file of ['qianmu-comfy-pool-backup.js', 'qianmu-comfy-resource-backup.js']) assert.ok(release.files.includes(file));
+  for (const file of ['features/comfy/qianmu-comfy-pool-backup.js', 'features/comfy/qianmu-comfy-resource-backup.js']) assert.ok(release.files.includes(file));
 });

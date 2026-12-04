@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bindComfyCloudProtocol, bindComfyCloudTask } from '../qianmu-comfy-cloud-protocol.js';
+import { bindComfyCloudProtocol, bindComfyCloudTask } from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 import { planComfyCloudAssetMetadata as plan, matchComfyCloudAssetMetadata as match } from '../server/qianmu-comfy-cloud-asset.js';
 const binding = bindComfyCloudProtocol('https://cloud.comfy.org', 'comfy-cloud-v2');
 const task = bindComfyCloudTask(binding, 'original', { self: '/deployment/saved/api/v2/jobs/original', cancel: '/deployment/saved/api/v2/jobs/original/cancel' });

@@ -7,7 +7,7 @@ import {chatGalleryReceiptText} from './qianmu-chat-gallery-receipt.js';
 import {recipeArchiveSnapshot,recipeArchiveReference,recipeArchiveEnvelope} from '../recipe/qianmu-recipe-archive-contract.js';
 import {inspectStoryboardChatEvidence} from '../../qianmu-storyboard-chat-evidence.js';
 import {assertPortableStoryboardData} from '../../qianmu-storyboard-package-security.js';
-import {comfyReferenceStillMime} from '../../qianmu-comfy-results.js?v=1.59.440';
+import {comfyReferenceStillMime} from '../comfy/qianmu-comfy-results.js?v=1.59.440';
 import {vibeDigest} from '../vibe/qianmu-vibe-file.js';
 
 const fail=message=>{throw Object.assign(new Error(message),{code:'historical_storyboard_bundle',submissionState:'not_submitted'});};

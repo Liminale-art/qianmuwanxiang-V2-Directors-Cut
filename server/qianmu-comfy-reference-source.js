@@ -5,7 +5,7 @@ import { constants } from 'node:fs';
 import path from 'node:path';
 import { imageRestoreReceipt } from '../features/gallery/qianmu-image-restore-contract.js';
 import { imageServiceAccount, imageServiceAccountStillMatches } from './qianmu-image-service-access.js';
-import { planComfyCloudUpload } from '../qianmu-comfy-cloud-upload-contract.js';
+import { planComfyCloudUpload } from '../features/comfy/qianmu-comfy-cloud-upload-contract.js';
 
 const fail=()=>Object.assign(new Error('当前账户的参考图不可读取或已变化，请重新选择'),{code:'comfy_reference_source',submissionState:'not_submitted',retryable:false});
 const child=(root,target)=>{const relative=path.relative(root,target);return relative!==''&&relative!=='..'&&!relative.startsWith('..'+path.sep)&&!path.isAbsolute(relative);};

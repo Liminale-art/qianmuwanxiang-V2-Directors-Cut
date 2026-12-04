@@ -9,7 +9,7 @@ import { createImageServiceQueue, imageServiceChannelKey, describeImageServiceRe
 import { generateImage } from '../server/qianmu-image-gateway.js';
 import { COMFY_CLOUD_CHANNEL_SCHEMA, normalizeComfyCloudChannel } from '../server/qianmu-comfy-cloud-channel-state.js';
 import { COMFY_CLOUD_RECEIPT_SCHEMA, COMFY_CLOUD_INTENT_SCHEMA } from '../server/qianmu-comfy-cloud-receipt.js';
-import { bindComfyCloudProtocol, bindComfyCloudTask } from '../qianmu-comfy-cloud-protocol.js';
+import { bindComfyCloudProtocol, bindComfyCloudTask } from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 import { comfyCloudResourceKey, createComfyCloudLedger } from '../server/qianmu-comfy-cloud-ledger.js';
 import { imageServiceAccount } from '../server/qianmu-image-service-access.js';
 

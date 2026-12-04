@@ -4,8 +4,8 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { STILL_CANDIDATE_IDS, readStillCandidate, validateStillCandidate, prepareStillCandidateCase,
   inspectStillCandidates, exportStillCandidate } from '../scripts/comfy-still-candidates.mjs';
-import { importComfyLibraryDocument } from '../qianmu-comfy-library.js';
-import { buildComfyCloudRequest } from '../qianmu-comfy-cloud-request.js';
+import { importComfyLibraryDocument } from '../features/comfy/qianmu-comfy-library.js';
+import { buildComfyCloudRequest } from '../features/comfy/qianmu-comfy-cloud-request.js';
 import { prepareComfyCloudSubmission } from '../server/qianmu-comfy-cloud-prepare.js';
 import { pinComfyRouteWorkflow, applyComfyRouteRecipe } from '../qianmu-comfy-route.js';
 import { collectReleaseFiles, validateReleasePlan } from '../scripts/build-release.mjs';

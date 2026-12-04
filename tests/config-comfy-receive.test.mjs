@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { receiveComfyImage } from '../qianmu-comfy-recovery-action.js';
+import { receiveComfyImage } from '../features/comfy/qianmu-comfy-recovery-action.js';
 import { storyboardFunctionSource } from './helpers/storyboard-form-fixture.mjs';
 
 const deferred = () => { let resolve; return { promise:new Promise(r=>{resolve=r;}), resolve:()=>resolve() }; };

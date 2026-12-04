@@ -1,6 +1,6 @@
 // Metadata plans/matching only. A plan or browser-supplied descriptor is NOT an
 // asset grant. The coordinator must obtain the descriptor from the original job.
-import { bindComfyCloudTask, comfyCloudAssetId } from '../qianmu-comfy-cloud-protocol.js';
+import { bindComfyCloudTask, comfyCloudAssetId } from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 const fail = (task, code, message) => { throw Object.assign(new Error(message), {
   code: `comfy_cloud_asset_${code}`, retryable: false, submissionState: 'accepted', upstreamId: task.taskId,
 }); };

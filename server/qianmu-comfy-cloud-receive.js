@@ -2,7 +2,7 @@
 // one receiver per cloud service and its shutdown signal. Storage is confirmed
 // only after full readback. Client ACK is durable before bounded cache cleanup.
 // No submission, cloud deletion or store ownership.
-import { bindComfyCloudTask } from '../qianmu-comfy-cloud-protocol.js';
+import { bindComfyCloudTask } from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 import { downloadComfyCloudJob } from './qianmu-comfy-cloud-asset-read.js';
 import { downloadRunningHubJob } from './qianmu-runninghub-download.js';
 import { normalizeComfyCloudStage } from './qianmu-comfy-cloud-stage-contract.js';

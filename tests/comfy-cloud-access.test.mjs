@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {authorizeComfyCloudTarget} from '../server/qianmu-comfy-cloud-access.js';
 import {createComfyCloudServerTransport} from '../server/qianmu-comfy-server-transport.js';
-import {bindComfyCloudProtocol} from '../qianmu-comfy-cloud-protocol.js';
-import {requireTrustedComfyConnection} from '../qianmu-comfy-targets-view.js';
+import {bindComfyCloudProtocol} from '../features/comfy/qianmu-comfy-cloud-protocol.js';
+import {requireTrustedComfyConnection} from '../features/comfy/qianmu-comfy-targets-view.js';
 import {createStoryboardFormFixture} from './helpers/storyboard-form-fixture.mjs';
 
 const user=()=>({user:{profile:{handle:'alice',enabled:true,admin:false}}});

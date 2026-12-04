@@ -1,6 +1,6 @@
 import { captureStoryboardResourceBundle, inspectStoryboardResourceBundle } from './qianmu-storyboard-bundle-resources.js';
-import { createComfyWorkflowStore } from './qianmu-comfy-library.js';
-import { createComfyPoolStore } from './qianmu-comfy-pool-store.js';
+import { createComfyWorkflowStore } from './features/comfy/qianmu-comfy-library.js';
+import { createComfyPoolStore } from './features/comfy/qianmu-comfy-pool-store.js';
 import { createCharacterArchiveStore } from './features/character/qianmu-character-archive-store.js';
 import { captureStoryboardChatEvidence } from './qianmu-storyboard-chat-evidence.js';
 import { captureStoryboardSubjectEvidence } from './qianmu-storyboard-subject-evidence.js?v=1.59.202';

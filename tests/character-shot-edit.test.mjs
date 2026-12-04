@@ -12,8 +12,8 @@ import {snapshot} from './helpers/character-shot-fixture.mjs';
 import {generateDirectImage} from '../features/gallery/qianmu-image-direct.js';
 import {generateImage} from '../server/qianmu-image-gateway.js';
 import {prepareGalleryRecipeFieldRelease} from '../features/gallery/qianmu-gallery-recipe-fields.js';
-import {comfyWorkflowReferenceHash} from '../qianmu-comfy-references.js';
-import {prepareComfyWorkflow} from '../qianmu-comfy-workflow.js?v=1.59.440';
+import {comfyWorkflowReferenceHash} from '../features/comfy/qianmu-comfy-references.js';
+import {prepareComfyWorkflow} from '../features/comfy/qianmu-comfy-workflow.js?v=1.59.440';
 const copy=structuredClone;
 const fields=row=>({name:row.name,...Object.fromEntries(['identity','outfit','temporaryState','expression','pose','action','gaze','props'].map(key=>[key,row[key].join('\n')])),negative:row.negative??row.archiveSnapshot?.negative??'',spatial:{region:row.spatial.region,crop:row.spatial.crop,x:row.spatial.center[0],y:row.spatial.center[1]}});
 

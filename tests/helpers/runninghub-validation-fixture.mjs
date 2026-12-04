@@ -1,4 +1,4 @@
-import { bindComfyCloudProtocol } from '../../qianmu-comfy-cloud-protocol.js';
+import { bindComfyCloudProtocol } from '../../features/comfy/qianmu-comfy-cloud-protocol.js';
 const node=(class_type,inputs)=>({class_type,inputs});
 export const stillInput=()=>({connection:bindComfyCloudProtocol('https://www.runninghub.cn','runninghub-workflow-v1'),
   workflow:{model:node('CheckpointLoaderSimple',{ckpt_name:'%qianmu_model%'}),

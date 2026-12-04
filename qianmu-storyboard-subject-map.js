@@ -1,6 +1,6 @@
 import { inspectStoryboardSubjectEvidence, storyboardSubjectTargets } from './qianmu-storyboard-subject-evidence.js?v=1.59.202';
 import { characterBackupBindingKey, validateCharacterLibraryBackup } from './features/character/qianmu-character-library-backup.js';
-import { comfyLibraryBackupDigest as digest } from './qianmu-comfy-library-backup.js';
+import { comfyLibraryBackupDigest as digest } from './features/comfy/qianmu-comfy-library-backup.js';
 
 export const SUBJECT_MAP_SCHEMA = 'qianmu.storyboard.subject-map.v1';
 const fail = message => { throw Object.assign(new Error(message), { code: 'storyboard_subject_map', submissionState: 'not_submitted' }); };

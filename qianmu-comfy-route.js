@@ -1,11 +1,11 @@
 // Lazy preparation may preserve same-account legacy originals. Saved graphs are
 // never rewritten; node/output/admission checks still run downstream.
-import { createComfyWorkflowStore, normalizeComfyLibraryDocument } from './qianmu-comfy-library.js';
-import { comfyWorkflowReferenceHash } from './qianmu-comfy-references.js?v=1.59.202';
-import { assertComfyRouteNamespace, normalizeComfyRouteSelection, normalizeComfyRouteBinding, comfyRouteError, comfyRouteBindingKey, retainComfyRoutePromptLayer } from './qianmu-comfy-route-contract.js';
-import { normalizeComfyReferenceSelection } from './qianmu-comfy-reference-contract.js';
+import { createComfyWorkflowStore, normalizeComfyLibraryDocument } from './features/comfy/qianmu-comfy-library.js';
+import { comfyWorkflowReferenceHash } from './features/comfy/qianmu-comfy-references.js?v=1.59.202';
+import { assertComfyRouteNamespace, normalizeComfyRouteSelection, normalizeComfyRouteBinding, comfyRouteError, comfyRouteBindingKey, retainComfyRoutePromptLayer } from './features/comfy/qianmu-comfy-route-contract.js';
+import { normalizeComfyReferenceSelection } from './features/comfy/qianmu-comfy-reference-contract.js';
 import { normalizeStoryboardPromptFormats } from './qianmu-prompt-formats.js';
-import { assertComfyWorkbenchProfile } from './qianmu-comfy-workbench-binding.js';
+import { assertComfyWorkbenchProfile } from './features/comfy/qianmu-comfy-workbench-binding.js';
 
 const freeze = value => { if (value && typeof value === 'object') { Object.values(value).forEach(freeze); Object.freeze(value); } return value; };
 const sameVersion = (row, namespace, selection) => row?.namespace === namespace && row.id === selection.id
@@ -123,6 +123,6 @@ export async function prepareComfyWorkbenchBinding(profile,{namespace,guard=asyn
   return captured;
 }
 export async function openComfyRoutePicker(options) {
-  const view = await import('./qianmu-comfy-route-view.js');
+  const view = await import('./features/comfy/qianmu-comfy-route-view.js');
   return view.openComfyRoutePicker(options);
 }
