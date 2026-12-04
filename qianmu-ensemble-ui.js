@@ -1,7 +1,7 @@
-import {createEnsembleStorage} from './qianmu-ensemble-storage.js?v=1.59.414';
-import {createEnsembleLibraryEditor} from './qianmu-ensemble-editor.js?v=1.59.414';
-import {mountEnsembleLibrary} from './qianmu-ensemble-view.js?v=1.59.419';
-export {openEnsembleTargetPicker} from './qianmu-ensemble-target-picker.js';
+import {createEnsembleStorage} from './features/ensemble/qianmu-ensemble-storage.js?v=1.59.414';
+import {createEnsembleLibraryEditor} from './features/ensemble/qianmu-ensemble-editor.js?v=1.59.414';
+import {mountEnsembleLibrary} from './features/ensemble/qianmu-ensemble-view.js?v=1.59.419';
+export {openEnsembleTargetPicker} from './features/ensemble/qianmu-ensemble-target-picker.js';
 
 // One account/chat controller survives modal re-renders. Detach removes only
 // DOM listeners; dispose retires data on an account/chat/runtime change.

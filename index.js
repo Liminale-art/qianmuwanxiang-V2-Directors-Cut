@@ -94,7 +94,7 @@ import { captureCurrentChatSource } from './qianmu-current-chat-source.js';
 import {createStoryboardPreparationGuard} from './qianmu-storyboard-preparation-guard.js?v=1.59.427';
 import {createStoryboardWorldbookController} from './qianmu-storyboard-worldbooks.js?v=1.59.427';
 import {createStoryboardCompilerInterruptionRecorder} from './qianmu-storyboard-compiler-diagnostics.js?v=1.59.424';
-import {renderEnsembleRoutePanel,ensembleRouteTargets} from './qianmu-ensemble-route-view.js?v=1.59.414';
+import {renderEnsembleRoutePanel,ensembleRouteTargets} from './features/ensemble/qianmu-ensemble-route-view.js?v=1.59.414';
 import { omitConfigConnections, prepareConfigRestore, readConfigEnvelope, readConfigFile, configRestoreGate, configRestoreGuard, configRestoreSummary, resetConfigConnectionSession } from './qianmu-config-connections.js';
 import { finishConfigRestore } from './qianmu-config-apply.js';
 import { isFilmEditorSaving, saveFilmEditorSnapshot, deleteFilmTimelineSnapshot } from './qianmu-film-editor-save.js';

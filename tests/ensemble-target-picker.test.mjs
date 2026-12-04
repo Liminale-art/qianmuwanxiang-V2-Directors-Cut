@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {openEnsembleTargetPicker,renderEnsembleTargetPicker} from '../qianmu-ensemble-target-picker.js';
+import {openEnsembleTargetPicker,renderEnsembleTargetPicker} from '../features/ensemble/qianmu-ensemble-target-picker.js';
 const providers={novel:{id:'novel',label:'NovelAI'},comfy:{id:'comfy',label:'ComfyUI'}};
 const target={providerId:'novel',modelId:'my/channel/model',capabilityModelId:'nai-diffusion-5-full',connectionPresetId:'',parameterPresetId:''};
 function environment({show=async()=>true,validateTarget=async value=>({target:value,artistCapable:true}),pickWorkflow}={}){

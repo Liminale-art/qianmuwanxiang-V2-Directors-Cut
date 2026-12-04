@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {createEnsemblePlanStorage as create} from '../qianmu-ensemble-plan-storage.js';
-import {ENSEMBLE_RECOVERY_SCHEMA,normalizeEnsembleRecoveryRecord} from '../qianmu-ensemble-record.js';
+import {createEnsemblePlanStorage as create} from '../features/ensemble/qianmu-ensemble-plan-storage.js';
+import {ENSEMBLE_RECOVERY_SCHEMA,normalizeEnsembleRecoveryRecord} from '../features/ensemble/qianmu-ensemble-record.js';
 import {normalizeStoryboardState} from '../qianmu-storyboard.js';
 import {prepareConfigRestore} from '../qianmu-config-connections.js';
 import {clone,mergeDefaults} from '../qianmu-storyboard-utils.js';

@@ -4,7 +4,7 @@ import {currentRuntimeUrl,importCurrentRuntime,productionImports} from './helper
 
 const root = new URL('../', import.meta.url);
 for (const module of [
-    'qianmu-ensemble-handoff.js', 'qianmu-ensemble-history.js',
+    'features/ensemble/qianmu-ensemble-handoff.js', 'features/ensemble/qianmu-ensemble-history.js',
     'qianmu-storyboard-stream-source.js', 'qianmu-storyboard-stream-coverage.js',
     'qianmu-storyboard-continuation-proof.js', 'qianmu-storyboard-floor-take.js',
 ]) test(`private runtime ${module} has one address shared by actual consumers and fixtures`, async () => {

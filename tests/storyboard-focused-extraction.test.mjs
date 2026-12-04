@@ -5,7 +5,7 @@ import {normalizeStoryboardShotSpec} from '../qianmu-storyboard.js';
 import {storyboardFocusedCatalogue,storyboardFocusedRepairContext} from '../qianmu-storyboard-focused-input.js';
 import {STORYBOARD_NARRATIVE_SCHEMA as NARRATIVE,STORYBOARD_EXPRESSION_SCHEMA as EXPRESSION} from '../qianmu-storyboard-focused-extraction.js';
 import {response as basePlan,compilerEnvironment} from './helpers/comfy-compiler-fixture.mjs';
-import {createEnsembleStyleSession,ENSEMBLE_LIBRARY_SCHEMA,ENSEMBLE_SELECTION_SCHEMA} from '../qianmu-ensemble-selection.js';
+import {createEnsembleStyleSession,ENSEMBLE_LIBRARY_SCHEMA,ENSEMBLE_SELECTION_SCHEMA} from '../features/ensemble/qianmu-ensemble-selection.js';
 import {STORYBOARD_STILL_NARRATIVE_INSTRUCTIONS,STORYBOARD_STILL_EXPRESSION_INSTRUCTIONS,storyboardStillFormatInstructions} from '../qianmu-still-frame-instructions.js';
 
 const roster=()=>({branches:[{id:'now',layer:'present'}],subjectIds:['A']});

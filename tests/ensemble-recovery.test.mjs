@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {prepareEnsembleStyleBindings} from '../qianmu-ensemble-bindings.js';
-import {ENSEMBLE_LIBRARY_SCHEMA,ENSEMBLE_SELECTION_SCHEMA} from '../qianmu-ensemble-selection.js';
+import {prepareEnsembleStyleBindings} from '../features/ensemble/qianmu-ensemble-bindings.js';
+import {ENSEMBLE_LIBRARY_SCHEMA,ENSEMBLE_SELECTION_SCHEMA} from '../features/ensemble/qianmu-ensemble-selection.js';
 import {attachEnsembleCompilerResult,sealEnsembleCompilerResult} from './helpers/ensemble-handoff-runtime.mjs';
-import {normalizeEnsembleRecoveryRecord,createEnsembleRecoveryRecord,restoreEnsembleRecoveryRecord} from '../qianmu-ensemble-recovery.js';
+import {normalizeEnsembleRecoveryRecord,createEnsembleRecoveryRecord,restoreEnsembleRecoveryRecord} from '../features/ensemble/qianmu-ensemble-recovery.js';
 import {normalizeStoryboardShotSpec} from '../qianmu-storyboard.js';
 import {routeEnvironment,namespace} from './helpers/comfy-route-fixture.mjs';
 import {streamCheckpointTransport} from './helpers/stream-checkpoint-fixture.mjs';
-import {createEnsemblePlanStorage} from '../qianmu-ensemble-plan-storage.js';
+import {createEnsemblePlanStorage} from '../features/ensemble/qianmu-ensemble-plan-storage.js';
 const copy=value=>JSON.parse(JSON.stringify(value));
 async function fixture({keepFirst=false,count=3}={}){
   const e=await routeEnvironment(),profile=e.context.storyboardProviderProfile(e.state,'novel');

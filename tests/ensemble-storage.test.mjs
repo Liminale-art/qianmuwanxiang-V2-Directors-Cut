@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createEnsembleStorage} from '../qianmu-ensemble-storage.js';
+import {createEnsembleStorage} from '../features/ensemble/qianmu-ensemble-storage.js';
 import {streamCheckpointTransport} from './helpers/stream-checkpoint-fixture.mjs';
 const namespace='st-user:ensemble-test';
 async function fixture({chatKey='chat-a',transport=streamCheckpointTransport(namespace),isCurrent=()=>true,createStorage}={}){

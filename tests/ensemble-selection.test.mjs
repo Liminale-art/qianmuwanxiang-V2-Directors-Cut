@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as ensemble from '../qianmu-ensemble-selection.js';
-import {ensembleStyleOrigins} from '../qianmu-ensemble-origin.js';
+import * as ensemble from '../features/ensemble/qianmu-ensemble-selection.js';
+import {ensembleStyleOrigins} from '../features/ensemble/qianmu-ensemble-origin.js';
 const owner='st-user:fixture',chatKey='chat-a',key='a'.repeat(64);
 function fixture(){
   const library={schema:ensemble.ENSEMBLE_LIBRARY_SCHEMA,namespace:owner,schemes:[

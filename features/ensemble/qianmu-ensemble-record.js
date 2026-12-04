@@ -1,5 +1,5 @@
 // Descriptive persisted data only. Loading a plan never imports a live execution session.
-import {assertStoryboardStructureBytes} from './qianmu-storyboard-limits.js';
+import {assertStoryboardStructureBytes} from '../../qianmu-storyboard-limits.js';
 export const ENSEMBLE_RECOVERY_SCHEMA='qianmu.ensemble.recovery.v1';
 const freeze=value=>{if(value&&typeof value==='object'){Object.values(value).forEach(freeze);Object.freeze(value);}return value;};
 const fail=message=>{throw Object.assign(Error(message),{code:'ensemble_recovery',submissionState:'not_submitted'});};

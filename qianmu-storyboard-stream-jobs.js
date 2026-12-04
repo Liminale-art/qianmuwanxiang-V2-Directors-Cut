@@ -3,7 +3,7 @@
 // host pipeline. This adapter neither submits HTTP nor starts a stream watcher.
 import {storyboardStreamBudgetReference} from './qianmu-storyboard-stream-reference.js?v=1.59.414';
 import {storyboardStreamCoverageScope} from './qianmu-storyboard-stream-coverage.js?v=1.59.414';
-import {resolveEnsembleCompiledRoutes} from './qianmu-ensemble-handoff.js?v=1.59.414';
+import {resolveEnsembleCompiledRoutes} from './features/ensemble/qianmu-ensemble-handoff.js?v=1.59.414';
 import {assertStoryboardStructureBytes} from './qianmu-storyboard-limits.js';
 import {storyboardPartialCompletion} from './qianmu-storyboard.js?v=1.59.440';
 const consumed = new WeakSet();

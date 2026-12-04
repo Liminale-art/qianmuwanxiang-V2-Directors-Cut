@@ -6,7 +6,7 @@ import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),{chromium}=require(process.env.QIANMU_PLAYWRIGHT_MODULE||'playwright');
 const css=(await Promise.all(['style.css','qianmu-theme-skins.css'].map(p=>readFile(new URL('../'+p,import.meta.url),'utf8')))).join('\n');
 const out=new URL('../dist/local-qa/ensemble-library/',import.meta.url);await mkdir(out,{recursive:true});
-const assets=new Set(['qianmu-theme-surfaces.js','qianmu-theme-palette.js','qianmu-ensemble-view.js','qianmu-ensemble-editor.js','qianmu-ensemble-selection.js','qianmu-prompt-formats.js','qianmu-icon-renderer.js','qianmu-ensemble-origin.js','qianmu-ensemble-ui.js','qianmu-ensemble-route-view.js','qianmu-ensemble-storage.js','qianmu-st-account-storage.js','qianmu-json-input.js','qianmu-ensemble-target-picker.js']);
+const assets=new Set(['qianmu-theme-surfaces.js','qianmu-theme-palette.js','features/ensemble/qianmu-ensemble-view.js','features/ensemble/qianmu-ensemble-editor.js','features/ensemble/qianmu-ensemble-selection.js','qianmu-prompt-formats.js','qianmu-icon-renderer.js','features/ensemble/qianmu-ensemble-origin.js','qianmu-ensemble-ui.js','features/ensemble/qianmu-ensemble-route-view.js','features/ensemble/qianmu-ensemble-storage.js','qianmu-st-account-storage.js','qianmu-json-input.js','features/ensemble/qianmu-ensemble-target-picker.js']);
 assets.add('qianmu-storyboard-limits.js');
 assets.add('qianmu-account-identity.js');
 const browser=await chromium.launch({channel:process.env.QIANMU_BROWSER_CHANNEL||undefined,headless:true});
@@ -21,7 +21,7 @@ await context.route('**/*',async route=>{
 });
 try{
   await page.goto('https://qianmu.test/');await page.addStyleTag({content:css});
-  await page.evaluate(async()=>{window.theme=await import('./qianmu-theme-surfaces.js');window.module=await import('./qianmu-ensemble-ui.js');window.routeView=await import('./qianmu-ensemble-route-view.js');});
+  await page.evaluate(async()=>{window.theme=await import('./qianmu-theme-surfaces.js');window.module=await import('./qianmu-ensemble-ui.js');window.routeView=await import('./features/ensemble/qianmu-ensemble-route-view.js');});
   for(const width of [320,393,1280])for(const skin of ['classic','editorial','glass'])for(const mode of ['light','dark']){
     await page.setViewportSize({width,height:1000});
     await page.evaluate(async({skin,mode})=>{

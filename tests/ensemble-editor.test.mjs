@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createEnsembleStorage} from '../qianmu-ensemble-storage.js';
-import {createEnsembleLibraryEditor} from '../qianmu-ensemble-editor.js';
-import {renderEnsembleLibrary} from '../qianmu-ensemble-view.js';
+import {createEnsembleStorage} from '../features/ensemble/qianmu-ensemble-storage.js';
+import {createEnsembleLibraryEditor} from '../features/ensemble/qianmu-ensemble-editor.js';
+import {renderEnsembleLibrary} from '../features/ensemble/qianmu-ensemble-view.js';
 import {streamCheckpointTransport} from './helpers/stream-checkpoint-fixture.mjs';
 const namespace='st-user:editor-test';
 async function fixture({chatKey='chat-a',transport=streamCheckpointTransport(namespace),onChange}={}){

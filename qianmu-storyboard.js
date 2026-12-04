@@ -1,7 +1,7 @@
 import {STORYBOARD_LEGACY_MAX_SHOTS,STORYBOARD_LEGACY_V2_MAX_SHOTS,STORYBOARD_MAX_CONCURRENCY,storyboardShotCount} from './qianmu-storyboard-limits.js';
 export {STORYBOARD_MAX_CONCURRENCY,storyboardShotCount} from './qianmu-storyboard-limits.js';
 import {assertStoryboardStructureBytes} from './qianmu-storyboard-limits.js';
-import {retainEnsembleRecoveryRecord} from './qianmu-ensemble-record.js';
+import {retainEnsembleRecoveryRecord} from './features/ensemble/qianmu-ensemble-record.js';
 import {galleryMembershipSnapshot} from './features/gallery/qianmu-gallery-membership.js';
 import {DEFAULT_GALLERY_KEYWORDS} from './features/gallery/qianmu-gallery-keywords.js';
 import {normalizeCompositionLibrary,DEFAULT_COMPOSITION_SCHEME} from './qianmu-composition-schemes.js';
@@ -9,7 +9,7 @@ import {normalizePersonaWorldSelections} from './qianmu-storyboard-persona-world
 import {retainStoryboardArtDirection} from './qianmu-art-directions.js';
 export {STORYBOARD_ART_DIRECTIONS,retainStoryboardArtDirection,storyboardArtDirectionDefaults,selectStoryboardArtDirection,renderStoryboardArtDirectionChoice} from './qianmu-art-directions.js';
 export {selectedGalleryKeywords,galleryTagsMatch,toggleGalleryTag} from './features/gallery/qianmu-gallery-keywords.js';
-import {retainEnsembleStyleOrigin} from './qianmu-ensemble-origin.js';
+import {retainEnsembleStyleOrigin} from './features/ensemble/qianmu-ensemble-origin.js';
 import {hasStoryboardStreamReference,normalizeStoryboardStreamReference,resolveStoryboardStreamReference,normalizeStoryboardStreamFinalCapture,storyboardStreamBudgetReference} from './qianmu-storyboard-stream-reference.js?v=1.59.414';
 import {normalizeWorldAutomaticApproval} from './features/character/qianmu-world-automatic-approval.js?v=1.59.414';
 import {normalizeStoryboardStreamMoment} from './qianmu-storyboard-stream-moment.js?v=1.59.224';

@@ -1,7 +1,7 @@
 import {createEnsembleStyleSession,normalizeEnsembleLibrary,normalizeEnsembleChatSelection,ENSEMBLE_CURRENT_STYLE} from './qianmu-ensemble-selection.js?v=1.59.414';
-import {resolveStoryboardProfileBinding,resolveStoryboardConnectionBinding,getStoryboardCapabilities} from './qianmu-storyboard.js?v=1.59.440';
-import {normalizeStoryboardPromptFormats,negotiateStoryboardPromptFormats} from './qianmu-prompt-formats.js';
-import {comfyRouteBindingKey} from './qianmu-comfy-route-contract.js';
+import {resolveStoryboardProfileBinding,resolveStoryboardConnectionBinding,getStoryboardCapabilities} from '../../qianmu-storyboard.js?v=1.59.440';
+import {normalizeStoryboardPromptFormats,negotiateStoryboardPromptFormats} from '../../qianmu-prompt-formats.js';
+import {comfyRouteBindingKey} from '../../qianmu-comfy-route-contract.js';
 
 const object=value=>value&&typeof value==='object'&&!Array.isArray(value);
 const freeze=value=>{if(value&&typeof value==='object'){Object.values(value).forEach(freeze);Object.freeze(value);}return value;};

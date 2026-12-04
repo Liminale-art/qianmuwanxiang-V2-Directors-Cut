@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createEnsembleSceneLock as create} from '../qianmu-ensemble-scene-lock.js';
+import {createEnsembleSceneLock as create} from '../features/ensemble/qianmu-ensemble-scene-lock.js';
 const shot=(overrides={})=>({state_point:{branchId:'now'},narrative_layer:'present',scene:{location:'kitchen',time:'evening'},composition:{continuity_key:'kitchen-now'},...overrides});
 const choices=(...styles)=>styles.map((scheme_id,index)=>({shot_id:`S${index+1}`,scheme_id,reason:'visual benefit'}));
 const open=shots=>create({shots},{enabled:true,assertCurrent:()=>true});

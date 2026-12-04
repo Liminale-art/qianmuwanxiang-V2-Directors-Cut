@@ -1,4 +1,4 @@
-import {createConfiguredStAccountStorage} from './qianmu-st-account-storage.js';
+import {createConfiguredStAccountStorage} from '../../qianmu-st-account-storage.js';
 import {normalizeEnsembleRecoveryScope,normalizeEnsembleRecoveryRecord} from './qianmu-ensemble-record.js';
 
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);

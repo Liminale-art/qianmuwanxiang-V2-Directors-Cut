@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ENSEMBLE_STYLE_ORIGIN_SCHEMA as schema,ensembleStyleOrigins,normalizeEnsembleStyleOrigin as normalize,retainEnsembleStyleOrigin as retain} from '../qianmu-ensemble-origin.js';
+import {ENSEMBLE_STYLE_ORIGIN_SCHEMA as schema,ensembleStyleOrigins,normalizeEnsembleStyleOrigin as normalize,retainEnsembleStyleOrigin as retain} from '../features/ensemble/qianmu-ensemble-origin.js';
 import {normalizeStoryboardState,sanitizeStoryboardSnapshot} from '../qianmu-storyboard.js';
 import {captureStoryboardHistoryData,assertStoryboardHistoryRetained} from '../qianmu-storyboard-package-history.js';
 const copy=value=>JSON.parse(JSON.stringify(value));

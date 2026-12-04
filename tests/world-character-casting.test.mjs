@@ -26,7 +26,7 @@ import {buildWorldSourceIndex} from '../features/character/qianmu-world-source.j
 import {streamCheckpointTransport} from './helpers/stream-checkpoint-fixture.mjs';
 import {createImageAdmission} from '../qianmu-image-admission.js';
 import {imageAttemptScopeKey,claimImageAttempt,preflightImageAttempts,importImageAttempts,settleImageAttempt} from '../features/gallery/qianmu-image-attempts.js';
-import {createEnsembleStorage} from '../qianmu-ensemble-storage.js';
+import {createEnsembleStorage} from '../features/ensemble/qianmu-ensemble-storage.js';
 import {planCharacterReference,assertCharacterReferencePlan,characterReferenceNotice} from '../features/character/qianmu-character-reference.js';
 import {installWorldComfyAuto} from './helpers/world-comfy-auto-fixture.mjs';
 import {createStoryboardQueueWindow} from '../qianmu-storyboard-queue-window.js';

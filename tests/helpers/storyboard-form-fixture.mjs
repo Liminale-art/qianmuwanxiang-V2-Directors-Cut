@@ -9,7 +9,7 @@ import { normalizeOpenAIImageCompatibility, serializeOpenAICompatibleHeaders } f
 
 const source = await readFile(new URL('../../index.js', import.meta.url), 'utf8');
 const preparationGuardSource=(await readFile(new URL('../../qianmu-storyboard-preparation-guard.js',import.meta.url),'utf8')).replace(/^export /gm,'');
-const ensembleRouteSource=(await readFile(new URL('../../qianmu-ensemble-route-view.js',import.meta.url),'utf8')).replace(/^export /gm,'');
+const ensembleRouteSource=(await readFile(new URL('../../features/ensemble/qianmu-ensemble-route-view.js',import.meta.url),'utf8')).replace(/^export /gm,'');
 export function storyboardFunctionSource(name) {
   const match = new RegExp(`^(?:async )?function ${name}\\(`, 'm').exec(source);
   if (!match) throw new Error(`Missing renderer: ${name}`);

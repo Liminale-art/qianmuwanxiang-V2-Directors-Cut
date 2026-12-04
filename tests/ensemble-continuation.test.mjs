@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {configureEnsembleSceneContinuation as configure,captureEnsembleSceneAnchor as capture} from '../qianmu-ensemble-continuation.js';
-import {ENSEMBLE_STYLE_ORIGIN_SCHEMA} from '../qianmu-ensemble-origin.js';
+import {configureEnsembleSceneContinuation as configure,captureEnsembleSceneAnchor as capture} from '../features/ensemble/qianmu-ensemble-continuation.js';
+import {ENSEMBLE_STYLE_ORIGIN_SCHEMA} from '../features/ensemble/qianmu-ensemble-origin.js';
 const copy=value=>JSON.parse(JSON.stringify(value));
 function fixture(){
   let live=true;const check=()=>{if(!live)throw Error('stale');};

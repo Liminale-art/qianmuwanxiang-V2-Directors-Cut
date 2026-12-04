@@ -7,8 +7,8 @@ import {
 } from '../qianmu-storyboard.js';
 
 const browserSource = fs.readFileSync(new URL('../index.js', import.meta.url), 'utf8');
-const routeSource = fs.readFileSync(new URL('../qianmu-ensemble-route-view.js', import.meta.url), 'utf8');
-const ensembleSource = fs.readFileSync(new URL('../qianmu-ensemble-view.js', import.meta.url), 'utf8');
+const routeSource = fs.readFileSync(new URL('../features/ensemble/qianmu-ensemble-route-view.js', import.meta.url), 'utf8');
+const ensembleSource = fs.readFileSync(new URL('../features/ensemble/qianmu-ensemble-view.js', import.meta.url), 'utf8');
 
 assert.deepEqual(
   STORYBOARD_MODEL_REGISTRY.novel.map((item) => item.id),

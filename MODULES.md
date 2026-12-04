@@ -3,7 +3,7 @@
 > 由 `scripts/generate-module-map.mjs` 生成，勿手改；新增或删除根目录文件后运行 `node scripts/generate-module-map.mjs`。
 > 只是导航：文件仍平铺在根目录，分组按文件名前缀推断，“首行说明”取自文件开头注释（无则留空）。“发行”指是否列入 `release-files.json`。
 
-根目录文件 374 个，其中 `qianmu-*` 模块 358 个。
+根目录文件 356 个，其中 `qianmu-*` 模块 340 个。
 
 ## 入口、宿主与安装
 
@@ -35,7 +35,7 @@
 | `assets/tab-icons/` | 2 |
 | `bundle/` | 210 |
 | `evaluation/` | 2 |
-| `features/` | 349 |
+| `features/` | 367 |
 | `scripts/` | 160 |
 | `server/` | 66 |
 | `tests/` | 1089 |
@@ -318,7 +318,7 @@
 | `qianmu-text-collection-view.js` | 是 |  |
 | `qianmu-text-collection.js` | 是 | Collection operations share the supplied page/account document session. |
 
-## 合奏、配方与包（41）
+## 合奏、配方与包（23）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
@@ -344,25 +344,7 @@
 | `qianmu-creative-runtime.js` | 是 | Creative defaults and one-request state. No storage, network or model calls. |
 | `qianmu-creative-social.css` | 是 | Scoped fictional forum/chat reading surfaces. All three families use the |
 | `qianmu-creative-social.js` | 是 | Read-only fictional social panels. Reactions are bounded, session-local UI state: |
-| `qianmu-ensemble-bindings.js` | 是 |  |
-| `qianmu-ensemble-continuation.js` | 是 |  |
-| `qianmu-ensemble-diagnostics.js` | 是 | Read-only, bounded projection of an already verified selection. Never use a |
-| `qianmu-ensemble-editor.js` | 是 |  |
-| `qianmu-ensemble-handoff.js` | 是 |  |
-| `qianmu-ensemble-history.js` | 是 | Cross-floor descriptive style anchors, confined to the compiler's borrowed |
-| `qianmu-ensemble-host.js` | 是 |  |
-| `qianmu-ensemble-origin.js` | 是 | Descriptive style provenance, not an admission receipt or scene-continuity |
-| `qianmu-ensemble-plan-storage.js` | 是 |  |
-| `qianmu-ensemble-preparation.js` | 是 |  |
-| `qianmu-ensemble-record.js` | 是 | Descriptive persisted data only. Loading a plan never imports a live execution session. |
-| `qianmu-ensemble-recovery.js` | 是 |  |
-| `qianmu-ensemble-route-view.js` | 是 |  |
-| `qianmu-ensemble-scene-lock.js` | 是 | Request-local continuity constraints for the expression stage. The caller |
-| `qianmu-ensemble-selection.js` | 是 | Pure, request-scoped style selection. This is not narrative planning, model |
-| `qianmu-ensemble-storage.js` | 是 |  |
-| `qianmu-ensemble-target-picker.js` | 是 |  |
 | `qianmu-ensemble-ui.js` | 是 |  |
-| `qianmu-ensemble-view.js` | 是 |  |
 
 ## 语音（TTS）（1）
 

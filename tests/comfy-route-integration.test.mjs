@@ -6,7 +6,7 @@ import * as core from '../qianmu-storyboard.js';
 import {createStoryboardCompilerAttempt} from '../qianmu-storyboard-compiler-diagnostics.js';
 import { retainComfyRoutePromptLayer } from '../qianmu-comfy-route-contract.js';
 import { renderComfyRoutePicker } from '../qianmu-comfy-route-view.js';
-import { renderEnsembleTargetPicker } from '../qianmu-ensemble-target-picker.js';
+import { renderEnsembleTargetPicker } from '../features/ensemble/qianmu-ensemble-target-picker.js';
 import { recipesFixture, routeEnvironment, namespace, graph } from './helpers/comfy-route-fixture.mjs';
 import { storyboardFunctionSource as section } from './helpers/storyboard-form-fixture.mjs';
 import {installCompilerDiagnosticsFixture} from './helpers/compiler-diagnostics-fixture.mjs';

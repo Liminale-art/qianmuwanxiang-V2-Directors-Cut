@@ -9,7 +9,7 @@ const {verifyStoryboardStreamReference} = await importCurrentRuntime('qianmu-sto
 import {resolveStoryboardMessageReference} from '../qianmu-storyboard.js';
 import {response as sample} from './helpers/comfy-compiler-fixture.mjs';
 const {storyboardStreamStyleHistory} = await importCurrentRuntime('qianmu-storyboard-stream-coverage.js');
-import {ENSEMBLE_STYLE_ORIGIN_SCHEMA} from '../qianmu-ensemble-origin.js';
+import {ENSEMBLE_STYLE_ORIGIN_SCHEMA} from '../features/ensemble/qianmu-ensemble-origin.js';
 const copy=value=>JSON.parse(JSON.stringify(value));
 const defaultTexts=['Alice reads a letter.','A mountain valley.','A broken cup.'];
 const withStyle=row=>{row.snapshot.ensembleStyleOrigin={schema:ENSEMBLE_STYLE_ORIGIN_SCHEMA,namespace:'st-user:test',chatKey:'char:Alice.png:chat-a',

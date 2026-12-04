@@ -11,7 +11,7 @@ import {borrowStoryboardStreamFrame} from './qianmu-storyboard-stream-source.js?
 import {bindStoryboardContinuityEvents} from './qianmu-storyboard-continuity-events.js?v=1.59.428';
 import {beginStoryboardStreamAttempt} from './qianmu-storyboard-stream-attempt.js?v=1.59.414';
 import {createStoryboardStreamCheckpointStorage} from './qianmu-storyboard-stream-checkpoint-storage.js?v=1.59.414';
-import {captureEnsembleWindowHistory} from './qianmu-ensemble-history.js?v=1.59.414';
+import {captureEnsembleWindowHistory} from './features/ensemble/qianmu-ensemble-history.js?v=1.59.414';
 export {captureStoryboardStreamFrame,storyboardStableStreamBoundary,createStoryboardStreamMessageReference} from './qianmu-storyboard-stream-source.js?v=1.59.414';
 
 const sourceChangeReasons = new Set(['compiler_sources_changed','compiler_source_message_changed','compiler_source_context_changed','compiler_source_account_changed']);

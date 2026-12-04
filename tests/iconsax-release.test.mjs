@@ -37,7 +37,7 @@ const changedNodes = new Set([
   'qianmu-creative-social.js',
   'qianmu-feature-runtime.js', 'qianmu-focus-library-runtime.js',
   'qianmu-storyboard-capture-view.js',
-  'qianmu-ensemble-ui.js', 'qianmu-ensemble-view.js', 'qianmu-idle-preload.js',
+  'qianmu-ensemble-ui.js', 'features/ensemble/qianmu-ensemble-view.js', 'qianmu-idle-preload.js',
   'qianmu-main-tabs.js', 'features/notes/qianmu-notes.js', 'features/notes/qianmu-notes-panel-sync.js',
   'features/notes/qianmu-notes-sync-runtime.js',
   'qianmu-prose-assistant-conversation-list.js', 'qianmu-prose-assistant-floor.js',

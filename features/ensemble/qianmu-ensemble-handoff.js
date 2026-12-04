@@ -1,7 +1,7 @@
-import {storyboardPromptRenderingSource} from './qianmu-prompt-formats.js';
+import {storyboardPromptRenderingSource} from '../../qianmu-prompt-formats.js';
 import {ensembleStyleOrigins} from './qianmu-ensemble-origin.js';
 import {ensembleSelectionStages} from './qianmu-ensemble-diagnostics.js';
-import {assertStoryboardStructureBytes} from './qianmu-storyboard-limits.js';
+import {assertStoryboardStructureBytes} from '../../qianmu-storyboard-limits.js';
 const records=new WeakMap();
 const fail=message=>{throw Object.assign(Error(message),{code:'ensemble_handoff',submissionState:'not_submitted'});};
 const freeze=value=>{if(value&&typeof value==='object'){Object.values(value).forEach(freeze);Object.freeze(value);}return value;};
