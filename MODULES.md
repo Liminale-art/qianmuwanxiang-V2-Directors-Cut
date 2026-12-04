@@ -3,7 +3,7 @@
 > 由 `scripts/generate-module-map.mjs` 生成，勿手改；新增或删除根目录文件后运行 `node scripts/generate-module-map.mjs`。
 > 只是导航：文件仍平铺在根目录，分组按文件名前缀推断，“首行说明”取自文件开头注释（无则留空）。“发行”指是否列入 `release-files.json`。
 
-根目录文件 435 个，其中 `qianmu-*` 模块 419 个。
+根目录文件 432 个，其中 `qianmu-*` 模块 416 个。
 
 ## 入口、宿主与安装
 
@@ -35,7 +35,7 @@
 | `assets/tab-icons/` | 2 |
 | `bundle/` | 210 |
 | `evaluation/` | 2 |
-| `features/` | 288 |
+| `features/` | 291 |
 | `scripts/` | 160 |
 | `server/` | 66 |
 | `tests/` | 1089 |
@@ -234,11 +234,10 @@
 | `qianmu-comfy-workflow.js` | 是 | Qianmu's explicit API Workflow input slots. No node-name guessing, network or persistence. |
 | `qianmu-runninghub-usage.js` | 是 | Task-level reported usage, never a price estimate or per-image sum. |
 
-## 图库与图片（5）
+## 图库与图片（4）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
-| `qianmu-gallery-catalog-management-view.js` | 是 |  |
 | `qianmu-gallery-directory-view.js` | 是 |  |
 | `qianmu-gallery-local-recipe-current.js` | 是 |  |
 | `qianmu-gallery-recipe-review-view.js` | 是 |  |
@@ -443,7 +442,7 @@
 | `qianmu-theme-skins.css` | 是 | Optional skins over the real renderers. Load after style.css. |
 | `qianmu-theme-surfaces.js` | 是 |  |
 
-## 模型、配置与账户（35）
+## 模型、配置与账户（33）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
@@ -451,8 +450,6 @@
 | `qianmu-account-identity.js` | 是 | Account identity is shared by ordinary tools as well as image generation. |
 | `qianmu-account-local-store.js` | 是 | Shared lazy IndexedDB account-document transactions. Callers own schema, namespace and database. |
 | `qianmu-account-mirror.js` | 是 | Mirrors a set of records kept in this browser to ST account files, so they follow the ST account to other |
-| `qianmu-api-quick.css` | 是 | 千幕 API 快切。入口、快选、面板一套固定的简洁样式，颜色全取 ST 当前主题（--SmartTheme*），不跟千幕主题；单色，强调色即正文色。 |
-| `qianmu-api-quick.js` | 是 | 千幕 API 快切：入口放在 ST「API 连接」面板的「发送测试消息」旁（千幕图标＋小字），前面一个折叠小箭头展开快速切换； |
 | `qianmu-config-apply.js` | 是 | Synchronous configuration handoff only; independent originals are never read/deleted. |
 | `qianmu-config-connections.js` | 是 | Configuration-package policy only. Never scan/rewrite user prose, prompt text or media. |
 | `qianmu-config-export.js` | 是 |  |

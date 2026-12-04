@@ -1,4 +1,4 @@
-// API 快切的数据整理（界面在 qianmu-api-quick.js，入口在 ST 的 API 连接面板里）。
+// API 快切的数据整理（界面在 features/api-quick/qianmu-api-quick.js，入口在 ST 的 API 连接面板里）。
 // 连接本身全在 ST：extension_settings.connectionManager.profiles／selectedProfile；密钥在 ST 的密钥库（profile['secret-id']），千幕不存密钥。
 // 千幕只存自己的整理（settings.apiSwitch）：置顶、分组（自定组名、移入移出）、最近使用时刻、每条连接上次获取到的模型列表。
 

@@ -21,7 +21,7 @@ try {
     const result = await page.evaluate(async () => {
         const { createGalleryCatalogStore: create } = await import('/features/gallery/qianmu-gallery-catalog-store.js');
         const { createGalleryCatalogManagement: manage } = await import('/features/gallery/qianmu-gallery-catalog-management.js');
-        const { openGalleryCatalogManagement: open } = await import('/qianmu-gallery-catalog-management-view.js');
+        const { openGalleryCatalogManagement: open } = await import('/features/gallery/qianmu-gallery-catalog-management-view.js');
         const checks = [], check = (name, ok) => { if (!ok) throw Error(name); checks.push(name); };
         const rejects = async (name, fn) => { let error; try { await fn(); } catch (e) { error = e; } check(name, Boolean(error)); return error; };
         const ns = 'st-user:alice', other = 'st-user:bob', a = { ownerKey: 'char:A.png', chatKey: 'same' }, b = { ownerKey: 'char:B.png', chatKey: 'same' };

@@ -47,7 +47,7 @@ try{
   await page.evaluate(async()=>{
     const {createGalleryCatalogStore}=await import('/features/gallery/qianmu-gallery-catalog-store.js');window.store=createGalleryCatalogStore();window.account='st-user:alice';
     await store.upsert(account,{ownerKey:'char:Alice.png',chatKey:'chat-one'},[{id:'inline',createdAt:1,kind:'still',tags:[]}],{expectedRevision:0});
-    window.openManager=(await import('/qianmu-gallery-catalog-management-view.js')).openGalleryCatalogManagement;
+    window.openManager=(await import('/features/gallery/qianmu-gallery-catalog-management-view.js')).openGalleryCatalogManagement;
     window.host={chatId:'UNRELATED_CHAT',imagegen:{model:'UNRELATED_MODEL'}};
     window.open=()=>{window.manager=openManager({anchor:document.getElementById('anchor'),resolveNamespace:async()=>account,getContext:()=>({...host,characters:[{avatar:'Alice.png',name:'Alice'}],getRequestHeaders:()=>({'X-CSRF-Token':'fixture'})}),
       save:(blob,name)=>{window.lastExport={blob,name};ttsDownloadBlob(blob,name);}});};open();

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { sourceOptions, secretKeyFor, buildProfile, quickList, rowHtml, copyProfile, copyName, snapshotItems, applySnapshotChoice, muteRegexReloadNotice, presetState } from '../qianmu-api-quick.js';
+import { sourceOptions, secretKeyFor, buildProfile, quickList, rowHtml, copyProfile, copyName, snapshotItems, applySnapshotChoice, muteRegexReloadNotice, presetState } from '../features/api-quick/qianmu-api-quick.js';
 
 const KEYS = { CUSTOM: 'api_key_custom', OPENAI: 'api_key_openai', MAKERSUITE: 'api_key_makersuite', CLAUDE: 'api_key_claude' };
 
@@ -69,7 +69,7 @@ test('save-as-plan: unchecked binding items are dropped and excluded like ST’s
 
 test('the entry sits next to ST’s test-message button; the toolkit no longer has an API tab', async () => {
   const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
-  const quick = await readFile(new URL('../qianmu-api-quick.js', import.meta.url), 'utf8');
+  const quick = await readFile(new URL('../features/api-quick/qianmu-api-quick.js', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /data-floor-tab="api"/);
   assert.match(source, /apiQuick\.attach\(\)/);
   assert.match(source, /CONNECTION_PROFILE_LOADED \|\| 'connection_profile_loaded', apiQuick\.events\.profileLoaded/);
@@ -93,8 +93,8 @@ test('rows: the fold-out list shows only the model with pin / edit / delete; the
 
 test('the quick switch no longer follows the Qianmu theme: no portal theme mounting, colours from ST theme variables', async () => {
   const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
-  const quick = await readFile(new URL('../qianmu-api-quick.js', import.meta.url), 'utf8');
-  const css = await readFile(new URL('../qianmu-api-quick.css', import.meta.url), 'utf8');
+  const quick = await readFile(new URL('../features/api-quick/qianmu-api-quick.js', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../features/api-quick/qianmu-api-quick.css', import.meta.url), 'utf8');
   const call = source.match(/const apiQuick=createApiQuick\(\{[^\n]*\}\);/)?.[0] || '';
   assert.ok(call); assert.doesNotMatch(call, /mountPortal/);
   assert.doesNotMatch(quick, /mountPortal|paintEntries|--sd-/);
