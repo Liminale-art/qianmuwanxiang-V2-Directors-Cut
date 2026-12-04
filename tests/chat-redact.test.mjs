@@ -26,6 +26,20 @@ test('要遮的名字：当前角色与各角色楼层的名字、当前人设�
     const own = normalizeChatRedact({rule: {words: ['城南'], look: 'blur', styles: {user: {look: 'stamp'}, words: {城南: {look: 'tape', variant: 't09'}}}}}).rule;
     assert.deepEqual(chatTerms(own, context).map(item => [item.term, item.style.look]),
         [['沈砚', 'blur'], ['林舟', 'blur'], ['阿遥', 'stamp'], ['旧名', 'stamp'], ['城南', 'tape']], '角色名、用户名、各个词各用各的效果');
+    const muted = normalizeChatRedact({rule: {char: false, user: false, words: ['城南', '旧事'], off: ['城南']}}).rule;
+    assert.deepEqual(chatTerms(muted, context).map(item => item.term), ['旧事'], '勾掉的词列着但不遮');
+});
+
+test('打码设置页：样式卡在角色用户下；添加框在列表上；词与小样同行、各自勾选与改词；列表自己滚、不露滚动条；可多选一起改', () => {
+    const source = readFileSync(new URL('../features/chat/qianmu-chat-redact.js', import.meta.url), 'utf8');
+    assert.match(source, /page\.append\(head, card\(who\),\n\s*card\(row\('样式', looks\)[^\n]*\n\s*card\(row\('', words, button\('添加', addWords\), multi\), wordList\),\n\s*card\(row\('方案', name, button\('存为方案', saveScheme\)\), current\.schemes\.length \? list : null\)\);/);
+    assert.match(source, /main\.append\(el\('span', 'qm-cr-word-text', word\), sample\(word, 'word', word\)\)/);
+    assert.match(source, /iconButton\('fa-pen', `改「\$\{word\}」`/);
+    assert.match(source, /sample\(String\(name \|\| ''\)\.trim\(\) \|\| label, kind, '', !rule\[kind\]\)/, '不遮时照常写名字');
+    assert.match(source, /:is\(\.qm-cr-words,\.qm-cr-schemes\)\{[^}]*overflow-y:auto;[^}]*scrollbar-width:none\}/);
+    assert.match(source, /:is\(\.qm-cr-words,\.qm-cr-schemes\)::-webkit-scrollbar\{display:none\}/);
+    assert.match(source, /\.qm-cr-words\{max-height:calc\(41px \* 5\)\}/);
+    assert.match(source, /for \(const item of view\.picks\) out = withStyle\(out, item\.kind, item\.word, next\);/, '选中的几项一起改');
 });
 
 test('打码设置页：各项单设效果里用着的图留着；用这个改成对号；标题大两档；入口居中；纸间主题直角', () => {
@@ -38,6 +52,29 @@ test('打码设置页：各项单设效果里用着的图留着；用这个改�
     assert.match(source, /\.qm-cr-page>\.qm-ring-subhead h4\{font-size:var\(--qm-type-card-title,14px\)\}/);
     assert.match(source, /\.qm-cr-open\{position:absolute;/);
     assert.match(source, /\[data-qm-theme="editorial"\] :is\(\.qm-cr-seg,/);
+});
+
+test('只换效果时就地换上，不拆了重包；有认不出的遮罩就交回整个重包', async () => {
+    const {compileRedaction, restyleRedaction} = await import('../features/redact/qianmu-redact-core.js');
+    const span = (k, cls = 'qm-rd is-blur') => {
+        const node = {className: cls, dataset: {k}, firstElementChild: {textContent: '沈砚'}, textContent: '沈砚',
+            style: {props: {}, setProperty(name, value) { this.props[name] = value; }, removeProperty(name) { delete this.props[name]; }}};
+        node.classList = {contains: name => node.className.split(' ').includes(name), add: name => { node.className += ` ${name}`; }};
+        return node;
+    };
+    const head = span('沈砚'), tail = span('沈砚', 'qm-rd is-blur is-tail');
+    const rule = compileRedaction({look: 'blur'}, [{term: '沈砚', label: 'Char', style: {look: 'stamp', variant: 'blue'}}]);
+    assert.equal(restyleRedaction({querySelectorAll: () => [head, tail]}, rule), true);
+    assert.equal(head.className, 'qm-rd is-stamp is-blue');
+    assert.equal(head.dataset.mark, '审讫');
+    assert.ok(head.style.props['--qm-rd-turn']);
+    assert.equal(tail.className, 'qm-rd is-stamp is-blue is-tail', '词的后半截仍只遮不写');
+    const text = compileRedaction({look: 'blur'}, [{term: '沈砚', label: 'Char', style: {look: 'text'}}]);
+    restyleRedaction({querySelectorAll: () => [head]}, text);
+    assert.equal(head.dataset.as, 'Char'); assert.equal(head.dataset.mark, undefined); assert.equal(head.style.props['--qm-rd-turn'], undefined, '换走印章时拿掉它的标记');
+    assert.equal(restyleRedaction({querySelectorAll: () => [span('别的')]}, rule), false);
+    const source = readFileSync(new URL('../features/chat/qianmu-chat-redact.js', import.meta.url), 'utf8');
+    assert.match(source, /const restyled = sameWords && !!chat && restyleRedaction\(chat, compiled\);/);
 });
 
 test('排版不因打码重排：只是包进／拆出遮罩的变动跳过，别的照旧', () => {

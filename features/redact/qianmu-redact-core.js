@@ -2,17 +2,27 @@
 // 与聊天正文（features/chat/qianmu-chat-redact.js）共用；字本身不改，只把命中的几截包进 <span class="qm-rd">，拿掉就是原文。
 const isRecord = value => !!value && typeof value === 'object' && !Array.isArray(value);
 
-// 胶带与贴纸素材（assets/redact/NN.webp，高 128）。tape：按字高等比缩放，中间铺字宽、两头（cap：左右各多少素材像素）露在字外一点；
-// pic：贴纸，整张等比缩到字高，换掉名字（不铺、不拉伸）。
+// 胶带、贴纸与笔触素材（assets/redact/NN.webp，高 128）。tape：按字高等比缩放，中间铺字宽、两头（cap：左右各多少素材像素）露在字外一点；
+// pic：贴纸，整张等比缩到字高，换掉名字（不铺、不拉伸）；stroke：笔触，整张盖住这个词（随词长短铺满那一块）。
+const group = (mode, rows) => rows.map(([key, file, label, w, cap = null]) => Object.freeze({key, file, label, mode, w, h: 128, cap}));
 export const REDACT_ART = Object.freeze([
-    ['t01', '01', '红', 380, [34, 34]], ['t02', '02', '蓝刷痕', 352, [40, 40]], ['t06', '06', '蓝格', 403, [34, 30]],
-    ['t09', '09', '黑', 399, [30, 30]], ['t10', '10', '黑折角', 379, [60, 28]], ['t12', '12', '粉白', 303, [40, 40]],
-    ['t13', '13', '米白', 467, [34, 34]], ['t14', '14', '黑网格', 401, [28, 40]], ['t15', '15', '胶片', 339, [26, 30]],
-    ['t16', '16', '粉刷痕', 335, [36, 36]], ['t17', '17', '信纸', 487, [28, 28]], ['t18', '18', '绿棋盘', 385, [26, 26]],
-    ['t19', '19', '绿格', 355, [26, 30]], ['t20', '20', '格呢', 379, [24, 24]],
-    ['s03', '03', '爱心', 141], ['s04', '04', '三叶草', 129], ['s05', '05', '云朵', 195],
-    ['s07', '07', '黄气泡', 173], ['s08', '08', '蓝格气泡', 179], ['s11', '11', '白气泡', 174],
-].map(([key, file, label, w, cap = null]) => Object.freeze({key, file, label, mode: cap ? 'tape' : 'pic', w, h: 128, cap})));
+    ...group('tape', [
+        ['t01', '01', '红', 380, [34, 34]], ['t02', '02', '蓝刷痕', 352, [40, 40]], ['t06', '06', '蓝格', 403, [34, 30]],
+        ['t09', '09', '黑', 399, [30, 30]], ['t10', '10', '黑折角', 379, [60, 28]], ['t12', '12', '粉白', 303, [40, 40]],
+        ['t13', '13', '米白', 467, [34, 34]], ['t14', '14', '黑网格', 401, [28, 40]], ['t15', '15', '胶片', 339, [26, 30]],
+        ['t16', '16', '粉刷痕', 335, [36, 36]], ['t17', '17', '信纸', 487, [28, 28]], ['t18', '18', '绿棋盘', 385, [26, 26]],
+        ['t19', '19', '绿格', 355, [26, 30]], ['t20', '20', '格呢', 379, [24, 24]]]),
+    ...group('pic', [
+        ['s03', '03', '爱心', 141], ['s04', '04', '三叶草', 129], ['s05', '05', '云朵', 195],
+        ['s07', '07', '黄气泡', 173], ['s08', '08', '蓝格气泡', 179], ['s11', '11', '白气泡', 174],
+        ['s21', '21', '蝴蝶结', 233], ['s22', '22', '火漆', 122], ['s23', '23', '睡猫', 153], ['s24', '24', '探头猫', 208],
+        ['s25', '25', '黄眼猫', 179], ['s26', '26', '猫头', 144], ['s27', '27', '趴猫', 162], ['s28', '28', '坐猫', 115],
+        ['s29', '29', '尖耳猫', 112], ['s30', '30', '网点星', 132], ['s31', '31', '网点心', 147], ['s32', '32', '墨团', 168]]),
+    ...group('stroke', [
+        ['b33', '33', '乱线', 184], ['b34', '34', '涂团', 144], ['b35', '35', '刷痕', 209], ['b36', '36', '横扫', 334],
+        ['b37', '37', '粗横', 213], ['b38', '38', '蓝刷', 482], ['b39', '39', '墨晕', 206], ['b40', '40', '炭晕', 182],
+        ['b41', '41', '青晕', 190], ['b42', '42', '铅笔', 384]]),
+]);
 const ART = new Map(REDACT_ART.map(item => [item.key, item]));
 export const redactArt = key => ART.get(key) || null;
 export const redactArtUrl = key => ART.has(key) ? new URL(`../../assets/redact/${ART.get(key).file}.webp`, import.meta.url).href : '';
@@ -23,18 +33,20 @@ export const REDACT_LOOKS = Object.freeze([
     ['frost', '毛玻璃', []],
     ['text', '文字', []],
     ['whiteout', '修正带', [['roller', '修正带'], ['fluid', '涂改液']]],
-    ['ink', '墨迹', [['scribble', '钢笔涂抹'], ['blot', '墨滴']]],
     ['stamp', '印章', [['red', '朱红'], ['blue', '靛蓝']]],
     ['barcode', '条码', []],
     ['placeholder', '占位', [['skeleton', '骨架条'], ['redacted', 'REDACTED'], ['expunged', 'DATA EXPUNGED'], ['recalled', '已撤回']]],
-    ['tape', '胶带', REDACT_ART.filter(item => item.key[0] === 't').map(item => [item.key, item.label])],
-    ['sticker', '贴纸', REDACT_ART.filter(item => item.key[0] === 's').map(item => [item.key, item.label])],
+    ['tape', '胶带', REDACT_ART.filter(item => item.mode === 'tape').map(item => [item.key, item.label])],
+    ['sticker', '贴纸', REDACT_ART.filter(item => item.mode === 'pic').map(item => [item.key, item.label])],
+    ['stroke', '笔触', REDACT_ART.filter(item => item.mode === 'stroke').map(item => [item.key, item.label])],
     ['image', '图片', []],
 ]);
 const LOOK_KEYS = REDACT_LOOKS.map(([key]) => key);
 export const redactVariants = look => REDACT_LOOKS.find(([key]) => key === look)?.[2] || [];
-// 用素材的两种样式：种类列成一格格的小图。
-export const usesArt = look => look === 'tape' || look === 'sticker';
+// 用素材的几种样式：种类列成一格格的小图。
+export const usesArt = look => look === 'tape' || look === 'sticker' || look === 'stroke';
+// 竖排要转 90° 的素材（贴纸正着放）。
+const turns = art => art.mode === 'tape' || art.mode === 'stroke';
 export const REDACT_WORD_LIMIT = 20;
 const WORD_MAX = 40;
 export const REDACT_LABELS = Object.freeze({char: 'Char', user: 'User', word: '***'});
@@ -62,6 +74,9 @@ export function normalizeRedactRule(raw, {imageId = null, styles = false} = {}) 
         seen.add(word.toLowerCase()); words.push(word);
     }
     const rule = {char: raw.char !== false, user: raw.user !== false, words, ...normalizeStyle(raw, imageId)};
+    // off：列着但这会儿不遮的词（各自的勾选框）。
+    const off = Array.isArray(raw.off) ? words.filter(word => raw.off.includes(word)) : [];
+    if (off.length) rule.off = off;
     if (styles && isRecord(raw.styles)) {
         const own = {}, wordStyles = {};
         for (const kind of ['char', 'user']) { const style = normalizeStyle(raw.styles[kind], imageId); if (style) own[kind] = style; }
@@ -83,6 +98,21 @@ export function withStyle(rule, kind, word, style) {
     const styles = structuredClone(rule.styles || {});
     if (kind === 'word') styles.words = {...styles.words, [word]: style}; else styles[kind] = style;
     return {...rule, styles};
+}
+// 这会儿要遮的自定义词（去掉勾掉的）。
+export const activeWords = rule => (rule?.words || []).filter(word => !rule.off?.includes(word));
+// 改一个词：效果与勾选跟着走；新词已在列表里时不改。返回新的规则（未校验）。
+export function renameWord(rule, from, to) {
+    const word = String(to ?? '').replace(/\s+/g, ' ').trim().slice(0, WORD_MAX);
+    if (!word || word === from || rule.words.some(item => item.toLowerCase() === word.toLowerCase() && item !== from)) return rule;
+    const next = {...rule, words: rule.words.map(item => item === from ? word : item)};
+    if (rule.off) next.off = rule.off.map(item => item === from ? word : item);
+    if (rule.styles?.words && Object.hasOwn(rule.styles.words, from)) {
+        const words = {...rule.styles.words, [word]: rule.styles.words[from]};
+        delete words[from];
+        next.styles = {...rule.styles, words};
+    }
+    return next;
 }
 // 规则里用到的全部效果（规则本身的、单设的）。
 export const ruleStyles = rule => rule ? [pickStyle(rule), ...['char', 'user'].map(kind => rule.styles?.[kind]).filter(Boolean), ...Object.values(rule.styles?.words || {})] : [];
@@ -124,8 +154,8 @@ export function redactRanges(text, rule) {
         if (!match[0]) { pattern.lastIndex++; continue; }
         const head = WORDISH.test(match[0][0]) && WORDISH.test(text[s - 1] || ''), tail = WORDISH.test(match[0].at(-1)) && WORDISH.test(text[e] || '');
         if (head || tail) { pattern.lastIndex = s + 1; continue; }
-        const hit = rule.info.get(match[0].toLowerCase());
-        out.push({s, e, label: hit?.label ?? REDACT_LABELS.word, style: hit?.style || rule.styles[0]});
+        const key = match[0].toLowerCase(), hit = rule.info.get(key);
+        out.push({s, e, label: hit?.label ?? REDACT_LABELS.word, style: hit?.style || rule.styles[0], key});
     }
     return out;
 }
@@ -139,7 +169,7 @@ export function markRedaction(document, container, rule, before = '', after = ''
     for (let node = walker.nextNode(); node; node = walker.nextNode()) if (!node.parentNode.closest?.('.qm-rd') && !skip?.(node)) nodes.push(node);
     if (!nodes.length) return 0;
     const own = nodes.map(node => node.nodeValue).join('');
-    const ranges = redactRanges(`${before}${own}${after}`, rule).map(range => ({s: range.s - before.length, e: range.e - before.length, label: range.label, style: range.style}))
+    const ranges = redactRanges(`${before}${own}${after}`, rule).map(range => ({...range, s: range.s - before.length, e: range.e - before.length}))
         .filter(range => range.e > 0 && range.s < own.length);
     if (!ranges.length) return 0;
     let offset = 0, count = 0;
@@ -154,7 +184,7 @@ export function markRedaction(document, container, rule, before = '', after = ''
             const s = Math.max(0, range.s - start), e = Math.min(value.length, range.e - start);
             if (s > at) fragment.append(value.slice(at, s));
             // 换成文字时：标签只写在词开头那一截上，词的其余几截（跨页、跨样式）只遮不写。
-            fragment.append(maskSpan(document, value.slice(s, e), range.style, range.s >= start ? range.label : ''));
+            fragment.append(maskSpan(document, value.slice(s, e), range.style, range.s >= start ? range.label : '', range.key));
             at = e; count++;
         }
         if (at < value.length) fragment.append(value.slice(at));
@@ -176,11 +206,21 @@ function labelOf(style, label) {
     else if (style.look === 'placeholder' && style.variant && style.variant !== 'skeleton') shown = FIXED_LABELS[style.variant] || '已撤回';
     return shown === null ? null : label === '' ? '' : shown;
 }
-function maskSpan(document, text, style, label) {
+// key：命中的词（小写），记在遮罩上，只换效果时按它找回这个词的新效果。
+function maskSpan(document, text, style, label, key = '') {
     const span = document.createElement('span'), inner = document.createElement('span');
+    inner.className = 'qm-rd-o'; inner.textContent = text;
+    if (key) span.dataset.k = key;
+    dress(span, text, style, label);
+    span.append(inner);
+    return span;
+}
+// 按效果给遮罩穿上类名与标记（新包的、换效果的都走这里）。
+function dress(span, text, style, label) {
     const variant = variantOf(style);
     span.className = `qm-rd is-${style.look}${variant ? ` is-${variant}` : ''}${label === '' ? ' is-tail' : ''}`;
-    inner.className = 'qm-rd-o'; inner.textContent = text;
+    delete span.dataset.as; delete span.dataset.mark;
+    span.style.removeProperty?.('--qm-rd-turn'); span.style.removeProperty?.('--qm-rd-i');
     const shown = labelOf({...style, variant}, label);
     if (shown !== null) { span.classList.add('is-swap'); span.dataset.as = shown; }
     if (style.look === 'stamp') {
@@ -189,8 +229,17 @@ function maskSpan(document, text, style, label) {
     }
     // 图片挂在外层节点的变量上（按图片编号一张一个），这一截认它自己的那张。
     if (style.look === 'image' && style.image) span.style.setProperty('--qm-rd-i', `var(--qm-rd-img-${style.image.id})`);
-    span.append(inner);
-    return span;
+}
+// 要遮的词没变、只换了效果：已包好的遮罩就地换上新效果，不拆了重包（长聊天里几万处时快得多）。
+// 认不出的（没记词、词不在规则里）返回 false，交给调用方整个重包。
+export function restyleRedaction(container, rule) {
+    const spans = [...container.querySelectorAll('.qm-rd')];
+    if (spans.some(span => !rule.info.has(span.dataset.k))) return false;
+    for (const span of spans) {
+        const hit = rule.info.get(span.dataset.k), tail = span.classList.contains('is-tail');
+        dress(span, span.firstElementChild?.textContent ?? span.textContent, hit.style, tail ? '' : hit.label);
+    }
+    return true;
 }
 
 // 遮罩要的图（图片、胶带、贴纸）挂在外层节点的 CSS 变量上，一个框只放一份，里面的遮罩都继承；每张图一个变量
@@ -206,7 +255,7 @@ export function redactVars(styles, {img = () => '', art = () => null} = {}) {
             const key = variantOf(style), data = ART.has(key) ? art(key) : null;
             if (!data?.art) continue;
             out.set(`--qm-rd-art-${key}`, url(data.art));
-            if (ART.get(key).mode === 'tape') out.set(`--qm-rd-art-v-${key}`, url(data.artV || data.art));
+            if (turns(ART.get(key))) out.set(`--qm-rd-art-v-${key}`, url(data.artV || data.art));
         }
     }
     return [...out];
@@ -241,9 +290,9 @@ export function loadRedactArt(key, view = globalThis) {
                 reader.onerror = () => reject(reader.error);
                 reader.readAsDataURL(blob);
             });
-            // 竖排：胶带顺时针转 90°，左头到了上头。贴纸竖排也正着放，不转。
+            // 竖排：胶带、笔触顺时针转 90°，左头到了上头。贴纸竖排也正着放，不转。
             let turned = flat;
-            if (art.mode === 'tape') {
+            if (turns(art)) {
                 const bitmap = await view.createImageBitmap(blob);
                 const canvas = view.document.createElement('canvas');
                 canvas.width = bitmap.height; canvas.height = bitmap.width;
@@ -279,23 +328,6 @@ const BOTTOM = svgUrl(SVG('0 0 40 10', '<polygon points="0,0 0,6 4,3 8,8 12,4 16
 // 修正带的刮擦边：细碎、偶尔一道缺口。
 const SCRAPE_L = svgUrl(SVG('0 0 6 40', '<polygon points="6,0 1.5,0 2.5,3 .5,6 2,9 1,13 3,15 .8,19 2,24 .3,27 2.6,31 1,35 2,40 6,40"/>'));
 const SCRAPE_R = svgUrl(SVG('0 0 6 40', '<polygon points="0,0 4.5,0 3.5,4 5.6,7 4,11 5.2,14 3,17 5.5,21 4.2,26 5.8,29 3.4,33 5,37 4,40 0,40"/>'));
-// 钢笔横着来回划掉：三道略抖的横线加一道斜着带过的细线，粗细、高低不一，留些空；横向平铺（竖排时纵向）。两头的高度对上，铺开接得上。
-const SCRIBBLE_PATHS = '<path stroke-width="2" d="M-1 5.2C9 3.6 17 7 27 5.1S37 4.4 41 5.2"/>'
-    + '<path stroke-width="1.5" d="M-1 10.6C7 12.4 15 8.6 24 10.9S35 11.8 41 10.6"/>'
-    + '<path stroke-width="2.2" d="M-1 15.4C11 13.9 20 17.4 30 15S38 14.9 41 15.4"/>'
-    + '<path stroke-width=".9" opacity=".8" d="M3 13.2C12 9.4 22 8 33 6.6"/>';
-const SCRIBBLE = svgUrl(SVG('0 0 40 20', `<g fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round">${SCRIBBLE_PATHS}</g>`));
-const SCRIBBLE_V = svgUrl(SVG('0 0 20 40', `<g fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round" transform="translate(20 0) rotate(90)">${SCRIBBLE_PATHS}</g>`));
-// 一滴墨：外圈一层淡的晕开（糊开的边），里面是墨团（低频的形、很轻的毛边），墨色按纸吸墨深浅不一。
-const BLOT = svgUrl(SVG('0 0 100 60', '<filter id="g" x="-25%" y="-40%" width="150%" height="180%"><feTurbulence type="fractalNoise" baseFrequency=".035 .06" numOctaves="2" seed="9" result="a"/>'
-    + '<feDisplacementMap in="SourceGraphic" in2="a" scale="12" result="b"/><feGaussianBlur in="b" stdDeviation="2"/></filter>'
-    + '<filter id="f" x="-20%" y="-30%" width="140%" height="160%"><feTurbulence type="fractalNoise" baseFrequency=".05 .09" numOctaves="2" seed="5" result="a"/>'
-    + '<feDisplacementMap in="SourceGraphic" in2="a" scale="16" result="b"/><feTurbulence type="fractalNoise" baseFrequency=".6" numOctaves="1" seed="2" result="c"/>'
-    + '<feDisplacementMap in="b" in2="c" scale="1.6" result="d"/><feGaussianBlur in="d" stdDeviation=".7" result="e"/>'
-    + '<feTurbulence type="fractalNoise" baseFrequency=".045 .07" numOctaves="3" seed="3" result="n"/><feColorMatrix in="n" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -.9 1.32" result="m"/>'
-    + '<feComposite in="e" in2="m" operator="arithmetic" k1="1"/></filter>'
-    + '<ellipse cx="50" cy="30" rx="43" ry="22" opacity=".42" filter="url(#g)"/>'
-    + '<g filter="url(#f)"><ellipse cx="50" cy="30" rx="40" ry="19"/><circle cx="90" cy="14" r="3.6"/><circle cx="8" cy="49" r="2.4"/></g>'));
 const SOLID = 'linear-gradient(#000,#000)';
 const COVER = 'color:transparent;-webkit-text-fill-color:transparent;-webkit-text-stroke:0;text-shadow:none;-webkit-box-decoration-break:clone;box-decoration-break:clone';
 const MASK = (images, sizes, positions, repeat = 'no-repeat') => ['image', 'size', 'position', 'repeat'].map((key, index) => {
@@ -304,9 +336,9 @@ const MASK = (images, sizes, positions, repeat = 'no-repeat') => ['image', 'size
 }).join(';');
 const EDGES_H = (l, r, w) => MASK(`${l},${r},${SOLID}`, `${w} 100%,${w} 100%,calc(100% - ${w} - ${w} + .02em) 100%`, 'left center,right center,center');
 const EDGES_V = (t, b, w) => MASK(`${t},${b},${SOLID}`, `100% ${w},100% ${w},100% calc(100% - ${w} - ${w} + .02em)`, 'center top,center bottom,center');
-const INK = 'var(--qm-rd-c,currentColor)';
-// 素材都按字高等比缩放，不拉伸。胶带：字宽那一段铺素材的中间（比素材长时整条接着铺），左右两头另画在两个伪元素上、
+// 胶带、贴纸按字高等比缩放，不拉伸。胶带：字宽那一段铺素材的中间（比素材长时整条接着铺），左右两头另画在两个伪元素上、
 // 各往字外露 .2em（absolute，不占排版的位置）；竖排用转过的那份、两头在上下。贴纸：整张换掉名字（宽按素材比例）。
+// 笔触：整张盖住这个词那一块（长词横向铺开，像随手涂掉）；竖排用转过的那份。
 const em = value => `${Number(value.toFixed(3))}em`;
 const TAPE_H = 1.3 + .12 * 2, PIC_H = 1.4;
 const ART_CSS = REDACT_ART.map(art => {
@@ -315,6 +347,7 @@ const ART_CSS = REDACT_ART.map(art => {
         return `${sel}::before{width:${em(PIC_H * art.w / art.h)};background-image:var(--qm-rd-art-${art.key})}`
             + `.qm-v ${sel}::before{width:${em(PIC_H)};height:${em(PIC_H * art.h / art.w)}}`;
     }
+    if (art.mode === 'stroke') return `${sel}{background-image:var(--qm-rd-art-${art.key})}.qm-v ${sel}{background-image:var(--qm-rd-art-v-${art.key})}`;
     const [l, r] = art.cap.map(cap => cap / art.h * TAPE_H);
     return `${sel}{background-image:var(--qm-rd-art-${art.key})}${sel}::before,${sel}::after{background-image:var(--qm-rd-art-${art.key})}`
         + `${sel}::before{width:${em(l)};right:calc(100% - ${em(l - .2)})}${sel}::after{width:${em(r)};left:calc(100% - ${em(r - .2)})}`
@@ -344,12 +377,6 @@ background:${NOISE} 0 0/40px 40px,linear-gradient(180deg,rgba(255,255,255,.7),rg
 .qm-rd.is-whiteout.is-fluid{border-radius:.5em .32em .55em .38em/.55em .42em .48em .6em;
 background:radial-gradient(ellipse 60% 45% at 32% 28%,rgba(255,255,255,.95),rgba(255,255,255,0) 70%),${NOISE} 0 0/40px 40px,linear-gradient(180deg,#fbfaf6,#efece3);
 box-shadow:inset 0 -.05em .07em rgba(0,0,0,.08),inset 0 .04em .03em rgba(255,255,255,.9),0 .03em .07em rgba(0,0,0,.2)}
-.qm-rd.is-ink{-webkit-text-stroke:0;text-shadow:none;background:${INK}}
-.qm-rd.is-ink>.qm-rd-o{color:transparent;-webkit-text-fill-color:transparent}
-.qm-rd.is-ink.is-scribble{padding:.08em .1em;margin-inline:-.1em;${MASK(SCRIBBLE, 'auto 100%', '0 center', 'repeat-x')}}
-.qm-v .qm-rd.is-ink.is-scribble{padding:.08em .06em;${MASK(SCRIBBLE_V, '100% auto', 'center 0', 'repeat-y')}}
-.qm-rd.is-ink.is-blot{padding:.24em .2em;margin-inline:-.2em;background:radial-gradient(ellipse at 46% 44%,color-mix(in srgb,${INK} 82%,#000),${INK} 62%,color-mix(in srgb,${INK} 88%,transparent));${MASK(BLOT, '100% 100%', 'center')}}
-.qm-v .qm-rd.is-ink.is-blot{padding:.2em .24em;margin-inline:0;margin-block:-.2em}
 .qm-rd.is-stamp{position:relative}
 .qm-rd.is-stamp>.qm-rd-o{filter:blur(.12em);opacity:.7}
 .qm-rd.is-stamp::after{content:attr(data-mark);position:absolute;left:50%;top:50%;display:flex;align-items:center;justify-content:center;
@@ -381,5 +408,7 @@ ${MASK(HOLES, '22px 22px', '0 0', 'repeat')}}
 .qm-rd.is-sticker.is-tail{display:none}
 .qm-rd.is-sticker::before{content:"";display:inline-block;height:${em(PIC_H)};vertical-align:-.32em;background:center/contain no-repeat}
 .qm-v .qm-rd.is-sticker::before{vertical-align:middle}
+.qm-rd.is-stroke{${COVER};padding:.14em .18em;margin-inline:-.18em;background-position:center;background-size:100% 100%;background-repeat:no-repeat}
+.qm-v .qm-rd.is-stroke{padding:.18em .14em;margin-inline:0;margin-block:-.18em}
 ${ART_CSS}
 `;

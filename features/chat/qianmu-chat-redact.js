@@ -3,7 +3,7 @@
 // 设置存在 settings.chatRedact：{on, rule, schemes:[{id, name, rule}], images:{rimg_…: 地址}}（本地选的图压小存成 data: 地址，链接原样存）。
 // 角色名、用户名与每个自定义词各自的效果记在 rule.styles 里（没单设的用 rule 本身的 look）。
 import {normalizeRedactRule, sortTerms, compileRedaction, markRedaction, redactVars, usesArt, redactArtUrl, REDACT_LOOKS,
-    redactVariants, variantOf, styleOf, withStyle, ruleStyles, isRedactVar, REDACT_WORD_LIMIT, REDACT_LABELS, REDACT_CSS} from '../redact/qianmu-redact-core.js';
+    redactVariants, variantOf, styleOf, withStyle, ruleStyles, activeWords, renameWord, restyleRedaction, isRedactVar, REDACT_WORD_LIMIT, REDACT_LABELS, REDACT_CSS} from '../redact/qianmu-redact-core.js';
 
 const IMAGE_ID = /^rimg_[\w-]{1,40}$/;
 const SCHEME_LIMIT = 30, IMAGE_LIMIT = 12, IMAGE_EDGE = 480, NAME_MAX = 30;
@@ -42,7 +42,7 @@ export function chatTerms(rule, context) {
     const add = (term, kind, word = '') => entries.push({term, label: REDACT_LABELS[kind], style: styleOf(rule, kind, word)});
     if (rule.char) { add(context?.name2, 'char'); for (const message of chat) if (!message?.is_user && !message?.is_system) add(message?.name, 'char'); }
     if (rule.user) { add(context?.name1, 'user'); for (const message of chat) if (message?.is_user) add(message?.name, 'user'); }
-    for (const word of rule.words || []) add(word, 'word', word);
+    for (const word of activeWords(rule)) add(word, 'word', word);
     return sortTerms(entries);
 }
 
@@ -72,14 +72,24 @@ const VIEW_CSS = `
 #story-director-floor-nav .qm-cr-entry>button{display:inline-flex;align-items:baseline;gap:7px;min-width:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer}
 #story-director-floor-nav .qm-cr-kind{flex:0 0 auto;color:var(--sd-muted);font-size:var(--qm-type-caption);letter-spacing:.04em}
 #story-director-floor-nav .qm-cr-sample{min-width:0;color:var(--sd-text);font-size:calc(var(--qm-type-body,13px) + 2px);line-height:1.8;white-space:nowrap}
-#story-director-floor-nav .qm-cr-entry.is-off .qm-cr-sample{opacity:.4}
-#story-director-floor-nav .qm-cr-words{display:flex;flex-direction:column;min-width:0;border:1px solid var(--sd-hairline);border-radius:10px;overflow:hidden}
-#story-director-floor-nav .qm-cr-word{display:flex;align-items:center;gap:2px;min-width:0;border-top:1px solid var(--sd-hairline)}
+#story-director-floor-nav .qm-cr-entry.is-off .qm-cr-sample{color:var(--sd-muted)}
+#story-director-floor-nav :is(.qm-cr-words,.qm-cr-schemes){display:flex;flex-direction:column;min-width:0;border:1px solid var(--sd-hairline);border-radius:10px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+#story-director-floor-nav :is(.qm-cr-words,.qm-cr-schemes)::-webkit-scrollbar{display:none}
+#story-director-floor-nav .qm-cr-words{max-height:calc(41px * 5)}
+#story-director-floor-nav .qm-cr-schemes{max-height:calc(39px * 4)}
+#story-director-floor-nav .qm-cr-word{display:flex;flex:0 0 auto;align-items:center;gap:2px;min-width:0;min-height:40px;padding-left:10px;border-top:1px solid var(--sd-hairline)}
 #story-director-floor-nav .qm-cr-word:first-child{border-top:0}
-#story-director-floor-nav .qm-cr-word>button:first-child{flex:1 1 auto;min-width:0;min-height:40px;padding:0 16px;border:0;background:transparent;text-align:left;overflow:hidden;cursor:pointer}
+#story-director-floor-nav .qm-cr-word>input[type="checkbox"]{flex:0 0 auto;margin:0 4px 0 0;accent-color:var(--sd-accent)}
+#story-director-floor-nav .qm-cr-word-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:10px;flex:1 1 auto;min-width:0;min-height:40px;padding:0 6px;border:0;background:transparent;color:var(--sd-text);font:inherit;text-align:left;cursor:pointer}
+#story-director-floor-nav .qm-cr-word-text{min-width:0;font-size:var(--qm-type-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#story-director-floor-nav .qm-cr-word-main>.qm-cr-sample{padding-inline:.3em;overflow:hidden}
+#story-director-floor-nav .qm-cr-word.is-off .qm-cr-word-main{opacity:.45}
+#story-director-floor-nav .qm-cr-word-edit{flex:1 1 auto;min-width:0;margin:4px 6px;min-height:30px;padding:3px 8px;border:1px solid var(--sd-border);border-radius:8px;background:var(--sd-input-bg);color:var(--sd-text);font:inherit}
 #story-director-floor-nav .qm-cr-word.is-picked{background:color-mix(in srgb,var(--sd-primary) 9%,transparent);box-shadow:inset 3px 0 0 var(--sd-primary)}
-#story-director-floor-nav .qm-cr-word>.qm-ring-iconbtn{width:30px;height:30px;margin-right:4px;border:0;background:transparent;color:var(--sd-muted)}
+#story-director-floor-nav .qm-cr-word>.qm-ring-iconbtn{flex:0 0 auto;width:30px;height:30px;margin-right:2px;border:0;background:transparent;color:var(--sd-muted)}
+#story-director-floor-nav .qm-cr-word>.qm-ring-iconbtn:last-child{margin-right:4px}
 #story-director-floor-nav .qm-cr-row>.qm-ring-iconbtn{flex:0 0 auto;width:32px;height:32px;border:1px solid var(--sd-border);border-radius:999px;background:var(--sd-glass-weak);color:var(--sd-text)}
+#story-director-floor-nav .qm-cr-row>.qm-ring-iconbtn[aria-pressed="true"]{border-color:var(--sd-primary);color:var(--sd-primary)}
 #story-director-floor-nav .qm-cr-seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);flex:1 1 100%;gap:3px;padding:3px;border:1px solid var(--sd-hairline);border-radius:999px;background:var(--sd-glass-weak)}
 #story-director-floor-nav .qm-cr-seg button{min-height:28px;padding:0 6px;border:0;border-radius:999px;background:transparent;color:var(--sd-muted);font-size:var(--qm-type-caption);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 #story-director-floor-nav .qm-cr-seg button[aria-pressed="true"]{background:var(--sd-card);color:var(--sd-text);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.08)}
@@ -87,19 +97,18 @@ const VIEW_CSS = `
 #story-director-floor-nav .qm-cr-art button{display:flex;align-items:center;justify-content:center;height:36px;padding:3px;border:1px solid var(--sd-hairline);border-radius:8px;background:var(--sd-glass-weak);cursor:pointer}
 #story-director-floor-nav .qm-cr-art button[aria-pressed="true"]{border-color:var(--sd-primary);box-shadow:inset 0 0 0 1px var(--sd-primary)}
 #story-director-floor-nav .qm-cr-art img{display:block;max-width:100%;max-height:100%;object-fit:contain;pointer-events:none}
-#story-director-floor-nav .qm-cr-schemes{display:flex;flex-direction:column;min-width:0;border:1px solid var(--sd-hairline);border-radius:10px;overflow:hidden}
-#story-director-floor-nav .qm-cr-scheme{display:flex;align-items:center;gap:2px;min-width:0;border-top:1px solid var(--sd-hairline)}
+#story-director-floor-nav .qm-cr-scheme{display:flex;flex:0 0 auto;align-items:center;gap:2px;min-width:0;min-height:38px;border-top:1px solid var(--sd-hairline)}
 #story-director-floor-nav .qm-cr-scheme:first-child{border-top:0}
 #story-director-floor-nav .qm-cr-scheme>button:first-child{flex:1 1 auto;min-width:0;min-height:38px;padding:0 12px;border:0;background:transparent;color:var(--sd-text);font-size:var(--qm-type-body);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 #story-director-floor-nav .qm-cr-scheme.is-current>button:first-child{color:var(--sd-primary);font-weight:600}
 #story-director-floor-nav .qm-cr-scheme>input{flex:1 1 auto;min-width:0;margin:4px 6px;min-height:30px;padding:3px 8px;border:1px solid var(--sd-border);border-radius:8px;background:var(--sd-input-bg);color:var(--sd-text);font:inherit}
 #story-director-floor-nav .qm-cr-scheme>.qm-ring-iconbtn{width:30px;height:30px;margin-right:4px;border:0;background:transparent;color:var(--sd-muted)}
-#story-director-floor-nav[data-qm-theme="editorial"] :is(.qm-cr-seg,.qm-cr-seg button,.qm-cr-entry,.qm-cr-words,.qm-cr-schemes,.qm-cr-art button,.qm-cr-open,.qm-cr-row>.qm-ring-iconbtn){border-radius:0!important}
+#story-director-floor-nav[data-qm-theme="editorial"] :is(.qm-cr-seg,.qm-cr-seg button,.qm-cr-entry,.qm-cr-words,.qm-cr-schemes,.qm-cr-art button,.qm-cr-open,.qm-cr-row>.qm-ring-iconbtn,.qm-cr-word-edit){border-radius:0!important}
 @media (prefers-reduced-motion: reduce){#story-director-floor-nav .qm-cr-page{animation:none}}
 `;
 
 export function createChatRedact({getOwner, save, getContext, notify = () => {}, document = globalThis.document}) {
-    let observer = null, frame = 0, key = '', compiled = null, disposed = false, chatVars = [];
+    let observer = null, frame = 0, key = '', wordsKey = '', compiled = null, disposed = false, chatVars = [];
     const pending = new Set();
     const view = () => document?.defaultView || globalThis;
     const state = () => {
@@ -174,13 +183,17 @@ export function createChatRedact({getOwner, save, getContext, notify = () => {},
     function refreshKey() {
         const current = state();
         const terms = current.on ? chatTerms(current.rule, getContext?.()) : [];
-        const next = current.on && terms.length ? JSON.stringify([current.rule, terms, ruleStyles(current.rule).map(style => style.image ? current.images[style.image.id] || '' : '')]) : '';
+        const words = current.on && terms.length ? JSON.stringify(terms.map(({term, label}) => [term, label])) : '';
+        const next = words ? JSON.stringify([current.rule, terms, ruleStyles(current.rule).map(style => style.image ? current.images[style.image.id] || '' : '')]) : '';
         if (next === key) return false;
-        key = next;
+        // 遮的词没变、只换了效果：就地换，不拆了重包。
+        const sameWords = !!words && words === wordsKey && !!compiled;
+        key = next; wordsKey = words;
         compiled = next ? compileRedaction(current.rule, terms) : null;
         const chat = chatRoot();
         quietly(() => {
-            unmarkAll();
+            const restyled = sameWords && !!chat && restyleRedaction(chat, compiled);
+            if (!restyled) unmarkAll();
             if (!chat) return;
             for (const name of chatVars) chat.style.removeProperty(name);
             chatVars = [];
@@ -188,7 +201,7 @@ export function createChatRedact({getOwner, save, getContext, notify = () => {},
             const list = vars(compiled.styles, current.images);
             for (const [name, value] of list) chat.style.setProperty(name, value);
             chatVars = list.map(([name]) => name);
-            markRoots(chat.querySelectorAll('.mes_text'));
+            if (!restyled) markRoots(chat.querySelectorAll('.mes_text'));
         });
         return true;
     }
@@ -209,7 +222,7 @@ export function createChatRedact({getOwner, save, getContext, notify = () => {},
         pending.clear();
         observer?.disconnect(); observer = null;
         if (key) {
-            key = ''; compiled = null;
+            key = ''; wordsKey = ''; compiled = null;
             unmarkAll();
             const chat = chatRoot();
             for (const name of chatVars) chat?.style.removeProperty(name);
@@ -218,6 +231,8 @@ export function createChatRedact({getOwner, save, getContext, notify = () => {},
     }
 
     // ── 聊天工具包里的入口与设置页 ──
+    // 设置页里「样式」改的是哪几项：picks [{kind: 'char' | 'user' | 'word', word}]；multi 开着时点一项是加进或拿出，
+    // 不开时点一项就只选它；editing 是正在改的那个词（只在这一页里记着）。
     const toggleMarkup = () => `<label class="qm-cr-check"><input type="checkbox" data-chat-redact-toggle ${state().on ? 'checked' : ''}><span>打码</span>`
         + '<button type="button" class="qm-cr-open" data-chat-redact-open aria-label="打码设置" title="打码设置"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button></label>';
     function attach(section) {
@@ -241,13 +256,16 @@ export function createChatRedact({getOwner, save, getContext, notify = () => {},
             const toggle = section.querySelector('[data-chat-redact-toggle]');
             if (toggle) toggle.checked = state().on;
         };
-        // 下面「样式」改的是哪一项：{kind: 'char' | 'user' | 'word', word}（只在这一页里记着）。
-        renderPage(page, back, {pick: {kind: 'char', word: ''}});
+        renderPage(page, back, {picks: [{kind: 'char', word: ''}], multi: false, editing: ''});
     }
     function renderPage(page, back, view) {
         const current = state(), rule = current.rule;
-        if (view.pick.kind === 'word' && !rule.words.includes(view.pick.word)) view.pick = {kind: 'char', word: ''};
-        const pick = view.pick, picked = (kind, word = '') => pick.kind === kind && (kind !== 'word' || pick.word === word);
+        view.picks = view.picks.filter(item => item.kind !== 'word' || rule.words.includes(item.word));
+        if (!view.picks.length) view.picks = [{kind: 'char', word: ''}];
+        if (view.editing && !rule.words.includes(view.editing)) view.editing = '';
+        const same = (item, kind, word) => item.kind === kind && (kind !== 'word' || item.word === word);
+        const picked = (kind, word = '') => view.picks.some(item => same(item, kind, word));
+        const pick = view.picks[0];
         const el = (tag, className, text) => {
             const node = document.createElement(tag);
             if (className) node.className = className;
@@ -264,20 +282,28 @@ export function createChatRedact({getOwner, save, getContext, notify = () => {},
         const rerender = () => renderPage(page, back, view);
         const change = mutate => { commit(value => mutate(value)); rerender(); };
         const setRule = patch => change(value => { value.rule = normalizeChatRule({...value.rule, ...patch}) || value.rule; });
-        const choose = (kind, word = '') => { view.pick = {kind, word}; rerender(); };
-        // 改选中那一项的效果（extra 先改别的，比如存下新图）。
+        // 点一项：多选时加进或拿出（至少留一项），不然就只选它。
+        const choose = (kind, word = '') => {
+            if (!view.multi) view.picks = [{kind, word}];
+            else if (!picked(kind, word)) view.picks = [...view.picks, {kind, word}];
+            else if (view.picks.length > 1) view.picks = view.picks.filter(item => !same(item, kind, word));
+            rerender();
+        };
+        // 改选中那几项的效果（以第一项为底，extra 先改别的，比如存下新图）。
         const setStyle = (patch, extra = null) => change(value => {
             extra?.(value);
             const next = {...styleOf(value.rule, pick.kind, pick.word), ...patch};
-            value.rule = normalizeChatRule(withStyle(value.rule, pick.kind, pick.word, next)) || value.rule;
+            let out = value.rule;
+            for (const item of view.picks) out = withStyle(out, item.kind, item.word, next);
+            value.rule = normalizeChatRule(out) || value.rule;
         });
         page.replaceChildren();
         // 各项的效果用到的图挂在这一页上，小样都认得。
         setVars(page, vars(ruleStyles(rule), current.images));
-        // 一项的小样：名字按它的效果遮起来。
-        const sample = (term, kind, word = '') => {
+        // 一项的小样：名字按它的效果遮起来（plain 时只写名字）。
+        const sample = (term, kind, word = '', plain = false) => {
             const node = el('span', 'qm-cr-sample', term);
-            const compiled = compileRedaction(rule, [{term, label: REDACT_LABELS[kind], style: styleOf(rule, kind, word)}]);
+            const compiled = plain ? null : compileRedaction(rule, [{term, label: REDACT_LABELS[kind], style: styleOf(rule, kind, word)}]);
             if (compiled) markRedaction(document, node, compiled);
             return node;
         };
@@ -296,9 +322,10 @@ export function createChatRedact({getOwner, save, getContext, notify = () => {},
         for (const [kind, label, name, aria] of [['char', 'Char', context.name2, '遮角色名'], ['user', 'User', context.name1, '遮用户名']]) {
             const entry = el('div', `qm-cr-entry${picked(kind) ? ' is-picked' : ''}${rule[kind] ? '' : ' is-off'}`);
             const check = el('input'); check.type = 'checkbox'; check.checked = rule[kind]; check.setAttribute('aria-label', aria);
-            check.addEventListener('change', () => { view.pick = {kind, word: ''}; setRule({[kind]: check.checked}); });
+            check.addEventListener('change', () => setRule({[kind]: check.checked}));
             const main = pressed(el('button'), picked(kind)); main.type = 'button'; main.setAttribute('aria-label', `${label} 的效果`);
-            main.append(el('span', 'qm-cr-kind', label), sample(String(name || '').trim() || label, kind));
+            // 不遮时照常写出名字。
+            main.append(el('span', 'qm-cr-kind', label), sample(String(name || '').trim() || label, kind, '', !rule[kind]));
             main.addEventListener('click', () => choose(kind));
             entry.append(check, main);
             who.append(entry);
@@ -315,19 +342,51 @@ export function createChatRedact({getOwner, save, getContext, notify = () => {},
                 const fresh = next.words.filter(word => !value.rule.words.includes(word));
                 for (const word of fresh) next = withStyle(next, 'word', word, base);
                 value.rule = normalizeChatRule(next) || value.rule;
-                if (fresh.length) view.pick = {kind: 'word', word: fresh.at(-1)};
+                // 选上新加的词（多选开着时几个都选上，接着就能一起改效果）。
+                if (fresh.length) view.picks = (view.multi ? fresh : fresh.slice(-1)).map(word => ({kind: 'word', word}));
             });
         };
         words.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); addWords(); } });
+        const multi = pressed(iconButton('fa-list-check', '多选', () => {
+            view.multi = !view.multi;
+            if (!view.multi) view.picks = view.picks.slice(0, 1);
+            rerender();
+        }), view.multi);
+        // 改词：效果与勾选跟着走。
+        const renameTo = (from, to) => change(value => {
+            value.rule = normalizeChatRule(renameWord(value.rule, from, to)) || value.rule;
+            const now = value.rule.words.includes(from) ? from : String(to).replace(/\s+/g, ' ').trim().slice(0, 40);
+            view.picks = view.picks.map(item => item.kind === 'word' && item.word === from ? {kind: 'word', word: now} : item);
+            view.editing = '';
+        });
         let wordList = null;
         if (rule.words.length) {
             wordList = el('div', 'qm-cr-words');
             for (const word of rule.words) {
-                const item = el('div', `qm-cr-word${picked('word', word) ? ' is-picked' : ''}`);
-                const main = pressed(el('button'), picked('word', word)); main.type = 'button'; main.setAttribute('aria-label', `「${word}」的效果`);
-                main.append(sample(word, 'word', word));
-                main.addEventListener('click', () => choose('word', word));
-                item.append(main, iconButton('fa-xmark', `不再遮「${word}」`, () => setRule({words: rule.words.filter(entry => entry !== word)})));
+                const on = !rule.off?.includes(word);
+                const item = el('div', `qm-cr-word${picked('word', word) ? ' is-picked' : ''}${on ? '' : ' is-off'}`);
+                const check = el('input'); check.type = 'checkbox'; check.checked = on; check.setAttribute('aria-label', `遮「${word}」`);
+                check.addEventListener('change', () => setRule({off: check.checked ? (rule.off || []).filter(entry => entry !== word) : [...(rule.off || []), word]}));
+                let main;
+                if (view.editing === word) {
+                    main = el('input', 'qm-cr-word-edit'); main.type = 'text'; main.value = word; main.maxLength = 40; main.setAttribute('aria-label', '改词');
+                    let done = false;
+                    const finish = keep => {
+                        if (done) return; done = true;
+                        const next = main.value.trim();
+                        if (keep && next && next !== word) renameTo(word, next);
+                        else { view.editing = ''; rerender(); }
+                    };
+                    main.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing) finish(true); if (event.key === 'Escape') { event.stopPropagation(); finish(false); } });
+                    main.addEventListener('blur', () => finish(true));
+                } else {
+                    main = pressed(el('button', 'qm-cr-word-main'), picked('word', word)); main.type = 'button'; main.setAttribute('aria-label', `「${word}」的效果`);
+                    main.append(el('span', 'qm-cr-word-text', word), sample(word, 'word', word));
+                    main.addEventListener('click', () => choose('word', word));
+                }
+                item.append(check, main,
+                    iconButton('fa-pen', `改「${word}」`, () => { view.editing = word; rerender(); }),
+                    iconButton('fa-xmark', `不再遮「${word}」`, () => setRule({words: rule.words.filter(entry => entry !== word)})));
                 wordList.append(item);
             }
         }
@@ -398,9 +457,12 @@ export function createChatRedact({getOwner, save, getContext, notify = () => {},
         };
         name.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); saveScheme(); } });
 
-        page.append(head, card(who), card(wordList, row('', words, button('添加', addWords))),
+        page.append(head, card(who),
             card(row('样式', looks), kinds ? row('', kinds) : null, picture),
-            card(current.schemes.length ? list : null, row('方案', name, button('存为方案', saveScheme))));
+            card(row('', words, button('添加', addWords), multi), wordList),
+            card(row('方案', name, button('存为方案', saveScheme)), current.schemes.length ? list : null));
+        const editing = page.querySelector('.qm-cr-word-edit');
+        if (editing) { editing.focus({preventScroll: true}); editing.select(); }
     }
     // 本地选图：压到长边 480 以内存成 data: 地址（随设置走，各设备都有）。
     function pickLocal(done) {

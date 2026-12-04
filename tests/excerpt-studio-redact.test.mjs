@@ -31,7 +31,9 @@ test('打码规则：校验、默认两样都遮、词去重限长限数、坏�
     assert.equal(normalizeRedact({look: 'tape', variant: 't06'}).variant, 't06');
     assert.equal(normalizeRedact({look: 'tape', variant: 's03'}).variant, undefined, '贴纸不是胶带的一种');
     assert.equal(normalizeRedact({look: 'sticker', variant: 's03'}).variant, 's03');
-    assert.equal(normalizeRedact({look: 'ink', variant: 't06'}).variant, undefined);
+    assert.equal(normalizeRedact({look: 'stroke', variant: 't06'}).variant, undefined);
+    assert.equal(normalizeRedact({look: 'stroke', variant: 'b39'}).variant, 'b39');
+    assert.equal(normalizeRedact({look: 'ink', variant: 'blot'}).look, 'blur', '墨迹已去掉');
     assert.deepEqual(rule.image, {id: 'img_ok'});
     assert.equal(rule.words[0], '城南');
     assert.equal(rule.words[1].length, 40);
@@ -116,7 +118,7 @@ test('胶带与贴纸：每样素材都在、宽对得上、进了发行清单�
     const {readFileSync} = await import('node:fs');
     const {fileURLToPath} = await import('node:url');
     const release = JSON.parse(readFileSync(new URL('../release-files.json', import.meta.url), 'utf8'));
-    assert.equal(REDACT_ART.length, 20);
+    assert.equal(REDACT_ART.length, 42);
     assert.ok(release.directories.includes('assets'), '素材随 assets 整个目录发行');
     assert.ok(release.files.includes('features/redact/qianmu-redact-core.js'));
     for (const art of REDACT_ART) {
@@ -124,24 +126,27 @@ test('胶带与贴纸：每样素材都在、宽对得上、进了发行清单�
         assert.equal(bytes.toString('latin1', 8, 12), 'WEBP', art.key);
         // VP8X 头里的画布宽（24 位，减一）
         if (bytes.toString('latin1', 12, 16) === 'VP8X') assert.equal(bytes.readUIntLE(24, 3) + 1, art.w, `${art.key} 宽`);
-        assert.ok(REDACT_CSS.includes(`.qm-rd.is-${art.key}${art.mode === 'tape' ? '' : '::before'}{`), `${art.key} 有样式`);
+        assert.ok(REDACT_CSS.includes(`.qm-rd.is-${art.key}${art.mode === 'pic' ? '::before' : ''}{`), `${art.key} 有样式`);
         if (art.mode === 'tape') assert.ok(art.cap[0] + art.cap[1] < art.w);
     }
     const kinds = Object.fromEntries(looks.map(([key, , variants]) => [key, variants.length]));
-    assert.equal(kinds.tape, 14); assert.equal(kinds.sticker, 6);
+    assert.equal(kinds.tape, 14); assert.equal(kinds.sticker, 18); assert.equal(kinds.stroke, 10);
+    assert.ok(!('ink' in kinds), '墨迹已去掉，笔触单独一组');
     const art = key => ({art: `data:${key}`, artV: `data:${key}v`});
     assert.deepEqual(redactVars([{look: 'tape'}, {look: 'sticker', variant: 's05'}], {art}),
         [['--qm-rd-art-t01', 'url("data:t01")'], ['--qm-rd-art-v-t01', 'url("data:t01v")'], ['--qm-rd-art-s05', 'url("data:s05")']], '每张素材一个变量；贴纸不转，没有竖排那份');
     assert.deepEqual(redactVars([{look: 'image', image: {id: 'img_a'}}, {look: 'image', image: {id: 'img_b'}}], {img: id => id === 'img_a' ? 'data:"x' : ''}), [['--qm-rd-img-img_a', 'url("data:x")']]);
     assert.deepEqual(redactVars([{look: 'blur'}], {art}), []);
+    assert.deepEqual(redactVars([{look: 'stroke', variant: 'b40'}], {art}), [['--qm-rd-art-b40', 'url("data:b40")'], ['--qm-rd-art-v-b40', 'url("data:b40v")']], '笔触竖排用转过的那份');
     assert.equal(kinds.barcode, 0, '条码不再分几种');
 });
 
 test('打码样子：胶带按字高等比铺、两头在字外；贴纸整张换掉名字；图片等比放进去；模糊类不跟首行缩进', async () => {
     const {REDACT_ART, compileRedaction, markRedaction} = await import('../features/redact/qianmu-redact-core.js');
     for (const art of REDACT_ART) {
-        assert.equal(art.mode, art.key[0] === 't' ? 'tape' : 'pic', art.key);
+        assert.equal(art.mode, {t: 'tape', s: 'pic', b: 'stroke'}[art.key[0]], art.key);
         if (art.mode === 'tape') assert.ok(REDACT_CSS.includes(`.qm-rd.is-${art.key}::before{width:`), `${art.key} 左头`);
+        else if (art.mode === 'stroke') assert.ok(REDACT_CSS.includes(`.qm-v .qm-rd.is-${art.key}{background-image:var(--qm-rd-art-v-${art.key})}`), `${art.key} 竖排`);
         else assert.ok(REDACT_CSS.includes(`.qm-rd.is-${art.key}::before{width:${Number((1.4 * art.w / art.h).toFixed(3))}em`), `${art.key} 宽按比例`);
     }
     assert.ok(!/border-image|stretch/.test(REDACT_CSS), '素材不再拉伸');
@@ -178,9 +183,27 @@ test('每项单设效果：只有聊天收 styles；没单设的用规则本身�
     assert.deepEqual(styleOf(rule, 'word', '旧事'), {look: 'tape', variant: 't06'}, '没单设的用规则的');
     assert.deepEqual(styleOf(rule, 'char'), {look: 'stamp', variant: 'blue'});
     assert.deepEqual(ruleStyles(rule).map(style => style.look), ['tape', 'stamp', 'blur', 'image']);
-    const changed = normalizeRedactRule(withStyle(rule, 'word', '旧事', {look: 'ink', variant: 'blot'}), {styles: true});
-    assert.deepEqual(changed.styles.words.旧事, {look: 'ink', variant: 'blot'});
+    const changed = normalizeRedactRule(withStyle(rule, 'word', '旧事', {look: 'stroke', variant: 'b39'}), {styles: true});
+    assert.deepEqual(changed.styles.words.旧事, {look: 'stroke', variant: 'b39'});
     assert.equal(changed.styles.words.城南.image, undefined, '不认的图片编号不收');
     const dropped = normalizeRedactRule({...changed, words: ['城南']}, {styles: true});
     assert.deepEqual(Object.keys(dropped.styles.words), ['城南']);
+});
+
+test('自定义词各自勾选、改词时效果与勾选跟着走', async () => {
+    const {normalizeRedactRule, activeWords, renameWord} = await import('../features/redact/qianmu-redact-core.js');
+    const norm = raw => normalizeRedactRule(raw, {styles: true});
+    const rule = norm({words: ['城南', '旧事', '夜航'], off: ['旧事', '不在列表', '旧事'], styles: {words: {旧事: {look: 'stamp'}}}});
+    assert.deepEqual(rule.off, ['旧事'], '只收列表里的词');
+    assert.deepEqual(activeWords(rule), ['城南', '夜航']);
+    assert.equal(norm({words: ['城南'], off: []}).off, undefined, '都开着时不记');
+    assert.equal(norm({words: ['城南'], off: ['旧事']}).off, undefined, '删掉的词不留');
+    const renamed = norm(renameWord(rule, '旧事', ' 往事 '));
+    assert.deepEqual(renamed.words, ['城南', '往事', '夜航']);
+    assert.deepEqual(renamed.off, ['往事']);
+    assert.deepEqual(renamed.styles.words, {往事: {look: 'stamp'}});
+    assert.equal(renameWord(rule, '旧事', '城南'), rule, '改成已有的词不动');
+    assert.equal(renameWord(rule, '旧事', '  '), rule);
+    const doc = docWith({char: false, user: false, words: ['城南', '旧事'], off: ['旧事']}, []);
+    assert.deepEqual(redactTerms(doc).map(item => item.term), ['城南'], '书摘成图也不遮勾掉的词');
 });

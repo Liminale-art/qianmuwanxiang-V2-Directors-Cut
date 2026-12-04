@@ -3,7 +3,7 @@
 // 改字时先把遮罩拿掉（clearRedaction），露出原文。找词、遮罩与样式在 features/redact/qianmu-redact-core.js（聊天正文也用）。
 import {originsOf} from './qianmu-excerpt-bind.js';
 import {normalizeRedactRule, sortTerms, compileRedaction, markRedaction, redactVars, redactArtKeys, redactArtData, loadRedactArt,
-    REDACT_LABELS} from '../redact/qianmu-redact-core.js';
+    activeWords, REDACT_LABELS} from '../redact/qianmu-redact-core.js';
 
 export {onRedactArt, REDACT_LOOKS, redactVariants, REDACT_WORD_LIMIT, REDACT_CSS, redactRanges, clearRedaction, usesArt, REDACT_ART, redactArtUrl, isRedactVar}
     from '../redact/qianmu-redact-core.js';
@@ -19,7 +19,7 @@ export function redactTerms(doc) {
     const add = (value, kind) => entries.push({term: value, label: REDACT_LABELS[kind]});
     if (rule.char) { add(doc.fields?.char, 'char'); for (const origin of origins) add(origin.char, 'char'); }
     if (rule.user) { add(doc.fields?.user, 'user'); for (const origin of origins) add(origin.user, 'user'); }
-    for (const word of rule.words || []) add(word, 'word');
+    for (const word of activeWords(rule)) add(word, 'word');
     return sortTerms(entries);
 }
 
@@ -46,8 +46,6 @@ export async function prepareRedaction(doc, view = globalThis) {
 export function redactElement(document, doc, element, node, ctx, slice = null) {
     const rule = redactRule(doc);
     if (!rule || !node) return;
-    // 墨迹、钢笔涂抹按字的颜色画；渐变字的字色是透明的，改用它记的纯色或页面文字色。
-    if (element.props?.colorGrad) node.style.setProperty('--qm-rd-c', element.props.color || doc.ink);
     // 素材还没读：先画没有图的遮罩，去读（读好后 onRedactArt 通知编辑页重画；导出前由 prepareRedaction 读好）。
     for (const key of redactArtKeys(rule.styles)) if (!redactArtData(key) && typeof document.defaultView?.fetch === 'function') void loadRedactArt(key, document.defaultView);
     for (const [name, value] of redactVars(rule.styles, {img: id => ctx?.imageSrc?.(id) || '', art: redactArtData})) node.style.setProperty(name, value);

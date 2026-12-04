@@ -919,7 +919,7 @@ export function createChatRegex({ getContext = () => ({}), notify = () => {},
   readGroups = () => ({}), writeGroups = () => {},
   // 世界书方案（qianmu-chat-world.js 的控制器）：有就在预设目录那一行分出右半，没有就保持原样。
   world = null,
-  loadView = () => import('./qianmu-chat-regex-view.js?v=1.59.660') } = {}) {
+  loadView = () => import('./qianmu-chat-regex-view.js?v=1.59.661') } = {}) {
   let mounted = null, disposed = false, view = 'order', reloadTimer = null, reloadPending = false, applying = false;
   let presetBusy = false, missingNoticed = '';
   const pending = new Set();
