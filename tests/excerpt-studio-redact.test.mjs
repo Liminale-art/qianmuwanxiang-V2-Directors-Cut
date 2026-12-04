@@ -126,7 +126,7 @@ test('胶带与贴纸：每样素材都在、宽对得上、进了发行清单�
         assert.equal(bytes.toString('latin1', 8, 12), 'WEBP', art.key);
         // VP8X 头里的画布宽（24 位，减一）
         if (bytes.toString('latin1', 12, 16) === 'VP8X') assert.equal(bytes.readUIntLE(24, 3) + 1, art.w, `${art.key} 宽`);
-        assert.ok(REDACT_CSS.includes(`.qm-rd.is-${art.key}${art.mode === 'pic' ? '::before' : ''}{`), `${art.key} 有样式`);
+        assert.ok(REDACT_CSS.includes(`.qm-rd.is-${art.key}${art.mode === 'tape' ? '' : '::before'}{`), `${art.key} 有样式`);
         if (art.mode === 'tape') assert.ok(art.cap[0] + art.cap[1] < art.w);
     }
     const kinds = Object.fromEntries(looks.map(([key, , variants]) => [key, variants.length]));
@@ -146,11 +146,15 @@ test('打码样子：胶带按字高等比铺、两头在字外；贴纸整张�
     for (const art of REDACT_ART) {
         assert.equal(art.mode, {t: 'tape', s: 'pic', b: 'stroke'}[art.key[0]], art.key);
         if (art.mode === 'tape') assert.ok(REDACT_CSS.includes(`.qm-rd.is-${art.key}::before{width:`), `${art.key} 左头`);
-        else if (art.mode === 'stroke') assert.ok(REDACT_CSS.includes(`.qm-v .qm-rd.is-${art.key}{background-image:var(--qm-rd-art-v-${art.key})}`), `${art.key} 竖排`);
-        else assert.ok(REDACT_CSS.includes(`.qm-rd.is-${art.key}::before{width:${Number((1.4 * art.w / art.h).toFixed(3))}em`), `${art.key} 宽按比例`);
+        else if (art.mode === 'stroke') {
+            const w = Number((1.4 * art.w / art.h).toFixed(3));
+            assert.ok(REDACT_CSS.includes(`.qm-rd.is-${art.key}::before{width:${w}em;`), `${art.key} 宽按比例`);
+            assert.ok(REDACT_CSS.includes(`.qm-v .qm-rd.is-${art.key}::before{width:1.4em;height:${w}em;background-image:var(--qm-rd-art-v-${art.key})}`), `${art.key} 竖排转过来`);
+        } else assert.ok(REDACT_CSS.includes(`.qm-rd.is-${art.key}::before{width:${Number((1.4 * art.w / art.h).toFixed(3))}em`), `${art.key} 宽按比例`);
     }
     assert.ok(!/border-image|stretch/.test(REDACT_CSS), '素材不再拉伸');
-    assert.match(REDACT_CSS, /\.qm-rd\.is-sticker>\.qm-rd-o\{display:none\}/);
+    assert.match(REDACT_CSS, /\.qm-rd:is\(\.is-sticker,\.is-stroke\)>\.qm-rd-o\{display:none\}/, '贴纸、笔触都整张换掉名字');
+    assert.ok(!/background-size:100% 100%/.test(REDACT_CSS), '笔触不再按词拉伸');
     assert.match(REDACT_CSS, /\.qm-rd\.is-image\{[^}]*var\(--qm-rd-i,[^}]*center\/contain no-repeat\}/);
     assert.match(REDACT_CSS, /\.qm-rd:is\(\.is-blur,\.is-frost,\.is-stamp\)>\.qm-rd-o\{display:inline-block;text-indent:0\}/);
     assert.match(REDACT_CSS, /\.is-blur>\.qm-rd-o\{filter:blur\(\.18em\)\}/);

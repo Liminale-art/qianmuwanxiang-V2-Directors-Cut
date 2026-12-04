@@ -3,7 +3,7 @@
 const isRecord = value => !!value && typeof value === 'object' && !Array.isArray(value);
 
 // 胶带、贴纸与笔触素材（assets/redact/NN.webp，高 128）。tape：按字高等比缩放，中间铺字宽、两头（cap：左右各多少素材像素）露在字外一点；
-// pic：贴纸，整张等比缩到字高，换掉名字（不铺、不拉伸）；stroke：笔触，整张盖住这个词（随词长短铺满那一块）。
+// pic：贴纸，整张等比缩到字高，换掉名字（不铺、不拉伸）；stroke：笔触，同贴纸一样换掉名字，竖排时转 90°。
 const group = (mode, rows) => rows.map(([key, file, label, w, cap = null]) => Object.freeze({key, file, label, mode, w, h: 128, cap}));
 export const REDACT_ART = Object.freeze([
     ...group('tape', [
@@ -338,7 +338,7 @@ const EDGES_H = (l, r, w) => MASK(`${l},${r},${SOLID}`, `${w} 100%,${w} 100%,cal
 const EDGES_V = (t, b, w) => MASK(`${t},${b},${SOLID}`, `100% ${w},100% ${w},100% calc(100% - ${w} - ${w} + .02em)`, 'center top,center bottom,center');
 // 胶带、贴纸按字高等比缩放，不拉伸。胶带：字宽那一段铺素材的中间（比素材长时整条接着铺），左右两头另画在两个伪元素上、
 // 各往字外露 .2em（absolute，不占排版的位置）；竖排用转过的那份、两头在上下。贴纸：整张换掉名字（宽按素材比例）。
-// 笔触：整张盖住这个词那一块（长词横向铺开，像随手涂掉）；竖排用转过的那份。
+// 笔触：和贴纸一样整张按字高等比换掉名字，不拉伸；竖排用转过的那份。
 const em = value => `${Number(value.toFixed(3))}em`;
 const TAPE_H = 1.3 + .12 * 2, PIC_H = 1.4;
 const ART_CSS = REDACT_ART.map(art => {
@@ -347,7 +347,11 @@ const ART_CSS = REDACT_ART.map(art => {
         return `${sel}::before{width:${em(PIC_H * art.w / art.h)};background-image:var(--qm-rd-art-${art.key})}`
             + `.qm-v ${sel}::before{width:${em(PIC_H)};height:${em(PIC_H * art.h / art.w)}}`;
     }
-    if (art.mode === 'stroke') return `${sel}{background-image:var(--qm-rd-art-${art.key})}.qm-v ${sel}{background-image:var(--qm-rd-art-v-${art.key})}`;
+    if (art.mode === 'stroke') {
+        // 竖排用转过的那份：宽高对调。
+        return `${sel}::before{width:${em(PIC_H * art.w / art.h)};background-image:var(--qm-rd-art-${art.key})}`
+            + `.qm-v ${sel}::before{width:${em(PIC_H)};height:${em(PIC_H * art.w / art.h)};background-image:var(--qm-rd-art-v-${art.key})}`;
+    }
     const [l, r] = art.cap.map(cap => cap / art.h * TAPE_H);
     return `${sel}{background-image:var(--qm-rd-art-${art.key})}${sel}::before,${sel}::after{background-image:var(--qm-rd-art-${art.key})}`
         + `${sel}::before{width:${em(l)};right:calc(100% - ${em(l - .2)})}${sel}::after{width:${em(r)};left:calc(100% - ${em(r - .2)})}`
@@ -404,11 +408,9 @@ ${MASK(HOLES, '22px 22px', '0 0', 'repeat')}}
 .qm-v .qm-rd.is-tape::before,.qm-v .qm-rd.is-tape::after{left:0;right:0;width:auto;background-size:100% auto}
 .qm-v .qm-rd.is-tape::before{top:auto;background-position:center top}
 .qm-v .qm-rd.is-tape::after{bottom:auto;background-position:center bottom}
-.qm-rd.is-sticker>.qm-rd-o{display:none}
-.qm-rd.is-sticker.is-tail{display:none}
-.qm-rd.is-sticker::before{content:"";display:inline-block;height:${em(PIC_H)};vertical-align:-.32em;background:center/contain no-repeat}
-.qm-v .qm-rd.is-sticker::before{vertical-align:middle}
-.qm-rd.is-stroke{${COVER};padding:.14em .18em;margin-inline:-.18em;background-position:center;background-size:100% 100%;background-repeat:no-repeat}
-.qm-v .qm-rd.is-stroke{padding:.18em .14em;margin-inline:0;margin-block:-.18em}
+.qm-rd:is(.is-sticker,.is-stroke)>.qm-rd-o{display:none}
+.qm-rd:is(.is-sticker,.is-stroke).is-tail{display:none}
+.qm-rd:is(.is-sticker,.is-stroke)::before{content:"";display:inline-block;height:${em(PIC_H)};vertical-align:-.32em;background:center/contain no-repeat}
+.qm-v .qm-rd:is(.is-sticker,.is-stroke)::before{vertical-align:middle}
 ${ART_CSS}
 `;

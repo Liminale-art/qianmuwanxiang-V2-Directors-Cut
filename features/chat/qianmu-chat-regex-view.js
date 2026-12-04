@@ -7,7 +7,7 @@
 // dropdown — the native one popped a full-page OS picker on mobile and couldn't match 幕外; a link mark shows which
 // preset this chat is bound to. The popup closes on outside-pointerdown / Esc (listeners cleaned on re-render & dispose).
 import { groupPresetNames } from '../../qianmu-st-context-sources.js?v=1.59.450';
-import { renderWorldDirectory } from './qianmu-chat-world-view.js?v=1.59.661';
+import { renderWorldDirectory } from './qianmu-chat-world-view.js?v=1.59.662';
 // C-15 s6: the dropdown groups version series the same way as 幕外目录 (groupPresetNames).
 // C-15 s9: one list mode — original order with adjacent same-family runs folded under a header (no view toggle).
 
