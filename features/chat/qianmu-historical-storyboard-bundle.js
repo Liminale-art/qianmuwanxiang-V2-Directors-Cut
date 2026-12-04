@@ -4,7 +4,7 @@ import {projectChatGalleryState,CHAT_GALLERY_STATE_LIMITS} from './qianmu-chat-g
 import {chatCharacterReceiptTarget} from './qianmu-chat-character-receipt.js';
 import {chatGalleryRecordSelection} from './qianmu-chat-gallery-record.js';
 import {chatGalleryReceiptText} from './qianmu-chat-gallery-receipt.js';
-import {recipeArchiveSnapshot,recipeArchiveReference,recipeArchiveEnvelope} from '../../qianmu-recipe-archive-contract.js';
+import {recipeArchiveSnapshot,recipeArchiveReference,recipeArchiveEnvelope} from '../recipe/qianmu-recipe-archive-contract.js';
 import {inspectStoryboardChatEvidence} from '../../qianmu-storyboard-chat-evidence.js';
 import {assertPortableStoryboardData} from '../../qianmu-storyboard-package-security.js';
 import {comfyReferenceStillMime} from '../../qianmu-comfy-results.js?v=1.59.440';

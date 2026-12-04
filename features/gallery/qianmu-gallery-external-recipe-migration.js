@@ -1,5 +1,5 @@
 import {preserveCapturedSnapshotArchives} from '../../qianmu-plan-archive-write.js';
-import {recipeArchiveReference,recipeArchiveResponse} from '../../qianmu-recipe-archive-contract.js';
+import {recipeArchiveReference,recipeArchiveResponse} from '../recipe/qianmu-recipe-archive-contract.js';
 import {prepareExternalGalleryRecipeFieldRelease} from './qianmu-gallery-recipe-fields.js';
 import {galleryRecordFingerprintText} from './qianmu-gallery-record-fingerprint.js';
 import {sha256} from '../../vendor/noble-hashes-2.4.0/sha2.js';

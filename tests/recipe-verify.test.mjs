@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs/promises';
 import {galleryPreparedAssetsFixture as fixture} from './helpers/gallery-prepared-assets-fixture.mjs';
-import {recipeVerificationRequest,recipeVerificationResponse} from '../qianmu-recipe-restore-contract.js';
+import {recipeVerificationRequest,recipeVerificationResponse} from '../features/recipe/qianmu-recipe-restore-contract.js';
 
 test('actual authenticated read-only route verifies exact recipe file without saved-chat reference or any writes',async t=>{
   const f=await fixture(t),row=f.rows[0],before=await fs.readFile(f.recipePath);

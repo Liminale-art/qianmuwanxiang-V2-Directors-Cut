@@ -4,7 +4,7 @@ import { recipe } from './recipe-client-fixture.mjs';
 import { png } from './historical-original-restore-fixture.mjs';
 import { captureHistoricalStoryboardBundle } from '../../features/chat/qianmu-historical-storyboard-bundle.js';
 import { createHistoricalRecipeRestore } from '../../features/chat/qianmu-historical-recipe-restore.js';
-import { recipeArchiveErrorPayload } from '../../qianmu-recipe-archive-contract.js';
+import { recipeArchiveErrorPayload } from '../../features/recipe/qianmu-recipe-archive-contract.js';
 
 export async function historicalRecipeRestoreFixture(t, { prepare, extraArchives = 0, recordIds } = {}) {
   const f = await historicalSourceFixture(), oldClose = f.close, sessions = [];

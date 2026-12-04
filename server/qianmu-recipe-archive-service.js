@@ -1,9 +1,9 @@
 import {createChatCharacterReceiptService} from './qianmu-chat-character-receipt-service.js';
 import {createRecipeArchiveStore} from './qianmu-recipe-archive-store.js';
 import {imageServiceAccountStillMatches} from './qianmu-image-service-access.js';
-import {recipeArchiveError,recipeArchiveRequest,recipeArchiveSnapshot,recipeArchiveReference,recipeArchiveResponse,recipeArchiveStorageRequest,recipeArchiveStorageResponse,RECIPE_ARCHIVE_LIMITS} from '../qianmu-recipe-archive-contract.js';
-import {recipeRestoreRequest,inspectRecipeRestoreRequest,recipeRestoreResponse,recipeVerificationRequest,recipeVerificationResponse} from '../qianmu-recipe-restore-contract.js';
-import {recipeArchiveBatchRequest,recipeArchiveBatchResponse,recipeArchiveBatchCapabilities,RECIPE_BATCH_LIMITS} from '../qianmu-recipe-batch-contract.js';
+import {recipeArchiveError,recipeArchiveRequest,recipeArchiveSnapshot,recipeArchiveReference,recipeArchiveResponse,recipeArchiveStorageRequest,recipeArchiveStorageResponse,RECIPE_ARCHIVE_LIMITS} from '../features/recipe/qianmu-recipe-archive-contract.js';
+import {recipeRestoreRequest,inspectRecipeRestoreRequest,recipeRestoreResponse,recipeVerificationRequest,recipeVerificationResponse} from '../features/recipe/qianmu-recipe-restore-contract.js';
+import {recipeArchiveBatchRequest,recipeArchiveBatchResponse,recipeArchiveBatchCapabilities,RECIPE_BATCH_LIMITS} from '../features/recipe/qianmu-recipe-batch-contract.js';
 const fail=(code,message,status)=>{throw recipeArchiveError(code,message,status);};
 
 // Ordinary preserve/read accept only selectors; the saved ST record is authoritative.

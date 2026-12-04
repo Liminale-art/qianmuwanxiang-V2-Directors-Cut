@@ -4,7 +4,7 @@ import {constants} from 'node:fs';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {imageServiceAccount,imageServiceAccountStillMatches} from './qianmu-image-service-access.js';
-import {RECIPE_ARCHIVE_LIMITS as LIMIT,recipeArchiveError,recipeArchiveEnvelope,recipeArchiveReference} from '../qianmu-recipe-archive-contract.js';
+import {RECIPE_ARCHIVE_LIMITS as LIMIT,recipeArchiveError,recipeArchiveEnvelope,recipeArchiveReference} from '../features/recipe/qianmu-recipe-archive-contract.js';
 
 const folderName='.qianmu-recipes-v1',sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const fail=(code,message,status)=>{throw recipeArchiveError(code,message,status);};

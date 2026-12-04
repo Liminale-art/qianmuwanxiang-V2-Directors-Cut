@@ -1,6 +1,6 @@
 import { inspectHistoricalStoryboardBundle } from './qianmu-historical-storyboard-bundle.js';
 import { planHistoricalStoryboardMerge } from './qianmu-historical-storyboard-merge.js';
-import { createRecipeRestoreClient } from '../../qianmu-recipe-restore-client.js';
+import { createRecipeRestoreClient } from '../recipe/qianmu-recipe-restore-client.js';
 import { chatCharacterReceiptTarget } from './qianmu-chat-character-receipt.js';
 import { chatGalleryReceiptText } from './qianmu-chat-gallery-receipt.js';
 import { projectChatGalleryState } from './qianmu-chat-gallery-state.js';

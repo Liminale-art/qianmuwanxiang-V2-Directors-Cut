@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { createRecipeArchiveService } from '../../server/qianmu-recipe-archive-service.js';
 import { createRecipeArchiveStore } from '../../server/qianmu-recipe-archive-store.js';
-import { recipeArchiveEnvelope, recipeArchiveErrorPayload } from '../../qianmu-recipe-archive-contract.js';
-import { createRecipeRestoreClient } from '../../qianmu-recipe-restore-client.js';
+import { recipeArchiveEnvelope, recipeArchiveErrorPayload } from '../../features/recipe/qianmu-recipe-archive-contract.js';
+import { createRecipeRestoreClient } from '../../features/recipe/qianmu-recipe-restore-client.js';
 import { recipe } from './recipe-client-fixture.mjs';
 
 export const sha = value => createHash('sha256').update(value).digest('hex');

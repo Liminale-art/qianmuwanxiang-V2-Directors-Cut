@@ -17,7 +17,7 @@ import {installAccountFileRoutes} from './server/qianmu-account-file-service.js'
 import {installGalleryOriginalRoutes} from './server/qianmu-gallery-original-routes.js';
 import { createChatCharacterReceiptService } from './server/qianmu-chat-character-receipt-service.js';
 import { createRecipeArchiveService } from './server/qianmu-recipe-archive-service.js';
-import { recipeArchiveError, recipeArchiveErrorPayload } from './qianmu-recipe-archive-contract.js';
+import { recipeArchiveError, recipeArchiveErrorPayload } from './features/recipe/qianmu-recipe-archive-contract.js';
 import { chatCharacterReceiptError, chatCharacterReceiptErrorPayload } from './features/chat/qianmu-chat-character-receipt.js';
 import { imageRestoreError, imageRestoreErrorPayload } from './features/gallery/qianmu-image-restore-contract.js';
 import {createVibeEncodingService,vibeServiceErrorPayload} from './server/qianmu-vibe-service.js';

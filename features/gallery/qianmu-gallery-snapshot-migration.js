@@ -1,5 +1,5 @@
 import {preserveCapturedSnapshotArchives} from '../../qianmu-plan-archive-write.js';
-import {recipeArchiveSnapshot} from '../../qianmu-recipe-archive-contract.js';
+import {recipeArchiveSnapshot} from '../recipe/qianmu-recipe-archive-contract.js';
 import {prepareGalleryRecipeFieldRelease} from './qianmu-gallery-recipe-fields.js';
 import {hasExternalGalleryRecipeFields,releaseExternalGalleryRecipeFields} from './qianmu-gallery-external-recipe-migration.js';
 

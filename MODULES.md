@@ -3,7 +3,7 @@
 > 由 `scripts/generate-module-map.mjs` 生成，勿手改；新增或删除根目录文件后运行 `node scripts/generate-module-map.mjs`。
 > 只是导航：文件仍平铺在根目录，分组按文件名前缀推断，“首行说明”取自文件开头注释（无则留空）。“发行”指是否列入 `release-files.json`。
 
-根目录文件 412 个，其中 `qianmu-*` 模块 396 个。
+根目录文件 406 个，其中 `qianmu-*` 模块 390 个。
 
 ## 入口、宿主与安装
 
@@ -35,7 +35,7 @@
 | `assets/tab-icons/` | 2 |
 | `bundle/` | 210 |
 | `evaluation/` | 2 |
-| `features/` | 311 |
+| `features/` | 317 |
 | `scripts/` | 160 |
 | `server/` | 66 |
 | `tests/` | 1089 |
@@ -348,7 +348,7 @@
 | `qianmu-text-collection-view.js` | 是 |  |
 | `qianmu-text-collection.js` | 是 | Collection operations share the supplied page/account document session. |
 
-## 合奏、配方与包（47）
+## 合奏、配方与包（41）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
@@ -393,12 +393,6 @@
 | `qianmu-ensemble-target-picker.js` | 是 |  |
 | `qianmu-ensemble-ui.js` | 是 |  |
 | `qianmu-ensemble-view.js` | 是 |  |
-| `qianmu-recipe-archive-client.js` | 是 |  |
-| `qianmu-recipe-archive-contract.js` | 是 | Lossless JSON recipe transport. This is not proof that a model/workflow can still run. |
-| `qianmu-recipe-batch-contract.js` | 是 | Selector-only batches. References prove saved recipe copies, not permission to |
-| `qianmu-recipe-restore-client.js` | 是 |  |
-| `qianmu-recipe-restore-contract.js` | 是 |  |
-| `qianmu-recipe-storage.js` | 是 |  |
 
 ## 语音（TTS）（1）
 

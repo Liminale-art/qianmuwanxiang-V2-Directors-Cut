@@ -14,7 +14,7 @@ import {chatGalleryStateRequest,projectChatGalleryState,chatGalleryStateResponse
 import {parseBoundedJson} from '../qianmu-json-input.js';
 import {readSavedChatGalleryHeader} from './qianmu-chat-gallery-header-reader.js';
 import {galleryOriginalBatchRequest} from '../features/gallery/qianmu-gallery-original-contract.js';
-import {recipeArchiveBatchRequest,RECIPE_BATCH_LIMITS} from '../qianmu-recipe-batch-contract.js';
+import {recipeArchiveBatchRequest,RECIPE_BATCH_LIMITS} from '../features/recipe/qianmu-recipe-batch-contract.js';
 import {chatGallerySupplementRequest,projectChatGallerySupplement,chatGallerySupplementDigest,chatGallerySupplementResponse} from '../features/chat/qianmu-chat-gallery-supplement.js';
 
 const fail=(code,message,status)=>{throw chatCharacterReceiptError(code,message,status);};

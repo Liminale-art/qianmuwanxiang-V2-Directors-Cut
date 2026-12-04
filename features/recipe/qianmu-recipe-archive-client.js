@@ -1,15 +1,15 @@
-import {captureCurrentChatSource} from './qianmu-current-chat-source.js';
-import {chatGalleryReceiptText,chatGalleryReceiptSummary} from './features/chat/qianmu-chat-gallery-receipt.js';
-import {chatGalleryDigest,galleryDigestRecord,galleryDigestRows,galleryDigestRow,scanChatGallery} from './features/chat/qianmu-chat-gallery-digest.js';
-import {galleryRecordFingerprintText} from './features/gallery/qianmu-gallery-record-fingerprint.js';
+import {captureCurrentChatSource} from '../../qianmu-current-chat-source.js';
+import {chatGalleryReceiptText,chatGalleryReceiptSummary} from '../chat/qianmu-chat-gallery-receipt.js';
+import {chatGalleryDigest,galleryDigestRecord,galleryDigestRows,galleryDigestRow,scanChatGallery} from '../chat/qianmu-chat-gallery-digest.js';
+import {galleryRecordFingerprintText} from '../gallery/qianmu-gallery-record-fingerprint.js';
 import {recipeArchiveBatchRequest,recipeArchiveBatchResponse,recipeArchiveBatchCapabilities,RECIPE_BATCH_LIMITS} from './qianmu-recipe-batch-contract.js';
 import {recipeArchiveRequest,recipeArchiveResponse,recipeArchiveReference,recipeArchiveError,RECIPE_ARCHIVE_LIMITS} from './qianmu-recipe-archive-contract.js';
-import {chatCharacterReceiptTarget} from './features/chat/qianmu-chat-character-receipt.js';
+import {chatCharacterReceiptTarget} from '../chat/qianmu-chat-character-receipt.js';
 
 const fail=message=>recipeArchiveError('client',message);
 const digest=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),n=>n.toString(16).padStart(2,'0')).join('');
 const equal=(a,b)=>chatGalleryReceiptText([a]).text===chatGalleryReceiptText([b]).text;
-const resolveAccount=async()=>(await import('./qianmu-image-admission.js?v=1.59.440')).resolveImageAccountNamespace();
+const resolveAccount=async()=>(await import('../../qianmu-image-admission.js?v=1.59.440')).resolveImageAccountNamespace();
 const validAccount=value=>typeof value==='string'&&/^st-user:.+/.test(value)&&value.length<=512&&!/[\u0000-\u001f\u007f]/.test(value);
 
 // A short-lived borrower of one actual host gallery. Never uploads a recipe or reads

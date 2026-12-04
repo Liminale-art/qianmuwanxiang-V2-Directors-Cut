@@ -3,7 +3,7 @@
 import {captureGalleryArchiveJson,GALLERY_PAGE_INDEX_LIMITS} from './qianmu-gallery-page-index.js';
 import {galleryCatalogAccount,galleryCatalogSource} from './qianmu-gallery-catalog-contract.js';
 import {chatGalleryReceiptText} from '../chat/qianmu-chat-gallery-receipt.js';
-import {recipeArchiveSnapshot,recipeArchiveReference} from '../../qianmu-recipe-archive-contract.js';
+import {recipeArchiveSnapshot,recipeArchiveReference} from '../recipe/qianmu-recipe-archive-contract.js';
 import {vibeDigest} from '../vibe/qianmu-vibe-file.js';
 
 export const GALLERY_ARCHIVE_RECORD_SCHEMA='qianmu.gallery.record.v1';

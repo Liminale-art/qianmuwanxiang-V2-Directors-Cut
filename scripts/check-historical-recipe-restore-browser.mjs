@@ -100,7 +100,7 @@ try {
   f.current = { ...f.current, saved: structuredClone(f.saved) };
   const b = await device(), gallerySha256 = f.request().gallerySha256;
   const reread = await b.evaluate(async gallerySha256 => {
-    const { createHistoricalRecipeArchiveClient } = await import('/qianmu-recipe-archive-client.js');
+    const { createHistoricalRecipeArchiveClient } = await import('/features/recipe/qianmu-recipe-archive-client.js');
     const client = createHistoricalRecipeArchiveClient({ namespace: current.namespace, target: current.target, gallerySha256,
       records: current.saved.storyboardImages, account: async () => account, guard: async () => {}, headers: () => ({ 'X-CSRF-Token': 'fixture' }) });
     try { return await client.read(current.saved.storyboardImages[1]); } finally { client.close(); }

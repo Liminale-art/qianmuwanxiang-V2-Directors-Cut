@@ -37,7 +37,7 @@ async function device(input) {
   await context.route('**/*', route => { if (new URL(route.request().url()).origin !== origin) { unexpected.push(route.request().url()); return route.abort(); } return route.continue(); });
   const page = await context.newPage(); page.on('pageerror', error => errors.push(error.message)); await page.goto(origin);
   await page.evaluate(async input => {
-    window.input = input; window.active = true; window.mod = await import('/qianmu-recipe-restore-client.js');
+    window.input = input; window.active = true; window.mod = await import('/features/recipe/qianmu-recipe-restore-client.js');
     window.make = (options = {}) => mod.createRecipeRestoreClient({ namespace: 'st-user:alice', guard: () => active,
       headers: () => ({ 'X-CSRF-Token': 'fixture', Authorization: 'PRIVATE', 'X-API-Key': 'PRIVATE' }), ...options });
     window.client = make();

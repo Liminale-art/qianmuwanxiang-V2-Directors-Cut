@@ -8,7 +8,7 @@ import {galleryCatalogTags} from './qianmu-gallery-catalog-contract.js';
 import {vibeDigest} from '../vibe/qianmu-vibe-file.js';
 import {galleryArchiveSourceReceipt as sourceReceipt,galleryArchiveSourceSlot,galleryArchiveSourceVersion} from './qianmu-gallery-archive-version.js';
 import {encodeGalleryArchiveRecipe,inspectGalleryArchiveRecipe} from './qianmu-gallery-archive-recipe.js?v=1.59.392';
-import {recipeArchiveSnapshot} from '../../qianmu-recipe-archive-contract.js';
+import {recipeArchiveSnapshot} from '../recipe/qianmu-recipe-archive-contract.js';
 import {encodeGalleryLocalRecipe,inspectGalleryLocalRecipe,galleryLocalRecipeSlot,readGalleryLocalRecipeCopy} from './qianmu-gallery-local-recipe.js';
 import {encodeGalleryReviewedRecipe,inspectGalleryReviewedRecipe,galleryReviewedRecipeSlot} from './qianmu-gallery-reviewed-recipe.js';
 import {encodeGalleryArchiveOriginal,inspectGalleryArchiveOriginal} from './qianmu-gallery-archive-original.js';

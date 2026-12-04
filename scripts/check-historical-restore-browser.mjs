@@ -108,7 +108,7 @@ try {
   const b = await device();
   check('second device cannot read first device local journal', await b.evaluate(async () => await journal.loadHistoricalChatMutation(account) === null));
   check('second device reads complete recipes from actual saved references', await b.evaluate(async () => {
-    const { createHistoricalRecipeArchiveClient } = await import('/qianmu-recipe-archive-client.js');
+    const { createHistoricalRecipeArchiveClient } = await import('/features/recipe/qianmu-recipe-archive-client.js');
     const { inspectHistoricalStoryboardBundle } = await import('/features/chat/qianmu-historical-storyboard-bundle.js');
     const bundle = await inspectHistoricalStoryboardBundle(file), records = context.chatMetadata.story_director_liminale.storyboardImages;
     const reader = createHistoricalRecipeArchiveClient({ namespace: account, target, records, guard: async () => {}, headers: context.getRequestHeaders });

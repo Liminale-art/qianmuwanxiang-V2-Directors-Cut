@@ -1,6 +1,6 @@
 import {captureGalleryArchiveJson,GALLERY_PAGE_INDEX_LIMITS} from './qianmu-gallery-page-index.js';
 import {encodeGalleryArchiveRecord,galleryArchiveScope,galleryArchiveRecipeState} from './qianmu-gallery-archive-record.js';
-import {recipeArchiveSnapshot} from '../../qianmu-recipe-archive-contract.js';
+import {recipeArchiveSnapshot} from '../recipe/qianmu-recipe-archive-contract.js';
 import {assertPortableStoryboardData} from '../../qianmu-storyboard-package-security.js';
 import {vibeDigest} from '../vibe/qianmu-vibe-file.js';
 import {galleryLegacyRecipeReference,galleryReviewedRecipeSlot,inspectGalleryReviewedRecipe} from './qianmu-gallery-reviewed-recipe.js';

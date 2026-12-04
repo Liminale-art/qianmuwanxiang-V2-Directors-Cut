@@ -2,7 +2,7 @@ import {chatStateFixture} from './chat-state-fixture.mjs';
 import {recipe} from './recipe-client-fixture.mjs';
 import {createRecipeArchiveService} from '../../server/qianmu-recipe-archive-service.js';
 import {chatCharacterReceiptErrorPayload} from '../../features/chat/qianmu-chat-character-receipt.js';
-import {recipeArchiveErrorPayload} from '../../qianmu-recipe-archive-contract.js';
+import {recipeArchiveErrorPayload} from '../../features/recipe/qianmu-recipe-archive-contract.js';
 import {captureHistoricalStoryboardSource} from '../../features/chat/qianmu-historical-storyboard-source.js';
 export async function historicalSourceFixture(t){
   const f=await chatStateFixture(),end=f.close,recipes=createRecipeArchiveService({dataRoot:f.root});

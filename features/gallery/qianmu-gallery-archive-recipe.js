@@ -1,6 +1,6 @@
 import {captureGalleryArchiveJson,GALLERY_PAGE_INDEX_LIMITS} from './qianmu-gallery-page-index.js';
 import {encodeGalleryArchiveRecord,galleryArchiveScope} from './qianmu-gallery-archive-record.js';
-import {recipeArchiveResponse,recipeArchiveSnapshot,recipeArchiveReference} from '../../qianmu-recipe-archive-contract.js';
+import {recipeArchiveResponse,recipeArchiveSnapshot,recipeArchiveReference} from '../recipe/qianmu-recipe-archive-contract.js';
 import {chatGalleryReceiptText} from '../chat/qianmu-chat-gallery-receipt.js';
 import {vibeDigest} from '../vibe/qianmu-vibe-file.js';
 

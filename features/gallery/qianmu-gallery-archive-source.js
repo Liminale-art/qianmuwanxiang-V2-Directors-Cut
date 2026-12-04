@@ -5,7 +5,7 @@ import {createCurrentChatGalleryReceiptClient,createChatGallerySupplementClient,
 import {createGalleryArchiveStorage} from './qianmu-gallery-archive-storage.js?v=1.59.392';
 import {captureGalleryArchiveJson,GALLERY_PAGE_INDEX_LIMITS as LIMIT} from './qianmu-gallery-page-index.js';
 import {scanChatGallery,galleryDigestRecord,galleryDigestRow} from '../chat/qianmu-chat-gallery-digest.js';
-import {createSelectedRecipeArchiveClient} from '../../qianmu-recipe-archive-client.js?v=1.59.414';
+import {createSelectedRecipeArchiveClient} from '../recipe/qianmu-recipe-archive-client.js?v=1.59.414';
 import {galleryArchiveRecipeState} from './qianmu-gallery-archive-record.js';
 import {galleryLocalRecipeReference,readLegacyGalleryRecipe} from './qianmu-gallery-local-recipe.js';
 import {galleryLegacyRecipeReference,captureGalleryRecipeReview} from './qianmu-gallery-reviewed-recipe.js';

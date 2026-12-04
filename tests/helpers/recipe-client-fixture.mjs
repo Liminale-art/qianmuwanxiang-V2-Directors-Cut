@@ -3,8 +3,8 @@ import path from 'node:path';
 import os from 'node:os';
 import assert from 'node:assert/strict';
 import {createRecipeArchiveService} from '../../server/qianmu-recipe-archive-service.js';
-import {recipeArchiveErrorPayload} from '../../qianmu-recipe-archive-contract.js';
-import {createCurrentRecipeArchiveClient,openCurrentRecipeArchiveClient} from '../../qianmu-recipe-archive-client.js';
+import {recipeArchiveErrorPayload} from '../../features/recipe/qianmu-recipe-archive-contract.js';
+import {createCurrentRecipeArchiveClient,openCurrentRecipeArchiveClient} from '../../features/recipe/qianmu-recipe-archive-client.js';
 
 export const recipe=prompt=>({source:'comfy',prompt:prompt||'original',negative:'',profile:{seed:0},
   payload:{parameters:{workflow:{nodes:Array.from({length:120},(_,id)=>({id,text:' node '+id+' '}))}}},unknown:{keep:['',0,false,null]}});
