@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createTextCollectionOwner} from '../qianmu-text-collection-owner.js';
-import {textCollectionCaptureEntries} from '../qianmu-text-collection-capture.js';
+import {textCollectionCaptureEntries} from '../features/text-collection/qianmu-text-collection-capture.js';
 
 const gate = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return {promise, resolve}; };
 const turn = () => new Promise(resolve => setImmediate(resolve));

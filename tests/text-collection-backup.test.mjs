@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createTextCollectionOwner} from '../qianmu-text-collection-owner.js';
-import {createTextCollectionBackup, readTextCollectionBackup, prepareTextCollectionRestore, TEXT_COLLECTION_BACKUP_BYTES} from '../qianmu-text-collection-backup.js';
+import {createTextCollectionBackup, readTextCollectionBackup, prepareTextCollectionRestore, TEXT_COLLECTION_BACKUP_BYTES} from '../features/text-collection/qianmu-text-collection-backup.js';
 import {ST_ACCOUNT_STORAGE_LIMITS, createStAccountStorage} from '../qianmu-st-account-storage.js';
 
 const stamp = '2026-09-28T00:00:00.000Z', origin = 'https://fixture.invalid', scope = 'a'.repeat(64);

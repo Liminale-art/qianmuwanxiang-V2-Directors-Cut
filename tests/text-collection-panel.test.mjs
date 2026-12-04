@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createDocumentSession} from '../qianmu-document-session.js';
 import {createTextCollection} from '../qianmu-text-collection.js';
-import {createTextCollectionPanel} from '../qianmu-text-collection-panel.js';
+import {createTextCollectionPanel} from '../features/text-collection/qianmu-text-collection-panel.js';
 import {ICONSAX_GLYPH_NAMES, ICONSAX_ICON_MARKUP} from '../qianmu-icon-renderer.js';
 import {textCollectionDom} from './helpers/text-collection-dom.mjs';
 import {setCollectionEditorText, collectionEditorDisplayText} from './helpers/text-collection-editor.mjs';
@@ -527,7 +527,7 @@ test('header returns are left of title, copy is reading-only and short reading s
     assert.equal(f.dom.visible(f.dom.get('复制收藏正文')), false);
     f.view.close(); await f.view.open();
     assert.equal(panel.getAttribute('data-view'), 'list'); assert.equal(f.dom.visible(list(f)), true);
-    const css = await readFile(new URL('../qianmu-text-collection-panel.css', import.meta.url), 'utf8');
+    const css = await readFile(new URL('../features/text-collection/qianmu-text-collection-panel.css', import.meta.url), 'utf8');
     assert.match(css, /\[data-view="read"\][^{]*\{[^}]*height: fit-content/);
     assert.match(css, /font-family: var\(--qm-body-font, var\(--qm-prose-font, var\(--sd-font, inherit\)\)\); font-size: var\(--sd-prose-font-size, var\(--qm-prose-size, 1em\)\); letter-spacing: var\(--qm-prose-letter-spacing, normal\); line-height: 1\.55; text-align: justify/);
     assert.match(css, /margin: 0 0 \.75em;[^}]*text-indent: 2em/);
@@ -685,7 +685,7 @@ test('items with raw read through ST formatting inside a mes_text container; oth
 });
 
 test('the reader drops the <q> element marks as ST does inside .mes, and shares the floor typography rules', async () => {
-    const panelCss = await readFile(new URL('../qianmu-text-collection-panel.css', import.meta.url), 'utf8');
+    const panelCss = await readFile(new URL('../features/text-collection/qianmu-text-collection-panel.css', import.meta.url), 'utf8');
     // ST keeps the source quote characters inside <q>; its `.mes q:before/after {content: ''}` does not reach a reader outside .mes.
     assert.match(panelCss, /\.qm-collection-panel \.mes_text q::before, \.qm-collection-panel \.mes_text q::after \{ content: ''; \}/);
     assert.match(panelCss, /body:not\(\.sd-prose-layout\) \.qm-collection-panel \.qm-collection-text > \.qm-collection-plain \{/, 'plain items keep the old look only while typography is off');

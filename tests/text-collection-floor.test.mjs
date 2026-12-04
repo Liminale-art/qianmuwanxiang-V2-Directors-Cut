@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {createTextCollectionFloor} from '../qianmu-text-collection-floor.js';
+import {createTextCollectionFloor} from '../features/text-collection/qianmu-text-collection-floor.js';
 import {textCollectionDom} from './helpers/text-collection-dom.mjs';
 
 const turn = () => new Promise(resolve => setImmediate(resolve));
@@ -241,7 +241,7 @@ test('failure after disposal is not delivered into a replacement owner', async t
 });
 
 test('all style selectors stay on the owned star without fixing host colors or toolbar layout', async () => {
-    const css = await readFile(new URL('../qianmu-text-collection-floor.css', import.meta.url), 'utf8');
+    const css = await readFile(new URL('../features/text-collection/qianmu-text-collection-floor.css', import.meta.url), 'utf8');
     const selectors = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)].map(match => match[1].trim());
     assert.ok(selectors.every(selector => selector.startsWith('button.qm-collection-star')));
     assert.match(css, /color: inherit/); assert.match(css, /background: transparent/); assert.match(css, /border: 0/);

@@ -3,7 +3,7 @@
 > 由 `scripts/generate-module-map.mjs` 生成，勿手改；新增或删除根目录文件后运行 `node scripts/generate-module-map.mjs`。
 > 只是导航：文件仍平铺在根目录，分组按文件名前缀推断，“首行说明”取自文件开头注释（无则留空）。“发行”指是否列入 `release-files.json`。
 
-根目录文件 449 个，其中 `qianmu-*` 模块 433 个。
+根目录文件 435 个，其中 `qianmu-*` 模块 419 个。
 
 ## 入口、宿主与安装
 
@@ -35,7 +35,7 @@
 | `assets/tab-icons/` | 2 |
 | `bundle/` | 210 |
 | `evaluation/` | 2 |
-| `features/` | 274 |
+| `features/` | 288 |
 | `scripts/` | 160 |
 | `server/` | 66 |
 | `tests/` | 1089 |
@@ -304,7 +304,7 @@
 | --- | --- | --- |
 | `qianmu-historical-gallery-consumer.js` | 是 | Optional read-only history consumer. The directory owns source validation; |
 
-## 专注／阅读／文本（63）
+## 专注／阅读／文本（49）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
@@ -354,21 +354,7 @@
 | `qianmu-reader-package.js` | 是 | Reader packs contain original media, unlike the smaller configuration-only package. |
 | `qianmu-reader-panel-view.js` | 是 | Display-only reading sidebars. Caller owns book, companion and search state; no persistence or DOM access. |
 | `qianmu-reader.js` | 是 | 千幕 · 伴读模块纯逻辑层（解析 / 分章 / 切片） |
-| `qianmu-text-collection-backup.js` | 是 |  |
-| `qianmu-text-collection-capture.css` | 是 |  |
-| `qianmu-text-collection-capture.js` | 是 |  |
-| `qianmu-text-collection-editor.js` | 是 | Plain-text editing with real paragraphs. The browser owns caret movement, |
-| `qianmu-text-collection-floor.css` | 是 | Only the collection's own message control. Inherit the ST toolbar theme. |
-| `qianmu-text-collection-floor.js` | 是 |  |
-| `qianmu-text-collection-host.js` | 是 |  |
-| `qianmu-text-collection-markup.js` | 是 | 正文收藏「全文」的原文处理：标签规则（与取材同一套模型：屏蔽／提取）只作用在楼层原文上， |
-| `qianmu-text-collection-organization-view.css` | 是 |  |
-| `qianmu-text-collection-organization-view.js` | 是 |  |
-| `qianmu-text-collection-organization.js` | 是 | Classification is part of the collection document, not a second index or |
 | `qianmu-text-collection-owner.js` | 是 |  |
-| `qianmu-text-collection-panel.css` | 是 |  |
-| `qianmu-text-collection-panel.js` | 是 |  |
-| `qianmu-text-collection-source.js` | 是 |  |
 | `qianmu-text-collection-view.js` | 是 |  |
 | `qianmu-text-collection.js` | 是 | Collection operations share the supplied page/account document session. |
 

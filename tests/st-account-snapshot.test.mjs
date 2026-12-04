@@ -4,7 +4,7 @@ import {createHash, webcrypto} from 'node:crypto';
 import {createStAccountStorage} from '../qianmu-st-account-storage.js';
 import {createDocumentSession} from '../qianmu-document-session.js';
 import {createTextCollection} from '../qianmu-text-collection.js';
-import {createTextCollectionPanel} from '../qianmu-text-collection-panel.js';
+import {createTextCollectionPanel} from '../features/text-collection/qianmu-text-collection-panel.js';
 import {textCollectionDom} from './helpers/text-collection-dom.mjs';
 import {setCollectionEditorText} from './helpers/text-collection-editor.mjs';
 

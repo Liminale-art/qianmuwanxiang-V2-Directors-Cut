@@ -28,7 +28,7 @@ const renderers = ['directorDisplayPlan', 'renderDirectorSectionNotice', 'render
   .map(section).join('\n');
 const switchEvents = between("  root.querySelector('.sd-parallel-scene-enabled')?.addEventListener", "  root.querySelector('.sd-geopolitics-enabled')?.addEventListener");
 const assets = new Set(['qianmu-theme-surfaces.js', 'qianmu-theme-palette.js', 'qianmu-icon-renderer.js',
-  'qianmu-storyboard-utils.js', 'qianmu-main-tabs.js', 'qianmu-director-live.js', 'qianmu-text-collection-floor.css', 'qianmu-creative-social.js', 'qianmu-creative-social.css']);
+  'qianmu-storyboard-utils.js', 'qianmu-main-tabs.js', 'qianmu-director-live.js', 'features/text-collection/qianmu-text-collection-floor.css', 'qianmu-creative-social.js', 'qianmu-creative-social.css']);
 const origin = 'https://qianmu.test';
 const checks = [], failures = [], screenshots = [], pageErrors = [], blocked = [];
 const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || 'chrome', headless: true });

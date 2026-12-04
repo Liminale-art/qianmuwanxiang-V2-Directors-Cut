@@ -16,7 +16,7 @@ const readingSocialBinding = /^function bindDirectorReadingEvents\(root\)\s*\{\s
 assert.ok(readingSocialBinding, 'production social reading binding is present');
 const origin = 'https://qianmu.test';
 const assets = new Set(['qianmu-creative-social.js', 'qianmu-creative-social.css', 'qianmu-storyboard-utils.js', 'qianmu-icon-renderer.js',
-  'qianmu-theme-surfaces.js', 'qianmu-theme-palette.js', 'qianmu-text-collection-floor.css']);
+  'qianmu-theme-surfaces.js', 'qianmu-theme-palette.js', 'features/text-collection/qianmu-text-collection-floor.css']);
 const checks = [], failures = [], pageErrors = [], blocked = [], screenshots = [];
 const check = (value, label, detail) => value ? checks.push(label) : failures.push({ label, detail });
 const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || 'chrome', headless: true });

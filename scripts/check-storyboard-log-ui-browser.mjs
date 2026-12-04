@@ -21,7 +21,7 @@ await context.route('**/*',async route=>{
   const url=new URL(route.request().url());
   if(url.origin==='https://qianmu.test'&&url.pathname==='/')return route.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><style>${css}</style><style>body{margin:0}#story-director-modal{position:relative!important;display:block!important;inset:auto!important;transform:none!important;width:100%!important;height:100dvh!important;padding:0!important}.sd-window{width:100%!important;height:100%!important;max-height:none!important;margin:0!important}</style><div id="story-director-modal" class="open sd-theme-light"><section class="sd-window"><div class="sd-body"><section class="sd-storyboard-root"><div class="sd-storyboard-scroll" id="log-host"></div></section></div></section></div>`});
   if(url.origin==='https://qianmu.test'&&/^\/qianmu-[a-z0-9-]+\.js$/.test(url.pathname))return route.fulfill({contentType:'text/javascript',body:await readFile(new URL('..'+url.pathname,import.meta.url))});
-  if(url.origin==='https://qianmu.test'&&url.pathname==='/qianmu-text-collection-floor.css')return route.fulfill({contentType:'text/css',body:await readFile(new URL('..'+url.pathname,import.meta.url))});
+  if(url.origin==='https://qianmu.test'&&url.pathname==='/features/text-collection/qianmu-text-collection-floor.css')return route.fulfill({contentType:'text/css',body:await readFile(new URL('..'+url.pathname,import.meta.url))});
   external++;blocked.push(url.href);return route.abort();
 });
 try{

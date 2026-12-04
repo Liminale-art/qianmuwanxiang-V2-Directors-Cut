@@ -3,7 +3,7 @@
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 const root=new URL('../',import.meta.url);
-const files=new Set(['style.css','qianmu-text-collection-floor.css','qianmu-theme-skins.css']);
+const files=new Set(['style.css','features/text-collection/qianmu-text-collection-floor.css','qianmu-theme-skins.css']);
 async function allowModule(name){
   if(files.has(name))return;
   if(!/^[a-zA-Z0-9._-]+\.js$/.test(name))throw Error('Non-local preview dependency');

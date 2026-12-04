@@ -1,6 +1,6 @@
 // Collection operations share the supplied page/account document session.
 // This module owns neither persistence nor the lifetime of that session.
-import {validateTextCollectionOrganization} from './qianmu-text-collection-organization.js';
+import {validateTextCollectionOrganization} from './features/text-collection/qianmu-text-collection-organization.js';
 const failure = (code, message) => Object.assign(new Error(message), {code: `text_collection_${code}`});
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 const record = value => value !== null && typeof value === 'object'

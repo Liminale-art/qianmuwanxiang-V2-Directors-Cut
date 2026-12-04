@@ -1,5 +1,5 @@
-import {createTextCollectionPanel, TEXT_COLLECTION_STYLESHEET} from './qianmu-text-collection-panel.js?v=1.59.419';
-import {createTextCollectionCapture, textCollectionCaptureEntries, TEXT_COLLECTION_CAPTURE_STYLESHEET} from './qianmu-text-collection-capture.js?v=1.59.419';
+import {createTextCollectionPanel, TEXT_COLLECTION_STYLESHEET} from './features/text-collection/qianmu-text-collection-panel.js?v=1.59.419';
+import {createTextCollectionCapture, textCollectionCaptureEntries, TEXT_COLLECTION_CAPTURE_STYLESHEET} from './features/text-collection/qianmu-text-collection-capture.js?v=1.59.419';
 import {loadLocalChunk} from './qianmu-feature-runtime.js?v=1.59.425';
 
 // 收藏条目 → 书摘成图的输入：原文、楼层号（只在当前聊天里对得上）、那一层第一次生成的时刻（来源标识里记着）。

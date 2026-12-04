@@ -84,6 +84,6 @@ test('only the paper entrance heart is solid, independent of floor collection st
   const rendered=parts(qianmuIconMarkup('bookmarks'));
   assert.equal(rendered.length,3);
   for (const [,variant,body] of rendered) assert.match(body,new RegExp('fill="'+(variant==='bold'?'currentColor':'none')+'"'));
-  const floor=await readFile(new URL('../qianmu-text-collection-floor.js',import.meta.url),'utf8');
+  const floor=await readFile(new URL('../features/text-collection/qianmu-text-collection-floor.js',import.meta.url),'utf8');
   assert.match(floor,/setAttribute\('fill', collected \? 'currentColor' : 'none'\)/);
 });

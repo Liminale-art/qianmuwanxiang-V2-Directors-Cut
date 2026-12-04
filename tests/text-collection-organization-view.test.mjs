@@ -4,8 +4,8 @@ import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {createDocumentSession} from '../qianmu-document-session.js';
 import {createTextCollection, documentFromTextCollectionState} from '../qianmu-text-collection.js';
-import {createTextCollectionOrganizationView} from '../qianmu-text-collection-organization-view.js';
-import {createTextCollectionBackup, readTextCollectionBackup} from '../qianmu-text-collection-backup.js';
+import {createTextCollectionOrganizationView} from '../features/text-collection/qianmu-text-collection-organization-view.js';
+import {createTextCollectionBackup, readTextCollectionBackup} from '../features/text-collection/qianmu-text-collection-backup.js';
 import {textCollectionDom} from './helpers/text-collection-dom.mjs';
 
 const stamp = '2026-09-28T00:00:00.000Z';
@@ -142,6 +142,6 @@ test('queued close and input events stay scoped; short classification interface 
     assert.equal(f.dom.all().filter(node => node.tagName === 'INPUT').length, 1);
     assert.equal(f.dom.all().filter(node => node.tagName === 'SELECT').length, 1);
     assert.ok(dialog(f).textContent.length < 80); assert.equal(f.writes, 0);
-    const css = await readFile(new URL('../qianmu-text-collection-organization-view.css', import.meta.url), 'utf8');
+    const css = await readFile(new URL('../features/text-collection/qianmu-text-collection-organization-view.css', import.meta.url), 'utf8');
     assert.match(css, /height:\s*fit-content/); assert.match(css, /min-height:\s*0/);
 });

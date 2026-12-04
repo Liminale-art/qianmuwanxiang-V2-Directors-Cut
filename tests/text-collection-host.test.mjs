@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {createTextCollectionHost} from '../qianmu-text-collection-host.js';
-import {createTextCollectionPanel} from '../qianmu-text-collection-panel.js';
-import {createTextCollectionCapture, textCollectionCaptureEntries} from '../qianmu-text-collection-capture.js';
+import {createTextCollectionHost} from '../features/text-collection/qianmu-text-collection-host.js';
+import {createTextCollectionPanel} from '../features/text-collection/qianmu-text-collection-panel.js';
+import {createTextCollectionCapture, textCollectionCaptureEntries} from '../features/text-collection/qianmu-text-collection-capture.js';
 import {textCollectionDom} from './helpers/text-collection-dom.mjs';
 import {QIANMU_HIVE_COMMANDS, upgradeProseHiveCommands} from '../qianmu-hive-commands.js';
 

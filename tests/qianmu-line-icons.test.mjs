@@ -109,7 +109,7 @@ for (const [semantic, official] of Object.entries(ICONSAX_GLYPH_NAMES)) assert.o
 
 // Entrance heart and floor state share the exact silhouette without coupling
 // the hive entrance to any particular floor's collected state.
-const floorSource = await readFile(new URL('qianmu-text-collection-floor.js', rootUrl), 'utf8');
+const floorSource = await readFile(new URL('features/text-collection/qianmu-text-collection-floor.js', rootUrl), 'utf8');
 const floorContour = floorSource.match(/heart\.setAttribute\('d', '([^']+)'\)/)?.[1];
 assert.ok(floorContour);
 assert.ok(ICONSAX_ICON_MARKUP['qianmu-heart'].outline.includes(`d="${floorContour}"`));
@@ -609,7 +609,7 @@ for (const fill of ['none', 'currentColor']) {
   assert.equal(collectionStar.children.length, 0);
   assert.equal(collectionRoot.stats.writes, writes);
 }
-const collectionFloorSource = await readFile(new URL('qianmu-text-collection-floor.js', rootUrl), 'utf8');
+const collectionFloorSource = await readFile(new URL('features/text-collection/qianmu-text-collection-floor.js', rootUrl), 'utf8');
 assert.match(collectionFloorSource, /glyph\.setAttribute\('data-qianmu-icon-skip', ''\)/);
 
 const largeStats = { queries: 0, writes: 0 };

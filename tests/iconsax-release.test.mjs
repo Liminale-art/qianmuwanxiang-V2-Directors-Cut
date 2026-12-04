@@ -10,13 +10,13 @@ const ICONSAX_RELEASE = '1.59.419';
 const CURRENT_RELEASE = '1.59.662';
 const localLoaderClosure = new Set(['index.js', 'qianmu-feature-runtime.js', 'qianmu-focus-library-runtime.js',
   'qianmu-idle-preload.js', 'qianmu-prose-assistant-floor.js', 'qianmu-prose-floor-tools.js',
-  'qianmu-text-collection-owner.js', 'qianmu-text-collection-host.js']);
+  'qianmu-text-collection-owner.js', 'features/text-collection/qianmu-text-collection-host.js']);
 // 2026-11-08 stamp unification: every importer of a module now shares that module's newest
 // address, so each changed node has exactly one expected stamp regardless of its parent.
 const unifiedRelease = new Map([
   ['qianmu-icon-renderer.js', '1.59.478'], ['qianmu-creative-social.js', '1.59.460'],
   ['qianmu-storyboard-capture-view.js', '1.59.484'], ['qianmu-idle-preload.js', '1.59.484'],
-  ['qianmu-prose-floor-tools.js', '1.59.484'], ['qianmu-text-collection-host.js', '1.59.484'],
+  ['qianmu-prose-floor-tools.js', '1.59.484'], ['features/text-collection/qianmu-text-collection-host.js', '1.59.484'],
   ['features/tts/qianmu-tts-floor-ui.js', '1.59.484'], ['qianmu-prose-assistant-floor.js', '1.59.452'],
   ['qianmu-prose-assistant-panel.js', '1.59.452'], ['qianmu-prose-hive.js', '1.59.507'],
   ['qianmu-prose-floor-entries.js', '1.59.440'], ['qianmu-main-tabs.js', '1.59.421'],
@@ -30,7 +30,7 @@ const functionalNodes = new Set([
   'qianmu-creative-social.js',
   'qianmu-feature-runtime.js',
   'qianmu-notes.js', 'qianmu-notes-panel-sync.js', 'qianmu-notes-sync-runtime.js',
-  'qianmu-prose-floor-entries.js', 'qianmu-text-collection-floor.js', 'features/tts/qianmu-tts-floor-ui.js',
+  'qianmu-prose-floor-entries.js', 'features/text-collection/qianmu-text-collection-floor.js', 'features/tts/qianmu-tts-floor-ui.js',
 ]);
 const changedNodes = new Set([
   'index.js', 'qianmu-icon-renderer.js', 'qianmu-assistant-history-view.js',
@@ -42,11 +42,11 @@ const changedNodes = new Set([
   'qianmu-notes-sync-runtime.js',
   'qianmu-prose-assistant-conversation-list.js', 'qianmu-prose-assistant-floor.js',
   'qianmu-prose-assistant-panel.js', 'qianmu-prose-floor-tools.js', 'qianmu-prose-hive.js',
-  'qianmu-text-collection-capture.js', 'qianmu-text-collection-host.js',
-  'qianmu-text-collection-organization-view.js',
-  'qianmu-text-collection-owner.js', 'qianmu-text-collection-panel.js',
+  'features/text-collection/qianmu-text-collection-capture.js', 'features/text-collection/qianmu-text-collection-host.js',
+  'features/text-collection/qianmu-text-collection-organization-view.js',
+  'qianmu-text-collection-owner.js', 'features/text-collection/qianmu-text-collection-panel.js',
   'qianmu-text-collection-view.js', 'qianmu-prose-floor-entries.js',
-  'qianmu-text-collection-floor.js', 'features/tts/qianmu-tts-floor-ui.js',
+  'features/text-collection/qianmu-text-collection-floor.js', 'features/tts/qianmu-tts-floor-ui.js',
 ]);
 const files = await collectReleaseFiles();
 const sources = new Map(await Promise.all(files.filter(file => file.endsWith('.js'))
@@ -55,7 +55,8 @@ const sources = new Map(await Promise.all(files.filter(file => file.endsWith('.j
 function localReferences(file, source) {
   // Includes static imports, dynamic imports, loadLocalChunk calls and preload
   // array entries. Merely changing a parent's URL cannot invalidate its child.
-  return [...source.matchAll(/(['"])(\.\/[^'"\r\n]+\.js(?:\?[^'"\r\n]*)?)\1/g)]
+  // Modules inside features/ reach root modules with ../../, so both forms count.
+  return [...source.matchAll(/(['"])((?:\.\.?\/)+[^'"\r\n]+\.js(?:\?[^'"\r\n]*)?)\1/g)]
     .map(match => {
       const url = new URL(match[2], new URL(file, root));
       return {target: decodeURIComponent(url.pathname.slice(root.pathname.length)), url};

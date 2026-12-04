@@ -4,7 +4,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 
 const root=new URL('../',import.meta.url);
-const files=new Set(['style.css','qianmu-text-collection-floor.css','qianmu-theme-skins.css',
+const files=new Set(['style.css','features/text-collection/qianmu-text-collection-floor.css','qianmu-theme-skins.css',
   'qianmu-storyboard-worldbooks.js','qianmu-storyboard-persona-world.js','qianmu-storyboard-worldbook-view.js',
   'qianmu-appearance-session.js','qianmu-appearance-runtime.js','qianmu-appearance-settings.js','qianmu-appearance-portals.js',
   'qianmu-classic-palettes.js','qianmu-theme-surfaces.js','qianmu-theme-palette.js','qianmu-input-boundary.js','qianmu-icon-renderer.js']);

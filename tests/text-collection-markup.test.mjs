@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyTextCollectionTagRules, normalizeTextCollectionTagRules, textCollectionPlainText,
-    TEXT_COLLECTION_DEFAULT_TAG_RULES, TEXT_COLLECTION_TAG_RULE_LIMIT} from '../qianmu-text-collection-markup.js';
+    TEXT_COLLECTION_DEFAULT_TAG_RULES, TEXT_COLLECTION_TAG_RULE_LIMIT} from '../features/text-collection/qianmu-text-collection-markup.js';
 
 test('tag rules default to removing thinking; saved rows keep the 取材 model', () => {
     assert.deepEqual(normalizeTextCollectionTagRules(undefined), [{name: 'thinking', action: 'remove'}]);

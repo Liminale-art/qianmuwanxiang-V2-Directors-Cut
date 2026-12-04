@@ -5302,7 +5302,7 @@ function scheduleExtraPreload() {
       // 正文收藏：首开要现场下载 7 个脚本（3 层）＋4 个样式（2 层），全部到齐才出面板——这里提前暖好。
       quiet(async () => {
         await loadLocalChunk('./qianmu-text-collection-view.js?v=1.59.419');
-        const [panel, capture] = await Promise.all([import('./qianmu-text-collection-panel.js?v=1.59.419'), import('./qianmu-text-collection-capture.js?v=1.59.419')]);
+        const [panel, capture] = await Promise.all([import('./features/text-collection/qianmu-text-collection-panel.js?v=1.59.419'), import('./features/text-collection/qianmu-text-collection-capture.js?v=1.59.419')]);
         warmStyle(panel.TEXT_COLLECTION_STYLESHEET.href); warmStyle(capture.TEXT_COLLECTION_CAPTURE_STYLESHEET.href);
       }),
       // 与 qianmu-notes.js 里按需加载的地址逐字一致，命中同一份模块缓存。

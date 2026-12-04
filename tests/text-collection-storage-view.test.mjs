@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import {storageCleanupOptions, runStorageInventoryJobs} from '../qianmu-storage-backup-view.js';
 import {STORAGE_TRANSFER_ITEMS, detectStorageFile} from '../qianmu-storage-transfer.js';
-import {createTextCollectionBackup} from '../qianmu-text-collection-backup.js';
+import {createTextCollectionBackup} from '../features/text-collection/qianmu-text-collection-backup.js';
 import {renderStorageBackupSection} from './helpers/storage-card.mjs';
 import {createTextCollectionOwner} from '../qianmu-text-collection-owner.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';

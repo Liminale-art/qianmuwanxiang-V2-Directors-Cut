@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createTextCollectionEditor} from '../qianmu-text-collection-editor.js';
+import {createTextCollectionEditor} from '../features/text-collection/qianmu-text-collection-editor.js';
 import {textCollectionDom} from './helpers/text-collection-dom.mjs';
 
 // This is a DOM/edit-event contract double, not a browser caret or IME proof.

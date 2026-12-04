@@ -1,7 +1,7 @@
 // 书摘成图 · 插入摘录的来源：正文收藏（按文件夹、搜索，沿用收藏自己的筛选）与伴读这本书的划线、笔记。
 // 只读现成的收藏与笔记，不另存一份；段落按收藏「选段」同一种分法（空行分段）。
-import {filterTextCollectionItems} from '../../qianmu-text-collection-organization.js';
-import {textCollectionParagraphRanges} from '../../qianmu-text-collection-markup.js';
+import {filterTextCollectionItems} from '../text-collection/qianmu-text-collection-organization.js';
+import {textCollectionParagraphRanges} from '../text-collection/qianmu-text-collection-markup.js';
 import {normalizeOrigin} from './qianmu-excerpt-bind.js';
 
 export function excerptParagraphs(text) {

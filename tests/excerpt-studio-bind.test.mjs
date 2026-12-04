@@ -10,7 +10,7 @@ import {packTemplateFile, readTemplateFile, stampTemplateRefs} from '../features
 import {imageIdsOf} from '../features/excerpt/qianmu-excerpt-store.js';
 import {collectionExcerptSource, collectionOrigin, readerExcerptInput, excerptParagraphs} from '../features/excerpt/qianmu-excerpt-sources.js';
 import {fetchImageLink, avatarUrls, createStAvatarHost} from '../features/excerpt/qianmu-excerpt-host.js';
-import {textCollectionParagraphRanges} from '../qianmu-text-collection-markup.js';
+import {textCollectionParagraphRanges} from '../features/text-collection/qianmu-text-collection-markup.js';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 4, 0, 0, 0, 4, 8, 6, 0, 0, 0, 1, 2, 3]);
 const mainFields = excerptFields({charName: '沈砚', userName: '阿遥', floor: 42, sentAt: '2023-5-20 @21h 05m 10s 1ms'});

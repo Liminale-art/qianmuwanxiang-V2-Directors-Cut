@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {createTextCollectionCapture, TEXT_COLLECTION_CAPTURE_STYLESHEET} from '../qianmu-text-collection-capture.js';
+import {createTextCollectionCapture, TEXT_COLLECTION_CAPTURE_STYLESHEET} from '../features/text-collection/qianmu-text-collection-capture.js';
 import {textCollectionDom} from './helpers/text-collection-dom.mjs';
 
 const turn = () => new Promise(resolve => setImmediate(resolve));

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
-import {textCollectionFloorSources, collectionSourceKey} from '../qianmu-text-collection-source.js';
+import {textCollectionFloorSources, collectionSourceKey} from '../features/text-collection/qianmu-text-collection-source.js';
 
 const time = '2026-09-28T08:00:00.001Z';
 const later = '2026-09-28T08:00:01.002Z';

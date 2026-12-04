@@ -41,7 +41,7 @@ test('gallery toolbar CSS release preserves existing view and metadata module UR
   const unchanged=[
     // 2026-11-08 stamp unification: all floor-entry importers share the newest v440 address.
     ['qianmu-prose-assistant-floor.js','qianmu-prose-floor-entries.js?v=1.59.440'],
-    ['qianmu-text-collection-floor.js','qianmu-prose-floor-entries.js?v=1.59.440'],
+    ['features/text-collection/qianmu-text-collection-floor.js','qianmu-prose-floor-entries.js?v=1.59.440'],
     // idle-preload changed again (6218463e v452, then the comfy-library-view preload URL fix); floor-tools follows that later address.
     ['qianmu-prose-floor-tools.js','qianmu-idle-preload.js?v=1.59.484'],
     ['qianmu-comfy-recovery-client.js','qianmu-comfy-cloud-execution.js?v=1.59.429'],
@@ -50,7 +50,9 @@ test('gallery toolbar CSS release preserves existing view and metadata module UR
     ['index.js','qianmu-feature-runtime.js?v=1.59.425'],
     ['index.js','qianmu-storyboard-contract.js?v=1.59.439'],
   ];
-  for(const [parent,child] of unchanged)assert.ok(sources.get(parent).includes(`'./${child}'`),`${parent} uses unchanged behavior from ${child}`);
+  // 文件夹里的模块用 ../../ 引用根目录模块
+  const specifier=(parent,child)=>{const up=parent.split('/').length-1;return (up?'../'.repeat(up):'./')+child;};
+  for(const [parent,child] of unchanged)assert.ok(sources.get(parent).includes(`'${specifier(parent,child)}'`),`${parent} uses unchanged behavior from ${child}`);
   for(const file of ['scripts/preview-storyboard-logs.mjs','tests/storyboard-inline-reading.test.mjs','tests/illustration-release.test.mjs'])
     assert.ok(!files.includes(file),'developer verification code must remain outside the public release');
 });

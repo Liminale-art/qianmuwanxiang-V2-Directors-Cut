@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createDocumentSession} from '../qianmu-document-session.js';
 import {createTextCollection, validateTextCollectionDocument, documentFromTextCollectionState} from '../qianmu-text-collection.js';
-import {textCollectionItemOrganization, textCollectionOrganizationViews, filterTextCollectionItems} from '../qianmu-text-collection-organization.js';
+import {textCollectionItemOrganization, textCollectionOrganizationViews, filterTextCollectionItems} from '../features/text-collection/qianmu-text-collection-organization.js';
 
 const stamp = '2026-09-28T00:00:00.000Z';
 const row = (id, charName = '角色', text = ' 原文\r\n\r\n  尾 ') => ({id, text, charName, userName: 'USER', createdAt: stamp, updatedAt: stamp, source: null});
