@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {assistantManagerFixture,account,namespace,sha} from './helpers/assistant-history-manager-fixture.mjs';
 import {validateAssistantHistoryBackup} from '../qianmu-assistant-history-transfer.js';
-import {emptyProseAssistantHistory,createProseAssistantThreadKey} from '../qianmu-prose-assistant-history-contract.js';
-import {captureProseAssistantChatSource} from '../qianmu-prose-assistant-source.js';
+import {emptyProseAssistantHistory,createProseAssistantThreadKey} from '../features/prose/qianmu-prose-assistant-history-contract.js';
+import {captureProseAssistantChatSource} from '../features/prose/qianmu-prose-assistant-source.js';
 
 const key=(id,owner='A.png',integrity=null)=>JSON.stringify(['qianmu-prose-assistant-v2',account,'char:'+owner,{kind:'character',chatId:id,avatar:owner},integrity]);
 const sourceFor=target=>{let closed=0,live=true;return {key:target,guard:async()=>live&&closed===0,assertCurrent:()=>live&&closed===0,close(){closed++;},get closed(){return closed;},expire(){live=false;}};};

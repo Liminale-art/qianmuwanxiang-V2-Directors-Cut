@@ -8,7 +8,7 @@ import { EventEmitter } from 'node:events';
 import { createAssistantStorageService, installAssistantStorageRoutes } from '../server/qianmu-assistant-storage-service.js';
 import { assistantStorageRequest, assistantStorageResponse, assistantStorageErrorPayload, assistantCatalogueRequest, assistantCatalogueResponse } from '../qianmu-assistant-storage-contract.js';
 import { createNativeProseAssistantHistoryStore } from '../qianmu-prose-assistant-native.js';
-import { emptyProseAssistantHistory } from '../qianmu-prose-assistant-history-contract.js';
+import { emptyProseAssistantHistory } from '../features/prose/qianmu-prose-assistant-history-contract.js';
 import { streamCheckpointTransport } from './helpers/stream-checkpoint-fixture.mjs';
 const sha = value => createHash('sha256').update(value).digest('hex');
 const namespace = 'st-user:alice', expectedAccount = 'st-user:' + sha('alice');

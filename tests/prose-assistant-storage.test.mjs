@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
-import {collectProseAssistantLocalStorage as collect} from '../qianmu-prose-assistant-storage.js';
+import {collectProseAssistantLocalStorage as collect} from '../features/prose/qianmu-prose-assistant-storage.js';
 import {storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs, STORAGE_CATEGORY_LABELS} from '../qianmu-storage-backup-view.js';
 import {renderStorageBackupSection} from './helpers/storage-card.mjs';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';

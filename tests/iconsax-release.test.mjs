@@ -18,8 +18,8 @@ const unifiedRelease = new Map([
   ['qianmu-storyboard-capture-view.js', '1.59.484'], ['qianmu-idle-preload.js', '1.59.484'],
   ['qianmu-prose-floor-tools.js', '1.59.484'], ['features/text-collection/qianmu-text-collection-host.js', '1.59.484'],
   ['features/tts/qianmu-tts-floor-ui.js', '1.59.484'], ['qianmu-prose-assistant-floor.js', '1.59.452'],
-  ['qianmu-prose-assistant-panel.js', '1.59.452'], ['qianmu-prose-hive.js', '1.59.507'],
-  ['qianmu-prose-floor-entries.js', '1.59.440'], ['qianmu-main-tabs.js', '1.59.421'],
+  ['qianmu-prose-assistant-panel.js', '1.59.452'], ['features/prose/qianmu-prose-hive.js', '1.59.507'],
+  ['features/prose/qianmu-prose-floor-entries.js', '1.59.440'], ['qianmu-main-tabs.js', '1.59.421'],
 ]);
 const moduleRelease = file => unifiedRelease.get(file) || (localLoaderClosure.has(file) ? '1.59.425' : ICONSAX_RELEASE);
 // Refresh the real reverse import closure of changed client modules, including
@@ -30,7 +30,7 @@ const functionalNodes = new Set([
   'qianmu-creative-social.js',
   'qianmu-feature-runtime.js',
   'features/notes/qianmu-notes.js', 'features/notes/qianmu-notes-panel-sync.js', 'features/notes/qianmu-notes-sync-runtime.js',
-  'qianmu-prose-floor-entries.js', 'features/text-collection/qianmu-text-collection-floor.js', 'features/tts/qianmu-tts-floor-ui.js',
+  'features/prose/qianmu-prose-floor-entries.js', 'features/text-collection/qianmu-text-collection-floor.js', 'features/tts/qianmu-tts-floor-ui.js',
 ]);
 const changedNodes = new Set([
   'index.js', 'qianmu-icon-renderer.js', 'qianmu-assistant-history-view.js',
@@ -40,12 +40,12 @@ const changedNodes = new Set([
   'qianmu-ensemble-ui.js', 'features/ensemble/qianmu-ensemble-view.js', 'qianmu-idle-preload.js',
   'qianmu-main-tabs.js', 'features/notes/qianmu-notes.js', 'features/notes/qianmu-notes-panel-sync.js',
   'features/notes/qianmu-notes-sync-runtime.js',
-  'qianmu-prose-assistant-conversation-list.js', 'qianmu-prose-assistant-floor.js',
-  'qianmu-prose-assistant-panel.js', 'qianmu-prose-floor-tools.js', 'qianmu-prose-hive.js',
+  'features/prose/qianmu-prose-assistant-conversation-list.js', 'qianmu-prose-assistant-floor.js',
+  'qianmu-prose-assistant-panel.js', 'qianmu-prose-floor-tools.js', 'features/prose/qianmu-prose-hive.js',
   'features/text-collection/qianmu-text-collection-capture.js', 'features/text-collection/qianmu-text-collection-host.js',
   'features/text-collection/qianmu-text-collection-organization-view.js',
   'qianmu-text-collection-owner.js', 'features/text-collection/qianmu-text-collection-panel.js',
-  'qianmu-text-collection-view.js', 'qianmu-prose-floor-entries.js',
+  'qianmu-text-collection-view.js', 'features/prose/qianmu-prose-floor-entries.js',
   'features/text-collection/qianmu-text-collection-floor.js', 'features/tts/qianmu-tts-floor-ui.js',
 ]);
 const files = await collectReleaseFiles();

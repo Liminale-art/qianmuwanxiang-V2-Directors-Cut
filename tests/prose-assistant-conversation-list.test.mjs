@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createProseAssistantConversationList} from '../qianmu-prose-assistant-conversation-list.js';
+import {createProseAssistantConversationList} from '../features/prose/qianmu-prose-assistant-conversation-list.js';
 import {proseAssistantPanelDom} from './helpers/prose-assistant-panel-dom.mjs';
 
 function fixture({onRename,archive=false}={}){

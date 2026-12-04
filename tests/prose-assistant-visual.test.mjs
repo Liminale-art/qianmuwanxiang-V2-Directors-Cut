@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 
-const css=await readFile(new URL('../qianmu-prose-assistant.css',import.meta.url),'utf8');
+const css=await readFile(new URL('../features/prose/qianmu-prose-assistant.css',import.meta.url),'utf8');
 const skins=await readFile(new URL('../qianmu-theme-skins.css',import.meta.url),'utf8');
 const rules=[...css.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([,selector,body])=>({selector:selector.trim(),body}));
 const rule=selector=>{

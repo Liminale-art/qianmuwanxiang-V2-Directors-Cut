@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {proseAssistantHistoryKey as key,emptyProseAssistantHistory as empty,validateProseAssistantHistory as validate,createProseAssistantHistoryStore as create} from '../qianmu-prose-assistant-history.js';
-import {measureProseAssistantHistory as measure,createProseAssistantThreadKey,proseAssistantOwnerKey} from '../qianmu-prose-assistant-history-contract.js';
+import {proseAssistantHistoryKey as key,emptyProseAssistantHistory as empty,validateProseAssistantHistory as validate,createProseAssistantHistoryStore as create} from '../features/prose/qianmu-prose-assistant-history.js';
+import {measureProseAssistantHistory as measure,createProseAssistantThreadKey,proseAssistantOwnerKey} from '../features/prose/qianmu-prose-assistant-history-contract.js';
 const account='st-user:'+'a'.repeat(64),other='st-user:'+'b'.repeat(64);
 const id=(accountId=account,owner='char:A.png',target={kind:'character',chatId:'Chat A',avatar:'A.png'},integrity=null)=>JSON.stringify(['qianmu-prose-assistant-v2',accountId,owner,target,integrity]);
 const row=()=>({id:1,user:'问题\r\n😀',assistant:'<b>纯文本回复</b>',status:'complete',reference:{floor:0,replyId:'swipe:1',mode:'selection',range:{start:3,end:5}}});

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {openProseAssistantConversations as open,PROSE_ASSISTANT_CONVERSATIONS_LIMITS as LIMIT,canAutoNameProseAssistantConversation as canAutoName} from '../qianmu-prose-assistant-conversations.js';
-import {createProseAssistantThreadKey,proseAssistantOwnerKey} from '../qianmu-prose-assistant-history-contract.js';
+import {createProseAssistantThreadKey,proseAssistantOwnerKey} from '../features/prose/qianmu-prose-assistant-history-contract.js';
 import {streamCheckpointTransport} from './helpers/stream-checkpoint-fixture.mjs';
 
 const raw='st-user:assistant-conversations-fixture',account='st-user:'+createHash('sha256').update(raw.slice(8)).digest('hex');

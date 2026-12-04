@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bindProseAssistantWindow } from '../qianmu-prose-assistant-window.js';
+import { bindProseAssistantWindow } from '../features/prose/qianmu-prose-assistant-window.js';
 
 class Node extends EventTarget {
     constructor() { super(); this.style = { setProperty: (name, value) => { this.style[name] = value; }, removeProperty: name => { delete this.style[name]; } }; this.ownerDocument = null; this.closest = () => null; this.setPointerCapture = () => {}; this.releasePointerCapture = () => {}; }

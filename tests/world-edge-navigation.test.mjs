@@ -66,7 +66,7 @@ for (const [id, glyph] of Object.entries({theater: 'theater', assistant: 'assist
   assert.equal(QIANMU_HIVE_COMMANDS.find(command => command.id === id)?.glyph, glyph, `${id}: hive uses its dedicated entry, not a reused generic action`);
 }
 assert.match(commands, /id: 'imagegen'[^\n]*qm-regular-aperture/);
-assert.match(await readFile(new URL('../qianmu-prose-floor-entries.js',import.meta.url),'utf8'), /button\.innerHTML\s*=\s*'<i class="fa-solid fa-video" data-qm-icon="qm-regular-aperture"/);
+assert.match(await readFile(new URL('../features/prose/qianmu-prose-floor-entries.js',import.meta.url),'utf8'), /button\.innerHTML\s*=\s*'<i class="fa-solid fa-video" data-qm-icon="qm-regular-aperture"/);
 assert.match(css, /\.sd-world-viewport \{[^}]*min-height: 0/);
 assert.doesNotMatch(css.match(/\.sd-world-edge \{[^}]*}/)?.[0] || '', /top: 50%/);
 assert.match(css, /\.sd-tab.active \{[^}]*background: transparent !important;[^}]*box-shadow: none !important;/);

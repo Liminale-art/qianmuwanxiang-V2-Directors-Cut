@@ -3,7 +3,7 @@
 > 由 `scripts/generate-module-map.mjs` 生成，勿手改；新增或删除根目录文件后运行 `node scripts/generate-module-map.mjs`。
 > 只是导航：文件仍平铺在根目录，分组按文件名前缀推断，“首行说明”取自文件开头注释（无则留空）。“发行”指是否列入 `release-files.json`。
 
-根目录文件 356 个，其中 `qianmu-*` 模块 340 个。
+根目录文件 336 个，其中 `qianmu-*` 模块 320 个。
 
 ## 入口、宿主与安装
 
@@ -35,7 +35,7 @@
 | `assets/tab-icons/` | 2 |
 | `bundle/` | 210 |
 | `evaluation/` | 2 |
-| `features/` | 367 |
+| `features/` | 387 |
 | `scripts/` | 160 |
 | `server/` | 66 |
 | `tests/` | 1089 |
@@ -249,7 +249,7 @@
 | --- | --- | --- |
 | `qianmu-vibe-library-view.js` | 是 |  |
 
-## 正文辅助（prose）与蜂巢（36）
+## 正文辅助（prose）与蜂巢（16）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
@@ -262,31 +262,11 @@
 | `qianmu-hive-commands.js` | 是 | Shared built-in commands; no runtime state or network dependencies. |
 | `qianmu-hive-ownership.js` | 是 | Built-in floating controls must never be captured as external plugin entries. |
 | `qianmu-hive-theme-logo.js` | 是 | Mechanically traced from assets/logos/qianmulogo.png by scripts/trace-hive-theme-logo.mjs. |
-| `qianmu-prose-assistant-context.js` | 是 |  |
-| `qianmu-prose-assistant-conversation-list.js` | 是 |  |
 | `qianmu-prose-assistant-conversations.js` | 是 |  |
 | `qianmu-prose-assistant-floor.js` | 是 |  |
-| `qianmu-prose-assistant-history-contract.js` | 是 |  |
-| `qianmu-prose-assistant-history-runtime.js` | 是 |  |
-| `qianmu-prose-assistant-history.js` | 是 |  |
-| `qianmu-prose-assistant-library-transfer.js` | 是 | Whole-library backup of 场外特助 conversations through the ST account files only: no backend plugin. |
-| `qianmu-prose-assistant-markdown.js` | 是 |  |
-| `qianmu-prose-assistant-messages.js` | 是 |  |
 | `qianmu-prose-assistant-native.js` | 是 |  |
 | `qianmu-prose-assistant-panel.js` | 是 |  |
-| `qianmu-prose-assistant-preferences.js` | 是 |  |
-| `qianmu-prose-assistant-rename.js` | 是 |  |
-| `qianmu-prose-assistant-request.js` | 是 |  |
-| `qianmu-prose-assistant-session.js` | 是 |  |
-| `qianmu-prose-assistant-source.js` | 是 |  |
-| `qianmu-prose-assistant-storage.js` | 是 |  |
-| `qianmu-prose-assistant-title.js` | 是 |  |
-| `qianmu-prose-assistant-window.js` | 是 | Device-only geometry; no conversation content is stored here. |
-| `qianmu-prose-assistant.css` | 是 | The detached assistant follows the API model card's type/control scale, not |
-| `qianmu-prose-floor-entries.js` | 是 | Shared prose-floor helpers used by storyboard floor actions. |
 | `qianmu-prose-floor-tools.js` | 是 |  |
-| `qianmu-prose-hive.js` | 是 |  |
-| `qianmu-prose-rich-compat.js` | 是 | A decorated message may contain ordinary prose before and after a rich card. |
 | `qianmu-quick-dial.js` | 是 | 快捷轮盘：贴着千幕 logo 展开的半椭圆拨盘。 |
 | `qianmu-quick-edge.js` | 是 | 拖出的快捷入口贴边：放到左右边上（或拖过边）就吸过去、藏一半，和千幕主入口一样。 |
 

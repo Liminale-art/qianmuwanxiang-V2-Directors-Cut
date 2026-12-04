@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
-import {isRichProse, syncRichProseRuns, clearRichProseRuns, proseLayoutTargets, prepareRichProseRuns, clearProseBreakMarks, changedProseRoots, syncDropCap, dropCapStart, markProseBreaks, markDropCaps, layoutProseRoot} from '../qianmu-prose-rich-compat.js';
+import {isRichProse, syncRichProseRuns, clearRichProseRuns, proseLayoutTargets, prepareRichProseRuns, clearProseBreakMarks, changedProseRoots, syncDropCap, dropCapStart, markProseBreaks, markDropCaps, layoutProseRoot} from '../features/prose/qianmu-prose-rich-compat.js';
 
 const css=await readFile(new URL('../style.css',import.meta.url),'utf8');
 

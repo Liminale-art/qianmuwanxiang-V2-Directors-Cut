@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createProseHive } from '../qianmu-prose-hive.js';
+import { createProseHive } from '../features/prose/qianmu-prose-hive.js';
 
 // Minimal DOM: records appended layers and the storage key each hive writes to.
 function harness() {

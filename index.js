@@ -13,7 +13,7 @@ import {createYimuCompanionBridge, offerLinkUpdate, runLink, formatReadLabel} fr
 import {captureForeignAccountOriginals,persistStoryboardGatewayImage,storyboardImageExtension} from './qianmu-storyboard-result-inbox.js';
 import {drainStoryboardDeliveries} from './qianmu-storyboard-delivery-drain.js';
 import {createProseFloorTools,injectStoryboardMessageButtons,isCharacterFloor} from './qianmu-prose-floor-tools.js?v=1.59.484';
-import {createProseHive} from './qianmu-prose-hive.js?v=1.59.507';
+import {createProseHive} from './features/prose/qianmu-prose-hive.js?v=1.59.507';
 import {viewBox, snapToEdge, clampEdgeTop, spaceOnEdge, takenOnEdge, bindEdgeEntry} from './qianmu-quick-edge.js';
 import {createPerfProbe} from './qianmu-perf-probe.js?v=1.59.520';
 import {createBrowserCredentialStore} from './qianmu-browser-credentials.js?v=1.59.526';
@@ -32,7 +32,7 @@ blobStore.configureBlobStoreAccount({ resolveNamespace: resolveImageAccountNames
 import {createFontLibrary} from './features/font/qianmu-font-library.js?v=1.59.507';
 import {readBuiltinFont} from './features/font/qianmu-font-builtins.js';
 import {scanTtsFloor,followTextOrder} from './features/tts/qianmu-tts-floor-ui.js?v=1.59.484';
-import {clearRichProseRuns,proseLayoutTargets,prepareRichProseRuns,clearProseBreakMarks,changedProseRoots,syncDropCap,markProseBreaks,markDropCaps,clearDropCapInk} from './qianmu-prose-rich-compat.js?v=1.59.414';
+import {clearRichProseRuns,proseLayoutTargets,prepareRichProseRuns,clearProseBreakMarks,changedProseRoots,syncDropCap,markProseBreaks,markDropCaps,clearDropCapInk} from './features/prose/qianmu-prose-rich-compat.js?v=1.59.414';
 import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from './qianmu-hive-commands.js?v=1.59.477';
 import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './qianmu-usage-tracker.js?v=1.59.662';
 import { openUsagePanel } from './qianmu-usage-view.js?v=1.59.662';
@@ -240,7 +240,7 @@ import {
 } from './features/notes/qianmu-notes.js?v=1.59.419';
 import { createNotesPanelSync, captureNotesRefresh, mergeNotesRefresh } from './features/notes/qianmu-notes-panel-sync.js?v=1.59.419';
 import { readNotesDeviceState, saveNotesDeviceState } from './features/notes/qianmu-notes-device.js';
-import { bindProseAssistantWindow } from './qianmu-prose-assistant-window.js';
+import { bindProseAssistantWindow } from './features/prose/qianmu-prose-assistant-window.js';
 import { syncQianmuNotesTheme } from './features/notes/qianmu-notes-theme.js';
 import { renderQianmuThemeMenu, bindQianmuThemeMenu } from './qianmu-theme-menu.js?v=1.59.476';
 import { QIANMU_HIVE_THEME_LOGO } from './qianmu-hive-theme-logo.js';
@@ -5093,7 +5093,7 @@ function proseLayoutMarkBreaks(root = document) {
   for (const message of proseLayoutMessageRoots(root)) markProseBreaks(message, layout.active && layout.splitBreaks);
 }
 
-// 首字下沉只落在角色回复上（qianmu-prose-rich-compat.js 的 markDropCaps）。行数随屏宽、字号、字体变化，所以每次排版、尺寸变化、字体载入后重新量。
+// 首字下沉只落在角色回复上（features/prose/qianmu-prose-rich-compat.js 的 markDropCaps）。行数随屏宽、字号、字体变化，所以每次排版、尺寸变化、字体载入后重新量。
 function proseLayoutMarkDropCap(root = document) {
   const layout = proseLayoutSettings();
   markDropCaps(proseLayoutMessageRoots(root).map((message) => ({ message, on: layout.active && layout.dropCap && message.closest('.mes')?.getAttribute('is_user') !== 'true' })));

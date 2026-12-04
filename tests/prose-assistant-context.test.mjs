@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
-import {captureProseAssistantContext as capture,PROSE_ASSISTANT_CONTEXT_LIMITS as limits} from '../qianmu-prose-assistant-context.js';
+import {captureProseAssistantContext as capture,PROSE_ASSISTANT_CONTEXT_LIMITS as limits} from '../features/prose/qianmu-prose-assistant-context.js';
 
 function fixture(){
   const emitter=new EventEmitter(),reads=[],context={chatId:'A',characterId:0,characters:[{avatar:'A.png',chat:'A'}],chatMetadata:{},eventSource:emitter,

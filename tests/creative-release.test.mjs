@@ -32,13 +32,13 @@ const retained = new Map([
   ['qianmu-director-live.js', '1.59.458'],
   ['qianmu-theme-menu.js', '1.59.476'],
   ...['qianmu-model-response.js', 'qianmu-model-host.js', 'qianmu-model-external.js',
-    'qianmu-prose-assistant-request.js', 'qianmu-prose-assistant-preferences.js', 'qianmu-prose-assistant-panel.js',
+    'features/prose/qianmu-prose-assistant-request.js', 'features/prose/qianmu-prose-assistant-preferences.js', 'qianmu-prose-assistant-panel.js',
     'qianmu-prose-assistant-floor.js'].map(file => [file, '1.59.452']),
   // idle-preload now warms the v435 comfy-library-view that index.js loads.
   ['qianmu-prose-floor-tools.js', '1.59.484'], ['qianmu-idle-preload.js', '1.59.484'],
   // index.js consumes the renamed floor label (b9c4b65b); prose-hive only reads the unchanged assistant command.
   // 2026-11-08 stamp unification: every importer of a module now shares its newest address.
-  ['qianmu-hive-commands.js', '1.59.477'], ['qianmu-prose-hive.js', '1.59.507'],
+  ['qianmu-hive-commands.js', '1.59.477'], ['features/prose/qianmu-prose-hive.js', '1.59.507'],
   ['qianmu-appearance-session.js', '1.59.503'],
   ['qianmu-memory-context.js', '1.59.448'],
   ['qianmu-st-context-sources.js', '1.59.450'],

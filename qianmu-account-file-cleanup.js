@@ -1,5 +1,5 @@
 // 账户文件旧版本的盘点与清理（S5）的浏览器端。只访问本站固定的配套后端路由；后端没装或版本旧时返回 null，界面上就不出现这一项。
-import { proseAssistantAccountForNamespace } from './qianmu-prose-assistant-source.js';
+import { proseAssistantAccountForNamespace } from './features/prose/qianmu-prose-assistant-source.js';
 
 const BASE = '/api/plugins/qianmu-tts/storage/account-files';
 const count = value => value && Number.isSafeInteger(value.count) && value.count >= 0 && Number.isSafeInteger(value.bytes) && value.bytes >= 0;

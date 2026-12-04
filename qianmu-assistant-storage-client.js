@@ -1,5 +1,5 @@
 import { assistantStorageRequest, assistantStorageResponse, assistantCatalogueRequest, assistantCatalogueResponse, ASSISTANT_CATALOGUE_LIMITS, ASSISTANT_STORAGE_LIMITS as LIMIT } from './qianmu-assistant-storage-contract.js';
-import { proseAssistantAccountForNamespace } from './qianmu-prose-assistant-source.js';
+import { proseAssistantAccountForNamespace } from './features/prose/qianmu-prose-assistant-source.js';
 import { parseBoundedJson } from './qianmu-json-input.js';
 
 const stale = () => Object.assign(Error('场外特助盘点账户或页面已变化'), { code: 'prose_assistant_storage_stale' });

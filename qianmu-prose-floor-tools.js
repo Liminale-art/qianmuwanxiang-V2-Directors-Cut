@@ -1,11 +1,11 @@
 import {createProseAssistantFloorTools} from './qianmu-prose-assistant-floor.js?v=1.59.452';
-import {createProseHive} from './qianmu-prose-hive.js?v=1.59.507';
+import {createProseHive} from './features/prose/qianmu-prose-hive.js?v=1.59.507';
 import {configureStAccountStorage} from './qianmu-st-account-storage.js';
 import {scheduleQianmuIdlePreload} from './qianmu-idle-preload.js?v=1.59.484';
-import {createProseAssistantRenameCoordinator} from './qianmu-prose-assistant-rename.js';
+import {createProseAssistantRenameCoordinator} from './features/prose/qianmu-prose-assistant-rename.js';
 import {loadLocalChunk} from './qianmu-feature-runtime.js?v=1.59.425';
 import {createTextCollectionHost} from './features/text-collection/qianmu-text-collection-host.js?v=1.59.484';
-export {injectStoryboardMessageButtons,isCharacterFloor} from './qianmu-prose-floor-entries.js?v=1.59.440';
+export {injectStoryboardMessageButtons,isCharacterFloor} from './features/prose/qianmu-prose-floor-entries.js?v=1.59.440';
 
 // One host refresh/cleanup path for the assistant and detached hive.
 export function createProseFloorTools(options){

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createProseAssistantRequest as create} from '../qianmu-prose-assistant-request.js';
+import {createProseAssistantRequest as create} from '../features/prose/qianmu-prose-assistant-request.js';
 
 const profile=()=>({id:'chosen',name:'Only explicit',apiUrl:'https://example.invalid/v1/chat/completions',apiKey:'fixture-private',model:'chosen-model',temperature:0.6});
 const json=()=>new Response(JSON.stringify({choices:[{message:{content:'answer'},finish_reason:'stop'}]}),{headers:{'content-type':'application/json'}});

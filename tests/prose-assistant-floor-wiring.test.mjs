@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createProseAssistantFloorTools} from '../qianmu-prose-assistant-floor.js';
-import {emptyProseAssistantHistory} from '../qianmu-prose-assistant-history-contract.js';
+import {emptyProseAssistantHistory} from '../features/prose/qianmu-prose-assistant-history-contract.js';
 import {proseAssistantPanelDom} from './helpers/prose-assistant-panel-dom.mjs';
 test('assistant uses the existing host refresh and cleanup, outside storyboard enablement, without loading its panel eagerly',async()=>{
   const entry=await readFile(new URL('../index.js',import.meta.url),'utf8'),wrapper=await readFile(new URL('../qianmu-prose-floor-tools.js',import.meta.url),'utf8'),floor=await readFile(new URL('../qianmu-prose-assistant-floor.js',import.meta.url),'utf8');

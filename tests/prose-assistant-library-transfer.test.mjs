@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {createProseAssistantLibraryTransfer} from '../qianmu-prose-assistant-library-transfer.js';
+import {createProseAssistantLibraryTransfer} from '../features/prose/qianmu-prose-assistant-library-transfer.js';
 import {openProseAssistantConversations} from '../qianmu-prose-assistant-conversations.js';
-import {createProseAssistantThreadKey} from '../qianmu-prose-assistant-history-contract.js';
+import {createProseAssistantThreadKey} from '../features/prose/qianmu-prose-assistant-history-contract.js';
 import {createProseAssistantFloorTools} from '../qianmu-prose-assistant-floor.js';
 import {createProseFloorTools} from '../qianmu-prose-floor-tools.js';
-import {emptyProseAssistantHistory} from '../qianmu-prose-assistant-history-contract.js';
+import {emptyProseAssistantHistory} from '../features/prose/qianmu-prose-assistant-history-contract.js';
 import {proseAssistantPanelDom} from './helpers/prose-assistant-panel-dom.mjs';
 import {streamCheckpointTransport} from './helpers/stream-checkpoint-fixture.mjs';
 

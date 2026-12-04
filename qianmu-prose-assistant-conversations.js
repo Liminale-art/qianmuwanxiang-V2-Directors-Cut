@@ -1,6 +1,6 @@
 import {createConfiguredStAccountStorage} from './qianmu-st-account-storage.js';
-import {proseAssistantAccountForNamespace} from './qianmu-prose-assistant-source.js';
-import {proseAssistantHistoryKey,proseAssistantHistoryAccount,proseAssistantOwnerKey,createProseAssistantThreadKey,validateProseAssistantHistory,PROSE_ASSISTANT_HISTORY_LIMITS} from './qianmu-prose-assistant-history-contract.js';
+import {proseAssistantAccountForNamespace} from './features/prose/qianmu-prose-assistant-source.js';
+import {proseAssistantHistoryKey,proseAssistantHistoryAccount,proseAssistantOwnerKey,createProseAssistantThreadKey,validateProseAssistantHistory,PROSE_ASSISTANT_HISTORY_LIMITS} from './features/prose/qianmu-prose-assistant-history-contract.js';
 
 export const PROSE_ASSISTANT_CONVERSATIONS_LIMITS=Object.freeze({entries:2048,bytes:2*1024*1024,title:240,namedTitle:40});
 const SLOT='assistant-conversations',LIMIT=PROSE_ASSISTANT_CONVERSATIONS_LIMITS;

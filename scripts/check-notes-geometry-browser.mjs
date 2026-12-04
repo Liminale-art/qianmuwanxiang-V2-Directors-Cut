@@ -10,7 +10,7 @@ export async function mountNotesGeometryFixture(page, { legacy = false } = {}) {
     let css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
     if (legacy) css = css.replace('max-height: calc(100dvh - 36px);', 'max-height: 100%;');
     const skin = await readFile(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8');
-    const controller = (await readFile(new URL('../qianmu-prose-assistant-window.js', import.meta.url), 'utf8')).replace('export function', 'function');
+    const controller = (await readFile(new URL('../features/prose/qianmu-prose-assistant-window.js', import.meta.url), 'utf8')).replace('export function', 'function');
     const functions = ['noteExcerpt', 'noteUpdatedLabel', 'renderNotesPanel', 'clampNotesPanelSize', 'stopNotesPanelResizeTracking', 'syncNotesPanelSizeToViewport', 'bindNotesPanelResize'].map(section).join('\n');
     await page.goto('data:text/html;charset=utf-8,' + encodeURIComponent('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>便笺几何回归 · 合成数据</title>'));
     await page.evaluate(({ css, skin, controller, functions }) => {

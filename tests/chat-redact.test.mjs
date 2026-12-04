@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {normalizeChatRedact, chatTerms} from '../features/chat/qianmu-chat-redact.js';
-import {changedProseRoots} from '../qianmu-prose-rich-compat.js';
+import {changedProseRoots} from '../features/prose/qianmu-prose-rich-compat.js';
 
 test('打码设置：默认关着、两样都遮、模糊；坏的方案与图片不收', () => {
     assert.deepEqual(normalizeChatRedact(null), {on: false, rule: {char: true, user: true, words: [], look: 'blur'}, schemes: [], images: {}});

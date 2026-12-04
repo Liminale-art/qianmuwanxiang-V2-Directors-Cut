@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createProseAssistantHistoryStore} from '../qianmu-prose-assistant-history.js';
-import {validateProseAssistantCleanupPlan as validate} from '../qianmu-prose-assistant-history-contract.js';
+import {createProseAssistantHistoryStore} from '../features/prose/qianmu-prose-assistant-history.js';
+import {validateProseAssistantCleanupPlan as validate} from '../features/prose/qianmu-prose-assistant-history-contract.js';
 const namespace='st-user:'+'a'.repeat(64),other='st-user:'+'b'.repeat(64);
 const key=JSON.stringify(['qianmu-prose-assistant-v2',namespace,'char:A.png',{kind:'character',chatId:'A',avatar:'A.png'},null]);
 const plan=()=>({version:1,namespace,entries:[{key,revision:1,updatedAt:1,count:2,bytes:500}]});

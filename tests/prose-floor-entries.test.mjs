@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {injectStoryboardMessageButtons} from '../qianmu-prose-floor-entries.js';
+import {injectStoryboardMessageButtons} from '../features/prose/qianmu-prose-floor-entries.js';
 
 test('rendered prompt-excluded floors receive one explicit capture action without changing prompt flags or messages',()=>{
   const chat=[{mes:'visible'},{mes:'excluded',is_system:true}],before=JSON.stringify(chat),icons=[];

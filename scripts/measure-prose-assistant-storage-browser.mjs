@@ -6,7 +6,7 @@ import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),{chromium}=require(process.env.QIANMU_PLAYWRIGHT_MODULE||'playwright');
 const browser=await chromium.launch({channel:process.env.QIANMU_BROWSER_CHANNEL||undefined,headless:true});
 const context=await browser.newContext({viewport:{width:393,height:898}}),errors=[];let external=0;
-const allowed=new Set(['qianmu-prose-assistant-history.js','qianmu-prose-assistant-history-contract.js','qianmu-account-local-store.js','features/chat/qianmu-chat-file-target.js']);
+const allowed=new Set(['features/prose/qianmu-prose-assistant-history.js','features/prose/qianmu-prose-assistant-history-contract.js','qianmu-account-local-store.js','features/chat/qianmu-chat-file-target.js']);
 const timer=setTimeout(()=>{console.error('Assistant storage probe exceeded 60 seconds');void browser.close();},60000);
 try{
  await context.route('**/*',async route=>{
@@ -19,7 +19,7 @@ try{
  });
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto('https://qianmu.test/');
  const results=await page.evaluate(async()=>{
-  const {createProseAssistantHistoryStore}=await import('./qianmu-prose-assistant-history.js');
+  const {createProseAssistantHistoryStore}=await import('./features/prose/qianmu-prose-assistant-history.js');
   const account='st-user:'+'a'.repeat(64),store=createProseAssistantHistoryStore(),results=[];
   const key=n=>JSON.stringify(['qianmu-prose-assistant-v2',account,'char:A.png',{kind:'character',chatId:'probe-'+n,avatar:'A.png'},null]);
   const row={id:1,user:'测试问答',assistant:'场景记述😀'.repeat(4000),status:'complete',reference:{floor:0,replyId:'swipe:0',mode:'floor',range:{start:0,end:4}}};

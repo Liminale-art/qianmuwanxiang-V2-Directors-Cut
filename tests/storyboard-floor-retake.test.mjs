@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {isCharacterFloor} from '../qianmu-prose-floor-entries.js';
+import {isCharacterFloor} from '../features/prose/qianmu-prose-floor-entries.js';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import * as core from '../qianmu-storyboard.js';

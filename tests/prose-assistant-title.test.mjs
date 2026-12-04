@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createProseAssistantTitleProtocol as create} from '../qianmu-prose-assistant-title.js';
+import {createProseAssistantTitleProtocol as create} from '../features/prose/qianmu-prose-assistant-title.js';
 
 const id='01234567-89ab-4cde-8f01-23456789abcd';
 const open=`[[qianmu-title:${id}]]`,close=`[[/qianmu-title:${id}]]`;

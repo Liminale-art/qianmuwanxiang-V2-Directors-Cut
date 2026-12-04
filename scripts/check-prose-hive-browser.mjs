@@ -9,7 +9,7 @@ await context.route('**/*',async route=>{const url=new URL(route.request().url()
 try{
  await page.setViewportSize({width:393,height:760});await page.goto('https://qianmu.test/');await page.addStyleTag({content:await readFile(new URL('../style.css',import.meta.url),'utf8')});
  await page.evaluate(async()=>{
-  const {createProseHive}=await import('./qianmu-prose-hive.js');window.fixture={height:64,opened:0,busy:false,closedWheel:0};const f=window.fixture;
+  const {createProseHive}=await import('./features/prose/qianmu-prose-hive.js');window.fixture={height:64,opened:0,busy:false,closedWheel:0};const f=window.fixture;
   window.hive=createProseHive({open:()=>{f.opened++;},geometry:()=>({height:f.height,width:f.height*.866}),clamp:p=>({x:Math.max(8,Math.min(innerWidth-f.height*.866-8,Number(p.x)||0)),y:Math.max(8,Math.min(innerHeight-f.height-8,Number(p.y)||0))}),palette:()=>({darkFill:'#333',darkIcon:'#fff',lightFill:'#eee',lightIcon:'#222',edges:['#93bba3']}),theme:()=> 'dark',outline:'',canDock:element=>!f.busy&&element.getBoundingClientRect().left<=16,closeWheel:()=>{f.closedWheel++;}});
   hive.bind(document.querySelector('#tile'),{id:'assistant'},{itemSize:48});
  });

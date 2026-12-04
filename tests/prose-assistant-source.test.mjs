@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
 import {createHash} from 'node:crypto';
-import {captureProseAssistantSource as capture,captureProseAssistantChatSource,PROSE_ASSISTANT_SOURCE_LIMIT,proseAssistantAccountForNamespace} from '../qianmu-prose-assistant-source.js';
+import {captureProseAssistantSource as capture,captureProseAssistantChatSource,PROSE_ASSISTANT_SOURCE_LIMIT,proseAssistantAccountForNamespace} from '../features/prose/qianmu-prose-assistant-source.js';
 import {resolveImageAccountNamespace} from '../qianmu-image-admission.js';
-import {proseAssistantHistoryKey} from '../qianmu-prose-assistant-history-contract.js';
+import {proseAssistantHistoryKey} from '../features/prose/qianmu-prose-assistant-history-contract.js';
 
 function fixture(){
   let account='st-user:alice',epoch=1,live=true;const emitter=new EventEmitter(),reads=[];

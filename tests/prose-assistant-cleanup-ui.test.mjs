@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
-import {cleanupProseAssistantStorage as cleanup} from '../qianmu-prose-assistant-storage.js';
+import {cleanupProseAssistantStorage as cleanup} from '../features/prose/qianmu-prose-assistant-storage.js';
 import {storageCleanupOptions} from '../qianmu-storage-backup-view.js';
 import {renderStorageBackupSection} from './helpers/storage-card.mjs';
 import {createStorageCleanupSession} from '../qianmu-storage-cleanup-session.js';

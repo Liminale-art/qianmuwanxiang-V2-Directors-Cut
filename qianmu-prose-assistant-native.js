@@ -1,8 +1,8 @@
 import {createConfiguredStAccountStorage} from './qianmu-st-account-storage.js';
-import {createProseAssistantHistoryStore} from './qianmu-prose-assistant-history.js';
-import {openProseAssistantHistory} from './qianmu-prose-assistant-history-runtime.js';
-import {proseAssistantAccountForNamespace} from './qianmu-prose-assistant-source.js';
-import {PROSE_ASSISTANT_HISTORY_LIMITS,proseAssistantHistoryKey,proseAssistantOwnerKey,validateProseAssistantHistory,emptyProseAssistantHistory,proseAssistantHistoryError as error} from './qianmu-prose-assistant-history-contract.js';
+import {createProseAssistantHistoryStore} from './features/prose/qianmu-prose-assistant-history.js';
+import {openProseAssistantHistory} from './features/prose/qianmu-prose-assistant-history-runtime.js';
+import {proseAssistantAccountForNamespace} from './features/prose/qianmu-prose-assistant-source.js';
+import {PROSE_ASSISTANT_HISTORY_LIMITS,proseAssistantHistoryKey,proseAssistantOwnerKey,validateProseAssistantHistory,emptyProseAssistantHistory,proseAssistantHistoryError as error} from './features/prose/qianmu-prose-assistant-history-contract.js';
 
 // One chat per native ST document. Immutable ST file bodies are retained by the
 // shared store; its cross-device conflict detection is optimistic, not CAS.

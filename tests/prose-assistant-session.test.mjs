@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
-import {captureProseAssistantSource} from '../qianmu-prose-assistant-source.js';
-import {createProseAssistantSession as create,PROSE_ASSISTANT_SESSION_LIMITS as limits} from '../qianmu-prose-assistant-session.js';
-import {validateProseAssistantHistory,PROSE_ASSISTANT_HISTORY_LIMITS} from '../qianmu-prose-assistant-history-contract.js';
+import {captureProseAssistantSource} from '../features/prose/qianmu-prose-assistant-source.js';
+import {createProseAssistantSession as create,PROSE_ASSISTANT_SESSION_LIMITS as limits} from '../features/prose/qianmu-prose-assistant-session.js';
+import {validateProseAssistantHistory,PROSE_ASSISTANT_HISTORY_LIMITS} from '../features/prose/qianmu-prose-assistant-history-contract.js';
 
 async function fixture(namespace='st-user:alice'){
   let live=true;const emitter=new EventEmitter(),context={chatId:'A',characterId:0,characters:[{avatar:'A.png',chat:'A'}],chatMetadata:{},eventSource:emitter,chat:[{mes:'原文'}]};

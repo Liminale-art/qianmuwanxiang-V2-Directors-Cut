@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),{chromium}=require(process.env.QIANMU_PLAYWRIGHT_MODULE||'playwright');
 const browser=await chromium.launch({channel:process.env.QIANMU_BROWSER_CHANNEL||undefined,headless:true}),context=await browser.newContext();
-const allowed=new Set(['qianmu-prose-assistant-history.js','qianmu-prose-assistant-history-contract.js','qianmu-prose-assistant-history-runtime.js','qianmu-account-local-store.js','features/chat/qianmu-chat-file-target.js']),checks=[],errors=[];let external=0;
+const allowed=new Set(['features/prose/qianmu-prose-assistant-history.js','features/prose/qianmu-prose-assistant-history-contract.js','features/prose/qianmu-prose-assistant-history-runtime.js','qianmu-account-local-store.js','features/chat/qianmu-chat-file-target.js']),checks=[],errors=[];let external=0;
 const timer=setTimeout(()=>{console.error('Assistant history check exceeded 60 seconds');void browser.close();},60000);
 await context.route('**/*',async route=>{const url=new URL(route.request().url()),file=url.pathname.slice(1);
  if(url.origin==='https://qianmu.test'){
@@ -13,7 +13,7 @@ await context.route('**/*',async route=>{const url=new URL(route.request().url()
  }external++;return route.abort();
 });
 async function boot(page){page.on('pageerror',error=>errors.push(error.message));await page.goto('https://qianmu.test/');await page.evaluate(async()=>{
- const {createProseAssistantHistoryStore}=await import('./qianmu-prose-assistant-history.js'),account='st-user:'+'a'.repeat(64),other='st-user:'+'b'.repeat(64);
+ const {createProseAssistantHistoryStore}=await import('./features/prose/qianmu-prose-assistant-history.js'),account='st-user:'+'a'.repeat(64),other='st-user:'+'b'.repeat(64);
  const key=(a=account,chatId='A')=>JSON.stringify(['qianmu-prose-assistant-v2',a,'char:A.png',{kind:'character',chatId,avatar:'A.png'},null]);
  const store=createProseAssistantHistoryStore();window.fixture={account,other,key,store,row(n=1){return {id:n,user:'问题\r\n😀',assistant:'<b>纯文本</b>',status:'complete',reference:{floor:0,replyId:'swipe:0',mode:'floor',range:{start:0,end:4}}};},read(){return store.read(account,key());},write(rev,rows,options){return store.write(account,key(),rev,rows,options);}};
  });}
@@ -45,7 +45,7 @@ try{
  await page.evaluate(()=>fixture.store.close());await assert.rejects(page.evaluate(()=>fixture.read()));await boot(page);assert.deepEqual(await page.evaluate(()=>fixture.read()),cleared);
  checks.push('closing releases database ownership; reopening reads committed state without resuming a model request');
  await page.evaluate(async()=>{
-  const {openProseAssistantHistory}=await import('./qianmu-prose-assistant-history-runtime.js');fixture.openRuntime=()=>openProseAssistantHistory({source:{key:fixture.key(),scope:{namespace:fixture.account},guard:async()=>true,assertCurrent:()=>true},store:fixture.store,isCurrent:()=>true});
+  const {openProseAssistantHistory}=await import('./features/prose/qianmu-prose-assistant-history-runtime.js');fixture.openRuntime=()=>openProseAssistantHistory({source:{key:fixture.key(),scope:{namespace:fixture.account},guard:async()=>true,assertCurrent:()=>true},store:fixture.store,isCurrent:()=>true});
   fixture.runtime=await fixture.openRuntime();await fixture.runtime.save({key:fixture.key(),busy:false,rows:[fixture.row(4)]});fixture.runtime.close();fixture.runtime=await fixture.openRuntime();
  });
  assert.equal(await page.evaluate(()=>fixture.runtime.initialHistory().rows[0].id),4);
@@ -73,7 +73,7 @@ try{
  assert.equal(legacy.rows[0].assistant,'LEGACY UNKNOWN OWNER');assert.deepEqual((await page.evaluate(()=>fixture.read())).rows,[]);
  checks.push('legacy v1 raw-handle records are retained untouched but never adopted or counted as verified v2 digest ownership');
  const scannerCases=await page.evaluate(async()=>{
-  const {createAccountLocalStore}=await import('./qianmu-account-local-store.js'),contract=await import('./qianmu-prose-assistant-history-contract.js');
+  const {createAccountLocalStore}=await import('./qianmu-account-local-store.js'),contract=await import('./features/prose/qianmu-prose-assistant-history-contract.js');
   const scanner=createAccountLocalStore({dbName:'qianmu-prose-assistant-history',validateNamespace:contract.proseAssistantHistoryKey,validate:contract.validateProseAssistantHistory,empty:contract.emptyProseAssistantHistory,error:contract.proseAssistantHistoryError,label:'助手历史'});
   const prefix=JSON.stringify(['qianmu-prose-assistant-v2',fixture.account]).slice(0,-1)+',',range=IDBKeyRange.bound(prefix,prefix+'\uffff'),codes=[];
   for(const mode of ['limit','guard','async','throw','close']){let live=true;try{await scanner.scan({range,limit:mode==='limit'?1:100,visit(){if(mode==='guard')live=false;if(mode==='async')return Promise.resolve();if(mode==='throw')throw Object.assign(Error(),{code:'test-visit'});if(mode==='close')scanner.close();}},{guard:()=>live});codes.push('unexpected success');}catch(error){codes.push(error.code);}}

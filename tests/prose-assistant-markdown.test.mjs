@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {renderProseAssistantMarkdown} from '../qianmu-prose-assistant-markdown.js';
+import {renderProseAssistantMarkdown} from '../features/prose/qianmu-prose-assistant-markdown.js';
 import {textCollectionDom} from './helpers/text-collection-dom.mjs';
 
 function fixture({hrefs=[]}={}){

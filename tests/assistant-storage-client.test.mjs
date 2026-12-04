@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { collectAssistantNativeStorage as collect, collectAssistantHistoryPage } from '../qianmu-assistant-storage-client.js';
-import { collectProseAssistantStorage } from '../qianmu-prose-assistant-storage.js';
+import { collectProseAssistantStorage } from '../features/prose/qianmu-prose-assistant-storage.js';
 import {storageCleanupOptions} from '../qianmu-storage-backup-view.js';
 import {renderStorageBackupSection} from './helpers/storage-card.mjs';
 const namespace = 'st-user:alice', account = 'st-user:' + createHash('sha256').update('alice').digest('hex');

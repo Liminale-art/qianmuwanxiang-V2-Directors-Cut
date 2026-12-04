@@ -4,7 +4,7 @@ import {sameTextCollectionItem} from '../../qianmu-text-collection.js';
 import {createTextCollectionOrganizationView} from './qianmu-text-collection-organization-view.js?v=1.59.419';
 import {filterTextCollectionItems, textCollectionItemOrganization} from './qianmu-text-collection-organization.js';
 import {normalizeTextCollectionTagRules, textCollectionPlainText} from './qianmu-text-collection-markup.js';
-import {layoutProseRoot} from '../../qianmu-prose-rich-compat.js?v=1.59.414';
+import {layoutProseRoot} from '../prose/qianmu-prose-rich-compat.js?v=1.59.414';
 
 // Isolated candidate: the caller owns the account lifetime, themed parent and
 // stylesheet. Closing this view does not dispose the collection's data session.

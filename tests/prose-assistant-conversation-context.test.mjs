@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
-import {captureProseAssistantContext as capture} from '../qianmu-prose-assistant-context.js';
-import {captureProseAssistantChatSource,captureProseAssistantSource} from '../qianmu-prose-assistant-source.js';
-import {createProseAssistantThreadKey as thread} from '../qianmu-prose-assistant-history-contract.js';
+import {captureProseAssistantContext as capture} from '../features/prose/qianmu-prose-assistant-context.js';
+import {captureProseAssistantChatSource,captureProseAssistantSource} from '../features/prose/qianmu-prose-assistant-source.js';
+import {createProseAssistantThreadKey as thread} from '../features/prose/qianmu-prose-assistant-history-contract.js';
 
 const uuid='3d0582fd-4ee5-4ac0-a5ae-49fe8bfc4d31';
 async function fixture(){

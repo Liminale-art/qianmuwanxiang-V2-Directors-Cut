@@ -1,15 +1,15 @@
-import {captureProseAssistantChatSource} from './qianmu-prose-assistant-source.js';
-import {createProseAssistantSession,PROSE_ASSISTANT_SESSION_LIMITS as sessionLimits} from './qianmu-prose-assistant-session.js';
-import {createProseAssistantRequest} from './qianmu-prose-assistant-request.js?v=1.59.452';
-import {compileProseAssistantMessages} from './qianmu-prose-assistant-messages.js';
-import {saveProseAssistantConnection,createProseAssistantAutosave} from './qianmu-prose-assistant-preferences.js?v=1.59.452';
-import {openProseAssistantHistory} from './qianmu-prose-assistant-history-runtime.js';
-import {bindProseAssistantWindow} from './qianmu-prose-assistant-window.js';
+import {captureProseAssistantChatSource} from './features/prose/qianmu-prose-assistant-source.js';
+import {createProseAssistantSession,PROSE_ASSISTANT_SESSION_LIMITS as sessionLimits} from './features/prose/qianmu-prose-assistant-session.js';
+import {createProseAssistantRequest} from './features/prose/qianmu-prose-assistant-request.js?v=1.59.452';
+import {compileProseAssistantMessages} from './features/prose/qianmu-prose-assistant-messages.js';
+import {saveProseAssistantConnection,createProseAssistantAutosave} from './features/prose/qianmu-prose-assistant-preferences.js?v=1.59.452';
+import {openProseAssistantHistory} from './features/prose/qianmu-prose-assistant-history-runtime.js';
+import {bindProseAssistantWindow} from './features/prose/qianmu-prose-assistant-window.js';
 import {qianmuIconElement} from './qianmu-icon-renderer.js?v=1.59.478';
-import {renderProseAssistantMarkdown} from './qianmu-prose-assistant-markdown.js';
-import {createProseAssistantThreadKey} from './qianmu-prose-assistant-history-contract.js';
-import {createProseAssistantConversationList} from './qianmu-prose-assistant-conversation-list.js?v=1.59.419';
-import {createProseAssistantTitleProtocol} from './qianmu-prose-assistant-title.js';
+import {renderProseAssistantMarkdown} from './features/prose/qianmu-prose-assistant-markdown.js';
+import {createProseAssistantThreadKey} from './features/prose/qianmu-prose-assistant-history-contract.js';
+import {createProseAssistantConversationList} from './features/prose/qianmu-prose-assistant-conversation-list.js?v=1.59.419';
+import {createProseAssistantTitleProtocol} from './features/prose/qianmu-prose-assistant-title.js';
 
 // Non-modal conversation window; opening it never reads or displays prose.
 export async function openProseAssistantPanel({parent,source,sourceFactory,profiles=[],selection,getProfileStream=()=>false,referenceFloors=3,systemPrompt='',getRequestHeaders,fetchImpl,copy,confirm,isCurrent,preferences,applyIcons,historyFactory=openProseAssistantHistory,conversationFactory,retainOnClose=false}={}){

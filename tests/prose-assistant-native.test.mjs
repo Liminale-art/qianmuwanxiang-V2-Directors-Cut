@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createNativeProseAssistantHistoryStore as create,openNativeProseAssistantHistory as open,copyRenamedProseAssistantHistory} from '../qianmu-prose-assistant-native.js';
-import {emptyProseAssistantHistory,createProseAssistantThreadKey} from '../qianmu-prose-assistant-history-contract.js';
+import {emptyProseAssistantHistory,createProseAssistantThreadKey} from '../features/prose/qianmu-prose-assistant-history-contract.js';
 import {openProseAssistantConversations} from '../qianmu-prose-assistant-conversations.js';
 
 const raw='st-user:alice',account='st-user:'+createHash('sha256').update('alice').digest('hex');

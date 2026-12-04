@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { storyboardFunctionSource } from '../tests/helpers/storyboard-form-fixture.mjs';
 const require = createRequire(import.meta.url), { chromium } = require(process.env.QIANMU_PLAYWRIGHT_MODULE || 'playwright');
 const probeOnly = process.argv.includes('--probe');
-const css = (await Promise.all(['style.css', 'qianmu-theme-skins.css', 'qianmu-prose-assistant.css'].map(file => readFile(new URL('../' + file, import.meta.url), 'utf8')))).join('\n');
+const css = (await Promise.all(['style.css', 'qianmu-theme-skins.css', 'features/prose/qianmu-prose-assistant.css'].map(file => readFile(new URL('../' + file, import.meta.url), 'utf8')))).join('\n');
 const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || undefined, headless: true });
 const context = await browser.newContext(), page = await context.newPage(), errors = [], checks = [];
 const timer = setTimeout(() => void browser.close(), 120000);
@@ -27,7 +27,7 @@ try {
   await page.goto('https://qianmu.test/');
   await page.evaluate(async source => {
     const [{ openProseAssistantPanel }, { createQianmuAppearanceSession }, { updateAppearancePreferences }, utils, { applyQianmuIcons }, { createProseAssistantConversationList }] = await Promise.all([
-      import('/qianmu-prose-assistant-panel.js'), import('/qianmu-appearance-session.js'), import('/qianmu-appearance-settings.js'), import('/qianmu-storyboard-utils.js'), import('/qianmu-icon-renderer.js'), import('/qianmu-prose-assistant-conversation-list.js')]);
+      import('/qianmu-prose-assistant-panel.js'), import('/qianmu-appearance-session.js'), import('/qianmu-appearance-settings.js'), import('/qianmu-storyboard-utils.js'), import('/qianmu-icon-renderer.js'), import('/features/prose/qianmu-prose-assistant-conversation-list.js')]);
     window.paintConversationList = () => {
       const dialog = document.querySelector('.qm-prose-assistant-dialog');
       const view = createProseAssistantConversationList({ document, onOpen: () => {}, onNew: () => {}, onDelete: () => {}, onRefresh: () => {}, onRename: async () => {} });

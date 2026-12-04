@@ -5,8 +5,8 @@ import {EventEmitter} from 'node:events';
 import {openProseAssistantPanel} from '../qianmu-prose-assistant-panel.js';
 import {openNativeProseAssistantHistory} from '../qianmu-prose-assistant-native.js';
 import {openProseAssistantConversations,PROSE_ASSISTANT_CONVERSATIONS_LIMITS} from '../qianmu-prose-assistant-conversations.js';
-import {captureProseAssistantChatSource} from '../qianmu-prose-assistant-source.js';
-import {emptyProseAssistantHistory,createProseAssistantThreadKey} from '../qianmu-prose-assistant-history-contract.js';
+import {captureProseAssistantChatSource} from '../features/prose/qianmu-prose-assistant-source.js';
+import {emptyProseAssistantHistory,createProseAssistantThreadKey} from '../features/prose/qianmu-prose-assistant-history-contract.js';
 import {proseAssistantPanelDom} from './helpers/prose-assistant-panel-dom.mjs';
 import {streamCheckpointTransport} from './helpers/stream-checkpoint-fixture.mjs';
 

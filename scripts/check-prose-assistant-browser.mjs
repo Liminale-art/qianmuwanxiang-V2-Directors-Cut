@@ -5,14 +5,14 @@ import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),{chromium}=require(process.env.QIANMU_PLAYWRIGHT_MODULE||'playwright');
 const browser=await chromium.launch({channel:process.env.QIANMU_BROWSER_CHANNEL||undefined,headless:true}),context=await browser.newContext(),page=await context.newPage();
 const checks=[],errors=[],blocked=[];let external=0;
-const allowed=new Set(['qianmu-feature-runtime.js','qianmu-prose-floor-entries.js','qianmu-icon-renderer.js','qianmu-current-chat-source.js','features/chat/qianmu-chat-file-target.js','qianmu-model-response.js','qianmu-llm-output.js','qianmu-portable-connection.js','qianmu-account-local-store.js',...['floor','panel','window','source','context','session','request','messages','preferences','history-contract','history','history-runtime','markdown','conversation-list','title'].map(name=>'qianmu-prose-assistant-'+name+'.js')]);
+const allowed=new Set(['qianmu-feature-runtime.js','features/prose/qianmu-prose-floor-entries.js','qianmu-icon-renderer.js','qianmu-current-chat-source.js','features/chat/qianmu-chat-file-target.js','qianmu-model-response.js','qianmu-llm-output.js','qianmu-portable-connection.js','qianmu-account-local-store.js',...['floor','panel','window','source','context','session','request','messages','preferences','history-contract','history','history-runtime','markdown','conversation-list','title'].map(name=>'qianmu-prose-assistant-'+name+'.js')]);
 const timer=setTimeout(()=>{console.error('Assistant panel checks exceeded 90 seconds');void browser.close();},90000);
 page.on('pageerror',error=>errors.push(error.message));
 await context.route('**/*',async route=>{const url=new URL(route.request().url()),file=url.pathname.slice(1);
  if(url.origin==='https://qianmu.test'){
   if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><button id="entry">助手</button><main id="fixture"></main>'});
   if(file==='favicon.ico')return route.fulfill({status:204});
-  if(['qianmu-prose-assistant.css','features/text-collection/qianmu-text-collection-floor.css','qianmu-creative-social.css'].includes(file))return route.fulfill({contentType:'text/css',body:await readFile(new URL('../'+file,import.meta.url),'utf8')});
+  if(['features/prose/qianmu-prose-assistant.css','features/text-collection/qianmu-text-collection-floor.css','qianmu-creative-social.css'].includes(file))return route.fulfill({contentType:'text/css',body:await readFile(new URL('../'+file,import.meta.url),'utf8')});
   if(allowed.has(file))return route.fulfill({contentType:'text/javascript',body:await readFile(new URL('../'+file,import.meta.url),'utf8')});
  }external++;blocked.push(url.href);return route.abort();
 });
@@ -20,7 +20,7 @@ const action=name=>page.locator('[data-pa-action="'+name+'"]'),question=()=>page
 const settled=()=>page.waitForFunction(()=>document.querySelector('.qm-prose-assistant-dialog')?.getAttribute('aria-busy')==='false');
 async function send(text){await question().fill(text);await action('send').click();await settled();}
 try{
- await page.goto('https://qianmu.test/');await page.addStyleTag({content:await readFile(new URL('../style.css',import.meta.url),'utf8')});await page.addStyleTag({content:await readFile(new URL('../qianmu-prose-assistant.css',import.meta.url),'utf8')});
+ await page.goto('https://qianmu.test/');await page.addStyleTag({content:await readFile(new URL('../style.css',import.meta.url),'utf8')});await page.addStyleTag({content:await readFile(new URL('../features/prose/qianmu-prose-assistant.css',import.meta.url),'utf8')});
  await page.evaluate(async()=>{
   const {openProseAssistantPanel}=await import('./qianmu-prose-assistant-panel.js'),{applyQianmuIcons}=await import('./qianmu-icon-renderer.js'),listeners=new Map();
   const host={chatId:'A',characterId:0,characters:[{avatar:'A.png',chat:'A'}],chatMetadata:{},chat:[{mes:'开始的场景'},{mes:'用户回复',is_user:true},{mes:'正文😀\r\n下一行'}],

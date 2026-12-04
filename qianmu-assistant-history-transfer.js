@@ -1,7 +1,7 @@
 import {parseBoundedJson} from './qianmu-json-input.js';
 import {stAccountImmutableReference} from './qianmu-st-account-storage.js';
-import {createProseAssistantHistoryStore} from './qianmu-prose-assistant-history.js';
-import {proseAssistantHistoryKey,proseAssistantOwnerKey,validateProseAssistantHistory,PROSE_ASSISTANT_HISTORY_LIMITS as LIMIT} from './qianmu-prose-assistant-history-contract.js';
+import {createProseAssistantHistoryStore} from './features/prose/qianmu-prose-assistant-history.js';
+import {proseAssistantHistoryKey,proseAssistantOwnerKey,validateProseAssistantHistory,PROSE_ASSISTANT_HISTORY_LIMITS as LIMIT} from './features/prose/qianmu-prose-assistant-history-contract.js';
 
 export const ASSISTANT_BACKUP_LIMIT=48*1024*1024;
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);

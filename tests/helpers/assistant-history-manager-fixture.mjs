@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import {streamCheckpointTransport} from './stream-checkpoint-fixture.mjs';
 import {createAssistantHistoryManager} from '../../qianmu-assistant-history-manager.js';
-import {emptyProseAssistantHistory} from '../../qianmu-prose-assistant-history-contract.js';
+import {emptyProseAssistantHistory} from '../../features/prose/qianmu-prose-assistant-history-contract.js';
 export const sha=value=>createHash('sha256').update(value).digest('hex');
 export const account='st-user:'+sha('alice'),namespace='st-user:alice';
 export async function assistantManagerFixture(t,count=2,patch={}){

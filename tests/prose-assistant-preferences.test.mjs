@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {saveProseAssistantConnection as save,createProseAssistantAutosave} from '../qianmu-prose-assistant-preferences.js';
+import {saveProseAssistantConnection as save,createProseAssistantAutosave} from '../features/prose/qianmu-prose-assistant-preferences.js';
 const custom=()=>({mode:'custom',transport:'direct',connection:{apiUrl:'https://fixture.invalid/api/v3/chat/completions',apiKey:'private-key',model:'m',stream:false,ignored:'not saved'}});
 function fixture(){const f={owner:{apiProfiles:[{id:'p',apiUrl:'https://profile.invalid/v1',apiKey:'profile-key',model:'pm'}],proseAssistant:{systemPrompt:'keep exact'},other:{value:1}},calls:0,live:true};f.options={selection:custom(),current:()=>f.owner,persist:()=>{f.calls++;},guard:async()=>true,isCurrent:()=>f.live};return f;}
 

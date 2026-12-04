@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
-import {compileProseAssistantMessages as compile} from '../qianmu-prose-assistant-messages.js';
-import {captureProseAssistantSource} from '../qianmu-prose-assistant-source.js';
-import {createProseAssistantSession} from '../qianmu-prose-assistant-session.js';
-import {createProseAssistantRequest} from '../qianmu-prose-assistant-request.js';
+import {compileProseAssistantMessages as compile} from '../features/prose/qianmu-prose-assistant-messages.js';
+import {captureProseAssistantSource} from '../features/prose/qianmu-prose-assistant-source.js';
+import {createProseAssistantSession} from '../features/prose/qianmu-prose-assistant-session.js';
+import {createProseAssistantRequest} from '../features/prose/qianmu-prose-assistant-request.js';
 
 function input(){return {systemPrompt:'fixture-only system instructions',question:'当前问题',context:{assertCurrent:()=>true,
   reference:{floor:2,mode:'selection',text:'引用文本',extra:'private-metadata'},previous:[{floor:1,role:'character',text:'前文'}],history:[{user:'上次问题',assistant:'上次回复'}],

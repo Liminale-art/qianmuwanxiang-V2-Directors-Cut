@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
 import {createProseAssistantFloorTools} from '../qianmu-prose-assistant-floor.js';
 import {createProseFloorTools} from '../qianmu-prose-floor-tools.js';
-import {emptyProseAssistantHistory} from '../qianmu-prose-assistant-history-contract.js';
+import {emptyProseAssistantHistory} from '../features/prose/qianmu-prose-assistant-history-contract.js';
 import {proseAssistantPanelDom} from './helpers/prose-assistant-panel-dom.mjs';
 
 const turn = () => new Promise(resolve => setImmediate(resolve));
