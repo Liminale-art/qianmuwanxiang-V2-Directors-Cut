@@ -25,6 +25,7 @@ const rootUrl = new URL('../', import.meta.url);
 const rendererSource = await readFile(new URL('qianmu-icon-renderer.js', rootUrl), 'utf8');
 const indexSource = await readFile(new URL('index.js', rootUrl), 'utf8');
 const ttsFloorSource = await readFile(new URL('features/tts/qianmu-tts-floor-ui.js', rootUrl), 'utf8');
+const ttsInlineSource = await readFile(new URL('features/tts/qianmu-tts-inline-icons.js', rootUrl), 'utf8');
 const styleSource = await readFile(new URL('style.css', rootUrl), 'utf8');
 const themeSource = await readFile(new URL('qianmu-theme-skins.css', rootUrl), 'utf8');
 const vibeViewSource = await readFile(new URL('qianmu-vibe-library-view.js', rootUrl), 'utf8');
@@ -470,7 +471,7 @@ const voice = makeOwnedRoot('isolated-voice-owner');
 voice.root.classList.add('sd-tts-bar');
 const toolbarIdle = ttsFloorSource.match(/<button\b[^>]*class="sd-tts-playall"[^>]*>(<i\b[^>]*><\/i>)<\/button>/)?.[1];
 assert.ok(toolbarIdle, 'the actual toolbar still exposes its idle control');
-assert.match(indexSource, /playAll\.className = 'sd-tts-inline sd-tts-inline-playall';[\s\S]*?playAll\.innerHTML = '<i class="fa-regular fa-circle-play"><\/i>';/);
+assert.match(ttsInlineSource, /playAll\.className = 'sd-tts-inline sd-tts-inline-playall';[\s\S]*?playAll\.innerHTML = '<i class="fa-regular fa-circle-play"><\/i>';/);
 const voiceButtons = ['sd-tts-playall', 'sd-tts-inline sd-tts-inline-playall'].map(className => {
   const button = voice.root.appendChild(new FakeElement('button', {className, ownerDocument: voice.document, stats: voice.stats}));
   button.innerHTML = toolbarIdle;

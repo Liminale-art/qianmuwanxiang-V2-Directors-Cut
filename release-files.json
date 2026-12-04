@@ -60,6 +60,7 @@
     "qianmu-storyboard-inline-reading.js",
     "qianmu-storyboard-original-recovery.js",
     "features/tts/qianmu-tts-floor-ui.js",
+    "features/tts/qianmu-tts-inline-icons.js",
     "qianmu-document-session.js",
     "qianmu-text-collection.js",
     "qianmu-text-collection-organization.js",

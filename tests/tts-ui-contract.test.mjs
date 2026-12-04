@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
+// 正文内联耳机在 features/tts/qianmu-tts-inline-icons.js，接在 index.js 后面一起看
+const source = await readFile(new URL('../index.js', import.meta.url), 'utf8') + await readFile(new URL('../features/tts/qianmu-tts-inline-icons.js', import.meta.url), 'utf8');
 const doubaoSource = await readFile(new URL('../features/tts/qianmu-tts-doubao.js', import.meta.url), 'utf8');
 const floorSource = await readFile(new URL('../features/tts/qianmu-tts-floor-ui.js', import.meta.url), 'utf8');
+const inlineSource = await readFile(new URL('../features/tts/qianmu-tts-inline-icons.js', import.meta.url), 'utf8');
 
 const requiredInteractions = [
   'function ttsHandleLinePlayClick',
@@ -35,7 +37,7 @@ assert.match(source, /TTS_CHAT_GESTURE_EVENTS[\s\S]*touchstart[\s\S]*touchend[\s
 assert.match(source, /function ttsBindControlBoundary[\s\S]*event\.stopPropagation\(\)[\s\S]*ttsOnChatClick\(event\)/, '配音动作必须在局部边界内完成后停止向正文消息冒泡');
 assert.match(source, /scanTtsFloor\(mesEl,\s*\{[^}]*bindBoundary:ttsBindControlBoundary/);
 assert.match(floorSource, /bindBoundary\(mesEl\.querySelector\('\.sd-tts-toolbar'\)\)/, '正文配音工具栏必须建立事件边界');
-assert.match(source, /ttsBindControlBoundary\(icon\)[\s\S]*ttsBindControlBoundary\(playAll\)/, '正文内联单句与连播按钮必须建立事件边界');
+assert.match(inlineSource, /ttsBindControlBoundary\(icon\)[\s\S]*ttsBindControlBoundary\(playAll\)/, '正文内联单句与连播按钮必须建立事件边界');
 assert.match(source, /dataset\.sdInteractive = 'tts'/, '配音控件必须提供通用的正文交互标记');
 assert.match(source, /ttsPlayResolvedLine\(line, mesEl, idx, btn, true\)/, '重新生成必须强制绕过缓存并播放');
 assert.match(source, /sd-tts-provider[\s\S]*MiniMax|listTtsProviders\(\)/, '配音设置必须从 Provider 注册表渲染');
