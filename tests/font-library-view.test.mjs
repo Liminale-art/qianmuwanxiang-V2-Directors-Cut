@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createFontLibraryView, renderFontLibrary, renderFontLibraryCards, selectFontLibraryPage, sortFontLibraryEntries, collectFontLibraryTags, fontLibraryWeightControl, fontLibraryPreviewSize, FONT_LIBRARY_PAGE_SIZE } from '../qianmu-font-library-view.js';
+import { createFontLibraryView, renderFontLibrary, renderFontLibraryCards, selectFontLibraryPage, sortFontLibraryEntries, collectFontLibraryTags, fontLibraryWeightControl, fontLibraryPreviewSize, FONT_LIBRARY_PAGE_SIZE } from '../features/font/qianmu-font-library-view.js';
 const entry = (id = 'one', patch = {}) => ({ id, name: `字体 ${id}`, sourceType: 'web', folder: '', tags: [], weights: ['400', '700'], styles: ['normal', 'italic'], ...patch });
 const state = (patch = {}) => ({ entries: [entry()], previewText: '山海相逢 ABC 123', body: { enabled: false, fontId: '' }, st: { enabled: false, fontId: '' }, quote: { enabled: false, fontId: '' }, ...patch });
 
@@ -100,7 +100,7 @@ test('font cards no longer display tags, yet tag text still finds the font in se
     for (const tag of tags) assert.ok(!html.includes(`>${tag}</span>`));
     assert.deepEqual(selectFontLibraryPage(input, { query: '阅读' }).entries.map(item => item.id), ['tagged']);
     assert.deepEqual(selectFontLibraryPage(input, { query: '中文' }).entries.map(item => item.id), ['tagged']);
-    const css = await readFile(new URL('../qianmu-font-library.css', import.meta.url), 'utf8');
+    const css = await readFile(new URL('../features/font/qianmu-font-library.css', import.meta.url), 'utf8');
     assert.doesNotMatch(css, /\.qm-font-meta|\.qm-font-card-foot|\.qm-font-tag \{/);
 });
 
@@ -130,7 +130,7 @@ test('font packs accept ZIP and legacy JSON with hidden progress inside the prev
     assert.match(preview, /<input data-font-preview[^>]*>[\s\S]*class="qm-font-progress" data-font-progress role="status" aria-live="polite" hidden/);
     assert.equal((html.match(/data-font-progress(?:\s|>)/g) || []).length, 1, 'progress is not duplicated outside the preview card');
     assert.ok(html.indexOf('data-font-enabled') < html.indexOf('data-font-progress'));
-    const css = await readFile(new URL('../qianmu-font-library.css', import.meta.url), 'utf8');
+    const css = await readFile(new URL('../features/font/qianmu-font-library.css', import.meta.url), 'utf8');
     const progress = css.match(/\.qm-font-progress \{([^}]+)\}/)?.[1] || '';
     assert.match(progress, /background:transparent/);
     assert.doesNotMatch(progress, /position:\s*(?:sticky|fixed|absolute)|z-index:|top:/, 'progress stays in normal card flow rather than covering scrolled content');
@@ -237,7 +237,7 @@ test('equal rounded percentage updates do not repeat DOM writes or create fake t
     const before = [textWrites, valueWrites, labelWrites];
     for (const processedBytes of [0, 1, 2, 3]) f.view.setProgress({ phase: 'export', processedBytes, totalBytes: 100000, stage: 'processing' });
     assert.deepEqual([textWrites, valueWrites, labelWrites], before); assert.equal(f.notices.length, 0);
-    const source = await readFile(new URL('../qianmu-font-library-view.js', import.meta.url), 'utf8');
+    const source = await readFile(new URL('../features/font/qianmu-font-library-view.js', import.meta.url), 'utf8');
     const progressCode = source.slice(source.indexOf('function setProgress('), source.indexOf('function captureWeb('));
     assert.doesNotMatch(progressCode, /setTimeout|setInterval|requestAnimationFrame/);
     f.view.destroy();
@@ -322,7 +322,7 @@ test('progress reveal clamps to the font body scroll bounds and works when scrol
 });
 
 test('font progress never calls browser-wide scroll helpers or scrollIntoView', async () => {
-    const source = await readFile(new URL('../qianmu-font-library-view.js', import.meta.url), 'utf8');
+    const source = await readFile(new URL('../features/font/qianmu-font-library-view.js', import.meta.url), 'utf8');
     assert.doesNotMatch(source, /\.scrollIntoView\s*\(|(?:window|globalThis)\.scroll(?:To|By)\s*\(|document\.(?:body|documentElement|scrollingElement)\.scroll/);
 });
 test('per-card scope chips are independent multi-select checkboxes plus an 全部 shortcut', () => {
@@ -838,7 +838,7 @@ test('empty suggestions stay concise and busy mutations disable tag drafts witho
     local.allQueries.set('[data-font-local-dialog] input,[data-font-local-dialog] button', [first, last, hidden]); local.handlers.get('keydown')({ target: last, key: 'Tab', preventDefault() {} }); assert.equal(focused, 'first'); local.handlers.get('keydown')({ target: first, key: 'Tab', shiftKey: true, preventDefault() {} }); assert.equal(focused, 'last'); local.view.destroy();
 });
 test('local metadata editor occupies card layout only while open rather than overlapping sibling cards', async () => {
-    const css = await readFile(new URL('../qianmu-font-library.css', import.meta.url), 'utf8');
+    const css = await readFile(new URL('../features/font/qianmu-font-library.css', import.meta.url), 'utf8');
     const editor = css.match(/\.qm-font-library \.qm-font-rename-pop \{[^}]+\}/)?.[0] || '';
     assert.match(editor, /display:flex; flex-direction:column; gap:8px; width:100%/); assert.doesNotMatch(editor, /position:absolute|z-index|top:|right:/);
     assert.doesNotMatch(css, /\.qm-font-library \.qm-font-card \{[^}]*z-index/);
@@ -846,7 +846,7 @@ test('local metadata editor occupies card layout only while open rather than ove
 });
 
 test('CSS adds layout and sample controls without rewriting theme fonts or old floor shell', async () => {
-    const css = await readFile(new URL('../qianmu-font-library.css', import.meta.url), 'utf8');
+    const css = await readFile(new URL('../features/font/qianmu-font-library.css', import.meta.url), 'utf8');
     assert.match(css, /\.qm-font-window \.qm-font-header/); assert.match(css, /\.qm-font-weight-pop/); assert.match(css, /\.qm-font-sample \{[^}]*font-size:18px/); assert.match(css, /@media\(max-width:440px\)/);
     assert.doesNotMatch(css, /font-family\s*:|\.mes_text|body\s*\{|html\s*\{/); assert.match(css, /\.qm-font-file-pick>input\[type="file"\]/);
     assert.match(css, /#story-director-floor-nav\.qm-font-library-open \.sd-floor-panel \{ display:none !important; \}/); assert.match(css, /grid-template-columns:minmax\(0,1fr\) auto/);
@@ -864,7 +864,7 @@ test('CSS adds layout and sample controls without rewriting theme fonts or old f
 });
 
 test('field actions have matching frames and disabled opacity; reveal fades out and in exactly three times', async () => {
-    const css = await readFile(new URL('../qianmu-font-library.css', import.meta.url), 'utf8');
+    const css = await readFile(new URL('../features/font/qianmu-font-library.css', import.meta.url), 'utf8');
     assert.match(css, /:is\(\.qm-font-tag-input,\.qm-font-name-input\) \{[^}]*display:flex/);
     assert.match(css, /\.qm-font-icon\.qm-font-field-action \{[^}]*width:36px;[^}]*height:36px;[^}]*background:var\(--sd-glass-weak\) !important;[^}]*border:1px solid var\(--sd-border\) !important/);
     assert.match(css, /\.qm-font-field-action:disabled \{ opacity:\.4;/);
@@ -880,16 +880,16 @@ test('entry, font controller, view and styles use the same refreshed UI cache st
     const stamp = '1.59.503', lib = '1.59.507', css = '1.59.500', scope = '1.59.499', fix = '1.59.498', read = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
     const manifest = JSON.parse(await read('manifest.json'));
     assert.equal(manifest.js, `bundle/index.js?v=1.59.662-toast-15`); assert.equal(manifest.css, `style.css?v=1.59.662-toast-15`);
-    assert.ok((await read('index.js')).includes(`'./qianmu-font-library.js?v=${lib}'`));
-    assert.ok((await read('qianmu-font-library.js')).includes(`'./qianmu-font-library-view.js?v=${stamp}'`));
-    const controller = await read('qianmu-font-library.js');
+    assert.ok((await read('index.js')).includes(`'./features/font/qianmu-font-library.js?v=${lib}'`));
+    assert.ok((await read('features/font/qianmu-font-library.js')).includes(`'./qianmu-font-library-view.js?v=${stamp}'`));
+    const controller = await read('features/font/qianmu-font-library.js');
     assert.ok(controller.includes(`'./qianmu-font-runtime.js?v=${scope}'`) && controller.includes(`'./qianmu-font-account-sync.js?v=${scope}'`));
     assert.ok(controller.includes(`import('./qianmu-font-package.js?v=${fix}')`));
     assert.doesNotMatch(controller, /from ['"].*qianmu-font-package/);
     assert.ok(controller.includes(`'./qianmu-font-library-state.js?v=${scope}'`));
-    assert.ok((await read('qianmu-font-account-sync.js')).includes(`'./qianmu-font-library-state.js?v=${scope}'`));
-    for (const path of ['qianmu-font-library.js', 'qianmu-font-library-state.js', 'qianmu-font-package.js']) assert.ok((await read(path)).includes(`'./qianmu-font-sources.js?v=${fix}'`));
-    assert.ok((await read('style.css')).includes(`'./qianmu-font-library.css?v=${css}'`));
+    assert.ok((await read('features/font/qianmu-font-account-sync.js')).includes(`'./qianmu-font-library-state.js?v=${scope}'`));
+    for (const path of ['features/font/qianmu-font-library.js', 'features/font/qianmu-font-library-state.js', 'features/font/qianmu-font-package.js']) assert.ok((await read(path)).includes(`'./qianmu-font-sources.js?v=${fix}'`));
+    assert.ok((await read('style.css')).includes(`'./features/font/qianmu-font-library.css?v=${css}'`));
 });
 test('引用 is its own chip and is checked independently of 正文', () => {
     const plain = renderFontLibraryCards(state(), { applyId: 'one' });

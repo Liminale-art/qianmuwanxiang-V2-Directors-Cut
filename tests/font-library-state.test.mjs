@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeFontLibrary, updateFontLibrary, mergeFontLibraryRecords, fontLibraryTags } from '../qianmu-font-library-state.js';
+import { normalizeFontLibrary, updateFontLibrary, mergeFontLibraryRecords, fontLibraryTags } from '../features/font/qianmu-font-library-state.js';
 import { migrateQianmuSettingsV2 } from '../qianmu-data-migrations.js';
-import { createLocalFontRecord, exportFontPack, importFontPack } from '../qianmu-font-sources.js';
+import { createLocalFontRecord, exportFontPack, importFontPack } from '../features/font/qianmu-font-sources.js';
 const font = id => ({ id, name: id, source: { kind: 'web', input: `https://fonts.example/${id}.woff2`, url: `https://fonts.example/${id}.woff2` }, faces: [{ urls: [{ url: `https://fonts.example/${id}.woff2`, format: 'woff2' }], weight: '400', style: 'normal' }] });
 const fixture = () => normalizeFontLibrary({ ...normalizeFontLibrary(), fonts: [font('a'), font('b')] });
 

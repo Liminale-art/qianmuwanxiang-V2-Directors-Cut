@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {fontPreviewFamily, fontScopeCss} from '../qianmu-font-runtime.js';
+import {fontPreviewFamily, fontScopeCss} from '../features/font/qianmu-font-runtime.js';
 
 const css = (await readFile(new URL('../style.css', import.meta.url), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
 const barRule = () => {

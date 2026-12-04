@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { fontScopeCss } from '../qianmu-font-runtime.js';
+import { fontScopeCss } from '../features/font/qianmu-font-runtime.js';
 
 // S3：旧书与 TXT 由投影生成树（legacyUnitTree），划线不再包 <mark>，按偏移交给 Highlight API（rangeSegments 给出要画的片段）。
 import { legacyUnitTree, rangeSegments } from '../features/reader/qianmu-reader-anchor.js';

@@ -3,7 +3,7 @@
 > 由 `scripts/generate-module-map.mjs` 生成，勿手改；新增或删除根目录文件后运行 `node scripts/generate-module-map.mjs`。
 > 只是导航：文件仍平铺在根目录，分组按文件名前缀推断，“首行说明”取自文件开头注释（无则留空）。“发行”指是否列入 `release-files.json`。
 
-根目录文件 432 个，其中 `qianmu-*` 模块 416 个。
+根目录文件 421 个，其中 `qianmu-*` 模块 405 个。
 
 ## 入口、宿主与安装
 
@@ -35,7 +35,7 @@
 | `assets/tab-icons/` | 2 |
 | `bundle/` | 210 |
 | `evaluation/` | 2 |
-| `features/` | 291 |
+| `features/` | 302 |
 | `scripts/` | 160 |
 | `server/` | 66 |
 | `tests/` | 1089 |
@@ -415,7 +415,7 @@
 | --- | --- | --- |
 | `qianmu-tts-favorites-sync.js` | 是 | 配音收藏（用户主动留存的音频）跟随 ST 账户走。 |
 
-## 外观、主题、字体与图标（22）
+## 外观、主题、字体与图标（11）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
@@ -424,17 +424,6 @@
 | `qianmu-appearance-runtime.js` | 是 |  |
 | `qianmu-appearance-session.js` | 是 |  |
 | `qianmu-appearance-settings.js` | 是 | Additive preferences: settings.theme remains the user's last classic choice. |
-| `qianmu-font-account-sync.js` | 是 |  |
-| `qianmu-font-builtins.js` | 是 | Reserved registry for fonts shipped by a future Qianmu release.  Built-ins |
-| `qianmu-font-faces-sidecar.js` | 是 | Where the heavy part of the font catalogue lives, so that it is not rewritten with every ST settings save. |
-| `qianmu-font-library-state.js` | 是 |  |
-| `qianmu-font-library-view.js` | 是 |  |
-| `qianmu-font-library.css` | 是 | Layout only: window, header, button and card materials share the main panel. |
-| `qianmu-font-library.js` | 是 |  |
-| `qianmu-font-local-store.js` | 是 | Local font bytes stay in this browser/account. The background account-sync |
-| `qianmu-font-package.js` | 是 | Font ZIP v2: metadata is validated before writes; local originals are read one at a time. |
-| `qianmu-font-runtime.js` | 是 | FontFace, not an external stylesheet, is the only path by which catalog CSS |
-| `qianmu-font-sources.js` | 是 | Only validated font faces reach the runtime. Short original inputs remain inert edit metadata. |
 | `qianmu-icon-renderer.js` | 是 | Icons by Iconsax - https://iconsax.io (Free License); familiar action subset Lucide 1.39.0 (ISC/MIT). See THIRD_PARTY_NOTICES.md. |
 | `qianmu-style-recipe.js` | 是 |  |
 | `qianmu-theme-menu.js` | 是 |  |

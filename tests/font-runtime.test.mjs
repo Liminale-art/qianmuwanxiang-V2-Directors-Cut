@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createFontRuntime, fontPreviewFamily, fontScopeCss, detectLayerSupport } from '../qianmu-font-runtime.js';
+import { createFontRuntime, fontPreviewFamily, fontScopeCss, detectLayerSupport } from '../features/font/qianmu-font-runtime.js';
 
 function fixture({ load, readLocal, loadTimeout = 100, accountKey = 'alice', supportsLayer } = {}) {
   const faces = new Set(), elements = [], statuses = [], requests = [], revoked = [], anchors = [];

@@ -29,8 +29,8 @@ globalThis.qianmuPerf ||= createPerfProbe();
 // 本机大文件库按 ST 账户隔离（规则见 qianmu-blobstore.js）。须在任何读写之前注入。
 let blobStoreBlockedShown = false;
 blobStore.configureBlobStoreAccount({ resolveNamespace: resolveImageAccountNamespace, onBlocked: () => { if (blobStoreBlockedShown) return; blobStoreBlockedShown = true; toast('千幕本机资料正在升级，请关掉或刷新其他开着千幕的标签页。', 'warning'); } });
-import {createFontLibrary} from './qianmu-font-library.js?v=1.59.507';
-import {readBuiltinFont} from './qianmu-font-builtins.js';
+import {createFontLibrary} from './features/font/qianmu-font-library.js?v=1.59.507';
+import {readBuiltinFont} from './features/font/qianmu-font-builtins.js';
 import {scanTtsFloor,followTextOrder} from './features/tts/qianmu-tts-floor-ui.js?v=1.59.484';
 import {clearRichProseRuns,proseLayoutTargets,prepareRichProseRuns,clearProseBreakMarks,changedProseRoots,syncDropCap,markProseBreaks,markDropCaps,clearDropCapInk} from './qianmu-prose-rich-compat.js?v=1.59.414';
 import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from './qianmu-hive-commands.js?v=1.59.477';

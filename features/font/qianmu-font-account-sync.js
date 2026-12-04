@@ -1,4 +1,4 @@
-import { createConfiguredStAccountStorage, isStAccountStorageConfigured } from './qianmu-st-account-storage.js';
+import { createConfiguredStAccountStorage, isStAccountStorageConfigured } from '../../qianmu-st-account-storage.js';
 import { normalizeFontLibrary, mergeFontLibraryRecords } from './qianmu-font-library-state.js?v=1.59.499';
 
 // The account document is deliberately a small metadata-only directory. Local

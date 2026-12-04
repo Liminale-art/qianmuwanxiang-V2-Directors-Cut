@@ -79,7 +79,7 @@ test('affected modules use their intended release URL without duplicating shared
     if (file !== 'index.js') assert.ok(inbound.has(file), `${file}: do not leave a detached or untested node in the closure`);
   }
   // The font library (added after this release) imports the icon renderer at its own v470 address.
-  const laterConsumers = new Set(['qianmu-font-library-view.js', 'qianmu-font-library.js']);
+  const laterConsumers = new Set(['features/font/qianmu-font-library-view.js', 'features/font/qianmu-font-library.js']);
   const expectedClosure = new Set(functionalNodes);
   let grew = true;
   while (grew) {

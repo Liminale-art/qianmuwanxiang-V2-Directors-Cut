@@ -1,5 +1,5 @@
 // One place that assembles the side stores behind Qianmu's settings (see qianmu-settings-persistence.js).
-import { createFontFacesSidecar } from './qianmu-font-faces-sidecar.js';
+import { createFontFacesSidecar } from './features/font/qianmu-font-faces-sidecar.js';
 import { createLogBodiesSidecar } from './qianmu-log-bodies-sidecar.js';
 
 export function createSettingsSidecars({ resolveNamespace, requestSave, notify, onRestored } = {}) {

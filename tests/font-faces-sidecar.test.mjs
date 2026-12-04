@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createFontFacesSidecar, fontFacesRef, FONT_FACES_SLOT } from '../qianmu-font-faces-sidecar.js';
+import { createFontFacesSidecar, fontFacesRef, FONT_FACES_SLOT } from '../features/font/qianmu-font-faces-sidecar.js';
 import { attachSettingsPersistence } from '../qianmu-settings-persistence.js';
-import { normalizeFontLibrary } from '../qianmu-font-library-state.js';
+import { normalizeFontLibrary } from '../features/font/qianmu-font-library-state.js';
 
 // The module reports a successful move on console.info; raw stdout from a test file can confuse the runner.
 console.info = () => {};

@@ -56,12 +56,12 @@ await context.route('**/*', async route => {
 function hold(path) { let release; const gate = { entered: false, promise: new Promise(resolve => { release = resolve; }) }; gate.release = () => { release(); holds.delete(path); }; holds.set(path, gate); return gate; }
 async function mount(page, records = []) {
     await page.goto('https://qianmu.test/');
-    for (const file of ['style.css', 'qianmu-font-library.css']) await page.addStyleTag({ content: await readFile(new URL('../' + file, import.meta.url), 'utf8') });
+    for (const file of ['style.css', 'features/font/qianmu-font-library.css']) await page.addStyleTag({ content: await readFile(new URL('../' + file, import.meta.url), 'utf8') });
     await page.addStyleTag({ content: 'body{margin:0;font:18px Georgia,serif}#story-director-floor-nav{inset:0;width:100vw;height:100dvh}#host-button,#host-prose{font-family:Georgia,serif!important}' });
     await page.evaluate(async records => {
-        const { createFontLibrary } = await import('./qianmu-font-library.js');
-        const { createFontLibraryView } = await import('./qianmu-font-library-view.js');
-        const { normalizeFontLibrary } = await import('./qianmu-font-library-state.js');
+        const { createFontLibrary } = await import('./features/font/qianmu-font-library.js');
+        const { createFontLibraryView } = await import('./features/font/qianmu-font-library-view.js');
+        const { normalizeFontLibrary } = await import('./features/font/qianmu-font-library-state.js');
         document.body.innerHTML = '<button id="host-button">AMNZ</button><div id="chat"><div class="mes"><div class="mes_text"><p id="host-prose">AMNZ</p></div></div></div><div id="story-director-floor-nav" class="sd-theme-light"><div class="sd-floor-shell"><section class="sd-floor-panel"><button data-font-library>字体库</button><small data-font-library-summary></small></section></div></div>';
         window.events = []; window.localBytes = new Map(); window.downloads = []; window.notices = []; window.saves = 0; window.failSave = false;
         window.owner = { fontLibrary: normalizeFontLibrary({ version: 1, previewText: 'AMNZ', fonts: records }) };

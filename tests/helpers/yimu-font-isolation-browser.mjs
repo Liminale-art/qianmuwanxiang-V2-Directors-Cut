@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { fontScopeCss } from '../../qianmu-font-runtime.js';
+import { fontScopeCss } from '../../features/font/qianmu-font-runtime.js';
 
 // Bounded local-browser regression. The caller supplies local font bytes and
 // the installed ST stylesheet; no network font/resource is requested. This is

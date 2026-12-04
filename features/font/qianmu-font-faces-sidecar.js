@@ -16,8 +16,8 @@
 // in before the font library is allowed to read them; if a referenced face list cannot be obtained yet
 // (account file unreachable on a fresh device) nothing is modified and nothing is dropped — the library
 // simply starts later, when a retry succeeds.
-import { sha256 } from './vendor/noble-hashes-2.4.0/sha2.js';
-import { createConfiguredStAccountStorage, isStAccountStorageConfigured } from './qianmu-st-account-storage.js';
+import { sha256 } from '../../vendor/noble-hashes-2.4.0/sha2.js';
+import { createConfiguredStAccountStorage, isStAccountStorageConfigured } from '../../qianmu-st-account-storage.js';
 
 export const FONT_FACES_SLOT = 'font-faces';
 const VERSION = 1, MIN_JSON = 2048, MAX_BYTES = 16 * 1024 * 1024, KEEP_UNREFERENCED_MS = 30 * 24 * 60 * 60 * 1000;

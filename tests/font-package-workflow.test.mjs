@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { createFontLibrary } from '../qianmu-font-library.js';
-import { buildFontArchive, openFontArchive } from '../qianmu-font-package.js';
+import { createFontLibrary } from '../features/font/qianmu-font-library.js';
+import { buildFontArchive, openFontArchive } from '../features/font/qianmu-font-package.js';
 
 const FONT_BYTES = 25 * 1024 * 1024;
 const CHUNK_BYTES = 1024 * 1024;

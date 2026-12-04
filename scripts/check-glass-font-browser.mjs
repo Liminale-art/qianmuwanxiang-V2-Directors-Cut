@@ -236,7 +236,7 @@ try {
     await theme('classic'); fontMode = 'success'; await theme('editorial');
     check('mocked successful paper font loads the requested family', await page.evaluate(async () => { await document.fonts.load('16px "KingHwaOldSong"', '中文 Text'); return [...document.fonts].some(face => face.family.includes('KingHwaOldSong') && face.status === 'loaded'); }));
     await page.evaluate(async () => {
-        const { createFontRuntime } = await import('/qianmu-font-runtime.js');
+        const { createFontRuntime } = await import('/features/font/qianmu-font-runtime.js');
         window.fontRuntime = createFontRuntime({ document });
         window.libraryFont = { id: 'interface', source: { kind: 'web' }, faces: [{ urls: [{ url: 'https://qianmu.test/interface.ttf', format: 'truetype' }], weight: '400', style: 'normal' }] };
         window.libraryState = { fonts: [libraryFont], mode: 'separate', st: { fontId: 'interface', enabled: true, weight: 400, style: 'normal' }, previewText: 'ABC' };

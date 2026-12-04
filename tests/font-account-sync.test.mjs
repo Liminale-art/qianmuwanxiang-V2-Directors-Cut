@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createFontAccountSync } from '../qianmu-font-account-sync.js';
+import { createFontAccountSync } from '../features/font/qianmu-font-account-sync.js';
 
 const localFont = (id = 'local_' + 'a'.repeat(64)) => ({
     version: 1, enabled: true, syncLocalOriginals: false, fonts: [{

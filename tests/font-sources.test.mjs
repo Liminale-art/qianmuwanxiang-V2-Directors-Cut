@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
     FONT_SOURCE_LIMITS, normalizeFontUrl, parseFontStylesheet, resolveWebFontSource,
     validateLocalFontBytes, createLocalFontRecord, repairLocalFontBytes, repairLocalFontBlob, validateFontRecord, exportFontPack, importFontPack,
-} from '../qianmu-font-sources.js';
+} from '../features/font/qianmu-font-sources.js';
 
 const css = (src = './font.woff2', extra = '') => `@font-face {font-family: "春日字体"; src: local('Old'),url('${src}') format('woff2'); ${extra}}`;
 

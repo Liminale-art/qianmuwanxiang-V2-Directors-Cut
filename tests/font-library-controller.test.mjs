@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createFontLibrary } from '../qianmu-font-library.js';
-import { normalizeFontLibrary } from '../qianmu-font-library-state.js';
-import { createLocalFontRecord, exportFontPack, importFontPack, resolveWebFontSource } from '../qianmu-font-sources.js';
-import { createFontRuntime, fontPreviewFamily } from '../qianmu-font-runtime.js';
-import { openFontArchive, buildFontArchive } from '../qianmu-font-package.js';
+import { createFontLibrary } from '../features/font/qianmu-font-library.js';
+import { normalizeFontLibrary } from '../features/font/qianmu-font-library-state.js';
+import { createLocalFontRecord, exportFontPack, importFontPack, resolveWebFontSource } from '../features/font/qianmu-font-sources.js';
+import { createFontRuntime, fontPreviewFamily } from '../features/font/qianmu-font-runtime.js';
+import { openFontArchive, buildFontArchive } from '../features/font/qianmu-font-package.js';
 const webFont = { name: 'Web', source: { kind: 'web', input: 'https://font.example/font.woff2', url: 'https://font.example/font.woff2' }, faces: [{ urls: [{ url: 'https://font.example/font.woff2', format: 'woff2' }], weight: '400', style: 'normal' }] };
 function setup(overrides = {}) {
   let owner = {}, active = true, namespace = 'one'; const saves = [], applies = [], binaries = new Map(), downloads = [];

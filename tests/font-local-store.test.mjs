@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createFontLocalStore } from '../qianmu-font-local-store.js';
+import { createFontLocalStore } from '../features/font/qianmu-font-local-store.js';
 
 function fakeIdb({ abortWrites = false } = {}) {
   const databases = new Map(), opens = [], operations = [];

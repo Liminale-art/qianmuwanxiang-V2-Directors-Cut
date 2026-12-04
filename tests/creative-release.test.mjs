@@ -24,9 +24,9 @@ const refreshed = new Set([
   'qianmu-creative-runtime.js',
 ]);
 const retained = new Map([
-  ['qianmu-font-library-view.js', fontMatchVersion], ['qianmu-font-library.js', '1.59.507'],
-  ...['qianmu-font-runtime.js', 'qianmu-font-library-state.js'].map(file => [file, fontScopeVersion]),
-  ['qianmu-font-sources.js', fontFixVersion],
+  ['features/font/qianmu-font-library-view.js', fontMatchVersion], ['features/font/qianmu-font-library.js', '1.59.507'],
+  ...['features/font/qianmu-font-runtime.js', 'features/font/qianmu-font-library-state.js'].map(file => [file, fontScopeVersion]),
+  ['features/font/qianmu-font-sources.js', fontFixVersion],
   ['qianmu-creative-social.js', '1.59.460'],
   ['qianmu-director-leave-guard.js', '1.59.463'],
   ['qianmu-director-live.js', '1.59.458'],
@@ -68,7 +68,7 @@ test('creative release refreshes every literal consumer and remains reachable fr
     for (const next of graph.get(file) || []) visit(next);
   }
   visit('index.js');
-  for (const file of [...refreshed, ...[...retained.keys()].filter(key => !key.includes('>')), 'qianmu-font-library.js', 'qianmu-font-library-state.js', 'qianmu-font-library-view.js', 'qianmu-font-sources.js', 'qianmu-font-runtime.js', 'qianmu-font-local-store.js']) {
+  for (const file of [...refreshed, ...[...retained.keys()].filter(key => !key.includes('>')), 'features/font/qianmu-font-library.js', 'features/font/qianmu-font-library-state.js', 'features/font/qianmu-font-library-view.js', 'features/font/qianmu-font-sources.js', 'features/font/qianmu-font-runtime.js', 'features/font/qianmu-font-local-store.js']) {
     assert.ok(files.includes(file), `${file} is included in the release`);
     assert.ok(reached.has(file), `${file} is reachable from the installed entry`);
   }
@@ -86,11 +86,11 @@ test('creative publication ships runtime only and retains unrelated shared modul
   assert.ok(manifest.js.startsWith(`bundle/index.js?v=${manifestVersion}`) && /^(?:-[a-z0-9-]+)?$/.test(manifest.js.slice(`bundle/index.js?v=${manifestVersion}`.length)));
   assert.ok(manifest.css.startsWith(`style.css?v=${manifestVersion}`) && /^(?:-[a-z0-9-]+)?$/.test(manifest.css.slice(`style.css?v=${manifestVersion}`.length)));
   assert.ok(files.includes('qianmu-creative-social.css'));
-  assert.ok(files.includes('qianmu-font-library.css'));
-  assert.ok((await readFile(new URL('style.css', root), 'utf8')).includes(`@import url('./qianmu-font-library.css?v=${fontUiVersion}')`));
-  assert.ok(sources.get('qianmu-font-library.js').includes(`from './qianmu-font-sources.js?v=${fontFixVersion}'`));
-  assert.ok(sources.get('qianmu-font-library-view.js').includes("from './qianmu-icon-renderer.js?v=1.59.478'"));
-  assert.ok(sources.get('qianmu-font-library-state.js').includes(`from './qianmu-font-sources.js?v=${fontFixVersion}'`), 'source and validator consumers share the compatible fragment limit');
+  assert.ok(files.includes('features/font/qianmu-font-library.css'));
+  assert.ok((await readFile(new URL('style.css', root), 'utf8')).includes(`@import url('./features/font/qianmu-font-library.css?v=${fontUiVersion}')`));
+  assert.ok(sources.get('features/font/qianmu-font-library.js').includes(`from './qianmu-font-sources.js?v=${fontFixVersion}'`));
+  assert.ok(sources.get('features/font/qianmu-font-library-view.js').includes("from '../../qianmu-icon-renderer.js?v=1.59.478'"));
+  assert.ok(sources.get('features/font/qianmu-font-library-state.js').includes(`from './qianmu-font-sources.js?v=${fontFixVersion}'`), 'source and validator consumers share the compatible fragment limit');
   assert.match(sources.get('index.js'), /fontLibrary\.activate\(\);\s*void fontLibrary\.sync\(\)/);
   // b9c4b65b disposes the chat write guard/recovery first; the font library is still released by runtime cleanup.
   assert.match(sources.get('index.js'), /initialized = false;[^}]*?\n\s*fontLibrary\.dispose\(\)/);

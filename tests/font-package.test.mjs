@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { BlobReader, BlobWriter, ZipReader, ZipWriter } from '../vendor/zip-js-2.24.0/index-native.min.js';
-import { buildFontArchive, openFontArchive, FONT_ARCHIVE_CHUNK_BYTES } from '../qianmu-font-package.js';
+import { buildFontArchive, openFontArchive, FONT_ARCHIVE_CHUNK_BYTES } from '../features/font/qianmu-font-package.js';
 
 const noWait = async () => {};
 const local = (id = 'local-1') => ({ id, name: `字体 ${id}`, source: { kind: 'local', fileName: `${id}.ttf`, format: 'truetype' },
@@ -302,7 +302,7 @@ test('directory-entry limits reject oversized directories before reading/decompr
 
 test('bundled JavaScript codec works offline without native compression or Worker support', () => {
     const script = `globalThis.CompressionStream=undefined;globalThis.DecompressionStream=undefined;globalThis.Worker=undefined;globalThis.fetch=()=>{throw new Error('network forbidden');};
-        const {buildFontArchive,openFontArchive}=await import('./qianmu-font-package.js');
+        const {buildFontArchive,openFontArchive}=await import('./features/font/qianmu-font-package.js');
         const font=${JSON.stringify(local())};const bytes=new Uint8Array(10000).fill(42);bytes.set(${JSON.stringify([...sample])});
         const blob=await buildFontArchive([font],{readLocal:async()=>new Blob([bytes]),yieldTask:async()=>{}});
         if(blob.size>=bytes.length)throw new Error('not compressed');
