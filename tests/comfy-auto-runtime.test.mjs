@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
-import * as core from '../qianmu-storyboard.js';
+import * as core from '../features/storyboard/qianmu-storyboard.js';
 import * as runtime from '../features/comfy/qianmu-comfy-auto-runtime.js';
 import {retainComfyAutoBinding} from '../features/comfy/qianmu-comfy-auto-binding.js';
 import {normalizeComfyAutoPool,COMFY_SELECTION_SCHEMA} from '../features/comfy/qianmu-comfy-selection.js';

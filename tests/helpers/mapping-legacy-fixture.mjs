@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {createStoryboardPackageJournal} from '../../qianmu-storyboard-package-journal.js';
-import {mappingHead} from '../../qianmu-storyboard-mapping-contract.js';
+import {createStoryboardPackageJournal} from '../../features/storyboard/qianmu-storyboard-package-journal.js';
+import {mappingHead} from '../../features/storyboard/qianmu-storyboard-mapping-contract.js';
 
 // Existing IDB, read-only protocol double. Executes the real legacy journal;
 // any write or deletion during native adoption is a test failure.

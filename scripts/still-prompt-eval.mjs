@@ -4,8 +4,8 @@ import {createHash} from 'node:crypto';
 import {open} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
-import * as contract from '../qianmu-storyboard-contract.js';
-import {STORYBOARD_NARRATIVE_SCHEMA} from '../qianmu-storyboard-focused-extraction.js';
+import * as contract from '../features/storyboard/qianmu-storyboard-contract.js';
+import {STORYBOARD_NARRATIVE_SCHEMA} from '../features/storyboard/qianmu-storyboard-focused-extraction.js';
 import {CORPUS_REVISION, STILL_PROMPT_CASES, getStillPromptCase} from '../evaluation/still-prompts/cases.mjs';
 
 export const TRANSCRIPT_SCHEMA = 'qianmu.still-evaluation.transcript.v1';

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import { inspectComfyWorkflow, prepareComfyWorkflow } from '../features/comfy/qianmu-comfy-workflow.js';
-import * as storyboard from '../qianmu-storyboard.js';
+import * as storyboard from '../features/storyboard/qianmu-storyboard.js';
 import { generateDirectImage, isDirectImageTransportError } from '../features/gallery/qianmu-image-direct.js';
 import { generateImage } from '../server/qianmu-image-gateway.js';
 import { createStoryboardFormFixture, storyboardFunctionSource } from './helpers/storyboard-form-fixture.mjs';

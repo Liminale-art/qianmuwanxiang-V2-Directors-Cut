@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { IMAGE_NATIVE_PROTOCOLS, resolveImageProtocolBinding } from '../features/gallery/qianmu-image-models.js';
-import { buildStoryboardProviderPlan, resolveStoryboardModelBinding, STORYBOARD_PROVIDER_REGISTRY } from '../qianmu-storyboard.js';
+import { buildStoryboardProviderPlan, resolveStoryboardModelBinding, STORYBOARD_PROVIDER_REGISTRY } from '../features/storyboard/qianmu-storyboard.js';
 import { generateDirectImage, checkDirectImageConnection, listDirectImageModels, isDirectImageTransportError } from '../features/gallery/qianmu-image-direct.js';
 import { generateImage, sanitizeImageRequest, checkImageConnection, listImageModels, imageGatewayErrorPayload } from '../server/qianmu-image-gateway.js';
 

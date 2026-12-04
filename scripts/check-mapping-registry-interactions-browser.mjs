@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { mappingReceiptsFixture, namespace } from '../tests/fixtures/storyboard-mapping-receipts.mjs';
-import { createStoryboardEnvironmentReview } from '../qianmu-storyboard-environment-map.js';
-import { mappingHead } from '../qianmu-storyboard-mapping-contract.js';
+import { createStoryboardEnvironmentReview } from '../features/storyboard/qianmu-storyboard-environment-map.js';
+import { mappingHead } from '../features/storyboard/qianmu-storyboard-mapping-contract.js';
 import { installMappingRegistryFixture } from '../tests/helpers/mapping-registry-browser.mjs';
 const receipts = await mappingReceiptsFixture();
 for (let i = 0; i < 24; i++) {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { STORYBOARD_SCHEMA_VERSION, normalizeStoryboardState } from '../qianmu-storyboard.js';
+import { STORYBOARD_SCHEMA_VERSION, normalizeStoryboardState } from '../features/storyboard/qianmu-storyboard.js';
 import { prepareConfigRestore } from '../qianmu-config-connections.js';
 import { clone, mergeDefaults } from '../qianmu-storyboard-utils.js';
 
@@ -72,7 +72,7 @@ test('longest normalized plan identities retain both legacy and immutable varian
 
 test('retry releases its own machine-local archive; a new full take leaves the previous archive intact', async () => {
   assert.match(source, /async function storyboardRetryPlan[\s\S]*if \(plan\.archiveRef\) await storyboardReleasePlanArchive\(plan\)[\s\S]*plan\.status = 'screening'/);
-  const capture=await readFile(new URL('../qianmu-storyboard-floor-capture.js',import.meta.url),'utf8');
+  const capture=await readFile(new URL('../features/storyboard/qianmu-storyboard-floor-capture.js',import.meta.url),'utf8');
   assert.match(capture,/ensurePlan[\s\S]*forceNew:true/);
   assert.doesNotMatch(capture,/storyboardReleasePlanArchive|deletePlanArchives/);
   assert.match(source, /async function storyboardHandleAutomaticCapture[\s\S]*if \(plan\.archiveRef\) await storyboardReleasePlanArchive\(plan\)/);

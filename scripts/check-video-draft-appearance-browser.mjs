@@ -33,7 +33,7 @@ try {
     await page.goto('https://qianmu.test/');
     await page.evaluate(async source => {
         const [utils, storyboard, draft, session, preferences, icons] = await Promise.all([
-            import('/qianmu-storyboard-utils.js'), import('/qianmu-storyboard.js'), import('/features/video/qianmu-video-draft.js'),
+            import('/qianmu-storyboard-utils.js'), import('/features/storyboard/qianmu-storyboard.js'), import('/features/video/qianmu-video-draft.js'),
             import('/qianmu-appearance-session.js'), import('/qianmu-appearance-settings.js'), import('/qianmu-icon-renderer.js'),
         ]);
         Object.assign(window, utils, storyboard, icons, { settings: { theme: 'dark' }, fixtureChat: 'fixture-chat', fixtureRegion: 'global',

@@ -1,7 +1,7 @@
 import { createImageAttemptStore } from './features/gallery/qianmu-image-attempt-store.js';
 import { imageAttemptScopeKey } from './features/gallery/qianmu-image-attempts.js';
-import {hasStoryboardStreamReference,normalizeStoryboardStreamReference,verifyStoryboardStreamReference,storyboardStreamBudgetReference} from './qianmu-storyboard-stream-reference.js?v=1.59.414';
-import {verifyStoryboardOrdinaryContinuation} from './qianmu-storyboard-ordinary-continuation.js?v=1.59.414';
+import {hasStoryboardStreamReference,normalizeStoryboardStreamReference,verifyStoryboardStreamReference,storyboardStreamBudgetReference} from './features/storyboard/qianmu-storyboard-stream-reference.js?v=1.59.414';
+import {verifyStoryboardOrdinaryContinuation} from './features/storyboard/qianmu-storyboard-ordinary-continuation.js?v=1.59.414';
 import {resolveImageAccountNamespace} from './qianmu-account-identity.js';
 import {resolveStoryboardComfyCloud} from './features/comfy/qianmu-comfy-cloud-protocol.js';
 import {inspectComfyImageExecution,requireComfyExecution} from './features/comfy/qianmu-comfy-audit.js?v=1.59.440';

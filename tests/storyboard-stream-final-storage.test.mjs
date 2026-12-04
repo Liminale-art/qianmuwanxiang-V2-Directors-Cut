@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {streamCheckpointTransport} from './helpers/stream-checkpoint-fixture.mjs';
-import {createStoryboardStreamFinalStorage as create} from '../qianmu-storyboard-stream-final-storage.js';
+import {createStoryboardStreamFinalStorage as create} from '../features/storyboard/qianmu-storyboard-stream-final-storage.js';
 const scope={namespace:'st-user:final-test',chatKey:'chat',messageKey:'message',revisionId:'original',planId:'original-plan',sourceRevisionId:'finished-1'};
 const record=(revision='finished-1')=>({version:1,sourceRevisionId:revision,requestId:'request-1',status:'preparing',updatedAt:Date.now()});
 const gate=()=>{let resolve;return {promise:new Promise(done=>resolve=done),resolve};};

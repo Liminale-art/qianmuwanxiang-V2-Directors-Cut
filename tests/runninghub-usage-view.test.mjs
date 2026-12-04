@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {normalizeStoryboardState,pruneStoryboardRetakeGallery,saveStoryboardFloorTakes,storyboardFloorTakeInitialInline} from '../qianmu-storyboard.js';
+import {normalizeStoryboardState,pruneStoryboardRetakeGallery,saveStoryboardFloorTakes,storyboardFloorTakeInitialInline} from '../features/storyboard/qianmu-storyboard.js';
 import {readRunningHubTaskUsage, runningHubUsageFields, renderRunningHubTaskUsage} from '../qianmu-runninghub-usage.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 

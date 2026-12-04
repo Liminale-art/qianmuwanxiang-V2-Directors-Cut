@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import * as core from '../qianmu-storyboard.js';
+import * as core from '../features/storyboard/qianmu-storyboard.js';
 import * as schemes from '../qianmu-composition-schemes.js';
 import * as view from '../qianmu-composition-schemes-view.js';
-import {captureStoryboardPackageSettings,assertStoryboardAdditionalSettingsRetained} from '../qianmu-storyboard-package-fields.js';
+import {captureStoryboardPackageSettings,assertStoryboardAdditionalSettingsRetained} from '../features/storyboard/qianmu-storyboard-package-fields.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 import {compilerEnvironment} from './helpers/comfy-compiler-fixture.mjs';
 const normalize=core.normalizeStoryboardCompositionPolicy,copy=structuredClone;

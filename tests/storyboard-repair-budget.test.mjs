@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {repairStoryboardContract as repair,createStoryboardRepairBudget as budget,STORYBOARD_CONTRACT_REPAIR_MAX_BYTES,storyboardContractFailure as failure} from '../qianmu-storyboard-contract.js';
+import {repairStoryboardContract as repair,createStoryboardRepairBudget as budget,STORYBOARD_CONTRACT_REPAIR_MAX_BYTES,storyboardContractFailure as failure} from '../features/storyboard/qianmu-storyboard-contract.js';
 const broken='{ invalid';
 const valid=JSON.stringify({schema:'qianmu.storyboard.plan.v1',should_generate:false,skip_reason:'no scene',shots:[],continuity_updates:[],decisions:[]});
 test('format repair uses at most three calls, stops on success and preserves original errors',async()=>{

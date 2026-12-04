@@ -1,4 +1,4 @@
-import { captureStoryboardExportImages } from './qianmu-storyboard-export-scope.js';
+import { captureStoryboardExportImages } from './features/storyboard/qianmu-storyboard-export-scope.js';
 import { htmlEscape as escape } from './qianmu-storyboard-utils.js?v=1.59.456';
 
 // Metadata-only chooser in the existing export path. No media previews, network,

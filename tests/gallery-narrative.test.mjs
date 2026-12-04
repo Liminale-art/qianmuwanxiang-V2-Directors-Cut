@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
 import { buildGalleryNarrative, createGalleryNarrativeSession, GALLERY_UNPLACED } from '../features/gallery/qianmu-gallery-narrative.js';
-import { createStoryboardMessageReference, createStoryboardParagraphAnchor } from '../qianmu-storyboard.js';
+import { createStoryboardMessageReference, createStoryboardParagraphAnchor } from '../features/storyboard/qianmu-storyboard.js';
 import { hashText } from '../qianmu-storyboard-utils.js';
 import { storyboardFunctionSource } from './helpers/storyboard-form-fixture.mjs';
 

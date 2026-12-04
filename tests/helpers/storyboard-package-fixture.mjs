@@ -1,11 +1,11 @@
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-import * as board from '../../qianmu-storyboard.js';
-import * as assets from '../../qianmu-storyboard-package-assets.js';
-import * as input from '../../qianmu-storyboard-package-input.js';
-import * as draft from '../../qianmu-storyboard-package-draft.js';
-import * as mutation from '../../qianmu-storyboard-package-mutation.js';
-import {createStoryboardPackageStage} from '../../qianmu-storyboard-package-stage.js';
+import * as board from '../../features/storyboard/qianmu-storyboard.js';
+import * as assets from '../../features/storyboard/qianmu-storyboard-package-assets.js';
+import * as input from '../../features/storyboard/qianmu-storyboard-package-input.js';
+import * as draft from '../../features/storyboard/qianmu-storyboard-package-draft.js';
+import * as mutation from '../../features/storyboard/qianmu-storyboard-package-mutation.js';
+import {createStoryboardPackageStage} from '../../features/storyboard/qianmu-storyboard-package-stage.js';
 import {parseNovelVibeFile,vibeFilePreview} from '../../features/vibe/qianmu-vibe-file.js';
 import {storyboardFunctionSource as fn} from './storyboard-form-fixture.mjs';
 export function createPackageImportFixture(){

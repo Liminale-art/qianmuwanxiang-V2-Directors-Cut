@@ -8,7 +8,7 @@ import {createRequire} from 'node:module';
 import {historyExportFixture,png} from '../tests/helpers/history-export-fixture.mjs';
 import {storyboardFunctionSource} from '../tests/helpers/storyboard-form-fixture.mjs';
 import {inspectHistoricalStoryboardBundle} from '../features/chat/qianmu-historical-storyboard-bundle.js';
-import {openStoryboardBundle} from '../qianmu-storyboard-bundle.js';
+import {openStoryboardBundle} from '../features/storyboard/qianmu-storyboard-bundle.js';
 const {chromium}=createRequire(import.meta.url)(process.env.QIANMU_PLAYWRIGHT_MODULE||'playwright');
 const f=await historyExportFixture(),errors=[],unexpected=[],checks=[],downloads=[],requests=[];
 const release=JSON.parse(await readFile(new URL('../release-files.json',import.meta.url),'utf8'));

@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mappingFixture,namespace} from './fixtures/storyboard-mappings.mjs';
-import {mappingHead,mappingBytes,validateMappingList,validateMappingDetail,validateMappingExport,validateMappingStorage} from '../qianmu-storyboard-mapping-contract.js';
-import {runMappingRegistry} from '../qianmu-storyboard-mapping-registry.js';
-import {runRestoreStorage,collectStoryboardMappingStorage} from '../qianmu-storyboard-restore-storage-runtime.js';
-import {renderMappingRegistry} from '../qianmu-storyboard-mapping-view.js';
-import {inspectStoryboardSubjectMapReview} from '../qianmu-storyboard-subject-map.js';
+import {mappingHead,mappingBytes,validateMappingList,validateMappingDetail,validateMappingExport,validateMappingStorage} from '../features/storyboard/qianmu-storyboard-mapping-contract.js';
+import {runMappingRegistry} from '../features/storyboard/qianmu-storyboard-mapping-registry.js';
+import {runRestoreStorage,collectStoryboardMappingStorage} from '../features/storyboard/qianmu-storyboard-restore-storage-runtime.js';
+import {renderMappingRegistry} from '../features/storyboard/qianmu-storyboard-mapping-view.js';
+import {inspectStoryboardSubjectMapReview} from '../features/storyboard/qianmu-storyboard-subject-map.js';
 const query={kind:'all',query:'',offset:0};
 async function fixture(){
   const records=await mappingFixture(),heads=Object.entries(records).map(([kind,row])=>mappingHead(kind,row)),e={reads:0,guards:0,valid:true,heads,records};

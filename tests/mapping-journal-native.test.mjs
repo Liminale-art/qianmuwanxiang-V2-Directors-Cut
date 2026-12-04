@@ -4,11 +4,11 @@ import {characterNativeFixture,namespace} from './helpers/character-native-fixtu
 import {mappingLegacyFixture} from './helpers/mapping-legacy-fixture.mjs';
 import {mappingReceiptsFixture} from './fixtures/storyboard-mapping-receipts.mjs';
 import {createNativeMappingJournal} from '../qianmu-mapping-journal-native.js';
-import {createStoryboardPackageJournal} from '../qianmu-storyboard-package-journal.js';
+import {createStoryboardPackageJournal} from '../features/storyboard/qianmu-storyboard-package-journal.js';
 import {MAPPING_NATIVE_SLOT,validateMappingNativeIndex} from '../qianmu-mapping-native-contract.js';
-import {mappingHead} from '../qianmu-storyboard-mapping-contract.js';
+import {mappingHead} from '../features/storyboard/qianmu-storyboard-mapping-contract.js';
 import {captureBundleMappings} from '../features/storyboard-bundle/qianmu-bundle-mappings.js';
-import {runMappingRegistry} from '../qianmu-storyboard-mapping-registry.js';
+import {runMappingRegistry} from '../features/storyboard/qianmu-storyboard-mapping-registry.js';
 import {aliasFixture} from './fixtures/storyboard-user-aliases.mjs';
 import {createCharacterNativeStore} from '../features/character/qianmu-character-native-store.js';
 import {characterLibraryBackupDigest} from '../features/character/qianmu-character-library-backup.js';

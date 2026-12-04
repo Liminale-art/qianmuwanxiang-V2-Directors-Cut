@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {compareStoryboardSceneFingerprints,buildStoryboardSceneCoverageMap,prepareStoryboardShotGroup,normalizeStoryboardShotSpec,normalizeStoryboardState,createStoryboardWorkflowTicket} from '../qianmu-storyboard.js';
+import {compareStoryboardSceneFingerprints,buildStoryboardSceneCoverageMap,prepareStoryboardShotGroup,normalizeStoryboardShotSpec,normalizeStoryboardState,createStoryboardWorkflowTicket} from '../features/storyboard/qianmu-storyboard.js';
 import vm from 'node:vm';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 const shot=(id,layer,overrides={})=>({id,sourceParagraphIds:[id],narrativeLayer:layer,sceneId:'same-id',location:'kitchen',scene:'Alice in the kitchen',subject:'Alice',narrativePurpose:'Alice reads a letter',shotRole:'action',shotScale:'medium_shot',characters:[],composition:{},promptAtoms:{},...overrides});

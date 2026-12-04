@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assertPortableConnection, assertPortableConnectionUrl, storyboardConnectionsShareTarget as share, storyboardConnectionRestoreReview as review, validStoryboardConnectionReview } from '../qianmu-storyboard-connection-identity.js';
-import { createStoryboardDefaults, normalizeStoryboardConnectionProfile } from '../qianmu-storyboard.js';
-import { prepareStoryboardPackageDraft } from '../qianmu-storyboard-package-draft.js';
+import { assertPortableConnection, assertPortableConnectionUrl, storyboardConnectionsShareTarget as share, storyboardConnectionRestoreReview as review, validStoryboardConnectionReview } from '../features/storyboard/qianmu-storyboard-connection-identity.js';
+import { createStoryboardDefaults, normalizeStoryboardConnectionProfile } from '../features/storyboard/qianmu-storyboard.js';
+import { prepareStoryboardPackageDraft } from '../features/storyboard/qianmu-storyboard-package-draft.js';
 import { normalizeOpenAIImageCompatibility, parseOpenAICompatibleHeaders, filterOpenAIProviderOptions } from '../qianmu-openai-image-compat.js';
 import { fixture, file } from './fixtures/storyboard-bundle.mjs';
 

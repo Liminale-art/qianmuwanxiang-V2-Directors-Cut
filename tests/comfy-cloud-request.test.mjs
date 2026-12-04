@@ -11,7 +11,7 @@ import {imageChannelKey} from '../features/gallery/qianmu-image-channel.js';
 import {executeComfyCloudJob} from '../features/comfy/qianmu-comfy-cloud-execution.js';
 import {auditComfyWorkflow,requireComfyExecution} from '../features/comfy/qianmu-comfy-audit.js';
 import {prepareComfyWorkflow} from '../features/comfy/qianmu-comfy-workflow.js';
-import {resolveStoryboardJobModelIdentity,resolveStoryboardConnectionBinding} from '../qianmu-storyboard.js';
+import {resolveStoryboardJobModelIdentity,resolveStoryboardConnectionBinding} from '../features/storyboard/qianmu-storyboard.js';
 import {storyboardFunctionSource} from './helpers/storyboard-form-fixture.mjs';
 import {createComfyCloudService} from '../server/qianmu-comfy-cloud-service.js';
 import {imageGatewayErrorPayload} from '../server/qianmu-image-gateway.js';

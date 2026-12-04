@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import {openStoryboardCaptureChooser, closeStoryboardCaptureChooser} from '../qianmu-storyboard-capture-view.js';
 import {loadLocalChunk} from '../qianmu-feature-runtime.js';
-import {normalizeStoryboardParagraphSelection} from '../qianmu-storyboard.js';
+import {normalizeStoryboardParagraphSelection} from '../features/storyboard/qianmu-storyboard.js';
 import {textCollectionDom} from './helpers/text-collection-dom.mjs';
 
 const entry = await readFile(new URL('../index.js', import.meta.url), 'utf8');

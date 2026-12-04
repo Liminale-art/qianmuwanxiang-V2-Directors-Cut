@@ -4,7 +4,7 @@ import {
   buildStoryboardProviderPlan,
   normalizeStoryboardState,
   summarizeStoryboardGenerationDemand,
-} from '../qianmu-storyboard.js';
+} from '../features/storyboard/qianmu-storyboard.js';
 
 const browserSource = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 

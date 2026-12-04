@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import {galleryMembershipSnapshot} from '../features/gallery/qianmu-gallery-membership.js';
 import * as casting from '../features/character/qianmu-character-casting.js';
 import * as world from '../qianmu-world-shot.js';
-import * as core from '../qianmu-storyboard.js';
+import * as core from '../features/storyboard/qianmu-storyboard.js';
 import {projectNewComfyExecution} from '../features/comfy/qianmu-comfy-new-execution.js';
 import * as decisions from '../qianmu-director-decision.js';
 import * as orders from '../qianmu-director-work-order.js';
@@ -29,9 +29,9 @@ import {imageAttemptScopeKey,claimImageAttempt,preflightImageAttempts,importImag
 import {createEnsembleStorage} from '../features/ensemble/qianmu-ensemble-storage.js';
 import {planCharacterReference,assertCharacterReferencePlan,characterReferenceNotice} from '../features/character/qianmu-character-reference.js';
 import {installWorldComfyAuto} from './helpers/world-comfy-auto-fixture.mjs';
-import {createStoryboardQueueWindow} from '../qianmu-storyboard-queue-window.js';
-import {startStoryboardQueueWindowBatch} from '../qianmu-storyboard-queue-batch.js';
-import * as variantRecovery from '../qianmu-storyboard-variant-recovery.js';
+import {createStoryboardQueueWindow} from '../features/storyboard/qianmu-storyboard-queue-window.js';
+import {startStoryboardQueueWindowBatch} from '../features/storyboard/qianmu-storyboard-queue-batch.js';
+import * as variantRecovery from '../features/storyboard/qianmu-storyboard-variant-recovery.js';
 
 const copy=value=>JSON.parse(JSON.stringify(value));
 export function worldEnvironment() {

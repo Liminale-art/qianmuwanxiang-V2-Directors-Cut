@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { captureStoryboardResourceBundle } from '../../qianmu-storyboard-bundle-resources.js';
+import { captureStoryboardResourceBundle } from '../../features/storyboard/qianmu-storyboard-bundle-resources.js';
 import { normalizeComfyLibraryDocument, inspectComfyLibraryDocument } from '../../features/comfy/qianmu-comfy-library.js';
 import { COMFY_LIBRARY_BACKUP_SCHEMA } from '../../features/comfy/qianmu-comfy-library-backup.js';
 import { COMFY_POOL_BACKUP_SCHEMA } from '../../features/comfy/qianmu-comfy-pool-backup.js';

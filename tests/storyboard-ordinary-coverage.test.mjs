@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
-import * as core from '../qianmu-storyboard.js';
-import * as contract from '../qianmu-storyboard-contract.js';
-import {captureStoryboardContinuation,saveStoryboardContinuation} from '../qianmu-storyboard-continuation.js';
-import {createStoryboardStreamMoment} from '../qianmu-storyboard-stream-moment.js?v=1.59.224';
+import * as core from '../features/storyboard/qianmu-storyboard.js';
+import * as contract from '../features/storyboard/qianmu-storyboard-contract.js';
+import {captureStoryboardContinuation,saveStoryboardContinuation} from '../features/storyboard/qianmu-storyboard-continuation.js';
+import {createStoryboardStreamMoment} from '../features/storyboard/qianmu-storyboard-stream-moment.js?v=1.59.224';
 // Match compiler-sources' pinned imports: coverage receipts belong to its ESM
 // instance, not a second WeakMap selected from the current release manifest.
-import {verifyStoryboardStreamReference} from '../qianmu-storyboard-stream-reference.js?v=1.59.414';
-import {readStoryboardStreamCoverage,configureStoryboardStreamCoverage,filterStoryboardStreamCoveredNarrative,storyboardStreamCoverageScope,storyboardStreamStyleHistory} from '../qianmu-storyboard-stream-coverage.js?v=1.59.414';
+import {verifyStoryboardStreamReference} from '../features/storyboard/qianmu-storyboard-stream-reference.js?v=1.59.414';
+import {readStoryboardStreamCoverage,configureStoryboardStreamCoverage,filterStoryboardStreamCoveredNarrative,storyboardStreamCoverageScope,storyboardStreamStyleHistory} from '../features/storyboard/qianmu-storyboard-stream-coverage.js?v=1.59.414';
 const copy=value=>JSON.parse(JSON.stringify(value));
 const namespace='st-user:test';
 async function fixture({legacy=false}={}){

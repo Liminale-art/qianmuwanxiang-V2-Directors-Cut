@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as selection from '../features/comfy/qianmu-comfy-selection.js';
-import { STORYBOARD_NARRATIVE_LAYERS } from '../qianmu-storyboard.js';
+import { STORYBOARD_NARRATIVE_LAYERS } from '../features/storyboard/qianmu-storyboard.js';
 import { recipesFixture, namespace } from './helpers/comfy-route-fixture.mjs';
 
 async function fixture(){

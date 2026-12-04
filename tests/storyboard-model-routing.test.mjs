@@ -4,7 +4,7 @@ import {
   STORYBOARD_MODEL_REGISTRY,
   createStoryboardDefaults,
   normalizeStoryboardState,
-} from '../qianmu-storyboard.js';
+} from '../features/storyboard/qianmu-storyboard.js';
 
 const browserSource = fs.readFileSync(new URL('../index.js', import.meta.url), 'utf8');
 const routeSource = fs.readFileSync(new URL('../features/ensemble/qianmu-ensemble-route-view.js', import.meta.url), 'utf8');

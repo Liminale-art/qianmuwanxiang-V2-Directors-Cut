@@ -5,7 +5,7 @@ import { normalizeComfyClassification, COMFY_CLASSIFICATION_VALUES } from './qia
 import { normalizeComfyAutoBinding, comfyAutoError } from './qianmu-comfy-auto-binding.js';
 import { assertComfyRouteNamespace, normalizeComfyRouteSelection, comfyRouteBindingKey } from './qianmu-comfy-route-contract.js';
 import { readPinnedComfyRouteWorkflow, applyComfyRouteRecipe } from '../../qianmu-comfy-route.js?v=1.59.414';
-import { normalizeStoryboardShotSpec, sanitizeStoryboardDiagnosticData } from '../../qianmu-storyboard.js?v=1.59.440';
+import { normalizeStoryboardShotSpec, sanitizeStoryboardDiagnosticData } from '../storyboard/qianmu-storyboard.js?v=1.59.440';
 import { normalizeStoryboardPromptFormats, resolveStoryboardPromptRendering } from '../../qianmu-prompt-formats.js';
 import { projectNewComfyExecution, COMFY_FRESH_EXECUTION_POLICY } from './qianmu-comfy-new-execution.js';
 

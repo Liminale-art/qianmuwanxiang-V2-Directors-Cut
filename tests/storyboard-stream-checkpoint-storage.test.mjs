@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createStAccountStorage} from '../qianmu-st-account-storage.js';
-import {createStoryboardStreamCheckpointStorage as create} from '../qianmu-storyboard-stream-checkpoint-storage.js';
+import {createStoryboardStreamCheckpointStorage as create} from '../features/storyboard/qianmu-storyboard-stream-checkpoint-storage.js';
 const owner={namespace:'st-user:checkpoint-fixture',chatKey:'chat-private-name',messageKey:'message',revisionId:'revision',planId:'plan'};
 const record=(i=1)=>({version:1,requestId:`request-${i}`,sourceDigest:String(i).repeat(64),prefixLength:10*i,status:'preparing',passes:i,updatedAt:Date.now()});
 const response=(value,status=200)=>new Response(typeof value==='string'?value:JSON.stringify(value),{status,headers:{'content-type':'application/json'}});

@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openStoryboardBundleRestoreRuntime, closeStoryboardBundleRestoreRuntime } from '../qianmu-storyboard-bundle-restore-runtime.js';
-import { renderStoryboardBundleReview } from '../qianmu-storyboard-bundle-view.js';
-import { createStoryboardEnvironmentReview } from '../qianmu-storyboard-environment-map.js';
+import { openStoryboardBundleRestoreRuntime, closeStoryboardBundleRestoreRuntime } from '../features/storyboard/qianmu-storyboard-bundle-restore-runtime.js';
+import { renderStoryboardBundleReview } from '../features/storyboard/qianmu-storyboard-bundle-view.js';
+import { createStoryboardEnvironmentReview } from '../features/storyboard/qianmu-storyboard-environment-map.js';
 import { randomUUID, createHash } from 'node:crypto';
 import {aliasFixture} from './fixtures/storyboard-user-aliases.mjs';
-import {captureStoryboardSubjectEvidence,storyboardSubjectTargets} from '../qianmu-storyboard-subject-evidence.js';
+import {captureStoryboardSubjectEvidence,storyboardSubjectTargets} from '../features/storyboard/qianmu-storyboard-subject-evidence.js';
 import {planBundleUserAliases,bundleUserAliasPage,bundleUserAliasSummary} from '../features/storyboard-bundle/qianmu-bundle-user-alias.js';
 import {mappingReceiptsFixture} from './fixtures/storyboard-mapping-receipts.mjs';
 import {captureBundleMappings} from '../features/storyboard-bundle/qianmu-bundle-mappings.js';

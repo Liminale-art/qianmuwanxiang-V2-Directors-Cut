@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import * as storyboard from '../qianmu-storyboard.js';
+import * as storyboard from '../features/storyboard/qianmu-storyboard.js';
 import * as preflight from '../features/comfy/qianmu-comfy-preflight.js';
-import * as contract from '../qianmu-storyboard-contract.js';
+import * as contract from '../features/storyboard/qianmu-storyboard-contract.js';
 import * as references from '../features/comfy/qianmu-comfy-references.js';
 import * as roles from '../features/comfy/qianmu-comfy-character-plan.js';
 import {job as roleJob,namespace as roleNamespace} from './helpers/comfy-character-fixture.mjs';

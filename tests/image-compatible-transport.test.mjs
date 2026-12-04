@@ -6,7 +6,7 @@ import { prepareImageTransportRequest } from '../features/gallery/qianmu-image-t
 import { generateDirectImage, checkDirectImageConnection, listDirectImageModels, isDirectImageTransportError } from '../features/gallery/qianmu-image-direct.js';
 import { generateImage, sanitizeImageRequest, checkImageConnection, listImageModels, imageGatewayCapabilities } from '../server/qianmu-image-gateway.js';
 import { probeQianmuImageCapabilities, checkQianmuImageProtocolBinding, checkQianmuImageModelBinding } from '../qianmu-service-capabilities.js';
-import { buildStoryboardProviderPlan, resolveStoryboardModelBinding } from '../qianmu-storyboard.js';
+import { buildStoryboardProviderPlan, resolveStoryboardModelBinding } from '../features/storyboard/qianmu-storyboard.js';
 
 const png = Buffer.from([137,80,78,71,13,10,26,10,1,2,3,4]);
 const reference = () => ({ data:png.toString('base64'), mime:'image/png', name:'offline.png' });

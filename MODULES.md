@@ -3,7 +3,7 @@
 > 由 `scripts/generate-module-map.mjs` 生成，勿手改；新增或删除根目录文件后运行 `node scripts/generate-module-map.mjs`。
 > 只是导航：文件仍平铺在根目录，分组按文件名前缀推断，“首行说明”取自文件开头注释（无则留空）。“发行”指是否列入 `release-files.json`。
 
-根目录文件 259 个，其中 `qianmu-*` 模块 243 个。
+根目录文件 168 个，其中 `qianmu-*` 模块 152 个。
 
 ## 入口、宿主与安装
 
@@ -35,7 +35,7 @@
 | `assets/tab-icons/` | 2 |
 | `bundle/` | 210 |
 | `evaluation/` | 2 |
-| `features/` | 464 |
+| `features/` | 555 |
 | `scripts/` | 160 |
 | `server/` | 66 |
 | `tests/` | 1089 |
@@ -56,7 +56,7 @@
 | `README.md` | 是 |  |
 | `THIRD_PARTY_NOTICES.md` | 是 |  |
 
-## 分镜（storyboard）（103）
+## 分镜（storyboard）（12）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
@@ -69,100 +69,9 @@
 | `qianmu-director-navigation.js` | 是 | Deferred user navigation only. Keep immutable identities, not DOM elements or |
 | `qianmu-director-save-confirmation.js` | 是 |  |
 | `qianmu-director-work-order.js` | 是 | 千幕·导演工作单。下游工种只接收已批准决策的有限投影，不再解释原始推演文本。 |
-| `qianmu-storyboard-bundle-configuration.js` | 是 |  |
-| `qianmu-storyboard-bundle-resources.js` | 是 |  |
-| `qianmu-storyboard-bundle-restore-runtime.js` | 是 |  |
-| `qianmu-storyboard-bundle-restore-worker.js` | 是 |  |
-| `qianmu-storyboard-bundle-restore.js` | 是 |  |
-| `qianmu-storyboard-bundle-runtime.js` | 是 |  |
-| `qianmu-storyboard-bundle-source.js` | 是 |  |
-| `qianmu-storyboard-bundle-view.js` | 是 |  |
-| `qianmu-storyboard-bundle-worker.js` | 是 |  |
-| `qianmu-storyboard-bundle.js` | 是 |  |
 | `qianmu-storyboard-capture-view.js` | 是 |  |
-| `qianmu-storyboard-chat-evidence.js` | 是 |  |
-| `qianmu-storyboard-compiler-diagnostics.js` | 是 | Safe summaries for preparation/stale-input exits use the existing log store. |
-| `qianmu-storyboard-compiler-result.js` | 是 | Lazy compiler-result adapter. It owns no host state, event subscriptions or |
-| `qianmu-storyboard-compiler-sources.js` | 是 |  |
-| `qianmu-storyboard-compiler-transport.js` | 是 | Chosen-API adapter; diagnostics travel through existing response callbacks. |
-| `qianmu-storyboard-complete-context.js` | 是 | Complete user-selected context goes only to the configured extraction API. |
-| `qianmu-storyboard-connection-identity.js` | 是 |  |
-| `qianmu-storyboard-continuation-host.js` | 是 | Observe only an explicit host continue. No polling, raw-token interpretation, |
-| `qianmu-storyboard-continuation-proof.js` | 是 |  |
-| `qianmu-storyboard-continuation.js` | 是 | Only an observed host "continue" may bridge reply generations. No text-only |
-| `qianmu-storyboard-continuity-events.js` | 是 |  |
-| `qianmu-storyboard-continuity-link.js` | 是 |  |
-| `qianmu-storyboard-continuity-source.js` | 是 |  |
-| `qianmu-storyboard-continuity-store.js` | 是 |  |
-| `qianmu-storyboard-contract.js` | 是 |  |
-| `qianmu-storyboard-delivery-drain.js` | 是 | Receive only the selected ST account's pending pictures into its current chat. |
-| `qianmu-storyboard-environment-map.js` | 是 |  |
 | `qianmu-storyboard-export-scope-view.js` | 是 |  |
-| `qianmu-storyboard-export-scope.js` | 是 |  |
-| `qianmu-storyboard-floor-capture.js` | 是 |  |
-| `qianmu-storyboard-floor-take-receipt.js` | 是 | Compact chat metadata, independent of deletable gallery images. These receipts |
-| `qianmu-storyboard-floor-take-scope.js` | 是 |  |
-| `qianmu-storyboard-floor-take-source.js` | 是 |  |
-| `qianmu-storyboard-floor-take.js` | 是 | A floor retake is an immutable receipt attached to the original jobs/images. |
-| `qianmu-storyboard-focused-extraction.js` | 是 |  |
-| `qianmu-storyboard-focused-input.js` | 是 | Compact representation, not summarization: every character of each selected |
-| `qianmu-storyboard-inline-reading.js` | 是 | The reading surface has one vertical slot per narrative shot. Only versions |
-| `qianmu-storyboard-legacy-vibes.js` | 是 |  |
-| `qianmu-storyboard-limits.js` | 是 | Per-floor narrative shots are independent of provider variants and concurrency. |
-| `qianmu-storyboard-link-review-view.js` | 是 |  |
-| `qianmu-storyboard-link-review.js` | 是 |  |
-| `qianmu-storyboard-mapping-contract.js` | 是 | Compact metadata only. Full receipts are verified and serialized in a short-lived Worker. |
-| `qianmu-storyboard-mapping-registry.js` | 是 |  |
-| `qianmu-storyboard-mapping-view.js` | 是 |  |
-| `qianmu-storyboard-nav-lifecycle.js` | 是 | Preserve only the optional glass navigation, never page content or renderer-owned state. |
-| `qianmu-storyboard-ordinary-continuation.js` | 是 | Old ordinary jobs retain their original revision and budget. A saved v2 |
-| `qianmu-storyboard-ordinary-moment.js` | 是 |  |
-| `qianmu-storyboard-original-recovery.js` | 是 | Bounded recovery of known original tasks. This coordinator has no submission, |
-| `qianmu-storyboard-package-assets.js` | 是 |  |
-| `qianmu-storyboard-package-draft.js` | 是 |  |
-| `qianmu-storyboard-package-fields.js` | 是 |  |
-| `qianmu-storyboard-package-history.js` | 是 |  |
-| `qianmu-storyboard-package-input.js` | 是 |  |
-| `qianmu-storyboard-package-journal.js` | 是 |  |
-| `qianmu-storyboard-package-mutation.js` | 是 |  |
-| `qianmu-storyboard-package-presets.js` | 是 |  |
-| `qianmu-storyboard-package-relations.js` | 是 |  |
-| `qianmu-storyboard-package-runtime.js` | 是 |  |
-| `qianmu-storyboard-package-security.js` | 是 |  |
-| `qianmu-storyboard-package-stage.js` | 是 |  |
-| `qianmu-storyboard-package-worker.js` | 是 |  |
-| `qianmu-storyboard-persona-world.js` | 是 | Binding metadata only. No host imports, worldbook reads, persistence or activation scan. |
-| `qianmu-storyboard-preparation-guard.js` | 是 | Preparation input ownership only: no storage, model or startup side effects. |
-| `qianmu-storyboard-queue-batch.js` | 是 | A prepared batch owns its jobs and takes only one queue permit at a time. |
-| `qianmu-storyboard-queue-window.js` | 是 | Only the jobs already accepted by the ordinary queue occupy its eight slots. |
-| `qianmu-storyboard-resource-origins.js` | 是 |  |
-| `qianmu-storyboard-restore-storage-runtime.js` | 是 |  |
-| `qianmu-storyboard-restore-storage-view.js` | 是 |  |
-| `qianmu-storyboard-restore-storage-worker.js` | 是 |  |
-| `qianmu-storyboard-restore-storage.js` | 是 |  |
-| `qianmu-storyboard-result-inbox.js` | 是 | Only accepted original-image bytes cross an ST account switch. Recipes and |
-| `qianmu-storyboard-source-proof.js` | 是 | Shared source primitives. Kept separate so ordinary and streaming source |
-| `qianmu-storyboard-stream-attempt.js` | 是 |  |
-| `qianmu-storyboard-stream-checkpoint-storage.js` | 是 |  |
-| `qianmu-storyboard-stream-coverage.js` | 是 |  |
-| `qianmu-storyboard-stream-final-storage.js` | 是 |  |
-| `qianmu-storyboard-stream-final.js` | 是 |  |
-| `qianmu-storyboard-stream-host.js` | 是 |  |
-| `qianmu-storyboard-stream-jobs.js` | 是 | Consume one live compiler handoff without borrowing the editable workbench. |
-| `qianmu-storyboard-stream-lineage.js` | 是 |  |
-| `qianmu-storyboard-stream-moment.js` | 是 |  |
-| `qianmu-storyboard-stream-readiness.js` | 是 | A readiness proof narrows an already captured source. It never discovers new |
-| `qianmu-storyboard-stream-recovery.js` | 是 |  |
-| `qianmu-storyboard-stream-reference.js` | 是 | Persist only a bounded source proof, never a second copy of private prose. |
-| `qianmu-storyboard-stream-scheduler.js` | 是 |  |
-| `qianmu-storyboard-stream-source.js` | 是 |  |
-| `qianmu-storyboard-subject-evidence.js` | 是 |  |
-| `qianmu-storyboard-subject-map.js` | 是 |  |
 | `qianmu-storyboard-utils.js` | 是 | 千幕·分镜 - 工具函数模块 |
-| `qianmu-storyboard-variant-recovery.js` | 是 |  |
-| `qianmu-storyboard-worldbook-view.js` | 是 | Pure markup: the caller owns worldbook reads, draft selection and confirmation. |
-| `qianmu-storyboard-worldbooks.js` | 是 |  |
-| `qianmu-storyboard.js` | 是 |  |
 
 ## Comfy／RunningHub 出图（5）
 

@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import { createHash } from 'node:crypto';
 import * as refs from '../features/comfy/qianmu-comfy-references.js';
 import { normalizeComfyReferenceSelection, comfyReferencePath } from '../features/comfy/qianmu-comfy-reference-contract.js';
-import { normalizeStoryboardState, normalizeStoryboardParameterProfile, sanitizeStoryboardSnapshot, createStoryboardDefaults } from '../qianmu-storyboard.js';
+import { normalizeStoryboardState, normalizeStoryboardParameterProfile, sanitizeStoryboardSnapshot, createStoryboardDefaults } from '../features/storyboard/qianmu-storyboard.js';
 import { prepareComfyReadiness, inspectComfyDefinitions } from '../features/comfy/qianmu-comfy-readiness.js';
 import { checkComfyConfiguration } from '../features/comfy/qianmu-comfy-preflight.js';
 import { inspectComfyImageExecution, auditComfyWorkflow } from '../features/comfy/qianmu-comfy-audit.js';

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as core from '../qianmu-storyboard.js';
+import * as core from '../features/storyboard/qianmu-storyboard.js';
 const copy=value=>JSON.parse(JSON.stringify(value));
 const ids=rows=>rows.map(row=>row.id);
 function fixture(){

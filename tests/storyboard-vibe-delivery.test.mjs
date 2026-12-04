@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import { generateDirectImage } from '../features/gallery/qianmu-image-direct.js';
 import { generateImage } from '../server/qianmu-image-gateway.js';
-import * as core from '../qianmu-storyboard.js';
+import * as core from '../features/storyboard/qianmu-storyboard.js';
 import {prepareStoryboardVibes} from '../features/vibe/qianmu-vibe-prepare.js';
 import {createVibeAssetOperations} from '../features/vibe/qianmu-vibe-assets-worker.js';
 import {parseNovelVibeFile} from '../features/vibe/qianmu-vibe-file.js';

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
-import {captureStoryboardContinuitySource as capture} from '../qianmu-storyboard-continuity-source.js';
+import {captureStoryboardContinuitySource as capture} from '../features/storyboard/qianmu-storyboard-continuity-source.js';
 const roster={branches:[{id:'now',layer:'present'}],subjectIds:['A']};
 const event={id:'coat',branchId:'now',paragraphId:'P1',subjectId:'A',category:'outfit',key:'coat',value:'off',persistence:'persistent',evidence:'A脱下外套。'};
 const target={branchId:'now',paragraphId:'P1',evidence:'A脱下外套。'};

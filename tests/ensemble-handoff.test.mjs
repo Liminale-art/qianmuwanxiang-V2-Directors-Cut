@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeStoryboardShotSpec} from '../qianmu-storyboard.js';
+import {normalizeStoryboardShotSpec} from '../features/storyboard/qianmu-storyboard.js';
 import {attachEnsembleCompilerResult,sealEnsembleCompilerResult,resolveEnsembleCompiledRoutes} from './helpers/ensemble-handoff-runtime.mjs';
 const copy=value=>JSON.parse(JSON.stringify(value));
 function fixture(count=3){

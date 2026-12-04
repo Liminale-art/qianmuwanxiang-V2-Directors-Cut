@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 
 const root=new URL('../',import.meta.url);
 const files=new Set(['style.css','features/text-collection/qianmu-text-collection-floor.css','qianmu-theme-skins.css',
-  'qianmu-storyboard-worldbooks.js','qianmu-storyboard-persona-world.js','qianmu-storyboard-worldbook-view.js',
+  'features/storyboard/qianmu-storyboard-worldbooks.js','features/storyboard/qianmu-storyboard-persona-world.js','features/storyboard/qianmu-storyboard-worldbook-view.js',
   'qianmu-appearance-session.js','qianmu-appearance-runtime.js','qianmu-appearance-settings.js','qianmu-appearance-portals.js',
   'qianmu-classic-palettes.js','qianmu-theme-surfaces.js','qianmu-theme-palette.js','qianmu-input-boundary.js','qianmu-icon-renderer.js']);
 const html=`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

@@ -6,7 +6,7 @@ import {
   createStoryboardTaskState,
   normalizeStoryboardState,
   transitionStoryboardTaskState,
-} from '../qianmu-storyboard.js';
+} from '../features/storyboard/qianmu-storyboard.js';
 
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 

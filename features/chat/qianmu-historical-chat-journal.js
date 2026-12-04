@@ -1,7 +1,7 @@
 import { chatCharacterReceiptTarget } from './qianmu-chat-character-receipt.js';
 import { chatGalleryReceiptText } from './qianmu-chat-gallery-receipt.js';
 import { projectChatGalleryState } from './qianmu-chat-gallery-state.js';
-import { inspectStoryboardChatEvidence } from '../../qianmu-storyboard-chat-evidence.js';
+import { inspectStoryboardChatEvidence } from '../storyboard/qianmu-storyboard-chat-evidence.js';
 import { assertJsonInputBounds } from '../../qianmu-json-input.js';
 import { vibeDigest } from '../vibe/qianmu-vibe-file.js';
 import { inspectGalleryWriteProposal,GALLERY_WRITE_PROPOSAL_KIND } from '../gallery/qianmu-gallery-write-proposal.js';

@@ -9,7 +9,7 @@ import {adaptProductionPacketToNarrativeLedgerEntry} from '../qianmu-narrative-l
 import {scoreNarrativeDirectorCandidate} from '../qianmu-director-candidate.js';
 import {createAutomaticWorldDirectorDecision} from '../qianmu-director-decision.js';
 import {createDirectorWorkOrder,directorWorkOrderToStoryboardShot} from '../qianmu-director-work-order.js';
-import {normalizeStoryboardShotSpec} from '../qianmu-storyboard.js';
+import {normalizeStoryboardShotSpec} from '../features/storyboard/qianmu-storyboard.js';
 import {createImageAdmission,createImageAdmissionIdentity,createImageHistorySeeds} from '../qianmu-image-admission.js';
 import {imageAttemptScopeKey,claimImageAttempt,beginImageAttempt,continueImageAttempt,settleImageAttempt,importImageAttempts,summarizeImageAttempts} from '../features/gallery/qianmu-image-attempts.js';
 const namespace='st-user:world-test',chatKey='chat-a';

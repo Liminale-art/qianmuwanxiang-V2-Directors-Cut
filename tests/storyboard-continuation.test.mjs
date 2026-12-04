@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
 import vm from 'node:vm';
-import * as core from '../qianmu-storyboard.js';
+import * as core from '../features/storyboard/qianmu-storyboard.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
-import {captureStoryboardContinuation as capture,prepareStoryboardContinuation as prepare,saveStoryboardContinuation as save,normalizeStoryboardContinuationLinks as normalize,storyboardContinuationPath as path} from '../qianmu-storyboard-continuation.js';
-import {createStoryboardMessageReference as reference,resolveStoryboardMessageReference as resolve,normalizeStoryboardMessageReference as normalizeRef} from '../qianmu-storyboard.js';
+import {captureStoryboardContinuation as capture,prepareStoryboardContinuation as prepare,saveStoryboardContinuation as save,normalizeStoryboardContinuationLinks as normalize,storyboardContinuationPath as path} from '../features/storyboard/qianmu-storyboard-continuation.js';
+import {createStoryboardMessageReference as reference,resolveStoryboardMessageReference as resolve,normalizeStoryboardMessageReference as normalizeRef} from '../features/storyboard/qianmu-storyboard.js';
 import {importCurrentRuntime} from './helpers/current-runtime.mjs';
-const {captureStoryboardStreamFrame,createStoryboardStreamMessageReference} = await importCurrentRuntime('qianmu-storyboard-stream-source.js');
-import {storyboardStreamGeneration as generation,storyboardStreamDigest as digest,storyboardStreamFingerprint as fingerprint,storyboardStreamGenerationInput,verifyStoryboardStreamReference as verify} from '../qianmu-storyboard-stream-reference.js';
+const {captureStoryboardStreamFrame,createStoryboardStreamMessageReference} = await importCurrentRuntime('features/storyboard/qianmu-storyboard-stream-source.js');
+import {storyboardStreamGeneration as generation,storyboardStreamDigest as digest,storyboardStreamFingerprint as fingerprint,storyboardStreamGenerationInput,verifyStoryboardStreamReference as verify} from '../features/storyboard/qianmu-storyboard-stream-reference.js';
 const copy=value=>JSON.parse(JSON.stringify(value));
 const deferred=()=>{let resolve;return {promise:new Promise(yes=>{resolve=yes;}),resolve:value=>resolve(value)};};
 function fixture(){

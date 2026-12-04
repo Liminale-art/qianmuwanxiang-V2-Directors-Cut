@@ -7,7 +7,7 @@ import {createCharacterArchiveStore} from '../features/character/qianmu-characte
 import {renderCharacterArchive,saveCharacterReference,createCharacterArchiveController} from '../qianmu-character-archive-view.js';
 import {implementation} from './helpers/comfy-character-fixture.mjs';
 import {ICONSAX_GLYPH_NAMES,ICONSAX_ICON_MARKUP} from '../qianmu-icon-renderer.js';
-import {normalizeStoryboardState} from '../qianmu-storyboard.js';
+import {normalizeStoryboardState} from '../features/storyboard/qianmu-storyboard.js';
 import {storyboardFunctionSource} from './helpers/storyboard-form-fixture.mjs';
 const document=()=>({...archive.newCharacterArchive('char'),name:'Alice',aliases:['Al','阿莉'],imagegen:{appearance:'black hair',negative:'',sensitiveAppearance:'private field',reference:null}});
 

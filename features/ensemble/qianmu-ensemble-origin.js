@@ -1,7 +1,7 @@
 // Descriptive style provenance, not an admission receipt or scene-continuity
 // proof. A future consumer must verify the accepted job, its source window and
 // fresh bindings independently. Never infer this identity from a route/name.
-import {assertStoryboardStructureBytes} from '../../qianmu-storyboard-limits.js';
+import {assertStoryboardStructureBytes} from '../storyboard/qianmu-storyboard-limits.js';
 export const ENSEMBLE_STYLE_ORIGIN_SCHEMA='qianmu.ensemble.style-origin.v1';
 const keys=['schema','namespace','chatKey','preparationId','selectionRevision','shotId','schemeId','revision','bindingKey','executionAuthorized'];
 const fail=()=>{throw Object.assign(Error('镜组风格来源记录无效'),{code:'ensemble_style_origin',submissionState:'not_submitted'});};

@@ -1,7 +1,7 @@
 // World-camera preparation only. No autonomous inference, archive mutation or media submission.
 export {createWorldPromptAttempt} from './features/character/qianmu-world-prompt-diagnostics.js?v=1.59.414';
 import {applyCharacterCasting,characterCastingInput} from './features/character/qianmu-character-casting.js?v=1.59.202';
-import {normalizeStoryboardShotSpec} from './qianmu-storyboard.js?v=1.59.440';
+import {normalizeStoryboardShotSpec} from './features/storyboard/qianmu-storyboard.js?v=1.59.440';
 import {applyCharacterReferenceChoice,renderCharacterReferencePicker} from './features/character/qianmu-character-reference.js?v=1.59.202';
 import {STORYBOARD_STILL_EXPRESSION_INSTRUCTIONS,STORYBOARD_WORLD_STILL_INSTRUCTION,storyboardStillFormatInstructions} from './qianmu-still-frame-instructions.js?v=1.59.439';
 import {galleryKeywordSchema,GALLERY_KEYWORD_INSTRUCTION} from './features/gallery/qianmu-gallery-keywords.js';

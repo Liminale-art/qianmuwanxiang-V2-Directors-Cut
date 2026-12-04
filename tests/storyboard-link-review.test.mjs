@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { createStoryboardLinkReview } from '../qianmu-storyboard-link-review.js';
-import * as mutation from '../qianmu-storyboard-package-mutation.js';
+import { createStoryboardLinkReview } from '../features/storyboard/qianmu-storyboard-link-review.js';
+import * as mutation from '../features/storyboard/qianmu-storyboard-package-mutation.js';
 import { storyboardFunctionSource } from './helpers/storyboard-form-fixture.mjs';
 
 function fixture() {

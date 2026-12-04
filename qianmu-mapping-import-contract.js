@@ -1,4 +1,4 @@
-import {validateMappingHead,mappingBytes} from './qianmu-storyboard-mapping-contract.js';
+import {validateMappingHead,mappingBytes} from './features/storyboard/qianmu-storyboard-mapping-contract.js';
 export const MAPPING_IMPORT_LIMIT=9*1048576+1024;
 export const isMappingImport=action=>action==='mapping-import-preview'||action==='mapping-import-apply';
 const exact=(value,fields)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===fields.length&&fields.every(key=>Object.hasOwn(value,key));

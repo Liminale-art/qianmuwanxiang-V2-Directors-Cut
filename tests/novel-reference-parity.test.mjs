@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateDirectImage } from '../features/gallery/qianmu-image-direct.js';
 import { generateImage } from '../server/qianmu-image-gateway.js';
-import { getStoryboardCapabilities } from '../qianmu-storyboard.js';
+import { getStoryboardCapabilities } from '../features/storyboard/qianmu-storyboard.js';
 
 const png = Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]), Buffer.from('image')]);
 const reference = { data: png.toString('base64'), mime: 'image/png' };

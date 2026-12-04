@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as draft from '../features/character/qianmu-character-chat-draft.js';
-import {createStoryboardMessageReference} from '../qianmu-storyboard.js';
+import {createStoryboardMessageReference} from '../features/storyboard/qianmu-storyboard.js';
 import {QIANMU_NARRATIVE_CONTEXT_SCHEMA} from '../qianmu-narrative-context.js';
 
 const owner={namespace:'st-user:alice',chatKey:'chat-a'},id='12345678-1234-4234-8234-123456789abc';

@@ -2,7 +2,7 @@
 import { CREATIVE_SYSTEM_PROMPT, CREATIVE_BLUEPRINT } from './qianmu-creative-prompts.js?v=1.59.484';
 import { createCreativeSchema } from './qianmu-creative-contract.js?v=1.59.484';
 import { DEFAULT_TTS_PROVIDER_ID, createTtsProviderDefaults } from './features/tts/qianmu-tts-providers.js';
-import { createStoryboardDefaults } from './qianmu-storyboard.js?v=1.59.440';
+import { createStoryboardDefaults } from './features/storyboard/qianmu-storyboard.js?v=1.59.440';
 
 export const DEFAULT_BLUEPRINT = CREATIVE_BLUEPRINT;
 export const DEFAULT_SYSTEM_PROMPT = CREATIVE_SYSTEM_PROMPT;

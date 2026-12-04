@@ -6,7 +6,7 @@ import * as sources from '../features/character/qianmu-world-source.js';
 import * as packets from '../qianmu-production-packet.js';
 import * as decisions from '../qianmu-director-decision.js';
 import * as orders from '../qianmu-director-work-order.js';
-import * as core from '../qianmu-storyboard.js';
+import * as core from '../features/storyboard/qianmu-storyboard.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 const functionOnly = name => section(name).split(/\r?\n\}/)[0]+'\n}';
 const copy=value=>JSON.parse(JSON.stringify(value));

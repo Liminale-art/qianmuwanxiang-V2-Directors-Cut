@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
-import {createStoryboardContinuationHost} from '../qianmu-storyboard-continuation-host.js';
-import {createStoryboardMessageReference,resolveStoryboardMessageReference} from '../qianmu-storyboard.js';
+import {createStoryboardContinuationHost} from '../features/storyboard/qianmu-storyboard-continuation-host.js';
+import {createStoryboardMessageReference,resolveStoryboardMessageReference} from '../features/storyboard/qianmu-storyboard.js';
 import {importCurrentRuntime} from './helpers/current-runtime.mjs';
-const {readStoryboardContinuationLinks,storyboardContinuationSavePending} = await importCurrentRuntime('qianmu-storyboard-continuation-proof.js');
+const {readStoryboardContinuationLinks,storyboardContinuationSavePending} = await importCurrentRuntime('features/storyboard/qianmu-storyboard-continuation-proof.js');
 import {acquireChatSaveLock,releaseChatSaveLock} from '../features/chat/qianmu-chat-save-lock.js';
 const copy=value=>JSON.parse(JSON.stringify(value));
 const deferred=()=>{let resolve;const promise=new Promise(yes=>{resolve=yes;});return{promise,resolve};};

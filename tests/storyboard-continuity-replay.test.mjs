@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createStoryboardMessageReference} from '../qianmu-storyboard.js';
-import {replayStoryboardContinuityAt as replay} from '../qianmu-storyboard-continuity-events.js';
+import {createStoryboardMessageReference} from '../features/storyboard/qianmu-storyboard.js';
+import {replayStoryboardContinuityAt as replay} from '../features/storyboard/qianmu-storyboard-continuity-events.js';
 const paragraphs=[{id:'P1',text:'A穿着外套。'},{id:'P2',text:'A拿起杯子。A脱下外套。'},{id:'P3',text:'A回忆自己穿着蓝色外套。'},{id:'P4',text:'A回过神继续聊天。'},{id:'P5',text:'A放下杯子。'}];
 const scope=()=>({chatKey:'chat',messageRef:createStoryboardMessageReference({chatKey:'chat',floor:3,message:{mes:paragraphs.map(p=>p.text).join('\n'),name:'A'},now:1}),paragraphs:structuredClone(paragraphs),branches:[{id:'now',layer:'present'},{id:'memory',layer:'memory'}],subjectIds:['A']});
 const event=(id,paragraphId,evidence,extra={})=>({id,paragraphId,evidence,branchId:'now',subjectId:'A',category:'outfit',key:'coat',value:'on',persistence:'persistent',...extra});

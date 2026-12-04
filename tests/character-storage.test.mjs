@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import {runStorageInventoryJobs} from '../qianmu-storage-backup-view.js';
 import {renderStorageCard} from '../qianmu-storage-card.js';
 import { summarizeCharacterStorage, validateCharacterStorageSummary, collectCharacterStorage } from '../features/character/qianmu-character-storage.js';
-import { runRestoreStorage } from '../qianmu-storyboard-restore-storage-runtime.js';
+import { runRestoreStorage } from '../features/storyboard/qianmu-storyboard-restore-storage-runtime.js';
 import { storyboardFunctionSource as section } from './helpers/storyboard-form-fixture.mjs';
 const namespace='st-user:character-storage',clone=structuredClone,size=value=>Buffer.byteLength(JSON.stringify(value));
 function fixture(){

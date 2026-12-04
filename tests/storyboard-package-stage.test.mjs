@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {buildStoryboardVibePackage} from '../qianmu-storyboard-package-assets.js';
-import {parseStoryboardPackageText,inspectStoryboardPackageFile,STORYBOARD_PACKAGE_INPUT_LIMIT} from '../qianmu-storyboard-package-input.js';
-import {createStoryboardPackageStage} from '../qianmu-storyboard-package-stage.js';
-import {validateStoryboardPackageCheckpoint} from '../qianmu-storyboard-package-journal.js';
+import {buildStoryboardVibePackage} from '../features/storyboard/qianmu-storyboard-package-assets.js';
+import {parseStoryboardPackageText,inspectStoryboardPackageFile,STORYBOARD_PACKAGE_INPUT_LIMIT} from '../features/storyboard/qianmu-storyboard-package-input.js';
+import {createStoryboardPackageStage} from '../features/storyboard/qianmu-storyboard-package-stage.js';
+import {validateStoryboardPackageCheckpoint} from '../features/storyboard/qianmu-storyboard-package-journal.js';
 import {parseNovelVibeFile,vibeDigest,vibeFilePreview} from '../features/vibe/qianmu-vibe-file.js';
 const namespace='st-user:destination',sourceNamespace='st-user:source',chatKey='chat-a';
 const image='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==';
@@ -137,7 +137,7 @@ test('checkpoint validation rejects forged phase, foreign keys, duplicate IDs an
 });
 
 test('asset staging modules have no network, fee replay, destructive removal or metadata commit routes',async()=>{
-  for(const file of ['qianmu-storyboard-package-input.js','qianmu-storyboard-package-stage.js']){
+  for(const file of ['features/storyboard/qianmu-storyboard-package-input.js','features/storyboard/qianmu-storyboard-package-stage.js']){
     const text=await readFile(new URL(`../${file}`,import.meta.url),'utf8');assert.doesNotMatch(text,/fetch\(|saveSettings\(|saveMetadata\(|\.remove\(|(?:store|objectStore\([^)]*\))\.delete\(|encoding-reserve|storyboardQueue/);
   }
 });

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ENSEMBLE_STYLE_ORIGIN_SCHEMA as schema,ensembleStyleOrigins,normalizeEnsembleStyleOrigin as normalize,retainEnsembleStyleOrigin as retain} from '../features/ensemble/qianmu-ensemble-origin.js';
-import {normalizeStoryboardState,sanitizeStoryboardSnapshot} from '../qianmu-storyboard.js';
-import {captureStoryboardHistoryData,assertStoryboardHistoryRetained} from '../qianmu-storyboard-package-history.js';
+import {normalizeStoryboardState,sanitizeStoryboardSnapshot} from '../features/storyboard/qianmu-storyboard.js';
+import {captureStoryboardHistoryData,assertStoryboardHistoryRetained} from '../features/storyboard/qianmu-storyboard-package-history.js';
 const copy=value=>JSON.parse(JSON.stringify(value));
 const receipt=()=>({namespace:'st-user:fixture',chatKey:'chat-a',preparationId:'prep-1',selectionRevision:'choice-2',executionAuthorized:false,
   assignments:[1,2,3].map(n=>({shotId:`S${n}`,schemeId:n===3?'current':`style-${n}`,revision:`r${n}`,bindingKey:String(n).repeat(64),reason:'fixture only',route:{baseUrl:'must not be copied'},apiKey:'must not be copied'}))});

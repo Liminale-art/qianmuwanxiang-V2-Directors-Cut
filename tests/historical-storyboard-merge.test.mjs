@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { historicalSourceFixture } from './helpers/historical-source-fixture.mjs';
 import { planHistoricalStoryboardMerge as plan } from '../features/chat/qianmu-historical-storyboard-merge.js';
-import { captureStoryboardChatEvidence } from '../qianmu-storyboard-chat-evidence.js';
+import { captureStoryboardChatEvidence } from '../features/storyboard/qianmu-storyboard-chat-evidence.js';
 import { createChatCharacterDraft } from '../features/character/qianmu-character-chat-draft.js';
 import { vibeDigest } from '../features/vibe/qianmu-vibe-file.js';
 import { captureHistoricalStoryboardSource } from '../features/chat/qianmu-historical-storyboard-source.js';

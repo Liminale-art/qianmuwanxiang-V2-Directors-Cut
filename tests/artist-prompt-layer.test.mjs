@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {captureStoryboardArtistPromptLayer as capture,retainStoryboardArtistPromptLayer as retain,resolveStoryboardArtistPromptBase as resolve} from '../qianmu-artist-prompt-layer.js';
-import {sanitizeStoryboardSnapshot} from '../qianmu-storyboard.js';
+import {sanitizeStoryboardSnapshot} from '../features/storyboard/qianmu-storyboard.js';
 import {renderArtistPromptReview} from '../qianmu-artist-prompt-review.js';
 import {createStoryboardFormFixture,storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 const layer={version:1,positivePrefix:'artist:old, quality',negativePrefix:'blur'};

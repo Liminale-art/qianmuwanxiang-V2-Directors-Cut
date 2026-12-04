@@ -4,9 +4,9 @@ import {readFile} from 'node:fs/promises';
 import {characterNativeFixture, namespace, document} from './helpers/character-native-fixture.mjs';
 import {captureCharacterWorkerStorage, characterWorkerStorageOptions} from '../features/character/qianmu-character-worker-storage.js';
 import {createCharacterArchiveStore} from '../features/character/qianmu-character-archive-store.js';
-import {runRestoreStorage} from '../qianmu-storyboard-restore-storage-runtime.js';
-import {runStoryboardBundle} from '../qianmu-storyboard-bundle-runtime.js';
-import {openStoryboardBundleRestoreRuntime} from '../qianmu-storyboard-bundle-restore-runtime.js';
+import {runRestoreStorage} from '../features/storyboard/qianmu-storyboard-restore-storage-runtime.js';
+import {runStoryboardBundle} from '../features/storyboard/qianmu-storyboard-bundle-runtime.js';
+import {openStoryboardBundleRestoreRuntime} from '../features/storyboard/qianmu-storyboard-bundle-restore-runtime.js';
 const origin = 'https://st.fixture.invalid';
 const turn = () => new Promise(resolve => setImmediate(resolve));
 const context = () => ({namespace, origin, csrf: 'synthetic'});
@@ -108,7 +108,7 @@ test('bundle restore runtime carries native scope independently from image-clien
 });
 
 test('all bundle and storage worker archive factories explicitly consume the validated native context', async () => {
-  for (const name of ['qianmu-storyboard-bundle-worker.js','qianmu-storyboard-bundle-restore-worker.js','qianmu-storyboard-restore-storage-worker.js']) {
+  for (const name of ['features/storyboard/qianmu-storyboard-bundle-worker.js','features/storyboard/qianmu-storyboard-bundle-restore-worker.js','features/storyboard/qianmu-storyboard-restore-storage-worker.js']) {
     const source = await readFile(new URL('../' + name, import.meta.url), 'utf8');
     assert.doesNotMatch(source, /createCharacterArchiveStore\(\)/); assert.match(source, /createCharacterArchiveStore\(\{native(?::\s*characterWorkerStorageOptions|\})/);
     if(name.includes('bundle'))assert.match(source,/createStoryboardPackageJournal\(\{native\}\)/);

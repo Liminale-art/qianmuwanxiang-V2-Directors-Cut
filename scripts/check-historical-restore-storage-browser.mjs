@@ -30,13 +30,13 @@ async function setup(page){
   await page.addStyleTag({content:'body{margin:0}#story-director-modal{display:block!important;position:relative!important;inset:auto!important;transform:none!important;width:100%;height:100dvh}'});
   await page.evaluate(async()=>{
     window.proposal=await(await fetch('/fixture')).json();window.namespace=proposal.namespace;window.active=true;window.wire=[];window.workers=[];
-    window.journal=(await import('/qianmu-storyboard-package-journal.js')).createStoryboardPackageJournal();
+    window.journal=(await import('/features/storyboard/qianmu-storyboard-package-journal.js')).createStoryboardPackageJournal();
     window.makeRecord=(await import('/features/chat/qianmu-historical-chat-journal.js')).createHistoricalChatMutation;
-    const {runRestoreStorage}=await import('/qianmu-storyboard-restore-storage-runtime.js');
+    const {runRestoreStorage}=await import('/features/storyboard/qianmu-storyboard-restore-storage-runtime.js');
     class ObservedWorker extends Worker{constructor(...args){super(...args);workers.push(this);this.addEventListener('message',event=>wire.push(structuredClone(event.data)));}terminate(){this.wasTerminated=true;super.terminate();}}
     window.run=(action,input={})=>runRestoreStorage(action,{namespace,guard:async()=>{if(!active)throw Error('page ended');},WorkerClass:ObservedWorker,...input});
     window.summary=()=>run('inspect');
-    window.manager=await import('/qianmu-storyboard-restore-storage-view.js');
+    window.manager=await import('/features/storyboard/qianmu-storyboard-restore-storage-view.js');
     window.open=()=>{window.view=manager.openRestoreStorageManager({parent:document.getElementById('story-director-modal'),chatHash:'a'.repeat(64),run,formatBytes:value=>value+' B'});};
     window.select=row=>({kind:row.kind,key:row.key,fingerprint:row.fingerprint});
   });

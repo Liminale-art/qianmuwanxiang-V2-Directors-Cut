@@ -7,7 +7,7 @@ import { CHARACTER_BACKUP_FILE_SCHEMA } from '../features/character/qianmu-chara
 import { COMFY_LIBRARY_BACKUP_SCHEMA, planComfyLibraryRestore } from '../features/comfy/qianmu-comfy-library-backup.js';
 import { normalizeComfyLibraryDocument, inspectComfyLibraryDocument } from '../features/comfy/qianmu-comfy-library.js';
 import { comfyWorkflowReferenceHash } from '../features/comfy/qianmu-comfy-references.js';
-import { validateResourceRestoreCheckpoint } from '../qianmu-storyboard-package-journal.js';
+import { validateResourceRestoreCheckpoint } from '../features/storyboard/qianmu-storyboard-package-journal.js';
 import { vibeDigest } from '../features/vibe/qianmu-vibe-file.js';
 import { renderCharacterArchive } from '../qianmu-character-archive-view.js';
 

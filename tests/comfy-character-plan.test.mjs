@@ -6,7 +6,7 @@ import {comfyWorkflowReferenceHash} from '../features/comfy/qianmu-comfy-referen
 import {prepareComfyWorkflow} from '../features/comfy/qianmu-comfy-workflow.js';
 import {newCharacterArchive,normalizeCharacterArchive,exportCharacterArchive,importCharacterArchive,characterIdentityProjection} from '../features/character/qianmu-character-archive.js';
 import {prepareCharacterCasting,applyCharacterCasting,normalizeCharacterCastingSnapshot,characterCastingInput} from '../features/character/qianmu-character-casting.js';
-import {normalizeStoryboardShotSpec,sanitizeStoryboardSnapshot} from '../qianmu-storyboard.js';
+import {normalizeStoryboardShotSpec,sanitizeStoryboardSnapshot} from '../features/storyboard/qianmu-storyboard.js';
 
 const copy = value=>JSON.parse(JSON.stringify(value));
 const receipt = {url:'/user/images/alice.png',name:'Alice',mime:'image/png',bytes:70,sha256:'a'.repeat(64)};

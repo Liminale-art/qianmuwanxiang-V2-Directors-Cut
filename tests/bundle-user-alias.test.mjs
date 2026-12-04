@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {aliasFixture,namespace,targetKey} from './fixtures/storyboard-user-aliases.mjs';
 import {planBundleUserAliases,inspectBundleUserAliasReceipt,bundleUserAliasPage} from '../features/storyboard-bundle/qianmu-bundle-user-alias.js';
-import {captureStoryboardSubjectEvidence,storyboardSubjectTargets} from '../qianmu-storyboard-subject-evidence.js';
-import {deriveStoryboardSubjectBindings,compareMappedStoryboardSubjects,createStoryboardSubjectMapReview,inspectStoryboardSubjectMapReview,normalizeStoryboardSubjectMappings,assertSubjectMappingTargetsUnambiguous} from '../qianmu-storyboard-subject-map.js';
+import {captureStoryboardSubjectEvidence,storyboardSubjectTargets} from '../features/storyboard/qianmu-storyboard-subject-evidence.js';
+import {deriveStoryboardSubjectBindings,compareMappedStoryboardSubjects,createStoryboardSubjectMapReview,inspectStoryboardSubjectMapReview,normalizeStoryboardSubjectMappings,assertSubjectMappingTargetsUnambiguous} from '../features/storyboard/qianmu-storyboard-subject-map.js';
 import {planCharacterLibraryRestore,validateCharacterLibraryBackup} from '../features/character/qianmu-character-library-backup.js';
 import {selectCharacterBinding} from '../features/character/qianmu-character-archive.js';
 import {comfyLibraryBackupDigest as digest} from '../features/comfy/qianmu-comfy-library-backup.js';
 import {createBundleSubjectMapReview,inspectBundleSubjectMapReview,bundleSubjectMapDetailRows} from '../features/storyboard-bundle/qianmu-bundle-subject-map.js';
-import {mappingHead,validateMappingDetail} from '../qianmu-storyboard-mapping-contract.js';
-import {runMappingRegistry} from '../qianmu-storyboard-mapping-registry.js';
+import {mappingHead,validateMappingDetail} from '../features/storyboard/qianmu-storyboard-mapping-contract.js';
+import {runMappingRegistry} from '../features/storyboard/qianmu-storyboard-mapping-registry.js';
 const sourceDigest='a'.repeat(64),chatHash='e'.repeat(64),renamedKey='user:/User Avatars/renamed%20persona.png';
 const clone=structuredClone;
 async function evidenceFor(library,{mutate=()=>{},extra=[]}={}){

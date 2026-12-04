@@ -1,10 +1,10 @@
 // Actual host entry, view, selection model, account guard and mutation contract.
 // Only ST context/persistence and the journal are replaced by synthetic memory.
 export async function installStoryboardLinkReviewFixture({ hostSource }) {
-    const view = await import('/qianmu-storyboard-link-review-view.js');
-    const model = await import('/qianmu-storyboard-link-review.js');
-    const mutation = await import('/qianmu-storyboard-package-mutation.js');
-    const assets = await import('/qianmu-storyboard-package-assets.js');
+    const view = await import('/features/storyboard/qianmu-storyboard-link-review-view.js');
+    const model = await import('/features/storyboard/qianmu-storyboard-link-review.js');
+    const mutation = await import('/features/storyboard/qianmu-storyboard-package-mutation.js');
+    const assets = await import('/features/storyboard/qianmu-storyboard-package-assets.js');
     const { createQianmuAppearanceSession } = await import('/qianmu-appearance-session.js');
     const { updateAppearancePreferences } = await import('/qianmu-appearance-settings.js');
     window.setup = async ({ family = 'classic', mode = 'light', empty = false } = {}) => {

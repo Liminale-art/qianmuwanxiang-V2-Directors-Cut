@@ -7,7 +7,7 @@ import {createNativeBundleCarrierStore} from '../features/storyboard-bundle/qian
 import {CARRIER_NATIVE_SLOT,CARRIER_PROOF_SLOT,CARRIER_PART_SLOT,CARRIER_ORIGINAL_SLOT,CARRIER_PART_BYTES,validateCarrierNativeIndex} from '../features/storyboard-bundle/qianmu-bundle-carrier-native-contract.js';
 import {bundleCarrierOriginalHead,bundleCarrierHead} from '../features/storyboard-bundle/qianmu-bundle-carrier-storage-contract.js';
 import {captureBundleCarriers,inspectBundleCarriers} from '../features/storyboard-bundle/qianmu-bundle-carriers.js';
-import {openStoryboardBundle} from '../qianmu-storyboard-bundle.js';
+import {openStoryboardBundle} from '../features/storyboard/qianmu-storyboard-bundle.js';
 import {createBundleCarrierProof,inspectBundleCarrierProof} from '../features/storyboard-bundle/qianmu-bundle-carrier.js';
 import {vibeDigest} from '../features/vibe/qianmu-vibe-file.js';
 import {mappingReceiptsFixture} from './fixtures/storyboard-mapping-receipts.mjs';

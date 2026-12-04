@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { sanitizeImageRequest } from '../server/qianmu-image-gateway.js';
-import { projectStoryboardProtocolParameters } from '../qianmu-storyboard.js';
+import { projectStoryboardProtocolParameters } from '../features/storyboard/qianmu-storyboard.js';
 import { storyboardFunctionSource } from './helpers/storyboard-form-fixture.mjs';
 
 const apiKey = 'private-key-must-not-be-in-snapshot-123456';

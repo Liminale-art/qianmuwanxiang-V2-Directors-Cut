@@ -58,7 +58,7 @@ async function initialise(page) {
     window.make = (options = {}) => createHistoricalChatSaveSession({ getContext: () => context, epoch: () => epoch, namespace: 'st-user:alice', account: async () => account,
       guard: async () => active, isCurrent: () => active, hostTimeoutMs: 100, ...options });
     window.session = make(); window.consent = { confirmed: true, scope: 'historical-chat-metadata-only' };
-    const { createStoryboardPackageJournal } = await import('/qianmu-storyboard-package-journal.js');
+    const { createStoryboardPackageJournal } = await import('/features/storyboard/qianmu-storyboard-package-journal.js');
     const { createHistoricalChatMutation } = await import('/features/chat/qianmu-historical-chat-journal.js');
     window.newJournal = (dbName = 'qianmu-history-browser') => createStoryboardPackageJournal({ dbName });
     window.makeRecord = createHistoricalChatMutation;

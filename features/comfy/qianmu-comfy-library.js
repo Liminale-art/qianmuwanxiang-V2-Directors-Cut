@@ -1,7 +1,7 @@
 // Account-scoped workflow documents. No generation or connection credentials.
 import {isStAccountStorageConfigured} from '../../qianmu-st-account-storage.js';
 import {createNativeComfyWorkflowStore} from './qianmu-comfy-native-store.js';
-import { sanitizeStoryboardWorkflow } from '../../qianmu-storyboard.js?v=1.59.440';
+import { sanitizeStoryboardWorkflow } from '../storyboard/qianmu-storyboard.js?v=1.59.440';
 import { inspectComfyWorkflow } from './qianmu-comfy-workflow.js?v=1.59.440';
 import { normalizeComfyClassification } from './qianmu-comfy-selection.js';
 import { RUNNINGHUB_INSTANCE_TYPES } from './qianmu-comfy-cloud-protocol.js';

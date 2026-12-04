@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createStoryboardMessageReference, resolveStoryboardMessageReference } from '../qianmu-storyboard.js';
+import { createStoryboardMessageReference, resolveStoryboardMessageReference } from '../features/storyboard/qianmu-storyboard.js';
 
 const strip = ref => ({ ...ref, createdAt: 0, updatedAt: 0 });
 const fresh = message => strip(createStoryboardMessageReference({ message: structuredClone(message), chatKey: 'c', floor: 0, now: 1 }));

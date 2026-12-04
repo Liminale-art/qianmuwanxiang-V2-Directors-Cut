@@ -10,7 +10,7 @@ import {
   directorWorkOrderToVoiceLines,
   normalizeDirectorWorkOrder,
 } from '../qianmu-director-work-order.js';
-import { normalizeStoryboardShotSpec, storyboardProductionContext } from '../qianmu-storyboard.js';
+import { normalizeStoryboardShotSpec, storyboardProductionContext } from '../features/storyboard/qianmu-storyboard.js';
 
 const candidate = {
   candidateId: 'candidate-a', owner: { chatKey: 'chat-a' }, entryId: 'simulation-packet-a',

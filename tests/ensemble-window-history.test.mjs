@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
-import * as contract from '../qianmu-storyboard-contract.js';
+import * as contract from '../features/storyboard/qianmu-storyboard-contract.js';
 import {importCurrentRuntime} from './helpers/current-runtime.mjs';
 const {readEnsembleWindowHistory} = await importCurrentRuntime('features/ensemble/qianmu-ensemble-history.js');
 import {createEnsembleStyleSession} from '../features/ensemble/qianmu-ensemble-selection.js';
 import {ensembleStyleOrigins} from '../features/ensemble/qianmu-ensemble-origin.js';
-import {normalizeStoryboardShotSpec} from '../qianmu-storyboard.js';
-import {createStoryboardStreamMoment} from '../qianmu-storyboard-stream-moment.js?v=1.59.224';
+import {normalizeStoryboardShotSpec} from '../features/storyboard/qianmu-storyboard.js';
+import {createStoryboardStreamMoment} from '../features/storyboard/qianmu-storyboard-stream-moment.js?v=1.59.224';
 import {response as basePlan} from './helpers/comfy-compiler-fixture.mjs';
 const copy=value=>JSON.parse(JSON.stringify(value));
 async function fixture({floor=2,referenceFloors=2,duplicate=false}={}){

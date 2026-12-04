@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {migrateGallerySnapshots,GALLERY_SNAPSHOT_BATCH} from '../features/gallery/qianmu-gallery-snapshot-migration.js';
 import {storyboardFunctionSource as fn} from './helpers/storyboard-form-fixture.mjs';
-import {storyboardRecipeRecordMetadata} from '../qianmu-storyboard.js';
+import {storyboardRecipeRecordMetadata} from '../features/storyboard/qianmu-storyboard.js';
 const test=(name,run)=>nodeTest(name,{timeout:15000},run);
 
 const rows=(n,size=8)=>Array.from({length:n},(_,i)=>({id:'image-'+i,chatKey:'chat',snapshot:{prompt:'p'+i,body:'x'.repeat(size)},future:{keep:true}}));

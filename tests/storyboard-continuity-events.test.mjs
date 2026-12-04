@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createStoryboardMessageReference} from '../qianmu-storyboard.js';
-import {bindStoryboardContinuityEvents as bind,STORYBOARD_CONTINUITY_EVENT_LIMITS as limits} from '../qianmu-storyboard-continuity-events.js';
+import {createStoryboardMessageReference} from '../features/storyboard/qianmu-storyboard.js';
+import {bindStoryboardContinuityEvents as bind,STORYBOARD_CONTINUITY_EVENT_LIMITS as limits} from '../features/storyboard/qianmu-storyboard-continuity-events.js';
 const paragraphs=[{id:'P1',text:'A穿着外套。'},{id:'P2',text:'A拿起杯子。随后A脱下外套。'},{id:'P3',text:'A想起旧日穿蓝外套的自己。'}];
 const options=()=>({chatKey:'chat-a',messageRef:createStoryboardMessageReference({chatKey:'chat-a',floor:2,message:{mes:paragraphs.map(p=>p.text).join('\n'),name:'A',swipe_id:0},now:10}),paragraphs:structuredClone(paragraphs),branches:[{id:'now',layer:'present'},{id:'memory-1',layer:'memory'}],subjectIds:['A']});
 const event=(extra={})=>({id:'coat-off',branchId:'now',paragraphId:'P2',subjectId:'A',category:'outfit',key:'outerwear',value:'coat removed',persistence:'persistent',evidence:'A脱下外套。',...extra});

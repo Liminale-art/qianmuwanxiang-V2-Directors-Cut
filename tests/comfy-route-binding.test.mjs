@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import { normalizeComfyRouteBinding, retainComfyRouteBinding } from '../features/comfy/qianmu-comfy-route-contract.js';
 import { pinComfyRouteWorkflow, readPinnedComfyRouteWorkflow } from '../qianmu-comfy-route.js';
 import {openComfyRoutePicker,renderComfyRoutePicker} from '../features/comfy/qianmu-comfy-route-view.js';
-import { normalizeStoryboardState } from '../qianmu-storyboard.js';
+import { normalizeStoryboardState } from '../features/storyboard/qianmu-storyboard.js';
 import { storyboardFunctionSource as section } from './helpers/storyboard-form-fixture.mjs';
 
 const namespace = 'st-user:tester';

@@ -1,4 +1,4 @@
-import {createStoryboardWorldbookController} from '../../qianmu-storyboard-worldbooks.js';
+import {createStoryboardWorldbookController} from '../../features/storyboard/qianmu-storyboard-worldbooks.js';
 export function installWorldbookFixture(context, overrides={}) {
   const runtime=createStoryboardWorldbookController({
     state:()=>context.storyboardState(),context:()=>context.ctx?.()||{},chatKey:()=>context.getChatKey?.()||'fixture',epoch:()=>context.storyboardAdmissionEpoch||0,

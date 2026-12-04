@@ -4,7 +4,7 @@ import {storyboardFunctionSource as section} from './storyboard-form-fixture.mjs
 
 // Isolated real DOM/layout checks; no ST account, private prose or paid request.
 export async function checkStoryboardInlineReadingBrowser(page) {
-  const source=await readFile(new URL('../../qianmu-storyboard-inline-reading.js',import.meta.url),'utf8');
+  const source=await readFile(new URL('../../features/storyboard/qianmu-storyboard-inline-reading.js',import.meta.url),'utf8');
   const css=await readFile(new URL('../../style.css',import.meta.url),'utf8');
   await page.setContent('<!doctype html><style>body{margin:0}#chat{padding:12px}.mes_text{max-width:100%}</style><main id="chat"><article class="mes"><div class="mes_text"></div></article></main>');
   await page.addStyleTag({content:css});

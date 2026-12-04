@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
-import { createStoryboardEnvironmentReview, inspectStoryboardEnvironmentReview, validStoryboardEnvironmentReview, validateStoryboardEnvironmentReceipt, storyboardEnvironmentReviewsEqual } from '../qianmu-storyboard-environment-map.js';
-import { validateResourceRestoreCheckpoint } from '../qianmu-storyboard-package-journal.js';
+import { createStoryboardEnvironmentReview, inspectStoryboardEnvironmentReview, validStoryboardEnvironmentReview, validateStoryboardEnvironmentReceipt, storyboardEnvironmentReviewsEqual } from '../features/storyboard/qianmu-storyboard-environment-map.js';
+import { validateResourceRestoreCheckpoint } from '../features/storyboard/qianmu-storyboard-package-journal.js';
 const namespace='st-user:test';
 const identity=()=>({ok:true,version:1,state:'ready',expectedAccount:'st-user:'+createHash('sha256').update('test').digest('hex'),instanceId:randomUUID(),accountId:randomUUID(),proof:'installation-labels',automaticRebinding:false});
 const input=()=>({namespace,sourceDigest:'a'.repeat(64),chatHash:'b'.repeat(64),source:identity(),target:identity()});

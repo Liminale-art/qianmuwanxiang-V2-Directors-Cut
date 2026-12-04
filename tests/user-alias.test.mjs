@@ -5,13 +5,13 @@ import {planUserAliases,inspectUserAliasReview} from '../features/character/qian
 import {runUserAliasOperation} from '../features/character/qianmu-user-alias-runtime.js';
 import {selectCharacterBinding} from '../features/character/qianmu-character-archive.js';
 import {prepareCharacterCasting} from '../features/character/qianmu-character-casting.js';
-import {inspectStoryboardSubjectMapReview} from '../qianmu-storyboard-subject-map.js';
+import {inspectStoryboardSubjectMapReview} from '../features/storyboard/qianmu-storyboard-subject-map.js';
 import {comfyLibraryBackupDigest as digest} from '../features/comfy/qianmu-comfy-library-backup.js';
-import {mappingHead,validateMappingDetail} from '../qianmu-storyboard-mapping-contract.js';
-import {runMappingRegistry} from '../qianmu-storyboard-mapping-registry.js';
+import {mappingHead,validateMappingDetail} from '../features/storyboard/qianmu-storyboard-mapping-contract.js';
+import {runMappingRegistry} from '../features/storyboard/qianmu-storyboard-mapping-registry.js';
 import {renderUserAliasReview} from '../features/character/qianmu-user-alias-view.js';
 import {renderCharacterArchive} from '../qianmu-character-archive-view.js';
-import {runRestoreStorage} from '../qianmu-storyboard-restore-storage-runtime.js';
+import {runRestoreStorage} from '../features/storyboard/qianmu-storyboard-restore-storage-runtime.js';
 const resolveTargets=async targets=>inspectUserAliasTargets(targets,{'A B.png':'User'}),subject={category:'user',subjectKey:targetKey,name:'User'};
 const plan=(library,choices={})=>planUserAliases({namespace,chatHash,bindings:library.bindings,choices,resolveTargets});
 async function approved(library){const p=await plan(library),row=p.display.find(row=>row.conflict&&row.archiveId==='bob'),choices={[row.groupId]:row.candidateId};return {plan:await plan(library,choices),choices};}

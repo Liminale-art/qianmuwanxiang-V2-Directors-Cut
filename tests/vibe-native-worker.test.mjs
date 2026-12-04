@@ -9,16 +9,16 @@ import {receiptWritableFixture} from './helpers/vibe-receipt-writable-fixture.mj
 import {createVibeAssetOperations} from '../features/vibe/qianmu-vibe-assets-worker.js';
 import {vibeFileError} from '../features/vibe/qianmu-vibe-file.js';
 import {characterWorkerStorageOptions} from '../features/character/qianmu-character-worker-storage.js';
-import {buildStoryboardVibePackage} from '../qianmu-storyboard-package-assets.js';
-import {validateStoryboardPackageMedia} from '../qianmu-storyboard-package-input.js';
+import {buildStoryboardVibePackage} from '../features/storyboard/qianmu-storyboard-package-assets.js';
+import {validateStoryboardPackageMedia} from '../features/storyboard/qianmu-storyboard-package-input.js';
 import {callVibeAsset,closeVibeAssetRuntime} from '../features/vibe/qianmu-vibe-assets.js';
-import {exportStoryboardPackageAssets,closeStoryboardPackageRuntime} from '../qianmu-storyboard-package-runtime.js';
+import {exportStoryboardPackageAssets,closeStoryboardPackageRuntime} from '../features/storyboard/qianmu-storyboard-package-runtime.js';
 import {createVerifiedProgressWatch} from '../qianmu-verified-progress-watch.js';
 import {characterNativeFixture,namespace} from './helpers/character-native-fixture.mjs';
 import {vibeLegacyFixture,vibeInput} from './helpers/vibe-legacy-fixture.mjs';
 
 const origin='https://st.fixture.invalid',settled=()=>new Promise(resolve=>setImmediate(resolve));
-const sources=await Promise.all(['features/vibe/qianmu-vibe-assets-worker.js','qianmu-storyboard-package-worker.js','qianmu-storyboard-bundle-restore-worker.js','features/vibe/qianmu-vibe-assets.js'].map(file=>readFile(new URL('../'+file,import.meta.url),'utf8')));
+const sources=await Promise.all(['features/vibe/qianmu-vibe-assets-worker.js','features/storyboard/qianmu-storyboard-package-worker.js','features/storyboard/qianmu-storyboard-bundle-restore-worker.js','features/vibe/qianmu-vibe-assets.js'].map(file=>readFile(new URL('../'+file,import.meta.url),'utf8')));
 const packet=input=>({type:'qianmu-storyboard',version:6,credentialsIncluded:false,settings:{vibeLibrary:[{id:'item',name:'item',strength:0,information:0,assetRef:{version:1,namespace,id:input.asset.assetId}}],logs:[],pipelineLogs:[],shotPlans:[],taskStates:[]},chat:{images:[],collections:[]},media:[]});
 async function fixture(t,inputs=[]){
   closeVibeAssetRuntime();closeStoryboardPackageRuntime();const f=await characterNativeFixture(t),local=vibeLegacyFixture(t,inputs),ledger=receiptWritableFixture();f.configure();t.mock.method(globalThis,'fetch',f.fetchImpl);

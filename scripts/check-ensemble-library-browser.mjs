@@ -7,7 +7,7 @@ const require=createRequire(import.meta.url),{chromium}=require(process.env.QIAN
 const css=(await Promise.all(['style.css','qianmu-theme-skins.css'].map(p=>readFile(new URL('../'+p,import.meta.url),'utf8')))).join('\n');
 const out=new URL('../dist/local-qa/ensemble-library/',import.meta.url);await mkdir(out,{recursive:true});
 const assets=new Set(['qianmu-theme-surfaces.js','qianmu-theme-palette.js','features/ensemble/qianmu-ensemble-view.js','features/ensemble/qianmu-ensemble-editor.js','features/ensemble/qianmu-ensemble-selection.js','qianmu-prompt-formats.js','qianmu-icon-renderer.js','features/ensemble/qianmu-ensemble-origin.js','qianmu-ensemble-ui.js','features/ensemble/qianmu-ensemble-route-view.js','features/ensemble/qianmu-ensemble-storage.js','qianmu-st-account-storage.js','qianmu-json-input.js','features/ensemble/qianmu-ensemble-target-picker.js']);
-assets.add('qianmu-storyboard-limits.js');
+assets.add('features/storyboard/qianmu-storyboard-limits.js');
 assets.add('qianmu-account-identity.js');
 const browser=await chromium.launch({channel:process.env.QIANMU_BROWSER_CHANNEL||undefined,headless:true});
 const context=await browser.newContext(),page=await context.newPage(),errors=[],checks=[],screenshots=[];let external=0;

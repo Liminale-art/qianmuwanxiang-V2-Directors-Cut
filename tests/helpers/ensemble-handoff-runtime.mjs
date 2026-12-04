@@ -1,6 +1,6 @@
 import {readFile} from 'node:fs/promises';
 
-const consumer = new URL('../../qianmu-storyboard-compiler-result.js', import.meta.url);
+const consumer = new URL('../../features/storyboard/qianmu-storyboard-compiler-result.js', import.meta.url);
 const source = await readFile(consumer, 'utf8');
 const specifier = /from ['"]([^'"]*qianmu-ensemble-handoff\.js(?:\?[^'"]*)?)['"]/.exec(source)?.[1];
 if (!specifier) throw Error('Missing production ensemble handoff import');

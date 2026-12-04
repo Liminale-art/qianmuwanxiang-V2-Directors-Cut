@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createStoryboardMessageReference} from '../qianmu-storyboard.js';
-import {linkStoryboardContinuity as join} from '../qianmu-storyboard-continuity-link.js';
+import {createStoryboardMessageReference} from '../features/storyboard/qianmu-storyboard.js';
+import {linkStoryboardContinuity as join} from '../features/storyboard/qianmu-storyboard-continuity-link.js';
 function source(floor,text,subjectId,events){return {events,options:{chatKey:'chat',messageRef:createStoryboardMessageReference({chatKey:'chat',floor,message:{mes:text,name:'A',send_date:'floor-'+floor},now:1}),paragraphs:[{id:'P1',text}],branches:[{id:'now',layer:'present'},{id:'memory',layer:'memory'}],subjectIds:[subjectId]}};}
 const event=(id,value,evidence,extra={})=>({id,branchId:'now',paragraphId:'P1',subjectId:'old-A',category:'outfit',key:'coat',value,persistence:'persistent',evidence,...extra});
 function fixture(){

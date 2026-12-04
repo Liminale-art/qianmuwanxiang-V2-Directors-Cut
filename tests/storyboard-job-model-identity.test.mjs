@@ -10,7 +10,7 @@ import {
   resolveStoryboardConnectionBinding,storyboardAutomaticJobEnabled,
   normalizeStoryboardInlineOrder,applyStoryboardFloorTakeToJob,
   sanitizeStoryboardSnapshot, sanitizeStoryboardDiagnosticData, pruneStoryboardPipelineLogs,
-} from '../qianmu-storyboard.js';
+} from '../features/storyboard/qianmu-storyboard.js';
 
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const V3 = 'nai-diffusion-3', V45 = 'nai-diffusion-4-5-full', V5 = 'nai-diffusion-5-full';

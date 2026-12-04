@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import * as core from '../qianmu-storyboard.js';
+import * as core from '../features/storyboard/qianmu-storyboard.js';
 import { createStoryboardFormFixture, storyboardFunctionSource } from './helpers/storyboard-form-fixture.mjs';
 
 test('fresh Comfy connections select ST; existing connections and historical snapshots without a route keep legacy behavior', () => {

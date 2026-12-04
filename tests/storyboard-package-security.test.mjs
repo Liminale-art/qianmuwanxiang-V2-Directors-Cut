@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {assertPortableStoryboardData as check} from '../qianmu-storyboard-package-security.js';
-import {buildStoryboardVibePackage,inspectStoryboardVibePackage} from '../qianmu-storyboard-package-assets.js';
+import {assertPortableStoryboardData as check} from '../features/storyboard/qianmu-storyboard-package-security.js';
+import {buildStoryboardVibePackage,inspectStoryboardVibePackage} from '../features/storyboard/qianmu-storyboard-package-assets.js';
 import {fixture,file} from './fixtures/storyboard-bundle.mjs';
 
 test('structured credential variants and opaque headers are rejected without leaking their values',async()=>{

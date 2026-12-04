@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
-import {buildStoryboardReadingShots,storyboardInlineShotKey} from '../qianmu-storyboard-inline-reading.js';
+import {buildStoryboardReadingShots,storyboardInlineShotKey} from '../features/storyboard/qianmu-storyboard-inline-reading.js';
 import {migrateQianmuChatStoreV2} from '../qianmu-data-migrations.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 

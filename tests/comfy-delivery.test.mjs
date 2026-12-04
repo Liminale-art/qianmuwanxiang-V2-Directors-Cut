@@ -7,7 +7,7 @@ import { receiveComfyImage, resolveComfyRecoveryKey } from '../features/comfy/qi
 import { normalizeComfyDelivery, assertComfyDeliveryUpdate, createComfyDeliveryStore } from '../features/comfy/qianmu-comfy-delivery-store.js';
 import { bindComfyCloudProtocol, bindComfyCloudTask, resolveStoryboardComfyCloud } from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 import { comfyArchiveFilename } from '../features/comfy/qianmu-comfy-submission.js';
-import { sanitizeStoryboardSnapshot, getStoryboardComfyTransport } from '../qianmu-storyboard.js';
+import { sanitizeStoryboardSnapshot, getStoryboardComfyTransport } from '../features/storyboard/qianmu-storyboard.js';
 import { storyboardFunctionSource } from './helpers/storyboard-form-fixture.mjs';
 import {readComfySceneArchiveProof} from '../features/comfy/qianmu-comfy-scene-result.js';
 

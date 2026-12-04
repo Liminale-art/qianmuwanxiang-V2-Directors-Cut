@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {filterStoryboardVibes,checkStoryboardVibeSelection} from '../qianmu-vibe-library-view.js';
-import {createStoryboardDefaults,getStoryboardCapabilities} from '../qianmu-storyboard.js';
+import {createStoryboardDefaults,getStoryboardCapabilities} from '../features/storyboard/qianmu-storyboard.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 import {createVibeLibraryAssets} from '../features/vibe/qianmu-vibe-library-assets.js';
 const item=(id='one',extra={})=>({id,name:id,previewUrl:'/user/images/one.png',providerIds:['novel'],modelIds:[],strength:0,informationExtracted:0,...extra});

@@ -4,7 +4,7 @@ import {chatCharacterReceiptTarget} from './qianmu-chat-character-receipt.js';
 import {chatGalleryRecordSelection} from './qianmu-chat-gallery-record.js';
 import {chatGalleryReceiptText} from './qianmu-chat-gallery-receipt.js';
 import {recipeArchiveSnapshot,recipeArchiveReference} from '../recipe/qianmu-recipe-archive-contract.js';
-import {assertPortableStoryboardData} from '../../qianmu-storyboard-package-security.js';
+import {assertPortableStoryboardData} from '../storyboard/qianmu-storyboard-package-security.js';
 
 export const HISTORICAL_STORYBOARD_SOURCE_LIMITS=Object.freeze({records:400,bytes:64*1048576,durationMs:180000});
 const fail=message=>{throw Object.assign(new Error(message),{code:'historical_storyboard_source',submissionState:'not_submitted'});};

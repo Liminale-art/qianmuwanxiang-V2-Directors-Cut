@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {renderStoryboardWorldbookView} from '../qianmu-storyboard-worldbook-view.js';
+import {renderStoryboardWorldbookView} from '../features/storyboard/qianmu-storyboard-worldbook-view.js';
 
 const htmlEscape = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 const helpers = {htmlEscape, badge: text => `<span class="sd-badge">${htmlEscape(text)}</span>`, hashText: text => `hash-${text}`, cleanContextText: text => text};
@@ -101,6 +101,6 @@ test('the host keeps sole ownership of collapse state, selections and rendering 
   assert.equal(renderStoryboardWorldbookView(state,view,helpers),html); assert.equal(JSON.stringify([state,view]),before);
   for (const name of ['worldbook','worldbook-directory','worldbook-entries']) assert.match(html,new RegExp(`data-storyboard-card="${name}" >`));
   assert.match(html,/data-storyboard-card="worldbook-entry-hash-entry-one" open/);
-  const source=await readFile(new URL('../qianmu-storyboard-worldbook-view.js',import.meta.url),'utf8');
+  const source=await readFile(new URL('../features/storyboard/qianmu-storyboard-worldbook-view.js',import.meta.url),'utf8');
   assert.doesNotMatch(source,/\b(?:document|window|globalThis|fetch|localStorage|sessionStorage|indexedDB|setTimeout|setInterval|addEventListener)\b/);
 });

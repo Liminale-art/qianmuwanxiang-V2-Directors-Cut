@@ -2,7 +2,7 @@ import { inspectHistoricalStoryboardSource } from './qianmu-historical-storyboar
 import { projectChatGalleryState, CHAT_GALLERY_STATE_LIMITS } from './qianmu-chat-gallery-state.js';
 import { chatGalleryReceiptText } from './qianmu-chat-gallery-receipt.js';
 import { chatCharacterReceiptTarget, chatCharacterCollectionReceiptText } from './qianmu-chat-character-receipt.js';
-import { inspectStoryboardChatEvidence } from '../../qianmu-storyboard-chat-evidence.js';
+import { inspectStoryboardChatEvidence } from '../storyboard/qianmu-storyboard-chat-evidence.js';
 import { vibeDigest } from '../vibe/qianmu-vibe-file.js';
 
 const fields = ['storyboardImages', 'storyboardCollections', 'characterDrafts'];

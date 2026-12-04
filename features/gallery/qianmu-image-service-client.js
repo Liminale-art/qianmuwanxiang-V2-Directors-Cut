@@ -2,7 +2,7 @@
 import { imageChannelKey } from './qianmu-image-channel.js?v=1.59.202';
 import { trackClientActivity } from '../../qianmu-client-activity.js';
 import { resolveImageAccountNamespace } from '../../qianmu-image-admission.js?v=1.59.440';
-import { sanitizeStoryboardSnapshot, sanitizeStoryboardDiagnosticData } from '../../qianmu-storyboard.js?v=1.59.440';
+import { sanitizeStoryboardSnapshot, sanitizeStoryboardDiagnosticData } from '../storyboard/qianmu-storyboard.js?v=1.59.440';
 import { normalizeNativeReviewView, normalizeNativeReceipt } from '../../qianmu-native-review-contract.js';
 
 const BASE = '/api/plugins/qianmu-tts/image/tasks';

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import { historicalOriginalRestoreFixture as fixture, png } from './helpers/historical-original-restore-fixture.mjs';
-import { captureStoryboardChatEvidence } from '../qianmu-storyboard-chat-evidence.js';
+import { captureStoryboardChatEvidence } from '../features/storyboard/qianmu-storyboard-chat-evidence.js';
 
 const consent = view => ({ confirmed: true, scope: view.scope, expectedDigest: view.digest });
 const writes = f => f.imageCalls.filter(row => row.action === 'restore');

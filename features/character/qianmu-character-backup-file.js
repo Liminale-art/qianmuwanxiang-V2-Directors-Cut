@@ -2,7 +2,7 @@ import { validateCharacterLibraryBackup } from './qianmu-character-library-backu
 import { validateComfyLibraryBackup } from '../comfy/qianmu-comfy-library-backup.js';
 import { readStaticReferenceImages, comfyWorkflowReferenceHash } from '../comfy/qianmu-comfy-references.js?v=1.59.202';
 import { comfyReferenceStillMime } from '../comfy/qianmu-comfy-results.js?v=1.59.440';
-import { parseStrictStoryboardJson } from '../../qianmu-storyboard-package-input.js?v=1.59.202';
+import { parseStrictStoryboardJson } from '../storyboard/qianmu-storyboard-package-input.js?v=1.59.202';
 import { vibeDigest } from '../vibe/qianmu-vibe-file.js';
 import {validateCharacterSources,inspectCharacterSources} from './qianmu-character-source-backup.js';
 

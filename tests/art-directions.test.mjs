@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import * as core from '../qianmu-storyboard.js';
+import * as core from '../features/storyboard/qianmu-storyboard.js';
 import * as art from '../qianmu-art-directions.js';
 import {createStoryboardFormFixture,storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 import {compilerEnvironment} from './helpers/comfy-compiler-fixture.mjs';
-import {captureStoryboardPackageSettings} from '../qianmu-storyboard-package-fields.js';
+import {captureStoryboardPackageSettings} from '../features/storyboard/qianmu-storyboard-package-fields.js';
 const plain=value=>JSON.parse(JSON.stringify(value));
 function fixture(family='novel'){
   const f=createStoryboardFormFixture({family});f.context.uniqueClean=items=>[...new Set(items.filter(Boolean))];

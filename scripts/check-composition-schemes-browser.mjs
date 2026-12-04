@@ -18,7 +18,7 @@ await context.route('**/*',async route=>{
 });
 try{
   await page.goto('https://qianmu.test/');await page.addStyleTag({content:css});
-  await page.evaluate(async()=>{window.view=await import('./qianmu-composition-schemes-view.js');window.schemes=await import('./qianmu-composition-schemes.js');window.core=await import('./qianmu-storyboard.js');window.theme=await import('./qianmu-theme-surfaces.js');window.icons=await import('./qianmu-icon-renderer.js');});
+  await page.evaluate(async()=>{window.view=await import('./qianmu-composition-schemes-view.js');window.schemes=await import('./qianmu-composition-schemes.js');window.core=await import('./features/storyboard/qianmu-storyboard.js');window.theme=await import('./qianmu-theme-surfaces.js');window.icons=await import('./qianmu-icon-renderer.js');});
   for(const width of [320,393,1280])for(const skin of ['classic','editorial','glass'])for(const mode of ['light','dark']){
     await page.setViewportSize({width,height:1000});const key=`${skin}-${mode}-${width}`;
     await page.evaluate(({skin,mode})=>{

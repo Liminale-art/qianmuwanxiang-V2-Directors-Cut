@@ -311,7 +311,7 @@ try{
   await page.evaluate(html=>{host.innerHTML=html;},createStoryboardFormFixture({family:'comfy'}).content);
   await page.addScriptTag({content:storyboardFunctionSource('bindStoryboardComfyTargets')});
   await page.evaluate(async()=>{
-    const core=await import('/qianmu-storyboard.js');window.connectionState=core.createStoryboardDefaults();connectionState.source='comfy';
+    const core=await import('/features/storyboard/qianmu-storyboard.js');window.connectionState=core.createStoryboardDefaults();connectionState.source='comfy';
     window.clone=value=>structuredClone(value);window.storyboardState=()=>connectionState;window.storyboardConnectionState=state=>state.connections.comfy;
     window.getStoryboardComfyTransport=core.getStoryboardComfyTransport;window.storyboardCaptureWorkbench=()=>{};window.storyboardRequestHeaders=()=>({});window.confirmDialog=async()=>false;window.toast=()=>{};
     window.targetMounts=0;window.targetDisposes=0;window.targetRuntime={mountComfyTargets:()=>{targetMounts++;return()=>targetDisposes++;}};

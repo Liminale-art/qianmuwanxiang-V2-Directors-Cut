@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import * as storyboard from '../qianmu-storyboard.js';
+import * as storyboard from '../features/storyboard/qianmu-storyboard.js';
 import {projectNewComfyExecution} from '../features/comfy/qianmu-comfy-new-execution.js';
 import {resolveStoryboardComfyCloud} from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 import {runningHubWorkflowId} from '../features/comfy/qianmu-comfy-console.js';

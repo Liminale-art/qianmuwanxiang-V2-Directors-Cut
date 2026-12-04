@@ -27,7 +27,7 @@ const html = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name
 <button id="baseline">运行 v425 基线</button><button id="current">运行当前工作树</button><small>代码在每次运行时重新载入；修复后不用重启此服务。</small>
 <output id="report" aria-live="polite">准备就绪。结果只显示类型、固定原因码和检查布尔值。</output></main>
 <script src="/jquery.js"></script><script type="module" src="/client.js"></script></html>`;
-const client = `import {createStoryboardPreparationGuard} from '/qianmu-storyboard-preparation-guard.js';
+const client = `import {createStoryboardPreparationGuard} from '/features/storyboard/qianmu-storyboard-preparation-guard.js';
 const report=document.getElementById('report'),textarea=document.getElementById('persona_description');
 const state={enabled:true,source:'comfy',target:'latest',floor:0,promptCompiler:{includeRecentFloors:0},promptPresets:[],artistPresets:[],shotPlans:[]};
 const context={chat:[{mes:'synthetic fixture floor',swipe_id:0}],mainApi:'openai',powerUserSettings:{persona_description:''}};
@@ -76,7 +76,7 @@ const server=createServer(async(req,res)=>{
         else if(path==='/jquery.js')body=await readFile(jquery);
         else if(path==='/persona-baseline.js')body=personaModule(baseline);
         else if(path==='/persona-current.js')body=personaModule(await readFile(new URL('index.js',root),'utf8'));
-        else if(path==='/qianmu-storyboard-preparation-guard.js')body=await readFile(new URL('qianmu-storyboard-preparation-guard.js',root));
+        else if(path==='/features/storyboard/qianmu-storyboard-preparation-guard.js')body=await readFile(new URL('features/storyboard/qianmu-storyboard-preparation-guard.js',root));
         else {res.writeHead(404).end();return;}
         res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"});res.end(body);
     }catch(error){res.writeHead(500,{'Content-Type':'text/plain'}).end('Fixture unavailable: '+error.message);}

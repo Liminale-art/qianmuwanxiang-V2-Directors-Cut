@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
-import {captureStoryboardContinuitySource as capture,replayLiveStoryboardContinuity as replay} from '../qianmu-storyboard-continuity-source.js';
+import {captureStoryboardContinuitySource as capture,replayLiveStoryboardContinuity as replay} from '../features/storyboard/qianmu-storyboard-continuity-source.js';
 const roster={branches:[{id:'now',layer:'present'}],subjectIds:['A']};
 const target={branchId:'now',paragraphId:'P1',evidence:'A继续聊天。'};
 async function fixture(){

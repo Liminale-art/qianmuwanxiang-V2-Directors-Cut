@@ -12,7 +12,7 @@ import { bindComfyCloudProtocol, bindComfyCloudTask } from '../features/comfy/qi
 import { imageGatewayCapabilities, generateImage } from '../server/qianmu-image-gateway.js';
 import { generateDirectImage } from '../features/gallery/qianmu-image-direct.js';
 import { probeQianmuImageCapabilities, checkQianmuComfyExecutionBinding } from '../qianmu-service-capabilities.js';
-import { planStoryboardProviderRequests, buildStoryboardProviderPlan } from '../qianmu-storyboard.js';
+import { planStoryboardProviderRequests, buildStoryboardProviderPlan } from '../features/storyboard/qianmu-storyboard.js';
 import { prepareComfyWorkflow } from '../features/comfy/qianmu-comfy-workflow.js';
 import { stillInput } from './helpers/runninghub-validation-fixture.mjs';
 

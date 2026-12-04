@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createStoryboardStreamScheduler,runStoryboardStreamPass} from '../qianmu-storyboard-stream-scheduler.js';
+import {createStoryboardStreamScheduler,runStoryboardStreamPass} from '../features/storyboard/qianmu-storyboard-stream-scheduler.js';
 const deferred=()=>{let resolve;return{promise:new Promise(yes=>{resolve=yes;}),resolve:value=>resolve(value)};};
 async function tick(){for(let i=0;i<40;i++)await Promise.resolve();}
 function fixture(extra={}){

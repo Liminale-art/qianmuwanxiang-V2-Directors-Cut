@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
-import {captureStoryboardCompilerSources,openStoryboardCompilerContinuity} from '../qianmu-storyboard-compiler-sources.js';
-import {STORYBOARD_CONTINUITY_STORE_SCHEMA} from '../qianmu-storyboard-continuity-store.js';
+import {captureStoryboardCompilerSources,openStoryboardCompilerContinuity} from '../features/storyboard/qianmu-storyboard-compiler-sources.js';
+import {STORYBOARD_CONTINUITY_STORE_SCHEMA} from '../features/storyboard/qianmu-storyboard-continuity-store.js';
 import {acquireChatSaveLock,releaseChatSaveLock} from '../features/chat/qianmu-chat-save-lock.js';
 
 const roster={branches:[{id:'now',layer:'present'}],subjectIds:['A']};

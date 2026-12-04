@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {STORYBOARD_STILL_NARRATIVE_INSTRUCTIONS as narrative,STORYBOARD_STILL_EXPRESSION_INSTRUCTIONS as expression,storyboardStillFormatInstructions as formats} from '../qianmu-still-frame-instructions.js';
 import {buildWorldPromptRenderingRequest} from '../qianmu-world-shot.js';
-import {normalizeStoryboardShotSpec} from '../qianmu-storyboard.js';
+import {normalizeStoryboardShotSpec} from '../features/storyboard/qianmu-storyboard.js';
 const shot=()=>normalizeStoryboardShotSpec({subject:'Two adults cooking in a kitchen',characters:[{id:'a',name:'A'},{id:'b',name:'B'}],promptAtoms:{global:['warm kitchen']}});
 
 test('format guidance includes only declared capabilities, deduplicates them and never guesses custom graph architecture',()=>{

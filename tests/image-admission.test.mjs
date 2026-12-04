@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import * as floorTakes from '../qianmu-storyboard-floor-take.js';
-import {storyboardAutomaticJobEnabled} from '../qianmu-storyboard.js';
+import * as floorTakes from '../features/storyboard/qianmu-storyboard-floor-take.js';
+import {storyboardAutomaticJobEnabled} from '../features/storyboard/qianmu-storyboard.js';
 import { runningHubUsageFields } from '../qianmu-runninghub-usage.js';
 import { readFile } from 'node:fs/promises';
 import { generateDirectImage, isDirectImageTransportError } from '../features/gallery/qianmu-image-direct.js';

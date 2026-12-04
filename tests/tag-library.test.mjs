@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import * as tags from '../qianmu-tags.js';
-import * as core from '../qianmu-storyboard.js';
+import * as core from '../features/storyboard/qianmu-storyboard.js';
 import {storyboardComfyPromptFormat} from '../features/comfy/qianmu-comfy-workbench-binding.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 

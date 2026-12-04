@@ -4,7 +4,7 @@ import * as fs from 'node:fs/promises';
 import {EventEmitter} from 'node:events';
 import vm from 'node:vm';
 import {scanGalleryEvidenceSource} from '../features/gallery/qianmu-gallery-evidence-source.js';
-import {captureStoryboardChatEvidence} from '../qianmu-storyboard-chat-evidence.js';
+import {captureStoryboardChatEvidence} from '../features/storyboard/qianmu-storyboard-chat-evidence.js';
 import {createCurrentGalleryArchiveSession} from '../features/gallery/qianmu-gallery-archive-source.js';
 import {createGalleryArchiveStorage} from '../features/gallery/qianmu-gallery-archive-storage.js';
 import {createGalleryArchiveCoordinator} from '../features/gallery/qianmu-gallery-archive-coordinator.js';

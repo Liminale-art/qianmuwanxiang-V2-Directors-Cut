@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { createOriginalTaskRecovery, originalRecoveryLogs } from '../qianmu-storyboard-original-recovery.js';
+import { createOriginalTaskRecovery, originalRecoveryLogs } from '../features/storyboard/qianmu-storyboard-original-recovery.js';
 import { storyboardFunctionSource } from './helpers/storyboard-form-fixture.mjs';
 const log=(id='a',extra={})=>({id,status:'failed',submissionState:'accepted',snapshot:{source:'comfy',chatKey:'chat',imageAdmission:{version:1,namespace:'st-user:alice',attemptId:id}},...extra});
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
@@ -23,7 +23,7 @@ test('only unresolved known-attempt current-chat logs are eligible, never queued
 test('triggers merge; each activation performs at most three receipt checks and has no submission dependency',async()=>{
   const calls=[],f=fixture(async row=>calls.push(row.id));f.manager.trigger();f.manager.trigger();assert.equal(f.timers.size,1);
   for(let i=0;i<3;i++)await f.tick();assert.deepEqual(calls,['a','a','a']);assert.equal(f.timers.size,0);
-  assert.doesNotMatch(readFileSync(new URL('../qianmu-storyboard-original-recovery.js',import.meta.url),'utf8'),/\.submit\(|\.prepare\(|\.catalog\(|localStorage|setInterval/);
+  assert.doesNotMatch(readFileSync(new URL('../features/storyboard/qianmu-storyboard-original-recovery.js',import.meta.url),'utf8'),/\.submit\(|\.prepare\(|\.catalog\(|localStorage|setInterval/);
 });
 test('in-flight triggers never double receive; successful result stops remaining network checks',async()=>{
   let release,calls=0;const f=fixture(async row=>{calls++;await new Promise(resolve=>release=resolve);row.status='success';});

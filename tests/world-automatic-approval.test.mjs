@@ -8,7 +8,7 @@ import {scoreNarrativeDirectorCandidate} from '../qianmu-director-candidate.js';
 import {createAutomaticWorldDirectorDecision as automatic,createDirectorDecision as manual,canConsumeDirectorDecision as consume,
   normalizeDirectorDecision,revokeDirectorDecision,validateDirectorDecision} from '../qianmu-director-decision.js';
 import {createDirectorWorkOrder,canConsumeDirectorWorkOrder,normalizeDirectorWorkOrder,directorWorkOrderToStoryboardShot} from '../qianmu-director-work-order.js';
-import {normalizeStoryboardShotSpec,storyboardDirectorDecisionSnapshot,storyboardProductionDeliveryPolicy} from '../qianmu-storyboard.js';
+import {normalizeStoryboardShotSpec,storyboardDirectorDecisionSnapshot,storyboardProductionDeliveryPolicy} from '../features/storyboard/qianmu-storyboard.js';
 
 async function fixture() {
   const plan={npc_updates:[{name:'Alice',action:'reads a letter'}]},chatKey='chat-a';

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import * as storyboard from '../qianmu-storyboard.js';
+import * as storyboard from '../features/storyboard/qianmu-storyboard.js';
 import * as service from '../qianmu-service-capabilities.js';
 import {uniqueClean} from '../qianmu-storyboard-utils.js';
 import { normalizeOpenAIImageCompatibility, parseOpenAICompatibleHeaders } from '../qianmu-openai-image-compat.js';

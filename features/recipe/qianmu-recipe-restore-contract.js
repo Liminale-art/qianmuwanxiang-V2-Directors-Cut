@@ -1,5 +1,5 @@
 import { recipeArchiveEnvelope, recipeArchiveReference, recipeArchiveError, RECIPE_ARCHIVE_LIMITS } from './qianmu-recipe-archive-contract.js';
-import { assertPortableStoryboardData } from '../../qianmu-storyboard-package-security.js';
+import { assertPortableStoryboardData } from '../storyboard/qianmu-storyboard-package-security.js';
 import { vibeDigest } from '../vibe/qianmu-vibe-file.js';
 
 const fail = message => { throw recipeArchiveError('restore_contract', message, 400); };

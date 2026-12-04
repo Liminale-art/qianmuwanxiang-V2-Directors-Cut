@@ -1,7 +1,7 @@
 // Executed inside an isolated browser page. Only view-facing services are mocked;
 // real restore/storage protocols have their own contract and persistence tests.
 export async function installRestoreReviewFixture() {
-    Object.assign(window, await import('/qianmu-storyboard-bundle-view.js'), await import('/qianmu-storyboard-restore-storage-view.js'),
+    Object.assign(window, await import('/features/storyboard/qianmu-storyboard-bundle-view.js'), await import('/features/storyboard/qianmu-storyboard-restore-storage-view.js'),
         await import('/qianmu-appearance-session.js'), await import('/qianmu-appearance-settings.js'));
     window.setup = async ({ rich = false, aliases = false, environment = false, family = 'classic', mode = 'light', kind = 'bundle', hold = '', fail = '' } = {}) => {
         window.owner?.close(); window.appearance?.reset();

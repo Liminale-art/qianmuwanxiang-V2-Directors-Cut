@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import * as core from '../qianmu-storyboard.js';
-import {buildStoryboardPlanContractRequest} from '../qianmu-storyboard-contract.js';
+import * as core from '../features/storyboard/qianmu-storyboard.js';
+import {buildStoryboardPlanContractRequest} from '../features/storyboard/qianmu-storyboard-contract.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 
 test('the non-focused contract cannot forward retired shot-group labels or narrative instructions',()=>{

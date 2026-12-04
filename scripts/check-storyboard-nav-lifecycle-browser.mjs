@@ -24,7 +24,7 @@ await context.route('**/*', async route => {
   const url = route.request().url();
   if (url === 'https://qianmu.test/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body></body></html>' });
   if (url === 'https://qianmu.test/qianmu-theme-skins.css') { skinRequests++; if(holdSkin)await new Promise(resolve=>releaseSkin=resolve); return route.fulfill({status:failSkin?404:200,contentType:'text/css',body:failSkin?'':await readFile(new URL('../qianmu-theme-skins.css',import.meta.url),'utf8')}); }
-  for (const file of ['qianmu-storyboard-nav-lifecycle.js', 'qianmu-theme-surfaces.js', 'qianmu-theme-palette.js', 'qianmu-icon-renderer.js', 'qianmu-theme-menu.js', 'qianmu-appearance-session.js', 'qianmu-appearance-runtime.js', 'qianmu-appearance-settings.js', 'qianmu-appearance-portals.js', 'qianmu-input-boundary.js', 'features/notes/qianmu-notes-theme.js', 'qianmu-classic-palettes.js', 'qianmu-appearance-actions.js', 'qianmu-hive-theme-logo.js']) {
+  for (const file of ['features/storyboard/qianmu-storyboard-nav-lifecycle.js', 'qianmu-theme-surfaces.js', 'qianmu-theme-palette.js', 'qianmu-icon-renderer.js', 'qianmu-theme-menu.js', 'qianmu-appearance-session.js', 'qianmu-appearance-runtime.js', 'qianmu-appearance-settings.js', 'qianmu-appearance-portals.js', 'qianmu-input-boundary.js', 'features/notes/qianmu-notes-theme.js', 'qianmu-classic-palettes.js', 'qianmu-appearance-actions.js', 'qianmu-hive-theme-logo.js']) {
     if (url === `https://qianmu.test/${file}`) return route.fulfill({ contentType: 'text/javascript', body: await readFile(new URL('../' + file, import.meta.url), 'utf8') });
   }
   external++; return route.abort();
@@ -32,7 +32,7 @@ await context.route('**/*', async route => {
 try {
   await page.goto('https://qianmu.test/'); await page.addStyleTag({ content: css });
   await page.evaluate(async ({ code, binding, form, themes }) => {
-    const nav = await import('./qianmu-storyboard-nav-lifecycle.js'), theme = await import('./qianmu-theme-surfaces.js'), icons = await import('./qianmu-icon-renderer.js');
+    const nav = await import('./features/storyboard/qianmu-storyboard-nav-lifecycle.js'), theme = await import('./qianmu-theme-surfaces.js'), icons = await import('./qianmu-icon-renderer.js');
     Object.assign(window, nav, icons, await import('./qianmu-theme-menu.js'), await import('./qianmu-appearance-actions.js'), await import('./qianmu-appearance-settings.js'), { theme });
     const noop = () => {}, counters = { saves: 0, captures: 0, float: 0, notes: 0 };
     Object.assign(window, {

@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as board from '../qianmu-storyboard.js';
-import * as mutation from '../qianmu-storyboard-package-mutation.js';
-import {prepareStoryboardPackageDraft as draft,mergeStoryboardPackageRows} from '../qianmu-storyboard-package-draft.js';
+import * as board from '../features/storyboard/qianmu-storyboard.js';
+import * as mutation from '../features/storyboard/qianmu-storyboard-package-mutation.js';
+import {prepareStoryboardPackageDraft as draft,mergeStoryboardPackageRows} from '../features/storyboard/qianmu-storyboard-package-draft.js';
 import {createPackageImportFixture} from './helpers/storyboard-package-fixture.mjs';
-import {inspectStoryboardPackageFile} from '../qianmu-storyboard-package-input.js';
+import {inspectStoryboardPackageFile} from '../features/storyboard/qianmu-storyboard-package-input.js';
 import vm from 'node:vm';
 import {migrateGallerySnapshots} from '../features/gallery/qianmu-gallery-snapshot-migration.js';
 import {storyboardFunctionSource as fn} from './helpers/storyboard-form-fixture.mjs';

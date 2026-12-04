@@ -4,7 +4,7 @@ import * as fs from 'node:fs/promises';
 import {createGalleryWriteProposal,inspectGalleryWriteProposal} from '../features/gallery/qianmu-gallery-write-proposal.js';
 import {createHistoricalChatMutation,inspectHistoricalChatMutation} from '../features/chat/qianmu-historical-chat-journal.js';
 import {createNativeHistoricalJournal} from '../features/chat/qianmu-historical-journal-native.js';
-import {collectRestoreStorage,clearRestoreStorage} from '../qianmu-storyboard-restore-storage.js';
+import {collectRestoreStorage,clearRestoreStorage} from '../features/storyboard/qianmu-storyboard-restore-storage.js';
 import {historicalChatSaveFixture} from './helpers/historical-chat-save-fixture.mjs';
 import {streamCheckpointTransport} from './helpers/stream-checkpoint-fixture.mjs';
 

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
-import {captureStoryboardCompilerSources as capture} from '../qianmu-storyboard-compiler-sources.js';
-import {replayLiveStoryboardContinuity} from '../qianmu-storyboard-continuity-source.js';
+import {captureStoryboardCompilerSources as capture} from '../features/storyboard/qianmu-storyboard-compiler-sources.js';
+import {replayLiveStoryboardContinuity} from '../features/storyboard/qianmu-storyboard-continuity-source.js';
 
 function fixture(texts=['earlier','A脱下外套。','A继续聊天。']) {
   const emitter=new EventEmitter();emitter.setMaxListeners(200);

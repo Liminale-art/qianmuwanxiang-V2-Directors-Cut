@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {createBundleCarrierStore} from '../features/storyboard-bundle/qianmu-bundle-carrier-store.js';
 import {bundleCarrierHead,bundleCarrierKey,validateBundleCarrierHead,summarizeBundleCarrierStorage,validateBundleCarrierStorage,bundleCarrierOriginalHead,validateBundleCarrierOriginalHead,summarizeBundleCarrierOriginals,BUNDLE_CARRIER_ORIGINAL_LIMITS} from '../features/storyboard-bundle/qianmu-bundle-carrier-storage-contract.js';
 import {BUNDLE_CARRIER_LIMITS} from '../features/storyboard-bundle/qianmu-bundle-carrier-contract.js';
-import {buildStoryboardBundle,openStoryboardBundle} from '../qianmu-storyboard-bundle.js';
+import {buildStoryboardBundle,openStoryboardBundle} from '../features/storyboard/qianmu-storyboard-bundle.js';
 import {createBundleCarrierProof,inspectBundleCarrierProof} from '../features/storyboard-bundle/qianmu-bundle-carrier.js';
 import {mappingReceiptsFixture} from './fixtures/storyboard-mapping-receipts.mjs';
 import {captureBundleMappings} from '../features/storyboard-bundle/qianmu-bundle-mappings.js';

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {adaptStoryboardPlanContract,STORYBOARD_PLAN_RESPONSE_SCHEMA_ID} from '../qianmu-storyboard-contract.js';
+import {adaptStoryboardPlanContract,STORYBOARD_PLAN_RESPONSE_SCHEMA_ID} from '../features/storyboard/qianmu-storyboard-contract.js';
 const shot=(refs,layer='present',scene='kitchen',anchor=refs.at(-1))=>({source_paragraph_ids:refs,insert_after:anchor,narrative_layer:layer,narrative_purpose:'test',shot_role:'action',shot_scale:'medium_shot',subject:'A',scene:{location:scene,time:'evening',lighting:[],environment:[]},characters:[],shared_relations:[],composition:{continuity_key:scene},prompt_atoms:{},sensitive:false,safety_notes:[]});
 const fact=(refs,value)=>({category:'outfit',subject:'A',key:'outerwear',value,persistence:'persistent',source_paragraph_ids:refs,evidence:'synthetic source'});
 const plan=(shots,facts)=>({schema:STORYBOARD_PLAN_RESPONSE_SCHEMA_ID,should_generate:true,skip_reason:'',shots,continuity_updates:facts,decisions:[]});

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import {performance} from 'node:perf_hooks';
-import {createStoryboardMessageReference,resolveStoryboardMessageReference} from '../qianmu-storyboard.js';
+import {createStoryboardMessageReference,resolveStoryboardMessageReference} from '../features/storyboard/qianmu-storyboard.js';
 
 const source=await readFile(new URL('../index.js',import.meta.url),'utf8');
 function between(start,end){

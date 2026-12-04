@@ -9,8 +9,8 @@ import {buildCharacterBackupFile,readCharacterBackupFile,selectCharacterBackupWo
 import {createCharacterRestoreSession} from '../features/character/qianmu-character-backup-restore.js';
 import {createNativeResourceJournal} from '../qianmu-resource-journal-native.js';
 import {fixture as bundleFixture,data} from './fixtures/storyboard-bundle.mjs';
-import {inspectStoryboardResourceBundle} from '../qianmu-storyboard-bundle-resources.js';
-import {openStoryboardBundle} from '../qianmu-storyboard-bundle.js';
+import {inspectStoryboardResourceBundle} from '../features/storyboard/qianmu-storyboard-bundle-resources.js';
+import {openStoryboardBundle} from '../features/storyboard/qianmu-storyboard-bundle.js';
 import {planComfyLibraryRestore,COMFY_LIBRARY_BACKUP_SCHEMA} from '../features/comfy/qianmu-comfy-library-backup.js';
 
 async function packet(library=legacyPacket()){return {...emptyCharacterSources(library.namespace),sources:[{digest:await digest(library),library:structuredClone(library)}]};}

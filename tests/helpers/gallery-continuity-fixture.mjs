@@ -1,5 +1,5 @@
-import {captureStoryboardContinuation,saveStoryboardContinuation} from '../../qianmu-storyboard-continuation.js';
-import {createStoryboardMessageReference,createStoryboardParagraphAnchor} from '../../qianmu-storyboard.js';
+import {captureStoryboardContinuation,saveStoryboardContinuation} from '../../features/storyboard/qianmu-storyboard-continuation.js';
+import {createStoryboardMessageReference,createStoryboardParagraphAnchor} from '../../features/storyboard/qianmu-storyboard.js';
 import {hashText} from '../../qianmu-storyboard-utils.js';
 
 export async function attachGalleryContinuity({context,store=context.chatMetadata.story_director_liminale,namespace}){

@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
-import * as core from '../qianmu-storyboard.js';
-import {captureStoryboardContinuation,saveStoryboardContinuation} from '../qianmu-storyboard-continuation.js';
+import * as core from '../features/storyboard/qianmu-storyboard.js';
+import {captureStoryboardContinuation,saveStoryboardContinuation} from '../features/storyboard/qianmu-storyboard-continuation.js';
 import {importCurrentRuntime} from './helpers/current-runtime.mjs';
-const {captureStoryboardStreamFrame,createStoryboardStreamMessageReference} = await importCurrentRuntime('qianmu-storyboard-stream-source.js');
+const {captureStoryboardStreamFrame,createStoryboardStreamMessageReference} = await importCurrentRuntime('features/storyboard/qianmu-storyboard-stream-source.js');
 const {bindStoryboardStreamBudgetFamily:bind,storyboardStreamBudgetReference:budget,normalizeStoryboardStreamReference:normalize,
-  verifyStoryboardStreamReference:verify,storyboardStreamDigest:digest,storyboardStreamFingerprint:fingerprint} = await importCurrentRuntime('qianmu-storyboard-stream-reference.js');
-const {storyboardContinuationIdentityInput} = await importCurrentRuntime('qianmu-storyboard-continuation-proof.js');
+  verifyStoryboardStreamReference:verify,storyboardStreamDigest:digest,storyboardStreamFingerprint:fingerprint} = await importCurrentRuntime('features/storyboard/qianmu-storyboard-stream-reference.js');
+const {storyboardContinuationIdentityInput} = await importCurrentRuntime('features/storyboard/qianmu-storyboard-continuation-proof.js');
 import {createImageAdmission,createImageAdmissionIdentity,createImageHistorySeeds} from '../qianmu-image-admission.js';
 import {imageAttemptScopeKey,claimImageAttempt,importImageAttempts,beginImageAttempt,settleImageAttempt} from '../features/gallery/qianmu-image-attempts.js';
 const copy=value=>JSON.parse(JSON.stringify(value));

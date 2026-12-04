@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import * as core from '../qianmu-storyboard.js';
-import {createStoryboardFloorTake} from '../qianmu-storyboard-floor-take.js';
+import * as core from '../features/storyboard/qianmu-storyboard.js';
+import {createStoryboardFloorTake} from '../features/storyboard/qianmu-storyboard-floor-take.js';
 import * as auto from '../features/comfy/qianmu-comfy-auto-runtime.js';
 import * as routes from '../qianmu-comfy-route.js';
 import * as direct from '../features/gallery/qianmu-image-direct.js';

@@ -1,6 +1,6 @@
-import {createStoryboardEnvironmentReview} from '../../qianmu-storyboard-environment-map.js';
-import {createStoryboardSubjectMapReview,inspectStoryboardSubjectMapReview} from '../../qianmu-storyboard-subject-map.js';
-import {captureStoryboardSubjectEvidence} from '../../qianmu-storyboard-subject-evidence.js';
+import {createStoryboardEnvironmentReview} from '../../features/storyboard/qianmu-storyboard-environment-map.js';
+import {createStoryboardSubjectMapReview,inspectStoryboardSubjectMapReview} from '../../features/storyboard/qianmu-storyboard-subject-map.js';
+import {captureStoryboardSubjectEvidence} from '../../features/storyboard/qianmu-storyboard-subject-evidence.js';
 import {comfyLibraryBackupDigest as digest} from '../../features/comfy/qianmu-comfy-library-backup.js';
 import {vibeDigest} from '../../features/vibe/qianmu-vibe-file.js';
 export const namespace='st-user:mapping-registry';

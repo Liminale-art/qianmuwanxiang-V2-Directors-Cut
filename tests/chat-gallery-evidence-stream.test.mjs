@@ -8,7 +8,7 @@ import {CHAT_GALLERY_HEADER_LIMITS} from '../server/qianmu-chat-gallery-header.j
 import {CHAT_GALLERY_EVIDENCE_LIMITS as LIMIT,chatGalleryEvidenceSourceResponse,chatGalleryEvidenceResponse} from '../features/chat/qianmu-chat-gallery-evidence.js';
 import {createChatGalleryEvidenceSourceClient} from '../features/chat/qianmu-chat-character-receipt-client.js';
 import {chatCharacterReceiptErrorPayload} from '../features/chat/qianmu-chat-character-receipt.js';
-import {captureStoryboardChatEvidence} from '../qianmu-storyboard-chat-evidence.js';
+import {captureStoryboardChatEvidence} from '../features/storyboard/qianmu-storyboard-chat-evidence.js';
 import {vibeDigest} from '../features/vibe/qianmu-vibe-file.js';
 import {init,exit} from '../server-plugin.js';
 

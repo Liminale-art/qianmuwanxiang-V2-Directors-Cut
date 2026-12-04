@@ -6,7 +6,7 @@ import {historicalSourceFixture} from './helpers/historical-source-fixture.mjs';
 import {recipe} from './helpers/recipe-client-fixture.mjs';
 import {createHistoricalRecipeArchiveClient} from '../features/recipe/qianmu-recipe-archive-client.js';
 import {captureHistoricalStoryboardSource,HISTORICAL_STORYBOARD_SOURCE_LIMITS as LIMIT} from '../features/chat/qianmu-historical-storyboard-source.js';
-import {captureStoryboardChatEvidence} from '../qianmu-storyboard-chat-evidence.js';
+import {captureStoryboardChatEvidence} from '../features/storyboard/qianmu-storyboard-chat-evidence.js';
 const gate=()=>{let release;return {promise:new Promise(done=>release=done),release:value=>release(value)};};
 const pause=()=>new Promise(done=>setTimeout(done,10));
 const savedFiles=async f=>{const folder=path.join(f.user,'.qianmu-recipes-v1'),names=await fs.readdir(folder);return Promise.all(names.sort().map(async name=>[name,await fs.readFile(path.join(folder,name),'utf8')]));};

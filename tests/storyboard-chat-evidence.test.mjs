@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { captureStoryboardChatEvidence, inspectStoryboardChatEvidence, projectStoryboardChatMessages, storyboardChatProjectionMatches,
-  createStoryboardEvidenceLinkResolver } from '../qianmu-storyboard-chat-evidence.js';
+  createStoryboardEvidenceLinkResolver } from '../features/storyboard/qianmu-storyboard-chat-evidence.js';
 import { hashText } from '../qianmu-storyboard-utils.js';
-import { createStoryboardMessageReference } from '../qianmu-storyboard.js';
+import { createStoryboardMessageReference } from '../features/storyboard/qianmu-storyboard.js';
 import { fixture, chatKey } from './fixtures/storyboard-bundle.mjs';
-import { openStoryboardBundle } from '../qianmu-storyboard-bundle.js';
-import { inspectStoryboardResourceBundle } from '../qianmu-storyboard-bundle-resources.js';
+import { openStoryboardBundle } from '../features/storyboard/qianmu-storyboard-bundle.js';
+import { inspectStoryboardResourceBundle } from '../features/storyboard/qianmu-storyboard-bundle-resources.js';
 import { storyboardFunctionSource } from './helpers/storyboard-form-fixture.mjs';
 
 const message = (mes = '正文🌸', extra = {}) => ({ mes, name: 'Alice', is_user: false, swipe_id: 0, original_avatar: 'alice.png', ...extra });

@@ -6,7 +6,7 @@ import {
   compileStoryboardPrompt,
   storyboardProductionContext,
   storyboardProductionDeliveryPolicy,
-} from '../qianmu-storyboard.js';
+} from '../features/storyboard/qianmu-storyboard.js';
 
 const packet = {
   schema: 'qianmu.production.packet.v1',

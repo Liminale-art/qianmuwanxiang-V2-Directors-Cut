@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {assertStoryboardStructureBytes as check} from '../qianmu-storyboard-limits.js';
+import {assertStoryboardStructureBytes as check} from '../features/storyboard/qianmu-storyboard-limits.js';
 
 test('structure budget measures complete UTF-8 serialization without trimming or mutating',()=>{
   const value={text:'画面🙂',shots:Array.from({length:169},(_,i)=>({id:`S${i+1}`}))},before=JSON.stringify(value);

@@ -15,7 +15,7 @@ export async function checkStoryboardImageSurfacesBrowser(page) {
   const ok=(label,value)=>{assert.ok(value,label);checks.push(label);};
   await page.evaluate(async source=>{
     const [utils,storyboard,info,characters,appearance,preferences,icons,membership,chatSource,shotReader,drafts]=await Promise.all([
-      import('/qianmu-storyboard-utils.js'),import('/qianmu-storyboard.js'),import('/features/gallery/qianmu-image-info-view.js'),
+      import('/qianmu-storyboard-utils.js'),import('/features/storyboard/qianmu-storyboard.js'),import('/features/gallery/qianmu-image-info-view.js'),
       import('/features/character/qianmu-character-shot-view.js'),import('/qianmu-appearance-session.js'),import('/qianmu-appearance-settings.js'),
       import('/qianmu-icon-renderer.js'),import('/features/gallery/qianmu-gallery-membership.js'),import('/qianmu-current-chat-source.js'),
       import('/features/gallery/qianmu-gallery-shot-reader.js'),import('/features/video/qianmu-video-draft.js')]);

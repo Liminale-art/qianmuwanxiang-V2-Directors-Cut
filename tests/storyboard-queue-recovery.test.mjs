@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import * as core from '../qianmu-storyboard.js';
+import * as core from '../features/storyboard/qianmu-storyboard.js';
 import {hashText} from '../qianmu-storyboard-utils.js';
 import {createImageHistorySeeds,createImageAdmissionIdentity} from '../qianmu-image-admission.js';
 import {compilerEnvironment} from './helpers/comfy-compiler-fixture.mjs';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
-import {createStoryboardQueueWindow} from '../qianmu-storyboard-queue-window.js';
-import {startStoryboardQueueWindowBatch} from '../qianmu-storyboard-queue-batch.js';
+import {createStoryboardQueueWindow} from '../features/storyboard/qianmu-storyboard-queue-window.js';
+import {startStoryboardQueueWindowBatch} from '../features/storyboard/qianmu-storyboard-queue-batch.js';
 const copy=value=>JSON.parse(JSON.stringify(value));
 const fixtureWindows=new Set();
 test.afterEach(()=>{for(const window of fixtureWindows)window.close();fixtureWindows.clear();});

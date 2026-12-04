@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import * as core from '../qianmu-storyboard.js';
+import * as core from '../features/storyboard/qianmu-storyboard.js';
 import {galleryMembershipSnapshot,galleryMembershipChange} from '../features/gallery/qianmu-gallery-membership.js';
 import {storyboardFunctionSource as fn} from './helpers/storyboard-form-fixture.mjs';
 

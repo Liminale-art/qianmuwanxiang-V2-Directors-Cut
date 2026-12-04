@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
 import {readFileSync} from 'node:fs';
-import {createStoryboardStreamHost} from '../qianmu-storyboard-stream-host.js';
-import {createStoryboardMessageReference} from '../qianmu-storyboard.js';
-import {storyboardStreamGeneration,storyboardStreamFingerprint} from '../qianmu-storyboard-stream-reference.js';
+import {createStoryboardStreamHost} from '../features/storyboard/qianmu-storyboard-stream-host.js';
+import {createStoryboardMessageReference} from '../features/storyboard/qianmu-storyboard.js';
+import {storyboardStreamGeneration,storyboardStreamFingerprint} from '../features/storyboard/qianmu-storyboard-stream-reference.js';
 const deferred=()=>{let resolve;return {promise:new Promise(done=>resolve=done),resolve};};
 async function tick(){for(let i=0;i<40;i++)await Promise.resolve();}
 function fixture(extra={}){

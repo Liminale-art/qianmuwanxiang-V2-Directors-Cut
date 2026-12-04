@@ -7,11 +7,11 @@ import {chatStateFixture} from './helpers/chat-state-fixture.mjs';
 import {projectGalleryContinuity,GALLERY_CONTINUITY_FIELDS,galleryContinuitySavePending} from '../features/gallery/qianmu-gallery-continuity.js';
 import {projectChatGallerySupplement,chatGallerySupplementResponse} from '../features/chat/qianmu-chat-gallery-supplement.js';
 import {importCurrentRuntime} from './helpers/current-runtime.mjs';
-const {stageStoryboardContinuationLinks} = await importCurrentRuntime('qianmu-storyboard-continuation-proof.js');
-const {saveStoryboardFloorTakes} = await importCurrentRuntime('qianmu-storyboard-floor-take.js');
+const {stageStoryboardContinuationLinks} = await importCurrentRuntime('features/storyboard/qianmu-storyboard-continuation-proof.js');
+const {saveStoryboardFloorTakes} = await importCurrentRuntime('features/storyboard/qianmu-storyboard-floor-take.js');
 import {createChatGalleryHeaderCapture} from '../server/qianmu-chat-gallery-header.js';
 import {vibeDigest} from '../features/vibe/qianmu-vibe-file.js';
-const {storyboardContinuationIdentityInput} = await importCurrentRuntime('qianmu-storyboard-continuation-proof.js');
+const {storyboardContinuationIdentityInput} = await importCurrentRuntime('features/storyboard/qianmu-storyboard-continuation-proof.js');
 
 async function fixture(t){const f=galleryLocationFixture(t),store=f.context.chatMetadata.story_director_liminale;
   await attachGalleryContinuity({context:f.context,namespace:f.scope.namespace});return {...f,store,owner:{namespace:f.scope.namespace,chatKey:'chat'}};}

@@ -6,7 +6,7 @@ import {
   getStoryboardCapabilities,
   getStoryboardNovelParameterSpec,
   normalizeStoryboardState,
-} from '../qianmu-storyboard.js';
+} from '../features/storyboard/qianmu-storyboard.js';
 
 const v5Model = 'nai-diffusion-5-full';
 const v45Model = 'nai-diffusion-4-5-full';

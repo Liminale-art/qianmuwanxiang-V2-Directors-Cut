@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {createStoryboardCompilerAttempt,createStoryboardCompilerInterruptionRecorder} from '../qianmu-storyboard-compiler-diagnostics.js';
-import {callStoryboardCompiler} from '../qianmu-storyboard-compiler-transport.js';
-import * as core from '../qianmu-storyboard.js';
+import {createStoryboardCompilerAttempt,createStoryboardCompilerInterruptionRecorder} from '../features/storyboard/qianmu-storyboard-compiler-diagnostics.js';
+import {callStoryboardCompiler} from '../features/storyboard/qianmu-storyboard-compiler-transport.js';
+import * as core from '../features/storyboard/qianmu-storyboard.js';
 import {compilerEnvironment} from './helpers/comfy-compiler-fixture.mjs';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 import {logFixture} from './helpers/storyboard-log-fixture.mjs';

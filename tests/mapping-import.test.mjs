@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {mappingReceiptsFixture,namespace} from './fixtures/storyboard-mapping-receipts.mjs';
-import {mappingHead} from '../qianmu-storyboard-mapping-contract.js';
-import {runMappingRegistry} from '../qianmu-storyboard-mapping-registry.js';
+import {mappingHead} from '../features/storyboard/qianmu-storyboard-mapping-contract.js';
+import {runMappingRegistry} from '../features/storyboard/qianmu-storyboard-mapping-registry.js';
 import {runMappingImport} from '../qianmu-mapping-import.js';
 import {MAPPING_IMPORT_LIMIT,validateMappingImportInput,validateMappingImportPreview,validateMappingImportResult} from '../qianmu-mapping-import-contract.js';
 import {inspectBundleMappingReceipt} from '../features/storyboard-bundle/qianmu-bundle-mappings.js';
-import {runRestoreStorage} from '../qianmu-storyboard-restore-storage-runtime.js';
-import {renderMappingRegistry} from '../qianmu-storyboard-mapping-view.js';
+import {runRestoreStorage} from '../features/storyboard/qianmu-storyboard-restore-storage-runtime.js';
+import {renderMappingRegistry} from '../features/storyboard/qianmu-storyboard-mapping-view.js';
 const previewAction='mapping-import-preview',applyAction='mapping-import-apply';
 async function fixture(){
   const rows=await mappingReceiptsFixture(),state={records:new Map(),heads:[],reads:0,writes:0,alive:true,locks:[]};

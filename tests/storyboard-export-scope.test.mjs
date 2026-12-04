@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { captureStoryboardExportImages as capture } from '../qianmu-storyboard-export-scope.js';
-import * as board from '../qianmu-storyboard.js';
-import * as pack from '../qianmu-storyboard-package-assets.js';
-import { inspectStoryboardPackageFile } from '../qianmu-storyboard-package-input.js';
+import { captureStoryboardExportImages as capture } from '../features/storyboard/qianmu-storyboard-export-scope.js';
+import * as board from '../features/storyboard/qianmu-storyboard.js';
+import * as pack from '../features/storyboard/qianmu-storyboard-package-assets.js';
+import { inspectStoryboardPackageFile } from '../features/storyboard/qianmu-storyboard-package-input.js';
 import { storyboardFunctionSource as section } from './helpers/storyboard-form-fixture.mjs';
 const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==';
 const rows = () => [{ id: 'a', createdAt: 1, floor: 0, tags: ['海岸'], prompt: 'keep original prompt', url: '/a.png', snapshot: {} },

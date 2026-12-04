@@ -24,7 +24,7 @@ test('illustration entry, stylesheet and host package advertise one local versio
   assert.ok((await source('index.js')).includes(`const VERSION = '${version}';`));
   assert.match(await source('server-plugin.js'),/async function pluginVersion\(\)[\s\S]*?import\('\.\/package\.json'[\s\S]*?module.default\?\.version/,
     'the service reports the shared package version rather than a second hard-coded value');
-  for(const file of ['features/gallery/qianmu-image-info-view.js','features/gallery/qianmu-image-zoom.js','qianmu-storyboard-inline-reading.js','qianmu-storyboard-original-recovery.js'])
+  for(const file of ['features/gallery/qianmu-image-info-view.js','features/gallery/qianmu-image-zoom.js','features/storyboard/qianmu-storyboard-inline-reading.js','features/storyboard/qianmu-storyboard-original-recovery.js'])
     assert.ok(result.files.includes(file),`${file} must be available offline in the installed extension`);
 });
 
@@ -49,7 +49,7 @@ test('gallery toolbar CSS release preserves existing view and metadata module UR
     ['features/comfy/qianmu-comfy-library.js','features/comfy/qianmu-comfy-workflow.js?v=1.59.440'],
     ['features/comfy/qianmu-comfy-references.js','features/comfy/qianmu-comfy-results.js?v=1.59.440'],
     ['index.js','qianmu-feature-runtime.js?v=1.59.425'],
-    ['index.js','qianmu-storyboard-contract.js?v=1.59.439'],
+    ['index.js','features/storyboard/qianmu-storyboard-contract.js?v=1.59.439'],
   ];
   // 文件夹里的模块用 ../../ 引用根目录模块
   const specifier=(parent,child)=>{const rel=posix.relative(posix.dirname(parent),child);return rel.startsWith('../')?rel:'./'+rel;};

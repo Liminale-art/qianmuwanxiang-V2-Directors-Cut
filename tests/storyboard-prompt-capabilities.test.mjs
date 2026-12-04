@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getStoryboardCapabilities, STORYBOARD_PROVIDER_REGISTRY, compileStoryboardPrompt, buildStoryboardProviderPlan } from '../qianmu-storyboard.js';
+import { getStoryboardCapabilities, STORYBOARD_PROVIDER_REGISTRY, compileStoryboardPrompt, buildStoryboardProviderPlan } from '../features/storyboard/qianmu-storyboard.js';
 import { generateDirectImage } from '../features/gallery/qianmu-image-direct.js';
 import { generateImage } from '../server/qianmu-image-gateway.js';
 

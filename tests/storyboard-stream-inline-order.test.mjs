@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as core from '../qianmu-storyboard.js';
+import * as core from '../features/storyboard/qianmu-storyboard.js';
 import {importCurrentRuntime} from './helpers/current-runtime.mjs';
-const {storyboardStreamGeneration,storyboardStreamGenerationInput,storyboardStreamDigest,storyboardStreamFingerprint} = await importCurrentRuntime('qianmu-storyboard-stream-reference.js');
+const {storyboardStreamGeneration,storyboardStreamGenerationInput,storyboardStreamDigest,storyboardStreamFingerprint} = await importCurrentRuntime('features/storyboard/qianmu-storyboard-stream-reference.js');
 
 const copy=value=>JSON.parse(JSON.stringify(value));
 const ids=rows=>rows.map(row=>row.id);

@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const styles = await readFile(new URL('../style.css', import.meta.url), 'utf8');
-const worldbookView = await readFile(new URL('../qianmu-storyboard-worldbook-view.js', import.meta.url), 'utf8');
+const worldbookView = await readFile(new URL('../features/storyboard/qianmu-storyboard-worldbook-view.js', import.meta.url), 'utf8');
 
 const dashboard = source.slice(source.indexOf('function renderDashboardTab'), source.indexOf('function renderChainReactionsCard'));
 assert.doesNotMatch(dashboard, /metricBar|本幕进度|sd-progress-metric/, '审片不应继续显示百分比进度');

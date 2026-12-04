@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
-import {createStoryboardWorldbookController} from '../qianmu-storyboard-worldbooks.js';
+import {createStoryboardWorldbookController} from '../features/storyboard/qianmu-storyboard-worldbooks.js';
 import {stWorldBookEntries} from '../qianmu-st-context-sources.js';
 
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};};

@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {assertGalleryPackageCollections,GALLERY_PACKAGE_COLLECTION_LIMIT} from '../features/gallery/qianmu-gallery-package-collections.js';
-import {buildStoryboardVibePackage} from '../qianmu-storyboard-package-assets.js';
-import {inspectStoryboardPackageFile} from '../qianmu-storyboard-package-input.js';
-import {prepareStoryboardPackageDraft} from '../qianmu-storyboard-package-draft.js';
-import {createStoryboardDefaults} from '../qianmu-storyboard.js';
+import {buildStoryboardVibePackage} from '../features/storyboard/qianmu-storyboard-package-assets.js';
+import {inspectStoryboardPackageFile} from '../features/storyboard/qianmu-storyboard-package-input.js';
+import {prepareStoryboardPackageDraft} from '../features/storyboard/qianmu-storyboard-package-draft.js';
+import {createStoryboardDefaults} from '../features/storyboard/qianmu-storyboard.js';
 import {createPackageImportFixture} from './helpers/storyboard-package-fixture.mjs';
 
 const rows=(n=141,start=0)=>Array.from({length:n},(_,i)=>({id:'collection-'+(i+start),name:'Collection '+(i+start),future:{keep:i+start}}));

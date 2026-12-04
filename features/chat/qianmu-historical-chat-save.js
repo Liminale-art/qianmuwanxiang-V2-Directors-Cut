@@ -3,7 +3,7 @@ import { createChatGalleryStateClient, createChatGalleryEvidenceClient } from '.
 import { chatCharacterReceiptTarget } from './qianmu-chat-character-receipt.js';
 import { chatGalleryReceiptText } from './qianmu-chat-gallery-receipt.js';
 import { projectChatGalleryState } from './qianmu-chat-gallery-state.js';
-import { captureStoryboardChatEvidence, inspectStoryboardChatEvidence, projectStoryboardChatMessages, storyboardChatProjectionMatches } from '../../qianmu-storyboard-chat-evidence.js';
+import { captureStoryboardChatEvidence, inspectStoryboardChatEvidence, projectStoryboardChatMessages, storyboardChatProjectionMatches } from '../storyboard/qianmu-storyboard-chat-evidence.js';
 import { acquireChatSaveLock, releaseChatSaveLock } from './qianmu-chat-save-lock.js';
 import { vibeDigest } from '../vibe/qianmu-vibe-file.js';
 import { createHistoricalChatMutation, inspectHistoricalChatMutation } from './qianmu-historical-chat-journal.js';

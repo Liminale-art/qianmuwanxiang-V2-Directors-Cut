@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as contract from '../qianmu-storyboard-contract.js';
-import {STORYBOARD_NARRATIVE_SCHEMA as NARRATIVE,STORYBOARD_EXPRESSION_SCHEMA as EXPRESSION} from '../qianmu-storyboard-focused-extraction.js';
+import * as contract from '../features/storyboard/qianmu-storyboard-contract.js';
+import {STORYBOARD_NARRATIVE_SCHEMA as NARRATIVE,STORYBOARD_EXPRESSION_SCHEMA as EXPRESSION} from '../features/storyboard/qianmu-storyboard-focused-extraction.js';
 import {response as basePlan} from './helpers/comfy-compiler-fixture.mjs';
 
 const copy = value => JSON.parse(JSON.stringify(value));

@@ -1,6 +1,6 @@
 // Hand-authored contract examples, NOT real model output or semantic gold labels.
 import {getStillPromptCase} from '../../evaluation/still-prompts/cases.mjs';
-import {STORYBOARD_NARRATIVE_SCHEMA, STORYBOARD_EXPRESSION_SCHEMA} from '../../qianmu-storyboard-focused-extraction.js';
+import {STORYBOARD_NARRATIVE_SCHEMA, STORYBOARD_EXPRESSION_SCHEMA} from '../../features/storyboard/qianmu-storyboard-focused-extraction.js';
 
 export function authoredNarrative(id) {
   const sample = getStillPromptCase(id), paragraphs = sample.texts.at(-1).split('\n\n');

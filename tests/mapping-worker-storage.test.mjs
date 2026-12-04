@@ -5,9 +5,9 @@ import {readFile} from 'node:fs/promises';
 import {characterNativeFixture,namespace} from './helpers/character-native-fixture.mjs';
 import {mappingLegacyFixture} from './helpers/mapping-legacy-fixture.mjs';
 import {mappingReceiptsFixture} from './fixtures/storyboard-mapping-receipts.mjs';
-import {createStoryboardPackageJournal} from '../qianmu-storyboard-package-journal.js';
+import {createStoryboardPackageJournal} from '../features/storyboard/qianmu-storyboard-package-journal.js';
 import {createNativeMappingJournal} from '../qianmu-mapping-journal-native.js';
-import {runRestoreStorage} from '../qianmu-storyboard-restore-storage-runtime.js';
+import {runRestoreStorage} from '../features/storyboard/qianmu-storyboard-restore-storage-runtime.js';
 import {characterWorkerStorageOptions} from '../features/character/qianmu-character-worker-storage.js';
 const origin='https://st.fixture.invalid';
 async function fixture(t){
@@ -58,7 +58,7 @@ test('USER alias worker handoff includes both role and receipt storage on the sa
 });
 
 for(const restore of [false,true])test(`actual bundle ${restore?'restore':'capture'} worker factory uses ST mapping journal before resource processing`,async t=>{
-  const f=await fixture(t),file=restore?'qianmu-storyboard-bundle-restore-worker.js':'qianmu-storyboard-bundle-worker.js';
+  const f=await fixture(t),file=restore?'features/storyboard/qianmu-storyboard-bundle-restore-worker.js':'features/storyboard/qianmu-storyboard-bundle-worker.js';
   const source=(await readFile(new URL('../'+file,import.meta.url),'utf8')).replace(/^import[^\n]*\n/gm,'');let handler,journal;const posts=[];
   const self={location:{origin},addEventListener:(_,fn)=>handler=fn,postMessage:value=>{posts.push(value);
     if(value.guard)queueMicrotask(()=>handler({data:{guard:value.guard}}));

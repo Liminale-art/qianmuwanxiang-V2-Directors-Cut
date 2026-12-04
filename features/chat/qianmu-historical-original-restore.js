@@ -1,5 +1,5 @@
 import { inspectHistoricalStoryboardBundle } from './qianmu-historical-storyboard-bundle.js';
-import { openStoryboardBundle } from '../../qianmu-storyboard-bundle.js?v=1.59.202';
+import { openStoryboardBundle } from '../storyboard/qianmu-storyboard-bundle.js?v=1.59.202';
 import { planHistoricalStoryboardMerge } from './qianmu-historical-storyboard-merge.js';
 import { imageRestoreReceipt } from '../gallery/qianmu-image-restore-contract.js';
 import { createImageRestoreClient } from '../gallery/qianmu-image-restore-client.js';

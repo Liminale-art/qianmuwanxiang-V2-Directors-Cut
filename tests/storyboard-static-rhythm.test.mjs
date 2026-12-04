@@ -4,7 +4,7 @@ import {
   evaluateStoryboardShotRhythm,
   planStoryboardStaticSceneRhythm,
   prepareStoryboardShotGroup,
-} from '../qianmu-storyboard.js';
+} from '../features/storyboard/qianmu-storyboard.js';
 
 assert.equal(STORYBOARD_SCHEMA_VERSION, 24);
 

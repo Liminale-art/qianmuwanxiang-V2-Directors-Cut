@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {drainStoryboardDeliveries} from '../qianmu-storyboard-delivery-drain.js';
-import {captureForeignAccountOriginals,persistStoryboardGatewayImage} from '../qianmu-storyboard-result-inbox.js';
+import {drainStoryboardDeliveries} from '../features/storyboard/qianmu-storyboard-delivery-drain.js';
+import {captureForeignAccountOriginals,persistStoryboardGatewayImage} from '../features/storyboard/qianmu-storyboard-result-inbox.js';
 
 const A='st-user:alice',B='st-user:bob',CHAT='shared-chat';
 const original=()=>new Blob([Uint8Array.from([137,80,78,71])],{type:'image/png'});

@@ -71,7 +71,7 @@ try{
   f.rows.pop();await f.write();
   const c=await device(),stable=await readFile(f.file),stableRecipes=await archiveBytes();
   const packed=await c.evaluate(async()=>{
-    window.bundles=await import('/features/chat/qianmu-historical-storyboard-bundle.js');window.envelope=await import('/qianmu-storyboard-bundle.js');
+    window.bundles=await import('/features/chat/qianmu-historical-storyboard-bundle.js');window.envelope=await import('/features/storyboard/qianmu-storyboard-bundle.js');
     window.still=new Blob([Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aKuoAAAAASUVORK5CYII='),c=>c.charCodeAt(0))],{type:'image/png'});
     window.sourceSession=await api.captureHistoricalStoryboardSource(options);window.sourceBefore=sourceSession.source;
     window.packed=await bundles.captureHistoricalStoryboardBundle({session:sourceSession,guard:options.guard,readImage:async()=>still,createdAt:123});
@@ -84,7 +84,7 @@ try{
   check('browser packaged original bytes are not recompressed',await c.evaluate(async()=>{const o=await envelope.openStoryboardBundle(packed.file),row=o.manifest.entries.find(row=>row.id.startsWith('image:'));return Array.from((await o.read(row.id)).bytes).join(',')===Array.from(new Uint8Array(await still.arrayBuffer())).join(',');}));
   check('history summary expressly excludes unavailable resource classes and restoration',packed.summary.restoreSupported===false&&packed.summary.excluded.join(',')==='chat-body,global-settings,shared-libraries,referenced-assets');
   check('successful packaging closes its source session',await c.evaluate(async()=>{try{await sourceSession.verify();return false;}catch{return true;}}));
-  check('old restoration inspector refuses new scope without silently dropping originals',await c.evaluate(async()=>{const api=await import('/qianmu-storyboard-bundle-resources.js');try{await api.inspectStoryboardResourceBundle(packed.file);return false;}catch(error){return error.message.includes('不会忽略人物草稿');}}));
+  check('old restoration inspector refuses new scope without silently dropping originals',await c.evaluate(async()=>{const api=await import('/features/storyboard/qianmu-storyboard-bundle-resources.js');try{await api.inspectStoryboardResourceBundle(packed.file);return false;}catch(error){return error.message.includes('不会忽略人物草稿');}}));
   check('source and immutable recipe files remain unchanged by packaging',(await readFile(f.file)).equals(stable)&&JSON.stringify(await archiveBytes())===JSON.stringify(stableRecipes));
   check('truncating a Blob is detected on reread',await c.evaluate(async()=>{try{await bundles.inspectHistoricalStoryboardBundle(packed.file.slice(0,-1));return false;}catch{return true;}}));
   check('corrupting a section is detected before a successful package summary',await c.evaluate(async()=>{const bytes=new Uint8Array(await packed.file.arrayBuffer());bytes[bytes.length-1]^=1;try{await bundles.inspectHistoricalStoryboardBundle(new Blob([bytes]));return false;}catch{return true;}}));

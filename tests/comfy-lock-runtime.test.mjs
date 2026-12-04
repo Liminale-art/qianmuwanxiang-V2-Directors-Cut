@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import * as core from '../qianmu-storyboard.js';
+import * as core from '../features/storyboard/qianmu-storyboard.js';
 import * as auto from '../features/comfy/qianmu-comfy-auto-runtime.js';
 import {createComfySceneCoordinator} from '../features/comfy/qianmu-comfy-lock-runtime.js';
 import {createComfySceneLockStore} from '../features/comfy/qianmu-comfy-lock-store.js';

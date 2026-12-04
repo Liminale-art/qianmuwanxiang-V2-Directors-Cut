@@ -10,12 +10,12 @@ import {
   storyboardPartialCompletion,
   storyboardPartialPlanMap,
   storyboardInlinePartialCompletion,
-} from '../qianmu-storyboard.js';
+} from '../features/storyboard/qianmu-storyboard.js';
 
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const routeSource = await readFile(new URL('../features/ensemble/qianmu-ensemble-route-view.js', import.meta.url), 'utf8');
 const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
-const contractSource = await readFile(new URL('../qianmu-storyboard-contract.js', import.meta.url), 'utf8');
+const contractSource = await readFile(new URL('../features/storyboard/qianmu-storyboard-contract.js', import.meta.url), 'utf8');
 
 assert.equal(STORYBOARD_SCHEMA_VERSION, 24);
 assert.doesNotMatch(source, /STORYBOARD_SHOT_GROUP_TEMPLATES/);

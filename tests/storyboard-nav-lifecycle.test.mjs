@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { bindQianmuStoryboardNavigation, preserveQianmuStoryboardNav } from '../qianmu-storyboard-nav-lifecycle.js';
+import { bindQianmuStoryboardNavigation, preserveQianmuStoryboardNav } from '../features/storyboard/qianmu-storyboard-nav-lifecycle.js';
 
 class Button extends EventTarget {
     constructor(key) { super(); this.dataset = { storyboardView: key }; this.disabled = false; }
@@ -49,5 +49,5 @@ test('modal restoration and route binding are placed at their production boundar
     assert.match(source, /bindQianmuStoryboardNavigation\(root, \(button\) => \{\s*if \(state.view === 'create'\) storyboardCaptureWorkbench\(root\);/);
     assert.doesNotMatch(source, /querySelectorAll\('\[data-storyboard-view\]'\)\.forEach/);
     const release = JSON.parse(await readFile(new URL('../release-files.json', import.meta.url), 'utf8'));
-    assert.ok(JSON.stringify(release).includes('qianmu-storyboard-nav-lifecycle.js'));
+    assert.ok(JSON.stringify(release).includes('features/storyboard/qianmu-storyboard-nav-lifecycle.js'));
 });

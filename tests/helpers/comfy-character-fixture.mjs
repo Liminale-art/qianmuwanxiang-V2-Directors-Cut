@@ -1,4 +1,4 @@
-import {normalizeStoryboardShotSpec} from '../../qianmu-storyboard.js';
+import {normalizeStoryboardShotSpec} from '../../features/storyboard/qianmu-storyboard.js';
 import {comfyWorkflowReferenceHash} from '../../features/comfy/qianmu-comfy-references.js';
 import {CHARACTER_CASTING_SCHEMA} from '../../features/character/qianmu-character-casting.js';
 const node=(class_type,inputs)=>({class_type,inputs});

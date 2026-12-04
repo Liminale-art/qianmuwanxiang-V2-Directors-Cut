@@ -1,14 +1,14 @@
 import vm from 'node:vm';
-import * as storyboard from '../../qianmu-storyboard.js';
+import * as storyboard from '../../features/storyboard/qianmu-storyboard.js';
 import * as runtime from '../../qianmu-comfy-route.js';
 import * as preflight from '../../features/comfy/qianmu-comfy-preflight.js';
 import {hashText} from '../../qianmu-storyboard-utils.js';
 import {projectNewComfyExecution} from '../../features/comfy/qianmu-comfy-new-execution.js';
 import {prepareEnsembleStyleBindings} from '../../features/ensemble/qianmu-ensemble-bindings.js';
 import {attachEnsembleCompilerResult,sealEnsembleCompilerResult,resolveEnsembleCompiledRoutes} from './ensemble-handoff-runtime.mjs';
-import {createStoryboardQueueWindow} from '../../qianmu-storyboard-queue-window.js';
-import {startStoryboardQueueWindowBatch} from '../../qianmu-storyboard-queue-batch.js';
-import {preparedShotSource,recordPreparedJobFailure,createUnsubmittedNovelVariantRecorder,currentVariantBatchOwner,finishStoppedVariantBatch} from '../../qianmu-storyboard-variant-recovery.js';
+import {createStoryboardQueueWindow} from '../../features/storyboard/qianmu-storyboard-queue-window.js';
+import {startStoryboardQueueWindowBatch} from '../../features/storyboard/qianmu-storyboard-queue-batch.js';
+import {preparedShotSource,recordPreparedJobFailure,createUnsubmittedNovelVariantRecorder,currentVariantBatchOwner,finishStoppedVariantBatch} from '../../features/storyboard/qianmu-storyboard-variant-recovery.js';
 import { storyboardFunctionSource as section } from './storyboard-form-fixture.mjs';
 export const namespace = 'st-user:route-test';
 export const graph = label => ({

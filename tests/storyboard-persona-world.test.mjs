@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readPersonaWorldBindings,personaWorldSelectionKey,normalizePersonaWorldSelections,activePersonaWorldSelections} from '../qianmu-storyboard-persona-world.js';
+import {readPersonaWorldBindings,personaWorldSelectionKey,normalizePersonaWorldSelections,activePersonaWorldSelections} from '../features/storyboard/qianmu-storyboard-persona-world.js';
 
 const character = (avatar='same-name.png',book='char-main') => ({avatar,name:'Same display name',data:{extensions:{world:book}}});
 const context = () => ({characterId:0,characters:[character()],powerUserSettings:{persona_description_lorebook:'user-book'},chatMetadata:{world_info:'chat-book'}});

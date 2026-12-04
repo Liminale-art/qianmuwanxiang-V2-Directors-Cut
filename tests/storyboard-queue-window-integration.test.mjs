@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
-import { createStoryboardQueueWindow } from '../qianmu-storyboard-queue-window.js';
-import { startStoryboardQueueWindowBatch } from '../qianmu-storyboard-queue-batch.js';
+import { createStoryboardQueueWindow } from '../features/storyboard/qianmu-storyboard-queue-window.js';
+import { startStoryboardQueueWindowBatch } from '../features/storyboard/qianmu-storyboard-queue-batch.js';
 import { storyboardFunctionSource } from './helpers/storyboard-form-fixture.mjs';
 
 const indexSource = await readFile(new URL('../index.js', import.meta.url), 'utf8');

@@ -4,7 +4,7 @@ import {
   STORYBOARD_SCHEMA_VERSION,
   createStoryboardDefaults,
   normalizeStoryboardState,
-} from '../qianmu-storyboard.js';
+} from '../features/storyboard/qianmu-storyboard.js';
 
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');

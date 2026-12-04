@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createStoryboardQueueWindow } from '../qianmu-storyboard-queue-window.js';
-import { startStoryboardQueueWindowBatch } from '../qianmu-storyboard-queue-batch.js';
+import { createStoryboardQueueWindow } from '../features/storyboard/qianmu-storyboard-queue-window.js';
+import { startStoryboardQueueWindowBatch } from '../features/storyboard/qianmu-storyboard-queue-batch.js';
 
 const jobs = count => Array.from({ length: count }, (_, index) => ({ id: `S${index + 1}` }));
 const bounded = promise => new Promise((resolve, reject) => {

@@ -8,7 +8,7 @@ import { createDirectorDecision, normalizeDirectorDecision, validateDirectorDeci
 import { createDirectorWorkOrder, normalizeDirectorWorkOrder, directorWorkOrderToStoryboardShot, validateDirectorWorkOrder } from '../qianmu-director-work-order.js';
 import { normalizeStoryboardShotSpec, storyboardDirectorDecisionSnapshot, storyboardProductionContext, storyboardProductionDeliveryPolicy,
   compareStoryboardSceneFingerprints, prepareStoryboardShotGroup, normalizeStoryboardState, createStoryboardWorkflowTicket,
-  validateStoryboardShotSpec, compileStoryboardPrompt, adaptProductionPacketToStoryboardShotSpec } from '../qianmu-storyboard.js';
+  validateStoryboardShotSpec, compileStoryboardPrompt, adaptProductionPacketToStoryboardShotSpec } from '../features/storyboard/qianmu-storyboard.js';
 
 const context = (overrides = {}) => ({ schema: 'qianmu.narrative-context.v1', chatKey: 'chat-a',
   branch: { kind: 'mainline', id: 'mainline', fork: null }, claim: 'fact', time: { layer: 'present', label: '雨夜' },

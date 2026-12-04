@@ -1,7 +1,7 @@
 import {canonicalUserSubjectKey} from '../character/qianmu-user-identity.js?v=1.59.202';
 import {projectAliasBindings,selectUserAliasBindings} from '../character/qianmu-user-alias-bindings.js';
 import {validateCharacterLibraryBackup} from '../character/qianmu-character-library-backup.js';
-import {inspectStoryboardSubjectEvidence,SUBJECT_EVIDENCE_SCHEMA} from '../../qianmu-storyboard-subject-evidence.js?v=1.59.202';
+import {inspectStoryboardSubjectEvidence,SUBJECT_EVIDENCE_SCHEMA} from '../storyboard/qianmu-storyboard-subject-evidence.js?v=1.59.202';
 import {comfyLibraryBackupDigest as digest} from '../comfy/qianmu-comfy-library-backup.js';
 import {vibeDigest} from '../vibe/qianmu-vibe-file.js';
 

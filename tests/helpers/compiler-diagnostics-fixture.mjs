@@ -1,6 +1,6 @@
 import vm from 'node:vm';
 import {storyboardFunctionSource as section} from './storyboard-form-fixture.mjs';
-import {createStoryboardCompilerInterruptionRecorder} from '../../qianmu-storyboard-compiler-diagnostics.js';
+import {createStoryboardCompilerInterruptionRecorder} from '../../features/storyboard/qianmu-storyboard-compiler-diagnostics.js';
 export function installCompilerDiagnosticsFixture(context) {
   // These request/diagnostic tests isolate reference IO. Dedicated worldbook
   // integration tests install the real controller and host adapter instead.

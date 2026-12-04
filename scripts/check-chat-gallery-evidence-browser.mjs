@@ -5,7 +5,7 @@ import {createRequire} from 'node:module';
 import {readFile} from 'node:fs/promises';
 import http from 'node:http';
 import {chatEvidenceFixture,sha} from '../tests/helpers/chat-evidence-fixture.mjs';
-import {captureStoryboardChatEvidence} from '../qianmu-storyboard-chat-evidence.js';
+import {captureStoryboardChatEvidence} from '../features/storyboard/qianmu-storyboard-chat-evidence.js';
 const {chromium}=createRequire(import.meta.url)(process.env.QIANMU_PLAYWRIGHT_MODULE||'playwright');
 const f=await chatEvidenceFixture(),checks=[],errors=[],unexpected=[],requests=[];
 const config=JSON.parse(await readFile(new URL('../release-files.json',import.meta.url),'utf8'));
@@ -46,7 +46,7 @@ try{
   check('browser current story is neither read as source nor modified',(await a.evaluate(()=>currentChat[0].mes))==='WRONG current browser narrative');
   check('source chat bytes are unchanged by reading',(await readFile(f.file)).equals(before));
   const b=await device();assert.deepEqual(await b.evaluate(()=>client.read(gallerySha256)),result);checks.push('fresh isolated device obtains the same source evidence without local cache');
-  const worker=await a.evaluate(async messages=>{const {runStoryboardBundle}=await import('/qianmu-storyboard-bundle-runtime.js');return (await runStoryboardBundle('chat-evidence',null,{chatKey:target.chatId,messages,guard:async()=>{}})).chatEvidence;},f.messages);
+  const worker=await a.evaluate(async messages=>{const {runStoryboardBundle}=await import('/features/storyboard/qianmu-storyboard-bundle-runtime.js');return (await runStoryboardBundle('chat-evidence',null,{chatKey:target.chatId,messages,guard:async()=>{}})).chatEvidence;},f.messages);
   assert.deepEqual(worker,result.chatEvidence);checks.push('existing real QMB worker produces the exact same evidence format and digest');
   await f.write({body:[...f.messages,{mes:'new floor'}]});const next=await b.evaluate(()=>client.read(gallerySha256));
   check('body changes with unchanged gallery create a new source/evidence snapshot',next.source.sha256!==result.source.sha256&&next.chatEvidence.digest!==result.chatEvidence.digest&&next.chatEvidence.messages.length===3);

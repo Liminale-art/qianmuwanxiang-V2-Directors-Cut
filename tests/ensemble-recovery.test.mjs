@@ -4,7 +4,7 @@ import {prepareEnsembleStyleBindings} from '../features/ensemble/qianmu-ensemble
 import {ENSEMBLE_LIBRARY_SCHEMA,ENSEMBLE_SELECTION_SCHEMA} from '../features/ensemble/qianmu-ensemble-selection.js';
 import {attachEnsembleCompilerResult,sealEnsembleCompilerResult} from './helpers/ensemble-handoff-runtime.mjs';
 import {normalizeEnsembleRecoveryRecord,createEnsembleRecoveryRecord,restoreEnsembleRecoveryRecord} from '../features/ensemble/qianmu-ensemble-recovery.js';
-import {normalizeStoryboardShotSpec} from '../qianmu-storyboard.js';
+import {normalizeStoryboardShotSpec} from '../features/storyboard/qianmu-storyboard.js';
 import {routeEnvironment,namespace} from './helpers/comfy-route-fixture.mjs';
 import {streamCheckpointTransport} from './helpers/stream-checkpoint-fixture.mjs';
 import {createEnsemblePlanStorage} from '../features/ensemble/qianmu-ensemble-plan-storage.js';

@@ -5,7 +5,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {createGalleryEvidenceStorage,captureGalleryEvidence,GALLERY_EVIDENCE_PAGE_LIMITS as LIMIT} from '../features/gallery/qianmu-gallery-archive-evidence.js';
 import {createGalleryArchiveStorage} from '../features/gallery/qianmu-gallery-archive-storage.js';
-import {STORYBOARD_CHAT_EVIDENCE_SCHEMA} from '../qianmu-storyboard-chat-evidence.js';
+import {STORYBOARD_CHAT_EVIDENCE_SCHEMA} from '../features/storyboard/qianmu-storyboard-chat-evidence.js';
 import {streamCheckpointTransport} from './helpers/stream-checkpoint-fixture.mjs';
 import {chatEvidenceFixture} from './helpers/chat-evidence-fixture.mjs';
 import {createGalleryDiscoveryService} from '../server/qianmu-gallery-discovery-service.js';

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import * as core from '../qianmu-storyboard.js';
+import * as core from '../features/storyboard/qianmu-storyboard.js';
 import * as runtime from '../features/comfy/qianmu-comfy-lock-runtime.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 const copy=value=>JSON.parse(JSON.stringify(value));

@@ -3,7 +3,7 @@ import {characterNativeFixture} from './helpers/character-native-fixture.mjs';
 import {carrierLegacyFixture} from './helpers/carrier-legacy-fixture.mjs';
 import {carrierFixture,namespace} from './fixtures/bundle-carriers.mjs';
 import {createBundleCarrierStore} from '../features/storyboard-bundle/qianmu-bundle-carrier-store.js';
-import {runRestoreStorage} from '../qianmu-storyboard-restore-storage-runtime.js';
+import {runRestoreStorage} from '../features/storyboard/qianmu-storyboard-restore-storage-runtime.js';
 import {characterWorkerStorageOptions} from '../features/character/qianmu-character-worker-storage.js';
 const origin='https://st.fixture.invalid';
 async function fixture(t){
@@ -41,7 +41,7 @@ test('real accounting worker fails on live identity loss without leaking the sta
   await assert.rejects(runRestoreStorage('carriers',{namespace,guard:async()=>{if(!active)throw Error('changed');},WorkerClass:Worker}),/changed/);assert.equal(Worker.last.closed,true);
 });
 for(const restore of [false,true])test(`real bundle ${restore?'restore':'capture'} worker factory hands validated native source store to the coordinator`,async t=>{
-  const f=await fixture(t),file=restore?'qianmu-storyboard-bundle-restore-worker.js':'qianmu-storyboard-bundle-worker.js';
+  const f=await fixture(t),file=restore?'features/storyboard/qianmu-storyboard-bundle-restore-worker.js':'features/storyboard/qianmu-storyboard-bundle-worker.js';
   const source=(await readFile(new URL('../'+file,import.meta.url),'utf8')).replace(/^import[^\n]*\n/gm,'');let handler,carriers;const posts=[];
   const self={location:{origin},addEventListener:(_,fn)=>handler=fn,postMessage:value=>{posts.push(value);
     if(value.guard)queueMicrotask(()=>handler({data:{guard:value.guard}}));

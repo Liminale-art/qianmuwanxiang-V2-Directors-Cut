@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createStoryboardMessageReference as reference} from '../qianmu-storyboard.js';
-import {captureStoryboardContinuation,saveStoryboardContinuation} from '../qianmu-storyboard-continuation.js';
+import {createStoryboardMessageReference as reference} from '../features/storyboard/qianmu-storyboard.js';
+import {captureStoryboardContinuation,saveStoryboardContinuation} from '../features/storyboard/qianmu-storyboard-continuation.js';
 import {importCurrentRuntime} from './helpers/current-runtime.mjs';
-const {stageStoryboardContinuationLinks} = await importCurrentRuntime('qianmu-storyboard-continuation-proof.js');
-import {readStoryboardFloorTakeSourceKeys as read} from '../qianmu-storyboard-floor-take-source.js';
+const {stageStoryboardContinuationLinks} = await importCurrentRuntime('features/storyboard/qianmu-storyboard-continuation-proof.js');
+import {readStoryboardFloorTakeSourceKeys as read} from '../features/storyboard/qianmu-storyboard-floor-take-source.js';
 const copy=value=>JSON.parse(JSON.stringify(value));
 const deferred=()=>{let resolve;return {promise:new Promise(yes=>{resolve=yes;}),resolve};};
 async function fixture(count=1){

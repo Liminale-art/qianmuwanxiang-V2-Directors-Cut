@@ -3,8 +3,8 @@ import {aliasFixture} from './storyboard-user-aliases.mjs';
 import {planUserAliases} from '../../features/character/qianmu-user-alias.js';
 import {planBundleUserAliases} from '../../features/storyboard-bundle/qianmu-bundle-user-alias.js';
 import {createBundleSubjectMapReview} from '../../features/storyboard-bundle/qianmu-bundle-subject-map.js';
-import {captureStoryboardSubjectEvidence,storyboardSubjectTargets} from '../../qianmu-storyboard-subject-evidence.js';
-import {mappingHead,mappingBytes} from '../../qianmu-storyboard-mapping-contract.js';
+import {captureStoryboardSubjectEvidence,storyboardSubjectTargets} from '../../features/storyboard/qianmu-storyboard-subject-evidence.js';
+import {mappingHead,mappingBytes} from '../../features/storyboard/qianmu-storyboard-mapping-contract.js';
 export {namespace};
 export async function mappingReceiptsFixture({namespace:targetNamespace=namespace}={}){
   const namespace=targetNamespace,base=await mappingFixture({namespace}),library={...aliasFixture(),namespace},chatHash='d'.repeat(64);

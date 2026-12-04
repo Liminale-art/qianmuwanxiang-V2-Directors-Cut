@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { imageGatewayCapabilities, sanitizeImageRequest, generateImage } from '../server/qianmu-image-gateway.js';
-import { STORYBOARD_MODEL_REGISTRY } from '../qianmu-storyboard.js';
+import { STORYBOARD_MODEL_REGISTRY } from '../features/storyboard/qianmu-storyboard.js';
 import { QIANMU_IMAGE_CAPABILITIES_ENDPOINT, probeQianmuImageCapabilities, checkQianmuImageModelBinding } from '../qianmu-service-capabilities.js';
 
 const identity = { modelFamily: 'novel', protocol: 'novelai', remoteModelId: 'vendor/NAI', capabilityModelId: 'nai-diffusion-4-5-full' };

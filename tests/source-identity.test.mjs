@@ -10,7 +10,7 @@ import { createSourceIdentityClient } from '../features/chat/qianmu-source-ident
 import { SOURCE_IDENTITY_SCHEMA, sourceIdentityRecord, sourceIdentityRequest, sourceIdentityResponse, sourceIdentityErrorPayload } from '../features/chat/qianmu-source-identity-contract.js';
 import { imageServiceAccount } from '../server/qianmu-image-service-access.js';
 import { init, exit } from '../server-plugin.js';
-import { prepareStoryboardBundleSource } from '../qianmu-storyboard-bundle-source.js';
+import { prepareStoryboardBundleSource } from '../features/storyboard/qianmu-storyboard-bundle-source.js';
 
 const marker = '.qianmu-source-identity.json';
 const account = handle => imageServiceAccount({ user: { profile: { handle, enabled: true } } }).namespace;

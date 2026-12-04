@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
-import * as board from '../qianmu-storyboard.js';
-import {buildStoryboardPlanContractRequest} from '../qianmu-storyboard-contract.js';
+import * as board from '../features/storyboard/qianmu-storyboard.js';
+import {buildStoryboardPlanContractRequest} from '../features/storyboard/qianmu-storyboard-contract.js';
 import {createStoryboardFormFixture,storyboardFunctionSource as fn} from './helpers/storyboard-form-fixture.mjs';
-import * as packageAssets from '../qianmu-storyboard-package-assets.js';
+import * as packageAssets from '../features/storyboard/qianmu-storyboard-package-assets.js';
 import {createPackageImportFixture} from './helpers/storyboard-package-fixture.mjs';
 const plain=x=>JSON.parse(JSON.stringify(x));
 test('new installations get 1-3/2 and discarded shot-group fields never define the generation budget',()=>{
@@ -45,7 +45,7 @@ test('shared-frame composition does not silently cap the number of grounded, dis
   assert.equal(duplicate.shots.length,1);assert.equal(duplicate.skipped[0].reason,'duplicate_coverage');
 });
 test('compiler constraints use same budget without requiring a shot group; minimum is a target, supplement stays one',async()=>{
-  const {captureStoryboardCompilerSources}=await import('../qianmu-storyboard-contract.js');
+  const {captureStoryboardCompilerSources}=await import('../features/storyboard/qianmu-storyboard-contract.js');
   const host={chatId:'policy',characterId:0,characters:[{avatar:'A.png',chat:'policy'}],chatMetadata:{story_director_liminale:{}},chat:[{mes:'garden'}]};
   const compilerSources=await captureStoryboardCompilerSources({floor:0,referenceFloors:0,getContext:()=>host,epoch:()=>0,isCurrent:()=>true,
     resolveNamespace:async()=> 'st-user:policy',readText:message=>message.mes,readParagraphs:message=>[{id:'P1',text:message.mes}]});

@@ -240,7 +240,7 @@ export function createCharacterArchiveController({resolveNamespace,getContext,ge
         if(typeof onUserAliases!=='function')throw Error('请更新前端后核对USER地址');view.bindingEditor=null;await onUserAliases(namespace,guard);await loadList(expected);return;
       }
       if(action==='restore-library'&&!view.draft){
-        const module=await import('./qianmu-storyboard-package-journal.js?v=1.59.414');await guard();clearRestore();remember();
+        const module=await import('./features/storyboard/qianmu-storyboard-package-journal.js?v=1.59.414');await guard();clearRestore();remember();
         scrolls.restore=0;view.restoring={journal:module.createStoryboardPackageJournal(),record:null,session:null,preview:null,choices:{},bindingsReviewed:false,page:0};
         view.restoring.record=await view.restoring.journal.loadResource(namespace);await guard();return;
       }

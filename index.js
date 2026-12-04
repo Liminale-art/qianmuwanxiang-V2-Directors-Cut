@@ -10,8 +10,8 @@ import { readGagaMemoryContext } from './qianmu-memory-context.js?v=1.59.448';
 import {resolveImageAccountNamespace} from './qianmu-account-identity.js';
 import { inspectAccountFiles, cleanAccountFiles } from './qianmu-account-file-cleanup.js?v=1.59.662';
 import {createYimuCompanionBridge, offerLinkUpdate, runLink, formatReadLabel} from './qianmu-yimu-companion.js';
-import {captureForeignAccountOriginals,persistStoryboardGatewayImage,storyboardImageExtension} from './qianmu-storyboard-result-inbox.js';
-import {drainStoryboardDeliveries} from './qianmu-storyboard-delivery-drain.js';
+import {captureForeignAccountOriginals,persistStoryboardGatewayImage,storyboardImageExtension} from './features/storyboard/qianmu-storyboard-result-inbox.js';
+import {drainStoryboardDeliveries} from './features/storyboard/qianmu-storyboard-delivery-drain.js';
 import {createProseFloorTools,injectStoryboardMessageButtons,isCharacterFloor} from './qianmu-prose-floor-tools.js?v=1.59.484';
 import {createProseHive} from './features/prose/qianmu-prose-hive.js?v=1.59.507';
 import {viewBox, snapToEdge, clampEdgeTop, spaceOnEdge, takenOnEdge, bindEdgeEntry} from './qianmu-quick-edge.js';
@@ -45,8 +45,8 @@ import { modelCacheText } from './qianmu-model-response.js?v=1.59.452';
 import { createStorageLibraryTransfer } from './qianmu-storage-library-transfer.js?v=1.59.662';
 import {renderQianmuStMenuEntry} from './qianmu-st-menu-entry.js?v=1.59.484';
 import {QIANMU_DETACHED_OWNED_SELECTOR,isQianmuOwnedDockDescriptor} from './qianmu-hive-ownership.js';
-import {completeStoryboardParagraphs} from './qianmu-storyboard-complete-context.js';
-import {buildStoryboardReadingShots,storyboardProseParagraphs,resolveStoryboardProseAnchor,insertStoryboardProseImage} from './qianmu-storyboard-inline-reading.js?v=1.59.440';
+import {completeStoryboardParagraphs} from './features/storyboard/qianmu-storyboard-complete-context.js';
+import {buildStoryboardReadingShots,storyboardProseParagraphs,resolveStoryboardProseAnchor,insertStoryboardProseImage} from './features/storyboard/qianmu-storyboard-inline-reading.js?v=1.59.440';
 import {selectedGalleryKeywords,galleryTagsMatch,toggleGalleryTag} from './features/gallery/qianmu-gallery-keywords.js';
 import { createReaderLog, readerSummary } from './features/reader/qianmu-reader-log.js';
 import { renderReaderShell, renderReaderHome, renderReaderStats, readerPageOf, moveHomeCard, toggleHomeCard, bindReaderHome, readGoalOf } from './features/reader/qianmu-reader-home-view.js';
@@ -86,14 +86,14 @@ import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-
 import { heatTier, geoRelationLabel } from './qianmu-storyboard-utils.js?v=1.59.456';
 import { stCurrentPresetName, stCurrentPresetEntries, stPresetNames, stPresetEntries, stWorldBookEntries, stWorldBookNames, groupPresetNames } from './qianmu-st-context-sources.js?v=1.59.450';
 import { createGalleryNarrativeSession } from './features/gallery/qianmu-gallery-narrative.js?v=1.59.440';
-import {createStoryboardContinuationHost} from './qianmu-storyboard-continuation-host.js?v=1.59.414';
-import {createStoryboardStreamHost} from './qianmu-storyboard-stream-host.js?v=1.59.414';
-import {createStoryboardQueueWindow} from './qianmu-storyboard-queue-window.js?v=1.59.414';
-import {startStoryboardQueueWindowBatch} from './qianmu-storyboard-queue-batch.js?v=1.59.414';
+import {createStoryboardContinuationHost} from './features/storyboard/qianmu-storyboard-continuation-host.js?v=1.59.414';
+import {createStoryboardStreamHost} from './features/storyboard/qianmu-storyboard-stream-host.js?v=1.59.414';
+import {createStoryboardQueueWindow} from './features/storyboard/qianmu-storyboard-queue-window.js?v=1.59.414';
+import {startStoryboardQueueWindowBatch} from './features/storyboard/qianmu-storyboard-queue-batch.js?v=1.59.414';
 import { captureCurrentChatSource } from './qianmu-current-chat-source.js';
-import {createStoryboardPreparationGuard} from './qianmu-storyboard-preparation-guard.js?v=1.59.427';
-import {createStoryboardWorldbookController} from './qianmu-storyboard-worldbooks.js?v=1.59.427';
-import {createStoryboardCompilerInterruptionRecorder} from './qianmu-storyboard-compiler-diagnostics.js?v=1.59.424';
+import {createStoryboardPreparationGuard} from './features/storyboard/qianmu-storyboard-preparation-guard.js?v=1.59.427';
+import {createStoryboardWorldbookController} from './features/storyboard/qianmu-storyboard-worldbooks.js?v=1.59.427';
+import {createStoryboardCompilerInterruptionRecorder} from './features/storyboard/qianmu-storyboard-compiler-diagnostics.js?v=1.59.424';
 import {renderEnsembleRoutePanel,ensembleRouteTargets} from './features/ensemble/qianmu-ensemble-route-view.js?v=1.59.414';
 import { omitConfigConnections, prepareConfigRestore, readConfigEnvelope, readConfigFile, configRestoreGate, configRestoreGuard, configRestoreSummary, resetConfigConnectionSession } from './qianmu-config-connections.js';
 import { finishConfigRestore } from './qianmu-config-apply.js';
@@ -104,7 +104,7 @@ import { exportConfiguration } from './qianmu-config-export.js';
 import { exportLibraryBackup, readLibraryBackupFile, confirmLibraryRestore, FAVORITES_BACKUP_LIMITS, FAVORITE_TEXT_LIMITS } from './qianmu-library-backup.js';
 import { receiveComfyImage, resolveComfyRecoveryKey, resolveComfyCloudRecoveryKey } from './features/comfy/qianmu-comfy-recovery-action.js?v=1.59.440';
 import { receiveServiceImage } from './qianmu-service-recovery-action.js?v=1.59.440';
-import { createOriginalTaskRecovery } from './qianmu-storyboard-original-recovery.js?v=1.59.440';
+import { createOriginalTaskRecovery } from './features/storyboard/qianmu-storyboard-original-recovery.js?v=1.59.440';
 import { runningHubUsageFields, renderRunningHubTaskUsage } from './qianmu-runninghub-usage.js';
 import { normalizeRunningHubConsoleUrl, runningHubWorkflowId } from './features/comfy/qianmu-comfy-console.js?v=1.59.435';
 import { createConfigUndoSlot } from './qianmu-config-undo.js';
@@ -248,10 +248,10 @@ import { THEMES, THEME_KEYS, QUICK_HIVE_THEME_PALETTES, READER_PORTAL_BG } from 
 import { selectQianmuClassicTheme, changeQianmuAppearance } from './qianmu-appearance-actions.js';
 import { readAppearancePreferences } from './qianmu-appearance-settings.js';
 import { createQianmuAppearanceSession } from './qianmu-appearance-session.js?v=1.59.503';
-import { bindQianmuStoryboardNavigation, preserveQianmuStoryboardNav } from './qianmu-storyboard-nav-lifecycle.js';
+import { bindQianmuStoryboardNavigation, preserveQianmuStoryboardNav } from './features/storyboard/qianmu-storyboard-nav-lifecycle.js';
 import { migrateQianmuChatStoreV2, migrateQianmuSettingsV2 } from './qianmu-data-migrations.js?v=1.59.202';
 import { createFeatureRuntime, loadLocalChunk, mountLocalChunkFailure } from './qianmu-feature-runtime.js?v=1.59.425';
-import {preparedShotSource,recordPreparedJobFailure,createUnsubmittedNovelVariantRecorder,currentVariantBatchOwner,finishStoppedVariantBatch} from './qianmu-storyboard-variant-recovery.js?v=1.59.414';
+import {preparedShotSource,recordPreparedJobFailure,createUnsubmittedNovelVariantRecorder,currentVariantBatchOwner,finishStoppedVariantBatch} from './features/storyboard/qianmu-storyboard-variant-recovery.js?v=1.59.414';
 import { applyQianmuIcons, refreshQianmuIcon } from './qianmu-icon-renderer.js?v=1.59.478';
 import { importHistoricalStoryboardBundle } from './features/chat/qianmu-historical-import-runtime.js?v=1.59.414';
 import {
@@ -352,7 +352,7 @@ import {
   storyboardRecipeRecordMetadata,
   storyboardProductionDeliveryPolicy,
   transitionStoryboardTaskState,
-} from './qianmu-storyboard.js?v=1.59.440';
+} from './features/storyboard/qianmu-storyboard.js?v=1.59.440';
 
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
@@ -511,31 +511,31 @@ const featureRuntime = createFeatureRuntime({
   vibeStorageSummary: { label: 'Vibe 空间汇总', load: () => import('./features/vibe/qianmu-vibe-storage-summary.js?v=1.59.202') },
   recipeStorage: { label: '服务器配方占用', load: () => import('./features/recipe/qianmu-recipe-storage.js?v=1.59.202') },
   galleryCatalogManagement: { label: '图库目录管理', load: () => import('./features/gallery/qianmu-gallery-catalog-management.js?v=1.59.202') },
-  storyboardPackageAssets: { label: '分镜素材打包', load: () => import('./qianmu-storyboard-package-assets.js?v=1.59.202') },
-  storyboardPackageInput: { label: '分镜包核对', load: () => import('./qianmu-storyboard-package-input.js?v=1.59.202') },
-  storyboardPackageDraft: { label: '分镜导入准备', load: () => import('./qianmu-storyboard-package-draft.js?v=1.59.427') },
-  storyboardPackageMutation: { label: '分镜导入核对', load: () => import('./qianmu-storyboard-package-mutation.js?v=1.59.202') },
-  storyboardPackageJournal: { label: '分镜导入恢复', load: () => import('./qianmu-storyboard-package-journal.js?v=1.59.414') },
-  storyboardRestoreStorage: { label: '分镜恢复记录空间', load: () => import('./qianmu-storyboard-restore-storage-runtime.js?v=1.59.414') },
-  storyboardRestoreStorageView: { label: '分镜恢复记录管理', load: () => import('./qianmu-storyboard-restore-storage-view.js?v=1.59.414') },
-  storyboardMappingView: { label: '迁移映射凭据', load: () => import('./qianmu-storyboard-mapping-view.js?v=1.59.202') },
+  storyboardPackageAssets: { label: '分镜素材打包', load: () => import('./features/storyboard/qianmu-storyboard-package-assets.js?v=1.59.202') },
+  storyboardPackageInput: { label: '分镜包核对', load: () => import('./features/storyboard/qianmu-storyboard-package-input.js?v=1.59.202') },
+  storyboardPackageDraft: { label: '分镜导入准备', load: () => import('./features/storyboard/qianmu-storyboard-package-draft.js?v=1.59.427') },
+  storyboardPackageMutation: { label: '分镜导入核对', load: () => import('./features/storyboard/qianmu-storyboard-package-mutation.js?v=1.59.202') },
+  storyboardPackageJournal: { label: '分镜导入恢复', load: () => import('./features/storyboard/qianmu-storyboard-package-journal.js?v=1.59.414') },
+  storyboardRestoreStorage: { label: '分镜恢复记录空间', load: () => import('./features/storyboard/qianmu-storyboard-restore-storage-runtime.js?v=1.59.414') },
+  storyboardRestoreStorageView: { label: '分镜恢复记录管理', load: () => import('./features/storyboard/qianmu-storyboard-restore-storage-view.js?v=1.59.414') },
+  storyboardMappingView: { label: '迁移映射凭据', load: () => import('./features/storyboard/qianmu-storyboard-mapping-view.js?v=1.59.202') },
   characterUserIdentity: { label: 'USER头像地址', load: () => import('./features/character/qianmu-user-identity.js?v=1.59.202') },
   characterUserAliasView: { label: 'USER地址核对', load: () => import('./features/character/qianmu-user-alias-view.js?v=1.59.202') },
   characterStorage: { label: '角色库空间', load: () => import('./features/character/qianmu-character-storage.js?v=1.59.202') },
-  storyboardPackageStage: { label: '分镜素材暂存', load: () => import('./qianmu-storyboard-package-stage.js?v=1.59.202') },
-  storyboardPackageRuntime: { label: '分镜原件打包', load: () => import('./qianmu-storyboard-package-runtime.js?v=1.59.202') },
+  storyboardPackageStage: { label: '分镜素材暂存', load: () => import('./features/storyboard/qianmu-storyboard-package-stage.js?v=1.59.202') },
+  storyboardPackageRuntime: { label: '分镜原件打包', load: () => import('./features/storyboard/qianmu-storyboard-package-runtime.js?v=1.59.202') },
   storyboardPackageStore: { label: '分镜原件读取', load: () => import('./features/vibe/qianmu-vibe-asset-store.js?v=1.59.202') },
-  storyboardBundleFormat: { label: '分镜联包识别', load: () => import('./qianmu-storyboard-bundle.js?v=1.59.202') },
-  storyboardBundleCapture: { label: '分镜资源联包', load: () => import('./qianmu-storyboard-bundle-runtime.js?v=1.59.202') },
-  storyboardBundleSource: { label: '备份来源核对', load: () => import('./qianmu-storyboard-bundle-source.js?v=1.59.202') },
-  storyboardBundleRestore: { label: '分镜联包恢复', load: () => import('./qianmu-storyboard-bundle-restore-runtime.js?v=1.59.202') },
-  storyboardBundleConfiguration: { label: '分镜联包配置', load: () => import('./qianmu-storyboard-bundle-configuration.js?v=1.59.427') },
-  storyboardBundleView: { label: '分镜联包核对', load: () => import('./qianmu-storyboard-bundle-view.js?v=1.59.202') },
+  storyboardBundleFormat: { label: '分镜联包识别', load: () => import('./features/storyboard/qianmu-storyboard-bundle.js?v=1.59.202') },
+  storyboardBundleCapture: { label: '分镜资源联包', load: () => import('./features/storyboard/qianmu-storyboard-bundle-runtime.js?v=1.59.202') },
+  storyboardBundleSource: { label: '备份来源核对', load: () => import('./features/storyboard/qianmu-storyboard-bundle-source.js?v=1.59.202') },
+  storyboardBundleRestore: { label: '分镜联包恢复', load: () => import('./features/storyboard/qianmu-storyboard-bundle-restore-runtime.js?v=1.59.202') },
+  storyboardBundleConfiguration: { label: '分镜联包配置', load: () => import('./features/storyboard/qianmu-storyboard-bundle-configuration.js?v=1.59.427') },
+  storyboardBundleView: { label: '分镜联包核对', load: () => import('./features/storyboard/qianmu-storyboard-bundle-view.js?v=1.59.202') },
   historicalRestore: { label: '历史聊天分镜恢复', load: () => import('./features/chat/qianmu-historical-restore.js?v=1.59.204') },
   historicalRestoreView: { label: '历史聊天分镜核对', load: () => import('./features/chat/qianmu-historical-restore-view.js?v=1.59.212') },
-  storyboardLinkReview: { label: '正文位置核对', load: () => import('./qianmu-storyboard-link-review.js?v=1.59.202') },
-  storyboardLinkReviewView: { label: '正文位置选择', load: () => import('./qianmu-storyboard-link-review-view.js?v=1.59.202') },
-  storyboardSubjectEvidence: { label: '角色来源核对', load: () => import('./qianmu-storyboard-subject-evidence.js?v=1.59.202') },
+  storyboardLinkReview: { label: '正文位置核对', load: () => import('./features/storyboard/qianmu-storyboard-link-review.js?v=1.59.202') },
+  storyboardLinkReviewView: { label: '正文位置选择', load: () => import('./features/storyboard/qianmu-storyboard-link-review-view.js?v=1.59.202') },
+  storyboardSubjectEvidence: { label: '角色来源核对', load: () => import('./features/storyboard/qianmu-storyboard-subject-evidence.js?v=1.59.202') },
   vibePreservation: { label: 'Vibe 原始数据保全', load: () => import('./features/vibe/qianmu-vibe-preservation-view.js?v=1.59.202') },
   vibePrepare: { label: 'Vibe 生成准备', load: () => import('./features/vibe/qianmu-vibe-prepare.js?v=1.59.202') },
   tagComplete: { label: 'Tag 联想', load: () => import('./qianmu-tag-complete.js?v=1.59.202') },
@@ -774,9 +774,9 @@ const featureRuntime = createFeatureRuntime({
   },
   storyboardContract: {
     label: '分镜返回协议',
-    load: () => import('./qianmu-storyboard-contract.js?v=1.59.439'),
+    load: () => import('./features/storyboard/qianmu-storyboard-contract.js?v=1.59.439'),
   },
-  storyboardFloorCapture:{label:'正文整层取景',load:()=>import('./qianmu-storyboard-floor-capture.js?v=1.59.414')},
+  storyboardFloorCapture:{label:'正文整层取景',load:()=>import('./features/storyboard/qianmu-storyboard-floor-capture.js?v=1.59.414')},
 });
 function directImageRuntime() {
   return featureRuntime.load('imageDirect');

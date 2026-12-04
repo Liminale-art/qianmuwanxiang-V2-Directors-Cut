@@ -7,7 +7,7 @@ import {generateDirectImage,isDirectImageTransportError} from '../features/galle
 import {createVibeAssetOperations} from '../features/vibe/qianmu-vibe-assets-worker.js';
 import {createVibeEncodingRetention} from '../features/vibe/qianmu-vibe-encoding-retention.js';
 import {parseNovelVibeFile,vibeDigest} from '../features/vibe/qianmu-vibe-file.js';
-import {resolveStoryboardVibeRecipe,sanitizeStoryboardSnapshot,storyboardAutomaticJobEnabled} from '../qianmu-storyboard.js';
+import {resolveStoryboardVibeRecipe,sanitizeStoryboardSnapshot,storyboardAutomaticJobEnabled} from '../features/storyboard/qianmu-storyboard.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 const image='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==';
 const namespace='st-user:one',model={remoteModelId:'relay/model',capabilityModelId:'nai-diffusion-4-5-full'};

@@ -9,8 +9,8 @@ import {storyboardFunctionSource as section} from './helpers/storyboard-form-fix
 import {preserveCapturedSnapshotArchives} from '../qianmu-plan-archive-write.js';
 import {RECIPE_ARCHIVE_LIMITS} from '../features/recipe/qianmu-recipe-archive-contract.js';
 import {projectChatGalleryDetails} from '../features/chat/qianmu-chat-gallery-details.js';
-import {createStoryboardBundleConfiguration} from '../qianmu-storyboard-bundle-configuration.js';
-import {createStoryboardDefaults,storyboardProductionContext,storyboardDirectorDecisionSnapshot,storyboardProductionDeliveryPolicy,storyboardRecipeRecordMetadata} from '../qianmu-storyboard.js';
+import {createStoryboardBundleConfiguration} from '../features/storyboard/qianmu-storyboard-bundle-configuration.js';
+import {createStoryboardDefaults,storyboardProductionContext,storyboardDirectorDecisionSnapshot,storyboardProductionDeliveryPolicy,storyboardRecipeRecordMetadata} from '../features/storyboard/qianmu-storyboard.js';
 import {createSelectedRecipeArchiveClient} from '../features/recipe/qianmu-recipe-archive-client.js';
 import {chatGalleryDigest,galleryDigestRecord} from '../features/chat/qianmu-chat-gallery-digest.js';
 

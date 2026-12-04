@@ -1,12 +1,12 @@
 // Cross-floor descriptive style anchors, confined to the compiler's borrowed
 // source window. No model/storage/admission call and no whole-chat lookup.
-import {hasStoryboardStreamReference,normalizeStoryboardStreamReference,verifyStoryboardStreamReference,storyboardStreamBudgetReference} from '../../qianmu-storyboard-stream-reference.js?v=1.59.414';
-import {verifyStoryboardOrdinaryContinuation} from '../../qianmu-storyboard-ordinary-continuation.js?v=1.59.414';
-import {readStoryboardOrdinaryMoment,assertStoryboardOrdinaryMomentSpec} from '../../qianmu-storyboard-ordinary-moment.js?v=1.59.414';
-import {assertStoryboardStreamMoment} from '../../qianmu-storyboard-stream-moment.js?v=1.59.224';
+import {hasStoryboardStreamReference,normalizeStoryboardStreamReference,verifyStoryboardStreamReference,storyboardStreamBudgetReference} from '../storyboard/qianmu-storyboard-stream-reference.js?v=1.59.414';
+import {verifyStoryboardOrdinaryContinuation} from '../storyboard/qianmu-storyboard-ordinary-continuation.js?v=1.59.414';
+import {readStoryboardOrdinaryMoment,assertStoryboardOrdinaryMomentSpec} from '../storyboard/qianmu-storyboard-ordinary-moment.js?v=1.59.414';
+import {assertStoryboardStreamMoment} from '../storyboard/qianmu-storyboard-stream-moment.js?v=1.59.224';
 import {captureEnsembleSceneAnchor} from './qianmu-ensemble-continuation.js';
-import {storyboardHistoryOccupiesImageSlot} from '../../qianmu-storyboard-stream-coverage.js?v=1.59.414';
-import {assertStoryboardStructureBytes} from '../../qianmu-storyboard-limits.js';
+import {storyboardHistoryOccupiesImageSlot} from '../storyboard/qianmu-storyboard-stream-coverage.js?v=1.59.414';
+import {assertStoryboardStructureBytes} from '../storyboard/qianmu-storyboard-limits.js';
 const histories=new WeakMap();
 const freeze=value=>{if(value&&typeof value==='object'){Object.values(value).forEach(freeze);Object.freeze(value);}return value;};
 const fail=()=>{throw Object.assign(Error('所选楼层的镜组历史来源无法完整核对'),{code:'ensemble_history_source',submissionState:'not_submitted'});};

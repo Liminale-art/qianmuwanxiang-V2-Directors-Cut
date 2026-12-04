@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as world from '../qianmu-world-shot.js';
 import {prepareAutomaticWorldShot} from '../features/character/qianmu-world-automatic.js';
 import {worldGalleryKeywords} from '../features/character/qianmu-world-gallery-keywords.js';
-import {createStoryboardDefaults,normalizeStoryboardShotSpec} from '../qianmu-storyboard.js';
+import {createStoryboardDefaults,normalizeStoryboardShotSpec} from '../features/storyboard/qianmu-storyboard.js';
 const vocabulary=['庭院','宁静','相伴'];
 const shot=()=>normalizeStoryboardShotSpec({id:'world-1',subject:'garden',promptAtoms:{global:['garden, soft light']},productionContext:{packetId:'world-a'}});
 const raw=tags=>JSON.stringify({schema:world.WORLD_RENDERING_SCHEMA,prompt_renderings:{tags:{global:'garden, soft light',negative:'blur',characters:[]}},...(tags===undefined?{}:{gallery_keywords:tags})});

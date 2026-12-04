@@ -6,7 +6,7 @@ import { createComfyPoolCandidate, prepareComfyPoolSave, verifyComfyPoolCandidat
 import { normalizeComfyClassification, COMFY_SELECTION_SCHEMA } from '../features/comfy/qianmu-comfy-selection.js';
 import { recipesFixture, namespace } from './helpers/comfy-route-fixture.mjs';
 import { storyboardFunctionSource as section } from './helpers/storyboard-form-fixture.mjs';
-import { createStoryboardDefaults, normalizeStoryboardState } from '../qianmu-storyboard.js';
+import { createStoryboardDefaults, normalizeStoryboardState } from '../features/storyboard/qianmu-storyboard.js';
 async function fixture() {
   const f = await recipesFixture(), recipe = structuredClone(f.recipes[0]);
   recipe.document.classification = normalizeComfyClassification({ version: 1, visualKinds: ['character'], castSizes: ['one'], contentClasses: ['sfw'], promptFormat: 'natural_language' });

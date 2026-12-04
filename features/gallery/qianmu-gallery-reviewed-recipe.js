@@ -1,7 +1,7 @@
 import {captureGalleryArchiveJson as capture} from './qianmu-gallery-page-index.js';
 import {galleryArchiveScope,galleryArchiveRecipeState} from './qianmu-gallery-archive-record.js';
 import {recipeArchiveSnapshot} from '../recipe/qianmu-recipe-archive-contract.js';
-import {assertPortableStoryboardData} from '../../qianmu-storyboard-package-security.js';
+import {assertPortableStoryboardData} from '../storyboard/qianmu-storyboard-package-security.js';
 import {vibeDigest} from '../vibe/qianmu-vibe-file.js';
 
 const schema='qianmu.gallery.reviewed-recipe.v1',limit=2*1024*1024;

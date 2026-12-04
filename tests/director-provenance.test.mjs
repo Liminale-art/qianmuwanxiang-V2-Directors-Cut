@@ -7,7 +7,7 @@ import {
   normalizeStoryboardShotSpec,
   storyboardDirectorDecisionSnapshot,
   storyboardProductionContext,
-} from '../qianmu-storyboard.js';
+} from '../features/storyboard/qianmu-storyboard.js';
 
 const candidate = {
   candidateId: 'candidate-a', owner: { chatKey: 'chat-a' }, entryId: 'simulation-packet-a', sourceKind: 'simulation',

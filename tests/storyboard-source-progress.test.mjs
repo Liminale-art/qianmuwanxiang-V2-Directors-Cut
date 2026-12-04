@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {runStoryboardBundle,closeStoryboardBundleRuntime} from '../qianmu-storyboard-bundle-runtime.js';
-import {openStoryboardBundleRestoreRuntime,closeStoryboardBundleRestoreRuntime} from '../qianmu-storyboard-bundle-restore-runtime.js';
-import {runRestoreStorage} from '../qianmu-storyboard-restore-storage-runtime.js';
+import {runStoryboardBundle,closeStoryboardBundleRuntime} from '../features/storyboard/qianmu-storyboard-bundle-runtime.js';
+import {openStoryboardBundleRestoreRuntime,closeStoryboardBundleRestoreRuntime} from '../features/storyboard/qianmu-storyboard-bundle-restore-runtime.js';
+import {runRestoreStorage} from '../features/storyboard/qianmu-storyboard-restore-storage-runtime.js';
 import {bundleCarrierHead} from '../features/storyboard-bundle/qianmu-bundle-carrier-storage-contract.js';
 const namespace='st-user:progress',fingerprint='a'.repeat(64);
 const currentHead=bundleCarrierHead({version:1,namespace,carrierDigest:fingerprint,digest:'b'.repeat(64),chatHash:'c'.repeat(64),createdAt:1,fileBytes:1000,manifestBytes:100,indexBytes:0,receiptCount:0,indexState:'absent',bytes:200,identityVerified:false,restoreAuthorized:false});

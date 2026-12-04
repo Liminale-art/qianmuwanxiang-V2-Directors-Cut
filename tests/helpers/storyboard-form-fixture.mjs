@@ -1,14 +1,14 @@
 // Real form renderers with isolated state; no ST globals, credentials, generation or persistence.
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
-import * as storyboard from '../../qianmu-storyboard.js';
+import * as storyboard from '../../features/storyboard/qianmu-storyboard.js';
 import * as comfyView from '../../qianmu-comfy-workbench.js';
 import * as compositionView from '../../qianmu-composition-schemes-view.js';
 import * as compositionSchemes from '../../qianmu-composition-schemes.js';
 import { normalizeOpenAIImageCompatibility, serializeOpenAICompatibleHeaders } from '../../qianmu-openai-image-compat.js';
 
 const source = await readFile(new URL('../../index.js', import.meta.url), 'utf8');
-const preparationGuardSource=(await readFile(new URL('../../qianmu-storyboard-preparation-guard.js',import.meta.url),'utf8')).replace(/^export /gm,'');
+const preparationGuardSource=(await readFile(new URL('../../features/storyboard/qianmu-storyboard-preparation-guard.js',import.meta.url),'utf8')).replace(/^export /gm,'');
 const ensembleRouteSource=(await readFile(new URL('../../features/ensemble/qianmu-ensemble-route-view.js',import.meta.url),'utf8')).replace(/^export /gm,'');
 export function storyboardFunctionSource(name) {
   const match = new RegExp(`^(?:async )?function ${name}\\(`, 'm').exec(source);

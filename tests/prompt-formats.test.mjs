@@ -6,12 +6,12 @@ import {
   normalizeStoryboardPromptFormats, negotiateStoryboardPromptFormats, storyboardPromptRenderingsSchema,
   validateStoryboardPromptRenderings, bindStoryboardPromptRenderings, resolveStoryboardPromptRendering,
 } from '../qianmu-prompt-formats.js';
-import { normalizeStoryboardShotSpec } from '../qianmu-storyboard.js';
+import { normalizeStoryboardShotSpec } from '../features/storyboard/qianmu-storyboard.js';
 import { CHARACTER_CASTING_SCHEMA } from '../features/character/qianmu-character-casting.js';
 import {
   STORYBOARD_PLAN_RESPONSE_SCHEMA, buildStoryboardPlanContractRequest, parseStoryboardContractResponse,
   adaptStoryboardPlanContract, repairStoryboardContractOnce,
-} from '../qianmu-storyboard-contract.js';
+} from '../features/storyboard/qianmu-storyboard-contract.js';
 
 const shot = () => normalizeStoryboardShotSpec({ subject: 'A hands a letter to B', scene: 'kitchen', sensitive: false,
   sourceParagraphIds: ['P1'], insertAfter: 'P1', sharedRelations: ['A faces B'],

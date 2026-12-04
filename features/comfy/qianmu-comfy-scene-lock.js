@@ -1,7 +1,7 @@
 // Pure lifecycle for a program-confirmed scene. No scope inference, workflow execution or storage.
 import {normalizeComfySceneScope,normalizeComfySceneLock} from './qianmu-comfy-selection.js';
 import {assertComfyRouteNamespace} from './qianmu-comfy-route-contract.js';
-import {assertStoryboardStructureBytes} from '../../qianmu-storyboard-limits.js';
+import {assertStoryboardStructureBytes} from '../storyboard/qianmu-storyboard-limits.js';
 export const COMFY_SCENE_LOCK_SCHEMA='qianmu.comfy.scene-lock.v1';
 export const COMFY_SCENE_RESERVATION_MS=10*60_000;
 export const COMFY_SCENE_HOLDER_LIMIT=32;

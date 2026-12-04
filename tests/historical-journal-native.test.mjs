@@ -4,11 +4,11 @@ import {createNativeHistoricalJournal} from '../features/chat/qianmu-historical-
 import {createStAccountStorage,configureStAccountStorage,captureStAccountStorageWorkerContext} from '../qianmu-st-account-storage.js';
 import {createHistoricalChatMutation,historicalChatMutationNext} from '../features/chat/qianmu-historical-chat-journal.js';
 import {historicalChatSaveFixture,consent,gate} from './helpers/historical-chat-save-fixture.mjs';
-import {collectRestoreStorage,clearRestoreStorage} from '../qianmu-storyboard-restore-storage.js';
-import {runRestoreStorage} from '../qianmu-storyboard-restore-storage-runtime.js';
+import {collectRestoreStorage,clearRestoreStorage} from '../features/storyboard/qianmu-storyboard-restore-storage.js';
+import {runRestoreStorage} from '../features/storyboard/qianmu-storyboard-restore-storage-runtime.js';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
-import {createStoryboardPackageJournal} from '../qianmu-storyboard-package-journal.js';
+import {createStoryboardPackageJournal} from '../features/storyboard/qianmu-storyboard-package-journal.js';
 import {characterWorkerStorageOptions} from '../features/character/qianmu-character-worker-storage.js';
 
 // Real native-file protocol/client; deterministic in-memory ST HTTP transport.
@@ -160,7 +160,7 @@ test('default main factory selects native journal while explicit legacy workers 
 test('real manager Worker script inspects and ends the native row without sending raw proposals to its main thread',async t=>{
   t.mock.method(globalThis,'fetch',(...args)=>configFetch(...args));let configFetch;
   const f=await fixture(t);configureStAccountStorage(f.config);await f.open().prepareHistoricalChatMutation(f.row,{confirmed:true});
-  const source=(await readFile(new URL('../qianmu-storyboard-restore-storage-worker.js',import.meta.url),'utf8')).replace(/^import[^\n]*\n/gm,''),posts=[];
+  const source=(await readFile(new URL('../features/storyboard/qianmu-storyboard-restore-storage-worker.js',import.meta.url),'utf8')).replace(/^import[^\n]*\n/gm,''),posts=[];
   class Worker{
     listeners={};handler=null;closed=false;
     constructor(){

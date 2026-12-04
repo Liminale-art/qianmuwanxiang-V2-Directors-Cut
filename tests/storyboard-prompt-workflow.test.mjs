@@ -4,14 +4,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStoryboardFormFixture } from './helpers/storyboard-form-fixture.mjs';
 
-import { createStoryboardDefaults, normalizeStoryboardState } from '../qianmu-storyboard.js';
+import { createStoryboardDefaults, normalizeStoryboardState } from '../features/storyboard/qianmu-storyboard.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 const source = fs.readFileSync(path.join(root, 'index.js'), 'utf8');
 const style = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
-const contractSource = fs.readFileSync(path.join(root, 'qianmu-storyboard-contract.js'), 'utf8');
-const worldbookView = fs.readFileSync(path.join(root, 'qianmu-storyboard-worldbook-view.js'), 'utf8');
+const contractSource = fs.readFileSync(path.join(root, 'features/storyboard/qianmu-storyboard-contract.js'), 'utf8');
+const worldbookView = fs.readFileSync(path.join(root, 'features/storyboard/qianmu-storyboard-worldbook-view.js'), 'utf8');
 
 const defaults = createStoryboardDefaults();
 assert.equal(defaults.contentRating, 'sfw');

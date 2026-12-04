@@ -5,11 +5,11 @@ import {
   createStoryboardTaskState,
   normalizeStoryboardState,
   transitionStoryboardTaskState,
-} from '../qianmu-storyboard.js';
+} from '../features/storyboard/qianmu-storyboard.js';
 
 const indexSource = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const blobSource = await readFile(new URL('../qianmu-blobstore.js', import.meta.url), 'utf8');
-const drainSource = await readFile(new URL('../qianmu-storyboard-delivery-drain.js', import.meta.url), 'utf8');
+const drainSource = await readFile(new URL('../features/storyboard/qianmu-storyboard-delivery-drain.js', import.meta.url), 'utf8');
 
 assert.equal(STORYBOARD_SCHEMA_VERSION, 24);
 const pending = transitionStoryboardTaskState(createStoryboardTaskState({ id: 'job-a', chatKey: 'chat-a', floor: 5, now: 100 }), 'completed', {

@@ -94,7 +94,7 @@ for (const removedPath of ['qianmu-icons.js', 'assets/qianmu-phosphor-icons.svg'
   await assert.rejects(access(new URL(removedPath, root)), undefined, `${removedPath} 不得出现在稳定版`);
 }
 assert.match(source, /qianmu-icon-renderer\.js\?v=\d+\.\d+\.\d+/, '稳定版必须按版本加载局部图标渲染器');
-assert.match(source, /\bfrom\s+['"]\.\/qianmu-storyboard\.js\?v=\d+\.\d+\.\d+['"]/, '分镜数据契约必须使用明确固定版本的生产导入地址');
+assert.match(source, /\bfrom\s+['"]\.\/features\/storyboard\/qianmu-storyboard\.js\?v=\d+\.\d+\.\d+['"]/, '分镜数据契约必须使用明确固定版本的生产导入地址');
 assert.doesNotMatch(source, /qianmu-icons\.js|installQianmuIconSystem/, '稳定版不得恢复旧图标系统');
 assert.doesNotMatch(iconRendererSource, /\bMutationObserver\b/, '局部图标渲染器不得观察全页 DOM');
 

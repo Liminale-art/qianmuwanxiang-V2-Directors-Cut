@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import {renderStorageCard} from '../qianmu-storage-card.js';
 import {summarizeComfyLibraryStorage,validateComfyStorageSummary} from '../features/comfy/qianmu-comfy-storage-accounting.js';
 import {collectComfyStorage} from '../features/comfy/qianmu-comfy-storage.js';
-import {runRestoreStorage} from '../qianmu-storyboard-restore-storage-runtime.js';
+import {runRestoreStorage} from '../features/storyboard/qianmu-storyboard-restore-storage-runtime.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 const namespace='st-user:comfy-accounting',size=value=>Buffer.byteLength(JSON.stringify(value));
 function library(kind){

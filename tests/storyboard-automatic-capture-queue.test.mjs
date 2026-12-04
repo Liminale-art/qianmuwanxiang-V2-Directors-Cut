@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
-import * as board from '../qianmu-storyboard.js';
-import {repairStoryboardContract, storyboardContractFailure} from '../qianmu-storyboard-contract.js';
+import * as board from '../features/storyboard/qianmu-storyboard.js';
+import {repairStoryboardContract, storyboardContractFailure} from '../features/storyboard/qianmu-storyboard-contract.js';
 
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 function section(name) {

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { storyboardFunctionSource as section } from './helpers/storyboard-form-fixture.mjs';
-import { createStoryboardMessageReference, resolveStoryboardMessageReference } from '../qianmu-storyboard.js';
+import { createStoryboardMessageReference, resolveStoryboardMessageReference } from '../features/storyboard/qianmu-storyboard.js';
 import { hashText } from '../qianmu-storyboard-utils.js';
 
 // Execute the production functions against in-memory host/storage doubles only.

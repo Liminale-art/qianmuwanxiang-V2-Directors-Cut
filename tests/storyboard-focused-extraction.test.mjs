@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as contract from '../qianmu-storyboard-contract.js';
-import {normalizeStoryboardShotSpec} from '../qianmu-storyboard.js';
-import {storyboardFocusedCatalogue,storyboardFocusedRepairContext} from '../qianmu-storyboard-focused-input.js';
-import {STORYBOARD_NARRATIVE_SCHEMA as NARRATIVE,STORYBOARD_EXPRESSION_SCHEMA as EXPRESSION} from '../qianmu-storyboard-focused-extraction.js';
+import * as contract from '../features/storyboard/qianmu-storyboard-contract.js';
+import {normalizeStoryboardShotSpec} from '../features/storyboard/qianmu-storyboard.js';
+import {storyboardFocusedCatalogue,storyboardFocusedRepairContext} from '../features/storyboard/qianmu-storyboard-focused-input.js';
+import {STORYBOARD_NARRATIVE_SCHEMA as NARRATIVE,STORYBOARD_EXPRESSION_SCHEMA as EXPRESSION} from '../features/storyboard/qianmu-storyboard-focused-extraction.js';
 import {response as basePlan,compilerEnvironment} from './helpers/comfy-compiler-fixture.mjs';
 import {createEnsembleStyleSession,ENSEMBLE_LIBRARY_SCHEMA,ENSEMBLE_SELECTION_SCHEMA} from '../features/ensemble/qianmu-ensemble-selection.js';
 import {STORYBOARD_STILL_NARRATIVE_INSTRUCTIONS,STORYBOARD_STILL_EXPRESSION_INSTRUCTIONS,storyboardStillFormatInstructions} from '../qianmu-still-frame-instructions.js';

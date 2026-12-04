@@ -1,13 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {carrierFixture,carrierPack,namespace,memoryCarrierStore} from './fixtures/bundle-carriers.mjs';
 import {captureBundleCarriers} from '../features/storyboard-bundle/qianmu-bundle-carriers.js';
-import {openStoryboardBundle} from '../qianmu-storyboard-bundle.js';
+import {openStoryboardBundle} from '../features/storyboard/qianmu-storyboard-bundle.js';
 import {createBundleCarrierRestore} from '../features/storyboard-bundle/qianmu-bundle-carrier-restore.js';
 import {validateBundleCarrierRestoreSummary,validateBundleCarrierPage} from '../features/storyboard-bundle/qianmu-bundle-carrier-restore-contract.js';
 import {bundleCarrierHead,bundleCarrierOriginalHead,bundleCarrierInventory,validateBundleCarrierInventory} from '../features/storyboard-bundle/qianmu-bundle-carrier-storage-contract.js';
 import {createBundleCarrierProof,inspectBundleCarrierProof} from '../features/storyboard-bundle/qianmu-bundle-carrier.js';
-import {collectStoryboardCarrierStorage} from '../qianmu-storyboard-restore-storage-runtime.js';
-import {renderStoryboardBundleReview} from '../qianmu-storyboard-bundle-view.js';
+import {collectStoryboardCarrierStorage} from '../features/storyboard/qianmu-storyboard-restore-storage-runtime.js';
+import {renderStoryboardBundleReview} from '../features/storyboard/qianmu-storyboard-bundle-view.js';
 async function fixture({orphan=false}={}){
   const source=await carrierFixture();if(orphan){source.heads.length=0;source.proofs.length=0;}
   const captured=await captureBundleCarriers({namespace,store:source.store,mappings:source.mappings}),built=await carrierPack([...source.mappings.entries,...captured.entries],77),opened=await openStoryboardBundle(built.file),target=memoryCarrierStore();

@@ -1,4 +1,4 @@
-import { createStoryboardMessageReference, createStoryboardParagraphAnchor, sortStoryboardInlineRecords } from '../../qianmu-storyboard.js?v=1.59.440';
+import { createStoryboardMessageReference, createStoryboardParagraphAnchor, sortStoryboardInlineRecords } from '../storyboard/qianmu-storyboard.js?v=1.59.440';
 import { hashText } from '../../qianmu-storyboard-utils.js?v=1.59.456';
 import {captureGalleryNarrativeInputs,sameGalleryNarrativeInputs} from './qianmu-gallery-narrative-inputs.js';
 

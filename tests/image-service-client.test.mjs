@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
-import * as floorTakes from '../qianmu-storyboard-floor-take.js';
+import * as floorTakes from '../features/storyboard/qianmu-storyboard-floor-take.js';
 import { runningHubUsageFields } from '../qianmu-runninghub-usage.js';
 import { createImageServiceClient, createImageServiceClientStore } from '../features/gallery/qianmu-image-service-client.js';
 import { receiveServiceImage } from '../qianmu-service-recovery-action.js';
-import { normalizeStoryboardState, sanitizeStoryboardSnapshot, storyboardAutomaticJobEnabled } from '../qianmu-storyboard.js';
+import { normalizeStoryboardState, sanitizeStoryboardSnapshot, storyboardAutomaticJobEnabled } from '../features/storyboard/qianmu-storyboard.js';
 import { confirmImageAttemptResult, claimImageAttempt, beginImageAttempt } from '../features/gallery/qianmu-image-attempts.js';
-import { captureForeignAccountOriginals } from '../qianmu-storyboard-result-inbox.js';
+import { captureForeignAccountOriginals } from '../features/storyboard/qianmu-storyboard-result-inbox.js';
 
 const capability = { ok: true, schemaVersion: 1, taskLocatorVersion: 1, accountBindingVersion: 1, nativeReviewVersion: 1, scope: 'coordinated-endpoints-only', providers: ['novel'], protocols: ['novelai'], resultRetrieval: true, resultAcknowledgement: true };
 const request = { provider: 'novel', protocol: 'novelai', apiKey: 'mock-only-key', model: 'nai-diffusion-5-full', prompt: 'garden' };

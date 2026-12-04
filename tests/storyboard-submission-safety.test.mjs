@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
 import { generateDirectImage, isDirectImageTransportError } from '../features/gallery/qianmu-image-direct.js';
 import { generateImage, imageGatewayErrorPayload } from '../server/qianmu-image-gateway.js';
-import { createStoryboardDefaults, normalizeStoryboardState, storyboardAutomaticJobEnabled } from '../qianmu-storyboard.js';
+import { createStoryboardDefaults, normalizeStoryboardState, storyboardAutomaticJobEnabled } from '../features/storyboard/qianmu-storyboard.js';
 
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 function section(name) {

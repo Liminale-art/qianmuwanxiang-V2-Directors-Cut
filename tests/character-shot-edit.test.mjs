@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import * as storyboard from '../qianmu-storyboard.js';
+import * as storyboard from '../features/storyboard/qianmu-storyboard.js';
 import {newCharacterArchive} from '../features/character/qianmu-character-archive.js';
 import {captureCharacterShotFields,readLatestCharacterForShot,prepareCharacterShotEdit} from '../features/character/qianmu-character-shot-edit.js';
 import {renderCharacterShotEditor} from '../features/character/qianmu-character-shot-view.js';

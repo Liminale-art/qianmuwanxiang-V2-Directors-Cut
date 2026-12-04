@@ -93,7 +93,7 @@ export function createStorageLibraryTransfer({ resolveNamespace, confirm, downlo
   const charactersImport = run('角色库恢复', async ({ namespace, guard, isCurrent }, file) => {
     const [files, module, imageModule, journalModule, { createCharacterArchiveStore }] = await Promise.all([
       import('./features/character/qianmu-character-backup-file.js'), import('./features/character/qianmu-character-backup-restore.js'),
-      import('./features/gallery/qianmu-image-restore-client.js'), import('./qianmu-storyboard-package-journal.js?v=1.59.414'),
+      import('./features/gallery/qianmu-image-restore-client.js'), import('./features/storyboard/qianmu-storyboard-package-journal.js?v=1.59.414'),
       import('./features/character/qianmu-character-archive-store.js')]);
     await guard();
     const store = createCharacterArchiveStore(), journal = journalModule.createStoryboardPackageJournal();

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeStoryboardState, resolveStoryboardProfileBinding } from '../qianmu-storyboard.js';
+import { normalizeStoryboardState, resolveStoryboardProfileBinding } from '../features/storyboard/qianmu-storyboard.js';
 
 const V3 = 'nai-diffusion-3', V45 = 'nai-diffusion-4-5-full';
 const target = { providerId: 'novel', modelId: 'relay/shared', capabilityModelId: V45, connectionPresetId: 'connection-a', parameterPresetId: 'style-a' };

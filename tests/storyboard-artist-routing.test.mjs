@@ -6,7 +6,7 @@ import {
   normalizeStoryboardState,
   resolveStoryboardArtistAssignment,
   STORYBOARD_SCHEMA_VERSION,
-} from '../qianmu-storyboard.js';
+} from '../features/storyboard/qianmu-storyboard.js';
 
 const artists = [
   { id: 'portrait', name: '人物', value: 'artist:portrait' },

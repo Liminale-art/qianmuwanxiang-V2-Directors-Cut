@@ -16,7 +16,7 @@ import {
   createStoryboardMessageReference,
   captureStoryboardVibeRecipe,
   storyboardArtDirectionDefaults,
-} from '../qianmu-storyboard.js';
+} from '../features/storyboard/qianmu-storyboard.js';
 import { generateDirectImage } from '../features/gallery/qianmu-image-direct.js';
 import { generateImage } from '../server/qianmu-image-gateway.js';
 import {exerciseImageInfo} from './helpers/image-info-edit-fixture.mjs';

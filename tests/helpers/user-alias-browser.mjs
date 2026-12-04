@@ -4,7 +4,7 @@ export async function installUserAliasFixture({ library, namespace, chatHash }) 
     const { runUserAliasOperation } = await import('/features/character/qianmu-user-alias-runtime.js');
     const { planUserAliases, inspectUserAliasReview } = await import('/features/character/qianmu-user-alias.js');
     const { inspectUserAliasTargets } = await import('/features/character/qianmu-user-identity.js');
-    const { mappingBytes } = await import('/qianmu-storyboard-mapping-contract.js');
+    const { mappingBytes } = await import('/features/storyboard/qianmu-storyboard-mapping-contract.js');
     const { createQianmuAppearanceSession } = await import('/qianmu-appearance-session.js');
     const { updateAppearancePreferences } = await import('/qianmu-appearance-settings.js');
     window.setup = async ({ family = 'classic', mode = 'light', empty = false, missing = false, fail = '', hold = '' } = {}) => {

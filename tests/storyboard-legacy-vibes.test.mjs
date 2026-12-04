@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { captureLegacyVibeOriginals as capture, inspectLegacyVibeOriginals as inspect } from '../qianmu-storyboard-legacy-vibes.js';
-import { inspectStoryboardResourceBundle } from '../qianmu-storyboard-bundle-resources.js';
-import { openStoryboardBundle, buildStoryboardBundle } from '../qianmu-storyboard-bundle.js';
+import { captureLegacyVibeOriginals as capture, inspectLegacyVibeOriginals as inspect } from '../features/storyboard/qianmu-storyboard-legacy-vibes.js';
+import { inspectStoryboardResourceBundle } from '../features/storyboard/qianmu-storyboard-bundle-resources.js';
+import { openStoryboardBundle, buildStoryboardBundle } from '../features/storyboard/qianmu-storyboard-bundle.js';
 import { fixture, file, png, sha256, namespace, chatKey } from './fixtures/storyboard-bundle.mjs';
 
 const guard = async () => {}, local = [{ url: '/user/images/legacy.png' }];

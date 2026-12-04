@@ -4,7 +4,7 @@ import {
   STORYBOARD_PROVIDER_REGISTRY, STORYBOARD_MODEL_REGISTRY,
   getStoryboardProvider, getStoryboardModel, getStoryboardCapabilities,
   resolveStoryboardModelBinding, buildStoryboardProviderPlan,
-} from '../qianmu-storyboard.js';
+} from '../features/storyboard/qianmu-storyboard.js';
 import { novelModelCapabilities, isImageModelMetadataField } from '../features/gallery/qianmu-image-models.js';
 import { generateDirectImage } from '../features/gallery/qianmu-image-direct.js';
 import { generateImage, sanitizeImageRequest } from '../server/qianmu-image-gateway.js';

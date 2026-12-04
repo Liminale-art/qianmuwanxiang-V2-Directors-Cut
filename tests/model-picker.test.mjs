@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
-import * as storyboard from '../qianmu-storyboard.js';
+import * as storyboard from '../features/storyboard/qianmu-storyboard.js';
 import { createModelPickerSession } from '../qianmu-model-picker.js';
 
 const V3 = 'nai-diffusion-3', V5 = 'nai-diffusion-5-full';

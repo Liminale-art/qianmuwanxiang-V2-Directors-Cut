@@ -4,14 +4,14 @@ import {characterNativeFixture} from './helpers/character-native-fixture.mjs';
 import {mappingLegacyFixture} from './helpers/mapping-legacy-fixture.mjs';
 import {mappingReceiptsFixture} from './fixtures/storyboard-mapping-receipts.mjs';
 import {carrierPack,carrierFixture,memoryCarrierStore,namespace} from './fixtures/bundle-carriers.mjs';
-import {mappingHead} from '../qianmu-storyboard-mapping-contract.js';
+import {mappingHead} from '../features/storyboard/qianmu-storyboard-mapping-contract.js';
 import {createNativeMappingJournal} from '../qianmu-mapping-journal-native.js';
 import {MAPPING_NATIVE_SLOT,validateMappingNativeIndex,planMappingNativeSources} from '../qianmu-mapping-native-contract.js';
 import {captureBundleMappings,inspectBundleMappings} from '../features/storyboard-bundle/qianmu-bundle-mappings.js';
 import {captureBundleCarriers,inspectBundleCarriers} from '../features/storyboard-bundle/qianmu-bundle-carriers.js';
 import {createBundleCarrierRestore} from '../features/storyboard-bundle/qianmu-bundle-carrier-restore.js';
 import {planBundleMappingRestore,restoreBundleMappings,verifyBundleMappingRestore} from '../features/storyboard-bundle/qianmu-bundle-mapping-restore.js';
-import {openStoryboardBundle} from '../qianmu-storyboard-bundle.js';
+import {openStoryboardBundle} from '../features/storyboard/qianmu-storyboard-bundle.js';
 import {sameBundleMappingHead} from '../features/storyboard-bundle/qianmu-bundle-mapping-contract.js';
 import {vibeDigest} from '../features/vibe/qianmu-vibe-file.js';
 

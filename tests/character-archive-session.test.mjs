@@ -4,7 +4,7 @@ import {characterNativeFixture, namespace, document} from './helpers/character-n
 import {createCharacterArchiveStore} from '../features/character/qianmu-character-archive-store.js';
 import {createCharacterArchiveSession} from '../features/character/qianmu-character-archive-session.js';
 import {readCharacterCasting} from '../features/character/qianmu-character-casting.js';
-import {readStoryboardBoundSubjects} from '../qianmu-storyboard-subject-evidence.js';
+import {readStoryboardBoundSubjects} from '../features/storyboard/qianmu-storyboard-subject-evidence.js';
 import {characterLibraryBackupDigest} from '../features/character/qianmu-character-library-backup.js';
 import {emptyCharacterNativeIndex} from '../features/character/qianmu-character-native-contract.js';
 

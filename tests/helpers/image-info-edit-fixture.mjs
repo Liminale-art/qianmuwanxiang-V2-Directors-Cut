@@ -1,5 +1,5 @@
 import vm from 'node:vm';
-import * as storyboard from '../../qianmu-storyboard.js';
+import * as storyboard from '../../features/storyboard/qianmu-storyboard.js';
 import * as membership from '../../features/gallery/qianmu-gallery-membership.js';
 import * as imageInfo from '../../features/gallery/qianmu-image-info-view.js';
 import {storyboardFunctionSource} from './storyboard-form-fixture.mjs';

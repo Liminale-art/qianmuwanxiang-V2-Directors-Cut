@@ -1,8 +1,8 @@
-import {normalizeStoryboardContinuationLinks,storyboardContinuationIdentityInput,storyboardContinuationSavePending} from '../../qianmu-storyboard-continuation-proof.js?v=1.59.414';
-import {normalizeStoryboardFloorTakeReceipts} from '../../qianmu-storyboard-floor-take-receipt.js?v=1.59.414';
-import {storyboardFloorTakeSavePending} from '../../qianmu-storyboard-floor-take.js?v=1.59.414';
+import {normalizeStoryboardContinuationLinks,storyboardContinuationIdentityInput,storyboardContinuationSavePending} from '../storyboard/qianmu-storyboard-continuation-proof.js?v=1.59.414';
+import {normalizeStoryboardFloorTakeReceipts} from '../storyboard/qianmu-storyboard-floor-take-receipt.js?v=1.59.414';
+import {storyboardFloorTakeSavePending} from '../storyboard/qianmu-storyboard-floor-take.js?v=1.59.414';
 import {parseBoundedJson} from '../../qianmu-json-input.js';
-import {assertPortableStoryboardData} from '../../qianmu-storyboard-package-security.js';
+import {assertPortableStoryboardData} from '../storyboard/qianmu-storyboard-package-security.js';
 import {vibeDigest} from '../vibe/qianmu-vibe-file.js';
 
 export const GALLERY_CONTINUITY_FIELDS=Object.freeze(['storyboardContinuations','storyboardFloorTakeReceipts']);

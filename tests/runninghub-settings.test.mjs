@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeStoryboardParameterProfile,normalizeStoryboardState,rememberStoryboardModelProfile} from '../qianmu-storyboard.js';
+import {normalizeStoryboardParameterProfile,normalizeStoryboardState,rememberStoryboardModelProfile} from '../features/storyboard/qianmu-storyboard.js';
 import {normalizeComfyLibraryDocument,importComfyLibraryDocument,exportComfyLibraryDocument} from '../features/comfy/qianmu-comfy-library.js';
 import {applyComfyRouteRecipe} from '../qianmu-comfy-route.js';
 import {renderComfyWorkbench} from '../qianmu-comfy-workbench.js';

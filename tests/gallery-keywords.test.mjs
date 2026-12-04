@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import * as core from '../qianmu-storyboard.js';
+import * as core from '../features/storyboard/qianmu-storyboard.js';
 import {galleryMembershipSnapshot} from '../features/gallery/qianmu-gallery-membership.js';
 import {DEFAULT_GALLERY_KEYWORDS,galleryKeywordList,selectedGalleryKeywords,galleryTagsMatch,toggleGalleryTag} from '../features/gallery/qianmu-gallery-keywords.js';
 import {renderGalleryKeywordEntry,renderGalleryKeywordFilters,bindGalleryKeywordEntry} from '../features/gallery/qianmu-gallery-keywords-view.js';

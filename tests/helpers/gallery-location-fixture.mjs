@@ -1,5 +1,5 @@
 import {EventEmitter} from 'node:events';
-import {createStoryboardMessageReference,createStoryboardParagraphAnchor} from '../../qianmu-storyboard.js';
+import {createStoryboardMessageReference,createStoryboardParagraphAnchor} from '../../features/storyboard/qianmu-storyboard.js';
 import {hashText} from '../../qianmu-storyboard-utils.js';
 export const locationGate=()=>{let resolve;return {promise:new Promise(done=>resolve=done),resolve};};
 export function galleryLocationFixture(t){

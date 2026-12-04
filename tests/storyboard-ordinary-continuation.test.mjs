@@ -1,16 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import * as core from '../qianmu-storyboard.js';
-import {captureStoryboardContinuation,saveStoryboardContinuation} from '../qianmu-storyboard-continuation.js';
+import * as core from '../features/storyboard/qianmu-storyboard.js';
+import {captureStoryboardContinuation,saveStoryboardContinuation} from '../features/storyboard/qianmu-storyboard-continuation.js';
 import {importCurrentRuntime} from './helpers/current-runtime.mjs';
-const {normalizeStoryboardContinuationLinks,storyboardContinuationIdentityInput} = await importCurrentRuntime('qianmu-storyboard-continuation-proof.js');
-const {storyboardStreamDigest} = await importCurrentRuntime('qianmu-storyboard-stream-reference.js');
-import {verifyStoryboardOrdinaryContinuation as verify} from '../qianmu-storyboard-ordinary-continuation.js';
+const {normalizeStoryboardContinuationLinks,storyboardContinuationIdentityInput} = await importCurrentRuntime('features/storyboard/qianmu-storyboard-continuation-proof.js');
+const {storyboardStreamDigest} = await importCurrentRuntime('features/storyboard/qianmu-storyboard-stream-reference.js');
+import {verifyStoryboardOrdinaryContinuation as verify} from '../features/storyboard/qianmu-storyboard-ordinary-continuation.js';
 import {createImageAdmission,createImageAdmissionIdentity} from '../qianmu-image-admission.js';
 import {beginImageAttempt,continueImageAttempt,claimImageAttempt,importImageAttempts,settleImageAttempt,imageAttemptScopeKey} from '../features/gallery/qianmu-image-attempts.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
-import {finishStoryboardStreamCapture} from '../qianmu-storyboard-stream-final.js';
+import {finishStoryboardStreamCapture} from '../features/storyboard/qianmu-storyboard-stream-final.js';
 const copy=value=>JSON.parse(JSON.stringify(value));
 const deferred=()=>{let resolve;return {promise:new Promise(yes=>{resolve=yes;}),resolve};};
 async function fixture(count=1){

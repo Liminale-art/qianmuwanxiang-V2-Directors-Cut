@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {normalizeStoryboardAutomation,normalizeStoryboardState,createStoryboardDefaults} from '../qianmu-storyboard.js';
+import {normalizeStoryboardAutomation,normalizeStoryboardState,createStoryboardDefaults} from '../features/storyboard/qianmu-storyboard.js';
 import {createStoryboardFormFixture} from './helpers/storyboard-form-fixture.mjs';
 
 test('legacy extraction-off migrates once to image-off without mutating source settings',()=>{

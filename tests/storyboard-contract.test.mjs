@@ -16,8 +16,8 @@ import {
   parseStoryboardContractResponse,
   validateStoryboardPlanContract,
   validateStoryboardSafetyContract,
-} from '../qianmu-storyboard-contract.js';
-import { compileStoryboardPrompt, normalizeStoryboardShotSpec } from '../qianmu-storyboard.js';
+} from '../features/storyboard/qianmu-storyboard-contract.js';
+import { compileStoryboardPrompt, normalizeStoryboardShotSpec } from '../features/storyboard/qianmu-storyboard.js';
 
 const character = (id, x, overrides = {}) => ({
   character_id: id,
@@ -388,11 +388,11 @@ for(const count of [1,80,81,281]){
 assert.match(formatStoryboardContractErrors(wrongParagraph.errors, 1), /^\$\.shots\[0\]/);
 
 const indexSource = await readFile(new URL('../index.js', import.meta.url), 'utf8');
-assert.match(indexSource, /storyboardContract:\s*\{\s*label:[^\n]+\s*load:\s*\(\)\s*=>\s*import\('\.\/qianmu-storyboard-contract\.js\?v=\d+\.\d+\.\d+'\)/, 'the contract validator must stay outside the startup graph');
+assert.match(indexSource, /storyboardContract:\s*\{\s*label:[^\n]+\s*load:\s*\(\)\s*=>\s*import\('\.\/features\/storyboard\/qianmu-storyboard-contract\.js\?v=\d+\.\d+\.\d+'\)/, 'the contract validator must stay outside the startup graph');
 assert.match(indexSource, /const compilerConfig=storyboardCompilerRequestConfig\(stream\?\{\.\.\.state,pendingParagraphSelection:null\}:state,profile,expressionRoutes\);[\s\S]*?buildStoryboardPlanContractRequest\(context,compilerConfig\)/, 'the first planning call must use the strict request contract, ignore manual selections only in isolated automatic handoffs, and retain verified mixed model formats');
 assert.match(indexSource, /if\(compilerConfig\.styleSession\?\.enabled&&compilerConfig\.styleSession\.styleLock&&!compilerConfig\.manualSupplement\)await contract\.captureStoryboardEnsembleHistory\(context\.compilerSources,\[\.\.\.state\.logs,\.\.\.storyboardGalleryRecords\(\)\]\);[\s\S]*?buildStoryboardPlanContractRequest\(context,compilerConfig\)/, 'historical scene anchors are verified only for an enabled style lock, before constructing the first request');
 assert.match(indexSource, /inputGuard\.compilerAttempt\.call\(contractRequest\.messages[\s\S]*jsonSchema: contractRequest\.schema[\s\S]*jsonSchemaStrict: true/, 'capable external channels receive the structured schema through request-local diagnostics');
-assert.match(await readFile(new URL('../qianmu-storyboard-compiler-result.js',import.meta.url),'utf8'), /if \(contractRequest \|\| declaresPlanContract\)/, 'new requests must validate strictly while versioned legacy responses remain supported');
+assert.match(await readFile(new URL('../features/storyboard/qianmu-storyboard-compiler-result.js',import.meta.url),'utf8'), /if \(contractRequest \|\| declaresPlanContract\)/, 'new requests must validate strictly while versioned legacy responses remain supported');
 assert.match(indexSource, /async function storyboardAdaptShotForModel[\s\S]*policy !== 'filtered'[\s\S]*buildStoryboardSafetyContractRequest[\s\S]*repairStoryboardContractOnce[\s\S]*local_fallback/, 'filtered sensitive shots must use one bounded safety-contract pass before the deterministic fallback');
 assert.match(indexSource, /const effectiveShot = await storyboardAdaptShotForModel/, 'generation must finish safety adaptation before compiling the provider request');
 assert.match(indexSource, /const stillCurrent = \(\)[\s\S]*guard\.chatKey[\s\S]*guard\.cancelled[\s\S]*storyboardState\(\)\.enabled[\s\S]*safetyAborted/, 'late safety responses must fail closed across cancellation, chat changes and storyboard opt-out');

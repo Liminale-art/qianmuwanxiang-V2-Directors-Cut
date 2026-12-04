@@ -55,7 +55,7 @@ async function initialise(page) {
       chat: data.messages, chatMetadata: data.metadata, getRequestHeaders: () => ({ 'X-CSRF-Token': 'fixture', Authorization: 'PRIVATE' }),
       async saveMetadata() { const result = await fetch('/fixture-native-save', { method: 'POST', body: JSON.stringify({ metadata: context.chatMetadata, messages: context.chat }) }); if (!result.ok) throw Error('test save failed'); } };
     const { createHistoricalRestore } = await import('/features/chat/qianmu-historical-restore.js');
-    const { createStoryboardPackageJournal } = await import('/qianmu-storyboard-package-journal.js');
+    const { createStoryboardPackageJournal } = await import('/features/storyboard/qianmu-storyboard-package-journal.js');
     window.journal = createStoryboardPackageJournal({ dbName: 'unified-history-test' });
     window.make = () => createHistoricalRestore({ file, namespace: 'st-user:alice', getContext: () => context, epoch: () => epoch,
       account: async () => account, guard: async () => active, isCurrent: () => active, journal });

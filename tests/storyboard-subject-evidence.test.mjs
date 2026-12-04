@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import * as subjectModule from '../qianmu-storyboard-subject-evidence.js';
+import * as subjectModule from '../features/storyboard/qianmu-storyboard-subject-evidence.js';
 import { storyboardFunctionSource } from './helpers/storyboard-form-fixture.mjs';
-import { projectStoryboardSubjects, readStoryboardSubjectProfiles, captureStoryboardSubjectEvidence, inspectStoryboardSubjectEvidence, compareStoryboardSubjectEvidence } from '../qianmu-storyboard-subject-evidence.js';
-import { runStoryboardBundle } from '../qianmu-storyboard-bundle-runtime.js';
+import { projectStoryboardSubjects, readStoryboardSubjectProfiles, captureStoryboardSubjectEvidence, inspectStoryboardSubjectEvidence, compareStoryboardSubjectEvidence } from '../features/storyboard/qianmu-storyboard-subject-evidence.js';
+import { runStoryboardBundle } from '../features/storyboard/qianmu-storyboard-bundle-runtime.js';
 import { fixture } from './fixtures/storyboard-bundle.mjs';
-import { inspectStoryboardResourceBundle } from '../qianmu-storyboard-bundle-resources.js';
+import { inspectStoryboardResourceBundle } from '../features/storyboard/qianmu-storyboard-bundle-resources.js';
 
 const char = { category: 'char', subjectKey: 'char:alice.png' }, user = { category: 'user', subjectKey: 'user:/User Avatars/user%20avatar.png' };
 const row = (target = char, profile = { name: 'Alice', description: 'private narrative text' }) => ({ ...target, state: 'present', profile });

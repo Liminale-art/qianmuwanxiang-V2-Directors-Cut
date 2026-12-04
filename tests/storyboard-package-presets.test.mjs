@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as board from '../qianmu-storyboard.js';
-import {mergeStoryboardParameterMemory,mergeStoryboardPromptDefaults,assertStoryboardPresetDataRetained,assertStoryboardMemoryIdentitiesRetained} from '../qianmu-storyboard-package-presets.js';
-import {prepareStoryboardPackageDraft} from '../qianmu-storyboard-package-draft.js';
+import * as board from '../features/storyboard/qianmu-storyboard.js';
+import {mergeStoryboardParameterMemory,mergeStoryboardPromptDefaults,assertStoryboardPresetDataRetained,assertStoryboardMemoryIdentitiesRetained} from '../features/storyboard/qianmu-storyboard-package-presets.js';
+import {prepareStoryboardPackageDraft} from '../features/storyboard/qianmu-storyboard-package-draft.js';
 import {createPackageImportFixture} from './helpers/storyboard-package-fixture.mjs';
-import {buildStoryboardVibePackage} from '../qianmu-storyboard-package-assets.js';
-import {createStoryboardMutation,applyStoryboardMutation} from '../qianmu-storyboard-package-mutation.js';
+import {buildStoryboardVibePackage} from '../features/storyboard/qianmu-storyboard-package-assets.js';
+import {createStoryboardMutation,applyStoryboardMutation} from '../features/storyboard/qianmu-storyboard-package-mutation.js';
 const clone=structuredClone;
 const state=()=>board.normalizeStoryboardState(board.createStoryboardDefaults());
 const profile=(model,steps,capabilityModelId='')=>board.normalizeStoryboardParameterProfile({model,steps,...(capabilityModelId?{capabilityModelId}:{})},'openai');

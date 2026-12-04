@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildStoryboardBundle, openStoryboardBundle, STORYBOARD_BUNDLE_LIMITS } from '../qianmu-storyboard-bundle.js';
+import { buildStoryboardBundle, openStoryboardBundle, STORYBOARD_BUNDLE_LIMITS } from '../features/storyboard/qianmu-storyboard-bundle.js';
 import { randomUUID, createHash } from 'node:crypto';
-import { captureStoryboardChatEvidence } from '../qianmu-storyboard-chat-evidence.js';
-import { captureStoryboardResourceBundle, inspectStoryboardResourceBundle } from '../qianmu-storyboard-bundle-resources.js';
-import { runStoryboardBundle, closeStoryboardBundleRuntime } from '../qianmu-storyboard-bundle-runtime.js';
+import { captureStoryboardChatEvidence } from '../features/storyboard/qianmu-storyboard-chat-evidence.js';
+import { captureStoryboardResourceBundle, inspectStoryboardResourceBundle } from '../features/storyboard/qianmu-storyboard-bundle-resources.js';
+import { runStoryboardBundle, closeStoryboardBundleRuntime } from '../features/storyboard/qianmu-storyboard-bundle-runtime.js';
 import { normalizeComfyLibraryDocument, inspectComfyLibraryDocument } from '../features/comfy/qianmu-comfy-library.js';
 import { COMFY_LIBRARY_BACKUP_SCHEMA } from '../features/comfy/qianmu-comfy-library-backup.js';
 import { COMFY_POOL_BACKUP_SCHEMA } from '../features/comfy/qianmu-comfy-pool-backup.js';
@@ -13,8 +13,8 @@ import { normalizeCharacterArchive, newCharacterArchive } from '../features/char
 import { CHARACTER_LIBRARY_BACKUP_SCHEMA } from '../features/character/qianmu-character-library-backup.js';
 import { comfyWorkflowReferenceHash, readStaticReferenceBlobs, readStaticReferenceImages } from '../features/comfy/qianmu-comfy-references.js';
 import { vibeDigest } from '../features/vibe/qianmu-vibe-file.js';
-import { createStoryboardEnvironmentReview } from '../qianmu-storyboard-environment-map.js';
-import { mappingHead } from '../qianmu-storyboard-mapping-contract.js';
+import { createStoryboardEnvironmentReview } from '../features/storyboard/qianmu-storyboard-environment-map.js';
+import { mappingHead } from '../features/storyboard/qianmu-storyboard-mapping-contract.js';
 
 const namespace = 'st-user:bundle', chatKey = 'chat-one', clone = structuredClone;
 const data = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aKuoAAAAASUVORK5CYII=';

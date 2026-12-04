@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {streamCheckpointTransport} from './helpers/stream-checkpoint-fixture.mjs';
-import {createStoryboardMessageReference} from '../qianmu-storyboard.js';
-import {storyboardStreamGeneration,storyboardStreamGenerationInput,storyboardStreamDigest} from '../qianmu-storyboard-stream-reference.js';
-import {createStoryboardStreamCheckpointStorage} from '../qianmu-storyboard-stream-checkpoint-storage.js';
-import {createStoryboardStreamFinalStorage} from '../qianmu-storyboard-stream-final-storage.js';
-import {probeStoryboardStreamRecovery} from '../qianmu-storyboard-stream-recovery.js';
+import {createStoryboardMessageReference} from '../features/storyboard/qianmu-storyboard.js';
+import {storyboardStreamGeneration,storyboardStreamGenerationInput,storyboardStreamDigest} from '../features/storyboard/qianmu-storyboard-stream-reference.js';
+import {createStoryboardStreamCheckpointStorage} from '../features/storyboard/qianmu-storyboard-stream-checkpoint-storage.js';
+import {createStoryboardStreamFinalStorage} from '../features/storyboard/qianmu-storyboard-stream-final-storage.js';
+import {probeStoryboardStreamRecovery} from '../features/storyboard/qianmu-storyboard-stream-recovery.js';
 const namespace='st-user:recovery';
 async function fixture(){
   const storage=streamCheckpointTransport(namespace),message={name:'Alice',mes:'Private paragraph.\n\n',send_date:'day-1',gen_started:'generation-1',swipe_id:0};

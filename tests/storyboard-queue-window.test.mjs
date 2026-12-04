@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createStoryboardQueueWindow } from '../qianmu-storyboard-queue-window.js';
+import { createStoryboardQueueWindow } from '../features/storyboard/qianmu-storyboard-queue-window.js';
 
 test('the eight-slot window includes accepted jobs and in-flight permits without raising execution concurrency', async () => {
   let accepted = 0;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createStoryboardMessageReference} from '../qianmu-storyboard.js';
-import {replayStoryboardContinuityChain as replay} from '../qianmu-storyboard-continuity-link.js';
+import {createStoryboardMessageReference} from '../features/storyboard/qianmu-storyboard.js';
+import {replayStoryboardContinuityChain as replay} from '../features/storyboard/qianmu-storyboard-continuity-link.js';
 const text=['A脱下外套。','A继续聊天。','A还在原处。A穿回外套。'];
 const ref=(floor,mes)=>createStoryboardMessageReference({chatKey:'chat',floor,message:{mes,name:'A',send_date:'floor-'+floor},now:1});
 const event=(value,evidence,extra={})=>({id:'state',branchId:'now',paragraphId:'P1',subjectId:'A',category:'outfit',key:'coat',value,persistence:'persistent',evidence,...extra});

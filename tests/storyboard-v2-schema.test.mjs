@@ -23,7 +23,7 @@ import {
   sanitizeStoryboardSnapshot,
   sanitizeStoryboardWorkflow,
   scoreStoryboardParagraphAnchor,
-} from '../qianmu-storyboard.js';
+} from '../features/storyboard/qianmu-storyboard.js';
 
 assert.equal(STORYBOARD_SCHEMA_VERSION, 24);
 assert.equal(STORYBOARD_PIPELINE_LOG_LIMIT, 20);

@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
-import * as pack from '../qianmu-storyboard-package-assets.js';
-import * as board from '../qianmu-storyboard.js';
+import * as pack from '../features/storyboard/qianmu-storyboard-package-assets.js';
+import * as board from '../features/storyboard/qianmu-storyboard.js';
 import {parseNovelVibeFile,vibeDigest} from '../features/vibe/qianmu-vibe-file.js';
-import {exportStoryboardPackageAssets,closeStoryboardPackageRuntime} from '../qianmu-storyboard-package-runtime.js';
+import {exportStoryboardPackageAssets,closeStoryboardPackageRuntime} from '../features/storyboard/qianmu-storyboard-package-runtime.js';
 import {storyboardFunctionSource as fn} from './helpers/storyboard-form-fixture.mjs';
 import {createPackageImportFixture} from './helpers/storyboard-package-fixture.mjs';
 const namespace='st-user:pack',otherAccount='st-user:target';
@@ -91,7 +91,7 @@ test('count and metadata limits stop oversized packets without silently clipping
 });
 
 test('packet worker uses a separate asset connection and has no fee store or service dependencies',async()=>{
-  const worker=await readFile(new URL('../qianmu-storyboard-package-worker.js',import.meta.url),'utf8'),shared=await readFile(new URL('../features/vibe/qianmu-vibe-assets-worker.js',import.meta.url),'utf8');
+  const worker=await readFile(new URL('../features/storyboard/qianmu-storyboard-package-worker.js',import.meta.url),'utf8'),shared=await readFile(new URL('../features/vibe/qianmu-vibe-assets-worker.js',import.meta.url),'utf8');
   assert.match(worker,/createVibeAssetStore/);assert.match(worker,/finally\{store\?\.close\(\);guards\.clear\(\);self\.close\(\)/);assert.doesNotMatch(worker,/encoding-store|fetch\(|putFile|remove\(/);assert.doesNotMatch(shared,/package-vibes-export/);
 });
 
@@ -281,7 +281,7 @@ test('old importer refuses future version packets before confirmation or any set
 });
 
 test('packet codec and unified v7 stage/worker are lazy and legacy export remains explicitly available',async()=>{
-  const release=JSON.parse(await readFile(new URL('../release-files.json',import.meta.url)));assert.ok(release.files.includes('qianmu-storyboard-package-assets.js'));
+  const release=JSON.parse(await readFile(new URL('../release-files.json',import.meta.url)));assert.ok(release.files.includes('features/storyboard/qianmu-storyboard-package-assets.js'));
   const source=await readFile(new URL('../index.js',import.meta.url),'utf8');assert.match(source,/storyboardPackageAssets: \{ label: .*load: \(\) => import/);
   assert.match(fn('storyboardExportPackage'),/version: 6/,'legacy payload remains usable');assert.match(fn('storyboardExportPackage'),/exportStoryboardPackageAssets/);assert.match(fn('storyboardImportPackage'),/stage\.stage/);
 });

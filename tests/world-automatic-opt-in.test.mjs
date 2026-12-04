@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
-import {createStoryboardDefaults,normalizeStoryboardState,STORYBOARD_SCHEMA_VERSION} from '../qianmu-storyboard.js';
+import {createStoryboardDefaults,normalizeStoryboardState,STORYBOARD_SCHEMA_VERSION} from '../features/storyboard/qianmu-storyboard.js';
 import {createStoryboardFormFixture,storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 const source=await readFile(new URL('../index.js',import.meta.url),'utf8');
 

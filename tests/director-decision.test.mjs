@@ -9,7 +9,7 @@ import {
   validateDirectorDecision,
 } from '../qianmu-director-decision.js';
 import { createDirectorWorkOrder, canConsumeDirectorWorkOrder } from '../qianmu-director-work-order.js';
-import { adaptProductionPacketToStoryboardShotSpec, storyboardProductionContext } from '../qianmu-storyboard.js';
+import { adaptProductionPacketToStoryboardShotSpec, storyboardProductionContext } from '../features/storyboard/qianmu-storyboard.js';
 
 const candidate = (overrides = {}) => ({
   candidateId: 'candidate-a', owner: { chatKey: 'chat-a' }, entryId: 'simulation-packet-a',

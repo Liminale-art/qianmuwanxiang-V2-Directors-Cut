@@ -4,9 +4,9 @@ import {readFile} from 'node:fs/promises';
 import {historicalSourceFixture} from './helpers/historical-source-fixture.mjs';
 import {blob,png,fixture as currentFixture} from './fixtures/storyboard-bundle.mjs';
 import {captureHistoricalStoryboardBundle as capture,inspectHistoricalStoryboardBundle as inspect,inspectHistoricalStoryboardSource as inspectSource} from '../features/chat/qianmu-historical-storyboard-bundle.js';
-import {buildStoryboardBundle,openStoryboardBundle,HISTORICAL_BUNDLE_SCOPE as scope} from '../qianmu-storyboard-bundle.js';
-import {inspectStoryboardResourceBundle} from '../qianmu-storyboard-bundle-resources.js';
-import {createStoryboardBundleRestoreSession} from '../qianmu-storyboard-bundle-restore.js';
+import {buildStoryboardBundle,openStoryboardBundle,HISTORICAL_BUNDLE_SCOPE as scope} from '../features/storyboard/qianmu-storyboard-bundle.js';
+import {inspectStoryboardResourceBundle} from '../features/storyboard/qianmu-storyboard-bundle-resources.js';
+import {createStoryboardBundleRestoreSession} from '../features/storyboard/qianmu-storyboard-bundle-restore.js';
 const guard=async()=>{},json=value=>new Blob([JSON.stringify(value)]);
 async function pack(f,extra={},sourceOptions={}){return capture({session:await f.capture(sourceOptions),readImage:async()=>blob,guard,...extra});}
 async function repack(file,change){

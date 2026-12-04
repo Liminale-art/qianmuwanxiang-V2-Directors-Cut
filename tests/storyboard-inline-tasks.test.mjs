@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
-import * as core from '../qianmu-storyboard.js';
+import * as core from '../features/storyboard/qianmu-storyboard.js';
 import { htmlEscape, hashText } from '../qianmu-storyboard-utils.js';
 import { storyboardFunctionSource as section } from './helpers/storyboard-form-fixture.mjs';
 const message = () => ({ mes: '灯亮起。他站在窗前。', name: 'Alice', send_date: '2026-09-07T12:00:00Z', swipe_id: 0 });

@@ -4,15 +4,15 @@ import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import {createNativeMutationJournal} from '../qianmu-mutation-journal-native.js';
 import {createNativeHistoricalJournal} from '../features/chat/qianmu-historical-journal-native.js';
-import {createStoryboardPackageJournal} from '../qianmu-storyboard-package-journal.js';
+import {createStoryboardPackageJournal} from '../features/storyboard/qianmu-storyboard-package-journal.js';
 import {createHistoricalChatMutation} from '../features/chat/qianmu-historical-chat-journal.js';
 import {validateMutationBodyReference} from '../qianmu-mutation-journal-body.js';
 import {characterNativeFixture,namespace} from './helpers/character-native-fixture.mjs';
 import {mappingLegacyFixture} from './helpers/mapping-legacy-fixture.mjs';
 import {historicalChatSaveFixture} from './helpers/historical-chat-save-fixture.mjs';
 import {createPackageImportFixture} from './helpers/storyboard-package-fixture.mjs';
-import {collectRestoreStorage,clearRestoreStorage} from '../qianmu-storyboard-restore-storage.js';
-import {runRestoreStorage} from '../qianmu-storyboard-restore-storage-runtime.js';
+import {collectRestoreStorage,clearRestoreStorage} from '../features/storyboard/qianmu-storyboard-restore-storage.js';
+import {runRestoreStorage} from '../features/storyboard/qianmu-storyboard-restore-storage-runtime.js';
 import {characterWorkerStorageOptions} from '../features/character/qianmu-character-worker-storage.js';
 
 const row=(ns=namespace)=>({namespace:ns,chatHash:'c'.repeat(64),fileHash:'a'.repeat(64),version:1,revision:1,createdAt:7,phase:'prepared',
@@ -144,7 +144,7 @@ for(const failSave of [false,true])test(`actual import entrance uses native conf
 
 test('actual manager Worker reads and ends native configuration records without transferring before/after bodies',async t=>{
   const f=await fixture(t);f.configure();await f.combined().prepareMutation(row());t.mock.method(globalThis,'fetch',f.fetchImpl);
-  const source=(await readFile(new URL('../qianmu-storyboard-restore-storage-worker.js',import.meta.url),'utf8')).replace(/^import[^\n]*\n/gm,''),posts=[];
+  const source=(await readFile(new URL('../features/storyboard/qianmu-storyboard-restore-storage-worker.js',import.meta.url),'utf8')).replace(/^import[^\n]*\n/gm,''),posts=[];
   class Worker{listeners={};closed=false;constructor(){const old=mappingLegacyFixture(),self={location:{origin:'https://st.fixture.invalid'},addEventListener:(_,fn)=>{this.handler=fn;},close:()=>{},postMessage:data=>{posts.push(data);queueMicrotask(()=>{if(!this.closed)this.listeners.message({data});});}};
     vm.runInNewContext(source,{self,characterWorkerStorageOptions,createStoryboardPackageJournal:options=>createStoryboardPackageJournal({...options,indexedDB:old.indexedDB,keyRange:old.keyRange}),collectRestoreStorage,
       clearRestoreStorage:options=>clearRestoreStorage({...options,locks:{request:async(_,__,fn)=>fn({})}})});}

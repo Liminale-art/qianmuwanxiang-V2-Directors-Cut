@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ensembleSelectionStages} from '../features/ensemble/qianmu-ensemble-diagnostics.js';
-import {normalizeStoryboardState,sanitizeStoryboardDiagnosticData} from '../qianmu-storyboard.js';
+import {normalizeStoryboardState,sanitizeStoryboardDiagnosticData} from '../features/storyboard/qianmu-storyboard.js';
 const fixture=()=>({receipt:{executionAuthorized:false,namespace:'st-user:private',assignments:[
   {shotId:'S1',schemeId:'ink',reason:'以留白强调眼前人物的静谧',bindingKey:'not-for-models'},
   {shotId:'S2',schemeId:'current',reason:''},{shotId:'S3',schemeId:'cg',reason:'空间层次更清晰'}]},

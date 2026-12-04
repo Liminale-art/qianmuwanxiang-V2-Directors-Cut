@@ -7,7 +7,7 @@ import {createComfyPoolStore} from '../features/comfy/qianmu-comfy-pool-store.js
 import {createComfySceneLockStore} from '../features/comfy/qianmu-comfy-lock-store.js';
 import {COMFY_SELECTION_SCHEMA} from '../features/comfy/qianmu-comfy-selection.js';
 import {comfySceneIdbFixture,comfySceneJournalFixture} from './helpers/comfy-scene-idb-fixture.mjs';
-import {runRestoreStorage} from '../qianmu-storyboard-restore-storage-runtime.js';
+import {runRestoreStorage} from '../features/storyboard/qianmu-storyboard-restore-storage-runtime.js';
 import {characterWorkerStorageOptions} from '../features/character/qianmu-character-worker-storage.js';
 import {characterNativeFixture,namespace} from './helpers/character-native-fixture.mjs';
 import {comfyLibraryIdbFixture} from './helpers/comfy-library-idb-fixture.mjs';
@@ -51,7 +51,7 @@ test('live account loss during Worker inventory rejects the result without empty
 });
 
 for(const restore of [false,true])test(`actual bundle ${restore?'restore':'capture'} worker workflow factory reads the complete native version with its captured live account`,async t=>{
-  const f=await fixture(t),head=(await f.store.list(namespace))[0],file=restore?'qianmu-storyboard-bundle-restore-worker.js':'qianmu-storyboard-bundle-worker.js';
+  const f=await fixture(t),head=(await f.store.list(namespace))[0],file=restore?'features/storyboard/qianmu-storyboard-bundle-restore-worker.js':'features/storyboard/qianmu-storyboard-bundle-worker.js';
   const source=(await readFile(new URL('../'+file,import.meta.url),'utf8')).replace(/^import[^\n]*\n/gm,'');let handler,workflow;const posts=[];
   const self={location:{origin},addEventListener:(_,fn)=>handler=fn,postMessage:value=>{posts.push(value);if(value.guard)queueMicrotask(()=>handler({data:{guard:value.guard}}));if(value.kind==='guard')queueMicrotask(()=>handler({data:{type:'rpc',id:value.id,operation:value.operation,request:value.request,result:true}}));},close(){}};
   const stub=()=>({close(){}}),process=async options=>{workflow=options.workflowStore;assert.equal(workflow.persistence,'st-account-file');assert.equal((await workflow.list(namespace))[0].revision,head.revision);assert.equal((await workflow.load(namespace,head.id,head.revision)).workflow,(await f.store.load(namespace,head.id,head.revision)).workflow);return {sourceDigest:'a'.repeat(64),close(){}};};
@@ -71,7 +71,7 @@ test('real storage Worker returns both native workflow and candidate summaries w
 
 for(const restore of [false,true])test(`actual bundle ${restore?'restore':'capture'} worker candidate factory preserves exact pool references on ST`,async t=>{
   const f=await poolNativeFixture(t),store=f.openPool(),head=await store.save(namespace,{name:'Candidates',pool:f.pool}),expected=await store.load(namespace,head.id,head.revision);f.configureDefaults();t.mock.method(globalThis,'fetch',f.fetchImpl);
-  const filename=restore?'qianmu-storyboard-bundle-restore-worker.js':'qianmu-storyboard-bundle-worker.js',source=(await readFile(new URL('../'+filename,import.meta.url),'utf8')).replace(/^import[^\n]*\n/gm,'');let handler,pools;const posts=[];
+  const filename=restore?'features/storyboard/qianmu-storyboard-bundle-restore-worker.js':'features/storyboard/qianmu-storyboard-bundle-worker.js',source=(await readFile(new URL('../'+filename,import.meta.url),'utf8')).replace(/^import[^\n]*\n/gm,'');let handler,pools;const posts=[];
   const self={location:{origin},addEventListener:(_,fn)=>handler=fn,postMessage:value=>{posts.push(value);if(value.guard)queueMicrotask(()=>handler({data:{guard:value.guard}}));if(value.kind==='guard')queueMicrotask(()=>handler({data:{type:'rpc',id:value.id,operation:value.operation,request:value.request,result:true}}));},close(){}};
   const stub=()=>({close(){}}),process=async options=>{pools=options.poolStore;assert.equal(pools.persistence,'st-account-file');assert.equal((await pools.list(namespace))[0].revision,head.revision);assert.deepEqual(await pools.load(namespace,head.id,head.revision),expected);assert.equal((await pools.backup(namespace)).pools[0].versions.length,1);return {sourceDigest:'a'.repeat(64),close(){}};};
   vm.runInNewContext(source,{self,characterWorkerStorageOptions,createComfyPoolStore:options=>createComfyPoolStore({...options,indexedDB:f.poolLocal.indexedDB,keyRange:f.poolLocal.keyRange}),createComfyWorkflowStore:stub,createCharacterArchiveStore:stub,createVibeAssetStore:stub,createStoryboardPackageJournal:stub,createBundleCarrierStore:stub,createStoryboardPackageStage:stub,createImageRestoreClient:stub,createSourceIdentityClient:stub,captureStoryboardResourceBundle:process,createStoryboardBundleRestoreSession:process});

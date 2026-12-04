@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import vm from 'node:vm';
-import {buildStoryboardPlanContractRequest,captureStoryboardCompilerSources,openStoryboardCompilerContinuity} from '../qianmu-storyboard-contract.js';
-import {assertStoryboardInputBudget,STORYBOARD_INPUT_MAX_BYTES} from '../qianmu-storyboard-complete-context.js';
+import {buildStoryboardPlanContractRequest,captureStoryboardCompilerSources,openStoryboardCompilerContinuity} from '../features/storyboard/qianmu-storyboard-contract.js';
+import {assertStoryboardInputBudget,STORYBOARD_INPUT_MAX_BYTES} from '../features/storyboard/qianmu-storyboard-complete-context.js';
 import {storyboardFunctionSource} from './helpers/storyboard-form-fixture.mjs';
-import {normalizeStoryboardParagraphSelection} from '../qianmu-storyboard.js';
+import {normalizeStoryboardParagraphSelection} from '../features/storyboard/qianmu-storyboard.js';
 import {installWorldbookFixture} from './helpers/storyboard-worldbooks-fixture.mjs';
 test('manual paragraph selection keeps every selected paragraph and the real last insertion point',()=>{const selection=normalizeStoryboardParagraphSelection({mode:'manual_supplement',indexes:Array.from({length:281},(_,i)=>i)});assert.equal(selection.indexes.length,281);assert.equal(selection.indexes.at(-1),280);});
 test('selected narrative and settings retain their tails, including paragraphs beyond 240',()=>{

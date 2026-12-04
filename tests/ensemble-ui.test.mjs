@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createStoryboardEnsembleController} from '../qianmu-ensemble-ui.js';
 import {renderEnsembleRoutePanel,ensembleRouteTargets} from '../features/ensemble/qianmu-ensemble-route-view.js';
 import {createEnsembleStorage} from '../features/ensemble/qianmu-ensemble-storage.js';
-import * as core from '../qianmu-storyboard.js';
+import * as core from '../features/storyboard/qianmu-storyboard.js';
 import {streamCheckpointTransport} from './helpers/stream-checkpoint-fixture.mjs';
 const namespace='st-user:ensemble-ui';
 async function fixture({transport=streamCheckpointTransport(namespace),state=core.createStoryboardDefaults(),chatKey='chat-a',configureTarget,onPublish,onMount}={}){

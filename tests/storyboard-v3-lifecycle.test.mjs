@@ -9,7 +9,7 @@ import {
   normalizeStoryboardAutomation,
   normalizeStoryboardState,
   resolveStoryboardMessageReference,
-} from '../qianmu-storyboard.js';
+} from '../features/storyboard/qianmu-storyboard.js';
 
 const assistant = {
   name: 'Erebus', is_user: false, is_system: false, send_date: '2026-08-27T10:00:00Z',

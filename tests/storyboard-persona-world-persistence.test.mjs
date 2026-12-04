@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createStoryboardDefaults,normalizeStoryboardState} from '../qianmu-storyboard.js';
-import {captureStoryboardPackageSettings} from '../qianmu-storyboard-package-fields.js';
-import {prepareStoryboardPackageDraft} from '../qianmu-storyboard-package-draft.js';
-import {buildStoryboardVibePackage} from '../qianmu-storyboard-package-assets.js';
-import {inspectStoryboardPackageFile} from '../qianmu-storyboard-package-input.js';
+import {createStoryboardDefaults,normalizeStoryboardState} from '../features/storyboard/qianmu-storyboard.js';
+import {captureStoryboardPackageSettings} from '../features/storyboard/qianmu-storyboard-package-fields.js';
+import {prepareStoryboardPackageDraft} from '../features/storyboard/qianmu-storyboard-package-draft.js';
+import {buildStoryboardVibePackage} from '../features/storyboard/qianmu-storyboard-package-assets.js';
+import {inspectStoryboardPackageFile} from '../features/storyboard/qianmu-storyboard-package-input.js';
 import {createPackageImportFixture} from './helpers/storyboard-package-fixture.mjs';
 
 const clone = structuredClone;

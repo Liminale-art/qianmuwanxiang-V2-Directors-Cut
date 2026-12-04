@@ -15,7 +15,7 @@ import {
   resolveStoryboardComposition,
   restoreStoryboardCompositionPolicy,
   validateStoryboardShotSpec,
-} from '../qianmu-storyboard.js';
+} from '../features/storyboard/qianmu-storyboard.js';
 
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const gateway = await readFile(new URL('../server/qianmu-image-gateway.js', import.meta.url), 'utf8');

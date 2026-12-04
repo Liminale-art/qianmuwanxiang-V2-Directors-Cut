@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import * as core from '../qianmu-storyboard.js';
-import * as takes from '../qianmu-storyboard-floor-take.js';
+import * as core from '../features/storyboard/qianmu-storyboard.js';
+import * as takes from '../features/storyboard/qianmu-storyboard-floor-take.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 
 function fixture(){

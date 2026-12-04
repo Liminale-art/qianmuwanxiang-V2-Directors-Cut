@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import * as runtime from '../features/gallery/qianmu-image-direct.js';
 import * as capabilities from '../qianmu-service-capabilities.js';
-import * as storyboard from '../qianmu-storyboard.js';
+import * as storyboard from '../features/storyboard/qianmu-storyboard.js';
 import {checkComfyCharacterReadiness} from '../features/comfy/qianmu-comfy-character-readiness.js';
 import {renderComfyLibrary} from '../qianmu-comfy-library-view.js';
 import { imageGatewayCapabilities } from '../server/qianmu-image-gateway.js';
