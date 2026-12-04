@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
+// 出厂设置在 qianmu-default-settings.js
+const defaultsSource = await readFile(new URL('../qianmu-default-settings.js', import.meta.url), 'utf8');
 
 function section(start, end) {
   const from = source.indexOf(start);
@@ -13,7 +15,7 @@ function section(start, end) {
 }
 
 test('video budget defaults fail closed for automation and keep confirmations mandatory', () => {
-  const defaults = section('const DEFAULT_SETTINGS', 'let settings = null');
+  const defaults = defaultsSource;
   assert.match(defaults, /budgetPolicy:[\s\S]*automatic: \{ enabled: false/);
   assert.match(defaults, /manual: \{ requireCostConfirmation: true \}/);
   assert.match(defaults, /highResolution: \{ requireExplicitConfirmation: true \}/);

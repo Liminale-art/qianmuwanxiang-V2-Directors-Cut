@@ -6,12 +6,13 @@ import { storyboardFunctionSource } from './helpers/storyboard-form-fixture.mjs'
 import { directorPreviewPlan, directorSectionEnabled } from '../qianmu-director-live.js';
 import { sanitizeEventStage } from '../qianmu-storyboard-utils.js';
 
-const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
+// 势力关系的默认几种在 qianmu-default-settings.js，其余仍在 index.js
+const source = await readFile(new URL('../index.js', import.meta.url), 'utf8') + await readFile(new URL('../qianmu-default-settings.js', import.meta.url), 'utf8');
 function fixture() {
   const store = { geoSeq: 7, factions: [{ id: 'saved', name: '旧档案哨兵' }], factionRelations: [], worldEvents: [] };
   const c = vm.createContext({ getChatStore: () => store, directorLiveLog: null, directorPreviewPlan, directorSectionEnabled, settings: { geopoliticsEnabled: true }, sanitizeEventStage,
     uid: () => { throw Error('Preview must not allocate a persistent identity'); } });
-  const constants = ['FACTION_RELATION_KINDS', 'FACTION_TRENDS', 'FACTION_SCALES'].map(name => source.match(new RegExp(`^const ${name} = .+;`, 'm'))[0]).join('\n');
+  const constants = ['FACTION_RELATION_KINDS', 'FACTION_TRENDS', 'FACTION_SCALES'].map(name => source.match(new RegExp(`^(?:export )?const ${name} = .+;`, 'm'))[0].replace(/^export /, '')).join('\n');
   vm.runInContext(constants + '\n' + ['resolveFactionKey', 'mergeGeopolitics', 'directorGeopoliticsState'].map(storyboardFunctionSource).join('\n'), c);
   return { c, store };
 }

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
+// 设置默认值在 qianmu-default-settings.js，放在前面一起看（原本就在 index.js 前部）
+const source = await readFile(new URL('../qianmu-default-settings.js', import.meta.url), 'utf8') + await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
 
 // 日志按 ID 持久记忆开合状态，新日志默认折叠，并随日志上限清理旧键。

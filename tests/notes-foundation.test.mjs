@@ -9,7 +9,8 @@ import {
   saveQianmuNote,
 } from '../qianmu-notes.js';
 
-const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
+// 设置默认值在 qianmu-default-settings.js，放在前面一起看（原本就在 index.js 前部）
+const source = await readFile(new URL('../qianmu-default-settings.js', import.meta.url), 'utf8') + await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const styles = await readFile(new URL('../style.css', import.meta.url), 'utf8');
 const storeSource = await readFile(new URL('../qianmu-blobstore.js', import.meta.url), 'utf8');
 const notesSource = await readFile(new URL('../qianmu-notes.js', import.meta.url), 'utf8');

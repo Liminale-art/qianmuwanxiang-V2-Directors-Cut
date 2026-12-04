@@ -1,12 +1,12 @@
-import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import {inspectFocusLock} from '../../qianmu-focus-lock.js';
 import {focusClockFormat} from '../../qianmu-focus-time.js';
 import {createFocusSessionController} from '../../qianmu-focus-session.js';
 import {storyboardFunctionSource as section} from './storyboard-form-fixture.mjs';
+import {DEFAULT_SETTINGS} from '../../qianmu-default-settings.js';
 
-const source=await readFile(new URL('../../index.js',import.meta.url),'utf8');
-export const focusDefaults=vm.runInNewContext('('+source.match(/  focusClock: (\{[\s\S]*?^  \}),\r?\n  \/\/ 分镜/m)[1]+')');
+// 专注钟默认值直接取真实的出厂设置
+export const focusDefaults=structuredClone(DEFAULT_SETTINGS.focusClock);
 export const focusFunctions=['focusClockCancelEntry','focusClockActiveLock','focusClockBlockExit','focusClockReleaseLock','focusClockReaderReady','focusClockRequestStart','focusClockEnableLock',
   'focusClockSession','focusClockStart','focusClockPause','focusClockReset','focusClockComplete','focusClockShowPanel','focusClockEnterReading','focusClockRestoreLock',
   'focusClockPhaseMs','focusClockRemainingMs','focusClockPauseForReadingExit','focusClockResumeReading'].map(section).join('\n');

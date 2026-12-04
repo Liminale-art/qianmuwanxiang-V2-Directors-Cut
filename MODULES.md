@@ -3,7 +3,7 @@
 > 由 `scripts/generate-module-map.mjs` 生成，勿手改；新增或删除根目录文件后运行 `node scripts/generate-module-map.mjs`。
 > 只是导航：文件仍平铺在根目录，分组按文件名前缀推断，“首行说明”取自文件开头注释（无则留空）。“发行”指是否列入 `release-files.json`。
 
-根目录文件 448 个，其中 `qianmu-*` 模块 432 个。
+根目录文件 449 个，其中 `qianmu-*` 模块 433 个。
 
 ## 入口、宿主与安装
 
@@ -27,17 +27,18 @@
 | 目录 | 跟踪文件数 |
 | --- | --- |
 | `.claude/` | 1 |
+| `assets/brush/` | 3 |
 | `assets/focus-sounds/` | 8 |
 | `assets/logos/` | 5 |
-| `assets/redact/` | 20 |
+| `assets/redact/` | 42 |
 | `assets/ringtones/` | 49 |
 | `assets/tab-icons/` | 2 |
-| `bundle/` | 208 |
+| `bundle/` | 210 |
 | `evaluation/` | 2 |
-| `features/` | 269 |
+| `features/` | 272 |
 | `scripts/` | 160 |
 | `server/` | 66 |
-| `tests/` | 1087 |
+| `tests/` | 1089 |
 | `vendor/foliate-js-78914aef/` | 4 |
 | `vendor/gifenc-1.0.3/` | 3 |
 | `vendor/noble-hashes-2.4.0/` | 9 |
@@ -542,11 +543,12 @@
 | `qianmu-service-recovery-action.js` | 是 | Receipt of existing NAI service results only. No generation or task replay. |
 | `qianmu-verified-progress-watch.js` | 是 | Only validated, live-scope progress may renew the idle deadline. A separate |
 
-## 其他模块（15）
+## 其他模块（16）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
 | `qianmu-browser-credentials.js` | 是 | API keys that must stay readable in the browser. |
+| `qianmu-default-settings.js` | 是 | 千幕设置的出厂默认值与创作提示词默认值；index.js 读设置、补默认、导入配置时都用这一份。 |
 | `qianmu-excerpt-backup.js` | 是 | 书摘成图稿的备份：当前账户的成图稿、插图与背景原图，加上设置里的方案与自建模板（它们引用同一批图）。 |
 | `qianmu-excerpt-studio.css` | 是 | 书摘成图 · 排版台。颜色跟随千幕当前主题；页面本身的样式在影子根里，与这里无关。 |
 | `qianmu-excerpt-studio.js` | 是 | 书摘成图 · 排版台：仿演示文稿的编辑页。页面画在影子根里（模板样式与 ST 互不影响）， |

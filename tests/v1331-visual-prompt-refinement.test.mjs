@@ -3,7 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { CREATIVE_SYSTEM_PROMPT, CREATIVE_GUIDES, CREATIVE_COUNTS } from '../qianmu-creative-prompts.js';
 import { createCreativeSchema } from '../qianmu-creative-contract.js';
 
-const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
+// 设置默认值在 qianmu-default-settings.js，放在前面一起看（原本就在 index.js 前部）
+const source = await readFile(new URL('../qianmu-default-settings.js', import.meta.url), 'utf8') + await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
 
 // 取材身份向中间收束、长名字可自适应；已按后续精调移除冗余提示文案。

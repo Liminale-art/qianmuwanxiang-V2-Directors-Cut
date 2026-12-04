@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { storyboardFunctionSource } from './helpers/storyboard-form-fixture.mjs';
 import { QIANMU_HIVE_COMMANDS, upgradeProseHiveCommands } from '../qianmu-hive-commands.js';
 
-const source = readFileSync(new URL('../index.js', import.meta.url), 'utf8');
+// 设置默认值在 qianmu-default-settings.js，放在前面一起看（原本就在 index.js 前部）
+const source = readFileSync(new URL('../qianmu-default-settings.js', import.meta.url), 'utf8') + readFileSync(new URL('../index.js', import.meta.url), 'utf8');
 const commandIds = QIANMU_HIVE_COMMANDS.map(item => item.id);
 const defaultEnabled = vm.runInNewContext(source.match(/quickWheelCustomEnabled:\s*(\[[^\]]+\])/)[1]);
 const plain = value => JSON.parse(JSON.stringify(value));

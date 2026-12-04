@@ -59,7 +59,8 @@ assert.equal(chapterIndexAtOffset(chapters, 0), 0);
 assert.equal(chapterIndexAtOffset(chapters, 5), 1);
 assert.equal(chapterIndexAtOffset(chapters, 99), 2);
 
-const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
+// 设置默认值在 qianmu-default-settings.js，放在前面一起看（原本就在 index.js 前部）
+const source = await readFile(new URL('../qianmu-default-settings.js', import.meta.url), 'utf8') + await readFile(new URL('../index.js', import.meta.url), 'utf8');
 assert.ok(source.includes('spoilerProtection: true'), '防剧透记忆过滤必须默认开启');
 assert.match(source, /buildCompanionContext[\s\S]*coreadSafeSlices\(readerDialog\.slices[\s\S]*coreadRetrieveHits\(recallQuery[\s\S]*recallPool/, '伴读召回入口必须使用已按阅读水位过滤的池');
 assert.doesNotMatch(source, /coreadMainlinePool|coreadBuildMainlineInjection/, '千幕自身不再向主线注入伴读记忆，故不存在绕过阅读水位的第二条注入路径');

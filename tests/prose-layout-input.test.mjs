@@ -4,7 +4,10 @@ import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 const source=await readFile(new URL('../index.js',import.meta.url),'utf8');
-const constants=source.slice(source.indexOf('const PROSE_LAYOUT_DEFAULTS ='),source.indexOf('const PROSE_LAYOUT_STORAGE_KEY ='));
+// 排版默认值在 qianmu-default-settings.js，滑杆定义仍在 index.js
+const defaultsSource=await readFile(new URL('../qianmu-default-settings.js',import.meta.url),'utf8');
+const constants=defaultsSource.slice(defaultsSource.indexOf('export const PROSE_LAYOUT_DEFAULTS ='),defaultsSource.indexOf('export const DEFAULT_SETTINGS =')).replace('export const','const')
+  +source.slice(source.indexOf('const PROSE_LAYOUT_CONTROLS ='),source.indexOf('const PROSE_LAYOUT_STORAGE_KEY ='));
 function fixture(key,initial){
   const layout={[key]:initial};let applied=0,persisted=0;
   const field=type=>{let value=String(initial),writes=0;const listeners=new Map();return {

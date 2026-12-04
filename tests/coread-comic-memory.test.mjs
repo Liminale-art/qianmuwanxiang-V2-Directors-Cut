@@ -640,7 +640,7 @@ test('wiring: progress saves trigger follow-reading, the reply can carry the cur
   assert.match(section('coreadOpenBook'), /coreadComicStop\(\);[\s\S]*void coreadComicLoad\(bookId\);/);
   assert.match(section('coreadCloseReader'), /coreadComicStop\(\);/);
   assert.match(section('coreadComicConfig'), /comic\.autoFollow = comic\.autoFollow !== false;/);
-  assert.match(index, /autoFollow: true,[^\n]*\n\s*reviewEachBatch: false,[^\n]*\n\s*sendCurrentPage: false,/);
+  assert.match(await read('qianmu-default-settings.js'), /autoFollow: true,[^\n]*\n\s*reviewEachBatch: false,[^\n]*\n\s*sendCurrentPage: false,/);
   const replyBlock = index.slice(index.indexOf('// 「带上当前页」'), index.indexOf('// 「带上当前页」') + 900);
   assert.match(replyBlock, /coreadComicConfig\(\)\.sendCurrentPage && imageUrls\.length < 8/);
   assert.match(replyBlock, /coreadVisionApiConn\(\)[\s\S]*preparingView\.chapterIndex[\s\S]*pageAttached = true[\s\S]*comicPageHinted[\s\S]*callCoreadVisionModel\(dialogSystemPrompt, pageAttached \? `\$\{userPrompt\}[\s\S]{0,40}最后一张图是你们正在看的这一页/);

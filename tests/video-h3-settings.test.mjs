@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
+// 出厂设置在 qianmu-default-settings.js
+const defaultsSource = await readFile(new URL('../qianmu-default-settings.js', import.meta.url), 'utf8');
 
 function section(start, end) {
   const from = source.indexOf(start);
@@ -13,7 +15,7 @@ function section(start, end) {
 }
 
 test('retired H3 cards are absent while legacy non-sensitive regional data remains readable', () => {
-  const defaults = section('const DEFAULT_SETTINGS', 'let settings = null');
+  const defaults = defaultsSource;
   assert.match(defaults, /videoH3: \{[\s\S]*?region: 'global'/);
   assert.doesNotMatch(source, /renderStoryboardVideoConnectionCard|sd-video-h3-(region|secret|check|save|forget)|sd-video-channel-card/);
   assert.doesNotMatch(defaults, /videoH3[^\n]*(apiKey|secret|credential)/i);

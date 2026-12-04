@@ -52,7 +52,8 @@ assert.deepEqual(parseQianmuDialoguePayload('[{"speaker":"乙","text":"再见"}]
   lines: [{ speaker: '乙', text: '再见' }],
 });
 
-const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
+// 设置默认值在 qianmu-default-settings.js，放在前面一起看（原本就在 index.js 前部）
+const source = await readFile(new URL('../qianmu-default-settings.js', import.meta.url), 'utf8') + await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const external = await readFile(new URL('../qianmu-model-external.js', import.meta.url), 'utf8');
 assert.match(source, /return callExternalModel\(messages, onDelta, cfg/);
 assert.match(external, /if \(!stream && cfg\?\.jsonSchema\)[\s\S]*body\.response_format = responseFormat/, '结构化字段只能在明确提供 Schema 的非流式请求中出现');

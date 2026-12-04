@@ -10,7 +10,8 @@ import {
   quickHiveCellFits,
 } from '../qianmu-storyboard-utils.js';
 
-const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
+// 设置默认值在 qianmu-default-settings.js，放在前面一起看（原本就在 index.js 前部）
+const source = await readFile(new URL('../qianmu-default-settings.js', import.meta.url), 'utf8') + await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const utilsSource = await readFile(new URL('../qianmu-storyboard-utils.js', import.meta.url), 'utf8');
 const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
 const classic = await readFile(new URL('../qianmu-classic-palettes.js', import.meta.url), 'utf8');
