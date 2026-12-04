@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {storyboardFunctionSource as source} from './helpers/storyboard-form-fixture.mjs';
 import {createStorageCleanupSession} from '../qianmu-storage-cleanup-session.js';
-import {normalizeQianmuNote, importQianmuNotesBackup} from '../qianmu-notes.js';
+import {normalizeQianmuNote, importQianmuNotesBackup} from '../features/notes/qianmu-notes.js';
 const payload=JSON.stringify({type:'qianmu-notes',version:1,notes:[{id:'same',body:'first',pinned:true},{id:'other',body:'second',pinned:false}]});
 function fixture(){
   const saved=[],notices=[];

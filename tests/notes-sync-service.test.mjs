@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {createNotesSyncService} from '../server/qianmu-notes-sync-service.js';
-import {NOTES_SYNC_LIMITS,NOTES_SYNC_SCHEMA,notesSyncErrorPayload} from '../qianmu-notes-sync-contract.js';
+import {NOTES_SYNC_LIMITS,NOTES_SYNC_SCHEMA,notesSyncErrorPayload} from '../features/notes/qianmu-notes-sync-contract.js';
 import {imageServiceAccount} from '../server/qianmu-image-service-access.js';
 import {init,exit} from '../server-plugin.js';
 const account=handle=>imageServiceAccount({user:{profile:{handle}}}).namespace;

@@ -1,16 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {createNotesPanelSync} from '../qianmu-notes-panel-sync.js';
+import {createNotesPanelSync} from '../features/notes/qianmu-notes-panel-sync.js';
 
-const panelSource=await readFile(new URL('../qianmu-notes-panel-sync.js',import.meta.url),'utf8');
+const panelSource=await readFile(new URL('../features/notes/qianmu-notes-panel-sync.js',import.meta.url),'utf8');
 // Use the facade's exact installed URL so this also checks versioned imports.
 const facadeURL=panelSource.match(/from '(\.\/qianmu-notes\.js[^']*)'/)[1];
-const notes=await import(new URL('../'+facadeURL.slice(2),import.meta.url));
+const notes=await import(new URL('../features/notes/'+facadeURL.slice(2),import.meta.url));
 
 test('active note workflow has no legacy database dependency, scanner, adoption API or styling',async()=>{
-  const facade=await readFile(new URL('../qianmu-notes.js',import.meta.url),'utf8');
-  const runtime=await readFile(new URL('../qianmu-notes-sync-runtime.js',import.meta.url),'utf8');
+  const facade=await readFile(new URL('../features/notes/qianmu-notes.js',import.meta.url),'utf8');
+  const runtime=await readFile(new URL('../features/notes/qianmu-notes-sync-runtime.js',import.meta.url),'utf8');
   const style=await readFile(new URL('../style.css',import.meta.url),'utf8');
   assert.doesNotMatch(panelSource,/Legacy|legacy|旧便笺|download|confirm/);
   assert.doesNotMatch(facade,/blobstore|listLegacy|adoptLegacy|importLegacy/);

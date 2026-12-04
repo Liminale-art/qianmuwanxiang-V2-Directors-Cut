@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {NOTES_SYNC_LIMITS,notesSyncMutationId,notesSyncNoteInput,notesSyncRecord,notesSyncWriteRequest,notesSyncListResponse,notesSyncWriteResponse,notesSyncConflictResponse,notesSyncErrorPayload} from '../qianmu-notes-sync-contract.js';
+import {NOTES_SYNC_LIMITS,notesSyncMutationId,notesSyncNoteInput,notesSyncRecord,notesSyncWriteRequest,notesSyncListResponse,notesSyncWriteResponse,notesSyncConflictResponse,notesSyncErrorPayload} from '../features/notes/qianmu-notes-sync-contract.js';
 
 const expectedAccount='st-user:'+'a'.repeat(64);
 const note=()=>({title:'  标题  ',body:'正文\n第二行\t😄',pinned:false,createdAt:1});

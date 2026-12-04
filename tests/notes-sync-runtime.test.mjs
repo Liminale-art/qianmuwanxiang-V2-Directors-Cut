@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {createNotesSyncRuntime} from '../qianmu-notes-sync-runtime.js';
-import {createNotesSyncStore,emptyNotesLocalState,validateNotesLocalState} from '../qianmu-notes-sync-store.js';
-import {notesSyncWriteRequest} from '../qianmu-notes-sync-contract.js';
+import {createNotesSyncRuntime} from '../features/notes/qianmu-notes-sync-runtime.js';
+import {createNotesSyncStore,emptyNotesLocalState,validateNotesLocalState} from '../features/notes/qianmu-notes-sync-store.js';
+import {notesSyncWriteRequest} from '../features/notes/qianmu-notes-sync-contract.js';
 
 const ns='st-user:fixture',account='st-user:'+createHash('sha256').update('fixture').digest('hex');
 let sequence=0;const uid=()=>`fixture_${String(++sequence).padStart(12,'0')}`;

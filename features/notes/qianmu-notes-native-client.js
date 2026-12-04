@@ -1,4 +1,4 @@
-import {createConfiguredStAccountStorage} from './qianmu-st-account-storage.js';
+import {createConfiguredStAccountStorage} from '../../qianmu-st-account-storage.js';
 import {createNotesSyncClient} from './qianmu-notes-sync-client.js';
 import {NOTES_SYNC_LIMITS,notesSyncError,notesSyncMutationId,notesSyncWriteRequest,notesSyncListResponse,notesSyncWriteResponse,notesSyncConflictResponse} from './qianmu-notes-sync-contract.js';
 

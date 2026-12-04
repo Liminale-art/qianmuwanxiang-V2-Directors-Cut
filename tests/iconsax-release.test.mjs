@@ -29,7 +29,7 @@ const functionalNodes = new Set([
   'index.js', 'qianmu-icon-renderer.js', 'qianmu-main-tabs.js',
   'qianmu-creative-social.js',
   'qianmu-feature-runtime.js',
-  'qianmu-notes.js', 'qianmu-notes-panel-sync.js', 'qianmu-notes-sync-runtime.js',
+  'features/notes/qianmu-notes.js', 'features/notes/qianmu-notes-panel-sync.js', 'features/notes/qianmu-notes-sync-runtime.js',
   'qianmu-prose-floor-entries.js', 'features/text-collection/qianmu-text-collection-floor.js', 'features/tts/qianmu-tts-floor-ui.js',
 ]);
 const changedNodes = new Set([
@@ -38,8 +38,8 @@ const changedNodes = new Set([
   'qianmu-feature-runtime.js', 'qianmu-focus-library-runtime.js',
   'qianmu-storyboard-capture-view.js',
   'qianmu-ensemble-ui.js', 'qianmu-ensemble-view.js', 'qianmu-idle-preload.js',
-  'qianmu-main-tabs.js', 'qianmu-notes.js', 'qianmu-notes-panel-sync.js',
-  'qianmu-notes-sync-runtime.js',
+  'qianmu-main-tabs.js', 'features/notes/qianmu-notes.js', 'features/notes/qianmu-notes-panel-sync.js',
+  'features/notes/qianmu-notes-sync-runtime.js',
   'qianmu-prose-assistant-conversation-list.js', 'qianmu-prose-assistant-floor.js',
   'qianmu-prose-assistant-panel.js', 'qianmu-prose-floor-tools.js', 'qianmu-prose-hive.js',
   'features/text-collection/qianmu-text-collection-capture.js', 'features/text-collection/qianmu-text-collection-host.js',
@@ -103,14 +103,14 @@ test('affected modules use their intended release URL without duplicating shared
   // This is deliberately not a whole-repository version bump.
   assert.ok([...graph.get('index.js')].some(({target, url}) => !changedNodes.has(target) && url.search === '?v=1.59.414'));
   assert.ok([...graph.get('index.js')].some(({target, url}) => target === 'qianmu-hive-commands.js' && url.search === '?v=1.59.477'), 'creative commands keep their own address (refreshed in b9c4b65b, not by this release)');
-  for (const file of ['index.js', 'qianmu-notes-panel-sync.js']) {
-    const notes = graph.get(file).find(({target}) => target === 'qianmu-notes.js');
+  for (const file of ['index.js', 'features/notes/qianmu-notes-panel-sync.js']) {
+    const notes = graph.get(file).find(({target}) => target === 'features/notes/qianmu-notes.js');
     assert.equal(notes?.url.search, `?v=${ICONSAX_RELEASE}`, `${file}: notes facade must not become a second singleton`);
   }
-  assert.ok(!changedNodes.has('qianmu-notes-sync-store.js'));
+  assert.ok(!changedNodes.has('features/notes/qianmu-notes-sync-store.js'));
   for (const refs of graph.values()) {
     for (const {target, url} of refs) {
-      if (target === 'qianmu-notes-sync-store.js') assert.equal(url.search, '', 'comment-only notes store retains its existing shared module URL');
+      if (target === 'features/notes/qianmu-notes-sync-store.js') assert.equal(url.search, '', 'comment-only notes store retains its existing shared module URL');
     }
   }
 });

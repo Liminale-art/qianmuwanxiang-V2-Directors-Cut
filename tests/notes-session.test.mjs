@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 async function fixture() {
-  const api = await import(`../qianmu-notes.js?fixture=${crypto.randomUUID()}`), accounts = new Map(), notices = [];
+  const api = await import(`../features/notes/qianmu-notes.js?fixture=${crypto.randomUUID()}`), accounts = new Map(), notices = [];
   let account = 'st-user:alice', writes = 0, closes = 0, blocker = null;
   const createRuntime = ({ namespace, guard, onChange }) => {
     const notes = accounts.get(namespace) || new Map(); accounts.set(namespace, notes);

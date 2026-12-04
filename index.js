@@ -237,11 +237,11 @@ import {
   saveImportedQianmuNote,
   saveQianmuNote,
   qianmuNotesState,
-} from './qianmu-notes.js?v=1.59.419';
-import { createNotesPanelSync, captureNotesRefresh, mergeNotesRefresh } from './qianmu-notes-panel-sync.js?v=1.59.419';
-import { readNotesDeviceState, saveNotesDeviceState } from './qianmu-notes-device.js';
+} from './features/notes/qianmu-notes.js?v=1.59.419';
+import { createNotesPanelSync, captureNotesRefresh, mergeNotesRefresh } from './features/notes/qianmu-notes-panel-sync.js?v=1.59.419';
+import { readNotesDeviceState, saveNotesDeviceState } from './features/notes/qianmu-notes-device.js';
 import { bindProseAssistantWindow } from './qianmu-prose-assistant-window.js';
-import { syncQianmuNotesTheme } from './qianmu-notes-theme.js';
+import { syncQianmuNotesTheme } from './features/notes/qianmu-notes-theme.js';
 import { renderQianmuThemeMenu, bindQianmuThemeMenu } from './qianmu-theme-menu.js?v=1.59.476';
 import { QIANMU_HIVE_THEME_LOGO } from './qianmu-hive-theme-logo.js';
 import { THEMES, THEME_KEYS, QUICK_HIVE_THEME_PALETTES, READER_PORTAL_BG } from './qianmu-classic-palettes.js';
@@ -5305,8 +5305,8 @@ function scheduleExtraPreload() {
         const [panel, capture] = await Promise.all([import('./features/text-collection/qianmu-text-collection-panel.js?v=1.59.419'), import('./features/text-collection/qianmu-text-collection-capture.js?v=1.59.419')]);
         warmStyle(panel.TEXT_COLLECTION_STYLESHEET.href); warmStyle(capture.TEXT_COLLECTION_CAPTURE_STYLESHEET.href);
       }),
-      // 与 qianmu-notes.js 里按需加载的地址逐字一致，命中同一份模块缓存。
-      quiet(() => Promise.all([import('./qianmu-notes-sync-runtime.js?v=1.59.419'), import('./qianmu-st-account-storage.js')])),
+      // 与 features/notes/qianmu-notes.js 里按需加载的地址解析到同一处，命中同一份模块缓存。
+      quiet(() => Promise.all([import('./features/notes/qianmu-notes-sync-runtime.js?v=1.59.419'), import('./qianmu-st-account-storage.js')])),
     ],
   });
 }

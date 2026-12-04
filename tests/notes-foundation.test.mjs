@@ -7,13 +7,13 @@ import {
   listQianmuNotes,
   normalizeQianmuNote,
   saveQianmuNote,
-} from '../qianmu-notes.js';
+} from '../features/notes/qianmu-notes.js';
 
 // 设置默认值在 qianmu-default-settings.js，放在前面一起看（原本就在 index.js 前部）
 const source = await readFile(new URL('../qianmu-default-settings.js', import.meta.url), 'utf8') + await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const styles = await readFile(new URL('../style.css', import.meta.url), 'utf8');
 const storeSource = await readFile(new URL('../qianmu-blobstore.js', import.meta.url), 'utf8');
-const notesSource = await readFile(new URL('../qianmu-notes.js', import.meta.url), 'utf8');
+const notesSource = await readFile(new URL('../features/notes/qianmu-notes.js', import.meta.url), 'utf8');
 
 const clipped = normalizeQianmuNote({ id: 'n', title: 'a'.repeat(150), body: 'b'.repeat(21000), width: 10, height: 900 });
 assert.equal(clipped.title.length, 120, 'imported note titles remain bounded');

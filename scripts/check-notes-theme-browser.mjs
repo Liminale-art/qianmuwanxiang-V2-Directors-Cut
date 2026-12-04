@@ -16,7 +16,7 @@ let external = 0;
 await context.route('**/*', async route => {
   const url = route.request().url();
   if (url === 'https://qianmu.test/') return route.fulfill({contentType: 'text/html', body: '<!doctype html><html lang="zh-CN"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body></body></html>'});
-  if (url === 'https://qianmu.test/qianmu-notes-theme.js') return route.fulfill({contentType: 'text/javascript', body: await readFile(new URL('../qianmu-notes-theme.js', import.meta.url), 'utf8')});
+  if (url === 'https://qianmu.test/qianmu-notes-theme.js') return route.fulfill({contentType: 'text/javascript', body: await readFile(new URL('../features/notes/qianmu-notes-theme.js', import.meta.url), 'utf8')});
   if (url.startsWith('https://qianmu.test/') && /\.(?:png|jpe?g|webp|woff2?)(?:\?|$)/.test(url)) return route.fulfill({status: 204, body: ''});
   external++; return route.abort();
 });
@@ -25,7 +25,7 @@ try {
   await page.setViewportSize({width: 1280, height: 900}); await page.goto('https://qianmu.test/');
   await page.addStyleTag({content: css});
   await page.evaluate(async ({paletteSource, variablesSource, dragSource}) => {
-    const {syncQianmuNotesTheme} = await import('/qianmu-notes-theme.js');
+    const {syncQianmuNotesTheme} = await import('/features/notes/qianmu-notes-theme.js');
     const palettes = new Function(paletteSource + ';return QUICK_HIVE_THEME_PALETTES;')();
     const variables = new Function(variablesSource + ';return NOTES_THEME_VARIABLES;')();
     Object.assign(window, {syncQianmuNotesTheme, palettes, variables});

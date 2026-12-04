@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { createNotesSyncClient } from '../qianmu-notes-sync-client.js';
+import { createNotesSyncClient } from '../features/notes/qianmu-notes-sync-client.js';
 
 const namespace='st-user:fixture', account='st-user:'+createHash('sha256').update('fixture').digest('hex');
 const note={id:'a',title:'正文',body:'完整\n正文😀',pinned:false,createdAt:1,updatedAt:2,revision:1,deleted:false};

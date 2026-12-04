@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { captureNotesRefresh, mergeNotesRefresh } from '../qianmu-notes-panel-sync.js';
+import { captureNotesRefresh, mergeNotesRefresh } from '../features/notes/qianmu-notes-panel-sync.js';
 
 const note = (id, body = 'before', localRevision = 1) => ({ id, body, title: '', pinned: false, localRevision, revision: 1, _notesAccount: 'st-user:fixture' });
 

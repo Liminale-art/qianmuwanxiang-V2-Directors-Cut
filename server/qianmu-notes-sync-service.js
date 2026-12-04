@@ -3,7 +3,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {createAccountDocumentFiles} from './qianmu-account-document-files.js';
 import {imageServiceAccount,imageServiceAccountStillMatches} from './qianmu-image-service-access.js';
-import {NOTES_SYNC_SCHEMA,NOTES_SYNC_LIMITS,notesSyncError,notesSyncMutationId,notesSyncWriteRequest,notesSyncListResponse,notesSyncWriteResponse} from '../qianmu-notes-sync-contract.js';
+import {NOTES_SYNC_SCHEMA,NOTES_SYNC_LIMITS,notesSyncError,notesSyncMutationId,notesSyncWriteRequest,notesSyncListResponse,notesSyncWriteResponse} from '../features/notes/qianmu-notes-sync-contract.js';
 
 const filename = '.qianmu-notes-sync-v1.json', lockname = '.qianmu-notes-sync-v1.lock';
 const sha = text => createHash('sha256').update(text).digest('hex');

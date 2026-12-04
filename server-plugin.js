@@ -10,7 +10,7 @@ import { createImageRestoreService } from './server/qianmu-image-restore-service
 import { createSourceIdentityService } from './server/qianmu-source-identity-service.js';
 import { sourceIdentityError, sourceIdentityErrorPayload } from './features/chat/qianmu-source-identity-contract.js';
 import { createNotesSyncService } from './server/qianmu-notes-sync-service.js';
-import { notesSyncError, notesSyncErrorPayload } from './qianmu-notes-sync-contract.js';
+import { notesSyncError, notesSyncErrorPayload } from './features/notes/qianmu-notes-sync-contract.js';
 import {installGalleryDiscoveryRoutes} from './server/qianmu-gallery-discovery-routes.js';
 import {installAssistantStorageRoutes} from './server/qianmu-assistant-storage-service.js';
 import {installAccountFileRoutes} from './server/qianmu-account-file-service.js';

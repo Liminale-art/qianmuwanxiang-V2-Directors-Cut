@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { notesSyncOperationId } from '../qianmu-notes-sync-contract.js';
-import { createNotesSyncRuntime } from '../qianmu-notes-sync-runtime.js';
-import { createNotesSyncClient } from '../qianmu-notes-sync-client.js';
-import { emptyNotesLocalState, validateNotesLocalState } from '../qianmu-notes-sync-store.js';
+import { notesSyncOperationId } from '../features/notes/qianmu-notes-sync-contract.js';
+import { createNotesSyncRuntime } from '../features/notes/qianmu-notes-sync-runtime.js';
+import { createNotesSyncClient } from '../features/notes/qianmu-notes-sync-client.js';
+import { emptyNotesLocalState, validateNotesLocalState } from '../features/notes/qianmu-notes-sync-store.js';
 
 test('secure random operation IDs remain available without randomUUID and never use weak randomness', () => {
   const values = new Set();
@@ -29,7 +29,7 @@ test('HTTP-like browser capabilities preserve local notes, imports and exports a
     const client = createNotesSyncClient({ namespace, fetchImpl: async () => { requests++; throw new Error('must not upload'); } });
     await assert.rejects(client.list(), error => error.code === 'notes_sync_unavailable' && /HTTPS/.test(error.message));
     assert.equal(requests, 0); client.close();
-    api = await import(`../qianmu-notes.js?http-compat=${Date.now()}`);
+    api = await import(`../features/notes/qianmu-notes.js?http-compat=${Date.now()}`);
     api.configureQianmuNotes({ resolveNamespace: async () => namespace, createRuntime: () => runtime });
     await api.saveImportedQianmuNote({ id: 'local', body: 'independent imported original' }, { check() {} });
     assert.equal((await api.listQianmuNotes()).length, 2);

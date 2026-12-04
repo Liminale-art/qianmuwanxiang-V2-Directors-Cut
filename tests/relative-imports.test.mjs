@@ -64,14 +64,20 @@ test('relayout also rewrites root-served browser imports and release-list assert
 
 test('relayout rewrites escaped source-text regex paths in tests', async () => {
   const { planRelayout } = await import('../scripts/relayout.mjs');
-  const plan = await planRelayout([{ from: 'qianmu-notes.js', to: 'relayout-probe/qianmu-notes.js' }]);
-  const rewritten = [...plan.edits].filter(([file, { notes }]) => file.startsWith('tests/') && notes.some(note => note.endsWith('(source-text regex)')));
-  assert.ok(rewritten.length, 'some test asserts index.js text with an escaped ./qianmu-notes.js path');
-  for (const [, { next }] of rewritten) {
-    assert.ok(next.includes(String.raw`\.\/relayout-probe\/qianmu-notes\.js`));
-    assert.ok(!next.includes(String.raw`\.\/qianmu-notes\.js`));
+  // 模块会陆续归入 features/，探针取测试里以转义正则写到、且仍在根目录的第一个模块。
+  const { readdirSync, existsSync } = await import('node:fs');
+  let name = '';
+  for (const file of readdirSync(path.join(root, 'tests')).filter(file => file.endsWith('.mjs')).sort()) {
+    const text = await readFile(path.join(root, 'tests', file), 'utf8');
+    name = [...text.matchAll(/\\\.\\\/(qianmu-[a-z-]+)\\\.js/g)].map(match => match[1]).find(found => existsSync(path.join(root, found + '.js'))) || '';
+    if (name) break;
   }
-  assert.ok(!plan.unresolved.some(line => line.includes(String.raw`\.\/qianmu-notes\.js`)));
+  assert.ok(name, 'some test asserts source text with an escaped ./qianmu-*.js root path');
+  const plan = await planRelayout([{ from: `${name}.js`, to: `relayout-probe/${name}.js` }]);
+  const rewritten = [...plan.edits].filter(([file, { notes }]) => file.startsWith('tests/') && notes.some(note => note.endsWith('(source-text regex)')));
+  assert.ok(rewritten.length, `the escaped ./${name}.js path is rewritten`);
+  for (const [, { next }] of rewritten) assert.ok(next.includes(String.raw`\.\/relayout-probe\/` + name + String.raw`\.js`));
+  assert.ok(!plan.unresolved.some(line => line.includes(String.raw`\.\/` + name + String.raw`\.js`)));
 });
 
 test('relayout rewrites root-served file names in browser check scripts', async () => {

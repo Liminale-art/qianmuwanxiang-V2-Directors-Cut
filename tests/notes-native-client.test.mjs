@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,webcrypto} from 'node:crypto';
 import {createStAccountStorage} from '../qianmu-st-account-storage.js';
-import {createNotesNativeClient} from '../qianmu-notes-native-client.js';
-import {createNotesSyncRuntime} from '../qianmu-notes-sync-runtime.js';
-import {emptyNotesLocalState,validateNotesLocalState} from '../qianmu-notes-sync-store.js';
+import {createNotesNativeClient} from '../features/notes/qianmu-notes-native-client.js';
+import {createNotesSyncRuntime} from '../features/notes/qianmu-notes-sync-runtime.js';
+import {emptyNotesLocalState,validateNotesLocalState} from '../features/notes/qianmu-notes-sync-store.js';
 
 const namespace='st-user:notes-fixture',expectedAccount='st-user:'+createHash('sha256').update('notes-fixture').digest('hex');
 const note=(id='note-1',body='内容',revision=1)=>({id,title:'便笺',body,pinned:false,createdAt:10,updatedAt:20,revision,deleted:false});

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { readNotesDeviceState, saveNotesDeviceState } from '../qianmu-notes-device.js';
+import { readNotesDeviceState, saveNotesDeviceState } from '../features/notes/qianmu-notes-device.js';
 
 const key = 'qianmu.notes.device.v1';
 const blank = () => ({ detached: false, position: { x: null, y: null }, panelSize: { width: null, height: null } });
@@ -116,6 +116,6 @@ test('without a browser reads are side-effect-free and saves refuse false durabi
 });
 
 test('module has no network, cloud, account-setting, note-content or timer dependencies', async () => {
-    const source = await readFile(new URL('../qianmu-notes-device.js', import.meta.url), 'utf8');
+    const source = await readFile(new URL('../features/notes/qianmu-notes-device.js', import.meta.url), 'utf8');
     assert.doesNotMatch(source, /^import\s|\bimport\(|fetch\(|indexedDB|saveSettings\(|sessionStorage|setTimeout\(|setInterval\(/m);
 });

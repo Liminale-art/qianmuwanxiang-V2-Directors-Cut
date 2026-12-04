@@ -53,7 +53,7 @@ async function device() {
 async function boot(page, namespace = 'st-user:synthetic-a') {
     if (page.url() !== 'https://qianmu.test/') await page.goto('https://qianmu.test/');
     await page.evaluate(async namespace => {
-        Object.assign(window, await import('/qianmu-notes-sync-runtime.js'), await import('/qianmu-notes-sync-store.js'), await import('/qianmu-notes-device.js'));
+        Object.assign(window, await import('/features/notes/qianmu-notes-sync-runtime.js'), await import('/features/notes/qianmu-notes-sync-store.js'), await import('/features/notes/qianmu-notes-device.js'));
         window.runtime?.close(); window.store?.close();
         window.fixture = { namespace, offline: false, events: [], hold: null, held: false, release: null, wrongAccount: false, loseAck: false, wrongAck: false };
         const client = {
@@ -232,7 +232,7 @@ try {
     // merely seeing an old unowned library is not consent to upload it.
     const facade = await a.evaluate(async () => {
         runtime.close(); store.close();
-        const api = await import('/qianmu-notes.js'), db = await import('/qianmu-blobstore.js');
+        const api = await import('/features/notes/qianmu-notes.js'), db = await import('/qianmu-blobstore.js');
         const namespace = 'st-user:synthetic-facade';
         api.configureQianmuNotes({ resolveNamespace: async () => namespace,
             createRuntime: options => createNotesSyncRuntime({ ...options, client: {

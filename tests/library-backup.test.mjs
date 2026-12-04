@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {NOTES_BACKUP_LIMITS,FAVORITES_BACKUP_LIMITS,NOTE_TEXT_LIMITS,FAVORITE_TEXT_LIMITS,prepareLibraryBackup,exportLibraryBackup,validateLibraryBackupRows,readLibraryBackupFile,confirmLibraryRestore} from '../qianmu-library-backup.js';
 import {assertJsonInputBounds,base64DecodedLength} from '../qianmu-json-input.js';
-import {importQianmuNotesBackup} from '../qianmu-notes.js';
+import {importQianmuNotesBackup} from '../features/notes/qianmu-notes.js';
 const note=()=>({id:'original',body:'月光与原文',pinned:true});
 const pack=(favorites=false,count=1)=>favorites?{type:'qianmu-tts-favorites',version:1,credentialsIncluded:false,entries:Array.from({length:count},(_,i)=>({id:'audio-'+i,data:'YQ==',mime:'audio/mpeg'}))}:{type:'qianmu-notes',version:1,credentialsIncluded:false,notes:Array.from({length:count},(_,i)=>({...note(),id:'note-'+i}))};
 

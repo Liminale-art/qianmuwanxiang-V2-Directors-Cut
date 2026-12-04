@@ -72,9 +72,15 @@ test('the entry reaches the probe only through an optional global, and warms fir
   assert.match(entry, /const laps = globalThis\.qianmuPerf\?\.enabled \? \[\] : null;/);
   const extra = entry.slice(entry.indexOf('function scheduleExtraPreload()'), entry.indexOf('function closeFloorNavigator()'));
   assert.match(extra, /loadLocalChunk\('\.\/qianmu-text-collection-view\.js\?v=1\.59\.419'\)[\s\S]*warmStyle\(panel\.TEXT_COLLECTION_STYLESHEET\.href\)/);
-  for (const piece of ['chatRegex.preload()', 'chatRingtone.preload()', 'loadChatRecoveryCode()', "loadLocalChunk('./qianmu-prose-assistant-conversations.js')", "import('./qianmu-notes-sync-runtime.js?v=1.59.419')"]) assert.ok(extra.includes(piece), piece);
-  const notes = await readFile(new URL('../qianmu-notes.js', import.meta.url), 'utf8');
-  for (const url of ["import('./qianmu-notes-sync-runtime.js?v=1.59.419')", "import('./qianmu-st-account-storage.js')"]) assert.ok(notes.includes(url) && extra.includes(url), url + ' must stay identical in both places');
+  for (const piece of ['chatRegex.preload()', 'chatRingtone.preload()', 'loadChatRecoveryCode()', "loadLocalChunk('./qianmu-prose-assistant-conversations.js')", "import('./features/notes/qianmu-notes-sync-runtime.js?v=1.59.419')"]) assert.ok(extra.includes(piece), piece);
+  const notes = await readFile(new URL('../features/notes/qianmu-notes.js', import.meta.url), 'utf8');
+  // 预热与笔记各自写的相对地址不同（根目录 vs features/notes/），但要解析到同一个地址，才命中同一份模块缓存。
+  const entryBase = new URL('../index.js', import.meta.url), notesBase = new URL('../features/notes/qianmu-notes.js', import.meta.url);
+  const resolved = (source, base) => [...source.matchAll(/import\('([^']+)'\)/g)].map(match => new URL(match[1], base).href);
+  for (const file of ['features/notes/qianmu-notes-sync-runtime.js?v=1.59.419', 'qianmu-st-account-storage.js']) {
+    const href = new URL('../' + file, import.meta.url).href;
+    assert.ok(resolved(notes, notesBase).includes(href) && resolved(extra, entryBase).includes(href), file + ' must resolve to the same URL in both places');
+  }
   assert.match(entry, /stopExtraPreload\?\.\(\); stopExtraPreload = null;/);
   for (const file of ['features/chat/qianmu-chat-regex.js', 'features/chat/qianmu-chat-ringtone.js']) assert.match(await readFile(new URL('../' + file, import.meta.url), 'utf8'), /const preload = \(\) => loadView\(\)\.then\(\(\) => true, \(\) => false\);/);
 });

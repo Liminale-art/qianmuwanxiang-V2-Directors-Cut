@@ -3,7 +3,7 @@
 > 由 `scripts/generate-module-map.mjs` 生成，勿手改；新增或删除根目录文件后运行 `node scripts/generate-module-map.mjs`。
 > 只是导航：文件仍平铺在根目录，分组按文件名前缀推断，“首行说明”取自文件开头注释（无则留空）。“发行”指是否列入 `release-files.json`。
 
-根目录文件 421 个，其中 `qianmu-*` 模块 405 个。
+根目录文件 412 个，其中 `qianmu-*` 模块 396 个。
 
 ## 入口、宿主与安装
 
@@ -35,7 +35,7 @@
 | `assets/tab-icons/` | 2 |
 | `bundle/` | 210 |
 | `evaluation/` | 2 |
-| `features/` | 302 |
+| `features/` | 311 |
 | `scripts/` | 160 |
 | `server/` | 66 |
 | `tests/` | 1089 |
@@ -303,7 +303,7 @@
 | --- | --- | --- |
 | `qianmu-historical-gallery-consumer.js` | 是 | Optional read-only history consumer. The directory owns source validation; |
 
-## 专注／阅读／文本（49）
+## 专注／阅读／文本（40）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
@@ -334,15 +334,6 @@
 | `qianmu-focus-voice.js` | 是 | Persistent focus voice identity is a character avatar, never a chat or display name. |
 | `qianmu-narrative-context.js` | 是 | Optional provenance on existing records, not a second ledger or an authorization grant. |
 | `qianmu-narrative-ledger.js` | 是 | 千幕·共享叙事账本。纯数据合同：不读写 DOM、聊天、存储或网络。 |
-| `qianmu-notes-device.js` | 是 | Device-only layout. Never store note prose, ST account settings or sync state. |
-| `qianmu-notes-native-client.js` | 是 |  |
-| `qianmu-notes-panel-sync.js` | 是 | Optional account sync controls for the existing non-modal notes portal. |
-| `qianmu-notes-sync-client.js` | 是 | Same-origin ST transport only. No provider URL, token, or note geometry is accepted. |
-| `qianmu-notes-sync-contract.js` | 是 | Account-wide plain-text originals. Geometry and device presentation never enter this contract. |
-| `qianmu-notes-sync-runtime.js` | 是 | Local-first note sessions. The transport is injected; this module performs no network request itself. |
-| `qianmu-notes-sync-store.js` | 是 | Account-scoped durable notes and outbox. Never opens or migrates the legacy notes database. |
-| `qianmu-notes-theme.js` | 是 | Notes live outside the main panel. Update only their theme-bearing attributes; |
-| `qianmu-notes.js` | 是 | 千幕 · 轻量便笺数据层 |
 | `qianmu-reader-center-view.js` | 是 | Display-only center components; callers own reading boundaries, filtering and guide state. |
 | `qianmu-reader-chat-sync.js` | 是 | 伴读对话（陪读会话：消息、总结、游标）跟随 ST 账户走。 |
 | `qianmu-reader-comic.js` | 是 | 伴读·漫画识图的纯逻辑：每本漫画一份记录（逐页画面稿、分段总结、人物表、阅读方向）， |

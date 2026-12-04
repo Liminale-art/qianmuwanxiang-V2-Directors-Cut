@@ -15,8 +15,8 @@ await context.route('**/*',async route=>{
 try{
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto('https://qianmu.test/');
   const checks=await page.evaluate(async backupCheckSource=>{
-    const api=await import('/qianmu-notes.js'),db=await import('/qianmu-blobstore.js'),checks=[];
-    const {createNotesSyncRuntime}=await import('/qianmu-notes-sync-runtime.js');
+    const api=await import('/features/notes/qianmu-notes.js'),db=await import('/qianmu-blobstore.js'),checks=[];
+    const {createNotesSyncRuntime}=await import('/features/notes/qianmu-notes-sync-runtime.js');
     api.configureQianmuNotes({resolveNamespace:async()=> 'st-user:synthetic-import',createRuntime:options=>createNotesSyncRuntime(options)});
     const check=(name,value)=>{if(!value)throw Error(name);checks.push(name);},guard=()=>{};
     const read=()=>api.listQianmuNotes({strict:true}),write=note=>api.saveImportedQianmuNote(note,{check:guard});

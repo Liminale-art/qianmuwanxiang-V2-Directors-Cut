@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';
-import {syncQianmuNotesTheme} from '../qianmu-notes-theme.js';
+import {syncQianmuNotesTheme} from '../features/notes/qianmu-notes-theme.js';
 
 function fixture() {
   const nodes = new Map();
@@ -74,6 +74,6 @@ test('the actual appearance change event synchronizes notes without rebuilding t
   assert.match(event, /if \(appearanceSession.supported\)[\s\S]*return;[\s\S]*renderModal\(\)[\s\S]*syncNotesTheme\(\)/, 'modern browsers use in-place synchronization; the old fallback stays limited to unsupported browsers');
   assert.doesNotMatch(event, /renderNotesPanelPortal|renderFloatingNotes/);
   assert.match(source, /function renderFloatButton\(\) \{\s*syncNotesTheme\(\);/, 'settings restoration and appearance refreshes use the same notes sync');
-  const helper = await readFile(new URL('../qianmu-notes-theme.js', import.meta.url), 'utf8');
+  const helper = await readFile(new URL('../features/notes/qianmu-notes-theme.js', import.meta.url), 'utf8');
   assert.doesNotMatch(helper, /innerHTML|replaceChildren|replaceWith|\.focus\(|setSelectionRange|releasePointerCapture|localStorage|indexedDB|fetch\(/);
 });

@@ -5,7 +5,7 @@ import { dirname } from 'node:path';
 import { createRequire } from 'node:module';
 import { storyboardFunctionSource as section } from '../tests/helpers/storyboard-form-fixture.mjs';
 const require = createRequire(import.meta.url), { chromium } = require(process.env.QIANMU_PLAYWRIGHT_MODULE || 'playwright');
-const notesRef = (await readFile(new URL('../qianmu-notes-panel-sync.js', import.meta.url), 'utf8')).match(/from '(\.\/qianmu-notes\.js[^']*)'/)[1];
+const notesRef = (await readFile(new URL('../features/notes/qianmu-notes-panel-sync.js', import.meta.url), 'utf8')).match(/from '(\.\/features\/notes\/qianmu-notes\.js[^']*)'/)[1];
 const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || undefined, headless: true });
 const context = await browser.newContext(), page = await context.newPage(), checks = [], errors = [];
 let external = 0;
@@ -27,7 +27,7 @@ try {
   await page.addStyleTag({ content: await readFile(new URL('../style.css', import.meta.url), 'utf8') });
   await page.evaluate(async ({source, notesRef}) => {
     for (const file of ['qianmu-notes', 'qianmu-notes-panel-sync', 'qianmu-notes-device', 'qianmu-input-boundary', 'qianmu-icon-renderer', 'qianmu-prose-assistant-window']) Object.assign(window, await import(file === 'qianmu-notes' ? notesRef : `./${file}.js`));
-    const configure = configureQianmuNotes, { createNotesSyncRuntime } = await import('./qianmu-notes-sync-runtime.js');
+    const configure = configureQianmuNotes, { createNotesSyncRuntime } = await import('./features/notes/qianmu-notes-sync-runtime.js');
     window.configureQianmuNotes = options => configure({ ...options, createRuntime: input => createNotesSyncRuntime({ ...input, client: null }) });
     const notes = { enabled: true, detached: false, position: { x: 15, y: 40 }, panelSize: { width: 430, height: 420 }, editorFontSize: 13, appearance: { tone: 'dark', edgeIndex: 0 } };
     Object.assign(window, { notesSyncPanel: null, notesDevice: null, notesViewEpoch: 0, notesReadEpoch: 0, notesSaveTimers: new Map(), notesPanelOpen: false, notesLoaded: false,
@@ -94,7 +94,7 @@ try {
   await page.locator('.sd-note-select').click();
   await page.evaluate(async () => {
     document.querySelector('.sd-note-body').blur();
-    const { createNotesSyncRuntime } = await import('./qianmu-notes-sync-runtime.js');
+    const { createNotesSyncRuntime } = await import('./features/notes/qianmu-notes-sync-runtime.js');
     const other = createNotesSyncRuntime({ namespace: 'st-user:fixture-ui' });
     const note = (await other.list())[0]; await other.save({ ...note, body: '另一页面的新版本' }); other.close();
     await hydrateNotesRuntime(true);

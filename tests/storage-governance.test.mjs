@@ -7,7 +7,7 @@ const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const styles = await readFile(new URL('../style.css', import.meta.url), 'utf8');
 const card = await readFile(new URL('../qianmu-storage-card.js', import.meta.url), 'utf8');
 const storeSource = await readFile(new URL('../qianmu-blobstore.js', import.meta.url), 'utf8');
-const notesSource = await readFile(new URL('../qianmu-notes.js', import.meta.url), 'utf8');
+const notesSource = await readFile(new URL('../features/notes/qianmu-notes.js', import.meta.url), 'utf8');
 
 assert.equal(estimateStoredValueBytes('千幕'), 6, 'UTF-8 text must use real byte size');
 assert.equal(estimateStoredValueBytes(new Blob(['12345'])), 5, 'Blob inventory must use its real size');
