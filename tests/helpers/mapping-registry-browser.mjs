@@ -4,7 +4,7 @@ export async function installMappingRegistryFixture({ receipts, namespace }) {
     const { runMappingRegistry } = await import('/qianmu-storyboard-mapping-registry.js');
     const { runMappingImport } = await import('/qianmu-mapping-import.js');
     const { mappingHead } = await import('/qianmu-storyboard-mapping-contract.js');
-    const { inspectBundleMappingReceipt } = await import('/qianmu-bundle-mappings.js');
+    const { inspectBundleMappingReceipt } = await import('/features/storyboard-bundle/qianmu-bundle-mappings.js');
     const { createQianmuAppearanceSession } = await import('/qianmu-appearance-session.js');
     const { updateAppearancePreferences } = await import('/qianmu-appearance-settings.js');
     const createUrl = URL.createObjectURL.bind(URL), revokeUrl = URL.revokeObjectURL.bind(URL);

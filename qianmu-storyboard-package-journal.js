@@ -2,8 +2,8 @@ import {validateStoryboardMutation} from './qianmu-storyboard-package-mutation.j
 import {inspectStoryboardEnvironmentReview,validateStoryboardEnvironmentReceipt,storyboardEnvironmentReviewsEqual,STORYBOARD_ENVIRONMENT_MAP_LIMIT} from './qianmu-storyboard-environment-map.js';
 import {inspectStoryboardSubjectMapReview} from './qianmu-storyboard-subject-map.js';
 import {mappingHead,validateMappingHead,mappingHeadKey} from './qianmu-storyboard-mapping-contract.js';
-import {inspectBundleMappingReceipt} from './qianmu-bundle-mappings.js';
-import {sameBundleMappingHead,validateBundleMappingHeads} from './qianmu-bundle-mapping-contract.js';
+import {inspectBundleMappingReceipt} from './features/storyboard-bundle/qianmu-bundle-mappings.js';
+import {sameBundleMappingHead,validateBundleMappingHeads} from './features/storyboard-bundle/qianmu-bundle-mapping-contract.js';
 import {inspectHistoricalChatMutation,historicalChatMutationNext} from './features/chat/qianmu-historical-chat-journal.js';
 import {comfyLibraryBackupDigest as mappingDigest} from './features/comfy/qianmu-comfy-library-backup.js';
 import {isStAccountStorageConfigured} from './qianmu-st-account-storage.js';

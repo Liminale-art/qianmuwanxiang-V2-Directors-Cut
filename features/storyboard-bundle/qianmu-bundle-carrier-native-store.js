@@ -1,4 +1,4 @@
-import {createConfiguredStAccountStorage} from './qianmu-st-account-storage.js';
+import {createConfiguredStAccountStorage} from '../../qianmu-st-account-storage.js';
 import {inspectBundleCarrierProof,collectBundleCarrierMembers,inspectBundleCarrierOriginal} from './qianmu-bundle-carrier.js';
 import {bundleCarrierKey,bundleCarrierHead,bundleCarrierOriginalHead,sameCarrierFields,summarizeBundleCarrierStorage,summarizeBundleCarrierOriginals,validateBundleCarrierOriginalHead} from './qianmu-bundle-carrier-storage-contract.js';
 import {sameBundleMappingHead} from './qianmu-bundle-mapping-contract.js';

@@ -1,6 +1,6 @@
 import {stAccountImmutableReference} from './qianmu-st-account-storage.js';
 import {mappingBytes,validateMappingHead} from './qianmu-storyboard-mapping-contract.js';
-import {BUNDLE_MAPPING_LIMITS,validateBundleMappingHeads,sameBundleMappingHead,sameBundleMappingReview} from './qianmu-bundle-mapping-contract.js';
+import {BUNDLE_MAPPING_LIMITS,validateBundleMappingHeads,sameBundleMappingHead,sameBundleMappingReview} from './features/storyboard-bundle/qianmu-bundle-mapping-contract.js';
 
 export const MAPPING_NATIVE_SLOT='mapping-library',MAPPING_RECORD_SLOT='mapping-record';
 export const MAPPING_NATIVE_SCHEMA='qianmu.mapping-library.v1';

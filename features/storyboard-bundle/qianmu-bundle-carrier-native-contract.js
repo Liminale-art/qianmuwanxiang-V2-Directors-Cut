@@ -1,4 +1,4 @@
-import {stAccountImmutableReference} from './qianmu-st-account-storage.js';
+import {stAccountImmutableReference} from '../../qianmu-st-account-storage.js';
 import {bundleCarrierKey,sameCarrierFields,summarizeBundleCarrierStorage,summarizeBundleCarrierOriginals} from './qianmu-bundle-carrier-storage-contract.js';
 
 export const CARRIER_NATIVE_SLOT='carrier-library',CARRIER_PROOF_SLOT='carrier-proof',CARRIER_ORIGINAL_SLOT='carrier-original',CARRIER_PART_SLOT='carrier-original-part';

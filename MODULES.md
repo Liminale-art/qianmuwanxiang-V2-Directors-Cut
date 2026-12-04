@@ -3,7 +3,7 @@
 > 由 `scripts/generate-module-map.mjs` 生成，勿手改；新增或删除根目录文件后运行 `node scripts/generate-module-map.mjs`。
 > 只是导航：文件仍平铺在根目录，分组按文件名前缀推断，“首行说明”取自文件开头注释（无则留空）。“发行”指是否列入 `release-files.json`。
 
-根目录文件 276 个，其中 `qianmu-*` 模块 260 个。
+根目录文件 259 个，其中 `qianmu-*` 模块 243 个。
 
 ## 入口、宿主与安装
 
@@ -35,7 +35,7 @@
 | `assets/tab-icons/` | 2 |
 | `bundle/` | 210 |
 | `evaluation/` | 2 |
-| `features/` | 447 |
+| `features/` | 464 |
 | `scripts/` | 160 |
 | `server/` | 66 |
 | `tests/` | 1089 |
@@ -238,27 +238,10 @@
 | `qianmu-text-collection-view.js` | 是 |  |
 | `qianmu-text-collection.js` | 是 | Collection operations share the supplied page/account document session. |
 
-## 合奏、配方与包（23）
+## 合奏、配方与包（6）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
-| `qianmu-bundle-carrier-contract.js` | 是 |  |
-| `qianmu-bundle-carrier-native-contract.js` | 是 |  |
-| `qianmu-bundle-carrier-native-raw.js` | 是 |  |
-| `qianmu-bundle-carrier-native-store.js` | 是 |  |
-| `qianmu-bundle-carrier-restore-contract.js` | 是 |  |
-| `qianmu-bundle-carrier-restore.js` | 是 |  |
-| `qianmu-bundle-carrier-storage-contract.js` | 是 |  |
-| `qianmu-bundle-carrier-store.js` | 是 |  |
-| `qianmu-bundle-carrier.js` | 是 |  |
-| `qianmu-bundle-carriers-contract.js` | 是 |  |
-| `qianmu-bundle-carriers.js` | 是 |  |
-| `qianmu-bundle-mapping-contract.js` | 是 |  |
-| `qianmu-bundle-mapping-restore.js` | 是 |  |
-| `qianmu-bundle-mappings.js` | 是 |  |
-| `qianmu-bundle-subject-map.js` | 是 |  |
-| `qianmu-bundle-user-alias-contract.js` | 是 |  |
-| `qianmu-bundle-user-alias.js` | 是 |  |
 | `qianmu-creative-contract.js` | 是 | Pure output contract. It checks structure and explicit empty/duplicate items, |
 | `qianmu-creative-prompts.js` | 是 | Approved creative text. Editorial and implementation notes are deliberately excluded. |
 | `qianmu-creative-runtime.js` | 是 | Creative defaults and one-request state. No storage, network or model calls. |

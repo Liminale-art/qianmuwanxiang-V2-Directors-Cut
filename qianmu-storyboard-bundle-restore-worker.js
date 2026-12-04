@@ -7,7 +7,7 @@ import { createStoryboardPackageJournal } from './qianmu-storyboard-package-jour
 import { createStoryboardPackageStage } from './qianmu-storyboard-package-stage.js?v=1.59.202';
 import { createImageRestoreClient } from './features/gallery/qianmu-image-restore-client.js';
 import { createSourceIdentityClient } from './features/chat/qianmu-source-identity-client.js';
-import {createBundleCarrierStore} from './qianmu-bundle-carrier-store.js';
+import {createBundleCarrierStore} from './features/storyboard-bundle/qianmu-bundle-carrier-store.js';
 import {characterWorkerStorageOptions} from './features/character/qianmu-character-worker-storage.js';
 
 let id = '', operation = 0, rpc = 0, progress = 0, busy = false, closed = false, session = null;

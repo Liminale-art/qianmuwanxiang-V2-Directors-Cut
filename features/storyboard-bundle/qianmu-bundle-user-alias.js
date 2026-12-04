@@ -1,9 +1,9 @@
-import {canonicalUserSubjectKey} from './features/character/qianmu-user-identity.js?v=1.59.202';
-import {projectAliasBindings,selectUserAliasBindings} from './features/character/qianmu-user-alias-bindings.js';
-import {validateCharacterLibraryBackup} from './features/character/qianmu-character-library-backup.js';
-import {inspectStoryboardSubjectEvidence,SUBJECT_EVIDENCE_SCHEMA} from './qianmu-storyboard-subject-evidence.js?v=1.59.202';
-import {comfyLibraryBackupDigest as digest} from './features/comfy/qianmu-comfy-library-backup.js';
-import {vibeDigest} from './features/vibe/qianmu-vibe-file.js';
+import {canonicalUserSubjectKey} from '../character/qianmu-user-identity.js?v=1.59.202';
+import {projectAliasBindings,selectUserAliasBindings} from '../character/qianmu-user-alias-bindings.js';
+import {validateCharacterLibraryBackup} from '../character/qianmu-character-library-backup.js';
+import {inspectStoryboardSubjectEvidence,SUBJECT_EVIDENCE_SCHEMA} from '../../qianmu-storyboard-subject-evidence.js?v=1.59.202';
+import {comfyLibraryBackupDigest as digest} from '../comfy/qianmu-comfy-library-backup.js';
+import {vibeDigest} from '../vibe/qianmu-vibe-file.js';
 
 export const BUNDLE_USER_ALIAS_SCHEMA='qianmu.storyboard.bundle-user-alias.v1';
 const fields=['schema','scope','namespace','sourceDigest','sourceEvidence','sourceBindings','selections','projectedEvidenceDigest','projectedBindingsDigest','digest'];

@@ -5,7 +5,7 @@ import { createCharacterArchiveStore } from './features/character/qianmu-charact
 import { captureStoryboardChatEvidence } from './qianmu-storyboard-chat-evidence.js';
 import { captureStoryboardSubjectEvidence } from './qianmu-storyboard-subject-evidence.js?v=1.59.202';
 import { createStoryboardPackageJournal } from './qianmu-storyboard-package-journal.js?v=1.59.414';
-import {createBundleCarrierStore} from './qianmu-bundle-carrier-store.js';
+import {createBundleCarrierStore} from './features/storyboard-bundle/qianmu-bundle-carrier-store.js';
 import {characterWorkerStorageOptions} from './features/character/qianmu-character-worker-storage.js';
 
 let started = false, counter = 0, progress = 0;

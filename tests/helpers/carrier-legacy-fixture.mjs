@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createBundleCarrierStore} from '../../qianmu-bundle-carrier-store.js';
+import {createBundleCarrierStore} from '../../features/storyboard-bundle/qianmu-bundle-carrier-store.js';
 
 // Execute the actual old store against a readonly IDB protocol fixture. Any
 // migration write/delete or full-body census is a test failure.

@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBundleCarrierStore} from '../qianmu-bundle-carrier-store.js';
-import {bundleCarrierHead,bundleCarrierKey,validateBundleCarrierHead,summarizeBundleCarrierStorage,validateBundleCarrierStorage,bundleCarrierOriginalHead,validateBundleCarrierOriginalHead,summarizeBundleCarrierOriginals,BUNDLE_CARRIER_ORIGINAL_LIMITS} from '../qianmu-bundle-carrier-storage-contract.js';
-import {BUNDLE_CARRIER_LIMITS} from '../qianmu-bundle-carrier-contract.js';
+import {createBundleCarrierStore} from '../features/storyboard-bundle/qianmu-bundle-carrier-store.js';
+import {bundleCarrierHead,bundleCarrierKey,validateBundleCarrierHead,summarizeBundleCarrierStorage,validateBundleCarrierStorage,bundleCarrierOriginalHead,validateBundleCarrierOriginalHead,summarizeBundleCarrierOriginals,BUNDLE_CARRIER_ORIGINAL_LIMITS} from '../features/storyboard-bundle/qianmu-bundle-carrier-storage-contract.js';
+import {BUNDLE_CARRIER_LIMITS} from '../features/storyboard-bundle/qianmu-bundle-carrier-contract.js';
 import {buildStoryboardBundle,openStoryboardBundle} from '../qianmu-storyboard-bundle.js';
-import {createBundleCarrierProof,inspectBundleCarrierProof} from '../qianmu-bundle-carrier.js';
+import {createBundleCarrierProof,inspectBundleCarrierProof} from '../features/storyboard-bundle/qianmu-bundle-carrier.js';
 import {mappingReceiptsFixture} from './fixtures/storyboard-mapping-receipts.mjs';
-import {captureBundleMappings} from '../qianmu-bundle-mappings.js';
+import {captureBundleMappings} from '../features/storyboard-bundle/qianmu-bundle-mappings.js';
 const namespace='st-user:carrier-store',bytes=value=>new TextEncoder().encode(JSON.stringify(value)).length;
 async function fixture(){const packed=await buildStoryboardBundle({namespace,chatKey:'chat',createdAt:4,entries:['storyboard','workflows','pools','characters'].map(id=>({id,file:new Blob(['{}'])}))});const proof=await createBundleCarrierProof(await openStoryboardBundle(packed.file));return {proof,head:bundleCarrierHead((await inspectBundleCarrierProof(proof)).summary)};}
 

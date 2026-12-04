@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {mappingReceiptsFixture,namespace} from './fixtures/storyboard-mapping-receipts.mjs';
-import {captureBundleMappings} from '../qianmu-bundle-mappings.js';
+import {captureBundleMappings} from '../features/storyboard-bundle/qianmu-bundle-mappings.js';
 import {buildStoryboardBundle,openStoryboardBundle,inspectStoryboardBundleManifestText} from '../qianmu-storyboard-bundle.js';
-import {createBundleCarrierProof,inspectBundleCarrierProof,verifyBundleCarrierMembers} from '../qianmu-bundle-carrier.js';
-import {validateBundleCarrierSummary,BUNDLE_CARRIER_LIMITS} from '../qianmu-bundle-carrier-contract.js';
+import {createBundleCarrierProof,inspectBundleCarrierProof,verifyBundleCarrierMembers} from '../features/storyboard-bundle/qianmu-bundle-carrier.js';
+import {validateBundleCarrierSummary,BUNDLE_CARRIER_LIMITS} from '../features/storyboard-bundle/qianmu-bundle-carrier-contract.js';
 import {comfyLibraryBackupDigest as digest} from '../features/comfy/qianmu-comfy-library-backup.js';
 import {vibeDigest} from '../features/vibe/qianmu-vibe-file.js';
 const file=value=>new Blob([JSON.stringify(value)],{type:'application/json'}),clone=structuredClone;

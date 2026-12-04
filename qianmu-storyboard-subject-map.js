@@ -100,7 +100,7 @@ export async function createStoryboardSubjectMapReview({namespace,chatHash,sourc
   return {...value,digest:await digest(value)};
 }
 export async function inspectStoryboardSubjectMapReview(value) {
-  if(value?.schema==='qianmu.storyboard.subject-map.v3')return (await import('./qianmu-bundle-subject-map.js')).inspectBundleSubjectMapReview(value);
+  if(value?.schema==='qianmu.storyboard.subject-map.v3')return (await import('./features/storyboard-bundle/qianmu-bundle-subject-map.js')).inspectBundleSubjectMapReview(value);
   if(value?.schema==='qianmu.storyboard.subject-map.v2')return (await import('./features/character/qianmu-user-alias.js')).inspectUserAliasReview(value);
   if (!exact(value,['schema','scope','namespace','chatHash','sourceDigest','environmentDigest','rows','lineage','digest']) || value.schema !== SUBJECT_MAP_SCHEMA || value.scope !== 'declared-binding-mappings'
     || typeof value.namespace !== 'string' || !/^st-user:.+/.test(value.namespace) || value.namespace.length > 512 || /[\u0000-\u001f\u007f]/.test(value.namespace)

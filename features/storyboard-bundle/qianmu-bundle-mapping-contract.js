@@ -1,4 +1,4 @@
-import {validateMappingHead} from './qianmu-storyboard-mapping-contract.js';
+import {validateMappingHead} from '../../qianmu-storyboard-mapping-contract.js';
 
 export const BUNDLE_MAPPING_SCHEMA='qianmu.storyboard.bundle-mappings.v1';
 export const BUNDLE_MAPPING_LIMITS=Object.freeze({count:512,perKind:256,index:1048576,receipt:9*1048576,records:70*1048576,subjectReviews:64*1048576});

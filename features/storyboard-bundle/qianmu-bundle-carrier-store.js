@@ -1,9 +1,9 @@
 import {BUNDLE_CARRIER_LIMITS} from './qianmu-bundle-carrier-contract.js';
 import {inspectBundleCarrierProof,verifyBundleCarrierMembers,collectBundleCarrierMembers,inspectBundleCarrierOriginal} from './qianmu-bundle-carrier.js';
 import {bundleCarrierKey,bundleCarrierHead,validateBundleCarrierHead,summarizeBundleCarrierStorage,sameCarrierFields,bundleCarrierOriginalHead,validateBundleCarrierOriginalHead,summarizeBundleCarrierOriginals,BUNDLE_CARRIER_ORIGINAL_LIMITS} from './qianmu-bundle-carrier-storage-contract.js';
-import {vibeDigest} from './features/vibe/qianmu-vibe-file.js';
+import {vibeDigest} from '../vibe/qianmu-vibe-file.js';
 import {sameBundleMappingHead} from './qianmu-bundle-mapping-contract.js';
-import {isStAccountStorageConfigured} from './qianmu-st-account-storage.js';
+import {isStAccountStorageConfigured} from '../../qianmu-st-account-storage.js';
 import {createNativeBundleCarrierStore} from './qianmu-bundle-carrier-native-store.js';
 
 const error=message=>Object.assign(new Error(message),{code:'storyboard_bundle_carrier_storage',submissionState:'not_submitted'});

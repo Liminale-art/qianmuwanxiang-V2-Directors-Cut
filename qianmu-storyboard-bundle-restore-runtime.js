@@ -2,9 +2,9 @@ import { validStoryboardConnectionReview } from './qianmu-storyboard-connection-
 import { validStoryboardResourceOriginsPage, validStoryboardResourceOriginsSummary } from './qianmu-storyboard-resource-origins.js';
 import { validStoryboardEnvironmentReview } from './qianmu-storyboard-environment-map.js';
 import { validStoryboardSubjectTargetPage, normalizeStoryboardSubjectMappings } from './qianmu-storyboard-subject-map.js';
-import {validateBundleAliasInput,validateBundleAliasSummary,validateBundleAliasPage} from './qianmu-bundle-user-alias-contract.js';
-import {validateBundleMappingSummary,validateBundleMappingRestoreSummary,validateBundleMappingPageInput,validateBundleMappingPage} from './qianmu-bundle-mapping-contract.js';
-import {validateBundleCarrierRestoreSummary,validateBundleCarrierPageInput,validateBundleCarrierPage} from './qianmu-bundle-carrier-restore-contract.js';
+import {validateBundleAliasInput,validateBundleAliasSummary,validateBundleAliasPage} from './features/storyboard-bundle/qianmu-bundle-user-alias-contract.js';
+import {validateBundleMappingSummary,validateBundleMappingRestoreSummary,validateBundleMappingPageInput,validateBundleMappingPage} from './features/storyboard-bundle/qianmu-bundle-mapping-contract.js';
+import {validateBundleCarrierRestoreSummary,validateBundleCarrierPageInput,validateBundleCarrierPage} from './features/storyboard-bundle/qianmu-bundle-carrier-restore-contract.js';
 import {captureCharacterWorkerStorage} from './features/character/qianmu-character-worker-storage.js';
 import {createVerifiedProgressWatch} from './qianmu-verified-progress-watch.js';
 let active = null;

@@ -4,7 +4,7 @@ import { validateComfyStorageSummary } from './features/comfy/qianmu-comfy-stora
 import {validateMappingQuery,validateMappingSelection,validateMappingStorage,validateMappingList,validateMappingDetail,validateMappingExport} from './qianmu-storyboard-mapping-contract.js';
 import {aliasHash,validateAliasInput,validateAliasTargets,validateAliasPage,validateAliasResult} from './features/character/qianmu-user-alias-contract.js';
 import {canonicalUserSubjectKey} from './features/character/qianmu-user-identity.js?v=1.59.202';
-import {validateBundleCarrierInventory} from './qianmu-bundle-carrier-storage-contract.js';
+import {validateBundleCarrierInventory} from './features/storyboard-bundle/qianmu-bundle-carrier-storage-contract.js';
 import {isMappingImport,validateMappingImportInput,validateMappingImportPreview,validateMappingImportResult} from './qianmu-mapping-import-contract.js';
 import * as nativeStorage from './qianmu-st-account-storage.js';
 import {captureCharacterWorkerStorage} from './features/character/qianmu-character-worker-storage.js';

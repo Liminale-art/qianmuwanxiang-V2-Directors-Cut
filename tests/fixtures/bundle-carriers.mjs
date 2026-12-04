@@ -1,9 +1,9 @@
 import {mappingReceiptsFixture} from './storyboard-mapping-receipts.mjs';
 import {mappingHead} from '../../qianmu-storyboard-mapping-contract.js';
-import {captureBundleMappings} from '../../qianmu-bundle-mappings.js';
+import {captureBundleMappings} from '../../features/storyboard-bundle/qianmu-bundle-mappings.js';
 import {buildStoryboardBundle,openStoryboardBundle} from '../../qianmu-storyboard-bundle.js';
-import {createBundleCarrierProof,inspectBundleCarrierProof,inspectBundleCarrierOriginal,collectBundleCarrierMembers} from '../../qianmu-bundle-carrier.js';
-import {bundleCarrierHead,bundleCarrierOriginalHead} from '../../qianmu-bundle-carrier-storage-contract.js';
+import {createBundleCarrierProof,inspectBundleCarrierProof,inspectBundleCarrierOriginal,collectBundleCarrierMembers} from '../../features/storyboard-bundle/qianmu-bundle-carrier.js';
+import {bundleCarrierHead,bundleCarrierOriginalHead} from '../../features/storyboard-bundle/qianmu-bundle-carrier-storage-contract.js';
 import {vibeDigest} from '../../features/vibe/qianmu-vibe-file.js';
 export const namespace='st-user:carrier-transport';
 export const carrierFile=value=>new Blob([JSON.stringify(value)],{type:'application/json'});

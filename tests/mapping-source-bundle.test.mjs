@@ -7,12 +7,12 @@ import {carrierPack,carrierFixture,memoryCarrierStore,namespace} from './fixture
 import {mappingHead} from '../qianmu-storyboard-mapping-contract.js';
 import {createNativeMappingJournal} from '../qianmu-mapping-journal-native.js';
 import {MAPPING_NATIVE_SLOT,validateMappingNativeIndex,planMappingNativeSources} from '../qianmu-mapping-native-contract.js';
-import {captureBundleMappings,inspectBundleMappings} from '../qianmu-bundle-mappings.js';
-import {captureBundleCarriers,inspectBundleCarriers} from '../qianmu-bundle-carriers.js';
-import {createBundleCarrierRestore} from '../qianmu-bundle-carrier-restore.js';
-import {planBundleMappingRestore,restoreBundleMappings,verifyBundleMappingRestore} from '../qianmu-bundle-mapping-restore.js';
+import {captureBundleMappings,inspectBundleMappings} from '../features/storyboard-bundle/qianmu-bundle-mappings.js';
+import {captureBundleCarriers,inspectBundleCarriers} from '../features/storyboard-bundle/qianmu-bundle-carriers.js';
+import {createBundleCarrierRestore} from '../features/storyboard-bundle/qianmu-bundle-carrier-restore.js';
+import {planBundleMappingRestore,restoreBundleMappings,verifyBundleMappingRestore} from '../features/storyboard-bundle/qianmu-bundle-mapping-restore.js';
 import {openStoryboardBundle} from '../qianmu-storyboard-bundle.js';
-import {sameBundleMappingHead} from '../qianmu-bundle-mapping-contract.js';
+import {sameBundleMappingHead} from '../features/storyboard-bundle/qianmu-bundle-mapping-contract.js';
 import {vibeDigest} from '../features/vibe/qianmu-vibe-file.js';
 
 async function fixture(t,{seed=true}={}){
@@ -76,7 +76,7 @@ test('missing retained source body stops capture; a current receipt is not a rep
 test('raw formatting variants remain byte-exact and deduplicate only on full raw hash',async t=>{
   const f=await carrierFixture({variant:true}),old=await captureBundleCarriers({namespace,store:f.store,mappings:f.mappings});
   const metadataVariant={...f.records[0].receipt,createdAt:1010},head=mappingHead('environment',metadataVariant),file=new Blob([JSON.stringify(metadataVariant)],{type:'application/json'}),sha=await vibeDigest(new Uint8Array(await file.arrayBuffer()));
-  const {bundleCarrierOriginalHead}=await import('../qianmu-bundle-carrier-storage-contract.js');
+  const {bundleCarrierOriginalHead}=await import('../features/storyboard-bundle/qianmu-bundle-carrier-storage-contract.js');
   const capture=await captureBundleCarriers({namespace,store:f.store,mappings:{...f.mappings,preserved:[{head:bundleCarrierOriginalHead(namespace,sha,file.size),file}]}});
   assert.equal(capture.summary.originalCount,old.summary.originalCount+1);
   const opened=await openStoryboardBundle((await carrierPack([...f.mappings.entries,...capture.entries],71)).file);

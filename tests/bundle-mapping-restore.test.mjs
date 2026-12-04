@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {mappingReceiptsFixture,namespace} from './fixtures/storyboard-mapping-receipts.mjs';
-import {captureBundleMappings} from '../qianmu-bundle-mappings.js';
-import {planBundleMappingRestore,restoreBundleMappings,verifyBundleMappingRestore} from '../qianmu-bundle-mapping-restore.js';
+import {captureBundleMappings} from '../features/storyboard-bundle/qianmu-bundle-mappings.js';
+import {planBundleMappingRestore,restoreBundleMappings,verifyBundleMappingRestore} from '../features/storyboard-bundle/qianmu-bundle-mapping-restore.js';
 import {mappingHead} from '../qianmu-storyboard-mapping-contract.js';
 import {createStoryboardEnvironmentReview} from '../qianmu-storyboard-environment-map.js';
-import {bundleMappingPage,validateBundleMappingPage} from '../qianmu-bundle-mapping-contract.js';
+import {bundleMappingPage,validateBundleMappingPage} from '../features/storyboard-bundle/qianmu-bundle-mapping-contract.js';
 const clone=structuredClone;
 async function fixture(){
   const rows=await mappingReceiptsFixture(),source={listMappingHeads:async()=>rows.map(row=>row.head),loadMappingReceipt:async(_ns,kind,id)=>rows.find(row=>row.kind===kind&&row.head.digest===id).receipt};

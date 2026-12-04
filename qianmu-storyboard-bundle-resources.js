@@ -19,8 +19,8 @@ import { comfyReferenceStillMime } from './features/comfy/qianmu-comfy-results.j
 import { imageRestoreReceipt } from './features/gallery/qianmu-image-restore-contract.js';
 import { vibeDigest } from './features/vibe/qianmu-vibe-file.js';
 import { captureLegacyVibeOriginals, inspectLegacyVibeOriginals } from './qianmu-storyboard-legacy-vibes.js';
-import { captureBundleMappings, inspectBundleMappings } from './qianmu-bundle-mappings.js';
-import {captureBundleCarriers,inspectBundleCarriers} from './qianmu-bundle-carriers.js';
+import { captureBundleMappings, inspectBundleMappings } from './features/storyboard-bundle/qianmu-bundle-mappings.js';
+import {captureBundleCarriers,inspectBundleCarriers} from './features/storyboard-bundle/qianmu-bundle-carriers.js';
 import {inspectStoryboardPortableSelections} from './qianmu-storyboard-package-fields.js';
 import {assertPortableStoryboardData} from './qianmu-storyboard-package-security.js';
 import {captureCharacterSources,inspectCharacterSources} from './features/character/qianmu-character-source-backup.js';

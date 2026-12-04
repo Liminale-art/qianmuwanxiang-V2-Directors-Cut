@@ -3,7 +3,7 @@ import {inspectBundleCarriersIndex} from './qianmu-bundle-carriers.js';
 import {bundleCarrierEntryId} from './qianmu-bundle-carriers-contract.js';
 import {bundleCarrierHead,bundleCarrierOriginalHead,summarizeBundleCarrierStorage,summarizeBundleCarrierOriginals,sameCarrierFields} from './qianmu-bundle-carrier-storage-contract.js';
 import {validateBundleCarrierRestoreSummary,validateBundleCarrierPageInput} from './qianmu-bundle-carrier-restore-contract.js';
-import {comfyLibraryBackupDigest as digest} from './features/comfy/qianmu-comfy-library-backup.js';
+import {comfyLibraryBackupDigest as digest} from '../comfy/qianmu-comfy-library-backup.js';
 import {inspectBundleMappingIndex} from './qianmu-bundle-mappings.js';
 import {sameBundleMappingHead,sameBundleMappingReview} from './qianmu-bundle-mapping-contract.js';
 import {hasNativeMappingSources} from './qianmu-bundle-mapping-restore.js';

@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import vm f
 import {characterNativeFixture} from './helpers/character-native-fixture.mjs';
 import {carrierLegacyFixture} from './helpers/carrier-legacy-fixture.mjs';
 import {carrierFixture,namespace} from './fixtures/bundle-carriers.mjs';
-import {createBundleCarrierStore} from '../qianmu-bundle-carrier-store.js';
+import {createBundleCarrierStore} from '../features/storyboard-bundle/qianmu-bundle-carrier-store.js';
 import {runRestoreStorage} from '../qianmu-storyboard-restore-storage-runtime.js';
 import {characterWorkerStorageOptions} from '../features/character/qianmu-character-worker-storage.js';
 const origin='https://st.fixture.invalid';

@@ -1,7 +1,7 @@
 import { projectStoryboardChatMessages } from './qianmu-storyboard-chat-evidence.js';
 import { projectStoryboardSubjects, inspectStoryboardSubjectEvidence } from './qianmu-storyboard-subject-evidence.js?v=1.59.202';
-import { validateBundleMappingTransportSummary } from './qianmu-bundle-mapping-contract.js';
-import {validateBundleCarriersTransportSummary} from './qianmu-bundle-carriers-contract.js';
+import { validateBundleMappingTransportSummary } from './features/storyboard-bundle/qianmu-bundle-mapping-contract.js';
+import {validateBundleCarriersTransportSummary} from './features/storyboard-bundle/qianmu-bundle-carriers-contract.js';
 import {captureCharacterWorkerStorage} from './features/character/qianmu-character-worker-storage.js';
 import {createVerifiedProgressWatch} from './qianmu-verified-progress-watch.js';
 let active = null;

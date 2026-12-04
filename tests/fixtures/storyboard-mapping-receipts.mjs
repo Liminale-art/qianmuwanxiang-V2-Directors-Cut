@@ -1,8 +1,8 @@
 import {mappingFixture,namespace} from './storyboard-mappings.mjs';
 import {aliasFixture} from './storyboard-user-aliases.mjs';
 import {planUserAliases} from '../../features/character/qianmu-user-alias.js';
-import {planBundleUserAliases} from '../../qianmu-bundle-user-alias.js';
-import {createBundleSubjectMapReview} from '../../qianmu-bundle-subject-map.js';
+import {planBundleUserAliases} from '../../features/storyboard-bundle/qianmu-bundle-user-alias.js';
+import {createBundleSubjectMapReview} from '../../features/storyboard-bundle/qianmu-bundle-subject-map.js';
 import {captureStoryboardSubjectEvidence,storyboardSubjectTargets} from '../../qianmu-storyboard-subject-evidence.js';
 import {mappingHead,mappingBytes} from '../../qianmu-storyboard-mapping-contract.js';
 export {namespace};

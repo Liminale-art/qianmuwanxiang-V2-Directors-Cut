@@ -4,7 +4,7 @@ import {mappingHead} from '../qianmu-storyboard-mapping-contract.js';
 import {runMappingRegistry} from '../qianmu-storyboard-mapping-registry.js';
 import {runMappingImport} from '../qianmu-mapping-import.js';
 import {MAPPING_IMPORT_LIMIT,validateMappingImportInput,validateMappingImportPreview,validateMappingImportResult} from '../qianmu-mapping-import-contract.js';
-import {inspectBundleMappingReceipt} from '../qianmu-bundle-mappings.js';
+import {inspectBundleMappingReceipt} from '../features/storyboard-bundle/qianmu-bundle-mappings.js';
 import {runRestoreStorage} from '../qianmu-storyboard-restore-storage-runtime.js';
 import {renderMappingRegistry} from '../qianmu-storyboard-mapping-view.js';
 const previewAction='mapping-import-preview',applyAction='mapping-import-apply';

@@ -31,7 +31,7 @@ export async function runMappingRegistry(action,{journal,namespace,input,guard=a
   let rows;
   if(input.kind==='environment')rows=[{sourceInstance:review.source.instanceId,sourceAccount:review.source.accountId,targetInstance:review.target.instanceId,targetAccount:review.target.accountId}];
   else if(review.scope==='local-user-alias-resolution')rows=review.lineage.slice(input.offset,input.offset+24);
-  else if(review.scope==='bundle-user-alias-resolution')rows=await (await import('./qianmu-bundle-subject-map.js')).bundleSubjectMapDetailRows(review,input.offset);
+  else if(review.scope==='bundle-user-alias-resolution')rows=await (await import('./features/storyboard-bundle/qianmu-bundle-subject-map.js')).bundleSubjectMapDetailRows(review,input.offset);
   else{
     const bySource=new Map(review.rows.map(row=>[JSON.stringify([row.category,row.sourceKey]),row]));
     rows=review.lineage.slice(input.offset,input.offset+24).map(pair=>{

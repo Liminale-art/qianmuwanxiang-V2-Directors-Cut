@@ -1,8 +1,8 @@
 import {MAPPING_IMPORT_LIMIT,validateMappingImportInput,validateMappingImportPreview,validateMappingImportResult} from './qianmu-mapping-import-contract.js';
 import {parseStrictStoryboardJson} from './qianmu-storyboard-package-input.js?v=1.59.202';
 import {mappingHead,mappingBytes} from './qianmu-storyboard-mapping-contract.js';
-import {validateBundleMappingHeads,sameBundleMappingHead} from './qianmu-bundle-mapping-contract.js';
-import {inspectBundleMappingReceipt} from './qianmu-bundle-mappings.js';
+import {validateBundleMappingHeads,sameBundleMappingHead} from './features/storyboard-bundle/qianmu-bundle-mapping-contract.js';
+import {inspectBundleMappingReceipt} from './features/storyboard-bundle/qianmu-bundle-mappings.js';
 import {vibeDigest} from './features/vibe/qianmu-vibe-file.js';
 import {comfyLibraryBackupDigest as digest} from './features/comfy/qianmu-comfy-library-backup.js';
 const fail=message=>{throw Object.assign(new Error(message),{code:'storyboard_mapping_import'});};

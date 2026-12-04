@@ -6,10 +6,10 @@ import { createStoryboardEnvironmentReview } from '../qianmu-storyboard-environm
 import { randomUUID, createHash } from 'node:crypto';
 import {aliasFixture} from './fixtures/storyboard-user-aliases.mjs';
 import {captureStoryboardSubjectEvidence,storyboardSubjectTargets} from '../qianmu-storyboard-subject-evidence.js';
-import {planBundleUserAliases,bundleUserAliasPage,bundleUserAliasSummary} from '../qianmu-bundle-user-alias.js';
+import {planBundleUserAliases,bundleUserAliasPage,bundleUserAliasSummary} from '../features/storyboard-bundle/qianmu-bundle-user-alias.js';
 import {mappingReceiptsFixture} from './fixtures/storyboard-mapping-receipts.mjs';
-import {captureBundleMappings} from '../qianmu-bundle-mappings.js';
-import {bundleMappingPage} from '../qianmu-bundle-mapping-contract.js';
+import {captureBundleMappings} from '../features/storyboard-bundle/qianmu-bundle-mappings.js';
+import {bundleMappingPage} from '../features/storyboard-bundle/qianmu-bundle-mapping-contract.js';
 const namespace = 'st-user:test', sourceDigest = 'a'.repeat(64), chatHash = 'b'.repeat(64);
 const view = () => ({ namespace, sourceDigest, chatHash, ready: false, planDigest: '', conflicts: [], images: [], bindingReview: [],
   summary: { images: 1, vibeFiles: 0, workflows: { count: 1, versions: 2 }, pools: { count: 0 }, characters: { count: 0 } }, characterSummary: { added: 0, replaced: 0, kept: 0 } });

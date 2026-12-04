@@ -12,13 +12,13 @@ import { storyboardResourceOriginsPage } from './qianmu-storyboard-resource-orig
 import { createStoryboardEnvironmentReview } from './qianmu-storyboard-environment-map.js';
 import { deriveStoryboardSubjectBindings, compareMappedStoryboardSubjects, createStoryboardSubjectMapReview, validStoryboardSubjectTargetPage, assertSubjectMappingTargetsUnambiguous } from './qianmu-storyboard-subject-map.js';
 import {compareStoryboardSubjectEvidence} from './qianmu-storyboard-subject-evidence.js?v=1.59.202';
-import {planBundleUserAliases,bundleUserAliasPage,bundleUserAliasSummary,replayBundleUserAliasReceipt} from './qianmu-bundle-user-alias.js';
-import {validateBundleAliasInput} from './qianmu-bundle-user-alias-contract.js';
-import {createBundleSubjectMapReview,bundleAliasTargetsReady,BUNDLE_SUBJECT_MAP_SCOPE} from './qianmu-bundle-subject-map.js';
-import {inspectBundleMappingIndex} from './qianmu-bundle-mappings.js';
-import {bundleMappingPage} from './qianmu-bundle-mapping-contract.js';
-import {planBundleMappingRestore,restoreBundleMappings,verifyBundleMappingRestore} from './qianmu-bundle-mapping-restore.js';
-import {createBundleCarrierRestore} from './qianmu-bundle-carrier-restore.js';
+import {planBundleUserAliases,bundleUserAliasPage,bundleUserAliasSummary,replayBundleUserAliasReceipt} from './features/storyboard-bundle/qianmu-bundle-user-alias.js';
+import {validateBundleAliasInput} from './features/storyboard-bundle/qianmu-bundle-user-alias-contract.js';
+import {createBundleSubjectMapReview,bundleAliasTargetsReady,BUNDLE_SUBJECT_MAP_SCOPE} from './features/storyboard-bundle/qianmu-bundle-subject-map.js';
+import {inspectBundleMappingIndex} from './features/storyboard-bundle/qianmu-bundle-mappings.js';
+import {bundleMappingPage} from './features/storyboard-bundle/qianmu-bundle-mapping-contract.js';
+import {planBundleMappingRestore,restoreBundleMappings,verifyBundleMappingRestore} from './features/storyboard-bundle/qianmu-bundle-mapping-restore.js';
+import {createBundleCarrierRestore} from './features/storyboard-bundle/qianmu-bundle-carrier-restore.js';
 
 const fail = message => { throw Object.assign(new Error(message), { code: 'storyboard_bundle_restore', submissionState: 'not_submitted' }); };
 const hash = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);

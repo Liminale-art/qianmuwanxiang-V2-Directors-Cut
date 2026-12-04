@@ -2,8 +2,8 @@ import { parseStrictStoryboardJson } from './qianmu-storyboard-package-input.js?
 import { vibeDigest } from './features/vibe/qianmu-vibe-file.js';
 import { assertComfyRouteNamespace } from './features/comfy/qianmu-comfy-route-contract.js';
 import { sourceIdentityResponse, sourceIdentityForNamespace } from './features/chat/qianmu-source-identity-contract.js';
-import { BUNDLE_MAPPING_LIMITS, isBundleMappingEntry } from './qianmu-bundle-mapping-contract.js';
-import {isBundleCarrierEntry,isBundleCarrierOriginalEntry} from './qianmu-bundle-carriers-contract.js';
+import { BUNDLE_MAPPING_LIMITS, isBundleMappingEntry } from './features/storyboard-bundle/qianmu-bundle-mapping-contract.js';
+import {isBundleCarrierEntry,isBundleCarrierOriginalEntry} from './features/storyboard-bundle/qianmu-bundle-carriers-contract.js';
 
 // Uncompressed, length-delimited Blob sections. No archive paths, extraction, executable entries or whole-file arrayBuffer.
 export const STORYBOARD_BUNDLE_SCHEMA = 'qianmu.storyboard.bundle.v3';

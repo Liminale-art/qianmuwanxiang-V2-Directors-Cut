@@ -1,9 +1,9 @@
 import {inspectBundleMappingIndex,inspectBundleMappingReceipt} from './qianmu-bundle-mappings.js';
 import {bundleMappingEntryId,validateBundleMappingHeads,sameBundleMappingHead} from './qianmu-bundle-mapping-contract.js';
-import {mappingHead,mappingBytes} from './qianmu-storyboard-mapping-contract.js';
-import {inspectStoryboardEnvironmentReview} from './qianmu-storyboard-environment-map.js';
-import {inspectStoryboardSubjectMapReview} from './qianmu-storyboard-subject-map.js';
-import {comfyLibraryBackupDigest as digest} from './features/comfy/qianmu-comfy-library-backup.js';
+import {mappingHead,mappingBytes} from '../../qianmu-storyboard-mapping-contract.js';
+import {inspectStoryboardEnvironmentReview} from '../../qianmu-storyboard-environment-map.js';
+import {inspectStoryboardSubjectMapReview} from '../../qianmu-storyboard-subject-map.js';
+import {comfyLibraryBackupDigest as digest} from '../comfy/qianmu-comfy-library-backup.js';
 const fail=message=>{throw Object.assign(new Error(message),{code:'storyboard_bundle_mappings',submissionState:'not_submitted'});};
 const ordered=heads=>[...heads].sort((a,b)=>a.key<b.key?-1:1);
 const sourcesOrdered=heads=>[...heads].sort((a,b)=>a.key.localeCompare(b.key)||a.createdAt-b.createdAt||a.bytes-b.bytes);

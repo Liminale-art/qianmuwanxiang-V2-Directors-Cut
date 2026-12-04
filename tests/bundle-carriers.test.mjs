@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {carrierFixture,carrierPack,carrierFile,namespace} from './fixtures/bundle-carriers.mjs';
-import {captureBundleCarriers,inspectBundleCarriers,inspectBundleCarriersIndex} from '../qianmu-bundle-carriers.js';
+import {captureBundleCarriers,inspectBundleCarriers,inspectBundleCarriersIndex} from '../features/storyboard-bundle/qianmu-bundle-carriers.js';
 import {openStoryboardBundle} from '../qianmu-storyboard-bundle.js';
-import {inspectBundleMappings} from '../qianmu-bundle-mappings.js';
-import {createBundleCarrierProof,inspectBundleCarrierProof,verifyBundleCarrierMembers} from '../qianmu-bundle-carrier.js';
-import {bundleCarrierHead,bundleCarrierOriginalHead} from '../qianmu-bundle-carrier-storage-contract.js';
-import {validateBundleCarriersTransportSummary} from '../qianmu-bundle-carriers-contract.js';
+import {inspectBundleMappings} from '../features/storyboard-bundle/qianmu-bundle-mappings.js';
+import {createBundleCarrierProof,inspectBundleCarrierProof,verifyBundleCarrierMembers} from '../features/storyboard-bundle/qianmu-bundle-carrier.js';
+import {bundleCarrierHead,bundleCarrierOriginalHead} from '../features/storyboard-bundle/qianmu-bundle-carrier-storage-contract.js';
+import {validateBundleCarriersTransportSummary} from '../features/storyboard-bundle/qianmu-bundle-carriers-contract.js';
 import {comfyLibraryBackupDigest as digest} from '../features/comfy/qianmu-comfy-library-backup.js';
 import {vibeDigest} from '../features/vibe/qianmu-vibe-file.js';
 const capture=f=>captureBundleCarriers({namespace,store:f.store,mappings:f.mappings});

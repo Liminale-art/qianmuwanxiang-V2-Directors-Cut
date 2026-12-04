@@ -24,7 +24,7 @@ import {createNativeMappingJournal} from '../qianmu-mapping-journal-native.js';
 import {createNativeResourceJournal} from '../qianmu-resource-journal-native.js';
 import {createNativeMutationJournal} from '../qianmu-mutation-journal-native.js';
 import {carrierLegacyFixture} from './helpers/carrier-legacy-fixture.mjs';
-import {createNativeBundleCarrierStore} from '../qianmu-bundle-carrier-native-store.js';
+import {createNativeBundleCarrierStore} from '../features/storyboard-bundle/qianmu-bundle-carrier-native-store.js';
 import {emptyCharacterSources,characterSourceLibrary} from '../features/character/qianmu-character-source-backup.js';
 
 const clone = structuredClone;
