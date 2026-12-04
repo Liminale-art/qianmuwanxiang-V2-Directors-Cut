@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {installMemoryIndexedDB} from './helpers/reader-idb-fixture.mjs';
 import {createExcerptStore} from '../features/excerpt/qianmu-excerpt-store.js';
-import {exportExcerptBackup,readExcerptBackup,restoreExcerptBackup,mergeExcerptStudioSettings,excerptRestoreText,dropExcerptDrafts} from '../qianmu-excerpt-backup.js';
+import {exportExcerptBackup,readExcerptBackup,restoreExcerptBackup,mergeExcerptStudioSettings,excerptRestoreText,dropExcerptDrafts} from '../features/excerpt/qianmu-excerpt-backup.js';
 import {detectStorageFile,isItemPack,readZipDirectory} from '../qianmu-storage-transfer.js';
 import {BUILTIN_TEMPLATES} from '../features/excerpt/qianmu-excerpt-template.js';
 import {builtinTemplate,createDoc,schemeFromDoc} from '../features/excerpt/qianmu-excerpt-doc.js';

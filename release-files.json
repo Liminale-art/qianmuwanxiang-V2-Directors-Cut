@@ -161,7 +161,7 @@
     "vendor/gifenc-1.0.3/LICENSE",
     "vendor/gifenc-1.0.3/VENDOR.json",
     "qianmu-excerpt-studio.js",
-    "qianmu-excerpt-studio.css",
+    "features/excerpt/qianmu-excerpt-studio.css",
     "qianmu-text-collection-owner.js",
     "features/text-collection/qianmu-text-collection-host.js",
     "features/text-collection/qianmu-text-collection-source.js",
@@ -816,7 +816,7 @@
     "qianmu-storage-card.js",
     "qianmu-storage-library-transfer.js",
     "qianmu-storage-transfer.js",
-    "qianmu-excerpt-backup.js"
+    "features/excerpt/qianmu-excerpt-backup.js"
   ],
   "directories": [
     "assets",

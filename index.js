@@ -99,7 +99,7 @@ import { omitConfigConnections, prepareConfigRestore, readConfigEnvelope, readCo
 import { finishConfigRestore } from './qianmu-config-apply.js';
 import { isFilmEditorSaving, saveFilmEditorSnapshot, deleteFilmTimelineSnapshot } from './qianmu-film-editor-save.js';
 import { readCoreadPackageFile, coreadPackageSafeKey, coreadPackageRestoreMessage, applyCoreadPackageData, buildCoreadPackage, coreadPackageExportText, createCoreadImportProgress, coreadImportProgressText, createCoreadImportViewGuard, finishCoreadPackageImport } from './features/reader/qianmu-reader-package.js';
-import { dropExcerptDrafts } from './qianmu-excerpt-backup.js';
+import { dropExcerptDrafts } from './features/excerpt/qianmu-excerpt-backup.js';
 import { exportConfiguration } from './qianmu-config-export.js';
 import { exportLibraryBackup, readLibraryBackupFile, confirmLibraryRestore, FAVORITES_BACKUP_LIMITS, FAVORITE_TEXT_LIMITS } from './qianmu-library-backup.js';
 import { receiveComfyImage, resolveComfyRecoveryKey, resolveComfyCloudRecoveryKey } from './qianmu-comfy-recovery-action.js?v=1.59.440';

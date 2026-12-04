@@ -3,7 +3,7 @@ import {createDocumentSession} from './qianmu-document-session.js';
 import {createTextCollection, documentFromTextCollectionState} from './qianmu-text-collection.js';
 import {loadLocalChunk} from './qianmu-feature-runtime.js?v=1.59.425';
 import {createTextCollectionBackup, readTextCollectionBackup, prepareTextCollectionRestore} from './features/text-collection/qianmu-text-collection-backup.js';
-import {dropExcerptDrafts} from './qianmu-excerpt-backup.js';
+import {dropExcerptDrafts} from './features/excerpt/qianmu-excerpt-backup.js';
 
 const expired = () => Object.assign(new Error('收藏操作已结束，请重新打开。'), {code: 'text_collection_owner'});
 

@@ -179,7 +179,7 @@ export function createStorageLibraryTransfer({ resolveNamespace, confirm, downlo
 
   // ── 书摘成图稿（正文收藏与伴读共用；只取当前账户的）──
   const withExcerpt = async ({ namespace, guard }, work) => {
-    const [codec, { createExcerptStore }] = await Promise.all([import('./qianmu-excerpt-backup.js'), import('./features/excerpt/qianmu-excerpt-store.js')]);
+    const [codec, { createExcerptStore }] = await Promise.all([import('./features/excerpt/qianmu-excerpt-backup.js'), import('./features/excerpt/qianmu-excerpt-store.js')]);
     await guard();
     const store = createExcerptStore({ namespace });
     try { return await work(codec, store); } finally { store.close(); }

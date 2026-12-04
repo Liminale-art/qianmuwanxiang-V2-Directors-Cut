@@ -5,7 +5,7 @@ import {normalizePaletteSets, setPaletteColors, samePaletteColors, PALETTE_SET_L
 import {normalizeAvatarBind, avatarTarget} from '../features/excerpt/qianmu-excerpt-bind.js';
 import {buildAvatarPicker} from '../features/excerpt/qianmu-excerpt-picker.js';
 import {normalizeStudioSettings} from '../features/excerpt/qianmu-excerpt-doc.js';
-import {mergeExcerptStudioSettings} from '../qianmu-excerpt-backup.js';
+import {mergeExcerptStudioSettings} from '../features/excerpt/qianmu-excerpt-backup.js';
 
 test('palette sets normalize: bad colors dropped, empty sets dropped, ids unique, capped', () => {
   const sets = normalizePaletteSets([

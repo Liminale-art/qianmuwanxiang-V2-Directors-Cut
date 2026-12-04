@@ -34,7 +34,7 @@ import {createInkTool, buildInkPanel} from './features/excerpt/qianmu-excerpt-in
 
 export {excerptFields} from './features/excerpt/qianmu-excerpt-template.js';
 export {collectionExcerptSource, collectionOrigin as collectionExcerptOrigin, readerExcerptInput} from './features/excerpt/qianmu-excerpt-sources.js';
-export const EXCERPT_STUDIO_STYLESHEET = new URL('./qianmu-excerpt-studio.css', import.meta.url);
+export const EXCERPT_STUDIO_STYLESHEET = new URL('./features/excerpt/qianmu-excerpt-studio.css', import.meta.url);
 
 // 编辑页里纸不裁边：挪到纸外的部分照样画出来，由画面上的一层纱罩淡（导出与缩略图照旧裁在纸里）。
 const EDITOR_CSS = `
