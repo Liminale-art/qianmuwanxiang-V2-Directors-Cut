@@ -2,7 +2,7 @@
 // 旧包（v1–v5，以及笔记还没换算时导出的 v6）的笔记在书架条目里，恢复时走开书时同一个换算。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCoreadPackage, readCoreadPackageFile, applyCoreadPackageData } from '../qianmu-reader-package.js';
+import { buildCoreadPackage, readCoreadPackageFile, applyCoreadPackageData } from '../features/reader/qianmu-reader-package.js';
 import { createProjection } from '../features/reader/qianmu-reader-model.js';
 import { convertLegacyNotes } from '../features/reader/qianmu-reader-notes.js';
 

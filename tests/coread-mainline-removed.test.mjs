@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
-const [source, centerView, css, bridge, yimuRuntime, yimuView] = await Promise.all(['../index.js', '../qianmu-reader-center-view.js',
+const [source, centerView, css, bridge, yimuRuntime, yimuView] = await Promise.all(['../index.js', '../features/reader/qianmu-reader-center-view.js',
   '../style.css', '../qianmu-yimu-companion.js', '../yimu/companion-runtime.mjs', '../yimu/companion-view.mjs'].map(read));
 
 test('the reader no longer injects its own memory into the story chat', () => {

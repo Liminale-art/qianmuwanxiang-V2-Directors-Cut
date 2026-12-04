@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import * as reader from '../qianmu-reader.js';
-import * as identityView from '../qianmu-reader-identity-view.js';
+import * as identityView from '../features/reader/qianmu-reader-identity-view.js';
 import {readFile} from 'node:fs/promises';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 

@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
 import * as reader from '../qianmu-reader.js';
-import * as comic from '../qianmu-reader-comic.js';
-import { READER_CHAT_INDEX_SLOT } from '../qianmu-reader-chat-sync.js';
-import { applyCoreadPackageData, createCoreadImportProgress } from '../qianmu-reader-package.js';
+import * as comic from '../features/reader/qianmu-reader-comic.js';
+import { READER_CHAT_INDEX_SLOT } from '../features/reader/qianmu-reader-chat-sync.js';
+import { applyCoreadPackageData, createCoreadImportProgress } from '../features/reader/qianmu-reader-package.js';
 import { storyboardFunctionSource as section } from './helpers/storyboard-form-fixture.mjs';
 import { createCoreadRecordsFixture } from './helpers/coread-center-fixture.mjs';
 
@@ -25,7 +25,7 @@ const reply = (from, to, extra = {}) => ({
 test('the module is re-exported through the lazily loaded reader module and listed for release', async () => {
   for (const name of Object.keys(comic)) assert.equal(reader[name], comic[name], name);
   const release = JSON.parse(await read('release-files.json'));
-  assert.ok(release.files.includes('qianmu-reader-comic.js'));
+  assert.ok(release.files.includes('features/reader/qianmu-reader-comic.js'));
 });
 
 test('record validation: fixed shape, bad input dropped, never throws', () => {
@@ -63,7 +63,7 @@ test('record keys are reserved and agree with the storage and package modules', 
   assert.equal(comic.isComicRecordKey('comic::book-1'), true);
   assert.equal(comic.isComicRecordKey('scope::book-1'), false);
   assert.equal(comic.isComicRecordKey(null), false);
-  const store = await read('qianmu-blobstore.js'), pack = await read('qianmu-reader-package.js');
+  const store = await read('qianmu-blobstore.js'), pack = await read('features/reader/qianmu-reader-package.js');
   assert.match(store, new RegExp(`const READER_BOOK_RECORD_PREFIX = '${comic.COMIC_RECORD_PREFIX}';`));
   assert.match(pack, new RegExp(`startsWith\\('${comic.COMIC_RECORD_PREFIX}'\\)`));
 });

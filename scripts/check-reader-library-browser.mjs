@@ -11,7 +11,7 @@ import {checkBookDeleteBrowser} from '../tests/helpers/coread-book-delete-browse
 import {checkShelfRefinementBrowser} from '../tests/helpers/coread-shelf-refinement-browser.mjs';
 import {checkCollectionDeleteBrowser} from '../tests/helpers/coread-collection-delete-browser.mjs';
 const require=createRequire(import.meta.url),{chromium}=require(process.env.QIANMU_PLAYWRIGHT_MODULE||'playwright');
-const css=(await readFile(new URL('../style.css',import.meta.url),'utf8'))+'\n'+(await readFile(new URL('../qianmu-theme-skins.css',import.meta.url),'utf8')),view=await readFile(new URL('../qianmu-reader-library-view.js',import.meta.url),'utf8');
+const css=(await readFile(new URL('../style.css',import.meta.url),'utf8'))+'\n'+(await readFile(new URL('../qianmu-theme-skins.css',import.meta.url),'utf8')),view=await readFile(new URL('../features/reader/qianmu-reader-library-view.js',import.meta.url),'utf8');
 const utils=await readFile(new URL('../qianmu-storyboard-utils.js',import.meta.url),'utf8'),icons=await readFile(new URL('../qianmu-icon-renderer.js',import.meta.url),'utf8');
 const functions=libraryFunctions+'\n'+['coreadMoveBooksToCollection','loadShelfCovers','bindLibraryBookDrag','bindLibraryViewEvents'].map(section).join('\n');
 await mkdir(new URL('../dist/local-qa/',import.meta.url),{recursive:true});

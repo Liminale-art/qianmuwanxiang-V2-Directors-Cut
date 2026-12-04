@@ -4,7 +4,7 @@ import {applyPreparedConfig} from '../qianmu-config-apply.js';
 import {createConfigUndoSlot} from '../qianmu-config-undo.js';
 import {createConfigUndoAction} from '../qianmu-config-undo-action.js';
 import {createStorageCleanupSession} from '../qianmu-storage-cleanup-session.js';
-import {applyCoreadPackageData,finishCoreadPackageImport} from '../qianmu-reader-package.js';
+import {applyCoreadPackageData,finishCoreadPackageImport} from '../features/reader/qianmu-reader-package.js';
 
 // Real module coordination with in-memory originals, not a server persistence test.
 function fixture(){

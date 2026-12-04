@@ -3,9 +3,9 @@
 // 排版文档 docs/、脚注表 footnotes.json、样式 css/、字体 fonts/、原书文件 source/），另有 prefs.json
 // 与 shared/（语音、认不出属于哪本书的条目、检索记录）。逐条以 Blob 写入，不拼成一份大 JSON，也不转 base64。v1–v5 的单个 JSON
 // 照常能恢复；它们的笔记还在书架条目的 notes 里，恢复时经 notesFromLegacy 换成笔记记录（与开书时的一次性换算同一条路）。
-import {parseBoundedJson,base64DecodedLength} from './qianmu-json-input.js';
-import {buildZip,isStoragePack,readZipDirectory,zipEntryBlob} from './qianmu-storage-transfer.js?v=1.59.662';
-import {safeImageBlob} from './features/reader/qianmu-reader-media.js';
+import {parseBoundedJson,base64DecodedLength} from '../../qianmu-json-input.js';
+import {buildZip,isStoragePack,readZipDirectory,zipEntryBlob} from '../../qianmu-storage-transfer.js?v=1.59.662';
+import {safeImageBlob} from './qianmu-reader-media.js';
 export const COREAD_PACKAGE_LIMITS = Object.freeze({bytes:256*1048576,depth:40,nodes:500000});
 // v6 每个条目各自的上限（JSON 解析前按目录里记的大小先拦）。向量条目数字多，节点上限放宽，字节上限不变。
 export const COREAD_ZIP_LIMITS = Object.freeze({json:64*1048576,media:512*1048576,depth:40,nodes:8000000});

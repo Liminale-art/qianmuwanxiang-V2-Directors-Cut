@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildCoreadPackage,readCoreadPackageFile,applyCoreadPackageData,createCoreadImportProgress,finishCoreadPackageImport} from '../qianmu-reader-package.js';
+import {buildCoreadPackage,readCoreadPackageFile,applyCoreadPackageData,createCoreadImportProgress,finishCoreadPackageImport} from '../features/reader/qianmu-reader-package.js';
 import {buildZip,readZipDirectory,zipEntryBlob} from '../qianmu-storage-transfer.js';
 import {omitConfigConnections,restoreConfigConnections,readConfigFile,readConfigEnvelope} from '../qianmu-config-connections.js';
 import {applyPreparedConfig} from '../qianmu-config-apply.js';

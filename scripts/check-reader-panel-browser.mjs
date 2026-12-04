@@ -7,7 +7,7 @@ import {coreadPanelFunctions} from '../tests/helpers/coread-panel-fixture.mjs';
 import {storyboardFunctionSource as section} from '../tests/helpers/storyboard-form-fixture.mjs';
 const require=createRequire(import.meta.url),{chromium}=require(process.env.QIANMU_PLAYWRIGHT_MODULE||'playwright');
 const source=await readFile(new URL('../index.js',import.meta.url),'utf8'),css=await readFile(new URL('../style.css',import.meta.url),'utf8');
-const view=await readFile(new URL('../qianmu-reader-panel-view.js',import.meta.url),'utf8'),icons=await readFile(new URL('../qianmu-icon-renderer.js',import.meta.url),'utf8');
+const view=await readFile(new URL('../features/reader/qianmu-reader-panel-view.js',import.meta.url),'utf8'),icons=await readFile(new URL('../qianmu-icon-renderer.js',import.meta.url),'utf8');
 const between=(a,b)=>{const start=source.indexOf(a),end=source.indexOf(b,start+a.length);assert.ok(start>=0&&end>start);return source.slice(start,end);};
 const shell=between('      <!-- 目录 / 笔记 / 书签 抽屉','      <!-- 对话抽屉');
 const events=between('  // 抽屉内 目录/笔记/书签 切页','  // 笔记编辑浮层：');

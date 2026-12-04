@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {applyCoreadPackageData,createCoreadImportProgress} from '../qianmu-reader-package.js';
+import {applyCoreadPackageData,createCoreadImportProgress} from '../features/reader/qianmu-reader-package.js';
 import {isPlainObject} from '../qianmu-storyboard-utils.js';
 // 解出的媒体是真 Blob；图片与封面按文件头认类型，所以带 PNG 文件头（包里写的类型不算数）
 const PNG=Uint8Array.of(0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A);

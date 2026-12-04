@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
-const centerView = await readFile(new URL('../qianmu-reader-center-view.js', import.meta.url), 'utf8');
+const centerView = await readFile(new URL('../features/reader/qianmu-reader-center-view.js', import.meta.url), 'utf8');
 const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
 const store = await readFile(new URL('../qianmu-blobstore.js', import.meta.url), 'utf8');
-const packageData = await readFile(new URL('../qianmu-reader-package.js', import.meta.url), 'utf8');
+const packageData = await readFile(new URL('../features/reader/qianmu-reader-package.js', import.meta.url), 'utf8');
 
 assert.match(css, /@media \(max-width: 620px\)[\s\S]*\.sd-reader-lib-grid \.sd-reader-grid\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/, '移动端和窄屏书架必须固定一行三本');
 

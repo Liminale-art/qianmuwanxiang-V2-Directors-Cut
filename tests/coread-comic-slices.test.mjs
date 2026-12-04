@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planComicSlices, comicSliceText, COMIC_SLICE_PAGES } from '../qianmu-reader-comic.js';
+import { planComicSlices, comicSliceText, COMIC_SLICE_PAGES } from '../features/reader/qianmu-reader-comic.js';
 
 const seg = (from, to, extra = {}) => ({ fromPage: from, toPage: to, summary: `总结${from}-${to}`, keywords: [`k${from}`], updatedAt: from, ...extra });
 const record = (...segments) => ({ segments });

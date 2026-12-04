@@ -9,10 +9,10 @@ test('governed UI boundaries use the real ESM parser/linker without executing ap
   const report=JSON.parse(stdout);
   assert.equal(report.modules,19);
   assert.equal('qianmu-reader-book-cleanup.js' in report.dependencies,false);
-  assert.deepEqual(report.dependencies['qianmu-reader-identity-view.js'],[]);
-  assert.deepEqual(report.dependencies['qianmu-reader-center-view.js'],[]);
-  assert.deepEqual(report.dependencies['qianmu-reader-panel-view.js'],[]);
-  assert.deepEqual(report.dependencies['qianmu-reader-library-view.js'],[]);
+  assert.deepEqual(report.dependencies['features/reader/qianmu-reader-identity-view.js'],[]);
+  assert.deepEqual(report.dependencies['features/reader/qianmu-reader-center-view.js'],[]);
+  assert.deepEqual(report.dependencies['features/reader/qianmu-reader-panel-view.js'],[]);
+  assert.deepEqual(report.dependencies['features/reader/qianmu-reader-library-view.js'],[]);
   assert.equal(report.linked,true);
   assert.equal(report.executed,false);
   assert.equal(report.negativeFixtures,13);

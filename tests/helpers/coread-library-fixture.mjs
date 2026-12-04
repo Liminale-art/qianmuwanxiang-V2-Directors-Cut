@@ -1,5 +1,5 @@
 import vm from 'node:vm';
-import * as libraryView from '../../qianmu-reader-library-view.js';
+import * as libraryView from '../../features/reader/qianmu-reader-library-view.js';
 import * as shelf from '../../features/reader/qianmu-reader-shelf.js';
 import {htmlEscape,readerCoverPlaceholder} from '../../qianmu-storyboard-utils.js';
 import {storyboardFunctionSource as section} from './storyboard-form-fixture.mjs';

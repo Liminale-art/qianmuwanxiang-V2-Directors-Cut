@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createCoreadPanelFixture,panelEscape} from './helpers/coread-panel-fixture.mjs';
-import {coreadNoteMatches} from '../qianmu-reader-panel-view.js';
+import {coreadNoteMatches} from '../features/reader/qianmu-reader-panel-view.js';
 
 test('search uses note content rather than surrounding buttons dates or chapter labels',()=>{
   const note={kind:'highlight',chapterIndex:0,at:1,text:'A tree',annotation:'Thought',tags:['Green']};

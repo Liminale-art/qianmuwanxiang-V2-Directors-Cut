@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import * as identityView from '../qianmu-reader-identity-view.js';
+import * as identityView from '../features/reader/qianmu-reader-identity-view.js';
 import {renderCharacterArchive} from '../qianmu-character-archive-view.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 

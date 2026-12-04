@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildCoreadPackage,coreadPackageExportText} from '../qianmu-reader-package.js';
+import {buildCoreadPackage,coreadPackageExportText} from '../features/reader/qianmu-reader-package.js';
 import {readZipDirectory,zipEntryBlob} from '../qianmu-storage-transfer.js';
 
 const png = text => new Blob([text], {type:'image/png'});

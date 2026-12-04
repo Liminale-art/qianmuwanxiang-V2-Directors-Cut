@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {finishCoreadPackageImport,createCoreadImportProgress} from '../qianmu-reader-package.js';
+import {finishCoreadPackageImport,createCoreadImportProgress} from '../features/reader/qianmu-reader-package.js';
 function fixture(){
   const books=[{id:'already-committed'}],nested={profile:'local'},reader={books,enabled:true,fontSize:16,nested},calls=[],notices=[];
   const progress={...createCoreadImportProgress(),ok:1};

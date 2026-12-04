@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
-const centerView = await readFile(new URL('../qianmu-reader-center-view.js', import.meta.url), 'utf8');
+const centerView = await readFile(new URL('../features/reader/qianmu-reader-center-view.js', import.meta.url), 'utf8');
 const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
 // 阅读页外壳的标记 S3 起在 features/reader/qianmu-reader-stage-view.js
 const stageView = await readFile(new URL('../features/reader/qianmu-reader-stage-view.js', import.meta.url), 'utf8');

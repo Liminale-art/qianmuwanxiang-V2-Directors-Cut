@@ -8,7 +8,7 @@
 // account when the reader asks for it with remove(keys) — deleting a book together with its memory — and
 // `store.delete` lets other devices drop their copy; `onRemoved(keys)` tells the reader which ones went.
 // IndexedDB stays the working copy; nothing else in the reader changes.
-import { createAccountMirror, accountMirrorSlot, portableJson } from './qianmu-account-mirror.js';
+import { createAccountMirror, accountMirrorSlot, portableJson } from '../../qianmu-account-mirror.js';
 
 export const READER_CHAT_INDEX_SLOT = 'reader-chats';
 const SLOT_PREFIX = 'reader-chat-';

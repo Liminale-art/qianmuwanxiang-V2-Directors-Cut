@@ -41,7 +41,7 @@ try {
         const [utils, { createQianmuAppearanceSession }, { updateAppearancePreferences }, { applyQianmuIcons }, sources, identityView, archiveView] = await Promise.all([
             import('/qianmu-storyboard-utils.js'), import('/qianmu-appearance-session.js'),
             import('/qianmu-appearance-settings.js'), import('/qianmu-icon-renderer.js'), import('/qianmu-st-context-sources.js'),
-            import('/qianmu-reader-identity-view.js'), import('/qianmu-character-archive-view.js'),
+            import('/features/reader/qianmu-reader-identity-view.js'), import('/qianmu-character-archive-view.js'),
         ]);
         for (const name of ['htmlEscape', 'infoTag', 'uniqueClean', 'isNoisePresetName', 'escapeRegExp', 'groupByFolder', 'estimateTokens']) window[name] = utils[name];
         Object.assign(window, {

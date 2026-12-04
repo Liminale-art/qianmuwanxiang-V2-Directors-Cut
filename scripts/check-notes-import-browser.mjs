@@ -223,7 +223,7 @@ try{
     }finally{if(descriptor)Object.defineProperty(window,'indexedDB',descriptor);else delete window.indexedDB;}
     await api.clearTemporaryQianmuNotes();
     check('restoring storage recovers original account notes without invented fallback entries',(await read()).some(n=>n.id==='original')&&!(await read()).some(n=>n.id==='temporary'||n.id==='no-storage'));
-    const {createCoreadImportViewGuard,prepareCoreadPackageExport,readCoreadPackageFile,applyCoreadPackageData,createCoreadImportProgress,finishCoreadPackageImport}=await import('/qianmu-reader-package.js');
+    const {createCoreadImportViewGuard,prepareCoreadPackageExport,readCoreadPackageFile,applyCoreadPackageData,createCoreadImportProgress,finishCoreadPackageImport}=await import('/features/reader/qianmu-reader-package.js');
     const atomicKey='reader-atomic',put=IDBObjectStore.prototype.put;
     const originalPair=async()=>{await writer.putBook(atomicKey,{meta:{id:atomicKey,title:'old title',progress:12},fullText:'old prose'});await writer.putCover(atomicKey,new Blob(['old cover']));};
     for(const failure of ['reader_books','reader_covers','synchronous-cover']){

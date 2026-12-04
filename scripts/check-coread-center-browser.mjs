@@ -11,7 +11,7 @@ import {normalizeCoreadSource,COREAD_PROMPT_KINDS,COREAD_PROMPT_LABELS} from '..
 const require=createRequire(import.meta.url),{chromium}=require(process.env.QIANMU_PLAYWRIGHT_MODULE||'playwright');
 const source=await readFile(new URL('../index.js',import.meta.url),'utf8');
 const css=await readFile(new URL('../style.css',import.meta.url),'utf8');
-const view=await readFile(new URL('../qianmu-reader-center-view.js',import.meta.url),'utf8');
+const view=await readFile(new URL('../features/reader/qianmu-reader-center-view.js',import.meta.url),'utf8');
 const icons=await readFile(new URL('../qianmu-icon-renderer.js',import.meta.url),'utf8');
 function between(start,end){const a=source.indexOf(start),b=source.indexOf(end,a+start.length);assert.ok(a>=0&&b>a,`Missing event branch: ${start}`);return source.slice(a,b);}
 const click=between("    if (e.target.closest('.sd-reader-tour-skip'))", "    if (e.target.closest('.sd-reader-guide-replay'))");

@@ -5,7 +5,7 @@
 // 镜像到一份 ST 账户文件，跨设备照旧能看到。规则沿用那里：哪边改过听哪边；两边都改过，较晚写入（updatedAt）
 // 的一份生效，另一份留在本机「冲突」仓里。删书时阅读器调 remove([bookId])，其他设备一并删掉。
 // 时延：开书时取回较新的一份，写入后排一轮上传。
-import { createAccountMirror, accountMirrorSlot, portableJson } from './qianmu-account-mirror.js';
+import { createAccountMirror, accountMirrorSlot, portableJson } from '../../qianmu-account-mirror.js';
 
 export const READER_NOTES_INDEX_SLOT = 'reader-notes';
 const SLOT_PREFIX = 'reader-notes-';

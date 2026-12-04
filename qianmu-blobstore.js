@@ -12,7 +12,7 @@ const STORE_FAVORITES = 'favorites'; // key: 收藏 id  value: { blob, meta, lab
 const STORE_BOOKS = 'reader_books';        // key: bookId   value: { meta:{title,author,...}, fullText, chapters:[], createdAt }（重正文，懒取）
 const STORE_COVERS = 'reader_covers';      // key: bookId   value: Blob（封面图）
 const STORE_CHATS = 'reader_chats';        // key: bucketKey value: { messages:[], summaries:[], cursor, names, updatedAt }（陪读会话）
-const READER_BOOK_RECORD_PREFIX = 'comic::';   // 同仓里按书存的漫画页稿（键 comic::书，见 qianmu-reader-comic.js），不属于任何聊天
+const READER_BOOK_RECORD_PREFIX = 'comic::';   // 同仓里按书存的漫画页稿（键 comic::书，见 features/reader/qianmu-reader-comic.js），不属于任何聊天
 const STORE_RETLOG = 'reader_retlog';      // key: 自增id    value: { bookId, query, candidates:[], injected:[], at }（检索日志·环形）
 // ── 伴读模块（v3 新增）──
 const STORE_IMAGES = 'reader_images';      // key: `${bookId}::${n}` value: Blob（书内插图·正文占位符 ⟦img:n⟧ 引用）

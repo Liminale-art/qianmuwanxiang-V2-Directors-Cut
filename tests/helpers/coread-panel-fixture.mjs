@@ -1,5 +1,5 @@
 import vm from 'node:vm';
-import * as panelView from '../../qianmu-reader-panel-view.js';
+import * as panelView from '../../features/reader/qianmu-reader-panel-view.js';
 import {storyboardFunctionSource as section} from './storyboard-form-fixture.mjs';
 
 export const coreadPanelFunctions=['renderReaderVoiceClips','renderReaderNotes','renderReaderMarks'].map(section).join('\n');

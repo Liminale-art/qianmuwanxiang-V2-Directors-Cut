@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {configRestoreGuard} from '../qianmu-config-connections.js';
-import {readCoreadPackageFile,coreadPackageSafeKey,COREAD_PACKAGE_LIMITS,createCoreadImportProgress,coreadImportProgressText} from '../qianmu-reader-package.js';
+import {readCoreadPackageFile,coreadPackageSafeKey,COREAD_PACKAGE_LIMITS,createCoreadImportProgress,coreadImportProgressText} from '../features/reader/qianmu-reader-package.js';
 import {isPlainObject,clone} from '../qianmu-storyboard-utils.js';
 import {storyboardFunctionSource as source} from './helpers/storyboard-form-fixture.mjs';
 const file=text=>({size:Buffer.byteLength(text),text:async()=>text});

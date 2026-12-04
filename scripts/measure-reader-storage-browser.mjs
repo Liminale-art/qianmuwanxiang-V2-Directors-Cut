@@ -13,15 +13,15 @@ try{
         const url=new URL(route.request().url());
         if(url.href==='https://qianmu.test/')return route.fulfill({contentType:'text/html',body:'<!doctype html>'});
         if(url.href==='https://qianmu.test/reader-storage-probe-worker.js')return route.fulfill({contentType:'application/javascript',body:`
-          import {readCoreadPackageFile} from './qianmu-reader-package.js';
+          import {readCoreadPackageFile} from './features/reader/qianmu-reader-package.js';
           self.onmessage=async event=>{try{self.postMessage({value:await readCoreadPackageFile(event.data)});}catch(error){self.postMessage({error:error.message});}finally{self.close();}};
         `});
-        if(url.origin==='https://qianmu.test'&&['/qianmu-reader-package.js','/qianmu-blobstore.js','/qianmu-json-input.js'].includes(url.pathname))return route.fulfill({contentType:'application/javascript',body:await readFile(new URL('..'+url.pathname,import.meta.url))});
+        if(url.origin==='https://qianmu.test'&&['/features/reader/qianmu-reader-package.js','/qianmu-blobstore.js','/qianmu-json-input.js'].includes(url.pathname))return route.fulfill({contentType:'application/javascript',body:await readFile(new URL('..'+url.pathname,import.meta.url))});
         external++;return route.abort();
       });
       const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));await page.goto('https://qianmu.test/');
       results.push(await page.evaluate(async workload=>{
-        const db=await import('/qianmu-blobstore.js'),pack=await import('/qianmu-reader-package.js');
+        const db=await import('/qianmu-blobstore.js'),pack=await import('/features/reader/qianmu-reader-package.js');
         const text='x'.repeat(workload.textMiB*1048576/workload.books),state={books:[]};let saves=0;
         const file=new File([JSON.stringify({type:'qianmu-coread',version:5,books:Array.from({length:workload.books},(_,i)=>({meta:{id:'synthetic-'+i,title:'Synthetic '+i,progress:42,hasCover:false},fullText:text}))})],'synthetic-reader.json',{type:'application/json'});
         async function measure(action){

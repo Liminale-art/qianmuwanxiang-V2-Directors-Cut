@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import * as utils from '../qianmu-storyboard-utils.js';
 import { groupPresetNames } from '../qianmu-st-context-sources.js';
-import { renderCoreadIdentityView } from '../qianmu-reader-identity-view.js';
+import { renderCoreadIdentityView } from '../features/reader/qianmu-reader-identity-view.js';
 import { storyboardFunctionSource } from './helpers/storyboard-form-fixture.mjs';
 
 function fixture({ current = '', names = [], selected = [] } = {}) {

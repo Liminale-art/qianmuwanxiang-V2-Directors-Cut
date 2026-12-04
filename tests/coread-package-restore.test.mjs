@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {coreadPackageRestoreMessage,readCoreadPackageFile} from '../qianmu-reader-package.js';
+import {coreadPackageRestoreMessage,readCoreadPackageFile} from '../features/reader/qianmu-reader-package.js';
 
 test('restore scope explains every affected store without treating overwritten originals as copies',async()=>{
   const data=await readCoreadPackageFile(new Blob([JSON.stringify({type:'qianmu-coread',version:5,

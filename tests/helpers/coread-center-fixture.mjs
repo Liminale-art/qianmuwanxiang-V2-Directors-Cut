@@ -1,5 +1,5 @@
 import vm from 'node:vm';
-import * as centerView from '../../qianmu-reader-center-view.js';
+import * as centerView from '../../features/reader/qianmu-reader-center-view.js';
 import {normalizeCoreadSource,coreadUncoveredTextRanges,COREAD_PROMPT_KINDS,COREAD_PROMPT_LABELS} from '../../qianmu-reader.js';
 import {uniqueClean} from '../../qianmu-storyboard-utils.js';
 import {storyboardFunctionSource as section} from './storyboard-form-fixture.mjs';

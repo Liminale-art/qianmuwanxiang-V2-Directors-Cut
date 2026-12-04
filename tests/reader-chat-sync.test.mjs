@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createReaderChatSync, readerChatSlot, READER_CHAT_INDEX_SLOT } from '../qianmu-reader-chat-sync.js';
+import { createReaderChatSync, readerChatSlot, READER_CHAT_INDEX_SLOT } from '../features/reader/qianmu-reader-chat-sync.js';
 
 // In-memory IndexedDB with named object stores (keyPath `id`), enough for the sync memory.
 function fakeIndexedDB() {

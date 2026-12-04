@@ -21,10 +21,10 @@ const rules = {
   'qianmu-focus-export.js': [],
   'qianmu-focus-cue-records.js': [],
   'qianmu-focus-drawer.js': [],
-  'qianmu-reader-identity-view.js': [],
-  'qianmu-reader-center-view.js': [],
-  'qianmu-reader-panel-view.js': [],
-  'qianmu-reader-library-view.js': [],
+  'features/reader/qianmu-reader-identity-view.js': [],
+  'features/reader/qianmu-reader-center-view.js': [],
+  'features/reader/qianmu-reader-panel-view.js': [],
+  'features/reader/qianmu-reader-library-view.js': [],
 };
 if (!vm.SourceTextModule) throw new Error('Run this development check with --experimental-vm-modules.');
 // Intentional cache-busting entry addresses; still exactly one identity per module.
@@ -63,13 +63,13 @@ assert.throws(()=>inspect(change('qianmu-focus-time.js',"export * from './qianmu
 assert.throws(()=>inspect(change('qianmu-focus-history.js',"import './qianmu-focus-time.js?v=other';"),entry),/boundary changed/);
 assert.throws(()=>inspect(change('qianmu-focus-time.js','export function broken('),entry),{name:'SyntaxError'});
 assert.throws(()=>inspect(sources,entry+"\nimport './qianmu-focus-time.js?v=other';"),/canonical module identity/);
-assert.throws(()=>inspect(change('qianmu-reader-identity-view.js',"import './index.js';"),entry),/boundary changed/);
-assert.throws(()=>inspect(sources,entry+"\nimport './qianmu-reader-identity-view.js?v=other';"),/canonical module identity/);
-assert.throws(()=>inspect(change('qianmu-reader-center-view.js',"import './index.js';"),entry),/boundary changed/);
-assert.throws(()=>inspect(sources,entry+"\nimport './qianmu-reader-center-view.js?v=other';"),/canonical module identity/);
-assert.throws(()=>inspect(change('qianmu-reader-panel-view.js',"import './index.js';"),entry),/boundary changed/);
-assert.throws(()=>inspect(sources,entry+"\nimport './qianmu-reader-panel-view.js?v=other';"),/canonical module identity/);
-assert.throws(()=>inspect(change('qianmu-reader-library-view.js',"import './index.js';"),entry),/boundary changed/);
-assert.throws(()=>inspect(sources,entry+"\nimport './qianmu-reader-library-view.js?v=other';"),/canonical module identity/);
+assert.throws(()=>inspect(change('features/reader/qianmu-reader-identity-view.js',"import './index.js';"),entry),/boundary changed/);
+assert.throws(()=>inspect(sources,entry+"\nimport './features/reader/qianmu-reader-identity-view.js?v=other';"),/canonical module identity/);
+assert.throws(()=>inspect(change('features/reader/qianmu-reader-center-view.js',"import './index.js';"),entry),/boundary changed/);
+assert.throws(()=>inspect(sources,entry+"\nimport './features/reader/qianmu-reader-center-view.js?v=other';"),/canonical module identity/);
+assert.throws(()=>inspect(change('features/reader/qianmu-reader-panel-view.js',"import './index.js';"),entry),/boundary changed/);
+assert.throws(()=>inspect(sources,entry+"\nimport './features/reader/qianmu-reader-panel-view.js?v=other';"),/canonical module identity/);
+assert.throws(()=>inspect(change('features/reader/qianmu-reader-library-view.js',"import './index.js';"),entry),/boundary changed/);
+assert.throws(()=>inspect(sources,entry+"\nimport './features/reader/qianmu-reader-library-view.js?v=other';"),/canonical module identity/);
 assert.doesNotThrow(()=>inspect(change('qianmu-focus-time.js',sources['qianmu-focus-time.js']+"\n// import './index.js';\nthrow new Error('must not execute');"),entry));
 console.log(JSON.stringify({modules:Object.keys(rules).length,linked:true,executed:false,negativeFixtures:13,nonExecutionFixture:true,scope:'static imports/re-exports and canonical entry paths only',dependencies:rules}));

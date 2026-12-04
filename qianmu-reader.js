@@ -3,7 +3,7 @@
 // 仅负责把「一段文本/一个文件」变成可阅读的章节结构 + 可召回的切片，召回打分另由调用方组合。
 // 漫画识图的纯逻辑单独成文件，随本模块一并按需载入；坐标投影与笔记形状也一样。
 import { sniffImageType } from './features/reader/qianmu-reader-media.js';
-export * from './qianmu-reader-comic.js';
+export * from './features/reader/qianmu-reader-comic.js';
 export * from './features/reader/qianmu-reader-model.js';
 export * from './features/reader/qianmu-reader-notes.js';
 // S2 新导入：EPUB／TXT → 预览 → 书记录 v2 与各附属仓条目；目录抽屉的行；导入预览表单。

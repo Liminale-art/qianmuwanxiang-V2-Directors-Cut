@@ -1,7 +1,7 @@
 // S2 新书进整包 v6：docs/、footnotes.json、css/、fonts/、source/ 随书走；预检拦坏条目；排版文档解析不了的书整本跳过。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCoreadPackage, readCoreadPackageFile, applyCoreadPackageData, createCoreadImportProgress } from '../qianmu-reader-package.js';
+import { buildCoreadPackage, readCoreadPackageFile, applyCoreadPackageData, createCoreadImportProgress } from '../features/reader/qianmu-reader-package.js';
 import { buildZip, readZipDirectory, zipEntryBlob } from '../qianmu-storage-transfer.js';
 import { parseXmlOrNull } from './helpers/xml-tree.mjs';
 

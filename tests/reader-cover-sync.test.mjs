@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import * as realStore from '../qianmu-blobstore.js';
-import { createReaderCoverSync, READER_COVER_INDEX_SLOT, READER_COVER_MAX_BYTES } from '../qianmu-reader-cover-sync.js';
+import { createReaderCoverSync, READER_COVER_INDEX_SLOT, READER_COVER_MAX_BYTES } from '../features/reader/qianmu-reader-cover-sync.js';
 import { accountMirrorSlot } from '../qianmu-account-mirror.js';
 import { installMemoryIndexedDB } from './helpers/reader-idb-fixture.mjs';
 
@@ -176,5 +176,5 @@ test('the entry mirrors covers in the background, after a cover is saved, after 
   assert.match(entry, /auditOrphanedReaderBlobs\(\{shelfBookIds:\(settings\?\.coread\?\.books\|\|\[\]\)\.map\(book=>book\?\.id\)\}\)/);
   assert.match(entry, /clearOrphanedReaderBlobs\(\{check:\(\)=>cleanup\.check\(\),shelfBookIds:coreadShelfBookIds\(\)\}\)/);
   const files = JSON.parse(await readFile(new URL('../release-files.json', import.meta.url), 'utf8'));
-  assert.ok(JSON.stringify(files).includes('"qianmu-reader-cover-sync.js"'), 'the new module ships');
+  assert.ok(JSON.stringify(files).includes('"features/reader/qianmu-reader-cover-sync.js"'), 'the new module ships');
 });

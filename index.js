@@ -20,10 +20,10 @@ import {createBrowserCredentialStore} from './qianmu-browser-credentials.js?v=1.
 import {showPendingPanel} from './qianmu-pending-panel.js?v=1.59.520';
 import {attachSettingsPersistence} from './qianmu-settings-persistence.js?v=1.59.528';
 import {createSettingsSidecars} from './qianmu-settings-sidecars.js?v=1.59.529';
-import {createReaderChatSync} from './qianmu-reader-chat-sync.js?v=1.59.531';
+import {createReaderChatSync} from './features/reader/qianmu-reader-chat-sync.js?v=1.59.531';
 import {createTtsFavoritesSync} from './qianmu-tts-favorites-sync.js?v=1.59.531';
-import {createReaderCoverSync} from './qianmu-reader-cover-sync.js?v=1.59.662';
-import {createReaderNotesSync} from './qianmu-reader-notes-sync.js';
+import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.662';
+import {createReaderNotesSync} from './features/reader/qianmu-reader-notes-sync.js';
 import {scheduleQianmuIdlePreload} from './qianmu-idle-preload.js?v=1.59.484';
 globalThis.qianmuPerf ||= createPerfProbe();
 // 本机大文件库按 ST 账户隔离（规则见 qianmu-blobstore.js）。须在任何读写之前注入。
@@ -98,7 +98,7 @@ import {renderEnsembleRoutePanel,ensembleRouteTargets} from './qianmu-ensemble-r
 import { omitConfigConnections, prepareConfigRestore, readConfigEnvelope, readConfigFile, configRestoreGate, configRestoreGuard, configRestoreSummary, resetConfigConnectionSession } from './qianmu-config-connections.js';
 import { finishConfigRestore } from './qianmu-config-apply.js';
 import { isFilmEditorSaving, saveFilmEditorSnapshot, deleteFilmTimelineSnapshot } from './qianmu-film-editor-save.js';
-import { readCoreadPackageFile, coreadPackageSafeKey, coreadPackageRestoreMessage, applyCoreadPackageData, buildCoreadPackage, coreadPackageExportText, createCoreadImportProgress, coreadImportProgressText, createCoreadImportViewGuard, finishCoreadPackageImport } from './qianmu-reader-package.js';
+import { readCoreadPackageFile, coreadPackageSafeKey, coreadPackageRestoreMessage, applyCoreadPackageData, buildCoreadPackage, coreadPackageExportText, createCoreadImportProgress, coreadImportProgressText, createCoreadImportViewGuard, finishCoreadPackageImport } from './features/reader/qianmu-reader-package.js';
 import { dropExcerptDrafts } from './qianmu-excerpt-backup.js';
 import { exportConfiguration } from './qianmu-config-export.js';
 import { exportLibraryBackup, readLibraryBackupFile, confirmLibraryRestore, FAVORITES_BACKUP_LIMITS, FAVORITE_TEXT_LIMITS } from './qianmu-library-backup.js';
@@ -135,13 +135,13 @@ import { createFocusCueRecords } from './qianmu-focus-cue-records.js';
 import { createFocusVoiceDrawer } from './qianmu-focus-drawer.js';
 import { createFocusLibraryRuntime } from './qianmu-focus-library-runtime.js?v=1.59.425';
 import { focusScenePrompts, pickFocusStockLines } from './qianmu-focus-scene-prompts.js';
-import { renderCoreadIdentityView, renderCoreadIdentityChoicesView } from './qianmu-reader-identity-view.js';
-import { renderCoreadVoicePanelView, renderCoreadNotesPanelView, renderCoreadMarksPanelView, coreadNoteMatches } from './qianmu-reader-panel-view.js';
-import { renderCoreadLibraryBookView, renderCoreadLibraryCollectionView } from './qianmu-reader-library-view.js';
+import { renderCoreadIdentityView, renderCoreadIdentityChoicesView } from './features/reader/qianmu-reader-identity-view.js';
+import { renderCoreadVoicePanelView, renderCoreadNotesPanelView, renderCoreadMarksPanelView, coreadNoteMatches } from './features/reader/qianmu-reader-panel-view.js';
+import { renderCoreadLibraryBookView, renderCoreadLibraryCollectionView } from './features/reader/qianmu-reader-library-view.js';
 import { renderCoreadCenterStatusView, renderCoreadSpoilerGuardView, renderCoreadGuideView, renderCoreadPackBarView,
   renderCoreadSummaryItemsView, renderCoreadPromptTabsView, renderCoreadMemoryOverviewView,
   renderCoreadSwitchView, renderCoreadModelRowView, renderCoreadProfileRowView, renderCoreadApiActionsView,
-  renderCoreadInjectionRowsView, renderCoreadInjectionAnchorsView, renderCoreadInjectionDictionaryView, renderCoreadInjectionPanelView } from './qianmu-reader-center-view.js';
+  renderCoreadInjectionRowsView, renderCoreadInjectionAnchorsView, renderCoreadInjectionDictionaryView, renderCoreadInjectionPanelView } from './features/reader/qianmu-reader-center-view.js';
 import {
   clone,
   isPlainObject,

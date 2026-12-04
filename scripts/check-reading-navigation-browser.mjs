@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {storyboardFunctionSource as section,createStoryboardFormFixture} from '../tests/helpers/storyboard-form-fixture.mjs';
 const require=createRequire(import.meta.url),{chromium}=require(process.env.QIANMU_PLAYWRIGHT_MODULE||'playwright');
 const css=await readFile(new URL('../style.css',import.meta.url),'utf8');
-const identityViewSource=await readFile(new URL('../qianmu-reader-identity-view.js',import.meta.url),'utf8');
+const identityViewSource=await readFile(new URL('../features/reader/qianmu-reader-identity-view.js',import.meta.url),'utf8');
 const forms={model:createStoryboardFormFixture().content,comfy:createStoryboardFormFixture({family:'comfy'}).content};
 const functions=['storyboardPageKey','storyboardScroller','storyboardRememberPageScroll','storyboardRestorePageScroll','storyboardChangeWorkbenchEngine',
   'coreadCompanionChoices','coreadCompanionCharacter','coreadCompanionSession','coreadEnsureCompanionSession','coreadSelectCompanion',

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildCoreadPackage,readCoreadPackageFile,applyCoreadPackageData,createCoreadImportProgress} from '../qianmu-reader-package.js';
+import {buildCoreadPackage,readCoreadPackageFile,applyCoreadPackageData,createCoreadImportProgress} from '../features/reader/qianmu-reader-package.js';
 import {buildZip,readZipDirectory,zipEntryBlob} from '../qianmu-storage-transfer.js';
 
 // v6 预检：目录、manifest 与各书 index.json 有一处不对就整包不写；内容条目坏了只算那一条。

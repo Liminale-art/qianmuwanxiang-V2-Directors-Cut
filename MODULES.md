@@ -3,7 +3,7 @@
 > 由 `scripts/generate-module-map.mjs` 生成，勿手改；新增或删除根目录文件后运行 `node scripts/generate-module-map.mjs`。
 > 只是导航：文件仍平铺在根目录，分组按文件名前缀推断，“首行说明”取自文件开头注释（无则留空）。“发行”指是否列入 `release-files.json`。
 
-根目录文件 406 个，其中 `qianmu-*` 模块 390 个。
+根目录文件 397 个，其中 `qianmu-*` 模块 381 个。
 
 ## 入口、宿主与安装
 
@@ -35,7 +35,7 @@
 | `assets/tab-icons/` | 2 |
 | `bundle/` | 210 |
 | `evaluation/` | 2 |
-| `features/` | 317 |
+| `features/` | 326 |
 | `scripts/` | 160 |
 | `server/` | 66 |
 | `tests/` | 1089 |
@@ -303,7 +303,7 @@
 | --- | --- | --- |
 | `qianmu-historical-gallery-consumer.js` | 是 | Optional read-only history consumer. The directory owns source validation; |
 
-## 专注／阅读／文本（40）
+## 专注／阅读／文本（31）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
@@ -334,15 +334,6 @@
 | `qianmu-focus-voice.js` | 是 | Persistent focus voice identity is a character avatar, never a chat or display name. |
 | `qianmu-narrative-context.js` | 是 | Optional provenance on existing records, not a second ledger or an authorization grant. |
 | `qianmu-narrative-ledger.js` | 是 | 千幕·共享叙事账本。纯数据合同：不读写 DOM、聊天、存储或网络。 |
-| `qianmu-reader-center-view.js` | 是 | Display-only center components; callers own reading boundaries, filtering and guide state. |
-| `qianmu-reader-chat-sync.js` | 是 | 伴读对话（陪读会话：消息、总结、游标）跟随 ST 账户走。 |
-| `qianmu-reader-comic.js` | 是 | 伴读·漫画识图的纯逻辑：每本漫画一份记录（逐页画面稿、分段总结、人物表、阅读方向）， |
-| `qianmu-reader-cover-sync.js` | 是 | 伴读封面跟随 ST 账户走（只同步缩略图；书籍正文不同步）。 |
-| `qianmu-reader-identity-view.js` | 是 | Display-only inputs. Identity ownership, ST access and persistence stay with the caller. |
-| `qianmu-reader-library-view.js` | 是 | Shelf cards only. Collection ownership, current metadata resolution, sorting and cover loading stay with the caller. |
-| `qianmu-reader-notes-sync.js` | 是 | 伴读笔记（划线、批注、书签）跟随 ST 账户走。 |
-| `qianmu-reader-package.js` | 是 | Reader packs contain original media, unlike the smaller configuration-only package. |
-| `qianmu-reader-panel-view.js` | 是 | Display-only reading sidebars. Caller owns book, companion and search state; no persistence or DOM access. |
 | `qianmu-reader.js` | 是 | 千幕 · 伴读模块纯逻辑层（解析 / 分章 / 切片） |
 | `qianmu-text-collection-owner.js` | 是 |  |
 | `qianmu-text-collection-view.js` | 是 |  |

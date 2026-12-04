@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {storyboardFunctionSource as source} from './helpers/storyboard-form-fixture.mjs';
 import {isPlainObject,clone} from '../qianmu-storyboard-utils.js';
-import {readCoreadPackageFile,coreadPackageSafeKey,coreadPackageRestoreMessage,applyCoreadPackageData,buildCoreadPackage,coreadPackageExportText,createCoreadImportProgress,coreadImportProgressText,finishCoreadPackageImport} from '../qianmu-reader-package.js';
+import {readCoreadPackageFile,coreadPackageSafeKey,coreadPackageRestoreMessage,applyCoreadPackageData,buildCoreadPackage,coreadPackageExportText,createCoreadImportProgress,coreadImportProgressText,finishCoreadPackageImport} from '../features/reader/qianmu-reader-package.js';
 import {omitConfigConnections,configRestoreGuard} from '../qianmu-config-connections.js';
 function fixture(local){
   let exported,built;const notices=[],downloads=[];

@@ -120,7 +120,7 @@ try {
   ok('late generation cannot resurrect closed UI or save a recording',await page.evaluate(async()=>!document.querySelector('.sd-focus-library')&&(await store.summary(scope.namespace)).count===0));
   ok('closing restores the host interaction',await page.locator('main').evaluate(el=>!el.inert));
   const managementChecks=await page.evaluate(async()=>{
-    const {createFocusLibraryRuntime}=await import('/qianmu-focus-library-runtime.js'),{createCoreadImportViewGuard}=await import('/qianmu-reader-package.js');
+    const {createFocusLibraryRuntime}=await import('/qianmu-focus-library-runtime.js'),{createCoreadImportViewGuard}=await import('/features/reader/qianmu-reader-package.js');
     const checks=[],host=document.querySelector('#story-director-modal'),owner={};
     for(const change of ['normal','close','close-reopen']){
       let release,allowed=true;const gate=new Promise(r=>release=r);

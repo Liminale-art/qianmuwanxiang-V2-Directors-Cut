@@ -27,7 +27,7 @@ try{
   await page.goto('https://qianmu.test/');
   await page.evaluate(async source=>{
     Object.assign(window,await import('/qianmu-storyboard-utils.js'),await import('/qianmu-storage-backup-view.js'));
-    window.blobStore=await import('/qianmu-blobstore.js');window.createCoreadImportViewGuard=(await import('/qianmu-reader-package.js')).createCoreadImportViewGuard;
+    window.blobStore=await import('/qianmu-blobstore.js');window.createCoreadImportViewGuard=(await import('/features/reader/qianmu-reader-package.js')).createCoreadImportViewGuard;
     Object.assign(window,{settings:{},storyboardAdmissionEpoch:1,MODAL_ID:'story-director-modal',storageInventoryState:{sampledAt:0},configUndo:{available:()=>false},
       notices:[],prompts:[],allowed:true,otherWork:false,refreshes:0,fileStamp:()=> 'synthetic',toast:(...args)=>notices.push(args),confirmDialog:async(...args)=>{prompts.push(args);return allowed;},
       refreshStorageInventory:async()=>{refreshes++;}});
