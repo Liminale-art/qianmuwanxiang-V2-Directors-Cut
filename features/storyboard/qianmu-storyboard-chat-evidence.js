@@ -34,7 +34,8 @@ export async function captureStoryboardChatEvidence(messages, chatKey, { guard =
 
 // Streaming counterpart with the exact same v1 wire format. Retain digests only,
 // not every narrative body; an interrupted/invalid stream can never be finalized.
-export function createStoryboardChatEvidenceCapture(chatKey, {guard = async () => {}} = {}) {
+// digest：每层正文的 SHA-256（十六进制）。服务端传同步实现，免得十万层各排一次线程池、负载高时撞读取时限。
+export function createStoryboardChatEvidenceCapture(chatKey, {guard = async () => {}, digest = vibeDigest} = {}) {
   if (!chat(chatKey)) fail('正文来源聊天标识无效');
   const rows=[];let bytes=0,busy=false,ended=false;
   const enter=()=>{if(ended||busy){ended=true;fail('正文来源读取已结束或存在并发写入');}busy=true;};
@@ -45,7 +46,7 @@ export function createStoryboardChatEvidenceCapture(chatKey, {guard = async () =
         if(floor>=MAX_MESSAGES)fail('正文来源列表超过十万层，未截断');
         const serialized=new TextEncoder().encode(JSON.stringify(message));bytes+=serialized.byteLength;
         if(bytes>MAX_TEXT_BYTES)fail('正文来源核对超过 128 MiB，未截断聊天或生成不完整证据');
-        await guard();const sha256=await vibeDigest(serialized);await guard();if(ended)fail('正文来源读取已取消');
+        await guard();const sha256=await digest(serialized);await guard();if(ended)fail('正文来源读取已取消');
         rows.push({floor,sha256,messageHash:hashText(message.mes),revisionHash:createStoryboardMessageReference({message,floor,chatKey,now:1}).revisionHash,swipeId:message.swipe_id});
       }catch(error){ended=true;throw error;}finally{busy=false;}
     },

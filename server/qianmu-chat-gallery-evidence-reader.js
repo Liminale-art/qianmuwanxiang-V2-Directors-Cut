@@ -21,7 +21,8 @@ export async function readSavedChatGalleryEvidence(context,gallerySha256,{io,lst
   let result,finalIdentity;
   try{
     check();const opened=await handle.stat({bigint:true});if(!unchanged(before,opened))fail('changed','聊天记录在读取前已变化');
-    const capture=createStoryboardChatEvidenceCapture(context.body.target.chatId,{guard:check}),hash=createHash('sha256');
+    const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
+    const capture=createStoryboardChatEvidenceCapture(context.body.target.chatId,{guard:check,digest}),hash=createHash('sha256');
     const decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}),headerDecoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
     const headerCapture=createChatGalleryHeaderCapture({guard:check}),headerHash=createHash('sha256');
     let parts=[],length=0,lines=0,position=0,header;
