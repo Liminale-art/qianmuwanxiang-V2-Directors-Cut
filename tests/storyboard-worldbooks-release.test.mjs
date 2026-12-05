@@ -43,7 +43,7 @@ test('every actual state-normalizer import uses the current core while injected 
     assert.equal(ref,`${SB('qianmu-storyboard.js')}?v=${consumerVersion}`,`${file}: old normalization must not discard confirmed selections`);
   }
   assert.deepEqual(consumers.sort(),[SB('qianmu-storyboard-package-draft.js'),'index.js']);
-  assert.match(sources.get('qianmu-config-connections.js'),/\{clone, mergeDefaults, normalizeStoryboardState,/,'full-config restore receives the fresh function from the entry');
+  assert.match(sources.get('features/config/qianmu-config-connections.js'),/\{clone, mergeDefaults, normalizeStoryboardState,/,'full-config restore receives the fresh function from the entry');
   assert.ok(refs('index.js').includes('qianmu-feature-runtime.js?v=1.59.425'),'unchanged local-loader identity stays shared');
   assert.ok(refs('index.js').includes(`${SB('qianmu-storyboard-floor-capture.js')}?v=1.59.414`),'unrelated capture runtime is not version-bumped');
   const {createStoryboardDefaults} = await import(new URL(`${SB('qianmu-storyboard.js')}?v=${version}`,root));

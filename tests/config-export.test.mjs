@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {exportConfiguration} from '../qianmu-config-export.js';
-import {readConfigFile,readConfigEnvelope} from '../qianmu-config-connections.js';
+import {exportConfiguration} from '../features/config/qianmu-config-export.js';
+import {readConfigFile,readConfigEnvelope} from '../features/config/qianmu-config-connections.js';
 function fixture(settings={theme:'moon'}) {
   const f={current:settings,downloads:[],notes:[],answers:[false],prompts:[]};
   f.options={current:()=>f.current,clone:structuredClone,confirm:async(title)=>{f.prompts.push(title);return f.answers.shift()??false;},

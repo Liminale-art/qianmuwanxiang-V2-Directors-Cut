@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 import * as ledgerRuntime from '../qianmu-narrative-ledger.js';
-import * as candidateRuntime from '../qianmu-director-candidate.js';
+import * as candidateRuntime from '../features/director/qianmu-director-candidate.js';
 import {
   STORYBOARD_SCHEMA_VERSION,
   createStoryboardDefaults,

@@ -20,14 +20,14 @@ await context.route('**/*',async route=>{
     const url=route.request().url();
     if(url==='https://qianmu.test/')return route.fulfill({contentType:'text/html',body:'<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body></body></html>'});
     const file=url.replace('https://qianmu.test/','');
-    if(['qianmu-appearance-session.js','qianmu-appearance-runtime.js','qianmu-appearance-settings.js','qianmu-appearance-portals.js','qianmu-theme-surfaces.js','qianmu-theme-palette.js','qianmu-storage-backup-view.js','qianmu-classic-palettes.js','qianmu-appearance-actions.js'].includes(file))return route.fulfill({contentType:'text/javascript',body:await readFile(new URL('../'+file,import.meta.url),'utf8')});
+    if(['qianmu-appearance-session.js','qianmu-appearance-runtime.js','qianmu-appearance-settings.js','qianmu-appearance-portals.js','qianmu-theme-surfaces.js','qianmu-theme-palette.js','features/storage/qianmu-storage-backup-view.js','qianmu-classic-palettes.js','qianmu-appearance-actions.js'].includes(file))return route.fulfill({contentType:'text/javascript',body:await readFile(new URL('../'+file,import.meta.url),'utf8')});
     external++;return route.abort();
 });
 try{
     await page.goto('https://qianmu.test/');
     for(const file of ['style.css','qianmu-theme-skins.css'])await page.addStyleTag({content:await readFile(new URL('../'+file,import.meta.url),'utf8')});
     await page.evaluate(async({code,constants})=>{
-        const noop=()=>{};Object.assign(window,constants,await import('./qianmu-appearance-session.js'),await import('./qianmu-appearance-settings.js'),await import('./qianmu-appearance-portals.js'),await import('./qianmu-theme-surfaces.js'),await import('./qianmu-storage-backup-view.js'),await import('./qianmu-appearance-actions.js'),{
+        const noop=()=>{};Object.assign(window,constants,await import('./qianmu-appearance-session.js'),await import('./qianmu-appearance-settings.js'),await import('./qianmu-appearance-portals.js'),await import('./qianmu-theme-surfaces.js'),await import('./features/storage/qianmu-storage-backup-view.js'),await import('./qianmu-appearance-actions.js'),{
             MODAL_ID:'story-director-modal',THEME_KEYS:['light','dark','summer','candy','kraft','dream'],STORAGE_CLEANUP_LAYER_ID:'qianmu-storage-cleanup-layer',
             NOTES_THEME_VARIABLES:['--sd-text','--sd-muted','--sd-border','--sd-hairline','--sd-glass','--sd-glass-weak','--sd-card','--sd-folder-head','--sd-sticky-bg','--sd-pre','--sd-input-bg','--sd-accent','--sd-primary','--sd-primary-text'],
             STORAGE_ITEM_RISK:{},STORAGE_CHAT_CLEARABLE:new Set(['notes']),getChatKey:()=> 'isolated-chat',storageChatScopeLabel:key=>key,formatStorageBytes:bytes=>`${bytes} B`,

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createStoryboardFormFixture } from './helpers/storyboard-form-fixture.mjs';
-import { prepareConfigRestore } from '../qianmu-config-connections.js';
+import { prepareConfigRestore } from '../features/config/qianmu-config-connections.js';
 import { clone, mergeDefaults } from '../qianmu-storyboard-utils.js';
 import {
   STORYBOARD_CAPABILITIES,
@@ -107,7 +107,7 @@ assert.match(source, /function storyboardParseWorkflow[\s\S]*removedFields[\s\S]
 assert.match(source, /storyboardPipelineStage[\s\S]*sanitizeStoryboardDiagnosticData\(input\)[\s\S]*sanitizeStoryboardDiagnosticData\(output\)/, '分镜诊断日志写入前必须经过凭据净化');
 assert.match(source, /storyboardExportPackage[\s\S]*sanitizeStoryboardSnapshot[\s\S]*credentialsIncluded: false/, '分镜数据包必须再次净化历史成片快照');
 assert.match(source, /async function exportConfig[\s\S]*normalize:normalizeStoryboardState/, '千幕配置导出必须传入真实分镜规范化函数');
-const configExporter=await readFile(new URL('../qianmu-config-export.js',import.meta.url),'utf8');
+const configExporter=await readFile(new URL('../features/config/qianmu-config-export.js',import.meta.url),'utf8');
 assert.match(configExporter,/snapshot\.imagegen=normalize\(snapshot\.imagegen\)/,'独立导出模块必须实际规范化分镜后再打包');
 assert.match(source, /async function importConfig[\s\S]*prepareConfigRestore\(incoming, owner, DEFAULT_SETTINGS, preserveConnections, \{clone, mergeDefaults, normalizeStoryboardState, migrateSettings\}/, '千幕配置恢复必须调用同一规范化准备路径');
 const importedWorkflow=prepareConfigRestore({imagegen:{profiles:{comfy:{comfyWorkflow:JSON.stringify({encode:{class_type:'CLIPTextEncode',inputs:{text:'kept landscape',api_key:'synthetic-import-secret'}}})}}}},{},{},false,{clone,mergeDefaults,normalizeStoryboardState});

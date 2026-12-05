@@ -133,7 +133,7 @@ test('leaving the page during dependency checks never starts a storage write', a
 test('whole-resource backup lives in data management; the pool page keeps single-pool import', async () => {
   const html = renderComfyPools({ rows: [] }); assert.match(html, /data-pool-action="import"/);
   assert.doesNotMatch(html, /data-pool-action="(?:backup|restore)-resources"|data-pool-backup-file/);
-  const transfer = await readFile(new URL('../qianmu-storage-library-transfer.js', import.meta.url), 'utf8');
+  const transfer = await readFile(new URL('../features/storage/qianmu-storage-library-transfer.js', import.meta.url), 'utf8');
   assert.match(transfer, /captureComfyResourcesBackup[\s\S]*restoreComfyResourcesBackup\(namespace, packet, \{ \.\.\.options, prepared, confirmed: true \}\)/);
   const release = JSON.parse(await readFile(new URL('../release-files.json', import.meta.url), 'utf8'));
   for (const file of ['features/comfy/qianmu-comfy-pool-backup.js', 'features/comfy/qianmu-comfy-resource-backup.js']) assert.ok(release.files.includes(file));

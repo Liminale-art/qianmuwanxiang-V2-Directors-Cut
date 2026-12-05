@@ -28,8 +28,8 @@ const retained = new Map([
   ...['features/font/qianmu-font-runtime.js', 'features/font/qianmu-font-library-state.js'].map(file => [file, fontScopeVersion]),
   ['features/font/qianmu-font-sources.js', fontFixVersion],
   ['qianmu-creative-social.js', '1.59.460'],
-  ['qianmu-director-leave-guard.js', '1.59.463'],
-  ['qianmu-director-live.js', '1.59.458'],
+  ['features/director/qianmu-director-leave-guard.js', '1.59.463'],
+  ['features/director/qianmu-director-live.js', '1.59.458'],
   ['qianmu-theme-menu.js', '1.59.476'],
   ...['qianmu-model-response.js', 'qianmu-model-host.js', 'qianmu-model-external.js',
     'features/prose/qianmu-prose-assistant-request.js', 'features/prose/qianmu-prose-assistant-preferences.js', 'qianmu-prose-assistant-panel.js',
@@ -94,9 +94,9 @@ test('creative publication ships runtime only and retains unrelated shared modul
   assert.match(sources.get('index.js'), /fontLibrary\.activate\(\);\s*void fontLibrary\.sync\(\)/);
   // b9c4b65b disposes the chat write guard/recovery first; the font library is still released by runtime cleanup.
   assert.match(sources.get('index.js'), /initialized = false;[^}]*?\n\s*fontLibrary\.dispose\(\)/);
-  for (const file of ['qianmu-director-leave-guard.js', 'qianmu-director-navigation.js', 'qianmu-director-save-confirmation.js', 'qianmu-director-host-state.js', 'qianmu-director-auto-refresh.js']) {
+  for (const file of ['features/director/qianmu-director-leave-guard.js', 'features/director/qianmu-director-navigation.js', 'features/director/qianmu-director-save-confirmation.js', 'features/director/qianmu-director-host-state.js', 'features/director/qianmu-director-auto-refresh.js']) {
     assert.ok(files.includes(file), `${file} must ship with the frontend`);
-    const query=file==='qianmu-director-leave-guard.js'?`?v=${retained.get(file)}`:'';
+    const query=file==='features/director/qianmu-director-leave-guard.js'?`?v=${retained.get(file)}`:'';
     assert.ok(sources.get('index.js').includes(`from './${file}${query}'`), `${file} is used by the real entry with a refreshed identity when updated`);
   }
   assert.match(await readFile(new URL('style.css', root), 'utf8'), /@import url\('\.\/qianmu-creative-social\.css\?v=1\.59\.458'\)/);

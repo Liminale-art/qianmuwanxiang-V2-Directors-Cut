@@ -30,7 +30,7 @@ try{
     for(const key of ['computeWorldHeat','heatTier','geoStableHash','geoRelationClass','geoRelationLabel','snip','htmlEscape','sanitizeEventStage','EVENT_STAGE_LADDER'])window[key]=utils[key];
     window.applyQianmuIcons=applyQianmuIcons;window.getChatStore=()=>worldFixture;window.settings={theme:'dark',geopoliticsEnabled:true};window.activeTab='castworld';window.worldPage='geopolitics';
     window.worldContext={chat:[]};window.ctx=()=>worldContext;window.getChatKey=()=> 'offline-world';
-    window.directorLiveLog=null;Object.assign(window,await import('/qianmu-director-live.js'));
+    window.directorLiveLog=null;Object.assign(window,await import('/features/director/qianmu-director-live.js'));
     window.calls={settings:0,confirmation:0,forbidden:0};window.saveSettings=()=>calls.settings++;window.confirmDialog=async()=>{calls.confirmation++;return false;};
     const forbidden=()=>{calls.forbidden++;throw Error('Production write is forbidden');};window.saveMetadata=forbidden;window.applyDirectorInjection=forbidden;window.toast=forbidden;window.renderModal=forbidden;
     (0,eval)(source);window.appearance=createQianmuAppearanceSession({readSettings:()=>settings,loadStyles:()=>({promise:Promise.resolve(true),cancel(){}})});appearance.mount(document.querySelector('#story-director-modal'));

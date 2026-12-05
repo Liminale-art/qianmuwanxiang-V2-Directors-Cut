@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { collectAssistantNativeStorage as collect, collectAssistantHistoryPage } from '../qianmu-assistant-storage-client.js';
+import { collectAssistantNativeStorage as collect, collectAssistantHistoryPage } from '../features/assistant-history/qianmu-assistant-storage-client.js';
 import { collectProseAssistantStorage } from '../features/prose/qianmu-prose-assistant-storage.js';
-import {storageCleanupOptions} from '../qianmu-storage-backup-view.js';
+import {storageCleanupOptions} from '../features/storage/qianmu-storage-backup-view.js';
 import {renderStorageBackupSection} from './helpers/storage-card.mjs';
 const namespace = 'st-user:alice', account = 'st-user:' + createHash('sha256').update('alice').digest('hex');
 const value = () => ({ ok: true, version: 1, expectedAccount: account, scope: 'st-account-assistant-files', observation: 'file-sizes-not-disk-allocation', contentVerified: false,

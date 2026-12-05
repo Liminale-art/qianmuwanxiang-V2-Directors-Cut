@@ -22,7 +22,7 @@ try{
   await page.addStyleTag({content:'body{margin:0;background:#777}#story-director-modal .sd-card{box-sizing:border-box}#story-director-modal .sd-storage-service{margin-top:0}'});
   if(process.env.QIANMU_STORAGE_SCREENSHOT_DIR)await mkdir(process.env.QIANMU_STORAGE_SCREENSHOT_DIR,{recursive:true});
   await page.evaluate(async source=>{
-    Object.assign(window,await import('/qianmu-appearance-session.js'),await import('/qianmu-storage-backup-view.js'));
+    Object.assign(window,await import('/qianmu-appearance-session.js'),await import('/features/storage/qianmu-storage-backup-view.js'));
     Object.assign(window,{MODAL_ID:'story-director-modal',VERSION:'1.59.392',STORAGE_CLEANUP_LAYER_ID:'qianmu-storage-cleanup-layer',THEME_KEYS:['light','dark'],NOTES_THEME_VARIABLES:[],STORAGE_ITEM_RISK:{},STORAGE_CHAT_CLEARABLE:new Set(['audio']),
       applyQianmuIcons(){},refreshQianmuUpdateStatus:async()=>{},getChatKey:()=> 'fixture',htmlEscape:value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),formatStorageBytes:value=>`${value} B`});
     (0,eval)(source);

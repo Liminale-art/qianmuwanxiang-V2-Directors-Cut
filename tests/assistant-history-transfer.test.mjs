@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {assistantManagerFixture,account,namespace,sha} from './helpers/assistant-history-manager-fixture.mjs';
-import {validateAssistantHistoryBackup} from '../qianmu-assistant-history-transfer.js';
+import {validateAssistantHistoryBackup} from '../features/assistant-history/qianmu-assistant-history-transfer.js';
 import {emptyProseAssistantHistory,createProseAssistantThreadKey} from '../features/prose/qianmu-prose-assistant-history-contract.js';
 import {captureProseAssistantChatSource} from '../features/prose/qianmu-prose-assistant-source.js';
 

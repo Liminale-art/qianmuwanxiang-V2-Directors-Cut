@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import * as realStore from '../qianmu-blobstore.js';
 import { createReaderCoverSync, READER_COVER_INDEX_SLOT, READER_COVER_MAX_BYTES } from '../features/reader/qianmu-reader-cover-sync.js';
-import { accountMirrorSlot } from '../qianmu-account-mirror.js';
+import { accountMirrorSlot } from '../features/account/qianmu-account-mirror.js';
 import { installMemoryIndexedDB } from './helpers/reader-idb-fixture.mjs';
 
 // The mirror's own memory of what was synced (object stores with keyPath `id`).

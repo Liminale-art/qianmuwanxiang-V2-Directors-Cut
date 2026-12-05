@@ -72,7 +72,7 @@ export function createProseAssistantFloorTools({getContext,resolveNamespace,head
     const valid=()=>{try{check();return cleaning===token&&parent?.isConnected===true&&isCurrent()===true&&!entry;}catch{return false;}};
     try{
       if(native){
-        const runtime=await import('./qianmu-assistant-history-view.js?v=1.59.419');check();
+        const runtime=await import('./features/assistant-history/qianmu-assistant-history-view.js?v=1.59.419');check();
         const actual=await resolveNamespace();if(expectedNamespace===undefined)expectedNamespace=actual;if(!valid()||actual!==expectedNamespace)throw Error('助手管理账户已变化');check();
         // 清理即整库清空：目录里的对话全部标为已删除，各份历史内容清空。不开管理面板，不再逐项确认。
         const scoped=async()=>{const now=await resolveNamespace();if(now!==expectedNamespace)throw Error('助手管理账户已变化');return now;};

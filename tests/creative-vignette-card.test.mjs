@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderCreativeSocialCard } from '../qianmu-creative-social.js';
-import { completeDirectorCards } from '../qianmu-director-live.js';
+import { completeDirectorCards } from '../features/director/qianmu-director-live.js';
 
 test('a 人间小传 card renders as its own side story; an old 旁观一幕 card stays readable', () => {
   const html = renderCreativeSocialCard({ type: 'vignette', title: '收摊<以后>', character: '老周', content: '老周把撑杆放倒。\n\n他数了三遍零钱。' });

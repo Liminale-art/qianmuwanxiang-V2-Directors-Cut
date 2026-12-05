@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGalleryCatalogManagement, collectGalleryCatalogStorage } from '../features/gallery/qianmu-gallery-catalog-management.js';
 import { galleryCatalogMaintenanceQuery as query } from '../features/gallery/qianmu-gallery-catalog-contract.js';
-import {runStorageInventoryJobs} from '../qianmu-storage-backup-view.js';
+import {runStorageInventoryJobs} from '../features/storage/qianmu-storage-backup-view.js';
 import {renderStorageBackupSection} from './helpers/storage-card.mjs';
 import vm from 'node:vm';
 import { storyboardFunctionSource as section } from './helpers/storyboard-form-fixture.mjs';

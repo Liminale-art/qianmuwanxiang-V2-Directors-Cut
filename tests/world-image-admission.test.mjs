@@ -6,9 +6,9 @@ import {createWorldAutomaticStorage} from '../features/character/qianmu-world-au
 import {streamCheckpointTransport} from './helpers/stream-checkpoint-fixture.mjs';
 import {normalizeQianmuProductionPacket} from '../qianmu-production-packet.js';
 import {adaptProductionPacketToNarrativeLedgerEntry} from '../qianmu-narrative-ledger.js';
-import {scoreNarrativeDirectorCandidate} from '../qianmu-director-candidate.js';
-import {createAutomaticWorldDirectorDecision} from '../qianmu-director-decision.js';
-import {createDirectorWorkOrder,directorWorkOrderToStoryboardShot} from '../qianmu-director-work-order.js';
+import {scoreNarrativeDirectorCandidate} from '../features/director/qianmu-director-candidate.js';
+import {createAutomaticWorldDirectorDecision} from '../features/director/qianmu-director-decision.js';
+import {createDirectorWorkOrder,directorWorkOrderToStoryboardShot} from '../features/director/qianmu-director-work-order.js';
 import {normalizeStoryboardShotSpec} from '../features/storyboard/qianmu-storyboard.js';
 import {createImageAdmission,createImageAdmissionIdentity,createImageHistorySeeds} from '../qianmu-image-admission.js';
 import {imageAttemptScopeKey,claimImageAttempt,beginImageAttempt,continueImageAttempt,settleImageAttempt,importImageAttempts,summarizeImageAttempts} from '../features/gallery/qianmu-image-attempts.js';

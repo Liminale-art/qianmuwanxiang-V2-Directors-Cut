@@ -29,7 +29,7 @@ await context.route('**/*', async route => {
 try {
   await page.goto('https://qianmu.test/');
   await page.evaluate(async source => {
-    Object.assign(window, await import('/qianmu-storyboard-utils.js'), await import('/qianmu-director-live.js'), await import('/qianmu-creative-social.js'));
+    Object.assign(window, await import('/qianmu-storyboard-utils.js'), await import('/features/director/qianmu-director-live.js'), await import('/qianmu-creative-social.js'));
     const { createQianmuAppearanceSession } = await import('/qianmu-appearance-session.js');
     const { updateAppearancePreferences } = await import('/qianmu-appearance-settings.js');
     const fields = ['story_status', 'quests', 'character_dynamics', 'npc_updates', 'chain_reactions', 'relation_undercurrents', 'parallel_scene', 'interlude', 'world_chatter'];

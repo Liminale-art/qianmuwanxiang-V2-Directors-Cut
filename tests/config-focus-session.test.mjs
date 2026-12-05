@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {prepareConfigRestore,resetRestoredFocusSession,configRestoreSummary} from '../qianmu-config-connections.js';
+import {prepareConfigRestore,resetRestoredFocusSession,configRestoreSummary} from '../features/config/qianmu-config-connections.js';
 import {createFocusClockRuntime} from '../features/focus/qianmu-focus-runtime.js';
 import {inspectFocusLock} from '../features/focus/qianmu-focus-lock.js';
 import {clone,mergeDefaults} from '../qianmu-storyboard-utils.js';

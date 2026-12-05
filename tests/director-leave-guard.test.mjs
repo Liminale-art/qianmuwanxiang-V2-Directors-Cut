@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createDirectorLeaveGuard } from '../qianmu-director-leave-guard.js';
+import { createDirectorLeaveGuard } from '../features/director/qianmu-director-leave-guard.js';
 
 // Minimal capture/bubble DOM double. It models the native click dispatched by
 // ST's Enter-key handler, not browser layout or live ST acceptance.
@@ -416,7 +416,7 @@ test('an old or foreign completion cannot close or release another ticket', asyn
 });
 
 test('module has no timer-based unlock, host lock mutation, global network interception or storage', async () => {
-  const code = await readFile(new URL('../qianmu-director-leave-guard.js', import.meta.url), 'utf8');
+  const code = await readFile(new URL('../features/director/qianmu-director-leave-guard.js', import.meta.url), 'utf8');
   assert.doesNotMatch(code, /\b(?:setTimeout|setInterval|fetch|saveMetadata|localStorage|indexedDB)\s*\(/);
   assert.doesNotMatch(code, /isChatSaving\s*=/); assert.match(code, /addEventListener\('click', onClick, true\)/);
 });

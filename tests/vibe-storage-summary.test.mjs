@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {runStorageInventoryJobs,STORAGE_CATEGORY_LABELS,STORAGE_CATEGORY_COLORS} from '../qianmu-storage-backup-view.js';
-import {renderStorageCard} from '../qianmu-storage-card.js';
+import {runStorageInventoryJobs,STORAGE_CATEGORY_LABELS,STORAGE_CATEGORY_COLORS} from '../features/storage/qianmu-storage-backup-view.js';
+import {renderStorageCard} from '../features/storage/qianmu-storage-card.js';
 import {collectVibeStorage,validateVibeStorageSummary} from '../features/vibe/qianmu-vibe-storage-summary.js';
 import {createVibeAssetOperations} from '../features/vibe/qianmu-vibe-assets-worker.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';

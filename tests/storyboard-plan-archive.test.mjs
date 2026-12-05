@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { STORYBOARD_SCHEMA_VERSION, normalizeStoryboardState } from '../features/storyboard/qianmu-storyboard.js';
-import { prepareConfigRestore } from '../qianmu-config-connections.js';
+import { prepareConfigRestore } from '../features/config/qianmu-config-connections.js';
 import { clone, mergeDefaults } from '../qianmu-storyboard-utils.js';
 
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
@@ -81,7 +81,7 @@ test('retry releases its own machine-local archive; a new full take leaves the p
 
 test('portable exports hydrate full plans while imports discard local references', async () => {
   assert.match(source, /async function exportConfig[\s\S]*plans:storyboardPlansForPortableExport/);
-  const exporter=await readFile(new URL('../qianmu-config-export.js',import.meta.url),'utf8');
+  const exporter=await readFile(new URL('../features/config/qianmu-config-export.js',import.meta.url),'utf8');
   assert.match(exporter,/await plans\(snapshot\.imagegen\.shotPlans,\{strict:true\}\)/);
   assert.match(source, /async function storyboardExportPackage[\s\S]*await storyboardPlansForPortableExport/);
   assert.match(source, /type: 'qianmu-storyboard', version: 6/);

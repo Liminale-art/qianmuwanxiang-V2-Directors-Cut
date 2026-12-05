@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
-import { parseDirectorFinal, paintModelLog, renderDirectorLive, directorPreviewPlan, directorQualitySummary, modelFailureText, renderModelDiagnostics } from '../qianmu-director-live.js';
+import { parseDirectorFinal, paintModelLog, renderDirectorLive, directorPreviewPlan, directorQualitySummary, modelFailureText, renderModelDiagnostics } from '../features/director/qianmu-director-live.js';
 import { callExternalModel } from '../qianmu-model-external.js';
 import { callHostChatModel } from '../qianmu-model-host.js';
 import { CREATIVE_SYSTEM_PROMPT, CREATIVE_BLUEPRINT, CREATIVE_GUIDES, CREATIVE_DETAIL_COUNTS, creativeSectionGuidance } from '../qianmu-creative-prompts.js';
@@ -11,10 +11,10 @@ import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, 
 import { selectCreativeOptions, upgradeCreativeDefaults, upgradeCreativeBlueprint, recentInterludeHint } from '../qianmu-creative-runtime.js';
 import { hashText, isPlainObject, mergeDefaults, uniqueClean, sanitizeEventStage, advanceEventStage } from '../qianmu-storyboard-utils.js';
 import { captureCurrentChatSource } from '../qianmu-current-chat-source.js';
-import { createDirectorLeaveGuard } from '../qianmu-director-leave-guard.js';
-import { captureDirectorSaveSnapshot } from '../qianmu-director-save-confirmation.js';
+import { createDirectorLeaveGuard } from '../features/director/qianmu-director-leave-guard.js';
+import { captureDirectorSaveSnapshot } from '../features/director/qianmu-director-save-confirmation.js';
 import { directorHostFixture } from './helpers/director-host-fixture.mjs';
-import { createDirectorNavigation } from '../qianmu-director-navigation.js';
+import { createDirectorNavigation } from '../features/director/qianmu-director-navigation.js';
 
 const entry = await fs.readFile(new URL('../index.js', import.meta.url), 'utf8');
 function between(start, end) {

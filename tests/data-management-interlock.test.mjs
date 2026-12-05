@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {applyPreparedConfig} from '../qianmu-config-apply.js';
-import {createConfigUndoSlot} from '../qianmu-config-undo.js';
-import {createConfigUndoAction} from '../qianmu-config-undo-action.js';
-import {createStorageCleanupSession} from '../qianmu-storage-cleanup-session.js';
+import {applyPreparedConfig} from '../features/config/qianmu-config-apply.js';
+import {createConfigUndoSlot} from '../features/config/qianmu-config-undo.js';
+import {createConfigUndoAction} from '../features/config/qianmu-config-undo-action.js';
+import {createStorageCleanupSession} from '../features/storage/qianmu-storage-cleanup-session.js';
 import {applyCoreadPackageData,finishCoreadPackageImport} from '../features/reader/qianmu-reader-package.js';
 
 // Real module coordination with in-memory originals, not a server persistence test.

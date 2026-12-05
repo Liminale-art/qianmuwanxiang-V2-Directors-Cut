@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {resolveImageAccountNamespace} from '../qianmu-account-identity.js';
+import {resolveImageAccountNamespace} from '../features/account/qianmu-account-identity.js';
 import {resolveImageAccountNamespace as admissionIdentity} from '../qianmu-image-admission.js';
 
 test('ordinary account identity has no local feature dependency and admission reexports that exact resolver',async()=>{
- const source=await readFile(new URL('../qianmu-account-identity.js',import.meta.url),'utf8');
+ const source=await readFile(new URL('../features/account/qianmu-account-identity.js',import.meta.url),'utf8');
  assert.doesNotMatch(source,/(?:import|export)\s+(?:[^;\n]+?\s+from\s+)?['"]\.\//);
  assert.doesNotMatch(source,/import\(['"]\.\//);
  assert.equal(resolveImageAccountNamespace,admissionIdentity);

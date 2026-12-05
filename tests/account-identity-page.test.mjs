@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createImageAccountIdentityResolver} from '../qianmu-account-identity.js';
+import {createImageAccountIdentityResolver} from '../features/account/qianmu-account-identity.js';
 import {readySource,singleUser} from './helpers/account-identity-fixture.mjs';
 
 function fixture(t,{ready=true}={}){

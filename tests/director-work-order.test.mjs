@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { createDirectorDecision, revokeDirectorDecision } from '../qianmu-director-decision.js';
+import { createDirectorDecision, revokeDirectorDecision } from '../features/director/qianmu-director-decision.js';
 import {
   canConsumeDirectorWorkOrder,
   createDirectorWorkOrder,
@@ -9,7 +9,7 @@ import {
   directorWorkOrderToStoryboardShot,
   directorWorkOrderToVoiceLines,
   normalizeDirectorWorkOrder,
-} from '../qianmu-director-work-order.js';
+} from '../features/director/qianmu-director-work-order.js';
 import { normalizeStoryboardShotSpec, storyboardProductionContext } from '../features/storyboard/qianmu-storyboard.js';
 
 const candidate = {
@@ -170,9 +170,9 @@ test('director work orders remain lazy and ship inside the release boundary', as
   const release = JSON.parse(await readFile(new URL('../release-files.json', import.meta.url), 'utf8'));
   const entry = source.match(/directorWorkOrders:\s*\{([\s\S]*?)\n\s*\}/)?.[1] || '';
   const productionUrl = entry.match(/load:\s*\(\)\s*=>\s*import\((['"])([^'"]+)\1\)/)?.[2] || '';
-  assert.match(productionUrl, /^\.\/qianmu-director-work-order\.js\?v=\d+\.\d+\.\d+$/, 'the actual lazy loader keeps an explicit fixed module version independently of unrelated releases');
-  assert.doesNotMatch(source, /^\s*import\s+[^;\n]*\bfrom\s+['"]\.\/qianmu-director-work-order\.js[?'"\s]/m, 'work-order code must not become an eager import');
+  assert.match(productionUrl, /^\.\/features\/director\/qianmu-director-work-order\.js\?v=\d+\.\d+\.\d+$/, 'the actual lazy loader keeps an explicit fixed module version independently of unrelated releases');
+  assert.doesNotMatch(source, /^\s*import\s+[^;\n]*\bfrom\s+['"]\.\/features\/director\/qianmu-director-work-order\.js[?'"\s]/m, 'work-order code must not become an eager import');
   const init = source.slice(source.indexOf('function init()'), source.indexOf('function cleanupRuntime'));
   assert.doesNotMatch(init, /featureRuntime\.load\('directorWorkOrders'\)/);
-  assert.ok(release.files.includes('qianmu-director-work-order.js'));
+  assert.ok(release.files.includes('features/director/qianmu-director-work-order.js'));
 });

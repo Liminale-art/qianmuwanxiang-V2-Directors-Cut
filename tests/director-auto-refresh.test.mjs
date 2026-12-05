@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDirectorAutoRefresh } from '../qianmu-director-auto-refresh.js';
-import { createDirectorHostState } from '../qianmu-director-host-state.js';
+import { createDirectorAutoRefresh } from '../features/director/qianmu-director-auto-refresh.js';
+import { createDirectorHostState } from '../features/director/qianmu-director-host-state.js';
 
 // Only the clock and native host boundary are synthetic. Both production
 // coordinators run unchanged; there are no network, storage or model requests.

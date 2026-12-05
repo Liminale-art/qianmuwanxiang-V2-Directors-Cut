@@ -4,10 +4,10 @@ import {buildWorldSourceIndex} from '../features/character/qianmu-world-source.j
 import {WORLD_AUTOMATIC_APPROVAL_SCHEMA as schema,normalizeWorldAutomaticApproval as normalize,worldAutomaticApprovalMatches as matches} from '../features/character/qianmu-world-automatic-approval.js';
 import {normalizeQianmuProductionPacket} from '../qianmu-production-packet.js';
 import {adaptProductionPacketToNarrativeLedgerEntry} from '../qianmu-narrative-ledger.js';
-import {scoreNarrativeDirectorCandidate} from '../qianmu-director-candidate.js';
+import {scoreNarrativeDirectorCandidate} from '../features/director/qianmu-director-candidate.js';
 import {createAutomaticWorldDirectorDecision as automatic,createDirectorDecision as manual,canConsumeDirectorDecision as consume,
-  normalizeDirectorDecision,revokeDirectorDecision,validateDirectorDecision} from '../qianmu-director-decision.js';
-import {createDirectorWorkOrder,canConsumeDirectorWorkOrder,normalizeDirectorWorkOrder,directorWorkOrderToStoryboardShot} from '../qianmu-director-work-order.js';
+  normalizeDirectorDecision,revokeDirectorDecision,validateDirectorDecision} from '../features/director/qianmu-director-decision.js';
+import {createDirectorWorkOrder,canConsumeDirectorWorkOrder,normalizeDirectorWorkOrder,directorWorkOrderToStoryboardShot} from '../features/director/qianmu-director-work-order.js';
 import {normalizeStoryboardShotSpec,storyboardDirectorDecisionSnapshot,storyboardProductionDeliveryPolicy} from '../features/storyboard/qianmu-storyboard.js';
 
 async function fixture() {

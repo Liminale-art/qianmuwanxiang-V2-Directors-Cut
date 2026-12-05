@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { completeDirectorCards, directorPreviewPlan, directorSectionStatus, directorSectionEnabled, directorQualitySummary, renderDirectorLive, renderModelDiagnostics, modelFailureText } from '../qianmu-director-live.js';
+import { completeDirectorCards, directorPreviewPlan, directorSectionStatus, directorSectionEnabled, directorQualitySummary, renderDirectorLive, renderModelDiagnostics, modelFailureText } from '../features/director/qianmu-director-live.js';
 import { validateCreativePlan } from '../qianmu-creative-contract.js';
 
 test('only closed known top-level cards are staged; nested fields and incomplete strings never become cards',()=>{

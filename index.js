@@ -7,8 +7,8 @@ import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, 
 import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.662';
 import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOptions, recentInterludeHint } from './qianmu-creative-runtime.js?v=1.59.484';
 import { readGagaMemoryContext } from './qianmu-memory-context.js?v=1.59.448';
-import {resolveImageAccountNamespace} from './qianmu-account-identity.js';
-import { inspectAccountFiles, cleanAccountFiles } from './qianmu-account-file-cleanup.js?v=1.59.662';
+import {resolveImageAccountNamespace} from './features/account/qianmu-account-identity.js';
+import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.662';
 import {createYimuCompanionBridge, offerLinkUpdate, runLink, formatReadLabel} from './qianmu-yimu-companion.js';
 import {captureForeignAccountOriginals,persistStoryboardGatewayImage,storyboardImageExtension} from './features/storyboard/qianmu-storyboard-result-inbox.js';
 import {drainStoryboardDeliveries} from './features/storyboard/qianmu-storyboard-delivery-drain.js';
@@ -39,10 +39,10 @@ import { openUsagePanel } from './qianmu-usage-view.js?v=1.59.662';
 import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.662';
 import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.662';
 import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './qianmu-quick-dial.js?v=1.59.662';
-import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './qianmu-storage-card.js?v=1.59.662';
-import { createStorageDialogs, runStorageExport, runStorageImport } from './qianmu-storage-transfer.js?v=1.59.662';
+import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.662';
+import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.662';
 import { modelCacheText } from './qianmu-model-response.js?v=1.59.452';
-import { createStorageLibraryTransfer } from './qianmu-storage-library-transfer.js?v=1.59.662';
+import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.662';
 import {renderQianmuStMenuEntry} from './qianmu-st-menu-entry.js?v=1.59.484';
 import {QIANMU_DETACHED_OWNED_SELECTOR,isQianmuOwnedDockDescriptor} from './qianmu-hive-ownership.js';
 import {completeStoryboardParagraphs} from './features/storyboard/qianmu-storyboard-complete-context.js';
@@ -66,12 +66,12 @@ import {renderCompositionSelector,renderCompositionEditor,bindCompositionEditor}
 import {applyBoundComposition,importedCompositionPolicy} from './qianmu-composition-schemes.js';
 import {storyboardArtDirectionDefaults,selectStoryboardArtDirection,renderStoryboardArtDirectionChoice} from './qianmu-art-directions.js';
 import {renderQianmuMainTabs,preserveQianmuMainTabs,bindQianmuMainTabNavigation,keepQianmuTabVisible,animateQianmuTabSelection,bindTabsScrollControls,updateTabsFade} from './qianmu-main-tabs.js?v=1.59.421';
-import { directorPreviewPlan, directorSectionEnabled, directorSectionStatus, directorQualitySummary, paintModelLog, renderModelDiagnostics, modelFailureText, parseDirectorFinal } from './qianmu-director-live.js?v=1.59.458';
-import { createDirectorLeaveGuard } from './qianmu-director-leave-guard.js?v=1.59.463';
-import { createDirectorNavigation } from './qianmu-director-navigation.js';
-import { createDirectorHostState } from './qianmu-director-host-state.js';
-import { createDirectorAutoRefresh } from './qianmu-director-auto-refresh.js';
-import { captureDirectorSaveSnapshot, confirmDirectorSave } from './qianmu-director-save-confirmation.js';
+import { directorPreviewPlan, directorSectionEnabled, directorSectionStatus, directorQualitySummary, paintModelLog, renderModelDiagnostics, modelFailureText, parseDirectorFinal } from './features/director/qianmu-director-live.js?v=1.59.458';
+import { createDirectorLeaveGuard } from './features/director/qianmu-director-leave-guard.js?v=1.59.463';
+import { createDirectorNavigation } from './features/director/qianmu-director-navigation.js';
+import { createDirectorHostState } from './features/director/qianmu-director-host-state.js';
+import { createDirectorAutoRefresh } from './features/director/qianmu-director-auto-refresh.js';
+import { captureDirectorSaveSnapshot, confirmDirectorSave } from './features/director/qianmu-director-save-confirmation.js';
 import { createChatWriteGuard } from './features/chat/qianmu-chat-write-guard.js?v=1.59.477';
 import { forgetChatSettings, renameChatSettings } from './features/chat/qianmu-chat-scoped-settings.js?v=1.59.527';
 import { createChatSaveFollowup } from './features/chat/qianmu-chat-save-followup.js?v=1.59.521';
@@ -95,25 +95,25 @@ import {createStoryboardPreparationGuard} from './features/storyboard/qianmu-sto
 import {createStoryboardWorldbookController} from './features/storyboard/qianmu-storyboard-worldbooks.js?v=1.59.427';
 import {createStoryboardCompilerInterruptionRecorder} from './features/storyboard/qianmu-storyboard-compiler-diagnostics.js?v=1.59.424';
 import {renderEnsembleRoutePanel,ensembleRouteTargets} from './features/ensemble/qianmu-ensemble-route-view.js?v=1.59.414';
-import { omitConfigConnections, prepareConfigRestore, readConfigEnvelope, readConfigFile, configRestoreGate, configRestoreGuard, configRestoreSummary, resetConfigConnectionSession } from './qianmu-config-connections.js';
-import { finishConfigRestore } from './qianmu-config-apply.js';
+import { omitConfigConnections, prepareConfigRestore, readConfigEnvelope, readConfigFile, configRestoreGate, configRestoreGuard, configRestoreSummary, resetConfigConnectionSession } from './features/config/qianmu-config-connections.js';
+import { finishConfigRestore } from './features/config/qianmu-config-apply.js';
 import { isFilmEditorSaving, saveFilmEditorSnapshot, deleteFilmTimelineSnapshot } from './qianmu-film-editor-save.js';
 import { readCoreadPackageFile, coreadPackageSafeKey, coreadPackageRestoreMessage, applyCoreadPackageData, buildCoreadPackage, coreadPackageExportText, createCoreadImportProgress, coreadImportProgressText, createCoreadImportViewGuard, finishCoreadPackageImport } from './features/reader/qianmu-reader-package.js';
 import { dropExcerptDrafts } from './features/excerpt/qianmu-excerpt-backup.js';
-import { exportConfiguration } from './qianmu-config-export.js';
+import { exportConfiguration } from './features/config/qianmu-config-export.js';
 import { exportLibraryBackup, readLibraryBackupFile, confirmLibraryRestore, FAVORITES_BACKUP_LIMITS, FAVORITE_TEXT_LIMITS } from './qianmu-library-backup.js';
 import { receiveComfyImage, resolveComfyRecoveryKey, resolveComfyCloudRecoveryKey } from './features/comfy/qianmu-comfy-recovery-action.js?v=1.59.440';
 import { receiveServiceImage } from './qianmu-service-recovery-action.js?v=1.59.440';
 import { createOriginalTaskRecovery } from './features/storyboard/qianmu-storyboard-original-recovery.js?v=1.59.440';
 import { runningHubUsageFields, renderRunningHubTaskUsage } from './qianmu-runninghub-usage.js';
 import { normalizeRunningHubConsoleUrl, runningHubWorkflowId } from './features/comfy/qianmu-comfy-console.js?v=1.59.435';
-import { createConfigUndoSlot } from './qianmu-config-undo.js';
-import { createConfigUndoAction } from './qianmu-config-undo-action.js';
+import { createConfigUndoSlot } from './features/config/qianmu-config-undo.js';
+import { createConfigUndoAction } from './features/config/qianmu-config-undo-action.js';
 import { preserveCapturedPlanArchives, preserveCapturedSnapshotArchives } from './qianmu-plan-archive-write.js';
 import {migrateGallerySnapshots} from './features/gallery/qianmu-gallery-snapshot-migration.js';
 import {createGalleryShotReader} from './features/gallery/qianmu-gallery-shot-reader.js';
-import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './qianmu-storage-backup-view.js?v=1.59.662';
-import { createStorageCleanupSession } from './qianmu-storage-cleanup-session.js';
+import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.662';
+import { createStorageCleanupSession } from './features/storage/qianmu-storage-cleanup-session.js';
 import { readQianmuLatestRelease, showQianmuUpdateGuide } from './qianmu-release-version.js';
 import { storyboardTagContent, storyboardTagText, validateStoryboardTagContent, createStoryboardTagIndex, searchStoryboardTags } from './qianmu-tags.js';
 import { storyboardComfyPromptFormat } from './features/comfy/qianmu-comfy-workbench-binding.js';
@@ -678,15 +678,15 @@ const featureRuntime = createFeatureRuntime({
   },
   directorCandidates: {
     label: '导演候选评分',
-    load: () => import('./qianmu-director-candidate.js?v=1.59.202'),
+    load: () => import('./features/director/qianmu-director-candidate.js?v=1.59.202'),
   },
   directorDecision: {
     label: '导演决策单',
-    load: () => import('./qianmu-director-decision.js?v=1.59.414'),
+    load: () => import('./features/director/qianmu-director-decision.js?v=1.59.414'),
   },
   directorWorkOrders: {
     label: '导演工作单',
-    load: () => import('./qianmu-director-work-order.js?v=1.59.414'),
+    load: () => import('./features/director/qianmu-director-work-order.js?v=1.59.414'),
   },
   videoContract: {
     label: '动态镜头合同',

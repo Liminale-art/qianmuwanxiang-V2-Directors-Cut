@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { captureDirectorSaveSnapshot as capture, confirmDirectorSave as confirm } from '../qianmu-director-save-confirmation.js';
+import { captureDirectorSaveSnapshot as capture, confirmDirectorSave as confirm } from '../features/director/qianmu-director-save-confirmation.js';
 
 const origin = 'https://synthetic.invalid';
 const endpoint = `${origin}/api/chats/export`;

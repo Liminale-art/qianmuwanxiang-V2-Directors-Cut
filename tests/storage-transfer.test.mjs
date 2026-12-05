@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { STORAGE_TRANSFER_ITEMS, detectStorageFile, buildStoragePack, buildZip, isStoragePack, isItemPack, openStoragePack, readZipDirectory, zipEntryBlob, runStorageExport, runStorageImport } from '../qianmu-storage-transfer.js';
+import { STORAGE_TRANSFER_ITEMS, detectStorageFile, buildStoragePack, buildZip, isStoragePack, isItemPack, openStoragePack, readZipDirectory, zipEntryBlob, runStorageExport, runStorageImport } from '../features/storage/qianmu-storage-transfer.js';
 
 const bytesOf = async blob => [...new Uint8Array(await blob.arrayBuffer())];
 const json = (value, name) => new File([JSON.stringify(value)], name, { type: 'application/json' });

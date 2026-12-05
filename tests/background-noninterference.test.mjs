@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
-const autoRefresh = await readFile(new URL('../qianmu-director-auto-refresh.js', import.meta.url), 'utf8');
+const autoRefresh = await readFile(new URL('../features/director/qianmu-director-auto-refresh.js', import.meta.url), 'utf8');
 
 test('message receipt releases the ST event immediately and starts automatic capture independently', () => {
   const events = source.slice(source.indexOf('function bindEvents()'), source.indexOf('function init()'));

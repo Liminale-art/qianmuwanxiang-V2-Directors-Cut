@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {openAssistantHistoryManager as open} from '../qianmu-assistant-history-view.js';
+import {openAssistantHistoryManager as open} from '../features/assistant-history/qianmu-assistant-history-view.js';
 import {createProseAssistantFloorTools} from '../qianmu-prose-assistant-floor.js';
 import {assistantManagerFixture,namespace} from './helpers/assistant-history-manager-fixture.mjs';
 import {assistantHistoryDom} from './helpers/assistant-history-dom.mjs';
@@ -58,8 +58,8 @@ test('cleanup through the real floor host empties every assistant conversation d
 test('actual entry has a separate ST management branch ahead of generic deletion; release and responsive styles include all runtime files',async()=>{
  const root=new URL('../',import.meta.url),source=await readFile(new URL('index.js',root),'utf8'),release=JSON.parse(await readFile(new URL('release-files.json',root),'utf8'));
  assert.match(source,/selected.includes\('__assistant_native__'\).*cleanupAssistant\(root,confirmDialog,\(\)=>cleanup.check\(\),inventory\?\.assistantStorage\?\.namespace,selected.length-1,true\)/);
- for(const file of ['qianmu-assistant-history-manager.js','qianmu-assistant-history-view.js','qianmu-assistant-history-view.css'])assert.ok(release.files.includes(file));
- const css=await readFile(new URL('qianmu-assistant-history-view.css',root),'utf8');assert.match(css,/@media\(max-width:620px\)/);assert.match(css,/overflow-wrap:anywhere/);assert.match(css,/100dvh/);assert.match(css,/background:var\(--sd-sticky-bg,/);
+ for(const file of ['features/assistant-history/qianmu-assistant-history-manager.js','features/assistant-history/qianmu-assistant-history-view.js','features/assistant-history/qianmu-assistant-history-view.css'])assert.ok(release.files.includes(file));
+ const css=await readFile(new URL('features/assistant-history/qianmu-assistant-history-view.css',root),'utf8');assert.match(css,/@media\(max-width:620px\)/);assert.match(css,/overflow-wrap:anywhere/);assert.match(css,/100dvh/);assert.match(css,/background:var\(--sd-sticky-bg,/);
 });
 test('real floor stops before any write once the outer cleanup scope is gone',async t=>{
  const f=await assistantManagerFixture(t,1),dom=assistantHistoryDom(),original=globalThis.fetch;f.transport.configure();globalThis.fetch=async()=>{const {namespace:raw,status,...wire}=await f.loadPage({});return new Response(JSON.stringify(wire),{headers:{'content-type':'application/json'}});};t.after(()=>globalThis.fetch=original);

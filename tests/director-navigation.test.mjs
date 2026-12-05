@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDirectorNavigation } from '../qianmu-director-navigation.js';
+import { createDirectorNavigation } from '../features/director/qianmu-director-navigation.js';
 
 function fixture() {
   const state = { characters: [{ avatar: 'a.png', chat: 'old' }, { avatar: 'b.png', chat: 'target' }],

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {storyboardFunctionSource as source} from './helpers/storyboard-form-fixture.mjs';
-import {createStorageCleanupSession} from '../qianmu-storage-cleanup-session.js';
+import {createStorageCleanupSession} from '../features/storage/qianmu-storage-cleanup-session.js';
 import {FAVORITES_BACKUP_LIMITS,FAVORITE_TEXT_LIMITS,readLibraryBackupFile,confirmLibraryRestore} from '../qianmu-library-backup.js';
 const payload=JSON.stringify({type:'qianmu-tts-favorites',version:1,entries:[{id:'one',data:'AA=='},{id:'two',data:'AA=='}]});
 function fixture(){

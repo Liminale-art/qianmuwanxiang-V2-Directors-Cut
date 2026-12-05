@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {configRestoreGuard} from '../qianmu-config-connections.js';
+import {configRestoreGuard} from '../features/config/qianmu-config-connections.js';
 import {readCoreadPackageFile,coreadPackageSafeKey,COREAD_PACKAGE_LIMITS,createCoreadImportProgress,coreadImportProgressText} from '../features/reader/qianmu-reader-package.js';
 import {isPlainObject,clone} from '../qianmu-storyboard-utils.js';
 import {storyboardFunctionSource as source} from './helpers/storyboard-form-fixture.mjs';

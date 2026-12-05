@@ -10,14 +10,14 @@ await context.route('**/*',async route=>{
   const url=new URL(route.request().url());
   if(url.origin==='https://qianmu.test'){
     if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:'<div id="story-director-modal"><div id="fixture-root"></div></div>'});
-    if(['/qianmu-config-connections.js','/qianmu-config-export.js','/qianmu-portable-connection.js','/qianmu-json-input.js','/qianmu-config-apply.js','/qianmu-data-migrations.js','/qianmu-config-undo.js','/qianmu-config-undo-action.js','/qianmu-storage-backup-view.js'].includes(url.pathname))return route.fulfill({contentType:'application/javascript',body:await readFile(new URL('..'+url.pathname,import.meta.url))});
+    if(['/features/config/qianmu-config-connections.js','/features/config/qianmu-config-export.js','/qianmu-portable-connection.js','/qianmu-json-input.js','/features/config/qianmu-config-apply.js','/qianmu-data-migrations.js','/features/config/qianmu-config-undo.js','/features/config/qianmu-config-undo-action.js','/features/storage/qianmu-storage-backup-view.js'].includes(url.pathname))return route.fulfill({contentType:'application/javascript',body:await readFile(new URL('..'+url.pathname,import.meta.url))});
   }
   external++;return route.abort();
 });
 try{
   const page=await context.newPage();page.on('pageerror',e=>{errors.push(e.message);console.error('Isolated page error:',e.message);});await page.goto('https://qianmu.test');
   const replacement=await page.evaluate(async source=>{
-    const {replaceStorageManagementCard}=await import('/qianmu-storage-backup-view.js');
+    const {replaceStorageManagementCard}=await import('/features/storage/qianmu-storage-backup-view.js');
     const modal=document.getElementById('story-director-modal');modal.classList.add('open');
     const html='<section class="sd-storage-card"><button class="sd-storage-refresh">Refresh</button><details data-storage-section="details"><summary>Details</summary></details><details class="sd-storage-backup-section" data-storage-section="backups"><summary>Backup</summary><input type="file"></details></section>';
     const old=document.createElement('div');old.innerHTML=html;modal.append(old.firstElementChild);
@@ -38,10 +38,10 @@ try{
   const hiddenRule=css.match(/#story-director-modal \.sd-storage-backup-section \.sd-undo-config\[hidden\]\s*\{[^}]+\}/)?.[0];
   assert.ok(hiddenRule);await page.addStyleTag({content:'.sd-btn { display:flex !important; }\n'+hiddenRule});
   await page.evaluate(async source=>{
-    Object.assign(window,await import('/qianmu-config-connections.js'));
-    Object.assign(window,await import('/qianmu-config-export.js'));
-    Object.assign(window,await import('/qianmu-config-apply.js'),{PROSE_LAYOUT_STORAGE_KEY:'fixture-layout'});
-    Object.assign(window,await import('/qianmu-config-undo.js'),await import('/qianmu-config-undo-action.js'),await import('/qianmu-storage-backup-view.js'));
+    Object.assign(window,await import('/features/config/qianmu-config-connections.js'));
+    Object.assign(window,await import('/features/config/qianmu-config-export.js'));
+    Object.assign(window,await import('/features/config/qianmu-config-apply.js'),{PROSE_LAYOUT_STORAGE_KEY:'fixture-layout'});
+    Object.assign(window,await import('/features/config/qianmu-config-undo.js'),await import('/features/config/qianmu-config-undo-action.js'),await import('/features/storage/qianmu-storage-backup-view.js'));
     window.configUndo=createConfigUndoSlot();window.configUndoAction=null;
     window.settings={apiKey:'fixture-main-private',apiUrl:'https://fixture.invalid',theme:'dark',tts:{providers:{doubao:{apiKey:'fixture-tts-private',accessKey:'fixture-access-private',voiceLibrary:[{voiceId:'saved-voice'}]}}},coread:{books:[{id:'book',progress:.6}],memory:{summaryApiKey:'fixture-summary-private'}}};
     window.notices=[];window.prompts=[];window.allow=false;window.saved=0;

@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
 import { createNotesSyncRuntime } from '../features/notes/qianmu-notes-sync-runtime.js';
 import { emptyNotesLocalState, summarizeNotesLocalState, validateNotesLocalState } from '../features/notes/qianmu-notes-sync-store.js';
-import {runStorageInventoryJobs} from '../qianmu-storage-backup-view.js';
+import {runStorageInventoryJobs} from '../features/storage/qianmu-storage-backup-view.js';
 import {renderStorageBackupSection} from './helpers/storage-card.mjs';
 import { storyboardFunctionSource as section } from './helpers/storyboard-form-fixture.mjs';
 const namespace='st-user:inventory';

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as reader from '../qianmu-reader.js';
-import { portableJson } from '../qianmu-account-mirror.js';
+import { portableJson } from '../features/account/qianmu-account-mirror.js';
 
 const {
   COREAD_STAGE_DEFAULTS, coreadSliceFingerprint, coreadStagePosition, planCoreadStages,

@@ -2,10 +2,10 @@
 //
 // The bookshelf (ids, titles, progress) is in ST settings and already follows the account, so a second
 // device listed the books without their covers. Each cover is mirrored to one ST account file by the
-// shared engine in qianmu-account-mirror.js. Only a thumbnail travels: the original stays in this browser
+// shared engine in features/account/qianmu-account-mirror.js. Only a thumbnail travels: the original stays in this browser
 // untouched, and a device that received a thumbnail keeps showing that. A cover goes with its book — when
 // the book is deleted the reader calls remove([bookId]) and other devices drop their copy too.
-import { createAccountMirror, bytesToBase64, base64ToBytes } from '../../qianmu-account-mirror.js';
+import { createAccountMirror, bytesToBase64, base64ToBytes } from '../account/qianmu-account-mirror.js';
 
 export const READER_COVER_INDEX_SLOT = 'reader-covers';
 const SLOT_PREFIX = 'reader-cover-';

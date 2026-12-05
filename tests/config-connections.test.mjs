@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import * as policy from '../qianmu-config-connections.js';
-import {finishConfigRestore} from '../qianmu-config-apply.js';
-import {exportConfiguration} from '../qianmu-config-export.js';
-import {createConfigUndoSlot} from '../qianmu-config-undo.js';
-import {createConfigUndoAction} from '../qianmu-config-undo-action.js';
+import * as policy from '../features/config/qianmu-config-connections.js';
+import {finishConfigRestore} from '../features/config/qianmu-config-apply.js';
+import {exportConfiguration} from '../features/config/qianmu-config-export.js';
+import {createConfigUndoSlot} from '../features/config/qianmu-config-undo.js';
+import {createConfigUndoAction} from '../features/config/qianmu-config-undo-action.js';
 import {migrateTtsProviderSettingsState} from '../features/tts/qianmu-tts-providers.js';
 import {mergeDefaults} from '../qianmu-storyboard-utils.js';
 import * as utilities from '../qianmu-storyboard-utils.js';

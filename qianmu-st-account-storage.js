@@ -129,7 +129,7 @@ export async function createStAccountStorage({resolveNamespace,isCurrent,headers
         if([401,403].includes(response.status)){
           // Identity is already resident in the host page. Workers and cold
           // library imports need it only on this exceptional auth-failure path.
-          try{(await import('./qianmu-account-identity.js')).invalidateImageAccountIdentity();}catch{}
+          try{(await import('./features/account/qianmu-account-identity.js')).invalidateImageAccountIdentity();}catch{}
           fail('account','ST 登录已失效，请重新登录');
         }
         if(allowMissing&&response.status===404)return null;

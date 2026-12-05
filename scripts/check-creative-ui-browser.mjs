@@ -28,7 +28,7 @@ const renderers = ['directorDisplayPlan', 'renderDirectorSectionNotice', 'render
   .map(section).join('\n');
 const switchEvents = between("  root.querySelector('.sd-parallel-scene-enabled')?.addEventListener", "  root.querySelector('.sd-geopolitics-enabled')?.addEventListener");
 const assets = new Set(['qianmu-theme-surfaces.js', 'qianmu-theme-palette.js', 'qianmu-icon-renderer.js',
-  'qianmu-storyboard-utils.js', 'qianmu-main-tabs.js', 'qianmu-director-live.js', 'features/text-collection/qianmu-text-collection-floor.css', 'qianmu-creative-social.js', 'qianmu-creative-social.css']);
+  'qianmu-storyboard-utils.js', 'qianmu-main-tabs.js', 'features/director/qianmu-director-live.js', 'features/text-collection/qianmu-text-collection-floor.css', 'qianmu-creative-social.js', 'qianmu-creative-social.css']);
 const origin = 'https://qianmu.test';
 const checks = [], failures = [], screenshots = [], pageErrors = [], blocked = [];
 const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || 'chrome', headless: true });
@@ -59,7 +59,7 @@ try {
   await page.addStyleTag({ content: css });
   await page.addStyleTag({ content: skin });
   await page.evaluate(async ({ renderers, switchEvents }) => {
-    Object.assign(window, await import('/qianmu-storyboard-utils.js'), await import('/qianmu-main-tabs.js'), await import('/qianmu-director-live.js'), await import('/qianmu-creative-social.js'));
+    Object.assign(window, await import('/qianmu-storyboard-utils.js'), await import('/qianmu-main-tabs.js'), await import('/features/director/qianmu-director-live.js'), await import('/qianmu-creative-social.js'));
     const theme = await import('/qianmu-theme-surfaces.js'), icons = await import('/qianmu-icon-renderer.js');
     const long = '他将交接记录重新对照，发现同一件事在两位同事的描述里有不同的侧重。'.repeat(16)
       + '\n' + 'long_unbroken_reference_'.repeat(18);

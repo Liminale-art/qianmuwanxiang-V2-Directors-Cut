@@ -6,7 +6,7 @@ import os from 'node:os';
 import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { createAssistantStorageService, installAssistantStorageRoutes } from '../server/qianmu-assistant-storage-service.js';
-import { assistantStorageRequest, assistantStorageResponse, assistantStorageErrorPayload, assistantCatalogueRequest, assistantCatalogueResponse } from '../qianmu-assistant-storage-contract.js';
+import { assistantStorageRequest, assistantStorageResponse, assistantStorageErrorPayload, assistantCatalogueRequest, assistantCatalogueResponse } from '../features/assistant-history/qianmu-assistant-storage-contract.js';
 import { createNativeProseAssistantHistoryStore } from '../qianmu-prose-assistant-native.js';
 import { emptyProseAssistantHistory } from '../features/prose/qianmu-prose-assistant-history-contract.js';
 import { streamCheckpointTransport } from './helpers/stream-checkpoint-fixture.mjs';

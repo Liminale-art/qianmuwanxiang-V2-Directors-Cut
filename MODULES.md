@@ -3,7 +3,7 @@
 > 由 `scripts/generate-module-map.mjs` 生成，勿手改；新增或删除根目录文件后运行 `node scripts/generate-module-map.mjs`。
 > 只是导航：文件仍平铺在根目录，分组按文件名前缀推断，“首行说明”取自文件开头注释（无则留空）。“发行”指是否列入 `release-files.json`。
 
-根目录文件 168 个，其中 `qianmu-*` 模块 152 个。
+根目录文件 138 个，其中 `qianmu-*` 模块 122 个。
 
 ## 入口、宿主与安装
 
@@ -35,7 +35,7 @@
 | `assets/tab-icons/` | 2 |
 | `bundle/` | 210 |
 | `evaluation/` | 2 |
-| `features/` | 555 |
+| `features/` | 585 |
 | `scripts/` | 160 |
 | `server/` | 66 |
 | `tests/` | 1089 |
@@ -56,19 +56,10 @@
 | `README.md` | 是 |  |
 | `THIRD_PARTY_NOTICES.md` | 是 |  |
 
-## 分镜（storyboard）（12）
+## 分镜（storyboard）（3）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
-| `qianmu-director-auto-refresh.js` | 是 | A single, chat-bound pending trigger. This never saves, retries a model call, |
-| `qianmu-director-candidate.js` | 是 | 千幕·导演候选池。只对叙事账本条目作确定性评估，不读取正文、媒体、存储或网络。 |
-| `qianmu-director-decision.js` | 是 | 千幕·导演决策单。把用户确认后的候选转成下游唯一可消费凭据；不读写存储、媒体或网络。 |
-| `qianmu-director-host-state.js` | 是 | Read-only ST lifecycle signals. This is an admission check, not a native-save |
-| `qianmu-director-leave-guard.js` | 是 | Narrow UI protection, not a host save lock or a persistence receipt. |
-| `qianmu-director-live.js` | 是 |  |
-| `qianmu-director-navigation.js` | 是 | Deferred user navigation only. Keep immutable identities, not DOM elements or |
-| `qianmu-director-save-confirmation.js` | 是 |  |
-| `qianmu-director-work-order.js` | 是 | 千幕·导演工作单。下游工种只接收已批准决策的有限投影，不再解释原始推演文本。 |
 | `qianmu-storyboard-capture-view.js` | 是 |  |
 | `qianmu-storyboard-export-scope-view.js` | 是 |  |
 | `qianmu-storyboard-utils.js` | 是 | 千幕·分镜 - 工具函数模块 |
@@ -98,16 +89,10 @@
 | --- | --- | --- |
 | `qianmu-vibe-library-view.js` | 是 |  |
 
-## 正文辅助（prose）与蜂巢（16）
+## 正文辅助（prose）与蜂巢（10）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
-| `qianmu-assistant-history-manager.js` | 是 |  |
-| `qianmu-assistant-history-transfer.js` | 是 |  |
-| `qianmu-assistant-history-view.css` | 是 |  |
-| `qianmu-assistant-history-view.js` | 是 |  |
-| `qianmu-assistant-storage-client.js` | 是 |  |
-| `qianmu-assistant-storage-contract.js` | 是 | Size observations of owned ST files, not a conversation export or authority to |
 | `qianmu-hive-commands.js` | 是 | Shared built-in commands; no runtime state or network dependencies. |
 | `qianmu-hive-ownership.js` | 是 | Built-in floating controls must never be captured as external plugin entries. |
 | `qianmu-hive-theme-logo.js` | 是 | Mechanically traced from assets/logos/qianmulogo.png by scripts/trace-hive-theme-logo.mjs. |
@@ -180,19 +165,10 @@
 | `qianmu-theme-skins.css` | 是 | Optional skins over the real renderers. Load after style.css. |
 | `qianmu-theme-surfaces.js` | 是 |  |
 
-## 模型、配置与账户（33）
+## 模型、配置与账户（18）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
-| `qianmu-account-file-cleanup.js` | 是 | 账户文件旧版本的盘点与清理（S5）的浏览器端。只访问本站固定的配套后端路由；后端没装或版本旧时返回 null，界面上就不出现这一项。 |
-| `qianmu-account-identity.js` | 是 | Account identity is shared by ordinary tools as well as image generation. |
-| `qianmu-account-local-store.js` | 是 | Shared lazy IndexedDB account-document transactions. Callers own schema, namespace and database. |
-| `qianmu-account-mirror.js` | 是 | Mirrors a set of records kept in this browser to ST account files, so they follow the ST account to other |
-| `qianmu-config-apply.js` | 是 | Synchronous configuration handoff only; independent originals are never read/deleted. |
-| `qianmu-config-connections.js` | 是 | Configuration-package policy only. Never scan/rewrite user prose, prompt text or media. |
-| `qianmu-config-export.js` | 是 |  |
-| `qianmu-config-undo-action.js` | 是 |  |
-| `qianmu-config-undo.js` | 是 |  |
 | `qianmu-llm-output.js` | 是 | 千幕 · 对话模型输出能力协商。只生成请求选项，不发起网络请求。 |
 | `qianmu-mapping-import-contract.js` | 是 |  |
 | `qianmu-mapping-import.js` | 是 |  |
@@ -210,12 +186,6 @@
 | `qianmu-st-context-sources.js` | 是 |  |
 | `qianmu-st-menu-entry.js` | 是 |  |
 | `qianmu-st-model-proxy.js` | 是 | 千幕 · 经 ST 后端 custom 渠道调用外部 OpenAI 兼容接口（伴读总结／对话／小助手／识图、台词提取、千幕主 API 目录与测试）。 |
-| `qianmu-storage-backup-view.js` | 是 |  |
-| `qianmu-storage-card.js` | 是 | 数据管理卡：占用总览（按类别分色块）＋「备份：导出／导入」＋「清理：扫描并清理／按聊天清理」。 |
-| `qianmu-storage-cleanup-session.js` | 是 | One local cleanup at a time. Invalidating a session stops future work, not |
-| `qianmu-storage-gallery-check.js` | 是 |  |
-| `qianmu-storage-library-transfer.js` | 是 | 数据管理卡里「资料库」各行的整库导出／恢复。 |
-| `qianmu-storage-transfer.js` | 是 | 数据管理的统一导出／导入。 |
 | `qianmu-yimu-companion.js` | 是 | Optional, explicit companion sharing. This bridge never owns or migrates a reader archive. |
 
 ## 提示词、美术方向与剧场（14）

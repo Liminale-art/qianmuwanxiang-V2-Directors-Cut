@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {createConfigUndoSlot} from '../qianmu-config-undo.js';
+import {createConfigUndoSlot} from '../features/config/qianmu-config-undo.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 
 test('both actual terminal pipeline writers require preservation and keep inline originals on collision',async()=>{

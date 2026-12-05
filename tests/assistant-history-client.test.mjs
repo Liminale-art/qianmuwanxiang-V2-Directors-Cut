@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {collectAssistantHistoryPage as collect} from '../qianmu-assistant-storage-client.js';
+import {collectAssistantHistoryPage as collect} from '../features/assistant-history/qianmu-assistant-storage-client.js';
 const namespace='st-user:alice',account='st-user:'+createHash('sha256').update('alice').digest('hex');
 const value=()=>({ok:true,version:1,expectedAccount:account,scope:'a'.repeat(64),offset:0,snapshot:'b'.repeat(64),total:0,nextOffset:null,entries:[]});
 const json=value=>new Response(JSON.stringify(value),{headers:{'content-type':'application/json'}});

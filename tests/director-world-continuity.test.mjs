@@ -7,13 +7,13 @@ import * as contract from '../qianmu-creative-contract.js';
 import * as creative from '../qianmu-creative-prompts.js';
 import * as promptCard from '../qianmu-prompt-card.js';
 import * as runtime from '../qianmu-creative-runtime.js';
-import * as live from '../qianmu-director-live.js';
+import * as live from '../features/director/qianmu-director-live.js';
 import { migrateQianmuChatStoreV2 } from '../qianmu-data-migrations.js';
 import { captureCurrentChatSource } from '../qianmu-current-chat-source.js';
-import { createDirectorLeaveGuard } from '../qianmu-director-leave-guard.js';
-import { captureDirectorSaveSnapshot } from '../qianmu-director-save-confirmation.js';
+import { createDirectorLeaveGuard } from '../features/director/qianmu-director-leave-guard.js';
+import { captureDirectorSaveSnapshot } from '../features/director/qianmu-director-save-confirmation.js';
 import { directorHostFixture } from './helpers/director-host-fixture.mjs';
-import { createDirectorNavigation } from '../qianmu-director-navigation.js';
+import { createDirectorNavigation } from '../features/director/qianmu-director-navigation.js';
 
 // Execute the real loader, input composition, generation, merge and clear
 // handlers. The fixture only replaces UI, storage and model transport boundaries.

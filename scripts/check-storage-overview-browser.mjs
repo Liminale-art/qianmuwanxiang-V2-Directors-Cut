@@ -5,7 +5,7 @@ import {mkdir, readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {join} from 'node:path';
 import vm from 'node:vm';
-import {renderStorageBackupSection, replaceStorageManagementCard, storageCleanupOptions, storageOverviewSegments, STORAGE_CATEGORY_LABELS, STORAGE_CATEGORY_COLORS} from '../qianmu-storage-backup-view.js';
+import {renderStorageBackupSection, replaceStorageManagementCard, storageCleanupOptions, storageOverviewSegments, STORAGE_CATEGORY_LABELS, STORAGE_CATEGORY_COLORS} from '../features/storage/qianmu-storage-backup-view.js';
 import {storyboardFunctionSource as section} from '../tests/helpers/storyboard-form-fixture.mjs';
 
 const require = createRequire(import.meta.url);
@@ -34,7 +34,7 @@ await context.route('**/*', async route => {
   const url = route.request().url();
   if (url === 'https://qianmu.test/') return route.fulfill({contentType: 'text/html', body: '<!doctype html><html lang="zh-CN"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body></body></html>'});
   if (url === 'https://qianmu.test/qianmu-icon-renderer.js') return route.fulfill({contentType: 'text/javascript', body: await readFile(new URL('../qianmu-icon-renderer.js', import.meta.url), 'utf8')});
-  for(const file of ['qianmu-theme-surfaces.js','qianmu-theme-palette.js','qianmu-storage-backup-view.js'])if(url===`https://qianmu.test/${file}`)return route.fulfill({contentType:'text/javascript',body:await readFile(new URL('../'+file,import.meta.url),'utf8')});
+  for(const file of ['qianmu-theme-surfaces.js','qianmu-theme-palette.js','features/storage/qianmu-storage-backup-view.js'])if(url===`https://qianmu.test/${file}`)return route.fulfill({contentType:'text/javascript',body:await readFile(new URL('../'+file,import.meta.url),'utf8')});
   // Stylesheet background art does not belong to the storage renderer under test.
   if (url.startsWith('https://qianmu.test/') && /\.(?:png|jpe?g|webp|woff2?)(?:\?|$)/.test(url)) return route.fulfill({status: 204, body: ''});
   external++; return route.abort();
@@ -45,7 +45,7 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('https://qianmu.test/');
   await page.evaluate(async()=>{
-    Object.assign(window,await import('/qianmu-storage-backup-view.js'));
+    Object.assign(window,await import('/features/storage/qianmu-storage-backup-view.js'));
     for(const name of ['coreadExportData','exportTtsFavoritesBackup','ttsExportAudioCache','exportPinnedNotesBackup','storyboardImportAnyPackage','coreadImportDataFile'])window[name]=()=>{throw Error('Unexpected transfer: '+name);};
   });
   await page.addStyleTag({content: css});

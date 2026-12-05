@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {configRestoreGate} from '../qianmu-config-connections.js';
+import {configRestoreGate} from '../features/config/qianmu-config-connections.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
 function fixture(extra={}) {

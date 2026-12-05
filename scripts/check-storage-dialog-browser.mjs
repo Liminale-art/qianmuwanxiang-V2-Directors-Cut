@@ -9,13 +9,13 @@ let external=0;const errors=[];
 await context.route('**/*',async route=>{
   const url=new URL(route.request().url());
   if(url.href==='https://qianmu.test/')return route.fulfill({contentType:'text/html',body:'<!doctype html>'});
-  if(url.origin==='https://qianmu.test'&&['/qianmu-storage-backup-view.js','/qianmu-storage-cleanup-session.js','/features/reader/qianmu-reader-package.js','/qianmu-json-input.js'].includes(url.pathname))return route.fulfill({contentType:'application/javascript',body:await readFile(new URL('..'+url.pathname,import.meta.url))});
+  if(url.origin==='https://qianmu.test'&&['/features/storage/qianmu-storage-backup-view.js','/features/storage/qianmu-storage-cleanup-session.js','/features/reader/qianmu-reader-package.js','/qianmu-json-input.js'].includes(url.pathname))return route.fulfill({contentType:'application/javascript',body:await readFile(new URL('..'+url.pathname,import.meta.url))});
   external++;return route.abort();
 });
 try{
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto('https://qianmu.test/');
   const checks=await page.evaluate(async source=>{
-    Object.assign(window,await import('/qianmu-storage-backup-view.js'),await import('/qianmu-storage-cleanup-session.js'));
+    Object.assign(window,await import('/features/storage/qianmu-storage-backup-view.js'),await import('/features/storage/qianmu-storage-cleanup-session.js'));
     Object.assign(window,{MODAL_ID:'fixture-modal',STORAGE_CLEANUP_LAYER_ID:'fixture-chooser',THEME_KEYS:['light'],NOTES_THEME_VARIABLES:[],STORAGE_ITEM_RISK:{},STORAGE_CHAT_CLEARABLE:new Set(['audio']),
       settings:{theme:'light'},storyboardAdmissionEpoch:1,storageInventoryState:{data:{idb:{stores:[],chatScopes:[]}}},appearanceSession:{mountPortal(){}},applyQianmuIcons(){},getChatKey:()=> 'fixture',htmlEscape:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),formatStorageBytes:String,toast(){},refreshStorageInventory:async()=>{}});
     window.storageCleanupSession=createStorageCleanupSession({owner:()=>settings,scope:()=>getChatKey(),epoch:()=>storyboardAdmissionEpoch});

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
-import { renderModelDiagnostics, modelFailureText } from '../qianmu-director-live.js';
+import { renderModelDiagnostics, modelFailureText } from '../features/director/qianmu-director-live.js';
 
 const entry = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createConfigUndoSlot} from '../qianmu-config-undo.js';
-import {createConfigUndoAction} from '../qianmu-config-undo-action.js';
+import {createConfigUndoSlot} from '../features/config/qianmu-config-undo.js';
+import {createConfigUndoAction} from '../features/config/qianmu-config-undo-action.js';
 
 function fixture() {
   const undo=createConfigUndoSlot(),host={slot:{theme:'imported'}},notes=[],state={raw:'after',saves:0,busy:false};

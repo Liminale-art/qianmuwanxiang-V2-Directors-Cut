@@ -61,6 +61,6 @@ test('restore requires explicit approval before opening storage; no backup work 
 });
 test('whole-library backup lives in data management; the library page keeps only per-workflow actions',async()=>{
   const html=renderComfyLibrary({rows:[]});assert.doesNotMatch(html,/data-comfy-action="(?:backup|restore)-library"|data-comfy-backup-file/);assert.match(html,/data-comfy-file/);
-  const source=await readFile(new URL('../qianmu-storage-library-transfer.js',import.meta.url),'utf8');assert.match(source,/planComfyLibraryRestore[\s\S]*workflowStore\.restoreBackup\(namespace, packet, \{ expectedDigest, confirmed: true, isCurrent \}\)/);
+  const source=await readFile(new URL('../features/storage/qianmu-storage-library-transfer.js',import.meta.url),'utf8');assert.match(source,/planComfyLibraryRestore[\s\S]*workflowStore\.restoreBackup\(namespace, packet, \{ expectedDigest, confirmed: true, isCurrent \}\)/);
   const release=JSON.parse(await readFile(new URL('../release-files.json',import.meta.url),'utf8'));assert.ok(release.files.includes('features/comfy/qianmu-comfy-library-backup.js'));
 });

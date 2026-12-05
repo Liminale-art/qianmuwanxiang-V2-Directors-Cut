@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {runStorageInventoryJobs} from '../qianmu-storage-backup-view.js';
-import {renderStorageCard} from '../qianmu-storage-card.js';
+import {runStorageInventoryJobs} from '../features/storage/qianmu-storage-backup-view.js';
+import {renderStorageCard} from '../features/storage/qianmu-storage-card.js';
 import { collectRestoreStorage, clearRestoreStorage, validateRestoreStorageSummary } from '../features/storyboard/qianmu-storyboard-restore-storage.js';
 import { runRestoreStorage, collectStoryboardRestoreStorage } from '../features/storyboard/qianmu-storyboard-restore-storage-runtime.js';
 import { renderRestoreStorageReview } from '../features/storyboard/qianmu-storyboard-restore-storage-view.js';

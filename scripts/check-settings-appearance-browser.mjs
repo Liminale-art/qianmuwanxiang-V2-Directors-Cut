@@ -54,12 +54,12 @@ try {
     await page.goto('https://qianmu.test/');
     await page.evaluate(async source => {
         const [utils, storageView, { createQianmuAppearanceSession }, { updateAppearancePreferences }, { applyQianmuIcons }] = await Promise.all([
-            import('/qianmu-storyboard-utils.js'), import('/qianmu-storage-backup-view.js'), import('/qianmu-appearance-session.js'),
+            import('/qianmu-storyboard-utils.js'), import('/features/storage/qianmu-storage-backup-view.js'), import('/qianmu-appearance-session.js'),
             import('/qianmu-appearance-settings.js'), import('/qianmu-icon-renderer.js'),
         ]);
         for (const name of ['htmlEscape', 'uniqueClean', 'infoTag', 'estimateTokens', 'isPlainObject']) window[name] = utils[name];
         Object.assign(window,storageView);
-        window.renderModelDiagnostics = (await import('/qianmu-director-live.js')).renderModelDiagnostics;
+        window.renderModelDiagnostics = (await import('/features/director/qianmu-director-live.js')).renderModelDiagnostics;
         Object.assign(window, {
             settings: { theme: 'dark' }, activeTab: 'plug', editorView: null, calls: 0,
             getFloatSize: () => 48, notesFeatureEnabled: () => true, applyQianmuIcons,

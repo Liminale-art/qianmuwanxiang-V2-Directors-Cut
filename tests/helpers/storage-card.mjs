@@ -1,4 +1,4 @@
-import { renderStorageCard } from '../../qianmu-storage-card.js';
+import { renderStorageCard } from '../../features/storage/qianmu-storage-card.js';
 
 const escape = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 

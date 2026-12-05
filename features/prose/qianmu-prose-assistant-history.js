@@ -1,4 +1,4 @@
-import {createAccountLocalStore} from '../../qianmu-account-local-store.js';
+import {createAccountLocalStore} from '../account/qianmu-account-local-store.js';
 import {proseAssistantHistoryKey,validateProseAssistantHistory,emptyProseAssistantHistory,proseAssistantHistoryAccount,measureProseAssistantHistory,validateProseAssistantCleanupPlan,proseAssistantHistoryError as error} from './qianmu-prose-assistant-history-contract.js';
 export {PROSE_ASSISTANT_HISTORY_LIMITS,proseAssistantHistoryKey,validateProseAssistantHistory,emptyProseAssistantHistory} from './qianmu-prose-assistant-history-contract.js';
 const fail=()=>{throw error('invalid','助手历史格式或来源不一致，未覆盖原记录');};

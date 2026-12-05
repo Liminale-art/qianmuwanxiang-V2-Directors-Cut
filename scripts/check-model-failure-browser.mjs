@@ -26,7 +26,7 @@ try {
   await page.goto('https://qianmu.test/');
   await page.evaluate(async source => {
     const [utils, live, { createQianmuAppearanceSession }, { updateAppearancePreferences }] = await Promise.all([
-      import('/qianmu-storyboard-utils.js'), import('/qianmu-director-live.js'), import('/qianmu-appearance-session.js'), import('/qianmu-appearance-settings.js'),
+      import('/qianmu-storyboard-utils.js'), import('/features/director/qianmu-director-live.js'), import('/qianmu-appearance-session.js'), import('/qianmu-appearance-settings.js'),
     ]);
     for (const name of ['htmlEscape', 'infoTag', 'estimateTokens']) window[name] = utils[name];
     Object.assign(window, { settings: { theme: 'dark', logOpenState: {} }, ...live });

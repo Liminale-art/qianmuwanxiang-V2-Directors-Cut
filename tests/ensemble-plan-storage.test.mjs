@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {createEnsemblePlanStorage as create} from '../features/ensemble/qianmu-ensemble-plan-storage.js';
 import {ENSEMBLE_RECOVERY_SCHEMA,normalizeEnsembleRecoveryRecord} from '../features/ensemble/qianmu-ensemble-record.js';
 import {normalizeStoryboardState} from '../features/storyboard/qianmu-storyboard.js';
-import {prepareConfigRestore} from '../qianmu-config-connections.js';
+import {prepareConfigRestore} from '../features/config/qianmu-config-connections.js';
 import {clone,mergeDefaults} from '../qianmu-storyboard-utils.js';
 import {streamCheckpointTransport} from './helpers/stream-checkpoint-fixture.mjs';
 

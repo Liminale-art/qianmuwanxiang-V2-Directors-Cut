@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import { QIANMU_HIVE_COMMANDS } from '../qianmu-hive-commands.js';
-import { directorPreviewPlan, directorSectionEnabled, directorSectionStatus, directorQualitySummary, renderDirectorLive } from '../qianmu-director-live.js';
+import { directorPreviewPlan, directorSectionEnabled, directorSectionStatus, directorQualitySummary, renderDirectorLive } from '../features/director/qianmu-director-live.js';
 import { renderCreativeSocialCard } from '../qianmu-creative-social.js';
 
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');

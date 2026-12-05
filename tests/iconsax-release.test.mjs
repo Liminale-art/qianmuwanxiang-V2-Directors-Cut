@@ -33,7 +33,7 @@ const functionalNodes = new Set([
   'features/prose/qianmu-prose-floor-entries.js', 'features/text-collection/qianmu-text-collection-floor.js', 'features/tts/qianmu-tts-floor-ui.js',
 ]);
 const changedNodes = new Set([
-  'index.js', 'qianmu-icon-renderer.js', 'qianmu-assistant-history-view.js',
+  'index.js', 'qianmu-icon-renderer.js', 'features/assistant-history/qianmu-assistant-history-view.js',
   'qianmu-creative-social.js',
   'qianmu-feature-runtime.js', 'qianmu-focus-library-runtime.js',
   'qianmu-storyboard-capture-view.js',

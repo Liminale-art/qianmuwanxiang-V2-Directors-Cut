@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {preserveCapturedPlanArchives,releasePlanReferencesForChats} from '../qianmu-plan-archive-write.js';
-import {createConfigUndoSlot} from '../qianmu-config-undo.js';
+import {createConfigUndoSlot} from '../features/config/qianmu-config-undo.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 const captured=()=>[{key:'chat␟plan',chatKey:'chat',id:'plan',updatedAt:1,status:'completed',plan:{shots:[{prompt:'kept'}]}}];
 

@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 import { webcrypto } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { createStAccountStorage, configureStAccountStorage } from '../qianmu-st-account-storage.js';
-import { resolveImageAccountNamespace } from '../qianmu-account-identity.js';
+import { resolveImageAccountNamespace } from '../features/account/qianmu-account-identity.js';
 import { createCharacterArchiveSession } from '../features/character/qianmu-character-archive-session.js';
 import { createNativeComfyWorkflowStore } from '../features/comfy/qianmu-comfy-native-store.js';
 import { createNativeVibeAssetStore } from '../features/vibe/qianmu-vibe-native-store.js';

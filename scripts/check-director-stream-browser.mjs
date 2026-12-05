@@ -34,7 +34,7 @@ await context.route('**/*',route=>{if(new URL(route.request().url()).origin!==or
 try{
   await page.goto(origin);
   await page.evaluate(async({logs,config})=>{
-    const utils=await import('/qianmu-storyboard-utils.js');Object.assign(window,utils,await import('/qianmu-director-live.js'));
+    const utils=await import('/qianmu-storyboard-utils.js');Object.assign(window,utils,await import('/features/director/qianmu-director-live.js'));
     window.settings={logOpenState:{live:true},temperature:0,apiUrl:location.origin,apiKey:'synthetic-local-only',model:'fixture',streamEnabled:true};
     (0,eval)(logs);window.renderConfig=new Function('isExternal','models','profiles',`return \`${config}\`;`);
     window.log={id:'live',status:'loading',response:'',request:'合成请求'};

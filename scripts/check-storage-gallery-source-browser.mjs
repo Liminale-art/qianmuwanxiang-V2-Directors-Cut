@@ -15,7 +15,7 @@ await context.route('**/*',async route=>{
 try{
   const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));await page.goto('https://qianmu.test/');
   const checks=await page.evaluate(async bindSource=>{
-    const {checkStorageGallerySource:run}=await import('/qianmu-storage-gallery-check.js'),{renderStorageBackupSection}=await import('/qianmu-storage-backup-view.js');
+    const {checkStorageGallerySource:run}=await import('/features/storage/qianmu-storage-gallery-check.js'),{renderStorageBackupSection}=await import('/features/storage/qianmu-storage-backup-view.js');
     const {createCurrentChatGalleryReceiptClient:factory}=await import('/features/chat/qianmu-chat-character-receipt-client.js'),{chatGalleryReceiptText:canonical}=await import('/features/chat/qianmu-chat-gallery-receipt.js');
     const checks=[],check=(label,value)=>{if(!value)throw Error(label);checks.push(label);};
     const digest=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,'0')).join('');
@@ -68,7 +68,7 @@ try{
     {
       const f=make();let loads=0,runs=0;
       Object.assign(window,{settings:{},configUndo:{available:()=>false},MODAL_ID:'story-director-modal',ctx:()=>f.host,storyboardAdmissionEpoch:1,toast(){throw Error('unexpected load failure');},
-        loadLocalChunk:async path=>{loads++;if(!/^\.\/qianmu-storage-gallery-check\.js\?v=/.test(path))throw Error('wrong lazy chunk');return {checkStorageGallerySource:async(button,options)=>{runs++;if(button!==f.button||options.getContext()!==f.host||options.epoch()!==1)throw Error('wrong host wiring');}};}});
+        loadLocalChunk:async path=>{loads++;if(!/^\.\/features\/storage\/qianmu-storage-gallery-check\.js\?v=/.test(path))throw Error('wrong lazy chunk');return {checkStorageGallerySource:async(button,options)=>{runs++;if(button!==f.button||options.getContext()!==f.host||options.epoch()!==1)throw Error('wrong host wiring');}};}});
       const bind=new Function(bindSource+';return bindStorageManagementEvents;')();bind(f.modal);bind(f.modal);f.button.click();await new Promise(resolve=>setTimeout(resolve,0));
       check('actual storage entry binds once and supplies the real context/epoch to the lazy checker',loads===1&&runs===1);
       let release;window.loadLocalChunk=()=>new Promise(resolve=>release=resolve);f.button.click();window.storyboardAdmissionEpoch++;

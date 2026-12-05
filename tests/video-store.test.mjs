@@ -4,7 +4,7 @@ import test from 'node:test';
 
 import { createVideoTask } from '../features/video/qianmu-video-task.js';
 import { createVideoRuntimeStoreAdapter, normalizeVideoStoreCheckpoint } from '../features/video/qianmu-video-store.js';
-import { STORAGE_CATEGORY_LABELS } from '../qianmu-storage-backup-view.js';
+import { STORAGE_CATEGORY_LABELS } from '../features/storage/qianmu-storage-backup-view.js';
 
 const task = (extra = {}) => createVideoTask({
   shotId: 'shot-a',

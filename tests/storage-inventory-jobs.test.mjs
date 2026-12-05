@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { runStorageInventoryJobs } from '../qianmu-storage-backup-view.js';
+import { runStorageInventoryJobs } from '../features/storage/qianmu-storage-backup-view.js';
 
 test('inventory scan limits concurrent jobs and reports completed steps in order', async () => {
   let active = 0;

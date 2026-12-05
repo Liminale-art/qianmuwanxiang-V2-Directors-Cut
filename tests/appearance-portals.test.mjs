@@ -88,6 +88,6 @@ test('every known body portal is explicitly mounted with reader/media roles at i
         const start = source.search(new RegExp(`^(?:async )?function ${name}\\(`, 'm')); assert.ok(start >= 0, name);
         assert.match(source.slice(start, start + 2600), /storageDialogs\(\)\.choose(?:Grouped)?\(/, name);
     }
-    const dialogs = await readFile(new URL('../qianmu-storage-transfer.js', import.meta.url), 'utf8');
+    const dialogs = await readFile(new URL('../features/storage/qianmu-storage-transfer.js', import.meta.url), 'utf8');
     assert.match(dialogs, /document\.body\.appendChild\(layer\);[\s\S]*?mountPortal\(layer\);/);
 });

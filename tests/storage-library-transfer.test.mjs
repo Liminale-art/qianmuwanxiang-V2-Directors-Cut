@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createStorageLibraryTransfer, planVibeBatches, planFocusBatches } from '../qianmu-storage-library-transfer.js';
+import { createStorageLibraryTransfer, planVibeBatches, planFocusBatches } from '../features/storage/qianmu-storage-library-transfer.js';
 
 const MB = 1024 * 1024;
 

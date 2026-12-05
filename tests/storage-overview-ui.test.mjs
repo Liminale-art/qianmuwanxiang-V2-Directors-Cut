@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import vm from 'node:vm';
-import {STORAGE_CATEGORY_LABELS,STORAGE_CATEGORY_COLORS} from '../qianmu-storage-backup-view.js';
-import {renderStorageCard,paintStorageCard,storageCategoryBlocks,storageScanText,STORAGE_SCAN_LABELS,readItemsFile} from '../qianmu-storage-card.js';
-import {STORAGE_TRANSFER_ITEMS} from '../qianmu-storage-transfer.js';
+import {STORAGE_CATEGORY_LABELS,STORAGE_CATEGORY_COLORS} from '../features/storage/qianmu-storage-backup-view.js';
+import {renderStorageCard,paintStorageCard,storageCategoryBlocks,storageScanText,STORAGE_SCAN_LABELS,readItemsFile} from '../features/storage/qianmu-storage-card.js';
+import {STORAGE_TRANSFER_ITEMS} from '../features/storage/qianmu-storage-transfer.js';
 import {renderStorageBackupSection,storageEventsShell,storageCardRoot} from './helpers/storage-card.mjs';
 import { readFile } from 'node:fs/promises';
 import { storyboardFunctionSource as section } from './helpers/storyboard-form-fixture.mjs';
@@ -332,7 +332,7 @@ test('import opens one picker and routes the chosen files through the shared flo
 
 test('the scan shimmer runs only over the part already scanned', async () => {
   const { readFile } = await import('node:fs/promises');
-  const { renderStorageCard } = await import('../qianmu-storage-card.js');
+  const { renderStorageCard } = await import('../features/storage/qianmu-storage-card.js');
   const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
   assert.match(css, /\.sd-dm-scan::after \{ content: ''; position: absolute; left: 0; width: var\(--sd-dm-done, 0%\);/);
   const html = renderStorageCard({ state: { status: 'loading', data: null, progress: { done: 5, total: 20 } }, format: String, escape: String });

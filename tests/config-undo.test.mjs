@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createConfigUndoSlot} from '../qianmu-config-undo.js';
+import {createConfigUndoSlot} from '../features/config/qianmu-config-undo.js';
 
 test('recovery is session-only, detached and remains retryable until explicitly released',()=>{
   const slot=createConfigUndoSlot(),current={theme:'new'},previous={settings:{theme:'old'},layoutRaw:'invalid old JSON'};

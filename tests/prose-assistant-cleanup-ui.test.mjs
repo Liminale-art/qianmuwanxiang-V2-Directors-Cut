@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {cleanupProseAssistantStorage as cleanup} from '../features/prose/qianmu-prose-assistant-storage.js';
-import {storageCleanupOptions} from '../qianmu-storage-backup-view.js';
+import {storageCleanupOptions} from '../features/storage/qianmu-storage-backup-view.js';
 import {renderStorageBackupSection} from './helpers/storage-card.mjs';
-import {createStorageCleanupSession} from '../qianmu-storage-cleanup-session.js';
+import {createStorageCleanupSession} from '../features/storage/qianmu-storage-cleanup-session.js';
 const namespace='st-user:alice',account='st-user:'+createHash('sha256').update('alice').digest('hex');
 function fixture(){
  const f={live:true,owner:namespace,checks:0,writes:0,confirmations:[],rows:[{count:2}],accepted:true};

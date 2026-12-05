@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {storyboardFunctionSource as source} from './helpers/storyboard-form-fixture.mjs';
-import {createStorageCleanupSession} from '../qianmu-storage-cleanup-session.js';
-import {configRestoreGuard} from '../qianmu-config-connections.js';
+import {createStorageCleanupSession} from '../features/storage/qianmu-storage-cleanup-session.js';
+import {configRestoreGuard} from '../features/config/qianmu-config-connections.js';
 import {createCoreadImportProgress,coreadImportProgressText,coreadPackageRestoreMessage,finishCoreadPackageImport} from '../features/reader/qianmu-reader-package.js';
 function fixture(){
   const notices=[],calls=[],levels=[];const c=vm.createContext({configRestoreGuard,createCoreadImportProgress,coreadImportProgressText,coreadPackageRestoreMessage,finishCoreadPackageImport,settings:{coread:{}},storyboardAdmissionEpoch:1,toast:(m,level)=>{notices.push(m);levels.push(level);},

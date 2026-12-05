@@ -25,7 +25,7 @@ try{
   const result=await page.evaluate(async scenario=>{
    const start=performance.now();
    if(scenario.startsWith('identity')){
-    const module=await import(scenario==='identity-direct'?'/qianmu-account-identity.js':'/qianmu-image-admission.js');
+    const module=await import(scenario==='identity-direct'?'/features/account/qianmu-account-identity.js':'/qianmu-image-admission.js');
     const namespace=await module.resolveImageAccountNamespace({loadUser:async()=>({currentUser:{handle:'synthetic'}}),fetchImpl:()=>{throw Error('No account HTTP expected');}});
     return {elapsedMs:performance.now()-start,namespace};
    }

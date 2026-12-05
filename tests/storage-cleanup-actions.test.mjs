@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {createStorageCleanupSession} from '../qianmu-storage-cleanup-session.js';
+import {createStorageCleanupSession} from '../features/storage/qianmu-storage-cleanup-session.js';
 import {storyboardFunctionSource as source} from './helpers/storyboard-form-fixture.mjs';
 import {storageEventsShell,storageCardRoot} from './helpers/storage-card.mjs';
 

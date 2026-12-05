@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {applyPreparedConfig,finishConfigRestore} from '../qianmu-config-apply.js';
-import {createConfigUndoSlot} from '../qianmu-config-undo.js';
+import {applyPreparedConfig,finishConfigRestore} from '../features/config/qianmu-config-apply.js';
+import {createConfigUndoSlot} from '../features/config/qianmu-config-undo.js';
 
 function fixture(raw='old raw layout') {
   const owner={theme:'old'},prepared={theme:'new',proseLayout:{width:96}},host={q:owner},saved=[];

@@ -10,7 +10,7 @@ assert.doesNotMatch(observer, /MutationObserver\(\(\) => ttsScanDebounced/, '聊
 assert.match(source, /ttsMessageEditedHandler = \(messageRef\)[\s\S]*ttsScheduleEditedMessage\(messageRef/, '正文编辑必须只重查对应楼层');
 // Received messages only hand off to the auto-refresh scheduler; neither path rewrites chat metadata.
 const refresh = source.slice(source.indexOf('const refreshHandler ='), source.indexOf('const rerenderHandler ='));
-const autoRefresh = await readFile(new URL('../qianmu-director-auto-refresh.js', import.meta.url), 'utf8');
+const autoRefresh = await readFile(new URL('../features/director/qianmu-director-auto-refresh.js', import.meta.url), 'utf8');
 assert.match(refresh, /directorAutoRefresh\?\.received\(messageIndex, generationType\)/, '新消息必须只交给自动推演调度');
 assert.doesNotMatch(refresh + autoRefresh, /saveMetadata|saveChat\w*\(/, '新消息未改变推演状态时不得重写整份聊天 metadata');
 

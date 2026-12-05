@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseBoundedJson} from '../qianmu-json-input.js';
-import {readConfigFile,readConfigEnvelope,CONFIG_INPUT_LIMITS} from '../qianmu-config-connections.js';
+import {readConfigFile,readConfigEnvelope,CONFIG_INPUT_LIMITS} from '../features/config/qianmu-config-connections.js';
 const envelope=settings=>({type:'qianmu-config',version:2,includeApi:false,settings});
 test('declared oversized files are refused before reading their bytes',async()=>{
   let reads=0;

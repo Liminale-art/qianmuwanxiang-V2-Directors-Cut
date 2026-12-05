@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {openAssistantHistoryManager as open} from '../qianmu-assistant-history-view.js';
-import {ASSISTANT_BACKUP_LIMIT} from '../qianmu-assistant-history-transfer.js';
+import {openAssistantHistoryManager as open} from '../features/assistant-history/qianmu-assistant-history-view.js';
+import {ASSISTANT_BACKUP_LIMIT} from '../features/assistant-history/qianmu-assistant-history-transfer.js';
 import {renderStorageBackupSection} from './helpers/storage-card.mjs';
 import {createProseAssistantFloorTools} from '../qianmu-prose-assistant-floor.js';
 import {comfySceneJournalFixture} from './helpers/comfy-scene-idb-fixture.mjs';
@@ -51,6 +51,6 @@ test('the card has no assistant entry of its own; the assistant record manager i
  const html=renderStorageBackupSection({htmlEscape:value=>String(value)});assert.doesNotMatch(html,/场外特助|sd-storage-assistant-library|备份 \/ 恢复/);
  const source=await readFile(new URL('../index.js',import.meta.url),'utf8');assert.doesNotMatch(source,/sd-storage-assistant-library/);assert.match(source,/onClick\('\.sd-storage-clean', async \(\) => \{\s*const cleanup = storageCleanupSession\.begin\(root\);[\s\S]*?selected\.includes\('__assistant_native__'\)\)\{await proseFloorTools\.cleanupAssistant\(root,confirmDialog,\(\)=>cleanup\.check\(\),inventory\?\.assistantStorage\?\.namespace,selected\.length-1,true\);[\s\S]*?finally \{ cleanup\.release\(\); \}/);
  const floor=await readFile(new URL('../qianmu-prose-assistant-floor.js',import.meta.url),'utf8');assert.doesNotMatch(floor,/openAssistantHistoryManager/,'cleanup no longer opens the record manager panel');assert.match(floor,/runtime\.clearAllAssistantHistories\(\{resolveNamespace:scoped,isCurrent:valid,headers\}\)/);
- const release=JSON.parse(await readFile(new URL('../release-files.json',import.meta.url),'utf8'));assert.ok(release.files.includes('qianmu-assistant-history-transfer.js'));
+ const release=JSON.parse(await readFile(new URL('../release-files.json',import.meta.url),'utf8'));assert.ok(release.files.includes('features/assistant-history/qianmu-assistant-history-transfer.js'));
 });
 

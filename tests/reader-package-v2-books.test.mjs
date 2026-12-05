@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCoreadPackage, readCoreadPackageFile, applyCoreadPackageData, createCoreadImportProgress } from '../features/reader/qianmu-reader-package.js';
-import { buildZip, readZipDirectory, zipEntryBlob } from '../qianmu-storage-transfer.js';
+import { buildZip, readZipDirectory, zipEntryBlob } from '../features/storage/qianmu-storage-transfer.js';
 import { parseXmlOrNull } from './helpers/xml-tree.mjs';
 
 const plain = value => !!value && typeof value === 'object' && !Array.isArray(value);

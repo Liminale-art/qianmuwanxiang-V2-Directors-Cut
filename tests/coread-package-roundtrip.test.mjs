@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildCoreadPackage,readCoreadPackageFile,applyCoreadPackageData,createCoreadImportProgress,finishCoreadPackageImport} from '../features/reader/qianmu-reader-package.js';
-import {buildZip,readZipDirectory,zipEntryBlob} from '../qianmu-storage-transfer.js';
-import {omitConfigConnections,restoreConfigConnections,readConfigFile,readConfigEnvelope} from '../qianmu-config-connections.js';
-import {applyPreparedConfig} from '../qianmu-config-apply.js';
+import {buildZip,readZipDirectory,zipEntryBlob} from '../features/storage/qianmu-storage-transfer.js';
+import {omitConfigConnections,restoreConfigConnections,readConfigFile,readConfigEnvelope} from '../features/config/qianmu-config-connections.js';
+import {applyPreparedConfig} from '../features/config/qianmu-config-apply.js';
 
 // In-memory I/O deliberately tests cross-package identity, not IndexedDB durability.
 // Native transactions and download handoff have separate browser checks.

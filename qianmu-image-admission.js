@@ -2,10 +2,10 @@ import { createImageAttemptStore } from './features/gallery/qianmu-image-attempt
 import { imageAttemptScopeKey } from './features/gallery/qianmu-image-attempts.js';
 import {hasStoryboardStreamReference,normalizeStoryboardStreamReference,verifyStoryboardStreamReference,storyboardStreamBudgetReference} from './features/storyboard/qianmu-storyboard-stream-reference.js?v=1.59.414';
 import {verifyStoryboardOrdinaryContinuation} from './features/storyboard/qianmu-storyboard-ordinary-continuation.js?v=1.59.414';
-import {resolveImageAccountNamespace} from './qianmu-account-identity.js';
+import {resolveImageAccountNamespace} from './features/account/qianmu-account-identity.js';
 import {resolveStoryboardComfyCloud} from './features/comfy/qianmu-comfy-cloud-protocol.js';
 import {inspectComfyImageExecution,requireComfyExecution} from './features/comfy/qianmu-comfy-audit.js?v=1.59.440';
-export {resolveImageAccountNamespace} from './qianmu-account-identity.js';
+export {resolveImageAccountNamespace} from './features/account/qianmu-account-identity.js';
 
 const error = (code, message) => Object.assign(new Error(message), { code: `image_attempt_${code}` });
 const MESSAGES = {

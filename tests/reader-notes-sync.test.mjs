@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createReaderNotesSync, readerNotesSlot, READER_NOTES_INDEX_SLOT } from '../features/reader/qianmu-reader-notes-sync.js';
-import { accountMirrorSlot } from '../qianmu-account-mirror.js';
+import { accountMirrorSlot } from '../features/account/qianmu-account-mirror.js';
 
 function fakeIndexedDB() {
   const databases = new Map();

@@ -5,7 +5,7 @@ import {NOTES_BACKUP_LIMITS,FAVORITES_BACKUP_LIMITS} from '../qianmu-library-bac
 
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const styles = await readFile(new URL('../style.css', import.meta.url), 'utf8');
-const card = await readFile(new URL('../qianmu-storage-card.js', import.meta.url), 'utf8');
+const card = await readFile(new URL('../features/storage/qianmu-storage-card.js', import.meta.url), 'utf8');
 const storeSource = await readFile(new URL('../qianmu-blobstore.js', import.meta.url), 'utf8');
 const notesSource = await readFile(new URL('../features/notes/qianmu-notes.js', import.meta.url), 'utf8');
 

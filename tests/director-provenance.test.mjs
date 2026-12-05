@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { createDirectorDecision } from '../qianmu-director-decision.js';
-import { createDirectorWorkOrder, directorWorkOrderToStoryboardShot } from '../qianmu-director-work-order.js';
+import { createDirectorDecision } from '../features/director/qianmu-director-decision.js';
+import { createDirectorWorkOrder, directorWorkOrderToStoryboardShot } from '../features/director/qianmu-director-work-order.js';
 import {
   normalizeStoryboardShotSpec,
   storyboardDirectorDecisionSnapshot,

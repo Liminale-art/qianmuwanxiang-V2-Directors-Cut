@@ -3,7 +3,7 @@ import { constants } from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { imageServiceAccount, imageServiceAccountStillMatches } from './qianmu-image-service-access.js';
-import { assistantStorageRequest, assistantStorageResponse, assistantStorageError, assistantStorageErrorPayload, assistantCatalogueRequest, assistantCatalogueResponse, ASSISTANT_CATALOGUE_LIMITS, ASSISTANT_STORAGE_LIMITS as LIMIT } from '../qianmu-assistant-storage-contract.js';
+import { assistantStorageRequest, assistantStorageResponse, assistantStorageError, assistantStorageErrorPayload, assistantCatalogueRequest, assistantCatalogueResponse, ASSISTANT_CATALOGUE_LIMITS, ASSISTANT_STORAGE_LIMITS as LIMIT } from '../features/assistant-history/qianmu-assistant-storage-contract.js';
 import { parseBoundedJson } from '../qianmu-json-input.js';
 
 const sha = text => createHash('sha256').update(text).digest('hex');

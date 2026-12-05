@@ -7,7 +7,7 @@ import { createComfyService } from '../server/qianmu-comfy-service.js';
 import { createComfyRecoveryClient } from '../features/comfy/qianmu-comfy-recovery-client.js';
 import { imageServiceAccount } from '../server/qianmu-image-service-access.js';
 import { normalizeComfyDelivery } from '../features/comfy/qianmu-comfy-delivery-store.js';
-import { runStorageInventoryJobs } from '../qianmu-storage-backup-view.js';
+import { runStorageInventoryJobs } from '../features/storage/qianmu-storage-backup-view.js';
 import vm from 'node:vm';
 import { storyboardFunctionSource } from './helpers/storyboard-form-fixture.mjs';
 

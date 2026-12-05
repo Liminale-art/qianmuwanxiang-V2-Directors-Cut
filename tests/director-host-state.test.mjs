@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDirectorHostState } from '../qianmu-director-host-state.js';
+import { createDirectorHostState } from '../features/director/qianmu-director-host-state.js';
 
 function fixture(overrides = {}) {
   let loads = 0, closes = 0;

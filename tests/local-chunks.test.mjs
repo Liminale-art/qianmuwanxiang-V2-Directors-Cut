@@ -190,7 +190,7 @@ test('new gallery targets retain bounded retry and never execute external or err
     assert.equal(urls.length,2,'Invalid input cannot reach the importer');
   }
   // Their entry points were removed from the data-management card, so they are no longer loadable on demand.
-  for(const name of ['qianmu-storage-gallery-check.js','qianmu-gallery-catalog-management-view.js']){
+  for(const name of ['features/storage/qianmu-storage-gallery-check.js','qianmu-gallery-catalog-management-view.js']){
     let reached=0;const load=createLocalChunkLoader({pause:async()=>{},importer:async()=>{reached++;return {};}});
     await assert.rejects(load('./'+name+'?v=contract'),/无效/);assert.equal(reached,0);
   }

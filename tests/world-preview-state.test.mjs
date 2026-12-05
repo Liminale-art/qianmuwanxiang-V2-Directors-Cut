@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
 import { storyboardFunctionSource } from './helpers/storyboard-form-fixture.mjs';
-import { directorPreviewPlan, directorSectionEnabled } from '../qianmu-director-live.js';
+import { directorPreviewPlan, directorSectionEnabled } from '../features/director/qianmu-director-live.js';
 import { sanitizeEventStage } from '../qianmu-storyboard-utils.js';
 
 // 势力关系的默认几种在 qianmu-default-settings.js，其余仍在 index.js
