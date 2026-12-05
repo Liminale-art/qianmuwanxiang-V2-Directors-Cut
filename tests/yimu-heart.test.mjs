@@ -79,6 +79,14 @@ test('opening goes full screen in its own frame; the top-right button cycles the
     assert.equal(frame.tagName, 'IFRAME'); assert.equal(frame.dataset.theme, 'sujian'); assert.equal(frame.srcdoc, HEART_THEMES[0].html);
     frame.listeners.get('load')(); assert.equal(frame.contentWindow.rendered[0].char, '阿澈', '页面加载好后把数据交给它');
     const post = (source, data) => document.listeners.get('message')({ source, data });
+    // 页面脚本跑完就说 ready：不等字体文件下完就交数据；之后的 load 不再重画同样的数据。
+    const earlyDoc = fakeDocument(), earlyView = mountHeartView({ document: earlyDoc, storage: null, getState: () => ({ snapshot: { name: '小满' }, document: { observations: [] } }) });
+    earlyView.open();
+    const earlyFrame = earlyDoc.body.children[0].children[0];
+    earlyDoc.listeners.get('message')({ source: earlyFrame.contentWindow, data: { yimuHeart: 'ready' } });
+    assert.equal(earlyFrame.contentWindow.rendered.length, 1, '收到 ready 就交数据'); assert.equal(earlyFrame.contentWindow.rendered[0].char, '小满');
+    earlyFrame.listeners.get('load')(); assert.equal(earlyFrame.contentWindow.rendered.length, 1, 'load 时数据没变就不重画');
+    earlyView.close();
     post({}, { yimuHeart: 'exit' }); assert.equal(view.opened, true, '不是这一页发来的消息不理会');
     post(frame.contentWindow, { yimuHeart: 'theme' });
     frame = layer.children[0]; assert.equal(layer.children.length, 1); assert.equal(frame.dataset.theme, 'xianying'); assert.equal(store.get('yimu:heart-theme:v1'), 'xianying');
@@ -155,6 +163,7 @@ test('on the page one click on the small × deletes that entry straight away, wi
     const fakeDocument = { getElementById: () => stub(), addEventListener: (type, fn, capture) => handlers.push({ type, fn, capture: capture === true }) };
     const run = new Function('document', 'parent', 'addEventListener', 'window', 'setTimeout', 'clearTimeout', `${source}\nreturn { rm };`);
     const page = run(fakeDocument, { postMessage: (data, target) => sent.push([data, target]) }, () => {}, {}, fn => { timers.push(fn); return timers.length; }, () => {});
+    assert.deepEqual(sent.splice(0), [[{ yimuHeart: 'ready' }, '*']], '页面脚本跑完先说 ready');
     assert.equal(page.rm('event', 'op_e0'), '<button type="button" class="ym-rm" data-rm-kind="event" data-rm-id="op_e0" aria-label="删除">×</button>');
     assert.equal(page.rm('event', ''), '', '没有标识的条目不给删除入口');
     const capture = handlers.find(item => item.type === 'click' && item.capture).fn;
@@ -242,6 +251,7 @@ function miniPage(source, pick) {
     const page = {};
     new Function('document', 'parent', 'addEventListener', 'window', 'setTimeout', 'clearTimeout', 'matchMedia', source)(fakeDocument, { postMessage: data => sent.push(data) }, () => {}, page,
         fn => { timers.push(fn); return timers.length; }, () => {}, undefined);
+    assert.deepEqual(sent.splice(0), [{ yimuHeart: 'ready' }], '页面脚本跑完先说 ready');
     // 和浏览器一样：先跑捕获阶段的，再跑冒泡阶段的；同一处的监听都会跑到。
     const click = target => { const event = { target, stopped: false, preventDefault() {}, stopPropagation() { this.stopped = true; } };
         for (const { fn } of handlers.filter(item => item.type === 'click' && item.capture)) fn(event);

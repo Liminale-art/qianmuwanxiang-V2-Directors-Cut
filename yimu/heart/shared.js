@@ -350,3 +350,5 @@ window.yimuRender = raw => {
     if (!YM.anchor) { YM.anchor = dayStart(Date.now()); YM.month = YM.anchor; }
     repaint();
 };
+// 告诉外面可以交数据了（不等字体文件下完）
+tell('ready');

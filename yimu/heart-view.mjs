@@ -114,7 +114,9 @@ export function mountHeartView({ document = globalThis.document, storage = globa
         if (!layer) return;
         const next = document.createElement('iframe');
         next.className = 'ym-heart-frame'; next.setAttribute('title', `心迹 · ${current().name}`); next.dataset.theme = current().id;
-        next.addEventListener('load', () => feed());
+        // 页面脚本一跑完就发 ready，这时就把数据交过去；load 要等字体文件都下完（新内容里的新字要另取字体分片），
+        // 等它才交会让页面空着好几秒。load 只做兜底：ready 已经交过就不重画。
+        next.addEventListener('load', () => feed({ changedOnly: true }));
         next.srcdoc = current().html;
         if (frame) frame.remove();
         frame = next; fed = ''; layer.append(frame);
@@ -122,7 +124,8 @@ export function mountHeartView({ document = globalThis.document, storage = globa
     function onMessage(event) {
         if (!opened || !frame || event.source !== frame.contentWindow) return;
         const type = event.data?.yimuHeart;
-        if (type === 'exit') close();
+        if (type === 'ready') feed();
+        else if (type === 'exit') close();
         else if (type === 'export') void exportPage();
         else if (type === 'remove') {
             const { kind, id } = event.data;
