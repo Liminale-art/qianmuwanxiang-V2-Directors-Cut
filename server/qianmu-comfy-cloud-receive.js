@@ -6,7 +6,7 @@ import { bindComfyCloudTask } from '../features/comfy/qianmu-comfy-cloud-protoco
 import { downloadComfyCloudJob } from './qianmu-comfy-cloud-asset-read.js';
 import { downloadRunningHubJob } from './qianmu-runninghub-download.js';
 import { normalizeComfyCloudStage } from './qianmu-comfy-cloud-stage-contract.js';
-import { readRunningHubUsage } from '../qianmu-runninghub-usage.js';
+import { readRunningHubUsage } from '../features/comfy/qianmu-runninghub-usage.js';
 import { imageServiceAccount, imageServiceAccountStillMatches } from './qianmu-image-service-access.js';
 import { comfyCloudReadFailureDiagnostic } from './qianmu-comfy-cloud-response.js';
 

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createStoryboardDefaults} from '../features/storyboard/qianmu-storyboard.js';
-import {createWorldGenerationHandoff as create,consumeWorldGenerationHandoff as consume} from '../qianmu-world-shot.js';
+import {createWorldGenerationHandoff as create,consumeWorldGenerationHandoff as consume} from '../features/storyboard/qianmu-world-shot.js';
 const fixture=()=>{
   const owner=createStoryboardDefaults();Object.assign(owner,{prompt:'USER DRAFT',negative:'USER NEGATIVE',promptMode:'auto',target:'floor',floor:'50',inlineByDefault:true,
     pendingParagraphSelection:{paragraphs:[4]},pendingParagraphIndex:4,manualParagraphIndex:4});

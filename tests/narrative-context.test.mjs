@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { normalizeNarrativeContext, narrativeContextField, matchingNarrativeContexts, canRevealNarrativeContext } from '../features/narrative/qianmu-narrative-context.js';
 import { normalizeNarrativeLedgerEntry, validateNarrativeLedgerEntry, canExposeNarrativeLedgerEntryToMainline, invalidateNarrativeLedgerEntries, adaptProductionPacketToNarrativeLedgerEntry } from '../features/narrative/qianmu-narrative-ledger.js';
-import { normalizeQianmuProductionPacket } from '../qianmu-production-packet.js';
+import { normalizeQianmuProductionPacket } from '../features/storyboard/qianmu-production-packet.js';
 import { scoreNarrativeDirectorCandidate, normalizeDirectorCandidate } from '../features/director/qianmu-director-candidate.js';
 import { createDirectorDecision, normalizeDirectorDecision, validateDirectorDecision } from '../features/director/qianmu-director-decision.js';
 import { createDirectorWorkOrder, normalizeDirectorWorkOrder, directorWorkOrderToStoryboardShot, validateDirectorWorkOrder } from '../features/director/qianmu-director-work-order.js';

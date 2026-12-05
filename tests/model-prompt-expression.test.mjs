@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import * as core from '../features/storyboard/qianmu-storyboard.js';
-import {bindStoryboardPromptRenderings} from '../qianmu-prompt-formats.js';
+import {bindStoryboardPromptRenderings} from '../features/storyboard/qianmu-prompt-formats.js';
 import {prepareCharacterShotEdit} from '../features/character/qianmu-character-shot-edit.js';
 import {adaptStoryboardSafetyContract,STORYBOARD_SAFETY_RESPONSE_SCHEMA_ID} from '../features/storyboard/qianmu-storyboard-contract.js';
 import {generateDirectImage} from '../features/gallery/qianmu-image-direct.js';

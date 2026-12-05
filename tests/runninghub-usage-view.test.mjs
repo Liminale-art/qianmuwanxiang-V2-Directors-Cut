@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {normalizeStoryboardState,pruneStoryboardRetakeGallery,saveStoryboardFloorTakes,storyboardFloorTakeInitialInline} from '../features/storyboard/qianmu-storyboard.js';
-import {readRunningHubTaskUsage, runningHubUsageFields, renderRunningHubTaskUsage} from '../qianmu-runninghub-usage.js';
+import {readRunningHubTaskUsage, runningHubUsageFields, renderRunningHubTaskUsage} from '../features/comfy/qianmu-runninghub-usage.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 
 const response=()=>({provider:'runninghub',upstreamId:'999999999999999999',images:[{},{}],delivery:{usage:{consumeCoins:'1.230000',consumeMoney:'0'}}});

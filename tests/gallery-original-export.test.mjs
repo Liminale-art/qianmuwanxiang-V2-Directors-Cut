@@ -5,7 +5,7 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
-import { buildOriginalImageZip as zip, ORIGINAL_IMAGE_EXPORT_BYTES } from '../qianmu-original-image-zip.js';
+import { buildOriginalImageZip as zip, ORIGINAL_IMAGE_EXPORT_BYTES } from '../features/gallery/qianmu-original-image-zip.js';
 import { exportGalleryOriginals as run } from '../features/gallery/qianmu-gallery-original-export.js';
 import { galleryDirectoryTarget } from '../features/gallery/qianmu-gallery-directory.js';
 

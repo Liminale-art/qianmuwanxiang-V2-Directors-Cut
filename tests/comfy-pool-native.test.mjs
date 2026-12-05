@@ -5,7 +5,7 @@ import {comfyPoolBackupDigest,validateComfyPoolBackup} from '../features/comfy/q
 import {COMFY_POOL_NATIVE_SLOT as slot} from '../features/comfy/qianmu-comfy-pool-native-contract.js';
 import {pinComfyAutoPool,readPinnedComfyAutoPool,prepareComfyAutoSession} from '../features/comfy/qianmu-comfy-auto-runtime.js';
 import {normalizeStoryboardShotSpec} from '../features/storyboard/qianmu-storyboard.js';
-import {bindStoryboardPromptRenderings} from '../qianmu-prompt-formats.js';
+import {bindStoryboardPromptRenderings} from '../features/storyboard/qianmu-prompt-formats.js';
 import {renderComfyPools,createComfyPoolController} from '../qianmu-comfy-pool-view.js';
 import {comfyLibraryIdbFixture,comfyPoolIdbFixture} from './helpers/comfy-library-idb-fixture.mjs';
 import {poolNativeFixture,namespace,workflow} from './helpers/comfy-pool-native-fixture.mjs';

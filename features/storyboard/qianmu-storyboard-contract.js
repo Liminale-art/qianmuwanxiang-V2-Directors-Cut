@@ -11,7 +11,7 @@ import {
 } from './qianmu-storyboard.js?v=1.59.440';
 import { characterCastingInput } from '../character/qianmu-character-casting.js?v=1.59.202';
 import {completeStoryboardText,assertStoryboardInputBudget} from './qianmu-storyboard-complete-context.js';
-import { normalizeStoryboardPromptFormats, storyboardPromptRenderingsSchema, validateStoryboardPromptRenderings, storyboardPromptFormatBudget, STORYBOARD_PROMPT_FORMAT_DESCRIPTIONS } from '../../qianmu-prompt-formats.js';
+import { normalizeStoryboardPromptFormats, storyboardPromptRenderingsSchema, validateStoryboardPromptRenderings, storyboardPromptFormatBudget, STORYBOARD_PROMPT_FORMAT_DESCRIPTIONS } from './qianmu-prompt-formats.js';
 import {buildStoryboardFocusedRequest,completeStoryboardFocusedExtraction as completeFocusedExtraction} from './qianmu-storyboard-focused-extraction.js?v=1.59.439';
 export {createStoryboardCompilerAttempt} from './qianmu-storyboard-compiler-diagnostics.js?v=1.59.424';
 export {callStoryboardCompiler} from './qianmu-storyboard-compiler-transport.js?v=1.59.217';
@@ -20,7 +20,7 @@ export {callStoryboardCompiler} from './qianmu-storyboard-compiler-transport.js?
 function focusedContractApi(){return {buildStoryboardPlanContractRequest,parseStoryboardContractJson,validateStoryboardPlanContract,
   createStoryboardRepairBudget,storyboardContractFailure,STORYBOARD_PLAN_RESPONSE_SCHEMA_ID,STORYBOARD_CONTRACT_REPAIR_MAX_BYTES};}
 export function completeStoryboardFocusedExtraction(options){return completeFocusedExtraction(options,focusedContractApi());}
-export { bindStoryboardPromptRenderings, remapStoryboardPromptRenderings, storyboardPromptFormatBudget } from '../../qianmu-prompt-formats.js';
+export { bindStoryboardPromptRenderings, remapStoryboardPromptRenderings, storyboardPromptFormatBudget } from './qianmu-prompt-formats.js';
 
 // LLM 返回协议只负责“把原始 JSON 变成可信结构”，不发请求，也不猜测缺失内容。
 export const STORYBOARD_PLAN_RESPONSE_SCHEMA_ID = 'qianmu.storyboard.plan.v1';

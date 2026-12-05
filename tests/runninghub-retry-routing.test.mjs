@@ -5,7 +5,7 @@ import * as core from '../features/storyboard/qianmu-storyboard.js';
 import * as direct from '../features/gallery/qianmu-image-direct.js';
 import * as routes from '../qianmu-comfy-route.js';
 import * as prompts from '../features/comfy/qianmu-comfy-prompt.js';
-import {bindStoryboardPromptRenderings} from '../qianmu-prompt-formats.js';
+import {bindStoryboardPromptRenderings} from '../features/storyboard/qianmu-prompt-formats.js';
 import {bindComfyCloudProtocol} from '../features/comfy/qianmu-comfy-cloud-protocol.js';
 import {buildComfyCloudRequest} from '../features/comfy/qianmu-comfy-cloud-request.js';
 import {prepareComfyCloudSubmission} from '../server/qianmu-comfy-cloud-prepare.js';

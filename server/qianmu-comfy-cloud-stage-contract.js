@@ -2,7 +2,7 @@
 // from the original ledger/query, never a browser claim. This grants no IO.
 import { normalizeComfyCloudReceipt } from './qianmu-comfy-cloud-receipt.js';
 import { comfyCloudAssetId } from '../features/comfy/qianmu-comfy-cloud-protocol.js';
-import { normalizeRunningHubUsage } from '../qianmu-runninghub-usage.js';
+import { normalizeRunningHubUsage } from '../features/comfy/qianmu-runninghub-usage.js';
 
 export const COMFY_CLOUD_STAGE_SCHEMA = 'qianmu.comfy-cloud-stage.v1';
 export const RUNNINGHUB_STAGE_SCHEMA = 'qianmu.runninghub-stage.v1';

@@ -4,7 +4,7 @@ import { createComfyWorkflowStore, normalizeComfyLibraryDocument } from './featu
 import { comfyWorkflowReferenceHash } from './features/comfy/qianmu-comfy-references.js?v=1.59.202';
 import { assertComfyRouteNamespace, normalizeComfyRouteSelection, normalizeComfyRouteBinding, comfyRouteError, comfyRouteBindingKey, retainComfyRoutePromptLayer } from './features/comfy/qianmu-comfy-route-contract.js';
 import { normalizeComfyReferenceSelection } from './features/comfy/qianmu-comfy-reference-contract.js';
-import { normalizeStoryboardPromptFormats } from './qianmu-prompt-formats.js';
+import { normalizeStoryboardPromptFormats } from './features/storyboard/qianmu-prompt-formats.js';
 import { assertComfyWorkbenchProfile } from './features/comfy/qianmu-comfy-workbench-binding.js';
 
 const freeze = value => { if (value && typeof value === 'object') { Object.values(value).forEach(freeze); Object.freeze(value); } return value; };

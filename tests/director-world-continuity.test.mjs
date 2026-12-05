@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import * as utils from '../qianmu-storyboard-utils.js';
 import * as contract from '../features/creative/qianmu-creative-contract.js';
 import * as creative from '../features/creative/qianmu-creative-prompts.js';
-import * as promptCard from '../qianmu-prompt-card.js';
+import * as promptCard from '../features/creative/qianmu-prompt-card.js';
 import * as runtime from '../features/creative/qianmu-creative-runtime.js';
 import * as live from '../features/director/qianmu-director-live.js';
 import { migrateQianmuChatStoreV2 } from '../qianmu-data-migrations.js';

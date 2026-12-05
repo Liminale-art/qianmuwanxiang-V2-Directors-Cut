@@ -7,7 +7,7 @@ import * as runtime from '../features/comfy/qianmu-comfy-auto-runtime.js';
 import {retainComfyAutoBinding} from '../features/comfy/qianmu-comfy-auto-binding.js';
 import {normalizeComfyAutoPool,COMFY_SELECTION_SCHEMA} from '../features/comfy/qianmu-comfy-selection.js';
 import {pinComfyRouteWorkflow,readPinnedComfyRouteWorkflow,applyComfyRouteRecipe} from '../qianmu-comfy-route.js';
-import {bindStoryboardPromptRenderings} from '../qianmu-prompt-formats.js';
+import {bindStoryboardPromptRenderings} from '../features/storyboard/qianmu-prompt-formats.js';
 import {prepareComfyPromptJob} from '../features/comfy/qianmu-comfy-prompt.js';
 import {checkComfyConfiguration} from '../features/comfy/qianmu-comfy-preflight.js';
 import {prepareComfyWorkflow} from '../features/comfy/qianmu-comfy-workflow.js';

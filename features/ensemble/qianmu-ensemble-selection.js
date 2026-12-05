@@ -1,6 +1,6 @@
 // Pure, request-scoped style selection. This is not narrative planning, model
 // execution, persistence, or permission to alter a Comfy graph or image budget.
-import {STORYBOARD_PROMPT_FORMATS} from '../../qianmu-prompt-formats.js';
+import {STORYBOARD_PROMPT_FORMATS} from '../storyboard/qianmu-prompt-formats.js';
 import {normalizeEnsembleStyleOrigin,isEnsembleShotId} from './qianmu-ensemble-origin.js';
 import {assertStoryboardStructureBytes} from '../storyboard/qianmu-storyboard-limits.js';
 export const ENSEMBLE_LIBRARY_SCHEMA='qianmu.ensemble.library.v1';

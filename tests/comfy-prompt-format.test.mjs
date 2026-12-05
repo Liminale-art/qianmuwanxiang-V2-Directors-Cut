@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import * as core from '../features/storyboard/qianmu-storyboard.js';
-import * as formats from '../qianmu-prompt-formats.js';
+import * as formats from '../features/storyboard/qianmu-prompt-formats.js';
 import * as contract from '../features/storyboard/qianmu-storyboard-contract.js';
 import * as routes from '../qianmu-comfy-route.js';
 import * as prompts from '../features/comfy/qianmu-comfy-prompt.js';

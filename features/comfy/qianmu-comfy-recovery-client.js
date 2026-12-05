@@ -9,7 +9,7 @@ import { createComfyDeliveryStore, normalizeComfyDelivery, assertComfyDeliveryUp
 import { bindComfyCloudTask, bindComfyCloudProtocol } from './qianmu-comfy-cloud-protocol.js';
 import { buildComfyCloudRequest } from './qianmu-comfy-cloud-request.js?v=1.59.440';
 import { executeComfyCloudJob } from './qianmu-comfy-cloud-execution.js?v=1.59.429';
-import { runningHubUsageFields } from '../../qianmu-runninghub-usage.js';
+import { runningHubUsageFields } from './qianmu-runninghub-usage.js';
 import { normalizeComfyReferenceSelection } from './qianmu-comfy-reference-contract.js';
 import { checkComfyReferenceSelection } from './qianmu-comfy-references.js?v=1.59.202';
 import { resolveStoryboardComfyCloud, planComfyCloudReadiness } from './qianmu-comfy-cloud-protocol.js';

@@ -1,7 +1,7 @@
 // 千幕 (Qianmu) - SillyTavern third-party UI extension
 import { CREATIVE_SYSTEM_PROMPT, CREATIVE_BLUEPRINT, creativeSectionGuidance } from './features/creative/qianmu-creative-prompts.js?v=1.59.484';
 import { renderPromptCardBody, effectiveGuides, withPromptValue, promptValue, promptChanged, promptSnapshot, applyPromptSnapshot,
-  promptFile, readPromptFile, normalizePromptPresets, PROMPT_CARD_TABS } from './qianmu-prompt-card.js';
+  promptFile, readPromptFile, normalizePromptPresets, PROMPT_CARD_TABS } from './features/creative/qianmu-prompt-card.js';
 import { renderCreativeSocialCard, bindCreativeSocialEvents, resetCreativeSocialState } from './features/creative/qianmu-creative-social.js?v=1.59.460';
 import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity } from './features/creative/qianmu-creative-contract.js?v=1.59.484';
 import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.662';
@@ -21,7 +21,7 @@ import {showPendingPanel} from './qianmu-pending-panel.js?v=1.59.520';
 import {attachSettingsPersistence} from './qianmu-settings-persistence.js?v=1.59.528';
 import {createSettingsSidecars} from './qianmu-settings-sidecars.js?v=1.59.529';
 import {createReaderChatSync} from './features/reader/qianmu-reader-chat-sync.js?v=1.59.531';
-import {createTtsFavoritesSync} from './qianmu-tts-favorites-sync.js?v=1.59.531';
+import {createTtsFavoritesSync} from './features/tts/qianmu-tts-favorites-sync.js?v=1.59.531';
 import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.662';
 import {createReaderNotesSync} from './features/reader/qianmu-reader-notes-sync.js';
 import {scheduleQianmuIdlePreload} from './qianmu-idle-preload.js?v=1.59.484';
@@ -105,7 +105,7 @@ import { exportLibraryBackup, readLibraryBackupFile, confirmLibraryRestore, FAVO
 import { receiveComfyImage, resolveComfyRecoveryKey, resolveComfyCloudRecoveryKey } from './features/comfy/qianmu-comfy-recovery-action.js?v=1.59.440';
 import { receiveServiceImage } from './qianmu-service-recovery-action.js?v=1.59.440';
 import { createOriginalTaskRecovery } from './features/storyboard/qianmu-storyboard-original-recovery.js?v=1.59.440';
-import { runningHubUsageFields, renderRunningHubTaskUsage } from './qianmu-runninghub-usage.js';
+import { runningHubUsageFields, renderRunningHubTaskUsage } from './features/comfy/qianmu-runninghub-usage.js';
 import { normalizeRunningHubConsoleUrl, runningHubWorkflowId } from './features/comfy/qianmu-comfy-console.js?v=1.59.435';
 import { createConfigUndoSlot } from './features/config/qianmu-config-undo.js';
 import { createConfigUndoAction } from './features/config/qianmu-config-undo-action.js';
@@ -115,7 +115,7 @@ import {createGalleryShotReader} from './features/gallery/qianmu-gallery-shot-re
 import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.662';
 import { createStorageCleanupSession } from './features/storage/qianmu-storage-cleanup-session.js';
 import { readQianmuLatestRelease, showQianmuUpdateGuide } from './qianmu-release-version.js';
-import { storyboardTagContent, storyboardTagText, validateStoryboardTagContent, createStoryboardTagIndex, searchStoryboardTags } from './qianmu-tags.js';
+import { storyboardTagContent, storyboardTagText, validateStoryboardTagContent, createStoryboardTagIndex, searchStoryboardTags } from './features/storyboard/qianmu-tags.js';
 import { storyboardComfyPromptFormat } from './features/comfy/qianmu-comfy-workbench-binding.js';
 import { projectNewComfyExecution } from './features/comfy/qianmu-comfy-new-execution.js';
 import { inspectFocusLock, createFocusLockGuard } from './features/focus/qianmu-focus-lock.js';
@@ -538,7 +538,7 @@ const featureRuntime = createFeatureRuntime({
   storyboardSubjectEvidence: { label: '角色来源核对', load: () => import('./features/storyboard/qianmu-storyboard-subject-evidence.js?v=1.59.202') },
   vibePreservation: { label: 'Vibe 原始数据保全', load: () => import('./features/vibe/qianmu-vibe-preservation-view.js?v=1.59.202') },
   vibePrepare: { label: 'Vibe 生成准备', load: () => import('./features/vibe/qianmu-vibe-prepare.js?v=1.59.202') },
-  tagComplete: { label: 'Tag 联想', load: () => import('./qianmu-tag-complete.js?v=1.59.202') },
+  tagComplete: { label: 'Tag 联想', load: () => import('./features/storyboard/qianmu-tag-complete.js?v=1.59.202') },
   modelPicker: {
     label: '模型选择',
     load: () => import('./features/model/qianmu-model-picker.js?v=1.59.202'),
@@ -582,7 +582,7 @@ const featureRuntime = createFeatureRuntime({
   },
   worldShot: {
     label: '造物之眼确认',
-    load: () => import('./qianmu-world-shot.js?v=1.59.439'),
+    load: () => import('./features/storyboard/qianmu-world-shot.js?v=1.59.439'),
   },
   worldAutomatic: {
     label: '造物之眼自动准备',
@@ -598,7 +598,7 @@ const featureRuntime = createFeatureRuntime({
   },
   styleRecipe: {
     label: '图片风格配置',
-    load: () => import('./qianmu-style-recipe.js?v=1.59.202'),
+    load: () => import('./features/storyboard/qianmu-style-recipe.js?v=1.59.202'),
   },
   characterShotEditor: {
     label: '本镜人物编辑',
@@ -670,7 +670,7 @@ const featureRuntime = createFeatureRuntime({
   },
   productionPacket: {
     label: '第二摄影机制片包',
-    load: () => import('./qianmu-production-packet.js?v=1.59.202'),
+    load: () => import('./features/storyboard/qianmu-production-packet.js?v=1.59.202'),
   },
   narrativeLedger: {
     label: '共享叙事账本',
@@ -8880,7 +8880,7 @@ function renderDirectorSettingsTab() {
     </section>`;
 }
 
-// 幕后「提示词」卡（qianmu-prompt-card.js）：剧组之律／推演核心／衍生栏目／幕间拾趣／幕外，改完离开输入框即存。
+// 幕后「提示词」卡（features/creative/qianmu-prompt-card.js）：剧组之律／推演核心／衍生栏目／幕间拾趣／幕外，改完离开输入框即存。
 let promptCardTab = 'core';
 const promptCardDefaults = () => ({ systemPrompt: DEFAULT_SYSTEM_PROMPT, outputSchema: JSON_SCHEMA_TEXT });
 function renderPromptCard() {

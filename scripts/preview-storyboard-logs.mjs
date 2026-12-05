@@ -11,7 +11,7 @@ async function allowModule(name){
   const source=await readFile(new URL(name,root),'utf8');
   for(const match of source.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)['"]\.\/([^'"?]+)(?:\?[^'"]*)?['"]/g))await allowModule(match[1]);
 }
-for(const name of ['features/storyboard/qianmu-storyboard.js','qianmu-comfy-workbench.js','qianmu-runninghub-usage.js','features/appearance/qianmu-appearance-session.js','qianmu-icon-renderer.js'])await allowModule(name);
+for(const name of ['features/storyboard/qianmu-storyboard.js','qianmu-comfy-workbench.js','features/comfy/qianmu-runninghub-usage.js','features/appearance/qianmu-appearance-session.js','qianmu-icon-renderer.js'])await allowModule(name);
 const outer=`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>千幕日志 · 隔离预览</title><link rel="icon" href="data:,">
 <style>body{margin:0;padding:16px;background:#e7eeea;color:#293b32;font:14px/1.5 system-ui}main{max-width:1080px;margin:auto}h1{font-size:20px;margin:0}p{margin:7px 0}nav{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}button{border:1px solid #82988b;border-radius:6px;padding:7px 12px;background:white;color:#293b32;font:inherit}button[aria-pressed=true]{background:#3e6850;color:white}iframe{display:block;width:100%;height:1000px;margin:auto;border:1px solid #92a49b;box-sizing:border-box;background:white}iframe.narrow{width:min(390px,100%)}output{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;min-height:24px}</style>
 <main><h1>日志 · 实际组件预览</h1><p>全部为合成记录。没有真实聊天、模型、图片获取或持久写入；复制动作只计数。</p><nav aria-label="预览控制"><button data-family="classic">经典</button><button data-family="glass">流光</button><button data-family="editorial">纸间</button><button id="mode">切换明暗</button><button id="width">切换390宽</button><button id="tests">运行界面回归</button><button id="retry">重试运行配置</button></nav><output id="report">正在加载实际 renderer…</output><iframe title="日志收片隔离预览" src="/frame"></iframe></main><script type="module" src="/outer.js"></script></html>`;
@@ -27,7 +27,7 @@ async function entry(){
   const source=await readFile(new URL('index.js',root),'utf8');
   const section=name=>{const match=new RegExp('^(?:async )?function '+name+'\\(','m').exec(source);if(!match)throw Error('Missing entry '+name);const tail=source.slice(match.index),next=tail.slice(1).search(/^(?:async )?function /m);return next<0?tail:tail.slice(0,next+1);};
   const labels=source.slice(source.indexOf('const STORYBOARD_PIPELINE_STAGE_LABELS ='),source.indexOf('\nfunction storyboardStageText('));
-  return `import {sanitizeStoryboardDiagnosticData,STORYBOARD_SOURCES} from '/features/storyboard/qianmu-storyboard.js';import {renderRunningHubTaskUsage} from '/qianmu-runninghub-usage.js';
+  return `import {sanitizeStoryboardDiagnosticData,STORYBOARD_SOURCES} from '/features/storyboard/qianmu-storyboard.js';import {renderRunningHubTaskUsage} from '/features/comfy/qianmu-runninghub-usage.js';
 export function createPreview(state,host){
 const htmlEscape=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const formatDateTime=value=>new Date(value||0).toLocaleString(),storyboardState=()=>state,storyboardPipelineForLog=log=>state.pipelineLogs.find(row=>row.id===log.pipelineId),storyboardCanReceiveComfyLog=()=>false;

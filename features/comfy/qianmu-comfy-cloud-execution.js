@@ -1,7 +1,7 @@
 // One original shot through the existing cloud client. No topology mutation,
 // automatic resubmission, cross-provider fallback or background polling.
 import { requireComfyCloudImageSubmission, canSubmitComfyCloudImages } from './qianmu-comfy-cloud-protocol.js';
-import { readRunningHubTaskUsage } from '../../qianmu-runninghub-usage.js';
+import { readRunningHubTaskUsage } from './qianmu-runninghub-usage.js';
 const fail = (code,message,state='not_submitted') => Object.assign(new Error(message),{
   code:`comfy_cloud_execution_${code}`,submissionState:state,retryable:false,
 });

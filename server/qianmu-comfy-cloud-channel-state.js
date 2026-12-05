@@ -2,7 +2,7 @@
 // Reuse local row identity/time checks, not the native queue's completion semantics.
 import { normalizeImageServiceChannel } from './qianmu-image-service-queue.js';
 import { normalizeComfyCloudReceipt, normalizeComfyCloudIntent, assertComfyCloudReceiptForIntent } from './qianmu-comfy-cloud-receipt.js';
-import { normalizeRunningHubUsage, normalizeRunningHubObservation } from '../qianmu-runninghub-usage.js';
+import { normalizeRunningHubUsage, normalizeRunningHubObservation } from '../features/comfy/qianmu-runninghub-usage.js';
 
 export const COMFY_CLOUD_CHANNEL_SCHEMA = 'qianmu.comfy-cloud-channel.v1';
 const keys = ['namespace', 'attemptId', 'requestDigest', 'ownerId', 'fence', 'status', 'automatic', 'createdAt', 'updatedAt', 'upstreamId', 'cloudReceipt', 'cloudIntent', 'cloudDelivery', 'cloudObservation', 'cloudTerminal'];

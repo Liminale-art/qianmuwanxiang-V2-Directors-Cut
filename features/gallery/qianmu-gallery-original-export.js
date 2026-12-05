@@ -1,5 +1,5 @@
 import { projectGalleryCatalogEntry, galleryCatalogAccount } from './qianmu-gallery-catalog-contract.js';
-import { buildOriginalImageZip, ORIGINAL_IMAGE_EXPORT_BYTES } from '../../qianmu-original-image-zip.js';
+import { buildOriginalImageZip, ORIGINAL_IMAGE_EXPORT_BYTES } from './qianmu-original-image-zip.js';
 
 export const ORIGINAL_IMAGE_EXPORT_COUNT = 100;
 // A files-only consumer of verified originals, not a QMB restore format or whole-chat backup.

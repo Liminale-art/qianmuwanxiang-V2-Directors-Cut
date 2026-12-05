@@ -78,7 +78,7 @@ test('illustration update preserves host node evidence and refreshes original-ta
   const entry=await readFile(new URL('index.js',root),'utf8');
   assert.ok(entry.includes("const VERSION = '1.59.662';"));
   assert.deepEqual([...entry.matchAll(/'\.\/([^']+\.js)\?v=1\.59\.439'/g)].map(match=>match[1]),
-    ['qianmu-world-shot.js','features/comfy/qianmu-comfy-prompt.js','features/storyboard/qianmu-storyboard-contract.js']);
+    ['features/storyboard/qianmu-world-shot.js','features/comfy/qianmu-comfy-prompt.js','features/storyboard/qianmu-storyboard-contract.js']);
   assert.ok(entry.includes("'./features/comfy/qianmu-comfy-recovery-action.js?v=1.59.440'"));
   assert.ok(!entry.includes("from './features/comfy/qianmu-comfy-recovery-action.js'"),'manual receipt must not load the stale action');
   const action=await import('../features/comfy/qianmu-comfy-recovery-action.js?v=1.59.440');
@@ -92,9 +92,9 @@ test('illustration update preserves host node evidence and refreshes original-ta
 });
 
 test('authored still guidance and tag projection use only their complete local cache closure',async()=>{
-  const edges=[['index.js','features/comfy/qianmu-comfy-prompt.js'],['index.js','qianmu-world-shot.js'],
+  const edges=[['index.js','features/comfy/qianmu-comfy-prompt.js'],['index.js','features/storyboard/qianmu-world-shot.js'],
     ['index.js','features/storyboard/qianmu-storyboard-contract.js'],['features/storyboard/qianmu-storyboard-contract.js','features/storyboard/qianmu-storyboard-focused-extraction.js'],
-    ['features/storyboard/qianmu-storyboard-focused-extraction.js','qianmu-still-frame-instructions.js'],['qianmu-world-shot.js','qianmu-still-frame-instructions.js']];
+    ['features/storyboard/qianmu-storyboard-focused-extraction.js','features/storyboard/qianmu-still-frame-instructions.js'],['features/storyboard/qianmu-world-shot.js','features/storyboard/qianmu-still-frame-instructions.js']];
   const files=await collectReleaseFiles(),actual=[];
   for(const file of files.filter(file=>file.endsWith('.js'))){
     const source=await readFile(new URL(file,root),'utf8');
@@ -106,6 +106,6 @@ test('authored still guidance and tag projection use only their complete local c
   const rendered=compileComfyPromptRendering({format:'tags',global:'1 person',characters:[{character_id:'a',positive:'short black hair'}]},
     {characters:[{id:'a',name:'Alice'}]});
   assert.equal(rendered.prompt,'1 person, short black hair');
-  const instructions=await import('../qianmu-still-frame-instructions.js?v=1.59.439');
+  const instructions=await import('../features/storyboard/qianmu-still-frame-instructions.js?v=1.59.439');
   assert.match(instructions.STORYBOARD_STILL_EXPRESSION_INSTRUCTIONS.join('\n'),/最终生图提示默认使用英文/);
 });

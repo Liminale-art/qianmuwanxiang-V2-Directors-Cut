@@ -19,7 +19,7 @@ try{
   await page.goto('https://qianmu.test/');await page.addStyleTag({content:css});
   await page.addStyleTag({content:'body{margin:0;padding:8px;box-sizing:border-box} .fixture-popup{width:min(100%,640px);box-sizing:border-box;margin:auto} .fixture-actions{display:flex;flex-wrap:wrap;gap:6px} .fixture-actions button{min-height:36px}'});
   await page.evaluate(async()=>{
-    window.world=await import('./qianmu-world-shot.js');
+    window.world=await import('./features/storyboard/qianmu-world-shot.js');
     const core=await import('./features/storyboard/qianmu-storyboard.js');
     window.shot=core.normalizeStoryboardShotSpec({subject:'厨房',characters:[{id:'alice',name:'Alice',identity:['blue hair']}],promptAtoms:{global:['kitchen']}});
     window.values={tags:{global:'kitchen, soft light',negative:'blur',characters:[{character_id:'alice',positive:'blue hair'}]}};

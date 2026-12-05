@@ -2,14 +2,14 @@ import {bindStoryboardContinuityEvents} from './qianmu-storyboard-continuity-eve
 import {replayStoryboardContinuityChain,replayStoryboardContinuityChainEnd} from './qianmu-storyboard-continuity-link.js?v=1.59.215';
 import {STORYBOARD_NARRATIVE_LAYERS,STORYBOARD_CONTINUITY_FACT_CATEGORIES,STORYBOARD_CONTINUITY_FACT_PERSISTENCE} from './qianmu-storyboard.js?v=1.59.440';
 import {assertStoryboardInputBudget,completeStoryboardText} from './qianmu-storyboard-complete-context.js';
-import {normalizeStoryboardPromptFormats} from '../../qianmu-prompt-formats.js';
+import {normalizeStoryboardPromptFormats} from './qianmu-prompt-formats.js';
 import {projectStoryboardFocusedInput,storyboardFocusedRepairContext} from './qianmu-storyboard-focused-input.js?v=1.59.224';
 import {configureStoryboardStreamReadiness,assertStoryboardStreamReadiness,STORYBOARD_STREAM_READINESS_INSTRUCTION} from './qianmu-storyboard-stream-readiness.js?v=1.59.221';
 import {configureStoryboardStreamCoverage,filterStoryboardStreamCoveredNarrative,STORYBOARD_STREAM_COVERAGE_INSTRUCTION,storyboardStreamStyleHistory} from './qianmu-storyboard-stream-coverage.js?v=1.59.414';
 import {createEnsembleSceneLock} from '../ensemble/qianmu-ensemble-scene-lock.js';
 import {configureEnsembleSceneContinuation,mergeEnsembleSceneHistories,ENSEMBLE_SCENE_CONTINUATION_INSTRUCTION} from '../ensemble/qianmu-ensemble-continuation.js';
 import {readEnsembleWindowHistory} from '../ensemble/qianmu-ensemble-history.js?v=1.59.414';
-import {STORYBOARD_STILL_NARRATIVE_INSTRUCTIONS,STORYBOARD_STILL_EXPRESSION_INSTRUCTIONS,storyboardStillFormatInstructions} from '../../qianmu-still-frame-instructions.js?v=1.59.439';
+import {STORYBOARD_STILL_NARRATIVE_INSTRUCTIONS,STORYBOARD_STILL_EXPRESSION_INSTRUCTIONS,storyboardStillFormatInstructions} from './qianmu-still-frame-instructions.js?v=1.59.439';
 import {configureGalleryKeywords,GALLERY_KEYWORD_INSTRUCTION} from '../gallery/qianmu-gallery-keywords.js';
 
 export const STORYBOARD_NARRATIVE_SCHEMA='qianmu.storyboard.narrative.v1';

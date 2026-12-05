@@ -350,7 +350,7 @@ try{
   }));
   const usagePage=await openPage();await usagePage.addStyleTag({content:await readFile(new URL('../style.css',import.meta.url),'utf8')});
   await usagePage.evaluate(async()=>{
-    const {renderRunningHubTaskUsage,runningHubUsageFields}=await import('/qianmu-runninghub-usage.js');
+    const {renderRunningHubTaskUsage,runningHubUsageFields}=await import('/features/comfy/qianmu-runninghub-usage.js');
     const fields=runningHubUsageFields({provider:'runninghub',upstreamId:'9'.repeat(64),delivery:{usage:{consumeCoins:'1234567890123456.123456789012',consumeMoney:'0'}}});
     document.body.innerHTML=`<div style="width:100%;box-sizing:border-box;padding:16px"><section class="sd-storyboard-log-body">${renderRunningHubTaskUsage(fields)}</section><aside class="sd-storyboard-lightbox-detail">${renderRunningHubTaskUsage(fields)}</aside></div>`;
   });

@@ -6,7 +6,7 @@ import { normalizeComfyAutoBinding, comfyAutoError } from './qianmu-comfy-auto-b
 import { assertComfyRouteNamespace, normalizeComfyRouteSelection, comfyRouteBindingKey } from './qianmu-comfy-route-contract.js';
 import { readPinnedComfyRouteWorkflow, applyComfyRouteRecipe } from '../../qianmu-comfy-route.js?v=1.59.414';
 import { normalizeStoryboardShotSpec, sanitizeStoryboardDiagnosticData } from '../storyboard/qianmu-storyboard.js?v=1.59.440';
-import { normalizeStoryboardPromptFormats, resolveStoryboardPromptRendering } from '../../qianmu-prompt-formats.js';
+import { normalizeStoryboardPromptFormats, resolveStoryboardPromptRendering } from '../storyboard/qianmu-prompt-formats.js';
 import { projectNewComfyExecution, COMFY_FRESH_EXECUTION_POLICY } from './qianmu-comfy-new-execution.js';
 
 export const COMFY_AUTO_PREPARATION_BYTES=8*1024*1024;

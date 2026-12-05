@@ -5,7 +5,7 @@ import {
   STORYBOARD_PROMPT_FORMATS, STORYBOARD_RENDERINGS_MAX_BYTES,
   normalizeStoryboardPromptFormats, negotiateStoryboardPromptFormats, storyboardPromptRenderingsSchema,
   validateStoryboardPromptRenderings, bindStoryboardPromptRenderings, resolveStoryboardPromptRendering,
-} from '../qianmu-prompt-formats.js';
+} from '../features/storyboard/qianmu-prompt-formats.js';
 import { normalizeStoryboardShotSpec } from '../features/storyboard/qianmu-storyboard.js';
 import { CHARACTER_CASTING_SCHEMA } from '../features/character/qianmu-character-casting.js';
 import {
@@ -146,7 +146,7 @@ test('existing one-shot repair retains format requirements and cannot silently d
   const success=await repairStoryboardContractOnce({raw:JSON.stringify(value),options:{kind:'plan',promptFormats:['tags']},request:async()=>JSON.stringify(fixed)});assert.equal(success.ok,true);
 });
 test('format contract stays pure; automatic-candidate negotiation is not activated by fixed-route wiring', async () => {
-  const source=await readFile(new URL('../qianmu-prompt-formats.js',import.meta.url),'utf8');assert.doesNotMatch(source,/\b(fetch|XMLHttpRequest|WebSocket|indexedDB)\b/);
+  const source=await readFile(new URL('../features/storyboard/qianmu-prompt-formats.js',import.meta.url),'utf8');assert.doesNotMatch(source,/\b(fetch|XMLHttpRequest|WebSocket|indexedDB)\b/);
   const index=await readFile(new URL('../index.js',import.meta.url),'utf8');assert.doesNotMatch(index,/promptFormats:\s*negotiateStoryboardPromptFormats/);
-  const release=JSON.parse(await readFile(new URL('../release-files.json',import.meta.url),'utf8'));assert.ok(release.files.includes('qianmu-prompt-formats.js'));
+  const release=JSON.parse(await readFile(new URL('../release-files.json',import.meta.url),'utf8'));assert.ok(release.files.includes('features/storyboard/qianmu-prompt-formats.js'));
 });

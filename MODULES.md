@@ -3,7 +3,7 @@
 > 由 `scripts/generate-module-map.mjs` 生成，勿手改；新增或删除根目录文件后运行 `node scripts/generate-module-map.mjs`。
 > 只是导航：文件仍平铺在根目录，分组按文件名前缀推断，“首行说明”取自文件开头注释（无则留空）。“发行”指是否列入 `release-files.json`。
 
-根目录文件 93 个，其中 `qianmu-*` 模块 77 个。
+根目录文件 82 个，其中 `qianmu-*` 模块 66 个。
 
 ## 入口、宿主与安装
 
@@ -35,7 +35,7 @@
 | `assets/tab-icons/` | 2 |
 | `bundle/` | 210 |
 | `evaluation/` | 2 |
-| `features/` | 630 |
+| `features/` | 641 |
 | `scripts/` | 160 |
 | `server/` | 66 |
 | `tests/` | 1089 |
@@ -64,7 +64,7 @@
 | `qianmu-storyboard-export-scope-view.js` | 是 |  |
 | `qianmu-storyboard-utils.js` | 是 | 千幕·分镜 - 工具函数模块 |
 
-## Comfy／RunningHub 出图（5）
+## Comfy／RunningHub 出图（4）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
@@ -72,7 +72,6 @@
 | `qianmu-comfy-pool-view.js` | 是 | Candidate maintenance is not a generation surface. Only explicit saved workflow versions may be enrolled. |
 | `qianmu-comfy-route.js` | 是 | Lazy preparation may preserve same-account legacy originals. Saved graphs are |
 | `qianmu-comfy-workbench.js` | 是 | Presentation-only, loaded on entry to the Comfy workbench. No network, storage or node execution. |
-| `qianmu-runninghub-usage.js` | 是 | Task-level reported usage, never a price estimate or per-image sum. |
 
 ## 图库与图片（4）
 
@@ -99,12 +98,11 @@
 | `qianmu-prose-assistant-panel.js` | 是 |  |
 | `qianmu-prose-floor-tools.js` | 是 |  |
 
-## 角色、世界与设定（2）
+## 角色、世界与设定（1）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
 | `qianmu-character-archive-view.js` | 是 |  |
-| `qianmu-world-shot.js` | 是 | World-camera preparation only. No autonomous inference, archive mutation or media submission. |
 
 ## 聊天、历史与保存（1）
 
@@ -131,18 +129,11 @@
 | --- | --- | --- |
 | `qianmu-ensemble-ui.js` | 是 |  |
 
-## 语音（TTS）（1）
-
-| 文件 | 发行 | 首行说明 |
-| --- | --- | --- |
-| `qianmu-tts-favorites-sync.js` | 是 | 配音收藏（用户主动留存的音频）跟随 ST 账户走。 |
-
-## 外观、主题、字体与图标（2）
+## 外观、主题、字体与图标（1）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
 | `qianmu-icon-renderer.js` | 是 | Icons by Iconsax - https://iconsax.io (Free License); familiar action subset Lucide 1.39.0 (ISC/MIT). See THIRD_PARTY_NOTICES.md. |
-| `qianmu-style-recipe.js` | 是 |  |
 
 ## 模型、配置与账户（6）
 
@@ -155,20 +146,14 @@
 | `qianmu-st-menu-entry.js` | 是 |  |
 | `qianmu-yimu-companion.js` | 是 | Optional, explicit companion sharing. This bridge never owns or migrates a reader archive. |
 
-## 提示词、美术方向与剧场（8）
+## 提示词、美术方向与剧场（2）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
 | `qianmu-film-editor-save.js` | 是 | One immutable, explicitly requested film save. Validation performs no writes. |
 | `qianmu-plan-archive-write.js` | 是 | Immutable plan and recipe archive variants. Hashing finishes before the IndexedDB transaction. |
-| `qianmu-production-packet.js` | 是 | 千幕·共享片场制片包。纯数据适配器：不读写 DOM、设置、聊天元数据或媒体二进制。 |
-| `qianmu-prompt-card.js` | 是 | 幕后「提示词」卡：千幕各版块的提示词在前端可见、可改（用户 2026-11-26 定，形式照忆幕的总结提示词）。 |
-| `qianmu-prompt-formats.js` | 是 |  |
-| `qianmu-still-frame-instructions.js` | 是 |  |
-| `qianmu-tag-complete.js` | 是 |  |
-| `qianmu-tags.js` | 是 | Local writing aids. These functions never choose a generation target or invoke a model. |
 
-## 基础设施（存储、日志、迁移、加载）（18）
+## 基础设施（存储、日志、迁移、加载）（17）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
@@ -185,7 +170,6 @@
 | `qianmu-library-backup.js` | 是 | Original-file library formats. Keep import admission and export warnings aligned. |
 | `qianmu-main-tabs.js` | 是 | Main-panel tabs only. The fixed shell owns the two equal gutters; scrolling |
 | `qianmu-native-review-contract.js` | 是 |  |
-| `qianmu-original-image-zip.js` | 是 | Plain ZIP, stored entries only: PKWARE APPNOTE 4.3.7/4.3.12/4.3.16. |
 | `qianmu-release-version.js` | 是 | Read-only metadata for the exact official branch ST has already checked. |
 | `qianmu-service-capabilities.js` | 是 |  |
 | `qianmu-service-recovery-action.js` | 是 | Receipt of existing NAI service results only. No generation or task replay. |

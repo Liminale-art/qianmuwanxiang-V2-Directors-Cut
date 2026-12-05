@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readRunningHubUsage as read,normalizeRunningHubUsage as normalize,describeRunningHubUsage as describe,normalizeRunningHubObservation as observation} from '../qianmu-runninghub-usage.js';
+import {readRunningHubUsage as read,normalizeRunningHubUsage as normalize,describeRunningHubUsage as describe,normalizeRunningHubObservation as observation} from '../features/comfy/qianmu-runninghub-usage.js';
 test('task usage keeps exact decimals, differentiates zero from missing and does not invent units or totals',()=>{
   const raw={consumeCoins:'1.230000',consumeMoney:'0',taskCostTime:'35.5'},usage=read(raw);
   assert.equal(usage.consumeCoins,'1.230000');assert.equal(usage.thirdPartyConsumeMoney,null);

@@ -27,7 +27,7 @@ await context.route('**/*',async route=>{
 try{
   await page.goto('https://qianmu.test/');
   await page.evaluate(async source=>{
-    const [core,usage,{createQianmuAppearanceSession},{updateAppearancePreferences},storage]=await Promise.all([import('/features/storyboard/qianmu-storyboard.js'),import('/qianmu-runninghub-usage.js'),import('/features/appearance/qianmu-appearance-session.js'),import('/features/appearance/qianmu-appearance-settings.js'),import('/features/storage/qianmu-storage-backup-view.js')]);
+    const [core,usage,{createQianmuAppearanceSession},{updateAppearancePreferences},storage]=await Promise.all([import('/features/storyboard/qianmu-storyboard.js'),import('/features/comfy/qianmu-runninghub-usage.js'),import('/features/appearance/qianmu-appearance-session.js'),import('/features/appearance/qianmu-appearance-settings.js'),import('/features/storage/qianmu-storage-backup-view.js')]);
     window.state={view:'logs',logs:[
       {id:'job-1000000001',kind:'prompt_compiler',status:'failed',source:'comfy',submissionState:'not_submitted',error:'HTTP 503 '+('retained error '.repeat(200)),startedAt:1},
       {id:'job-1000000002',status:'failed',source:'comfy',submissionState:'unknown',error:'original unfinished diagnostic',startedAt:2},

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createTtsFavoritesSync, TTS_FAVORITES_INDEX_SLOT } from '../qianmu-tts-favorites-sync.js';
+import { createTtsFavoritesSync, TTS_FAVORITES_INDEX_SLOT } from '../features/tts/qianmu-tts-favorites-sync.js';
 import { accountMirrorSlot } from '../features/account/qianmu-account-mirror.js';
 
 function fakeIndexedDB() {

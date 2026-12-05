@@ -1,7 +1,7 @@
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import * as core from '../../features/storyboard/qianmu-storyboard.js';
-import {renderRunningHubTaskUsage} from '../../qianmu-runninghub-usage.js';
+import {renderRunningHubTaskUsage} from '../../features/comfy/qianmu-runninghub-usage.js';
 import {storyboardFunctionSource as section} from './storyboard-form-fixture.mjs';
 const names=['storyboardLogPresentation','storyboardLogExchangeText','storyboardStageText','bindStoryboardLogExchange','bindStoryboardLogStages','renderStoryboardLogs'];
 const entry=readFileSync(new URL('../../index.js',import.meta.url),'utf8');

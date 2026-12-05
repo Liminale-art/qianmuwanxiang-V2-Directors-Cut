@@ -6,7 +6,7 @@ import { planComfyCloudOperation, requireComfyCloudTaskId, bindComfyCloudTask } 
 import { normalizeComfyCloudIntent, assertComfyCloudReceiptForIntent } from './qianmu-comfy-cloud-receipt.js';
 import { normalizeComfyCloudChannel } from './qianmu-comfy-cloud-channel-state.js';
 import { normalizeComfyCloudStage } from './qianmu-comfy-cloud-stage-contract.js';
-import { normalizeRunningHubObservation } from '../qianmu-runninghub-usage.js';
+import { normalizeRunningHubObservation } from '../features/comfy/qianmu-runninghub-usage.js';
 
 const fail = (reason, message) => Object.assign(new Error(message), { code: `image_service_cloud_${reason}`, status: 409, retryable: false });
 const id = value => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,240}$/.test(value);

@@ -1,4 +1,4 @@
-import {storyboardShotCount} from './features/storyboard/qianmu-storyboard-limits.js';
+import {storyboardShotCount} from './qianmu-storyboard-limits.js';
 // Representation is not routing, content permission, or workflow execution permission.
 // No translation requests, guessed formats, or workflow edits are performed here.
 export const STORYBOARD_PROMPT_FORMATS = Object.freeze(['tags', 'natural_language', 'character_blocks']);

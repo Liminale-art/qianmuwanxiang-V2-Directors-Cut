@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as world from '../qianmu-world-shot.js';
-import * as formats from '../qianmu-prompt-formats.js';
+import * as world from '../features/storyboard/qianmu-world-shot.js';
+import * as formats from '../features/storyboard/qianmu-prompt-formats.js';
 import {normalizeStoryboardShotSpec} from '../features/storyboard/qianmu-storyboard.js';
 const shot=()=>normalizeStoryboardShotSpec({subject:'厨房',promptAtoms:{global:['两人在厨房']},characters:[{id:'a',name:'Alice',identity:['blue hair']},{id:'b',name:'Bob',action:['holds letter']}]});
 const values=(requested=['tags'])=>Object.fromEntries(requested.map(format=>[format,{global:'kitchen',negative:'',characters:[{character_id:'b',positive:'holds letter'},{character_id:'a',positive:'blue hair'}]}]));

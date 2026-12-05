@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {galleryMembershipSnapshot} from '../features/gallery/qianmu-gallery-membership.js';
 import * as sources from '../features/character/qianmu-world-source.js';
-import * as packets from '../qianmu-production-packet.js';
+import * as packets from '../features/storyboard/qianmu-production-packet.js';
 import * as decisions from '../features/director/qianmu-director-decision.js';
 import * as orders from '../features/director/qianmu-director-work-order.js';
 import * as core from '../features/storyboard/qianmu-storyboard.js';

@@ -6,7 +6,7 @@ import {storyboardFocusedCatalogue,storyboardFocusedRepairContext} from '../feat
 import {STORYBOARD_NARRATIVE_SCHEMA as NARRATIVE,STORYBOARD_EXPRESSION_SCHEMA as EXPRESSION} from '../features/storyboard/qianmu-storyboard-focused-extraction.js';
 import {response as basePlan,compilerEnvironment} from './helpers/comfy-compiler-fixture.mjs';
 import {createEnsembleStyleSession,ENSEMBLE_LIBRARY_SCHEMA,ENSEMBLE_SELECTION_SCHEMA} from '../features/ensemble/qianmu-ensemble-selection.js';
-import {STORYBOARD_STILL_NARRATIVE_INSTRUCTIONS,STORYBOARD_STILL_EXPRESSION_INSTRUCTIONS,storyboardStillFormatInstructions} from '../qianmu-still-frame-instructions.js';
+import {STORYBOARD_STILL_NARRATIVE_INSTRUCTIONS,STORYBOARD_STILL_EXPRESSION_INSTRUCTIONS,storyboardStillFormatInstructions} from '../features/storyboard/qianmu-still-frame-instructions.js';
 
 const roster=()=>({branches:[{id:'now',layer:'present'}],subjectIds:['A']});
 const event=(overrides={})=>({id:'coat',branchId:'now',paragraphId:'P1',subjectId:'A',category:'outfit',key:'coat',value:'removed',persistence:'persistent',evidence:'A removes the coat.',...overrides});

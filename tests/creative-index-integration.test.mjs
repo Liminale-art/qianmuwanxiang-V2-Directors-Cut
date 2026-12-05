@@ -6,7 +6,7 @@ import { parseDirectorFinal, paintModelLog, renderDirectorLive, directorPreviewP
 import { callExternalModel } from '../features/model/qianmu-model-external.js';
 import { callHostChatModel } from '../features/model/qianmu-model-host.js';
 import { CREATIVE_SYSTEM_PROMPT, CREATIVE_BLUEPRINT, CREATIVE_GUIDES, CREATIVE_DETAIL_COUNTS, creativeSectionGuidance } from '../features/creative/qianmu-creative-prompts.js';
-import { effectiveGuides } from '../qianmu-prompt-card.js';
+import { effectiveGuides } from '../features/creative/qianmu-prompt-card.js';
 import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity } from '../features/creative/qianmu-creative-contract.js';
 import { selectCreativeOptions, upgradeCreativeDefaults, upgradeCreativeBlueprint, recentInterludeHint } from '../features/creative/qianmu-creative-runtime.js';
 import { hashText, isPlainObject, mergeDefaults, uniqueClean, sanitizeEventStage, advanceEventStage } from '../qianmu-storyboard-utils.js';

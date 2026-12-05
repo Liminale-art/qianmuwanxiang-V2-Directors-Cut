@@ -5,7 +5,7 @@ import { CREATIVE_GUIDES, creativeSectionGuidance } from '../features/creative/q
 import {
   PROMPT_CARD_TABS, normalizePromptOverrides, effectiveGuides, promptValue, promptChanged,
   withPromptValue, promptSnapshot, applyPromptSnapshot, promptFile, readPromptFile, renderPromptCardBody, promptTextareaClass,
-} from '../qianmu-prompt-card.js';
+} from '../features/creative/qianmu-prompt-card.js';
 
 const defaults = { systemPrompt: '默认剧组之律', outputSchema: '{"默认":true}' };
 const esc = (v) => String(v ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');

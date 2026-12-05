@@ -7,7 +7,7 @@ import * as routes from '../qianmu-comfy-route.js';
 import * as prompts from '../features/comfy/qianmu-comfy-prompt.js';
 import * as direct from '../features/gallery/qianmu-image-direct.js';
 import {checkComfyCharacterReadiness} from '../features/comfy/qianmu-comfy-character-readiness.js';
-import {bindStoryboardPromptRenderings} from '../qianmu-prompt-formats.js';
+import {bindStoryboardPromptRenderings} from '../features/storyboard/qianmu-prompt-formats.js';
 import {normalizeComfyAutoPool,COMFY_SELECTION_SCHEMA} from '../features/comfy/qianmu-comfy-selection.js';
 import {routeEnvironment,namespace} from './helpers/comfy-route-fixture.mjs';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';

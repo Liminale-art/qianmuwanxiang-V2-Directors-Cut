@@ -12,7 +12,7 @@ import {
   validateNarrativeLedger,
   validateNarrativeLedgerEntry,
 } from '../features/narrative/qianmu-narrative-ledger.js';
-import { adaptDirectorPlanToProductionPackets } from '../qianmu-production-packet.js';
+import { adaptDirectorPlanToProductionPackets } from '../features/storyboard/qianmu-production-packet.js';
 
 const proseFact = {
   owner: { chatKey: 'chat-a' },

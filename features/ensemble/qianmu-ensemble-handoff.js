@@ -1,4 +1,4 @@
-import {storyboardPromptRenderingSource} from '../../qianmu-prompt-formats.js';
+import {storyboardPromptRenderingSource} from '../storyboard/qianmu-prompt-formats.js';
 import {ensembleStyleOrigins} from './qianmu-ensemble-origin.js';
 import {ensembleSelectionStages} from './qianmu-ensemble-diagnostics.js';
 import {assertStoryboardStructureBytes} from '../storyboard/qianmu-storyboard-limits.js';

@@ -254,7 +254,7 @@ export function creativeSectionGuidance(options = {}, guides = CREATIVE_GUIDES) 
     }
   }
   if (options.newcomerMode === true) keys.push('newcomer');
-  // guides：幕后「提示词」卡里用户改过的栏目指引（qianmu-prompt-card.js 的 effectiveGuides），缺的用内置原文。
+  // guides：幕后「提示词」卡里用户改过的栏目指引（同目录 qianmu-prompt-card.js 的 effectiveGuides），缺的用内置原文。
   let guide = keys.map(key => `### ${CREATIVE_SECTION_LABELS[key]}\n\n${guides?.[key] || CREATIVE_GUIDES[key]}`).join('\n\n');
   if (options.interludeEnabled !== false && options.interludeType === 'phone' && !['moments', 'microblog'].includes(options.phoneViewType) && ['direct', 'group'].includes(options.phoneConversationKind)) {
     guide += `\n\n本轮手机会话形式固定为 ${options.phoneConversationKind}（${options.phoneConversationKind === 'direct' ? '双人私聊' : '群聊'}），不改成另一形式。`;

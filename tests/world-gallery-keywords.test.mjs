@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as world from '../qianmu-world-shot.js';
+import * as world from '../features/storyboard/qianmu-world-shot.js';
 import {prepareAutomaticWorldShot} from '../features/character/qianmu-world-automatic.js';
 import {worldGalleryKeywords} from '../features/character/qianmu-world-gallery-keywords.js';
 import {createStoryboardDefaults,normalizeStoryboardShotSpec} from '../features/storyboard/qianmu-storyboard.js';

@@ -4,7 +4,7 @@ import {buildWorldSourceIndex} from '../features/character/qianmu-world-source.j
 import {WORLD_AUTOMATIC_APPROVAL_SCHEMA} from '../features/character/qianmu-world-automatic-approval.js';
 import {createWorldAutomaticStorage} from '../features/character/qianmu-world-automatic-storage.js';
 import {streamCheckpointTransport} from './helpers/stream-checkpoint-fixture.mjs';
-import {normalizeQianmuProductionPacket} from '../qianmu-production-packet.js';
+import {normalizeQianmuProductionPacket} from '../features/storyboard/qianmu-production-packet.js';
 import {adaptProductionPacketToNarrativeLedgerEntry} from '../features/narrative/qianmu-narrative-ledger.js';
 import {scoreNarrativeDirectorCandidate} from '../features/director/qianmu-director-candidate.js';
 import {createAutomaticWorldDirectorDecision} from '../features/director/qianmu-director-decision.js';

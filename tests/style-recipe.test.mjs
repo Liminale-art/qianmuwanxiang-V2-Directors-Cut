@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import * as recipe from '../qianmu-style-recipe.js';
+import * as recipe from '../features/storyboard/qianmu-style-recipe.js';
 import * as core from '../features/storyboard/qianmu-storyboard.js';
 import {createStoryboardFormFixture,storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 const model='nai-diffusion-4-5-full',all={artist:true,positive:true,negative:true,vibes:true};

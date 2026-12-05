@@ -4,7 +4,7 @@
 // Each one is mirrored to one ST account file by the shared engine in features/account/qianmu-account-mirror.js: nothing is
 // ever deleted remotely, removing a favourite here does not remove it on other devices, and a cleared
 // browser gets them all back. Audio is already compressed, so the clip is stored as base64 without gzip.
-import { createAccountMirror, portableJson, bytesToBase64, base64ToBytes } from './features/account/qianmu-account-mirror.js';
+import { createAccountMirror, portableJson, bytesToBase64, base64ToBytes } from '../account/qianmu-account-mirror.js';
 
 export const TTS_FAVORITES_INDEX_SLOT = 'tts-favorites';
 const SLOT_PREFIX = 'tts-favorite-', MAX_CLIP_BYTES = 6 * 1024 * 1024;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import * as floorTakes from '../features/storyboard/qianmu-storyboard-floor-take.js';
-import { runningHubUsageFields } from '../qianmu-runninghub-usage.js';
+import { runningHubUsageFields } from '../features/comfy/qianmu-runninghub-usage.js';
 import { createImageServiceClient, createImageServiceClientStore } from '../features/gallery/qianmu-image-service-client.js';
 import { receiveServiceImage } from '../qianmu-service-recovery-action.js';
 import { normalizeStoryboardState, sanitizeStoryboardSnapshot, storyboardAutomaticJobEnabled } from '../features/storyboard/qianmu-storyboard.js';

@@ -14,7 +14,7 @@ import {normalizeComfyAutoPool,COMFY_SELECTION_SCHEMA} from '../features/comfy/q
 import {comfySceneScopeKey,changeComfySceneRecord,inspectComfySceneRecord} from '../features/comfy/qianmu-comfy-scene-lock.js';
 import {pinComfyRouteWorkflow,readPinnedComfyRouteWorkflow} from '../qianmu-comfy-route.js';
 import {checkComfyConfiguration} from '../features/comfy/qianmu-comfy-preflight.js';
-import {bindStoryboardPromptRenderings} from '../qianmu-prompt-formats.js';
+import {bindStoryboardPromptRenderings} from '../features/storyboard/qianmu-prompt-formats.js';
 import {recipesFixture,namespace} from './helpers/comfy-route-fixture.mjs';
 import {captureComfySceneStyleLink,copyComfySceneStyleRecord} from '../features/comfy/qianmu-comfy-scene-lock.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';

@@ -23,14 +23,14 @@ export { resolveStoryboardComfyCloud } from '../comfy/qianmu-comfy-cloud-protoco
 export { canRunStoryboardComfyJob } from '../comfy/qianmu-comfy-queue.js';
 import { RUNNINGHUB_INSTANCE_TYPES } from '../comfy/qianmu-comfy-cloud-protocol.js';
 import { normalizeRunningHubConsoleUrl } from '../comfy/qianmu-comfy-console.js?v=1.59.435';
-import { readRunningHubTaskUsage } from '../../qianmu-runninghub-usage.js';
+import { readRunningHubTaskUsage } from '../comfy/qianmu-runninghub-usage.js';
 import { retainComfyReferenceSelection } from '../comfy/qianmu-comfy-reference-contract.js';
 import { normalizeComfyCharacterActivation } from '../comfy/qianmu-comfy-character-contract.js';
 import { retainComfyRouteBinding, retainComfyRoutePromptLayer, retainComfySceneOrigin } from '../comfy/qianmu-comfy-route-contract.js';
 import { normalizeWorldSource } from '../character/qianmu-world-source.js';
 import { narrativeContextField, narrativeContextIssues, narrativeContextKey, matchingNarrativeContexts, isMainlineNarrativeFact, canRevealNarrativeContext, narrativeContextLayer } from '../narrative/qianmu-narrative-context.js';
 import { normalizeCharacterCastingSnapshot, assertCharacterCastingSnapshots } from '../character/qianmu-character-casting.js?v=1.59.202';
-import { STORYBOARD_PROMPT_FORMATS, retainStoryboardPromptRenderingPack, resolveStoryboardPromptRendering } from '../../qianmu-prompt-formats.js';
+import { STORYBOARD_PROMPT_FORMATS, retainStoryboardPromptRenderingPack, resolveStoryboardPromptRendering } from './qianmu-prompt-formats.js';
 import { retainComfyWorkbenchBinding } from '../comfy/qianmu-comfy-workbench-binding.js';
 import { retainComfyAutoBinding } from '../comfy/qianmu-comfy-auto-binding.js';
 import {retainStoryboardArtistPromptLayer} from '../composition/qianmu-artist-prompt-layer.js';
@@ -42,7 +42,7 @@ export {captureStoryboardVibeRecipe,resolveStoryboardVibeRecipe} from '../vibe/q
 export {captureStoryboardArtistPromptLayer,resolveStoryboardArtistPromptBase} from '../composition/qianmu-artist-prompt-layer.js';
 export { storyboardComfyPromptFormat } from '../comfy/qianmu-comfy-workbench-binding.js';
 export { assertCharacterCastingSnapshots } from '../character/qianmu-character-casting.js?v=1.59.202';
-export { normalizeStoryboardPromptFormats } from '../../qianmu-prompt-formats.js';
+export { normalizeStoryboardPromptFormats } from './qianmu-prompt-formats.js';
 export { planCharacterReference, assertCharacterReferencePlan, characterReferenceNotice, characterReferenceChoice, renderCharacterReferencePicker, applyCharacterReferenceChoice } from '../character/qianmu-character-reference.js?v=1.59.202';
 
 // 千幕·分镜数据契约。这里只描述数据与请求计划，不持有密钥，也不发起网络请求。
