@@ -6,7 +6,7 @@ import {PAGE_WIDTH, RATIOS, PAGE_BREAK, pageHeight, normalizeDoc, normalizeBody,
     from './features/excerpt/qianmu-excerpt-doc.js';
 import {BUILTIN_TEMPLATES, BUILTIN_GROUP, parseExcerptTemplate, TEMPLATE_GUIDE, TEMPLATE_STARTER, TEMPLATE_PLACEHOLDER, normalizeHex, hasFieldToken} from './features/excerpt/qianmu-excerpt-template.js';
 import {BASE_CSS, FONT_STACKS, buildPage, buildElement, buildGrain, pageStyle, elementCss, createGrainTiles, fillParagraphs, createMeasurer, layoutDoc,
-    embedFonts, blobToDataUrl, imageGeometry, renderPageCanvas, canvasToPng, svgStroke, strokeWidthOf, pageMaskUrl} from './features/excerpt/qianmu-excerpt-render.js';
+    embedFonts, blobToDataUrl, imageGeometry, IMAGE_ZOOM_MIN, IMAGE_ZOOM_MAX, renderPageCanvas, canvasToPng, svgStroke, strokeWidthOf, pageMaskUrl} from './features/excerpt/qianmu-excerpt-render.js';
 import {createExcerptStore, prepareImage, imageIdsOf} from './features/excerpt/qianmu-excerpt-store.js';
 import {safeImageBlob} from './features/reader/qianmu-reader-media.js';
 import {FRAME_SHAPES, SIDES, PAGE_RADIUS, maskIdsOf, normalizeAngle, rotatePoint, rotatedBounds, angleFromCenter, resizeRotated, pinchDelta, pinchBox, pinchLine}
@@ -26,8 +26,8 @@ import {normalizeSpans, applySpanStyle, clearSpanStyle, toggleSpanStyle, spanSty
 import {buildStyleBar, STYLE_ICONS} from './features/excerpt/qianmu-excerpt-stylebar.js';
 import {buildExportPanel, exportGeometry, normalizeExportChoice, canvasLimits} from './features/excerpt/qianmu-excerpt-export.js';
 import {guardTouchRanges} from './qianmu-touch-range.js';
-import {normalizeRedact, clearRedaction, REDACT_LOOKS, redactVariants, REDACT_WORD_LIMIT, usesArt, redactArtUrl, prepareRedaction, onRedactArt, isRedactVar}
-    from './features/excerpt/qianmu-excerpt-redact.js';
+import {normalizeRedact, clearRedaction, REDACT_LOOKS, redactVariants, REDACT_WORD_LIMIT, usesArt, redactArtUrl, prepareRedaction, onRedactArt, isRedactVar,
+    redactImageIds, styleOf, withStyle, variantOf} from './features/excerpt/qianmu-excerpt-redact.js';
 import {appendStroke, sketchRoom, normalizeBrushSettings, clearInkCaches, loadInkAssets, setUserBrushes, userBrushImages, alphaCanvas, USER_BRUSH_LIMIT}
     from './features/excerpt/qianmu-excerpt-ink.js';
 import {createInkTool, buildInkPanel} from './features/excerpt/qianmu-excerpt-ink-tool.js';
@@ -85,6 +85,7 @@ const ICONS = {
     chevron: '<path d="m6 9 6 6 6-6"/>',
     more: '<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>',
     pointer: '<path d="M6 3.5 18.5 12l-5.6 1.2 3.1 6.1-2.4 1.2-3.1-6.1L6 18.3z"/>',
+    autoPick: '<path d="M4 9.5 12.5 15l-3.8.8 2.1 4.2-1.7.8-2.1-4.2L4 19.3z"/><path d="M13 3h8v8h-8z" stroke-dasharray="2 2"/>',
     multi: '<rect x="3.5" y="3.5" width="10" height="10" rx="1.5" stroke-dasharray="2.2 2.2"/><rect x="10.5" y="10.5" width="10" height="10" rx="1.5"/>',
     eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
     eyeOff: '<path d="M4 4l16 16"/><path d="M9.9 5.8A9.8 9.8 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.7 3.4M6.4 7.3C3.9 9 2.5 12 2.5 12S6 18.5 12 18.5c1.6 0 3-.4 4.2-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
@@ -284,6 +285,15 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     const selectTool = button('选择', 'pointer', () => setTool('select'), {className: 'qm-xs-tool'});
     const multiTool = button('多选', 'multi', () => setTool(tool === 'multi' ? 'select' : 'multi'), {className: 'qm-xs-tool'});
     multiTool.title = '多选（Shift＋点选）';
+    // 自动选择图层：开着时点到哪层就选哪层；关着（默认）时选中之后只动选中的那层。记在本机。
+    const AUTO_PICK_KEY = 'qm-xs-auto-pick';
+    let autoPick = false;
+    try { autoPick = localStorage.getItem(AUTO_PICK_KEY) === '1'; } catch { /* 本机存不了就按默认 */ }
+    const autoPickToggle = button('自动选择图层', 'autoPick', () => {
+        autoPick = !autoPick; autoPickToggle.setAttribute('aria-pressed', String(autoPick));
+        try { localStorage.setItem(AUTO_PICK_KEY, autoPick ? '1' : '0'); } catch { /* 本机存不了就只管这一次 */ }
+    }, {className: 'qm-xs-tool qm-xs-toggle'});
+    autoPickToggle.setAttribute('aria-pressed', String(autoPick));
     const handTool = button('抓手', 'hand', () => setTool(tool === 'hand' ? 'select' : 'hand'), {className: 'qm-xs-tool'});
     handTool.title = '抓手（按住空格）';
     // 画笔：在画面上画（笔迹图层）；再点一下回到选择。
@@ -301,7 +311,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     excerptTool.hidden = true;
     insertGroup.append(button('文本框', 'text', () => addElement('text')), button('图片框', 'image', () => addElement('image')),
         button('头像框', 'avatar', () => addAvatarFrame()), button('线条', 'line', () => addElement('line')), shapeTool, excerptTool, dialogueButton, annotButton);
-    tools.append(selectTool, multiTool, handTool, brushTool, make('i', 'qm-xs-sep'), insertGroup);
+    tools.append(selectTool, autoPickToggle, multiTool, handTool, brushTool, make('i', 'qm-xs-sep'), insertGroup);
     const panel = make('aside', 'qm-xs-panel'), panelHead = make('div', 'qm-xs-panel-head'), tabList = make('div', 'qm-xs-tabs');
     tabList.setAttribute('role', 'tablist');
     // 手机上属性／图层是可收起的抽屉：再点一下已选的页签就收起，收起时点任一页签展开。
@@ -567,7 +577,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         catch (error) { console.warn('[千幕] 书摘成图：图层效果要的图读不出', id, error); fxData.set(id, ''); }
     }
     async function prepareSolo(element, value, info) {
-        const ids = [element.image?.id, element.shape?.mask?.id, value.redact?.look === 'image' && WORDED_KINDS.has(element.kind) ? value.redact.image?.id : ''].filter(Boolean);
+        const ids = [element.image?.id, element.shape?.mask?.id, ...(WORDED_KINDS.has(element.kind) ? redactImageIds(value.redact) : [])].filter(Boolean);
         await Promise.all([...ids.map(soloImage), WORDED_KINDS.has(element.kind) ? prepareRedaction(value, view) : null, element.kind === 'ink' ? prepareInk() : null]);
         const embedded = await soloFonts(element, info);
         return {ctx: {families: embedded.families, imageSrc: id => fxData.get(id) || ''},
@@ -856,6 +866,16 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         }
         return null;
     }
+    // 「自动选择图层」关着（默认）时，选择工具下已经选中了图层：点按只认选中的那几层（被别的图层盖着也认），
+    // 点到别的图层或空白处不换选中。没选中任何图层时照常点哪层选哪层；多选工具与 Shift 点选不受影响。
+    const holdsPick = event => !autoPick && tool === 'select' && picks.length > 0 && !(event.shiftKey || event.ctrlKey || event.metaKey);
+    function pickHit(event) {
+        const top = hit(event);
+        if (!holdsPick(event) || top && picks.includes(top)) return top;
+        const under = typeof shadow.elementsFromPoint === 'function' ? shadow.elementsFromPoint(event.clientX, event.clientY) : [];
+        for (const node of under) { const id = node.closest?.('.qm-el')?.dataset?.id; if (id && picks.includes(id)) return id; }
+        return null;
+    }
     // 换选中：ids 只留当前页上的；与原来一样就什么都不做。
     function setPicks(ids) {
         const page = currentPage();
@@ -945,7 +965,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     function panTo(element, o, dx, dy) {
         const frameH = o.h;
         const before = imageGeometry(o.w, frameH, o.image);
-        element.image.cx = clamp(o.image.cx - dx / before.w, 0, 1); element.image.cy = clamp(o.image.cy - dy / before.h, 0, 1);
+        element.image.cx = clamp(o.image.cx - dx / before.w, -5, 6); element.image.cy = clamp(o.image.cy - dy / before.h, -5, 6);
         const after = imageGeometry(o.w, frameH, element.image);
         element.image.cx = round((o.w / 2 - after.left) / after.w * 1000) / 1000;
         element.image.cy = round((frameH / 2 - after.top) / after.h * 1000) / 1000;
@@ -991,7 +1011,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         }
         const handle = event.target.closest?.('[data-handle]');
         const additive = event.shiftKey || event.ctrlKey || event.metaKey || tool === 'multi';
-        const id = handle ? selected : hit(event);
+        const id = handle ? selected : pickHit(event), holding = holdsPick(event);
         if (editing) {
             if (id === editing.id && !handle) return;      // 编辑中的框里点按交给浏览器放光标
             commitEditing();
@@ -1000,8 +1020,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (!id) {
             if (cropping) toggleCrop(cropping);
             // 触屏在空白处拖动是平移画面（画布关掉了浏览器自带的触摸滚动），轻点才取消选中；鼠标点空白直接取消选中。
-            if (event.pointerType === 'touch') startPan(event, {clear: !additive});
-            else if (!additive) select(null);
+            if (event.pointerType === 'touch') startPan(event, {clear: !additive && !holding});
+            else if (!additive && !holding) select(null);
             return;
         }
         const element = findElement(id);
@@ -1118,7 +1138,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     canvas.addEventListener('pointercancel', event => { if (!inkTool.up(event, true)) endDrag(event, true); });
     canvas.addEventListener('dblclick', event => {
         if (tool === 'brush') return;
-        const id = hit(event), element = id && findElement(id);
+        const id = pickHit(event), element = id && findElement(id);
         if (!element || exportJob) return;
         if (EDITABLE.has(element.kind) && editing?.id !== id) startEdit(id);
         else if (element.kind === 'image' && element.image) toggleCrop(id);
@@ -1129,7 +1149,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (element && hit(event) === cropping) {
             event.preventDefault();
             remember(`${cropping}:zoom`);
-            element.image.zoom = round(clamp(element.image.zoom * (event.deltaY < 0 ? 1.08 : 1 / 1.08), 1, 8));
+            element.image.zoom = round(clamp(element.image.zoom * (event.deltaY < 0 ? 1.08 : 1 / 1.08), IMAGE_ZOOM_MIN, IMAGE_ZOOM_MAX));
             refreshNode(element); changed(); renderPanel();
         } else if (event.ctrlKey || event.metaKey) {
             event.preventDefault();
@@ -1980,7 +2000,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         imageUrls.set(id, URL.createObjectURL(prepared.blob));
         animInfo.set(id, prepared.anim || null);
         if (target === 'bg') await setBackground(layer => { layer.image = {id, w: prepared.w, h: prepared.h, cx: 0.5, cy: 0.5, zoom: 1}; delete layer.bind; }, {reflow: false});
-        else if (target === 'redact') await setRedact({look: 'image', image: {id}});
+        else if (target === 'redact') await setRedactStyle({look: 'image', image: {id}});
         else await edit(target, element => { element.image = {id, w: prepared.w, h: prepared.h, cx: 0.5, cy: 0.5, zoom: 1}; delete element.bind; }, {reflow: false});
         // 动图存不下（超过 16MB 或边长 2560）时存的是第一帧：说一声，不悄悄变成静图。
         if (prepared.dropped) warn(prepared.dropped === 'bytes' ? '动图超过 16MB，存成了静图（第一帧）' : '动图边长超过 2560，存成了静图（第一帧）');
@@ -2085,14 +2105,28 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         closePop();
         popAnchor = anchor; anchor?.setAttribute?.('aria-expanded', 'true');
         pop.replaceChildren(content); pop.hidden = false; popClose = onClose;
-        const box = dialog.getBoundingClientRect(), rect = anchor.getBoundingClientRect();
-        const width = pop.offsetWidth, height = pop.offsetHeight;
-        let left = rect.left - box.left, topAt = rect.bottom - box.top + 6;
-        left = clamp(left, 8, Math.max(8, box.width - width - 8));
-        if (topAt + height > box.height - 8) topAt = Math.max(8, rect.top - box.top - height - 6);
-        pop.style.left = `${left}px`; pop.style.top = `${topAt}px`;
+        placePop();
         return true;
     }
+    // 放在打开它的按钮下面（放不下放上面），只在看得见的那一块里：手机唤起键盘时排版台变矮（或可见区只剩上面一截），
+    // 浮层跟着重放，随工具窗一起上去，不留在键盘底下。
+    function placePop() {
+        if (pop.hidden || !popAnchor) return;
+        const box = dialog.getBoundingClientRect(), rect = popAnchor.getBoundingClientRect(), vv = view.visualViewport;
+        const seeTop = Math.max(box.top, vv ? vv.offsetTop : box.top), seeBottom = Math.min(box.bottom, vv ? vv.offsetTop + vv.height : box.bottom);
+        const width = pop.offsetWidth, height = pop.offsetHeight, high = seeTop - box.top + 8, low = seeBottom - box.top - 8;
+        const left = clamp(rect.left - box.left, 8, Math.max(8, box.width - width - 8));
+        let topAt = rect.bottom - box.top + 6;
+        if (topAt + height > low) topAt = rect.top - box.top - height - 6;
+        topAt = Math.max(high, Math.min(topAt, low - height));
+        pop.style.left = `${left}px`; pop.style.top = `${topAt}px`;
+    }
+    // 排版台自己不卷动（聚焦输入框时浏览器会把 overflow: hidden 的它卷上去，露出一块空底）。
+    const onViewportChange = () => { if (dialog.scrollTop || dialog.scrollLeft) dialog.scrollTo(0, 0); placePop(); };
+    view.addEventListener?.('resize', onViewportChange);
+    view.visualViewport?.addEventListener?.('resize', onViewportChange);
+    view.visualViewport?.addEventListener?.('scroll', onViewportChange);
+    dialog.addEventListener('scroll', () => { if (dialog.scrollTop || dialog.scrollLeft) dialog.scrollTo(0, 0); });
     function closePop() {
         if (pop.hidden) return;
         pop.hidden = true; pop.replaceChildren();
@@ -3109,59 +3143,110 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (doc.body !== original) row('正文', textButton('恢复收藏原文', () => { commitEditing(); change(item => { item.body = original; }, {keepName: true}).then(renderPanel); }));
     }
     // ── 打码（页面属性）：遮角色名、用户名（各自开关）与自定义的词；样式模糊／文字／图片／胶带。都关掉、没有词时就是不打码。──
+    // patch：并进规则的几项，或 rule => 新规则（未校验）。
     function setRedact(patch) {
         if (!doc || exportJob) return Promise.resolve();
         commitEditing();
         return change(value => {
-            const next = patch === null ? null : normalizeRedact({char: false, user: false, ...(value.redact || {}), ...patch});
+            const base = {char: false, user: false, words: [], ...(value.redact || {})};
+            const next = patch === null ? null : normalizeRedact(typeof patch === 'function' ? patch(base) : {...base, ...patch});
             if (next && (next.char || next.user || next.words.length)) value.redact = next; else delete value.redact;
         }, {keepName: true}).then(renderPanel);
     }
+    // 样式改的是哪几项（角色名、用户名、各个词各有各的效果，同聊天里的打码）：picks [{kind: 'char' | 'user' | 'word', word}]；
+    // multi 开着时点一项是加进或拿出，不开时点一项就只选它。只在这次打开的排版台里记着。
+    const redactView = {picks: [], multi: false};
+    const samePick = (item, kind, word) => item.kind === kind && (kind !== 'word' || item.word === word);
+    function redactPicks(rule) {
+        const items = rule ? [...['char', 'user'].filter(kind => rule[kind]).map(kind => ({kind, word: ''})), ...rule.words.map(word => ({kind: 'word', word}))] : [];
+        redactView.picks = redactView.picks.filter(pick => items.some(item => samePick(item, pick.kind, pick.word)));
+        if (!redactView.picks.length && items.length) redactView.picks = [items[0]];
+        return items;
+    }
+    // 改选中那几项的效果（以第一项为底）。
+    function setRedactStyle(patch) {
+        return setRedact(rule => {
+            const [first] = redactView.picks;
+            if (!first) return {...rule, ...patch};
+            const next = {...styleOf(rule, first.kind, first.word), ...patch};
+            return redactView.picks.reduce((out, item) => withStyle(out, item.kind, item.word, next), rule);
+        });
+    }
     function redactRows() {
-        const rule = doc.redact || null;
+        const rule = doc.redact || null, items = redactPicks(rule), picks = redactView.picks;
         const toggle = (label, key) => {
             const node = textButton(label, () => void setRedact({[key]: !rule?.[key]}));
             node.setAttribute('aria-pressed', String(!!rule?.[key]));
             return node;
         };
+        // 新加的词沿用选中那一项的效果，加完选上它们。
         const add = textButton('自定义', async event => {
             const text = await askText(event.currentTarget, '要遮的词（多个用逗号隔开）', '', [], {maxLength: 400});
             const words = String(text || '').split(/[,，、\n]/).map(word => word.trim()).filter(Boolean);
-            if (words.length) void setRedact({words: [...(rule?.words || []), ...words].slice(0, REDACT_WORD_LIMIT)});
+            if (!words.length) return;
+            const [first] = redactView.picks, fresh = [];
+            void setRedact(current => {
+                let next = normalizeRedact({...current, words: [...current.words, ...words].slice(0, REDACT_WORD_LIMIT)});
+                fresh.push(...next.words.filter(word => !current.words.includes(word)));
+                if (first && rule) for (const word of fresh) next = withStyle(next, 'word', word, styleOf(rule, first.kind, first.word));
+                if (fresh.length) redactView.picks = (redactView.multi ? fresh : fresh.slice(-1)).map(word => ({kind: 'word', word}));
+                return next;
+            });
         });
         const toggles = make('div', 'qm-xs-inline');
         toggles.append(toggle('角色名', 'char'), toggle('用户名', 'user'), add);
         row('打码', toggles);
-        if (rule?.words.length) {
-            const chips = make('div', 'qm-xs-inline qm-xs-chips');
-            for (const word of rule.words) {
-                const chip = make('span', 'qm-xs-chip', word);
-                chip.append(button(`不再遮「${word}」`, 'close', () => void setRedact({words: rule.words.filter(item => item !== word)}), {className: 'qm-xs-chip-x'}));
-                chips.append(chip);
-            }
-            row('', chips);
-        }
         if (!rule) return;
+        // 要遮的几项：点一项改它的效果；词可以删。名字写这张稿的角色名、用户名。
+        const chips = make('div', 'qm-xs-inline qm-xs-chips');
+        const choose = (kind, word) => {
+            const on = picks.some(item => samePick(item, kind, word));
+            if (!redactView.multi) redactView.picks = [{kind, word}];
+            else if (!on) redactView.picks = [...picks, {kind, word}];
+            else if (picks.length > 1) redactView.picks = picks.filter(item => !samePick(item, kind, word));
+            renderPanel();
+        };
+        for (const {kind, word} of items) {
+            const name = kind === 'word' ? word : String(doc.fields?.[kind] || '').trim() || (kind === 'char' ? '角色名' : '用户名');
+            const chip = make('span', `qm-xs-chip${picks.some(item => samePick(item, kind, word)) ? ' is-picked' : ''}`);
+            const main = make('button', 'qm-xs-chip-pick', name); main.type = 'button';
+            main.setAttribute('aria-pressed', String(picks.some(item => samePick(item, kind, word))));
+            main.addEventListener('click', () => choose(kind, word));
+            chip.append(main);
+            if (kind === 'word') chip.append(button(`不再遮「${word}」`, 'close', () => void setRedact({words: rule.words.filter(item => item !== word)}), {className: 'qm-xs-chip-x'}));
+            chips.append(chip);
+        }
+        if (items.length > 1) {
+            const multi = button('多选', 'multi', () => {
+                redactView.multi = !redactView.multi;
+                if (!redactView.multi) redactView.picks = redactView.picks.slice(0, 1);
+                renderPanel();
+            }, {className: 'qm-xs-chip-multi'});
+            multi.setAttribute('aria-pressed', String(redactView.multi));
+            chips.append(multi);
+        }
+        row('', chips);
+        const style = picks[0] ? styleOf(rule, picks[0].kind, picks[0].word) : styleOf(rule, 'char');
         const looks = make('select', 'qm-xs-select'); looks.setAttribute('aria-label', '打码样式');
         for (const [key, label] of REDACT_LOOKS) { const option = make('option', '', label); option.value = key; looks.append(option); }
-        looks.value = rule.look;
-        looks.addEventListener('change', () => void setRedact({look: looks.value, variant: undefined}));
+        looks.value = style.look;
+        looks.addEventListener('change', () => void setRedactStyle({look: looks.value, variant: undefined}));
         row('样式', looks);
-        const variants = redactVariants(rule.look);
-        if (variants.length && usesArt(rule.look)) {
+        const variants = redactVariants(style.look), chosen = variantOf(style);
+        if (variants.length && usesArt(style.look)) {
             // 胶带、贴纸：一格一张小图，名字在提示里。
-            const grid = make('div', 'qm-xs-art'), chosen = rule.variant || variants[0][0];
+            const grid = make('div', 'qm-xs-art');
             for (const [value, label] of variants) {
                 const pick = make('button', 'qm-xs-art-item');
                 pick.type = 'button'; pick.title = label; pick.setAttribute('aria-label', label); pick.setAttribute('aria-pressed', String(value === chosen));
                 const img = make('img'); img.src = redactArtUrl(value); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
                 pick.append(img);
-                pick.addEventListener('click', () => { if (value !== chosen) void setRedact({variant: value}); });
+                pick.addEventListener('click', () => void setRedactStyle({variant: value}));
                 grid.append(pick);
             }
             row('种类', grid);
-        } else if (variants.length) row('种类', segmented(variants.map(([value, label]) => ({label, value})), rule.variant || variants[0][0], variant => void setRedact({variant})));
-        if (rule.look === 'image') {
+        } else if (variants.length) row('种类', segmented(variants.map(([value, label]) => ({label, value})), chosen, variant => void setRedactStyle({variant})));
+        if (style.look === 'image') {
             const sources = make('div', 'qm-xs-inline');
             for (const [key, label] of [['local', '本地'], ['link', '链接']]) {
                 sources.append(textButton(label, event => { if (key === 'local') pickImage('redact'); else void pickLink(event.currentTarget, 'redact'); }));
@@ -3389,7 +3474,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             buttons.append(textButton('移除图片', () => { if (cropping) toggleCrop(cropping); edit(element.id, item => { item.image = null; delete item.bind; }, {reflow: false}).then(() => { renderPanel(); renderMini(); renderLayers(); }); }));
             row('', buttons);
         }
-        if (element.image) row('缩放', slider({value: element.image.zoom, min: 1, max: 6, step: 0.01, unit: '倍', digits: 2},
+        if (element.image) row('缩放', slider({value: element.image.zoom, min: IMAGE_ZOOM_MIN, max: 6, step: 0.01, unit: '倍', digits: 2},
             value => edit(element.id, item => { item.image.zoom = value; }, {key: `${element.id}:zoom`, reflow: false})));
     }
     // 文本框绑定：无（写死的字）或这条摘录的一个字段；模板里写的组合占位（如「共读 · {{pair}}」）照原样列出。
@@ -4348,6 +4433,8 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         document.removeEventListener('fullscreenchange', onFullscreenChange);
         document.removeEventListener('selectionchange', onSelectionChange);
         view.visualViewport?.removeEventListener?.('resize', onSelectionChange); view.visualViewport?.removeEventListener?.('scroll', onSelectionChange);
+        view.removeEventListener?.('resize', onViewportChange);
+        view.visualViewport?.removeEventListener?.('resize', onViewportChange); view.visualViewport?.removeEventListener?.('scroll', onViewportChange);
         stylesheet?.link.remove(); stylesheet = null;
         store?.close(); store = null;
     }

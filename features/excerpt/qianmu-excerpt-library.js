@@ -108,10 +108,12 @@ export function remapSchemeImages(scheme, map) {
         const id = map.get(next.pageShape.mask.id);
         if (id) next.pageShape.mask.id = id; else delete next.pageShape;
     }
-    // 打码的图没带进来：图去掉，样式退回模糊。
-    if (next.redact?.image?.id) {
-        const id = map.get(next.redact.image.id);
-        if (id) next.redact.image.id = id; else { delete next.redact.image; if (next.redact.look === 'image') next.redact.look = 'blur'; }
+    // 打码的图（规则本身的与各项单设的）没带进来：图去掉，样式退回模糊。
+    const own = next.redact?.styles;
+    for (const style of [next.redact, own?.char, own?.user, ...Object.values(own?.words || {})]) {
+        if (!style?.image?.id) continue;
+        const id = map.get(style.image.id);
+        if (id) style.image.id = id; else { delete style.image; if (style.look === 'image') style.look = 'blur'; }
     }
     for (const layout of [next.first, next.rest]) {
         if (!layout?.elements) continue;

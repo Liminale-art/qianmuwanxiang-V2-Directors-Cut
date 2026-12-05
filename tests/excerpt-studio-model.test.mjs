@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {BUILTIN_TEMPLATES, parseExcerptTemplate, sanitizeCss, sanitizeDecor, excerptFields, resolveFields, TEMPLATE_STARTER} from '../features/excerpt/qianmu-excerpt-template.js';
 import {createDoc, createDocFromScheme, schemeFromDoc, normalizeScheme, normalizeDoc, setRatio, pageHeight, normalizeBody,
-    makeContinuationPage, normalizeStudioSettings, builtinTemplate, normalizeCustomRatio, normalizeGrain, PAGE_BREAK, MAX_PAGE_HEIGHT, MIN_PAGE_HEIGHT} from '../features/excerpt/qianmu-excerpt-doc.js';
+    makeContinuationPage, normalizeStudioSettings, builtinTemplate, normalizeCustomRatio, normalizeGrain, normalizeElement, PAGE_BREAK, MAX_PAGE_HEIGHT, MIN_PAGE_HEIGHT} from '../features/excerpt/qianmu-excerpt-doc.js';
 import {layoutDoc, adjustBreak, embedFonts, elementCss, imageGeometry, grainColors, grainStyle, GRAIN_PERIODS} from '../features/excerpt/qianmu-excerpt-render.js';
 
 const fields = excerptFields({charName: '沈砚', userName: '阿遥', floor: 42, sentAt: '2023-5-20 @21h 05m 10s 1ms'});
@@ -276,6 +276,15 @@ test('style output maps user props onto inline CSS; image framing never leaves g
     const g = imageGeometry(100, 100, {w: 200, h: 100, cx: 0, cy: 0.5, zoom: 1});
     assert.deepEqual([g.w, g.h, g.left, g.top], [200, 100, 0, 0]);
     assert.equal(imageGeometry(100, 100, {w: 200, h: 100, cx: 1, cy: 0.5, zoom: 1}).left, -100);
+});
+
+test('image zoomed below 1 shrinks inside the frame and is moved without leaving it', () => {
+    const half = imageGeometry(100, 100, {w: 200, h: 100, cx: 0.5, cy: 0.5, zoom: 0.5});
+    assert.deepEqual([half.w, half.h, half.left, half.top], [100, 50, 0, 25], 'centred, the short side leaves room');
+    const small = {w: 200, h: 100, cy: 0.5, zoom: 0.25};
+    assert.equal(imageGeometry(100, 100, {...small, cx: 0}).left, 50, 'moved right stops at the right edge');
+    assert.equal(imageGeometry(100, 100, {...small, cx: 6}).left, 0, 'moved left stops at the left edge');
+    assert.equal(normalizeElement({kind: 'image', x: 0, y: 0, w: 10, h: 10, image: {id: 'img_a', w: 2, h: 1, cx: 0.5, cy: 0.5, zoom: 0.01}}).image.zoom, 0.1);
 });
 
 test('studio settings keep only valid schemes and templates', () => {

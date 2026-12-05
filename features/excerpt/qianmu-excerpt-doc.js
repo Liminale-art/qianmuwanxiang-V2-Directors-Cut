@@ -121,7 +121,8 @@ function normalizeImage(raw) {
     if (!isRecord(raw) || typeof raw.id !== 'string' || !/^img_[\w-]{1,64}$/.test(raw.id)) return null;
     const w = clamp(raw.w, 1, 20000, 0), h = clamp(raw.h, 1, 20000, 0);
     if (!w || !h) return null;
-    return {id: raw.id, w, h, cx: clamp(raw.cx, 0, 1, 0.5), cy: clamp(raw.cy, 0, 1, 0.5), zoom: round(clamp(raw.zoom, 1, 8, 1))};
+    // 缩放可小于 1（图在框里缩小）；这时取景中心会落到 0–1 之外（缩到 0.1 倍时约 -4 到 5）。
+    return {id: raw.id, w, h, cx: clamp(raw.cx, -5, 6, 0.5), cy: clamp(raw.cy, -5, 6, 0.5), zoom: round(clamp(raw.zoom, 0.1, 8, 1))};
 }
 
 // 书友对话的一句：who 是 user（你）或 friend（书友）；id 是伴读对话里那条消息的编号（用来在挑选时打勾）。

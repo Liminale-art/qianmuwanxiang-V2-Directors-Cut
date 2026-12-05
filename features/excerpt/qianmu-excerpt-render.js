@@ -163,13 +163,14 @@ export function elementCss(element, ctx = {}) {
     return parts.join(';');
 }
 
-// 图片按「铺满框」放，再按缩放与取景中心平移；取景不出框。
+// 图片按「铺满框」放（缩放 1 倍），再按缩放与取景中心平移。比框大的一边取景不出框；
+// 缩到比框小（缩放小于 1）的一边在框里挪动、不出框。
+export const IMAGE_ZOOM_MIN = 0.1, IMAGE_ZOOM_MAX = 8;
 export function imageGeometry(frameW, frameH, image) {
     const base = Math.max(frameW / image.w, frameH / image.h), scale = base * (image.zoom || 1);
     const w = image.w * scale, h = image.h * scale;
-    const left = Math.min(0, Math.max(frameW - w, frameW / 2 - image.cx * w));
-    const top = Math.min(0, Math.max(frameH - h, frameH / 2 - image.cy * h));
-    return {w, h, left, top};
+    const place = (frame, size, center) => Math.min(Math.max(0, frame - size), Math.max(Math.min(0, frame - size), frame / 2 - center * size));
+    return {w, h, left: place(frameW, w, image.cx), top: place(frameH, h, image.cy)};
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {excerptFields} from '../features/excerpt/qianmu-excerpt-template.js';
 import {createBlankDoc, createDocFromScheme, normalizeDoc, normalizeElement, normalizeScheme, schemeFromDoc} from '../features/excerpt/qianmu-excerpt-doc.js';
 import {normalizeOrigin, bindFieldOptions} from '../features/excerpt/qianmu-excerpt-bind.js';
-import {normalizeRedact, redactTerms, redactRule, redactRanges, REDACT_CSS} from '../features/excerpt/qianmu-excerpt-redact.js';
+import {normalizeRedact, redactTerms, redactRule, redactRanges, redactImageIds, styleOf, withStyle, REDACT_CSS} from '../features/excerpt/qianmu-excerpt-redact.js';
 import {remapSchemeImages} from '../features/excerpt/qianmu-excerpt-library.js';
 import {imageIdsOf} from '../features/excerpt/qianmu-excerpt-store.js';
 import {wavePath, WAVE_DENSITY, DASH_STYLES} from '../features/excerpt/qianmu-excerpt-paint.js';
@@ -69,6 +69,24 @@ test('打码规则跟着稿、方案、模板走；打码用的图算进本机�
     assert.equal(lost.image, undefined);
     assert.equal(lost.look, 'blur');
     assert.equal(normalizeDoc({...JSON.parse(JSON.stringify(doc)), redact: 'bad'}).redact, undefined);
+});
+
+test('书摘成图的角色名、用户名、各个词各按自己的效果遮；各项的图算进本机成图图片，导入没带上的那一项退回模糊', () => {
+    const doc = docWith({char: true, user: true, words: ['城南', '旧事'], look: 'tape', variant: 't06',
+        styles: {char: {look: 'stamp', variant: 'blue'}, words: {城南: {look: 'image', image: {id: 'img_word'}}}}});
+    assert.deepEqual(redactTerms(doc).map(item => [item.term, item.style.look]), [['沈砚', 'stamp'], ['Al', 'tape'], ['城南', 'image'], ['旧事', 'tape']]);
+    assert.deepEqual(redactRanges('城南的沈砚说旧事', redactRule(doc)).map(range => [range.label, range.style.look, range.style.variant]),
+        [['***', 'image', undefined], ['Char', 'stamp', 'blue'], ['***', 'tape', 't06']]);
+    assert.deepEqual(redactImageIds(doc.redact), ['img_word']);
+    assert.ok(imageIdsOf(doc).includes('img_word'), '单设给词的图也留着');
+    const scheme = normalizeScheme(schemeFromDoc(doc));
+    assert.deepEqual(normalizeDoc(JSON.parse(JSON.stringify(doc))).redact, doc.redact);
+    assert.deepEqual(scheme.redact.styles, doc.redact.styles, '各项的效果跟方案走');
+    assert.deepEqual(remapSchemeImages(scheme, new Map([['img_word', 'img_new']])).redact.styles.words.城南, {look: 'image', image: {id: 'img_new'}});
+    assert.deepEqual(remapSchemeImages(scheme, new Map()).redact.styles.words.城南, {look: 'blur'});
+    const lighter = normalizeRedact(withStyle(doc.redact, 'user', '', {look: 'text'}));
+    assert.deepEqual(styleOf(lighter, 'user'), {look: 'text'});
+    assert.deepEqual(styleOf(lighter, 'word', '旧事'), {look: 'tape', variant: 't06'}, '别的项不动');
 });
 
 test('打码改了，带字图层的效果图要重画', () => {
@@ -178,10 +196,11 @@ test('打码样子：胶带按字高等比铺、两头在字外；贴纸整张�
     assert.equal(masks[1].style.props['--qm-rd-i'], 'var(--qm-rd-img-img_a)');
 });
 
-test('每项单设效果：只有聊天收 styles；没单设的用规则本身的；词删了它的效果也不留', async () => {
+test('每项单设效果：书摘成图与聊天都收 styles；没单设的用规则本身的；词删了它的效果也不留', async () => {
     const {normalizeRedactRule, styleOf, withStyle, ruleStyles} = await import('../features/redact/qianmu-redact-core.js');
     const raw = {words: ['城南', '旧事'], look: 'tape', variant: 't06', styles: {char: {look: 'stamp', variant: 'blue'}, user: {look: 'nope'}, words: {城南: {look: 'image', image: {id: 'img_a'}}, 别的: {look: 'blur'}}}};
-    assert.equal(normalizeRedact(raw).styles, undefined, '书摘成图不收各项的效果');
+    assert.deepEqual(normalizeRedact(raw).styles, {char: {look: 'stamp', variant: 'blue'}, user: {look: 'blur'}, words: {城南: {look: 'image', image: {id: 'img_a'}}}},
+        '书摘成图也收各项的效果（图片只认本机成图图片的编号）');
     const rule = normalizeRedactRule(raw, {imageId: /^img_\w+$/, styles: true});
     assert.deepEqual(rule.styles, {char: {look: 'stamp', variant: 'blue'}, user: {look: 'blur'}, words: {城南: {look: 'image', image: {id: 'img_a'}}}});
     assert.deepEqual(styleOf(rule, 'word', '旧事'), {look: 'tape', variant: 't06'}, '没单设的用规则的');

@@ -92,7 +92,7 @@ test('画笔设置：默认钢笔／喷枪橡皮，颜色留空跟墨色，大�
 
 test('接线：工具条有画笔，画面按下交给画笔，两指缩放时丢掉正画的一笔；新模块进发行清单', () => {
     const studio = readFileSync(new URL('../qianmu-excerpt-studio.js', import.meta.url), 'utf8');
-    assert.match(studio, /tools\.append\(selectTool, multiTool, handTool, brushTool,/);
+    assert.match(studio, /tools\.append\(selectTool, autoPickToggle, multiTool, handTool, brushTool,/);
     assert.match(studio, /if \(tool === 'brush'\) \{\n\s*commitEditing\(\);\n\s*if \(inkTool\.down\(event\) === 'pan'\) startPan\(event\);/);
     assert.match(studio, /function startGesture\(\) \{\n\s*inkTool\.cancel\(\);/);
     assert.match(studio, /context\.inkScale = Math\.max\(2, out\.scale\);/);

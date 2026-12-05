@@ -3,23 +3,26 @@
 // 改字时先把遮罩拿掉（clearRedaction），露出原文。找词、遮罩与样式在 features/redact/qianmu-redact-core.js（聊天正文也用）。
 import {originsOf} from './qianmu-excerpt-bind.js';
 import {normalizeRedactRule, sortTerms, compileRedaction, markRedaction, redactVars, redactArtKeys, redactArtData, loadRedactArt,
-    activeWords, REDACT_LABELS} from '../redact/qianmu-redact-core.js';
+    activeWords, styleOf, ruleStyles, REDACT_LABELS} from '../redact/qianmu-redact-core.js';
 
-export {onRedactArt, REDACT_LOOKS, redactVariants, REDACT_WORD_LIMIT, REDACT_CSS, redactRanges, clearRedaction, usesArt, REDACT_ART, redactArtUrl, isRedactVar}
-    from '../redact/qianmu-redact-core.js';
+export {onRedactArt, REDACT_LOOKS, redactVariants, REDACT_WORD_LIMIT, REDACT_CSS, redactRanges, clearRedaction, usesArt, REDACT_ART, redactArtUrl, isRedactVar,
+    styleOf, withStyle, variantOf} from '../redact/qianmu-redact-core.js';
 
 const IMAGE_ID = /^img_[\w-]{1,64}$/;
-export const normalizeRedact = raw => normalizeRedactRule(raw, {imageId: IMAGE_ID});
+// 角色名、用户名与各个自定义词各自的效果（styles），同聊天里的打码。
+export const normalizeRedact = raw => normalizeRedactRule(raw, {imageId: IMAGE_ID, styles: true});
+// 打码用到的图（规则本身的与各项单设的）：保留、换号、单画图层时都认这一份。
+export const redactImageIds = rule => [...new Set(ruleStyles(rule).filter(style => style.look === 'image' && style.image).map(style => style.image.id))];
 
-// 要遮的词：开着角色名时是这张稿的角色名与插入的各段摘录的角色名，用户名同样；再加自定义的词。长的先认。
+// 要遮的词：开着角色名时是这张稿的角色名与插入的各段摘录的角色名，用户名同样；再加自定义的词。长的先认。各按自己的效果。
 export function redactTerms(doc) {
     const rule = doc?.redact;
     if (!rule) return [];
     const entries = [], origins = [...originsOf(doc).values()];
-    const add = (value, kind) => entries.push({term: value, label: REDACT_LABELS[kind]});
+    const add = (value, kind, word = '') => entries.push({term: value, label: REDACT_LABELS[kind], style: styleOf(rule, kind, word)});
     if (rule.char) { add(doc.fields?.char, 'char'); for (const origin of origins) add(origin.char, 'char'); }
     if (rule.user) { add(doc.fields?.user, 'user'); for (const origin of origins) add(origin.user, 'user'); }
-    for (const word of activeWords(rule)) add(word, 'word');
+    for (const word of activeWords(rule)) add(word, 'word', word);
     return sortTerms(entries);
 }
 
