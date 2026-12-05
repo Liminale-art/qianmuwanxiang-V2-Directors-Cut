@@ -131,8 +131,9 @@ test('timeout and external abort settle even when image reader ignores cancellat
   for(const mode of ['timeout','abort']){
     const session=await f.capture(),controller=new AbortController();let release,started;
     const begin=new Promise(done=>started=done),gate=new Promise(done=>release=done);let reads=0;
-    const rejected=assert.rejects(capture({session,guard,timeoutMs:mode==='timeout'?100:5000,signal:controller.signal,readImage:async()=>{reads++;started();await gate;return blob;}}),/取消|超时/);
-    await begin;if(mode==='abort')controller.abort();await rejected;const calls=f.calls.length;release();await new Promise(done=>setTimeout(done,20));
+    // 负载高时 100ms 可能在开始读图之前就到时，begin 永远等不到、整轮挂住；时限放宽到 1 秒，并且不论哪边先到都不挂。
+    const rejected=assert.rejects(capture({session,guard,timeoutMs:mode==='timeout'?1000:5000,signal:controller.signal,readImage:async()=>{reads++;started();await gate;return blob;}}),/取消|超时/);
+    await Promise.race([begin,rejected]);assert.equal(reads,1,'image read starts before the capture deadline');if(mode==='abort')controller.abort();await rejected;const calls=f.calls.length;release();await new Promise(done=>setTimeout(done,20));
     assert.equal(reads,1);assert.equal(f.calls.length,calls);await assert.rejects(session.verify());
   }
 });
