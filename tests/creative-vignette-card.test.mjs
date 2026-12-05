@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { renderCreativeSocialCard } from '../qianmu-creative-social.js';
+import { renderCreativeSocialCard } from '../features/creative/qianmu-creative-social.js';
 import { completeDirectorCards } from '../features/director/qianmu-director-live.js';
 
 test('a 人间小传 card renders as its own side story; an old 旁观一幕 card stays readable', () => {

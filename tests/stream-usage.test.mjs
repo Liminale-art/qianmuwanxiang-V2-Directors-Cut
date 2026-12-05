@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { sendWithStreamUsage, stProxyBody, STREAM_USAGE_OPTIONS } from '../qianmu-model-compat.js';
+import { sendWithStreamUsage, stProxyBody, STREAM_USAGE_OPTIONS } from '../features/model/qianmu-model-compat.js';
 import * as yimu from '../yimu/model-compat.mjs';
-import { createModelResponseAccumulator, modelCacheText } from '../qianmu-model-response.js';
+import { createModelResponseAccumulator, modelCacheText } from '../features/model/qianmu-model-response.js';
 
 const reply = (status, body = '') => new Response(body, { status });
 
@@ -52,7 +52,7 @@ test('through the ST proxy the field travels in the additional request body, and
   assert.equal(body.stream_options, undefined, 'ST drops unknown top-level fields, so it is not sent there');
   assert.deepEqual(yimu.stProxyBody('https://host/v1', 'Bearer k', { model: 'm', stream: true }, { streamUsage: true }), body);
   const read = name => readFile(new URL(`../${name}`, import.meta.url), 'utf8');
-  const [qianmu, memory, external, proxy, settings] = await Promise.all(['qianmu-model-compat.js', 'yimu/model-compat.mjs', 'qianmu-model-external.js', 'qianmu-st-model-proxy.js', 'yimu/api-settings.mjs'].map(read));
+  const [qianmu, memory, external, proxy, settings] = await Promise.all(['features/model/qianmu-model-compat.js', 'yimu/model-compat.mjs', 'features/model/qianmu-model-external.js', 'features/model/qianmu-st-model-proxy.js', 'yimu/api-settings.mjs'].map(read));
   assert.equal(qianmu.replace(/\r/g, ''), memory.replace(/\r/g, ''), 'the two compat modules stay identical');
   assert.match(external, /sendWithStreamUsage\(root, stream, streamUsage => \{ const payload = JSON\.stringify\(streamUsage \? \{ \.\.\.body, stream_options: STREAM_USAGE_OPTIONS \} : body\);/);
   assert.match(proxy, /sendWithStreamUsage\(root, payload\?\.stream === true, streamUsage => sendWithAuthFallback\(/);

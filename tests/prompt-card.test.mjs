@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { CREATIVE_GUIDES, creativeSectionGuidance } from '../qianmu-creative-prompts.js';
+import { CREATIVE_GUIDES, creativeSectionGuidance } from '../features/creative/qianmu-creative-prompts.js';
 import {
   PROMPT_CARD_TABS, normalizePromptOverrides, effectiveGuides, promptValue, promptChanged,
   withPromptValue, promptSnapshot, applyPromptSnapshot, promptFile, readPromptFile, renderPromptCardBody, promptTextareaClass,

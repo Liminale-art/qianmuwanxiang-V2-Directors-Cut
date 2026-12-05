@@ -12,14 +12,14 @@ import {openStoryboardBundle} from '../features/storyboard/qianmu-storyboard-bun
 const {chromium}=createRequire(import.meta.url)(process.env.QIANMU_PLAYWRIGHT_MODULE||'playwright');
 const f=await historyExportFixture(),errors=[],unexpected=[],checks=[],downloads=[],requests=[];
 const release=JSON.parse(await readFile(new URL('../release-files.json',import.meta.url),'utf8'));
-const modules=new Map(await Promise.all(release.files.filter(file=>file.endsWith('.js')||['style.css','qianmu-theme-skins.css'].includes(file)).map(async file=>['/'+file,await readFile(new URL('../'+file,import.meta.url))])));
+const modules=new Map(await Promise.all(release.files.filter(file=>file.endsWith('.js')||['style.css','features/appearance/qianmu-theme-skins.css'].includes(file)).map(async file=>['/'+file,await readFile(new URL('../'+file,import.meta.url))])));
 const allowed=['receipt','state','evidence','record','recipe/read'].map(key=>'/api/plugins/qianmu-tts/chat-gallery/'+key);
 let blockMedia=false,releaseMedia,mediaStarted=false,oldBackend=false,imageBytes=png;
 const server=http.createServer(async(req,res)=>{
   const abort=new AbortController();res.once('close',()=>{if(!res.writableEnded)abort.abort();});
   try{
     const route=new URL(req.url,'http://localhost').pathname;
-    if(route==='/'){res.writeHead(200,{'Content-Type':'text/html'});res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/qianmu-theme-skins.css"><div id="story-director-modal" class="open"><button id="anchor">管理目录</button></div>');return;}
+    if(route==='/'){res.writeHead(200,{'Content-Type':'text/html'});res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/features/appearance/qianmu-theme-skins.css"><div id="story-director-modal" class="open"><button id="anchor">管理目录</button></div>');return;}
     if(route==='/favicon.ico'){res.writeHead(204);res.end();return;}
     if(modules.has(route)){res.writeHead(200,{'Content-Type':route.endsWith('.css')?'text/css':'application/javascript'});res.end(modules.get(route));return;}
     if(allowed.includes(route)){
@@ -79,7 +79,7 @@ try{
   check('export never updates catalog count or source chat/recipe bytes',await page.evaluate(async()=>(await store.usage(account)).count===1)&&(await readFile(f.file)).equals(before)&&JSON.stringify(await archiveBytes())===JSON.stringify(beforeArchives));
   check('unrelated currently open chat and model are untouched',await page.evaluate(()=>host.chatId==='UNRELATED_CHAT'&&host.imagegen.model==='UNRELATED_MODEL'));
   await click('export-history');await ready();
-  await page.evaluate(async()=>{window.theme=(await import('/qianmu-theme-surfaces.js')).createQianmuThemeSurfaceController();theme.register(document.getElementById('story-director-modal'));});
+  await page.evaluate(async()=>{window.theme=(await import('/features/appearance/qianmu-theme-surfaces.js')).createQianmuThemeSurfaceController();theme.register(document.getElementById('story-director-modal'));});
   for(const [name,mode] of [['classic','light'],['editorial','light'],['editorial','dark'],['glass','light'],['glass','dark']])for(const width of [320,1280]){
     await page.setViewportSize({width,height:800});await page.evaluate(({name,mode})=>{theme.setTheme(name==='classic'?null:{theme:name,mode});},{name,mode});
     check(`${name}/${mode}/${width} export confirmation has no horizontal clipping`,await page.evaluate(()=>{const d=document.querySelector('dialog'),m=d.querySelector('main'),r=d.getBoundingClientRect();return d.scrollWidth<=d.clientWidth+1&&m.scrollWidth<=m.clientWidth+1&&r.left>=0&&r.right<=innerWidth;}));

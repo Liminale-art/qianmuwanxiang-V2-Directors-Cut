@@ -11,7 +11,7 @@ const source=['renderModal','qianmuVersionBadgeMarkup','renderDashboardTab','ren
 const index=await readFile(new URL('../index.js',import.meta.url),'utf8');
 const resizeSource=index.match(/    resizeHandler = \(\) => \{[\s\S]*?\n    \};\r?\n    window\.addEventListener\('resize', resizeHandler\);/)?.[0];
 assert.ok(resizeSource,'production resize handler remains available to execute');
-const css=await readFile(new URL('../style.css',import.meta.url),'utf8')+'\n'+await readFile(new URL('../qianmu-theme-skins.css',import.meta.url),'utf8');
+const css=await readFile(new URL('../style.css',import.meta.url),'utf8')+'\n'+await readFile(new URL('../features/appearance/qianmu-theme-skins.css',import.meta.url),'utf8');
 const qa=new URL('../dist/local-qa/main-tabs/',import.meta.url);await mkdir(qa,{recursive:true});
 const browser=await chromium.launch({channel:process.env.QIANMU_BROWSER_CHANNEL||undefined,headless:true});
 const context=await browser.newContext(),page=await context.newPage(),checks=[],errors=[],screenshots=[];
@@ -27,7 +27,7 @@ await context.route('**/*',async route=>{
 try{
  await page.goto('https://qianmu.test/');
  await page.evaluate(async({source,resizeSource})=>{
-  const [tabs,appearance,preferences,icons,menu,palettes,utils]=await Promise.all([import('/qianmu-main-tabs.js'),import('/qianmu-appearance-session.js'),import('/qianmu-appearance-settings.js'),import('/qianmu-icon-renderer.js'),import('/qianmu-theme-menu.js'),import('/qianmu-classic-palettes.js'),import('/qianmu-storyboard-utils.js')]);
+  const [tabs,appearance,preferences,icons,menu,palettes,utils]=await Promise.all([import('/qianmu-main-tabs.js'),import('/features/appearance/qianmu-appearance-session.js'),import('/features/appearance/qianmu-appearance-settings.js'),import('/qianmu-icon-renderer.js'),import('/features/appearance/qianmu-theme-menu.js'),import('/features/appearance/qianmu-classic-palettes.js'),import('/qianmu-storyboard-utils.js')]);
   Object.assign(window,tabs,preferences,icons,menu,palettes,{htmlEscape:utils.htmlEscape});
   const noop=()=>{},forbidden=()=>{throw Error('Unexpected real host/model operation');};
   Object.assign(window,{MODAL_ID:'story-director-modal',EXTENSION_NAME:'千幕',VERSION:'隔离视觉',COREAD_VISIBLE:true,COREAD_ENABLED:false,activeTab:'dashboard',editorView:null,theaterView:null,readerView:null,worldPage:'front',modalJustOpened:false,busy:false,coreadOpenRequestId:0,focusClockLockConfirming:false,focusClockLockGuard:null,storyboardVibeLibraryController:null,storyboardEnsembleController:null,storyboardPendingRestoreScroll:null,

@@ -7,7 +7,7 @@ import { storyboardFunctionSource } from '../tests/helpers/storyboard-form-fixtu
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.QIANMU_PLAYWRIGHT_MODULE || 'playwright');
 const index = await readFile(new URL('../index.js', import.meta.url), 'utf8');
-const css = await readFile(new URL('../style.css', import.meta.url), 'utf8') + '\n' + await readFile(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8');
+const css = await readFile(new URL('../style.css', import.meta.url), 'utf8') + '\n' + await readFile(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8');
 const functions = ['contextWorldReadCurrent', 'invalidateContextWorldCache', 'ensureContextWorldBook', 'previewContextWorldBook', 'refreshWorldBooks',
   'getWorldNameStore', 'getWorldSelectionStore', 'getGlobalWorldBookStore', 'isWorldBookGlobal', 'setWorldBookGlobal', 'getSelectedWorldBookNames',
   'setWorldBookNameSelected', 'isWorldItemSelected', 'setWorldItemSelected', 'renderWorldBookSourcePanel', 'renderSelectedWorldBookEntries', 'renderContextEntry', 'getContextItemId', 'badge',

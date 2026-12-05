@@ -4,10 +4,10 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 
 const root=new URL('../',import.meta.url);
-const files=new Set(['style.css','features/text-collection/qianmu-text-collection-floor.css','qianmu-theme-skins.css',
+const files=new Set(['style.css','features/text-collection/qianmu-text-collection-floor.css','features/appearance/qianmu-theme-skins.css',
   'features/storyboard/qianmu-storyboard-worldbooks.js','features/storyboard/qianmu-storyboard-persona-world.js','features/storyboard/qianmu-storyboard-worldbook-view.js',
-  'qianmu-appearance-session.js','qianmu-appearance-runtime.js','qianmu-appearance-settings.js','qianmu-appearance-portals.js',
-  'qianmu-classic-palettes.js','qianmu-theme-surfaces.js','qianmu-theme-palette.js','qianmu-input-boundary.js','qianmu-icon-renderer.js']);
+  'features/appearance/qianmu-appearance-session.js','features/appearance/qianmu-appearance-runtime.js','features/appearance/qianmu-appearance-settings.js','features/appearance/qianmu-appearance-portals.js',
+  'features/appearance/qianmu-classic-palettes.js','features/appearance/qianmu-theme-surfaces.js','features/appearance/qianmu-theme-palette.js','qianmu-input-boundary.js','qianmu-icon-renderer.js']);
 const html=`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>人设世界书 · 实际入口隔离预览</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css">
 <style>body.preview{margin:0;padding:18px;background:#e8eeeb;color:#233b30;font:14px/1.55 system-ui}.preview>main{max-width:1000px;margin:auto}.preview h1{font-size:21px;margin:0}.preview p{margin:6px 0}.controls{display:flex;gap:7px;flex-wrap:wrap;margin:9px 0}.controls button{font:inherit;border:1px solid #80978b;border-radius:7px;padding:6px 10px;background:white;color:#263e31}.controls button[aria-pressed=true]{background:#365c48;color:white}.preview output{display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid #94a99e;background:white;border-radius:9px;margin:10px 0;font-size:12px}.preview #story-director-modal{position:relative!important;inset:auto!important;width:100%!important;height:auto!important;display:block!important;overflow:visible!important;z-index:0;padding:14px!important;background:var(--sd-sticky-bg);border:1px solid var(--sd-border);border-radius:14px;margin:auto}.preview #story-director-modal.narrow{width:min(390px,100%)!important}.preview #panel.sd-storyboard-root{display:block!important;grid-template-rows:none!important;overflow:visible!important;height:auto!important;max-height:none!important;min-height:0!important}.preview #notice{min-height:1.6em;color:#833918}</style>
@@ -40,7 +40,7 @@ return storyboardWorldbookRuntime();
 }`;
 }
 const client=`import {createPreviewRuntime} from '/entry.js';
-import {createQianmuAppearanceSession} from '/qianmu-appearance-session.js';
+import {createQianmuAppearanceSession} from '/features/appearance/qianmu-appearance-session.js';
 import {applyQianmuIcons} from '/qianmu-icon-renderer.js';
 import {selectUser,user_avatar} from '/host-main.js';
 const panel=document.getElementById('panel'),modal=document.getElementById('story-director-modal'),report=document.getElementById('report'),notice=document.getElementById('notice');
@@ -55,7 +55,7 @@ const context={characters:[{avatar:'char-a.png',name:'同名角色',description:
  characterId:0,name1:'同名User',powerUserSettings:{persona_description:'',persona_description_lorebook:'用户设定'},chatMetadata:{},eventSource:events,eventTypes:Object.fromEntries(types.map(type=>[type,type]))};
 const htmlEscape=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 let settings={theme:'light',appearance:{version:1,family:'classic',mode:'light',source:'manual',accent:'#719688'}};
-const appearance=createQianmuAppearanceSession({document,readSettings:()=>settings,styleUrl:new URL('/qianmu-theme-skins.css',location.href)});
+const appearance=createQianmuAppearanceSession({document,readSettings:()=>settings,styleUrl:new URL('/features/appearance/qianmu-theme-skins.css',location.href)});
 const host={state:{promptCompiler:freshCompiler(),collapsedCards:{}},context,chatKey:'synthetic-chat',epoch:0,
  async names(){count.names++;return Object.keys(books);},async entries(book){count.entries++;return Object.hasOwn(books,book)?structuredClone(books[book]):null;},
  clean:value=>String(value),resolve:async value=>value,save(){count.simulatedSaves++;status();},render:paint,

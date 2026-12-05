@@ -1,6 +1,6 @@
 import {qianmuIconMarkup} from '../../qianmu-icon-renderer.js?v=1.59.478';
-import {QIANMU_HIVE_COMMANDS} from '../../qianmu-hive-commands.js?v=1.59.477';
-import {viewBox,snapToEdge,clampEdgeTop,spaceOnEdge,takenOnEdge,bindEdgeEntry} from '../../qianmu-quick-edge.js';
+import {QIANMU_HIVE_COMMANDS} from '../quick-wheel/qianmu-hive-commands.js?v=1.59.477';
+import {viewBox,snapToEdge,clampEdgeTop,spaceOnEdge,takenOnEdge,bindEdgeEntry} from '../quick-wheel/qianmu-quick-edge.js';
 // A detachable entry, not another assistant session. Geometry stays on this device.
 export function createProseHive({open,geometry,clamp,palette,theme,outline,applyIcons,mount,canDock,closeWheel,commandId='assistant',storageKey='qianmu-prose-hive-device-v1',title='场外特助（拖回千幕归巢）',ariaLabel='打开场外特助',isHostPage=null,document=globalThis.document,window=globalThis.window}={}) {
   const key=storageKey;let state={detached:false,position:null,tone:'dark',edge:0,side:''},layer=null,unmount=null,disposed=false,edgeCtl=null;

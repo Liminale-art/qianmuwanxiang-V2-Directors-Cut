@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { callExternalModel } from '../qianmu-model-external.js';
+import { callExternalModel } from '../features/model/qianmu-model-external.js';
 
 const reply = () => new Response(JSON.stringify({ choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] }), { headers: { 'content-type': 'application/json' } });
 const deps = { settings: { temperature: 0.5 }, createQianmuChatCompletionResponseFormat: () => null };

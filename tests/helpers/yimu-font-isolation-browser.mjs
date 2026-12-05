@@ -10,7 +10,7 @@ export async function verifyYimuFontIsolation(page, { hostStyle, firstFont, seco
     const [themeSource, qianmuStyle, skins, yimuStyle] = await Promise.all([
         readFile(new URL('../../yimu/theme.mjs', import.meta.url), 'utf8'),
         readFile(new URL('../../style.css', import.meta.url), 'utf8'),
-        readFile(new URL('../../qianmu-theme-skins.css', import.meta.url), 'utf8'),
+        readFile(new URL('../../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8'),
         readFile(new URL('../../yimu/style.css', import.meta.url), 'utf8'),
     ]);
     await page.goto('about:blank');

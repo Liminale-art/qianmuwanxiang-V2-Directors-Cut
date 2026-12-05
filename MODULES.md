@@ -3,7 +3,7 @@
 > 由 `scripts/generate-module-map.mjs` 生成，勿手改；新增或删除根目录文件后运行 `node scripts/generate-module-map.mjs`。
 > 只是导航：文件仍平铺在根目录，分组按文件名前缀推断，“首行说明”取自文件开头注释（无则留空）。“发行”指是否列入 `release-files.json`。
 
-根目录文件 138 个，其中 `qianmu-*` 模块 122 个。
+根目录文件 93 个，其中 `qianmu-*` 模块 77 个。
 
 ## 入口、宿主与安装
 
@@ -35,7 +35,7 @@
 | `assets/tab-icons/` | 2 |
 | `bundle/` | 210 |
 | `evaluation/` | 2 |
-| `features/` | 585 |
+| `features/` | 630 |
 | `scripts/` | 160 |
 | `server/` | 66 |
 | `tests/` | 1089 |
@@ -89,20 +89,15 @@
 | --- | --- | --- |
 | `qianmu-vibe-library-view.js` | 是 |  |
 
-## 正文辅助（prose）与蜂巢（10）
+## 正文辅助（prose）与蜂巢（5）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
-| `qianmu-hive-commands.js` | 是 | Shared built-in commands; no runtime state or network dependencies. |
-| `qianmu-hive-ownership.js` | 是 | Built-in floating controls must never be captured as external plugin entries. |
-| `qianmu-hive-theme-logo.js` | 是 | Mechanically traced from assets/logos/qianmulogo.png by scripts/trace-hive-theme-logo.mjs. |
 | `qianmu-prose-assistant-conversations.js` | 是 |  |
 | `qianmu-prose-assistant-floor.js` | 是 |  |
 | `qianmu-prose-assistant-native.js` | 是 |  |
 | `qianmu-prose-assistant-panel.js` | 是 |  |
 | `qianmu-prose-floor-tools.js` | 是 |  |
-| `qianmu-quick-dial.js` | 是 | 快捷轮盘：贴着千幕 logo 展开的半椭圆拨盘。 |
-| `qianmu-quick-edge.js` | 是 | 拖出的快捷入口贴边：放到左右边上（或拖过边）就吸过去、藏一半，和千幕主入口一样。 |
 
 ## 角色、世界与设定（2）
 
@@ -117,7 +112,7 @@
 | --- | --- | --- |
 | `qianmu-historical-gallery-consumer.js` | 是 | Optional read-only history consumer. The directory owns source validation; |
 
-## 专注／阅读／文本（10）
+## 专注／阅读／文本（8）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
@@ -125,22 +120,15 @@
 | `qianmu-focus-dialogue.js` | 是 |  |
 | `qianmu-focus-library-runtime.js` | 是 |  |
 | `qianmu-focus-library-ui.js` | 是 |  |
-| `qianmu-narrative-context.js` | 是 | Optional provenance on existing records, not a second ledger or an authorization grant. |
-| `qianmu-narrative-ledger.js` | 是 | 千幕·共享叙事账本。纯数据合同：不读写 DOM、聊天、存储或网络。 |
 | `qianmu-reader.js` | 是 | 千幕 · 伴读模块纯逻辑层（解析 / 分章 / 切片） |
 | `qianmu-text-collection-owner.js` | 是 |  |
 | `qianmu-text-collection-view.js` | 是 |  |
 | `qianmu-text-collection.js` | 是 | Collection operations share the supplied page/account document session. |
 
-## 合奏、配方与包（6）
+## 合奏、配方与包（1）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
-| `qianmu-creative-contract.js` | 是 | Pure output contract. It checks structure and explicit empty/duplicate items, |
-| `qianmu-creative-prompts.js` | 是 | Approved creative text. Editorial and implementation notes are deliberately excluded. |
-| `qianmu-creative-runtime.js` | 是 | Creative defaults and one-request state. No storage, network or model calls. |
-| `qianmu-creative-social.css` | 是 | Scoped fictional forum/chat reading surfaces. All three families use the |
-| `qianmu-creative-social.js` | 是 | Read-only fictional social panels. Reactions are bounded, session-local UI state: |
 | `qianmu-ensemble-ui.js` | 是 |  |
 
 ## 语音（TTS）（1）
@@ -149,55 +137,28 @@
 | --- | --- | --- |
 | `qianmu-tts-favorites-sync.js` | 是 | 配音收藏（用户主动留存的音频）跟随 ST 账户走。 |
 
-## 外观、主题、字体与图标（11）
+## 外观、主题、字体与图标（2）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
-| `qianmu-appearance-actions.js` | 是 |  |
-| `qianmu-appearance-portals.js` | 是 |  |
-| `qianmu-appearance-runtime.js` | 是 |  |
-| `qianmu-appearance-session.js` | 是 |  |
-| `qianmu-appearance-settings.js` | 是 | Additive preferences: settings.theme remains the user's last classic choice. |
 | `qianmu-icon-renderer.js` | 是 | Icons by Iconsax - https://iconsax.io (Free License); familiar action subset Lucide 1.39.0 (ISC/MIT). See THIRD_PARTY_NOTICES.md. |
 | `qianmu-style-recipe.js` | 是 |  |
-| `qianmu-theme-menu.js` | 是 |  |
-| `qianmu-theme-palette.js` | 是 | Pure, opaque sRGB palette tokens for the optional Qianmu theme studies. |
-| `qianmu-theme-skins.css` | 是 | Optional skins over the real renderers. Load after style.css. |
-| `qianmu-theme-surfaces.js` | 是 |  |
 
-## 模型、配置与账户（18）
+## 模型、配置与账户（6）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
 | `qianmu-llm-output.js` | 是 | 千幕 · 对话模型输出能力协商。只生成请求选项，不发起网络请求。 |
-| `qianmu-mapping-import-contract.js` | 是 |  |
-| `qianmu-mapping-import.js` | 是 |  |
-| `qianmu-mapping-journal-native.js` | 是 |  |
-| `qianmu-mapping-native-contract.js` | 是 |  |
-| `qianmu-memory-context.js` | 是 | Read-only interoperability with gaga-dog-summary schema 6/7. |
-| `qianmu-model-compat.js` | 是 | 千幕 · 模型接口兼容层：地址、鉴权、ST 代理请求体、错误文字与模型目录的唯一标准。 |
-| `qianmu-model-external.js` | 是 |  |
-| `qianmu-model-host.js` | 是 |  |
-| `qianmu-model-picker.js` | 是 |  |
-| `qianmu-model-response.js` | 是 | Request-local response decoding. Never subscribes to host generation events. |
-| `qianmu-openai-image-compat.js` | 是 | 千幕 · 自定义（兼容 OpenAI）生图能力档。 |
 | `qianmu-portable-connection.js` | 是 |  |
 | `qianmu-st-account-storage.js` | 是 |  |
 | `qianmu-st-context-sources.js` | 是 |  |
 | `qianmu-st-menu-entry.js` | 是 |  |
-| `qianmu-st-model-proxy.js` | 是 | 千幕 · 经 ST 后端 custom 渠道调用外部 OpenAI 兼容接口（伴读总结／对话／小助手／识图、台词提取、千幕主 API 目录与测试）。 |
 | `qianmu-yimu-companion.js` | 是 | Optional, explicit companion sharing. This bridge never owns or migrates a reader archive. |
 
-## 提示词、美术方向与剧场（14）
+## 提示词、美术方向与剧场（8）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
-| `qianmu-art-directions.js` | 是 | Program-owned visual defaults, not scene facts or an extra model request. |
-| `qianmu-artist-prompt-layer.js` | 是 | Frozen syntax boundaries, not ownership of matching words elsewhere in a scene. |
-| `qianmu-artist-prompt-review.js` | 是 |  |
-| `qianmu-classic-palettes.js` | 是 | Existing classic descriptors and hive fills, shared without changing their values. |
-| `qianmu-composition-schemes-view.js` | 是 |  |
-| `qianmu-composition-schemes.js` | 是 | Named still-frame policies. Bindings carry their own policy so a standalone |
 | `qianmu-film-editor-save.js` | 是 | One immutable, explicitly requested film save. Validation performs no writes. |
 | `qianmu-plan-archive-write.js` | 是 | Immutable plan and recipe archive variants. Hashing finishes before the IndexedDB transaction. |
 | `qianmu-production-packet.js` | 是 | 千幕·共享片场制片包。纯数据适配器：不读写 DOM、设置、聊天元数据或媒体二进制。 |
@@ -207,7 +168,7 @@
 | `qianmu-tag-complete.js` | 是 |  |
 | `qianmu-tags.js` | 是 | Local writing aids. These functions never choose a generation target or invoke a model. |
 
-## 基础设施（存储、日志、迁移、加载）（22）
+## 基础设施（存储、日志、迁移、加载）（18）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
@@ -223,18 +184,14 @@
 | `qianmu-json-input.js` | 是 | Shared scanner extracted from the existing storyboard package reader. |
 | `qianmu-library-backup.js` | 是 | Original-file library formats. Keep import admission and export warnings aligned. |
 | `qianmu-main-tabs.js` | 是 | Main-panel tabs only. The fixed shell owns the two equal gutters; scrolling |
-| `qianmu-mutation-journal-body.js` | 是 |  |
-| `qianmu-mutation-journal-native.js` | 是 |  |
 | `qianmu-native-review-contract.js` | 是 |  |
 | `qianmu-original-image-zip.js` | 是 | Plain ZIP, stored entries only: PKWARE APPNOTE 4.3.7/4.3.12/4.3.16. |
 | `qianmu-release-version.js` | 是 | Read-only metadata for the exact official branch ST has already checked. |
-| `qianmu-resource-journal-contract.js` | 是 |  |
-| `qianmu-resource-journal-native.js` | 是 |  |
 | `qianmu-service-capabilities.js` | 是 |  |
 | `qianmu-service-recovery-action.js` | 是 | Receipt of existing NAI service results only. No generation or task replay. |
 | `qianmu-verified-progress-watch.js` | 是 | Only validated, live-scope progress may renew the idle deadline. A separate |
 
-## 其他模块（14）
+## 其他模块（12）
 
 | 文件 | 发行 | 首行说明 |
 | --- | --- | --- |
@@ -250,5 +207,3 @@
 | `qianmu-sharp-avatars.js` | 是 | 头像清晰化：酒馆显示头像时取的是压缩过的缩略图（/thumbnail?type=avatar…），放大一点就糊。 |
 | `qianmu-toast-liquid.js` | 是 | 「玻璃」提示框的液态折射。backdrop-filter 只能用 url(#…) 引用同一页面里的 SVG 滤镜， |
 | `qianmu-touch-range.js` | 是 | 触屏滑杆防误触（用户 2026-12-02）：上下滑动面板时手指落在滑杆上，不再把值拖走。 |
-| `qianmu-usage-tracker.js` | 是 | 使用时长：按现实时间统计「在酒馆里真正在用」的时间，与故事内容无关。 |
-| `qianmu-usage-view.js` | 是 | 「微醺记录」面板：现实里在酒馆待了多久。上面一张热力格（一列一周，越深待得越久），紧跟着最近聊过的那位（点进去是常客名单）， |

@@ -8,7 +8,7 @@ import { createStoryboardFormFixture, storyboardFunctionSource } from '../tests/
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.QIANMU_PLAYWRIGHT_MODULE || 'playwright');
-const styles = await Promise.all(['style.css', 'qianmu-theme-skins.css'].map(file => readFile(new URL('../' + file, import.meta.url), 'utf8')));
+const styles = await Promise.all(['style.css', 'features/appearance/qianmu-theme-skins.css'].map(file => readFile(new URL('../' + file, import.meta.url), 'utf8')));
 const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || undefined, headless: true });
 const context = await browser.newContext(), page = await context.newPage();
 const checks = [], errors = []; let external = 0;
@@ -16,7 +16,7 @@ page.on('pageerror', error => errors.push(error.message));
 await context.route('**/*', async route => {
   const url = route.request().url();
   if (url === 'https://qianmu.test/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body></body></html>' });
-  for (const file of ['qianmu-theme-surfaces.js', 'qianmu-theme-palette.js']) {
+  for (const file of ['features/appearance/qianmu-theme-surfaces.js', 'features/appearance/qianmu-theme-palette.js']) {
     if (url === `https://qianmu.test/${file}`) return route.fulfill({ contentType: 'text/javascript', body: await readFile(new URL('../' + file, import.meta.url), 'utf8') });
   }
   external++; return route.abort();
@@ -33,7 +33,7 @@ async function captureClassic() {
 try {
   await page.goto('https://qianmu.test/');
   for (const content of styles) await page.addStyleTag({ content });
-  await page.evaluate(async () => window.theme = await import('./qianmu-theme-surfaces.js'));
+  await page.evaluate(async () => window.theme = await import('./features/appearance/qianmu-theme-surfaces.js'));
   for (const family of ['novel', 'openai', 'comfy']) {
     const fixture = createStoryboardFormFixture({ family });
     await page.evaluate(content => {

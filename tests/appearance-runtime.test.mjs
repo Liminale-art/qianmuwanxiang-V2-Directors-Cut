@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createQianmuAppearanceRuntime } from '../qianmu-appearance-runtime.js';
-import { updateAppearancePreferences } from '../qianmu-appearance-settings.js';
-import { createQianmuThemeSnapshot } from '../qianmu-theme-surfaces.js';
+import { createQianmuAppearanceRuntime } from '../features/appearance/qianmu-appearance-runtime.js';
+import { updateAppearancePreferences } from '../features/appearance/qianmu-appearance-settings.js';
+import { createQianmuThemeSnapshot } from '../features/appearance/qianmu-theme-surfaces.js';
 
 function element() {
     const values = new Map(), attributes = new Map(); let writes = 0;
@@ -179,7 +179,7 @@ test('dispose restores all live roots, is idempotent and forbids reuse', () => {
 });
 
 test('appearance runtime has no hidden DOM scan, renderer, observer, persistence or network effects', async () => {
-    for (const file of ['qianmu-appearance-runtime.js', 'qianmu-appearance-settings.js']) {
+    for (const file of ['features/appearance/qianmu-appearance-runtime.js', 'features/appearance/qianmu-appearance-settings.js']) {
         const source = await readFile(new URL('../' + file, import.meta.url), 'utf8');
         assert.doesNotMatch(source, /innerHTML|replaceChildren|replaceWith|\.focus\(|setSelectionRange|MutationObserver|querySelector|localStorage|indexedDB|fetch\(|setInterval|setTimeout|className\s*=/);
     }

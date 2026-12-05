@@ -13,7 +13,7 @@ const source = ['directorDisplayPlan', 'renderDirectorSectionNotice', 'renderDas
   'renderTasksNodesTab', 'renderCastWorldFront', 'renderWorldChatterCard', 'renderRelationUndercurrentsCard', 'renderPlanSectionFold', 'renderNoPlan',
   'renderItemList', 'directorItemParagraphs', 'directorSelectionOrder', 'renderDirectorParagraph', 'renderItemCard', 'renderItemChips',
   'renderHeroActions', 'renderInjectBadge', 'renderGenerateRow'].map(section).join('\n');
-const css = await readFile(new URL('../style.css', import.meta.url), 'utf8') + '\n' + await readFile(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8');
+const css = await readFile(new URL('../style.css', import.meta.url), 'utf8') + '\n' + await readFile(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8');
 const { chromium } = createRequire(import.meta.url)(process.env.QIANMU_PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || undefined, headless: true });
 const context = await browser.newContext(), page = await context.newPage(), errors = [], blocked = [], checks = [];
@@ -29,9 +29,9 @@ await context.route('**/*', async route => {
 try {
   await page.goto('https://qianmu.test/');
   await page.evaluate(async source => {
-    Object.assign(window, await import('/qianmu-storyboard-utils.js'), await import('/features/director/qianmu-director-live.js'), await import('/qianmu-creative-social.js'));
-    const { createQianmuAppearanceSession } = await import('/qianmu-appearance-session.js');
-    const { updateAppearancePreferences } = await import('/qianmu-appearance-settings.js');
+    Object.assign(window, await import('/qianmu-storyboard-utils.js'), await import('/features/director/qianmu-director-live.js'), await import('/features/creative/qianmu-creative-social.js'));
+    const { createQianmuAppearanceSession } = await import('/features/appearance/qianmu-appearance-session.js');
+    const { updateAppearancePreferences } = await import('/features/appearance/qianmu-appearance-settings.js');
     const fields = ['story_status', 'quests', 'character_dynamics', 'npc_updates', 'chain_reactions', 'relation_undercurrents', 'parallel_scene', 'interlude', 'world_chatter'];
     const plan = { story_status: { directions: [{ horizon: 'near', title: '交班', content: '接班人核对新送来的记录本。' }] },
       quests: [{ subject: '值班员', title: '新交接', description: '送来一份需要双方核对的记录。' }],

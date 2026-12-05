@@ -4,8 +4,8 @@ import { createHash } from 'node:crypto';
 import {
   CREATIVE_IDENTITY, CREATIVE_LAWS, CREATIVE_SYSTEM_PROMPT, CREATIVE_BLUEPRINT,
   CREATIVE_GUIDES, CREATIVE_COUNTS, CREATIVE_DETAIL_COUNTS, CREATIVE_SECTION_LABELS, creativeSectionGuidance,
-} from '../qianmu-creative-prompts.js';
-import { createCreativeSchema } from '../qianmu-creative-contract.js';
+} from '../features/creative/qianmu-creative-prompts.js';
+import { createCreativeSchema } from '../features/creative/qianmu-creative-contract.js';
 
 const digest = value => createHash('sha256').update(value).digest('hex');
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readModelResponse } from '../qianmu-model-response.js';
+import { readModelResponse } from '../features/model/qianmu-model-response.js';
 const frame = value => `data: ${JSON.stringify(value)}\n\n`;
 const chunk = (content, more = {}) => ({ choices: [{ index: 0, delta: { content }, ...more }] });
 function response(text, { split = 1, mime = 'text/event-stream' } = {}) {

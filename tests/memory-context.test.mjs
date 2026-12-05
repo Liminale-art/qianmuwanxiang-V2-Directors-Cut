@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readGagaMemoryContext, GAGA_MEMORY_KEY } from '../qianmu-memory-context.js';
+import { readGagaMemoryContext, GAGA_MEMORY_KEY } from '../features/narrative/qianmu-memory-context.js';
 
 const chat = Array.from({ length: 8 }, (_, index) => ({ name: index % 2 ? '林队' : '读者', mes: `正文${index}：桥边档案。`, send_date: `d${index}`, is_user: index % 2 === 0 }));
 function hash(value) {

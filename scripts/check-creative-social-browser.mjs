@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { readFile, mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { CREATIVE_DETAIL_COUNTS } from '../qianmu-creative-prompts.js';
+import { CREATIVE_DETAIL_COUNTS } from '../features/creative/qianmu-creative-prompts.js';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.QIANMU_PLAYWRIGHT_MODULE || 'playwright');
-const css = await Promise.all(['style.css', 'qianmu-theme-skins.css']
+const css = await Promise.all(['style.css', 'features/appearance/qianmu-theme-skins.css']
   .map(file => readFile(new URL('../' + file, import.meta.url), 'utf8')));
 const indexSource = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 // Exercise the production reading entry's actual social target, including the
@@ -15,8 +15,8 @@ const indexSource = await readFile(new URL('../index.js', import.meta.url), 'utf
 const readingSocialBinding = /^function bindDirectorReadingEvents\(root\)\s*\{\s*(bindCreativeSocialEvents\([^\n]+;)/m.exec(indexSource)?.[1];
 assert.ok(readingSocialBinding, 'production social reading binding is present');
 const origin = 'https://qianmu.test';
-const assets = new Set(['qianmu-creative-social.js', 'qianmu-creative-social.css', 'qianmu-storyboard-utils.js', 'qianmu-icon-renderer.js',
-  'qianmu-theme-surfaces.js', 'qianmu-theme-palette.js', 'features/text-collection/qianmu-text-collection-floor.css']);
+const assets = new Set(['features/creative/qianmu-creative-social.js', 'features/creative/qianmu-creative-social.css', 'qianmu-storyboard-utils.js', 'qianmu-icon-renderer.js',
+  'features/appearance/qianmu-theme-surfaces.js', 'features/appearance/qianmu-theme-palette.js', 'features/text-collection/qianmu-text-collection-floor.css']);
 const checks = [], failures = [], pageErrors = [], blocked = [], screenshots = [];
 const check = (value, label, detail) => value ? checks.push(label) : failures.push({ label, detail });
 const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || 'chrome', headless: true });
@@ -38,9 +38,9 @@ try {
   await page.goto(origin);
   for (const content of css) await page.addStyleTag({ content });
   await page.evaluate(async ({ readingSocialBinding }) => {
-    Object.assign(window, await import('/qianmu-creative-social.js'));
+    Object.assign(window, await import('/features/creative/qianmu-creative-social.js'));
     window.bindActualSocialReadingRoot = new Function('root', readingSocialBinding);
-    const theme = await import('/qianmu-theme-surfaces.js');
+    const theme = await import('/features/appearance/qianmu-theme-surfaces.js');
     window.samples = {
       forum: { type: 'forum', title: '桥头摸鱼办', posts: [
         { author: '卖花的周姨', handle: 'zhou_flower', time: '刚刚', content: '买了花却忘记带伞的人，可以回来躲雨。花也可以。', replies: [

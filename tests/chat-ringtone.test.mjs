@@ -380,7 +380,7 @@ test('ringtone view has no separate preview button or bottom-sheet list', async 
 });
 
 test('paper (editorial) theme squares the toolkit notice/backup controls but keeps round dots and switches', async () => {
-  const skins = await readFile(new URL('qianmu-theme-skins.css', root), 'utf8');
+  const skins = await readFile(new URL('features/appearance/qianmu-theme-skins.css', root), 'utf8');
   const start = skins.indexOf('[data-qm-theme="editorial"] :is(');
   const list = skins.slice(start, skins.indexOf(') { border-radius: 0 !important; }', start));
   for (const cls of ['.qm-ring-sources', '.qm-ring-list', '.qm-ring-card', '.qm-recovery-native-policy', '.qm-recovery-role-picker', '.qm-recovery-status', '.qm-recovery-receipt']) {
@@ -715,7 +715,7 @@ test('ringtone sub-page carries an audio bar card above the list, driven by the 
   assert.ok(/\.qm-ring-eq \{[^}]*pointer-events: none/.test(css), '音频条不挡点击');
   assert.ok(/qm-ring-subpage-open \.qm-ring-list \{[^}]*flex: 1 1 auto/.test(css), '列表占满剩余高度');
   assert.ok(/\.qm-ring-eq \{[^}]*border-radius: var\(--qm-card-radius/.test(css) && !css.includes('margin-bottom: calc(-1 * var(--qm-ring-eq-flush'), 'C-14：条卡自成一卡、不再负边距贴底');
-  assert.ok(/\.qm-ring-wheel, \.qm-ring-eq,/.test(await readFile(new URL('qianmu-theme-skins.css', root), 'utf8')), '编辑风皮肤条卡同样直角');
+  assert.ok(/\.qm-ring-wheel, \.qm-ring-eq,/.test(await readFile(new URL('features/appearance/qianmu-theme-skins.css', root), 'utf8')), '编辑风皮肤条卡同样直角');
   assert.ok(/\.qm-ring-eq \{[^}]*color: var\(--sd-muted\)/.test(css) && css.includes('.qm-ring-eq[data-audio="playing"] { color: var(--sd-primary); }'), '颜色跟主题：平时淡色，播放时强调色');
   assert.ok(!css.includes('qm-ring-eq-dance') && !css.includes('qm-ring-eq-wait'), '不再有与播放无关的 CSS 跳动');
 });

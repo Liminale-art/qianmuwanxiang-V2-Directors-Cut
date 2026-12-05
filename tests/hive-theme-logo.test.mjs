@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { QIANMU_HIVE_THEME_LOGO } from '../qianmu-hive-theme-logo.js';
+import { QIANMU_HIVE_THEME_LOGO } from '../features/quick-wheel/qianmu-hive-theme-logo.js';
 
 test('theme hive vector keeps two original shape regions and excludes embedded raster or external references', () => {
     assert.match(QIANMU_HIVE_THEME_LOGO, /viewBox="0 0 1254 1254"/);
@@ -25,7 +25,7 @@ test('the production floating button retains classic image plus theme vector, wi
     const begin = source.indexOf('function renderFloatButton()');
     const end = source.indexOf('\nfunction scheduleFloatButtonRecovery', begin);
     const render = source.slice(begin, end);
-    assert.match(source, /import\s*\{\s*QIANMU_HIVE_THEME_LOGO\s*\}\s*from\s*['"]\.\/qianmu-hive-theme-logo\.js['"]/);
+    assert.match(source, /import\s*\{\s*QIANMU_HIVE_THEME_LOGO\s*\}\s*from\s*['"]\.\/features\/quick-wheel\/qianmu-hive-theme-logo\.js['"]/);
     assert.match(render, /<img[^\n]+\$\{QIANMU_HIVE_THEME_LOGO\}\$\{QUICK_HEX_BORDER_SVG\}/);
     assert.match(render, /bindFloatDrag\(btn\)/);
     assert.match(render, /appearanceSession\.mount\(btn,\{role:'hive-main'\}\)/);

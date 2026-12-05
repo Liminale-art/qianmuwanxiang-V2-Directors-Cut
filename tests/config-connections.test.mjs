@@ -11,7 +11,7 @@ import {mergeDefaults} from '../qianmu-storyboard-utils.js';
 import * as utilities from '../qianmu-storyboard-utils.js';
 import * as ttsProviders from '../features/tts/qianmu-tts-providers.js';
 import {normalizeQianmuStructuredOutputMode} from '../qianmu-llm-output.js';
-import {upgradeCreativeDefaults} from '../qianmu-creative-runtime.js';
+import {upgradeCreativeDefaults} from '../features/creative/qianmu-creative-runtime.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 
 function settings(prefix='source') {

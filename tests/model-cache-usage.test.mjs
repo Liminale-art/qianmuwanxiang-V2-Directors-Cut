@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { modelCacheUsage, modelCacheText, createModelResponseAccumulator } from '../qianmu-model-response.js';
+import { modelCacheUsage, modelCacheText, createModelResponseAccumulator } from '../features/model/qianmu-model-response.js';
 import * as yimu from '../yimu/model-response.mjs';
 
 test('cache usage is read from each protocol and absent fields are not reported as zero', () => {

@@ -26,7 +26,7 @@ async function check(name, run) { try { await run(); checks.push(name); } catch 
 try {
     await page.goto('https://qianmu.test/');
     await page.addStyleTag({ content: await readFile(new URL('../style.css', import.meta.url), 'utf8') });
-    await page.addStyleTag({ content: await readFile(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8') });
+    await page.addStyleTag({ content: await readFile(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8') });
     await page.evaluate(installStoryboardLinkReviewFixture, { hostSource: storyboardFunctionSource('storyboardPackageContext') + '\n' + storyboardFunctionSource('storyboardReviewRecordLink') });
     await check('only assistant floors are offered, 28 rows paginate, HTML stays text and nothing is selected by default', async () => {
         await ready(); assert.equal(await page.locator('[data-link-floor]').count(), 24); assert.equal(await page.locator('[data-link-floor="0"], [data-link-floor="1"], dialog img').count(), 0);

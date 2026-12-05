@@ -8,7 +8,7 @@ const require=createRequire(import.meta.url),{chromium}=require(process.env.QIAN
 const browser=await chromium.launch({channel:process.env.QIANMU_BROWSER_CHANNEL||undefined,headless:true});
 const checks=[],errors=[];let external=0;
 const deadline=setTimeout(()=>{void browser.close();},120000);
-const css=await readFile(new URL('../style.css',import.meta.url),'utf8')+'\n'+await readFile(new URL('../qianmu-theme-skins.css',import.meta.url),'utf8');
+const css=await readFile(new URL('../style.css',import.meta.url),'utf8')+'\n'+await readFile(new URL('../features/appearance/qianmu-theme-skins.css',import.meta.url),'utf8');
 const qa=new URL('../dist/local-qa/vibe-managers/',import.meta.url);await mkdir(qa,{recursive:true});
 try{
   const context=await browser.newContext(),page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));
@@ -21,7 +21,7 @@ try{
   await page.goto('https://qianmu.test/');
   await page.evaluate(async()=>{
     const [{createVibeReviewController},{createVibeStorageController},{createVibePreservationController},{createQianmuAppearanceSession},settings,{applyQianmuIcons}]=await Promise.all([
-      import('/features/vibe/qianmu-vibe-review.js'),import('/features/vibe/qianmu-vibe-storage.js'),import('/features/vibe/qianmu-vibe-preservation-view.js'),import('/qianmu-appearance-session.js'),import('/qianmu-appearance-settings.js'),import('/qianmu-icon-renderer.js')]);
+      import('/features/vibe/qianmu-vibe-review.js'),import('/features/vibe/qianmu-vibe-storage.js'),import('/features/vibe/qianmu-vibe-preservation-view.js'),import('/features/appearance/qianmu-appearance-session.js'),import('/features/appearance/qianmu-appearance-settings.js'),import('/qianmu-icon-renderer.js')]);
     window.appearanceSettings={theme:'dark'};window.appearanceSession=createQianmuAppearanceSession({readSettings:()=>appearanceSettings,loadStyles:()=>({promise:Promise.resolve(true),cancel(){}})});
     appearanceSession.mount(document.getElementById('story-director-modal'));
     window.setAppearance=async(family,mode)=>{appearanceSettings.appearance=settings.updateAppearancePreferences(appearanceSettings,{family,mode});await appearanceSession.sync();};

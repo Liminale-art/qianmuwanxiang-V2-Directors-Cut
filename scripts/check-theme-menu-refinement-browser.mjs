@@ -56,7 +56,7 @@ async function continuity(label) {
 
 try {
     await page.goto('https://qianmu.test/');
-    for (const file of ['style.css', 'qianmu-theme-skins.css']) await page.addStyleTag({ content: await readFile(new URL('../' + file, import.meta.url), 'utf8') });
+    for (const file of ['style.css', 'features/appearance/qianmu-theme-skins.css']) await page.addStyleTag({ content: await readFile(new URL('../' + file, import.meta.url), 'utf8') });
     // Only fixture bounds are supplied here; all menu/control/skin styling is production CSS.
     await page.addStyleTag({ content: 'body{margin:0}#story-director-modal{position:relative!important;display:block!important;inset:auto!important;transform:none!important;width:100%!important;height:100dvh!important}#story-director-modal>.sd-window{position:relative!important;inset:auto!important;transform:none!important;margin:0!important;width:100%!important;max-width:900px!important;height:100dvh!important;max-height:none!important}#story-director-modal .fixture-scroll{min-height:0;flex:1;overflow:auto}#story-director-modal .fixture-scroll-inner{min-height:1500px;padding:20px}#qianmu-notes-panel-layer{position:fixed;top:400px;left:12px;max-width:250px;width:250px;z-index:1}#qianmu-notes-panel-layer .sd-notes-panel{max-height:170px}#qianmu-notes-panel-layer .sd-note-body{min-height:90px!important;height:90px!important}.fixture-following{position:fixed;bottom:4px;right:4px;z-index:2147483647}' });
     await page.evaluate(async notesHtml => {

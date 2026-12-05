@@ -10,7 +10,7 @@ function controlProbe(node) {
   return Object.fromEntries(['fontSize', 'fontWeight', 'lineHeight', 'color', 'backgroundColor', 'borderRadius', 'borderTopWidth', 'borderTopStyle', 'borderTopColor', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'minHeight'].map(key => [key, style[key]]));
 }
 
-const css = await readFile(new URL('../style.css', import.meta.url), 'utf8') + '\n' + await readFile(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8');
+const css = await readFile(new URL('../style.css', import.meta.url), 'utf8') + '\n' + await readFile(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8');
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.QIANMU_PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || undefined, headless: true });
@@ -32,7 +32,7 @@ try {
   await page.goto('https://qianmu.test/');
   await page.evaluate(async ({ source, install, handlers, entryBindings }) => {
     const [utils, { groupPresetNames }, { createQianmuAppearanceSession }, { updateAppearancePreferences }] = await Promise.all([
-      import('/qianmu-storyboard-utils.js'), import('/qianmu-st-context-sources.js'), import('/qianmu-appearance-session.js'), import('/qianmu-appearance-settings.js'),
+      import('/qianmu-storyboard-utils.js'), import('/qianmu-st-context-sources.js'), import('/features/appearance/qianmu-appearance-session.js'), import('/features/appearance/qianmu-appearance-settings.js'),
     ]);
     Object.assign(window, utils, { groupPresetNames });
     (0, eval)(`(${install})(window)`); (0, eval)(source);

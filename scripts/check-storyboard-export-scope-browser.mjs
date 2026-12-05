@@ -9,7 +9,7 @@ const timer = setTimeout(() => void browser.close(), 90000);
 await context.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.origin === 'https://qianmu.test') {
-        if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/qianmu-theme-skins.css"><div id="story-director-modal" class="open"><button id="export">导出</button></div>' });
+        if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/features/appearance/qianmu-theme-skins.css"><div id="story-director-modal" class="open"><button id="export">导出</button></div>' });
         if (/^\/(?:qianmu-[a-z0-9-]+\.js|style\.css|qianmu-theme-skins\.css)$/.test(url.pathname)) return route.fulfill({ contentType: url.pathname.endsWith('.css') ? 'text/css' : 'application/javascript', body: await readFile(new URL('..' + url.pathname, import.meta.url)) });
     }
     external++; return route.abort();
@@ -18,7 +18,7 @@ try {
     const page = await context.newPage(); page.on('pageerror', error => errors.push(error.message)); await page.goto('https://qianmu.test/');
     await page.evaluate(async () => {
         const { chooseStoryboardExportImages } = await import('/qianmu-storyboard-export-scope-view.js');
-        const { createQianmuThemeSurfaceController } = await import('/qianmu-theme-surfaces.js');
+        const { createQianmuThemeSurfaceController } = await import('/features/appearance/qianmu-theme-surfaces.js');
         const parent = document.getElementById('story-director-modal');
         window.themes = createQianmuThemeSurfaceController(); window.themes.register(parent);
         window.records = Array.from({ length: 53 }, (_, i) => ({ id: `image-${i}`, floor: i % 5, createdAt: i, tags: ['<script>fixture</script>', '风景'], prompt: 'not displayed', url: '/not-requested.png' }));

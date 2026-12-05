@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { quickDialGeometry, quickDialCyclic, quickDialDelta, quickDialOffset, quickDialAngle, quickDialSelected, quickDialOpacity, quickDialBlur, quickDialTone, tidyCellRows, bindQuickCellLayout } from '../qianmu-quick-dial.js';
+import { quickDialGeometry, quickDialCyclic, quickDialDelta, quickDialOffset, quickDialAngle, quickDialSelected, quickDialOpacity, quickDialBlur, quickDialTone, tidyCellRows, bindQuickCellLayout } from '../features/quick-wheel/qianmu-quick-dial.js';
 
 test('quick cells fill every row: rows differ by at most one cell and none is left with a stray one or two', () => {
   assert.deepEqual(tidyCellRows(17, 209), [3, 3, 3, 3, 3, 2], 'the narrowest phone panel: cells stay wide enough for a four-character label');
@@ -107,7 +107,7 @@ test('five slots: two entries on each side of the pointer fill the visible arc, 
 });
 
 test('defocus: entries blur with distance through filter only, and the arc glow stays tight', () => {
-  const module = readFileSync(new URL('../qianmu-quick-dial.js', import.meta.url), 'utf8'), css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  const module = readFileSync(new URL('../features/quick-wheel/qianmu-quick-dial.js', import.meta.url), 'utf8'), css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
   assert.match(module, /node\.style\.filter = blur > 0\.05 \? `blur\(\$\{blur\.toFixed\(2\)\}px\)` : '';/, 'the pointed entry carries no filter at all');
   assert.match(module, /opacity: 1, filter: 'none' \}, home = \{ transform: 'none' \};/, 'the logo slides in and out sharp');
   assert.match(css, /\.qm-dial-item \{[^}]*will-change: translate, opacity, filter;/);
@@ -138,7 +138,7 @@ test('entry tint blends the two theme colours and falls back quietly on unknown 
 
 test('wiring: same gestures as the hive (tap opens the panel, long press opens the dial), bare arc, round frames', () => {
   const source = readFileSync(new URL('../index.js', import.meta.url), 'utf8'), css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
-  const module = readFileSync(new URL('../qianmu-quick-dial.js', import.meta.url), 'utf8');
+  const module = readFileSync(new URL('../features/quick-wheel/qianmu-quick-dial.js', import.meta.url), 'utf8');
   assert.match(source, /const quickDial = createQuickDial\(\{\s*id: QUICK_WHEEL_ID,/, 'one launcher layer: closing the hive closes the dial too');
   assert.match(source, /if \(open\?\._qmCleanup\) open\._qmCleanup\(\); else open\?\.remove\(\);/);
   assert.match(source, /function openQuickWheel\(btn\) \{\s*closeQuickWheel\(\);\s*closeFloorNavigator\(\);\s*if \(settings\.quickLauncher === 'dial'\) return void quickDial\.open\(btn\);/, 'the long press that opens the hive opens the dial instead');
@@ -173,7 +173,7 @@ test('wiring: same gestures as the hive (tap opens the panel, long press opens t
   assert.match(css, /\.qm-prose-hive-layer\.qm-prose-hive-floor \{ z-index: 2147483000; \}/, 'the dragged-out chat toolkit entry sits below the main panel');
   assert.match(css, /html\[data-qm-launcher="dial"\] \.sd-detached-notes-entry \{[^}]*clip-path: circle\(50%\)/, 'dragged-out entries are round in dial mode');
   // 纸间外观把已登记图层里的按钮一律改成直角；拖出的入口在轮盘形态下靠圆角画圆框，被改成直角后圆裁切只剩四段弧。
-  const skins = readFileSync(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8');
+  const skins = readFileSync(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8');
   const square = skins.match(/\[data-qm-theme="editorial"\] :is\(\s*(button[^,]*),/)[1];
   assert.match(square, /:where\(:not\(\.sd-detached-notes-entry\)\)$/, 'the paper skin leaves dragged-out launcher entries round, without raising the rule specificity');
   assert.match(source, /setAttribute\('data-qm-launcher', settings\.quickLauncher === 'dial' \? 'dial' : 'hive'\)/);
@@ -182,5 +182,5 @@ test('wiring: same gestures as the hive (tap opens the panel, long press opens t
   assert.match(css, /\.qm-dial-item\.is-current:not\(\.is-home\) \.qm-dial-chip \{ background:/, 'the logo entry is never tinted at the pointer');
   assert.match(module, /scale\(\$\{\(from\.scale \/ grow\)\.toFixed\(3\)\}\)/, 'the slide starts at the floating entry size even when the logo entry is enlarged at the pointer');
   assert.match(css, /:is\(#story-director-quick-wheel, #qm-dial-leaving\)\.qm-dial\.qm-dial-right \.qm-dial-label \{ right: calc\(var\(--qd-r\) \+ 12px\); \}/, 'the name box sits outside the arc');
-  assert.ok(JSON.parse(readFileSync(new URL('../release-files.json', import.meta.url), 'utf8')).files.includes('qianmu-quick-dial.js'));
+  assert.ok(JSON.parse(readFileSync(new URL('../release-files.json', import.meta.url), 'utf8')).files.includes('features/quick-wheel/qianmu-quick-dial.js'));
 });

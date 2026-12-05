@@ -169,10 +169,10 @@ try {
     });
     await page.goto('https://qianmu.test/', { waitUntil: 'domcontentloaded' });
     await page.evaluate(async mode => {
-        const { createQianmuAppearanceSession } = await import('/qianmu-appearance-session.js');
-        const { updateAppearancePreferences } = await import('/qianmu-appearance-settings.js');
+        const { createQianmuAppearanceSession } = await import('/features/appearance/qianmu-appearance-session.js');
+        const { updateAppearancePreferences } = await import('/features/appearance/qianmu-appearance-settings.js');
         window.settings = { theme: mode };
-        window.session = createQianmuAppearanceSession({ readSettings: () => settings, document, styleUrl: '/qianmu-theme-skins.css' });
+        window.session = createQianmuAppearanceSession({ readSettings: () => settings, document, styleUrl: '/features/appearance/qianmu-theme-skins.css' });
         session.mount(document.getElementById('story-director-modal')); await session.sync();
         window.setFamily = async family => {
             settings.appearance = updateAppearancePreferences(settings, { family, mode, accent: '#527c69', source: 'manual' });

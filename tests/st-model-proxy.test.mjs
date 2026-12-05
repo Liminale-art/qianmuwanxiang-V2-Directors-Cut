@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createStModelProxy } from '../qianmu-st-model-proxy.js';
+import { createStModelProxy } from '../features/model/qianmu-st-model-proxy.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const ok = text => json({ choices: [{ message: { content: text }, finish_reason: 'stop' }] });

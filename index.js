@@ -1,12 +1,12 @@
 // 千幕 (Qianmu) - SillyTavern third-party UI extension
-import { CREATIVE_SYSTEM_PROMPT, CREATIVE_BLUEPRINT, creativeSectionGuidance } from './qianmu-creative-prompts.js?v=1.59.484';
+import { CREATIVE_SYSTEM_PROMPT, CREATIVE_BLUEPRINT, creativeSectionGuidance } from './features/creative/qianmu-creative-prompts.js?v=1.59.484';
 import { renderPromptCardBody, effectiveGuides, withPromptValue, promptValue, promptChanged, promptSnapshot, applyPromptSnapshot,
   promptFile, readPromptFile, normalizePromptPresets, PROMPT_CARD_TABS } from './qianmu-prompt-card.js';
-import { renderCreativeSocialCard, bindCreativeSocialEvents, resetCreativeSocialState } from './qianmu-creative-social.js?v=1.59.460';
-import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity } from './qianmu-creative-contract.js?v=1.59.484';
+import { renderCreativeSocialCard, bindCreativeSocialEvents, resetCreativeSocialState } from './features/creative/qianmu-creative-social.js?v=1.59.460';
+import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity } from './features/creative/qianmu-creative-contract.js?v=1.59.484';
 import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.662';
-import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOptions, recentInterludeHint } from './qianmu-creative-runtime.js?v=1.59.484';
-import { readGagaMemoryContext } from './qianmu-memory-context.js?v=1.59.448';
+import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOptions, recentInterludeHint } from './features/creative/qianmu-creative-runtime.js?v=1.59.484';
+import { readGagaMemoryContext } from './features/narrative/qianmu-memory-context.js?v=1.59.448';
 import {resolveImageAccountNamespace} from './features/account/qianmu-account-identity.js';
 import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.662';
 import {createYimuCompanionBridge, offerLinkUpdate, runLink, formatReadLabel} from './qianmu-yimu-companion.js';
@@ -14,7 +14,7 @@ import {captureForeignAccountOriginals,persistStoryboardGatewayImage,storyboardI
 import {drainStoryboardDeliveries} from './features/storyboard/qianmu-storyboard-delivery-drain.js';
 import {createProseFloorTools,injectStoryboardMessageButtons,isCharacterFloor} from './qianmu-prose-floor-tools.js?v=1.59.484';
 import {createProseHive} from './features/prose/qianmu-prose-hive.js?v=1.59.507';
-import {viewBox, snapToEdge, clampEdgeTop, spaceOnEdge, takenOnEdge, bindEdgeEntry} from './qianmu-quick-edge.js';
+import {viewBox, snapToEdge, clampEdgeTop, spaceOnEdge, takenOnEdge, bindEdgeEntry} from './features/quick-wheel/qianmu-quick-edge.js';
 import {createPerfProbe} from './qianmu-perf-probe.js?v=1.59.520';
 import {createBrowserCredentialStore} from './qianmu-browser-credentials.js?v=1.59.526';
 import {showPendingPanel} from './qianmu-pending-panel.js?v=1.59.520';
@@ -33,18 +33,18 @@ import {createFontLibrary} from './features/font/qianmu-font-library.js?v=1.59.5
 import {readBuiltinFont} from './features/font/qianmu-font-builtins.js';
 import {scanTtsFloor,followTextOrder} from './features/tts/qianmu-tts-floor-ui.js?v=1.59.484';
 import {clearRichProseRuns,proseLayoutTargets,prepareRichProseRuns,clearProseBreakMarks,changedProseRoots,syncDropCap,markProseBreaks,markDropCaps,clearDropCapInk} from './features/prose/qianmu-prose-rich-compat.js?v=1.59.414';
-import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from './qianmu-hive-commands.js?v=1.59.477';
-import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './qianmu-usage-tracker.js?v=1.59.662';
-import { openUsagePanel } from './qianmu-usage-view.js?v=1.59.662';
+import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from './features/quick-wheel/qianmu-hive-commands.js?v=1.59.477';
+import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.662';
+import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.662';
 import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.662';
 import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.662';
-import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './qianmu-quick-dial.js?v=1.59.662';
+import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.662';
 import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.662';
 import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.662';
-import { modelCacheText } from './qianmu-model-response.js?v=1.59.452';
+import { modelCacheText } from './features/model/qianmu-model-response.js?v=1.59.452';
 import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.662';
 import {renderQianmuStMenuEntry} from './qianmu-st-menu-entry.js?v=1.59.484';
-import {QIANMU_DETACHED_OWNED_SELECTOR,isQianmuOwnedDockDescriptor} from './qianmu-hive-ownership.js';
+import {QIANMU_DETACHED_OWNED_SELECTOR,isQianmuOwnedDockDescriptor} from './features/quick-wheel/qianmu-hive-ownership.js';
 import {completeStoryboardParagraphs} from './features/storyboard/qianmu-storyboard-complete-context.js';
 import {buildStoryboardReadingShots,storyboardProseParagraphs,resolveStoryboardProseAnchor,insertStoryboardProseImage} from './features/storyboard/qianmu-storyboard-inline-reading.js?v=1.59.440';
 import {selectedGalleryKeywords,galleryTagsMatch,toggleGalleryTag} from './features/gallery/qianmu-gallery-keywords.js';
@@ -62,9 +62,9 @@ import {resetGalleryChoiceSessions} from './features/gallery/qianmu-gallery-choi
 import {galleryCollectionEntries,galleryBrowserWindow,renderGalleryCollectionTile,renderGalleryCollectionPath,renderGalleryImageCard,galleryRecordSourceCharacter,galleryBrowserProjection,galleryRecordMatchesQuery} from './features/gallery/qianmu-gallery-collections-view.js?v=1.59.441';
 import {renderGalleryWindowControls,bindGalleryWindowControls,galleryCardBindings} from './features/gallery/qianmu-gallery-window.js';
 import {renderGalleryKeywordEntry,bindGalleryKeywordEntry,renderGalleryKeywordFilters} from './features/gallery/qianmu-gallery-keywords-view.js?v=1.59.440';
-import {renderCompositionSelector,renderCompositionEditor,bindCompositionEditor} from './qianmu-composition-schemes-view.js';
-import {applyBoundComposition,importedCompositionPolicy} from './qianmu-composition-schemes.js';
-import {storyboardArtDirectionDefaults,selectStoryboardArtDirection,renderStoryboardArtDirectionChoice} from './qianmu-art-directions.js';
+import {renderCompositionSelector,renderCompositionEditor,bindCompositionEditor} from './features/composition/qianmu-composition-schemes-view.js';
+import {applyBoundComposition,importedCompositionPolicy} from './features/composition/qianmu-composition-schemes.js';
+import {storyboardArtDirectionDefaults,selectStoryboardArtDirection,renderStoryboardArtDirectionChoice} from './features/composition/qianmu-art-directions.js';
 import {renderQianmuMainTabs,preserveQianmuMainTabs,bindQianmuMainTabNavigation,keepQianmuTabVisible,animateQianmuTabSelection,bindTabsScrollControls,updateTabsFade} from './qianmu-main-tabs.js?v=1.59.421';
 import { directorPreviewPlan, directorSectionEnabled, directorSectionStatus, directorQualitySummary, paintModelLog, renderModelDiagnostics, modelFailureText, parseDirectorFinal } from './features/director/qianmu-director-live.js?v=1.59.458';
 import { createDirectorLeaveGuard } from './features/director/qianmu-director-leave-guard.js?v=1.59.463';
@@ -242,12 +242,12 @@ import { createNotesPanelSync, captureNotesRefresh, mergeNotesRefresh } from './
 import { readNotesDeviceState, saveNotesDeviceState } from './features/notes/qianmu-notes-device.js';
 import { bindProseAssistantWindow } from './features/prose/qianmu-prose-assistant-window.js';
 import { syncQianmuNotesTheme } from './features/notes/qianmu-notes-theme.js';
-import { renderQianmuThemeMenu, bindQianmuThemeMenu } from './qianmu-theme-menu.js?v=1.59.476';
-import { QIANMU_HIVE_THEME_LOGO } from './qianmu-hive-theme-logo.js';
-import { THEMES, THEME_KEYS, QUICK_HIVE_THEME_PALETTES, READER_PORTAL_BG } from './qianmu-classic-palettes.js';
-import { selectQianmuClassicTheme, changeQianmuAppearance } from './qianmu-appearance-actions.js';
-import { readAppearancePreferences } from './qianmu-appearance-settings.js';
-import { createQianmuAppearanceSession } from './qianmu-appearance-session.js?v=1.59.503';
+import { renderQianmuThemeMenu, bindQianmuThemeMenu } from './features/appearance/qianmu-theme-menu.js?v=1.59.476';
+import { QIANMU_HIVE_THEME_LOGO } from './features/quick-wheel/qianmu-hive-theme-logo.js';
+import { THEMES, THEME_KEYS, QUICK_HIVE_THEME_PALETTES, READER_PORTAL_BG } from './features/appearance/qianmu-classic-palettes.js';
+import { selectQianmuClassicTheme, changeQianmuAppearance } from './features/appearance/qianmu-appearance-actions.js';
+import { readAppearancePreferences } from './features/appearance/qianmu-appearance-settings.js';
+import { createQianmuAppearanceSession } from './features/appearance/qianmu-appearance-session.js?v=1.59.503';
 import { bindQianmuStoryboardNavigation, preserveQianmuStoryboardNav } from './features/storyboard/qianmu-storyboard-nav-lifecycle.js';
 import { migrateQianmuChatStoreV2, migrateQianmuSettingsV2 } from './qianmu-data-migrations.js?v=1.59.202';
 import { createFeatureRuntime, loadLocalChunk, mountLocalChunkFailure } from './qianmu-feature-runtime.js?v=1.59.425';
@@ -260,13 +260,13 @@ import {
   normalizeQianmuChatApiRoot,
   parseQianmuDialoguePayload,
 } from './qianmu-llm-output.js?v=1.59.202';
-import { createStModelProxy } from './qianmu-st-model-proxy.js?v=1.59.484';
-import { resolveApiRoot, sendWithAuthFallback } from './qianmu-model-compat.js?v=1.59.484';
+import { createStModelProxy } from './features/model/qianmu-st-model-proxy.js?v=1.59.484';
+import { resolveApiRoot, sendWithAuthFallback } from './features/model/qianmu-model-compat.js?v=1.59.484';
 import {
   normalizeOpenAIImageCompatibility,
   parseOpenAICompatibleHeaders,
   serializeOpenAICompatibleHeaders,
-} from './qianmu-openai-image-compat.js';
+} from './features/model/qianmu-openai-image-compat.js';
 import {
   STORYBOARD_CAPABILITIES,
   STORYBOARD_COMPOSITION_RULE_ID,
@@ -541,7 +541,7 @@ const featureRuntime = createFeatureRuntime({
   tagComplete: { label: 'Tag 联想', load: () => import('./qianmu-tag-complete.js?v=1.59.202') },
   modelPicker: {
     label: '模型选择',
-    load: () => import('./qianmu-model-picker.js?v=1.59.202'),
+    load: () => import('./features/model/qianmu-model-picker.js?v=1.59.202'),
   },
   imageDirect: {
     label: '生图传输',
@@ -594,7 +594,7 @@ const featureRuntime = createFeatureRuntime({
   },
   artistPromptReview: {
     label: '原画师层核对',
-    load: () => import('./qianmu-artist-prompt-review.js?v=1.59.202'),
+    load: () => import('./features/composition/qianmu-artist-prompt-review.js?v=1.59.202'),
   },
   styleRecipe: {
     label: '图片风格配置',
@@ -674,7 +674,7 @@ const featureRuntime = createFeatureRuntime({
   },
   narrativeLedger: {
     label: '共享叙事账本',
-    load: () => import('./qianmu-narrative-ledger.js?v=1.59.202'),
+    load: () => import('./features/narrative/qianmu-narrative-ledger.js?v=1.59.202'),
   },
   directorCandidates: {
     label: '导演候选评分',
@@ -1072,7 +1072,7 @@ function cacheProseLayout(layout) {
 }
 
 let settings = null;
-const appearanceSession = createQianmuAppearanceSession({readSettings:()=>settings,styleUrl:new URL(`./qianmu-theme-skins.css?v=${VERSION}`,import.meta.url),onError:error=>console.warn('[千幕] 外观资源未加载，保留经典主题',error)});
+const appearanceSession = createQianmuAppearanceSession({readSettings:()=>settings,styleUrl:new URL(`./features/appearance/qianmu-theme-skins.css?v=${VERSION}`,import.meta.url),onError:error=>console.warn('[千幕] 外观资源未加载，保留经典主题',error)});
 let ttsRestoreTasks = 0;
 const configUndo = createConfigUndoSlot();
 let configUndoAction = null;
@@ -3139,7 +3139,7 @@ function validateApiSettings() {
 }
 
 async function callExternalApi(messages, onDelta = null, cfg = null, controller = null) {
-  const { callExternalModel } = await import('./qianmu-model-external.js?v=1.59.452');
+  const { callExternalModel } = await import('./features/model/qianmu-model-external.js?v=1.59.452');
   return callExternalModel(messages, onDelta, cfg, controller || (abortController = new AbortController()),
     { settings, normalizeUrl, normalizeQianmuChatApiRoot, createQianmuChatCompletionResponseFormat });
 }
@@ -3155,7 +3155,7 @@ async function callSillyTavernModel(userPrompt, systemPrompt = '', onDelta = nul
   const { directorRequest, controller, guard, onResponse, onReasoning, ...rawArgs } = extraArgs;
   const context = ctx();
   if (directorRequest) {
-    const { hostChatModelAvailable, callHostChatModel } = await import('./qianmu-model-host.js?v=1.59.452');
+    const { hostChatModelAvailable, callHostChatModel } = await import('./features/model/qianmu-model-host.js?v=1.59.452');
     if (hostChatModelAvailable(context)) {
       const result = await callHostChatModel({ context,
         messages: [...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []), { role: 'user', content: userPrompt }],
@@ -3568,7 +3568,7 @@ async function generateDirectorPlan(showSuccessToast = true, silentFailure = fal
   }
 }
 
-// MIGRATED to qianmu-storyboard-utils.js (commit 19)：parseModelList 现由 qianmu-model-compat.js 统一（测试按此注释切片，勿删）
+// MIGRATED to qianmu-storyboard-utils.js (commit 19)：parseModelList 现由 features/model/qianmu-model-compat.js 统一（测试按此注释切片，勿删）
 async function fetchModels() {
   try {
     if (!String(settings.apiUrl || '').trim() || !settings.apiKey) throw new Error('missing');
@@ -24745,7 +24745,7 @@ function coreadMemory() {
 // 内置总结提示词（用户可改·可恢复默认·不可删；自定义条目排在其后）。
 // ① 硬格式=标准输出结构(时间/进度锚点·客观第三人称·重要原话保留·深谈vs随口区分·专名保留)；② 记录侧重维度。
 // 注意：真正不可破坏的 JSON 输出契约由蒸馏代码在末尾强制追加，此处提示词只管「写什么/怎么写」，用户改坏也不影响解析。
-// 经 ST 后端 custom 渠道调用外部接口（绕浏览器 CORS）：地址、鉴权回退、回复解析统一在 qianmu-st-model-proxy.js。
+// 经 ST 后端 custom 渠道调用外部接口（绕浏览器 CORS）：地址、鉴权回退、回复解析统一在 features/model/qianmu-st-model-proxy.js。
 // 非流式；失败文字为「HTTP 状态 · 详情」，调用方据此决定是否回落浏览器直连。
 const stModelProxy = createStModelProxy({ headers: () => ctx().getRequestHeaders?.() || {} });
 const generateViaSTProxy = (apiUrl, apiKey, model, messages, opts = {}) => stModelProxy.generate({ ...opts, apiUrl, apiKey, model, messages });

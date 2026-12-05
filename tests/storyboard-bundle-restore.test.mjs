@@ -20,9 +20,9 @@ import {mappingHead,mappingBytes} from '../features/storyboard/qianmu-storyboard
 import {memoryCarrierStore} from './fixtures/bundle-carriers.mjs';
 import {characterNativeFixture} from './helpers/character-native-fixture.mjs';
 import {mappingLegacyFixture} from './helpers/mapping-legacy-fixture.mjs';
-import {createNativeMappingJournal} from '../qianmu-mapping-journal-native.js';
-import {createNativeResourceJournal} from '../qianmu-resource-journal-native.js';
-import {createNativeMutationJournal} from '../qianmu-mutation-journal-native.js';
+import {createNativeMappingJournal} from '../features/mapping/qianmu-mapping-journal-native.js';
+import {createNativeResourceJournal} from '../features/journal/qianmu-resource-journal-native.js';
+import {createNativeMutationJournal} from '../features/journal/qianmu-mutation-journal-native.js';
 import {carrierLegacyFixture} from './helpers/carrier-legacy-fixture.mjs';
 import {createNativeBundleCarrierStore} from '../features/storyboard-bundle/qianmu-bundle-carrier-native-store.js';
 import {emptyCharacterSources,characterSourceLibrary} from '../features/character/qianmu-character-source-backup.js';

@@ -7,7 +7,7 @@ import {storyboardFunctionSource} from '../tests/helpers/storyboard-form-fixture
 const source=await readFile(new URL('../index.js',import.meta.url),'utf8');
 const constants=['FACTION_RELATION_KINDS','FACTION_TRENDS','FACTION_SCALES','GEO_REL_COLOR','GEO_TREND_CN','GEO_TREND_ICON','EVENT_STAGE_CLS'].map(name=>{const match=source.match(new RegExp('^const '+name+' = .+;','m'));assert.ok(match,name);return match[0];}).join('\n');
 const functions=['resolveFactionKey','mergeGeopolitics','directorGeopoliticsState','geoRelationKindsSelected','geoFactionClusters','geoClusteredNodeLayout','geoLabelLayout','geoPrimaryRelationKeys','renderFactionStarMap','starPath','renderWorldEventCard','renderFactionDossierBody','renderFactionListView','renderGeopoliticsTab','bindGeopoliticsTabEvents','renderWorldPageEdges','renderCastWorldTab','refreshDirectorLiveUI'].map(storyboardFunctionSource).join('\n');
-const css=await readFile(new URL('../style.css',import.meta.url),'utf8')+'\n'+await readFile(new URL('../qianmu-theme-skins.css',import.meta.url),'utf8');
+const css=await readFile(new URL('../style.css',import.meta.url),'utf8')+'\n'+await readFile(new URL('../features/appearance/qianmu-theme-skins.css',import.meta.url),'utf8');
 // Baseline night colors predate the day-only candy override. Compare computed
 // variables and actual SVG ink, not moving-frame screenshot pixels.
 const nightPalette={'--sd-accent':'#9fb8d6','--sd-geo-conflict':'#e0795a','--sd-geo-ally':'#79c294','--sd-geo-tension':'#e0b260','--sd-geo-neutral':'rgba(200, 196, 186, .5)','--sd-geo-vassal':'#a49edd','--sd-geo-stable':'#8fa6c4','--sd-geo-decline':'#9a9690','--sd-geo-clue-blue':'#38e0ff','--sd-geo-skin-card':'rgba(15, 16, 22, .82)','--sd-geo-skin-border':'rgba(233, 231, 226, .12)','--sd-geo-skin-text':'#e9e7e2','--sd-geo-skin-muted':'#acb7c5','--sd-geo-skin-line':'rgba(186, 196, 220, .5)','--sd-geo-skin-axis':'rgba(200, 210, 235, .7)','--sd-geo-skin-clue':'rgba(214, 222, 240, .9)','--sd-geo-skin-glow':'rgba(70, 84, 120, .22)','--sd-geo-skin-pop':'rgba(28, 30, 38, .97)'};
@@ -26,7 +26,7 @@ await context.route('**/*',async route=>{
 });
 try{
   await page.goto('https://qianmu.test/');await page.evaluate(async source=>{
-    const [utils,{createQianmuAppearanceSession},{updateAppearancePreferences},{applyQianmuIcons}]=await Promise.all([import('/qianmu-storyboard-utils.js'),import('/qianmu-appearance-session.js'),import('/qianmu-appearance-settings.js'),import('/qianmu-icon-renderer.js')]);
+    const [utils,{createQianmuAppearanceSession},{updateAppearancePreferences},{applyQianmuIcons}]=await Promise.all([import('/qianmu-storyboard-utils.js'),import('/features/appearance/qianmu-appearance-session.js'),import('/features/appearance/qianmu-appearance-settings.js'),import('/qianmu-icon-renderer.js')]);
     for(const key of ['computeWorldHeat','heatTier','geoStableHash','geoRelationClass','geoRelationLabel','snip','htmlEscape','sanitizeEventStage','EVENT_STAGE_LADDER'])window[key]=utils[key];
     window.applyQianmuIcons=applyQianmuIcons;window.getChatStore=()=>worldFixture;window.settings={theme:'dark',geopoliticsEnabled:true};window.activeTab='castworld';window.worldPage='geopolitics';
     window.worldContext={chat:[]};window.ctx=()=>worldContext;window.getChatKey=()=> 'offline-world';

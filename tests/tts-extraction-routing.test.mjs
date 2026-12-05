@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
-const stProxy = await readFile(new URL('../qianmu-st-model-proxy.js', import.meta.url), 'utf8');
+const stProxy = await readFile(new URL('../features/model/qianmu-st-model-proxy.js', import.meta.url), 'utf8');
 
 const proxyHelper = source.match(/async function callTtsExternalExtractModel[\s\S]*?\n}\n\n\/\/ 调用模型做提取/)?.[0] || '';
 const dispatcher = source.match(/async function callTtsExtractModel[\s\S]*?\n}\n\n\/\/ TTS 专用标签清洗/)?.[0] || '';

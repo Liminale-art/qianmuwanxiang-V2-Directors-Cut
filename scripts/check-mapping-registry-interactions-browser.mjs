@@ -43,7 +43,7 @@ async function check(name, run) { try { await run(); checks.push(name); } catch 
 try {
     await page.goto('https://qianmu.test/');
     await page.addStyleTag({ content: await readFile(new URL('../style.css', import.meta.url), 'utf8') });
-    await page.addStyleTag({ content: await readFile(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8') });
+    await page.addStyleTag({ content: await readFile(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8') });
     await page.evaluate(installMappingRegistryFixture, { receipts, namespace });
     await check('directory paging and filtering use compact heads without opening receipt bodies', async () => {
         await ready(); assert.equal(await page.locator('[data-mapping-open]').count(), 24); await click('next');

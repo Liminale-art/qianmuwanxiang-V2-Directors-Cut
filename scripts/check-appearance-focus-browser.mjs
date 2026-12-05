@@ -28,7 +28,7 @@ await context.route('**/*', async route => {
 try {
     await page.goto('https://qianmu.test/');
     await page.addStyleTag({ content: await readFile(new URL('../style.css', import.meta.url), 'utf8') });
-    const skin = await page.addStyleTag({ content: await readFile(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8') });
+    const skin = await page.addStyleTag({ content: await readFile(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8') });
     // Same isolated host bounds used by the existing focus business checks.
     await page.addStyleTag({ content: 'body{margin:0}#story-director-modal{position:relative!important;display:block!important;inset:auto!important;transform:none!important;width:100%!important;height:100dvh!important;box-sizing:border-box}#story-director-modal>main{height:100%;overflow:auto;padding:12px;box-sizing:border-box}' });
     await page.evaluate(async defaults => {

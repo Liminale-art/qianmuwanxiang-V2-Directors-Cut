@@ -20,7 +20,7 @@ await context.route('**/*', async route => {
 });
 try {
     await page.goto('https://qianmu.test/');
-    for (const file of ['style.css', 'qianmu-theme-skins.css']) await page.addStyleTag({ content: await readFile(new URL('../' + file, import.meta.url), 'utf8') });
+    for (const file of ['style.css', 'features/appearance/qianmu-theme-skins.css']) await page.addStyleTag({ content: await readFile(new URL('../' + file, import.meta.url), 'utf8') });
     await page.evaluate(async functions => {
         for (const file of ['qianmu-appearance-session', 'qianmu-appearance-actions', 'qianmu-classic-palettes', 'qianmu-icon-renderer', 'qianmu-notes-theme']) Object.assign(window, await import(`./${file}.js`));
         window.settings = { theme: 'dream', quickWheelCustomEnabled: ['notes'], notes: { detached: true, position: { x: 80, y: 180 }, appearance: { tone: 'dark', edgeIndex: 0 } } };

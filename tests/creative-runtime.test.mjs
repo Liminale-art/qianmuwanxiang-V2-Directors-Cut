@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { hashText } from '../qianmu-storyboard-utils.js';
-import { CREATIVE_IDENTITY, CREATIVE_SYSTEM_PROMPT, CREATIVE_BLUEPRINT, creativeSectionGuidance } from '../qianmu-creative-prompts.js';
-import { createCreativeSchema, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity } from '../qianmu-creative-contract.js';
-import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOptions, recentInterludeHint, mergeCreativeRepair } from '../qianmu-creative-runtime.js';
+import { CREATIVE_IDENTITY, CREATIVE_SYSTEM_PROMPT, CREATIVE_BLUEPRINT, creativeSectionGuidance } from '../features/creative/qianmu-creative-prompts.js';
+import { createCreativeSchema, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity } from '../features/creative/qianmu-creative-contract.js';
+import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOptions, recentInterludeHint, mergeCreativeRepair } from '../features/creative/qianmu-creative-runtime.js';
 import { directorSectionStatus } from '../features/director/qianmu-director-live.js';
 
 const next = { systemPrompt: CREATIVE_SYSTEM_PROMPT, outputSchemaText: createCreativeSchema(), blueprint: CREATIVE_BLUEPRINT };
@@ -83,7 +83,7 @@ test('exact v443 fingerprints upgrade markerless defaults without matching edite
   const fingerprints = { 'v443-system': '91ad6303', 'v443-schema': '1bc3cd38' };
   const sandbox = { hashText: value => fingerprints[value] || hashText(value) };
   vm.createContext(sandbox);
-  const runtime = fs.readFileSync(new URL('../qianmu-creative-runtime.js', import.meta.url), 'utf8');
+  const runtime = fs.readFileSync(new URL('../features/creative/qianmu-creative-runtime.js', import.meta.url), 'utf8');
   vm.runInContext(runtime.replace(/^import .+;\r?$/gm, '').replace(/^export /gm, ''), sandbox);
   for (const marker of [undefined, '__legacy__']) {
     const settings = { systemPrompt: 'v443-system', outputSchemaText: 'v443-schema', appliedPromptDefaultHash: marker,
@@ -105,7 +105,7 @@ test('exact v444 fingerprints upgrade prompt, schema and built-in blueprint with
   const fingerprints = { 'v444-system': 'a4c1bafd', 'v444-schema': '241c5ebc', 'v444-blueprint': '1d95c305' };
   const sandbox = { hashText: value => fingerprints[value] || hashText(value) };
   vm.createContext(sandbox);
-  const runtime = fs.readFileSync(new URL('../qianmu-creative-runtime.js', import.meta.url), 'utf8');
+  const runtime = fs.readFileSync(new URL('../features/creative/qianmu-creative-runtime.js', import.meta.url), 'utf8');
   vm.runInContext(runtime.replace(/^import .+;\r?$/gm, '').replace(/^export /gm, ''), sandbox);
   for (const marker of [undefined, '__legacy__']) {
     const settings = { systemPrompt: 'v444-system', outputSchemaText: 'v444-schema', appliedPromptDefaultHash: marker,
@@ -255,7 +255,7 @@ test('exact v445 defaults migrate to v446 while edited defaults, templates and b
   const fingerprints = { 'v445-system': '39271a80', 'v445-schema': '3826d107', 'v445-blueprint': '261d4a1a' };
   const sandbox = { hashText: value => fingerprints[value] || hashText(value) };
   vm.createContext(sandbox);
-  const runtime = fs.readFileSync(new URL('../qianmu-creative-runtime.js', import.meta.url), 'utf8');
+  const runtime = fs.readFileSync(new URL('../features/creative/qianmu-creative-runtime.js', import.meta.url), 'utf8');
   vm.runInContext(runtime.replace(/^import .+;\r?$/gm, '').replace(/^export /gm, ''), sandbox);
   for (const marker of [undefined, '__legacy__']) {
     const settings = { systemPrompt: 'v445-system', outputSchemaText: 'v445-schema', appliedPromptDefaultHash: marker,
@@ -350,7 +350,7 @@ test('exact v446 fingerprints migrate to v447 without replacing edited defaults,
   const fingerprints = { 'v446-system': 'bba2effb', 'v446-schema': '51ab8d18', 'v446-blueprint': '1d8cdeb6' };
   const sandbox = { hashText: value => fingerprints[value] || hashText(value) };
   vm.createContext(sandbox);
-  const runtime = fs.readFileSync(new URL('../qianmu-creative-runtime.js', import.meta.url), 'utf8');
+  const runtime = fs.readFileSync(new URL('../features/creative/qianmu-creative-runtime.js', import.meta.url), 'utf8');
   vm.runInContext(runtime.replace(/^import .+;\r?$/gm, '').replace(/^export /gm, ''), sandbox);
   for (const marker of [undefined, '__legacy__']) {
     const settings = { systemPrompt: 'v446-system', outputSchemaText: 'v446-schema', appliedPromptDefaultHash: marker,
@@ -382,7 +382,7 @@ test('exact v449 markerless defaults upgrade once while edits, user templates an
   const fingerprints = { 'v449-system': 'b7f8c92b', 'v449-schema': '5e96c8fa', 'v449-blueprint': '352d7c3f' };
   const sandbox = { hashText: value => fingerprints[value] || hashText(value) };
   vm.createContext(sandbox);
-  const runtime = fs.readFileSync(new URL('../qianmu-creative-runtime.js', import.meta.url), 'utf8');
+  const runtime = fs.readFileSync(new URL('../features/creative/qianmu-creative-runtime.js', import.meta.url), 'utf8');
   vm.runInContext(runtime.replace(/^import .+;\r?$/gm, '').replace(/^export /gm, ''), sandbox);
   for (const marker of [undefined, '__legacy__']) {
     const settings = {
@@ -453,7 +453,7 @@ test('exact v451 causal defaults and CHAR-emotion schema upgrade without overwri
   const fingerprints = { 'v451-system': 'e2441079', 'v451-schema': 'd3522824', 'v451-blueprint': '321cc304' };
   const sandbox = { hashText: value => fingerprints[value] || hashText(value) };
   vm.createContext(sandbox);
-  const runtime = fs.readFileSync(new URL('../qianmu-creative-runtime.js', import.meta.url), 'utf8');
+  const runtime = fs.readFileSync(new URL('../features/creative/qianmu-creative-runtime.js', import.meta.url), 'utf8');
   vm.runInContext(runtime.replace(/^import .+;\r?$/gm, '').replace(/^export /gm, ''), sandbox);
   for (const marker of [undefined, '__legacy__']) {
     const settings = { systemPrompt: 'v451-system', outputSchemaText: 'v451-schema',
@@ -489,7 +489,7 @@ test('exact v452 defaults migrate for concise NPC labels while edits and saved b
   const fingerprints = { 'v452-system': 'c3b76978', 'v452-schema': '2013edaf', 'v452-blueprint': '87904bd2' };
   const sandbox = { hashText: value => fingerprints[value] || hashText(value) };
   vm.createContext(sandbox);
-  const runtime = fs.readFileSync(new URL('../qianmu-creative-runtime.js', import.meta.url), 'utf8');
+  const runtime = fs.readFileSync(new URL('../features/creative/qianmu-creative-runtime.js', import.meta.url), 'utf8');
   vm.runInContext(runtime.replace(/^import .+;\r?$/gm, '').replace(/^export /gm, ''), sandbox);
   for (const marker of [undefined, '__legacy__']) {
     const settings = { systemPrompt: 'v452-system', outputSchemaText: 'v452-schema',
@@ -522,7 +522,7 @@ test('exact v453 defaults migrate without replacing edited templates, saved card
   const fingerprints = { 'v453-system': 'c3b76978', 'v453-schema': '2776c64f', 'v453-blueprint': '87904bd2' };
   const sandbox = { hashText: value => fingerprints[value] || hashText(value) };
   vm.createContext(sandbox);
-  const runtime = fs.readFileSync(new URL('../qianmu-creative-runtime.js', import.meta.url), 'utf8');
+  const runtime = fs.readFileSync(new URL('../features/creative/qianmu-creative-runtime.js', import.meta.url), 'utf8');
   vm.runInContext(runtime.replace(/^import .+;\r?$/gm, '').replace(/^export /gm, ''), sandbox);
   for (const marker of [undefined, '__legacy__']) {
     const settings = { systemPrompt: 'v453-system', outputSchemaText: 'v453-schema',
@@ -551,7 +551,7 @@ test('exact v454 defaults migrate for narrative pacing while DIY, backups and sa
   const fingerprints = { 'v454-system': 'dd2092c1', 'v454-schema': 'f57a17f7', 'v454-blueprint': '40c652ba' };
   const sandbox = { hashText: value => fingerprints[value] || hashText(value) };
   vm.createContext(sandbox);
-  const runtime = fs.readFileSync(new URL('../qianmu-creative-runtime.js', import.meta.url), 'utf8');
+  const runtime = fs.readFileSync(new URL('../features/creative/qianmu-creative-runtime.js', import.meta.url), 'utf8');
   vm.runInContext(runtime.replace(/^import .+;\r?$/gm, '').replace(/^export /gm, ''), sandbox);
   for (const marker of [undefined, '__legacy__']) {
     const settings = { systemPrompt: 'v454-system', outputSchemaText: 'v454-schema',
@@ -587,7 +587,7 @@ test('exact v455 observation and pacing defaults migrate without rewriting priva
   const fingerprints = { 'v455-system': '355e4aed', 'v455-schema': 'f57a17f7', 'v455-blueprint': '370762df' };
   const sandbox = { hashText: value => fingerprints[value] || hashText(value) };
   vm.createContext(sandbox);
-  const runtime = fs.readFileSync(new URL('../qianmu-creative-runtime.js', import.meta.url), 'utf8');
+  const runtime = fs.readFileSync(new URL('../features/creative/qianmu-creative-runtime.js', import.meta.url), 'utf8');
   vm.runInContext(runtime.replace(/^import .+;\r?$/gm, '').replace(/^export /gm, ''), sandbox);
   for (const marker of [undefined, '__legacy__']) {
     const settings = { systemPrompt: 'v455-system', outputSchemaText: 'v455-schema',

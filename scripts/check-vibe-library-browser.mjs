@@ -8,7 +8,7 @@ const require=createRequire(import.meta.url),{chromium}=require(process.env.QIAN
 const browser=await chromium.launch({channel:process.env.QIANMU_BROWSER_CHANNEL||undefined,headless:true});
 const checks=[],errors=[];let external=0,previewBytes;
 const deadline=setTimeout(()=>{void browser.close();},120000);
-const css=await readFile(new URL('../style.css',import.meta.url),'utf8')+'\n'+await readFile(new URL('../qianmu-theme-skins.css',import.meta.url),'utf8');
+const css=await readFile(new URL('../style.css',import.meta.url),'utf8')+'\n'+await readFile(new URL('../features/appearance/qianmu-theme-skins.css',import.meta.url),'utf8');
 const qa=new URL('../dist/local-qa/vibe-library/',import.meta.url);await mkdir(qa,{recursive:true});
 try{
   const context=await browser.newContext(),page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));
@@ -22,7 +22,7 @@ try{
   await page.goto('https://qianmu.test/');
   previewBytes=Buffer.from(await page.evaluate(async()=>{
     const [vibes,{createQianmuAppearanceSession},settings,{applyQianmuIcons}]=await Promise.all([
-      import('/qianmu-vibe-library-view.js'),import('/qianmu-appearance-session.js'),import('/qianmu-appearance-settings.js'),import('/qianmu-icon-renderer.js')]);
+      import('/qianmu-vibe-library-view.js'),import('/features/appearance/qianmu-appearance-session.js'),import('/features/appearance/qianmu-appearance-settings.js'),import('/qianmu-icon-renderer.js')]);
     const canvas=document.createElement('canvas');canvas.width=80;canvas.height=100;canvas.getContext('2d').fillStyle='#8bc1b3';canvas.getContext('2d').fillRect(0,0,80,100);
     const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
     window.liveUrls=new Set();window.createdUrls=0;const create=URL.createObjectURL.bind(URL),revoke=URL.revokeObjectURL.bind(URL);

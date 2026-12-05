@@ -112,7 +112,7 @@ test('character library root import failures retry through a shared in-flight lo
 
 test('character first-use static graph excludes workflow backup and legacy reconciliation',async()=>{
   const seen=new Set();async function visit(url){const key=url.href.split('?')[0];if(seen.has(key))return;seen.add(key);const source=await readFile(new URL(key),'utf8');
-    for(const found of source.matchAll(/(?:import|export)\s+(?:[^;\n]+?\s+from\s+)?['"](\.\/[^'"]+)['"]/g))await visit(new URL(found[1],key));
+    for(const found of source.matchAll(/(?:import|export)\s+(?:[^;\n]+?\s+from\s+)?['"]((?:\.\.?\/)+[^'"]+)['"]/g))await visit(new URL(found[1],key));
   }
   await visit(new URL('../qianmu-character-archive-view.js',import.meta.url));
   assert.ok(seen.size<=30,`角色库首开静态依赖回涨：${seen.size}`);
@@ -121,7 +121,7 @@ test('character first-use static graph excludes workflow backup and legacy recon
 
 test('Comfy library cold graph does not eagerly load the explicit backup package parser and its transfer graph',async()=>{
   const seen=new Set();async function visit(url){const key=url.href.split('?')[0];if(seen.has(key))return;seen.add(key);const source=await readFile(new URL(key),'utf8');
-    for(const found of source.matchAll(/(?:import|export)\s+(?:[^;\n]+?\s+from\s+)?['"](\.\/[^'"]+)['"]/g))await visit(new URL(found[1],key));
+    for(const found of source.matchAll(/(?:import|export)\s+(?:[^;\n]+?\s+from\s+)?['"]((?:\.\.?\/)+[^'"]+)['"]/g))await visit(new URL(found[1],key));
   }
   await visit(new URL('../qianmu-comfy-library-view.js',import.meta.url));
   // 56: 787cc422 added the import-free persona-world normalizer leaf to qianmu-storyboard.js.

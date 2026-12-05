@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {renderQianmuStMenuEntry} from '../qianmu-st-menu-entry.js';
-import {QIANMU_HIVE_THEME_LOGO} from '../qianmu-hive-theme-logo.js';
+import {QIANMU_HIVE_THEME_LOGO} from '../features/quick-wheel/qianmu-hive-theme-logo.js';
 
 // Isolated host DOM double: parses the actual static vector and dispatches events.
 // It deliberately supplies no network or browser layout APIs.

@@ -113,15 +113,15 @@ const startHeldWeb = async name => {
 };
 try {
     await page.goto('https://qianmu.test/');
-    for (const file of ['style.css', 'qianmu-theme-skins.css', 'features/font/qianmu-font-library.css']) await page.addStyleTag({ content: await readFile(new URL('../' + file, import.meta.url), 'utf8') });
+    for (const file of ['style.css', 'features/appearance/qianmu-theme-skins.css', 'features/font/qianmu-font-library.css']) await page.addStyleTag({ content: await readFile(new URL('../' + file, import.meta.url), 'utf8') });
     await page.addStyleTag({ content: hostCheckboxStyles });
     await page.addStyleTag({ content: ':root{--mainFontFamily:Georgia,serif}body{margin:0;color:rgb(22,33,44);font:24px/1.6 Georgia,serif}button,input,textarea,select{font-family:Georgia,serif}#host #host-button,#host #host-input,#chat .mes .mes_text,#chat .mes_text p,#chat .mes_text span,#chat .mes_text q,#chat .mes_text em{font-family:Georgia,serif!important}#host-code{font-family:monospace}#host-icon{font-family:FixtureIcon!important}#story-director-floor-nav{inset:0;width:100vw;height:100dvh}#story-director-modal{display:none!important}' });
     await page.evaluate(async () => {
         const { createFontLibrary } = await import('./features/font/qianmu-font-library.js');
         const { createFontLocalStore } = await import('./features/font/qianmu-font-local-store.js');
         const { createFontLibraryView } = await import('./features/font/qianmu-font-library-view.js');
-        const { createQianmuAppearanceSession } = await import('./qianmu-appearance-session.js');
-        const { updateAppearancePreferences } = await import('./qianmu-appearance-settings.js');
+        const { createQianmuAppearanceSession } = await import('./features/appearance/qianmu-appearance-session.js');
+        const { updateAppearancePreferences } = await import('./features/appearance/qianmu-appearance-settings.js');
         window.saved = 0; window.downloads = []; window.notifications = []; window.localWrites = []; window.confirmCalls = []; window.acceptDelete = true; window.rejectNextFontSave = false;
         window.owner = {};
         document.body.classList.add('sd-prose-layout');

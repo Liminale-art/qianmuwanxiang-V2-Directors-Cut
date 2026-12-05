@@ -9,7 +9,7 @@ const browser=await chromium.launch({channel:process.env.QIANMU_BROWSER_CHANNEL|
 const context=await browser.newContext(),page=await context.newPage();
 const origin='https://qianmu.test',external=[],errors=[],requests=[];
 page.setDefaultTimeout(7000);page.on('pageerror',error=>errors.push(error.message));
-const css=(await readFile(new URL('../style.css',import.meta.url),'utf8'))+'\n'+(await readFile(new URL('../qianmu-theme-skins.css',import.meta.url),'utf8'));
+const css=(await readFile(new URL('../style.css',import.meta.url),'utf8'))+'\n'+(await readFile(new URL('../features/appearance/qianmu-theme-skins.css',import.meta.url),'utf8'));
 const artwork=process.env.QIANMU_SURFACE_ARTWORK?{src:'data:image/png;base64,'+(await readFile(process.env.QIANMU_SURFACE_ARTWORK)).toString('base64'),crop:JSON.parse(process.env.QIANMU_SURFACE_ARTWORK_CROP||'null')}:null;
 await context.route('**/*',async route=>{
   const url=new URL(route.request().url());

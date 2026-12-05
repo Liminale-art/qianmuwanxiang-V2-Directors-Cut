@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { selectQianmuClassicTheme, changeQianmuAppearance } from '../qianmu-appearance-actions.js';
-import { createQianmuClassicPainter } from '../qianmu-appearance-portals.js';
-import { QUICK_HIVE_THEME_PALETTES, READER_PORTAL_BG, THEME_KEYS } from '../qianmu-classic-palettes.js';
+import { selectQianmuClassicTheme, changeQianmuAppearance } from '../features/appearance/qianmu-appearance-actions.js';
+import { createQianmuClassicPainter } from '../features/appearance/qianmu-appearance-portals.js';
+import { QUICK_HIVE_THEME_PALETTES, READER_PORTAL_BG, THEME_KEYS } from '../features/appearance/qianmu-classic-palettes.js';
 import { migrateQianmuSettingsV2 } from '../qianmu-data-migrations.js';
 
 function action(settings, { saveError=false, paintError=false }={}) {

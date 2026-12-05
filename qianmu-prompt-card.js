@@ -2,7 +2,7 @@
 // 内置默认原文不动，用户改的是自己的一份覆盖：栏目指引存在 settings.promptOverrides.guides，
 // 剧组之律与输出格式沿用原来的 settings.systemPrompt／outputSchemaText。改完离开输入框即存，清空或改回原文即回到内置默认。
 // 预设把这三类整套存下，可切换、导入、导出、删除；「内置默认」整套恢复出厂。幕外的固定句不放进卡里（用户 2026-11-26）。
-import { CREATIVE_GUIDES, CREATIVE_SECTION_LABELS } from './qianmu-creative-prompts.js?v=1.59.484';
+import { CREATIVE_GUIDES, CREATIVE_SECTION_LABELS } from './features/creative/qianmu-creative-prompts.js?v=1.59.484';
 
 export const PROMPT_CARD_TABS = Object.freeze([
   { id: 'laws', label: '剧组之律', keys: ['systemPrompt', 'outputSchema'] },

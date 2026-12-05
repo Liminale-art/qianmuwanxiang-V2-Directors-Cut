@@ -36,7 +36,7 @@ self.addEventListener('message',async event=>{
     journal=createStoryboardPackageJournal({native});
     const options={journal,namespace:input.namespace,guard,isCurrent:()=>true};
     if(input.action==='mapping-import-preview'||input.action==='mapping-import-apply'){
-      const {runMappingImport}=await import('../../qianmu-mapping-import.js');const result=await runMappingImport(input.action,{...options,input:input.input});await guard();self.postMessage({id,result});return;
+      const {runMappingImport}=await import('../mapping/qianmu-mapping-import.js');const result=await runMappingImport(input.action,{...options,input:input.input});await guard();self.postMessage({id,result});return;
     }
     if(input.action.startsWith('user-alias-')){
       const {runUserAliasOperation}=await import('../character/qianmu-user-alias-runtime.js'),{createCharacterArchiveStore}=await import('../character/qianmu-character-archive-store.js');characters=createCharacterArchiveStore({native:characterWorkerStorageOptions(input.nativeCharacters,{namespace:input.namespace,origin:self.location.origin,guard})});

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
-import * as ledgerRuntime from '../qianmu-narrative-ledger.js';
+import * as ledgerRuntime from '../features/narrative/qianmu-narrative-ledger.js';
 import * as candidateRuntime from '../features/director/qianmu-director-candidate.js';
 import {
   STORYBOARD_SCHEMA_VERSION,
@@ -12,7 +12,7 @@ import {
 import {
   adaptProductionPacketToNarrativeLedgerEntry,
   canExposeNarrativeLedgerEntryToMainline,
-} from '../qianmu-narrative-ledger.js';
+} from '../features/narrative/qianmu-narrative-ledger.js';
 
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const styles = await readFile(new URL('../style.css', import.meta.url), 'utf8');

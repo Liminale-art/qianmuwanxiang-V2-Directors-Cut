@@ -28,10 +28,10 @@ await context.route('**/*', async route => {
 try {
     await page.goto('https://qianmu.test/');
     await page.addStyleTag({ content: await readFile(new URL('../style.css', import.meta.url), 'utf8') });
-    const skin = await page.addStyleTag({ content: await readFile(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8') });
+    const skin = await page.addStyleTag({ content: await readFile(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8') });
     await page.evaluate(async () => {
-        Object.assign(window, await import('./qianmu-appearance-session.js'), await import('./qianmu-appearance-settings.js'),
-            await import('./qianmu-appearance-actions.js'), await import('./features/storyboard/qianmu-storyboard-bundle-view.js'),
+        Object.assign(window, await import('./features/appearance/qianmu-appearance-session.js'), await import('./features/appearance/qianmu-appearance-settings.js'),
+            await import('./features/appearance/qianmu-appearance-actions.js'), await import('./features/storyboard/qianmu-storyboard-bundle-view.js'),
             await import('./features/storyboard/qianmu-storyboard-mapping-view.js'), await import('./features/storyboard/qianmu-storyboard-link-review-view.js'),
             await import('./features/storyboard/qianmu-storyboard-restore-storage-view.js'), await import('./features/character/qianmu-user-alias-view.js'));
         window.framesSettled = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));

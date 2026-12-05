@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 
 const css=await readFile(new URL('../style.css',import.meta.url),'utf8');
-const skins=await readFile(new URL('../qianmu-theme-skins.css',import.meta.url),'utf8');
+const skins=await readFile(new URL('../features/appearance/qianmu-theme-skins.css',import.meta.url),'utf8');
 const entry=await readFile(new URL('../index.js',import.meta.url),'utf8');
 const rules=[...skins.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([,selector,body])=>({selector:selector.trim(),body:body.trim()}));
 

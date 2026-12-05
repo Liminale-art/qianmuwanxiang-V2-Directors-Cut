@@ -8,7 +8,7 @@ import {storyboardFunctionSource} from '../tests/helpers/storyboard-form-fixture
 const require=createRequire(import.meta.url),{chromium}=require(process.env.QIANMU_PLAYWRIGHT_MODULE||'playwright');
 const names=['renderActiveTab','renderDashboardTab','renderHeroActions','renderInjectBadge','renderGenerateRow','renderHistorySection','renderTasksNodesTab','renderChainReactionsCard','renderCastWorldTab','renderCastWorldFront','renderWorldChatterCard','renderRelationUndercurrentsCard','renderPlanSectionFold','renderNoPlan','renderItemList','renderItemCard','renderItemChips','getContextItemId','renderDirectorWorldEntryLink','renderInjectDock'];
 const source=names.map(storyboardFunctionSource).join('\n');
-const css=await readFile(new URL('../style.css',import.meta.url),'utf8')+'\n'+await readFile(new URL('../qianmu-theme-skins.css',import.meta.url),'utf8');
+const css=await readFile(new URL('../style.css',import.meta.url),'utf8')+'\n'+await readFile(new URL('../features/appearance/qianmu-theme-skins.css',import.meta.url),'utf8');
 const qa=new URL('../dist/local-qa/main-story/',import.meta.url);await mkdir(qa,{recursive:true});
 const browser=await chromium.launch({channel:process.env.QIANMU_BROWSER_CHANNEL||undefined,headless:true}),context=await browser.newContext(),page=await context.newPage();
 const checks=[],errors=[];let external=0;const deadline=setTimeout(()=>{void browser.close();},120000);
@@ -23,7 +23,7 @@ await context.route('**/*',async route=>{
 try{
   await page.goto('https://qianmu.test/');
   await page.evaluate(async source=>{
-    const [{createQianmuAppearanceSession},{updateAppearancePreferences},{applyQianmuIcons}]=await Promise.all([import('/qianmu-appearance-session.js'),import('/qianmu-appearance-settings.js'),import('/qianmu-icon-renderer.js')]);
+    const [{createQianmuAppearanceSession},{updateAppearancePreferences},{applyQianmuIcons}]=await Promise.all([import('/features/appearance/qianmu-appearance-session.js'),import('/features/appearance/qianmu-appearance-settings.js'),import('/qianmu-icon-renderer.js')]);
     Object.assign(window,{editorView:false,activeTab:'dashboard',worldPage:'front',busy:false,chatterExpanded:false,injectSelection:new Set(['quest-0-quest0']),directorWorldEntryLinks:new Map(),settings:{theme:'dark',injectEnabled:true,worldChatterEnabled:true}});
     window.htmlEscape=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');window.snip=(s,n)=>String(s||'').slice(0,n);window.formatDateTime=()=> '2026-09-17 05:00';
     window.currentPlan=()=>plan;window.getChatStore=()=>({history:storyHistory});

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { assertPortableConnection, assertPortableConnectionUrl, storyboardConnectionsShareTarget as share, storyboardConnectionRestoreReview as review, validStoryboardConnectionReview } from '../features/storyboard/qianmu-storyboard-connection-identity.js';
 import { createStoryboardDefaults, normalizeStoryboardConnectionProfile } from '../features/storyboard/qianmu-storyboard.js';
 import { prepareStoryboardPackageDraft } from '../features/storyboard/qianmu-storyboard-package-draft.js';
-import { normalizeOpenAIImageCompatibility, parseOpenAICompatibleHeaders, filterOpenAIProviderOptions } from '../qianmu-openai-image-compat.js';
+import { normalizeOpenAIImageCompatibility, parseOpenAICompatibleHeaders, filterOpenAIProviderOptions } from '../features/model/qianmu-openai-image-compat.js';
 import { fixture, file } from './fixtures/storyboard-bundle.mjs';
 
 const connection = () => normalizeStoryboardConnectionProfile({ id:'same-id',name:'Original',baseUrl:'https://relay.example/v1',model:'model-a',credentialId:'local-key-ref',

@@ -5,7 +5,7 @@ import {validateMappingQuery,validateMappingSelection,validateMappingStorage,val
 import {aliasHash,validateAliasInput,validateAliasTargets,validateAliasPage,validateAliasResult} from '../character/qianmu-user-alias-contract.js';
 import {canonicalUserSubjectKey} from '../character/qianmu-user-identity.js?v=1.59.202';
 import {validateBundleCarrierInventory} from '../storyboard-bundle/qianmu-bundle-carrier-storage-contract.js';
-import {isMappingImport,validateMappingImportInput,validateMappingImportPreview,validateMappingImportResult} from '../../qianmu-mapping-import-contract.js';
+import {isMappingImport,validateMappingImportInput,validateMappingImportPreview,validateMappingImportResult} from '../mapping/qianmu-mapping-import-contract.js';
 import * as nativeStorage from '../../qianmu-st-account-storage.js';
 import {captureCharacterWorkerStorage} from '../character/qianmu-character-worker-storage.js';
 import {createVerifiedProgressWatch} from '../../qianmu-verified-progress-watch.js';

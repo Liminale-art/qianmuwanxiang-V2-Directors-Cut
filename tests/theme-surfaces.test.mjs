@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { createQianmuThemeSnapshot, createQianmuThemeSurfaceController } from '../qianmu-theme-surfaces.js';
+import { createQianmuThemeSnapshot, createQianmuThemeSurfaceController } from '../features/appearance/qianmu-theme-surfaces.js';
 
 function element() {
     const styles = new Map(), attrs = new Map(); let writes = 0;
@@ -154,6 +154,6 @@ test('unregistered roots are no longer updated and dispose is idempotent', () =>
 });
 
 test('surface adapter is not a renderer, observer, persistence or host-global integration', async () => {
-    const source = await readFile(new URL('../qianmu-theme-surfaces.js', import.meta.url), 'utf8');
+    const source = await readFile(new URL('../features/appearance/qianmu-theme-surfaces.js', import.meta.url), 'utf8');
     assert.doesNotMatch(source, /innerHTML|replaceChildren|replaceWith|\.focus\(|setSelectionRange|MutationObserver|querySelector|localStorage|indexedDB|fetch\(|className\s*=/);
 });

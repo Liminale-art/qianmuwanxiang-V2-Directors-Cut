@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { mountTheme } from '../yimu/theme.mjs';
 import { createYimuIcon, YIMU_ICON_NAMES } from '../yimu/icons.mjs';
 import { ICONSAX_ICON_MARKUP, ICONSAX_GLYPH_NAMES } from '../qianmu-icon-renderer.js';
-import { READER_PORTAL_BG } from '../qianmu-classic-palettes.js';
+import { READER_PORTAL_BG } from '../features/appearance/qianmu-classic-palettes.js';
 import { fontScopeCss } from '../features/font/qianmu-font-runtime.js';
 
 // Isolated surface/observer fixture; this does not claim browser layout validation.

@@ -11,7 +11,7 @@ const source = ['storyboardVideoMetaLabel', 'storyboardVideoDraftModeLabel', 'st
     'storyboardVideoDraftSourceShot', 'storyboardVideoDraftCandidateRecords', 'storyboardVideoDraftEditorMarkup',
     'storyboardOpenVideoDraftEditor', 'storyboardSafeUrl', 'storyboardRecordChatKey'].map(storyboardFunctionSource).join('\n');
 const css = await readFile(new URL('../style.css', import.meta.url), 'utf8') + '\n'
-    + await readFile(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8');
+    + await readFile(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8');
 const require = createRequire(import.meta.url), { chromium } = require(process.env.QIANMU_PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || undefined, headless: true });
 const context = await browser.newContext(), page = await context.newPage();
@@ -34,7 +34,7 @@ try {
     await page.evaluate(async source => {
         const [utils, storyboard, draft, session, preferences, icons] = await Promise.all([
             import('/qianmu-storyboard-utils.js'), import('/features/storyboard/qianmu-storyboard.js'), import('/features/video/qianmu-video-draft.js'),
-            import('/qianmu-appearance-session.js'), import('/qianmu-appearance-settings.js'), import('/qianmu-icon-renderer.js'),
+            import('/features/appearance/qianmu-appearance-session.js'), import('/features/appearance/qianmu-appearance-settings.js'), import('/qianmu-icon-renderer.js'),
         ]);
         Object.assign(window, utils, storyboard, icons, { settings: { theme: 'dark' }, fixtureChat: 'fixture-chat', fixtureRegion: 'global',
             storyboardVideoDraftStore: null, storyboardVideoDraftEditorEl: null, storyboardVideoDraftEditor: null, blobStore: {},

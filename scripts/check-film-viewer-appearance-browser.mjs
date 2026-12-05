@@ -11,7 +11,7 @@ const source = ['storyboardFilmDurationLabel', 'storyboardFilmStillRecords', 'st
     'storyboardReleaseFilmVoicePlayback', 'storyboardSyncFilmVoiceAudio', 'storyboardUpdateFilmViewerVoice',
     'storyboardUpdateFilmViewerSubtitle', 'storyboardSyncFilmViewerSubtitleClock', 'storyboardFilmViewerTransition',
     'storyboardSyncFilmViewerControls', 'storyboardPaintFilmViewer', 'storyboardOpenFilmViewer'].map(storyboardFunctionSource).join('\n');
-const css = await readFile(new URL('../style.css', import.meta.url), 'utf8') + '\n' + await readFile(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8');
+const css = await readFile(new URL('../style.css', import.meta.url), 'utf8') + '\n' + await readFile(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8');
 const require = createRequire(import.meta.url), { chromium } = require(process.env.QIANMU_PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || undefined, headless: true });
 const context = await browser.newContext(), page = await context.newPage();
@@ -34,7 +34,7 @@ try {
     await page.evaluate(async source => {
         const [utils, timelines, postproduction, gallery, session, preferences, icons] = await Promise.all([
             import('/qianmu-storyboard-utils.js'), import('/features/video/qianmu-video-timeline.js'), import('/features/video/qianmu-video-postproduction.js'),
-            import('/features/video/qianmu-video-gallery.js'), import('/qianmu-appearance-session.js'), import('/qianmu-appearance-settings.js'), import('/qianmu-icon-renderer.js'),
+            import('/features/video/qianmu-video-gallery.js'), import('/features/appearance/qianmu-appearance-session.js'), import('/features/appearance/qianmu-appearance-settings.js'), import('/qianmu-icon-renderer.js'),
         ]);
         Object.assign(window, utils, icons, { settings: { theme: 'dark' }, fixtureChat: 'film-chat', notices: [],
             storyboardVideoTimelineStore: null, storyboardVideoPostproductionStore: null, storyboardVideoGallerySession: null,

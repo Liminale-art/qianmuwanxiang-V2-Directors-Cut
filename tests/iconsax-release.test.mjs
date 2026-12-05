@@ -14,7 +14,7 @@ const localLoaderClosure = new Set(['index.js', 'qianmu-feature-runtime.js', 'qi
 // 2026-11-08 stamp unification: every importer of a module now shares that module's newest
 // address, so each changed node has exactly one expected stamp regardless of its parent.
 const unifiedRelease = new Map([
-  ['qianmu-icon-renderer.js', '1.59.478'], ['qianmu-creative-social.js', '1.59.460'],
+  ['qianmu-icon-renderer.js', '1.59.478'], ['features/creative/qianmu-creative-social.js', '1.59.460'],
   ['qianmu-storyboard-capture-view.js', '1.59.484'], ['qianmu-idle-preload.js', '1.59.484'],
   ['qianmu-prose-floor-tools.js', '1.59.484'], ['features/text-collection/qianmu-text-collection-host.js', '1.59.484'],
   ['features/tts/qianmu-tts-floor-ui.js', '1.59.484'], ['qianmu-prose-assistant-floor.js', '1.59.452'],
@@ -27,14 +27,14 @@ const moduleRelease = file => unifiedRelease.get(file) || (localLoaderClosure.ha
 // change its runtime identity; unrelated backend/provider URLs also stay put.
 const functionalNodes = new Set([
   'index.js', 'qianmu-icon-renderer.js', 'qianmu-main-tabs.js',
-  'qianmu-creative-social.js',
+  'features/creative/qianmu-creative-social.js',
   'qianmu-feature-runtime.js',
   'features/notes/qianmu-notes.js', 'features/notes/qianmu-notes-panel-sync.js', 'features/notes/qianmu-notes-sync-runtime.js',
   'features/prose/qianmu-prose-floor-entries.js', 'features/text-collection/qianmu-text-collection-floor.js', 'features/tts/qianmu-tts-floor-ui.js',
 ]);
 const changedNodes = new Set([
   'index.js', 'qianmu-icon-renderer.js', 'features/assistant-history/qianmu-assistant-history-view.js',
-  'qianmu-creative-social.js',
+  'features/creative/qianmu-creative-social.js',
   'qianmu-feature-runtime.js', 'qianmu-focus-library-runtime.js',
   'qianmu-storyboard-capture-view.js',
   'qianmu-ensemble-ui.js', 'features/ensemble/qianmu-ensemble-view.js', 'qianmu-idle-preload.js',
@@ -102,7 +102,7 @@ test('affected modules use their intended release URL without duplicating shared
   for (const file of changedNodes) assert.ok(visited.has(file), `${file}: reachable from the installed entry`);
   // This is deliberately not a whole-repository version bump.
   assert.ok([...graph.get('index.js')].some(({target, url}) => !changedNodes.has(target) && url.search === '?v=1.59.414'));
-  assert.ok([...graph.get('index.js')].some(({target, url}) => target === 'qianmu-hive-commands.js' && url.search === '?v=1.59.477'), 'creative commands keep their own address (refreshed in b9c4b65b, not by this release)');
+  assert.ok([...graph.get('index.js')].some(({target, url}) => target === 'features/quick-wheel/qianmu-hive-commands.js' && url.search === '?v=1.59.477'), 'creative commands keep their own address (refreshed in b9c4b65b, not by this release)');
   for (const file of ['index.js', 'features/notes/qianmu-notes-panel-sync.js']) {
     const notes = graph.get(file).find(({target}) => target === 'features/notes/qianmu-notes.js');
     assert.equal(notes?.url.search, `?v=${ICONSAX_RELEASE}`, `${file}: notes facade must not become a second singleton`);
@@ -124,8 +124,8 @@ test('installed entry and styles use their actual release addresses while unchan
   assert.match(manifest.js, new RegExp(`^bundle/index\\.js\\?v=${CURRENT_RELEASE.replace(/\./g, '\\.')}(?:-[a-z0-9-]+)?$`));
   assert.match(manifest.css, new RegExp(`^style\\.css\\?v=${CURRENT_RELEASE.replace(/\./g, '\\.')}(?:-[a-z0-9-]+)?$`));
   assert.ok(sources.get('index.js').includes(`const VERSION = '${CURRENT_RELEASE}';`));
-  assert.ok(sources.get('index.js').includes('qianmu-theme-skins.css?v=${VERSION}'));
-  for (const file of ['qianmu-theme-skins.css', 'qianmu-icon-renderer.js', 'THIRD_PARTY_NOTICES.md']) assert.ok(files.includes(file));
+  assert.ok(sources.get('index.js').includes('features/appearance/qianmu-theme-skins.css?v=${VERSION}'));
+  for (const file of ['features/appearance/qianmu-theme-skins.css', 'qianmu-icon-renderer.js', 'THIRD_PARTY_NOTICES.md']) assert.ok(files.includes(file));
   assert.ok(!files.some(file => /^scripts\/(?:(?:vendor|preview)-iconsax|iconsax-selected-sources)\.mjs$/.test(file)), 'development fetch/preview and attachment source code are not runtime dependencies');
 });
 

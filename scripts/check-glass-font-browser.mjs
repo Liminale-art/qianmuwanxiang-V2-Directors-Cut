@@ -115,11 +115,11 @@ async function theme(family, mode = 'light') {
 try {
     await page.goto('https://qianmu.test/');
     await page.evaluate(async () => {
-        const { createQianmuAppearanceSession } = await import('/qianmu-appearance-session.js');
-        const appearance = await import('/qianmu-appearance-settings.js');
+        const { createQianmuAppearanceSession } = await import('/features/appearance/qianmu-appearance-session.js');
+        const appearance = await import('/features/appearance/qianmu-appearance-settings.js');
         const { applyQianmuIcons } = await import('/qianmu-icon-renderer.js');
         window.settings = { theme: 'light' }; window.updateAppearancePreferences = appearance.updateAppearancePreferences;
-        window.session = createQianmuAppearanceSession({ readSettings: () => settings, document, styleUrl: '/qianmu-theme-skins.css' });
+        window.session = createQianmuAppearanceSession({ readSettings: () => settings, document, styleUrl: '/features/appearance/qianmu-theme-skins.css' });
         session.mount(document.getElementById('story-director-modal'));
         session.mount(document.getElementById('reader'), { role: 'reader' });
         session.mountNotes(document);
@@ -217,7 +217,7 @@ try {
         document.getElementById('capture').style.setProperty('--qm-prose-font', 'Georgia,serif');
     });
     await page.evaluate(async () => {
-        const { selectQianmuClassicTheme } = await import('/qianmu-appearance-actions.js');
+        const { selectQianmuClassicTheme } = await import('/features/appearance/qianmu-appearance-actions.js');
         selectQianmuClassicTheme({ settings, themeKey: 'light', session, save() {}, resolveLogo: () => null });
         await document.fonts.ready;
     });

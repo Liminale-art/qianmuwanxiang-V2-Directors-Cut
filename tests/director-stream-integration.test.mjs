@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
 import { parseDirectorFinal, renderDirectorLive, paintModelLog, renderModelDiagnostics, modelFailureText, directorPreviewPlan, directorQualitySummary } from '../features/director/qianmu-director-live.js';
-import { normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems } from '../qianmu-creative-contract.js';
+import { normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems } from '../features/creative/qianmu-creative-contract.js';
 import { isPlainObject, mergeDefaults } from '../qianmu-storyboard-utils.js';
 import { captureCurrentChatSource } from '../qianmu-current-chat-source.js';
 import { createDirectorLeaveGuard } from '../features/director/qianmu-director-leave-guard.js';

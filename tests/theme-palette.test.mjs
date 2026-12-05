@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { createThemePalette } from '../qianmu-theme-palette.js';
+import { createThemePalette } from '../features/appearance/qianmu-theme-palette.js';
 
 const CSS_KEYS = [
     '--qm-bg', '--qm-surface', '--qm-raised', '--qm-ink', '--qm-muted', '--qm-line',
@@ -202,7 +202,7 @@ test('neutral seeds produce neutral accent-derived roles instead of a spurious h
 });
 
 test('the palette module has no imports, browser/host access, I/O, randomness, or time dependence', async () => {
-    const source = await readFile(new URL('../qianmu-theme-palette.js', import.meta.url), 'utf8');
+    const source = await readFile(new URL('../features/appearance/qianmu-theme-palette.js', import.meta.url), 'utf8');
     assert.doesNotMatch(source, /^\s*import\b/m);
     assert.doesNotMatch(source, /\b(?:document|window|localStorage|sessionStorage|indexedDB|fetch|XMLHttpRequest|WebSocket|process|require)\s*[.(\[]/);
     assert.doesNotMatch(source, /Math\.random|Date\s*[.(]|setTimeout|setInterval/);

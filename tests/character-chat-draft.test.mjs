@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as draft from '../features/character/qianmu-character-chat-draft.js';
 import {createStoryboardMessageReference} from '../features/storyboard/qianmu-storyboard.js';
-import {QIANMU_NARRATIVE_CONTEXT_SCHEMA} from '../qianmu-narrative-context.js';
+import {QIANMU_NARRATIVE_CONTEXT_SCHEMA} from '../features/narrative/qianmu-narrative-context.js';
 
 const owner={namespace:'st-user:alice',chatKey:'chat-a'},id='12345678-1234-4234-8234-123456789abc';
 const reference=createStoryboardMessageReference({chatKey:owner.chatKey,message:{mes:'A stranger appears.',name:'Narrator',send_date:1},floor:2,now:1});

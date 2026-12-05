@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CREATIVE_DETAIL_COUNTS, CREATIVE_GUIDES, CREATIVE_LAWS, creativeSectionGuidance } from '../qianmu-creative-prompts.js';
-import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, projectCreativeContinuity } from '../qianmu-creative-contract.js';
-import { selectCreativeOptions, recentInterludeHint } from '../qianmu-creative-runtime.js';
+import { CREATIVE_DETAIL_COUNTS, CREATIVE_GUIDES, CREATIVE_LAWS, creativeSectionGuidance } from '../features/creative/qianmu-creative-prompts.js';
+import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, projectCreativeContinuity } from '../features/creative/qianmu-creative-contract.js';
+import { selectCreativeOptions, recentInterludeHint } from '../features/creative/qianmu-creative-runtime.js';
 
 const options = view => ({ interludeType: 'phone', phoneViewType: view, personaNames: ['访客', 'Guest'] });
 const feed = (view, count = 6) => ({ type: 'phone', view_type: view, owner: '街角新住户', title: view === 'moments' ? '朋友圈' : '短博',

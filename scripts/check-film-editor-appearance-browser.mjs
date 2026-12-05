@@ -16,7 +16,7 @@ const source = ['storyboardFilmDurationLabel', 'storyboardFilmMotionItems', 'sto
     'storyboardCaptureFilmPostproduction', 'storyboardCaptureFilmEditor', 'renderStoryboardFilmPostproduction', 'renderStoryboardFilmEditor',
     'renderStoryboardFilmGallery', 'storyboardOpenFilmEditor', 'storyboardSaveFilmEditor', 'storyboardFilmEditorGuard', 'storyboardImportDirectorSubtitles', 'renderStoryboardGalleryKindSwitch', 'storyboardVideoMetaLabel',
     'storyboardSafeUrl', 'storyboardRecordChatKey'].map(storyboardFunctionSource).join('\n');
-const css = await readFile(new URL('../style.css', import.meta.url), 'utf8') + '\n' + await readFile(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8');
+const css = await readFile(new URL('../style.css', import.meta.url), 'utf8') + '\n' + await readFile(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8');
 const require = createRequire(import.meta.url), { chromium } = require(process.env.QIANMU_PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || undefined, headless: true });
 const context = await browser.newContext(), page = await context.newPage(), checks = [], errors = [];
@@ -37,7 +37,7 @@ try {
     await page.evaluate(async ({ source, bindings }) => {
         const [utils, timelines, postproduction, sessions, preferences, icons, saver] = await Promise.all([
             import('/qianmu-storyboard-utils.js'), import('/features/video/qianmu-video-timeline.js'), import('/features/video/qianmu-video-postproduction.js'),
-            import('/qianmu-appearance-session.js'), import('/qianmu-appearance-settings.js'), import('/qianmu-icon-renderer.js'),
+            import('/features/appearance/qianmu-appearance-session.js'), import('/features/appearance/qianmu-appearance-settings.js'), import('/qianmu-icon-renderer.js'),
             import('/qianmu-film-editor-save.js'),
         ]);
         Object.assign(window, utils, icons, saver, { MODAL_ID: 'story-director-modal', settings: { theme: 'dark' }, storyboardAdmissionEpoch: 1, activeTab: 'imagegen',

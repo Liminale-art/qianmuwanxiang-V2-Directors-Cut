@@ -128,7 +128,7 @@ test('search state is held by the controller and filters the view without regrou
 
 test('C-27: themed toolkit panel uses the window background; the manage bar uses the same card material as other cards', async () => {
   const { readFile } = await import('node:fs/promises');
-  const skins = await readFile(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8');
+  const skins = await readFile(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8');
   const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
   assert.match(skins, /#story-director-floor-nav\[data-qm-theme\] \.sd-floor-panel \{\s*background: var\(--qm-skin-window\) !important;/, '工具包面板 = 窗体底色（与千幕主窗体一致）');
   assert.ok(!skins.includes(':is(.sd-storage-cleanup-dialog, .sd-floor-panel,'), '面板不再按卡片材质着色');

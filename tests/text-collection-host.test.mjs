@@ -5,7 +5,7 @@ import {createTextCollectionHost} from '../features/text-collection/qianmu-text-
 import {createTextCollectionPanel} from '../features/text-collection/qianmu-text-collection-panel.js';
 import {createTextCollectionCapture, textCollectionCaptureEntries} from '../features/text-collection/qianmu-text-collection-capture.js';
 import {textCollectionDom} from './helpers/text-collection-dom.mjs';
-import {QIANMU_HIVE_COMMANDS, upgradeProseHiveCommands} from '../qianmu-hive-commands.js';
+import {QIANMU_HIVE_COMMANDS, upgradeProseHiveCommands} from '../features/quick-wheel/qianmu-hive-commands.js';
 
 const turn = () => new Promise(resolve => setImmediate(resolve));
 function fixture(t, extra = {}) {

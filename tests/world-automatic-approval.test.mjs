@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {buildWorldSourceIndex} from '../features/character/qianmu-world-source.js';
 import {WORLD_AUTOMATIC_APPROVAL_SCHEMA as schema,normalizeWorldAutomaticApproval as normalize,worldAutomaticApprovalMatches as matches} from '../features/character/qianmu-world-automatic-approval.js';
 import {normalizeQianmuProductionPacket} from '../qianmu-production-packet.js';
-import {adaptProductionPacketToNarrativeLedgerEntry} from '../qianmu-narrative-ledger.js';
+import {adaptProductionPacketToNarrativeLedgerEntry} from '../features/narrative/qianmu-narrative-ledger.js';
 import {scoreNarrativeDirectorCandidate} from '../features/director/qianmu-director-candidate.js';
 import {createAutomaticWorldDirectorDecision as automatic,createDirectorDecision as manual,canConsumeDirectorDecision as consume,
   normalizeDirectorDecision,revokeDirectorDecision,validateDirectorDecision} from '../features/director/qianmu-director-decision.js';

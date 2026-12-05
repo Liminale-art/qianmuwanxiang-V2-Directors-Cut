@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeQianmuProductionPacket } from '../qianmu-production-packet.js';
-import { adaptProductionPacketToNarrativeLedgerEntry, normalizeNarrativeLedgerEntry } from '../qianmu-narrative-ledger.js';
+import { adaptProductionPacketToNarrativeLedgerEntry, normalizeNarrativeLedgerEntry } from '../features/narrative/qianmu-narrative-ledger.js';
 import { scoreNarrativeDirectorCandidate } from '../features/director/qianmu-director-candidate.js';
 import { createDirectorDecision, canConsumeDirectorDecision } from '../features/director/qianmu-director-decision.js';
 

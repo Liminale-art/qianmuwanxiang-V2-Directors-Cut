@@ -15,11 +15,13 @@ test('each shipped local module is imported under exactly one address', async ()
   const addresses = new Map();
   for (const file of files) {
     const source = await readFile(new URL(file, root), 'utf8');
-    for (const match of source.matchAll(/(['"`])\.\/([A-Za-z0-9_-]+\.js)(\?v=[0-9A-Za-z.-]+)?\1/g)) {
-      if (!shipped.has(match[2])) continue;
-      const seen = addresses.get(match[2]) || new Map();
+    // 模块分在 features/ 各目录：相对引用按引用方所在目录还原成相对扩展根的路径再比对。
+    for (const match of source.matchAll(/(['"`])((?:\.\.?\/)+(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.js)(\?v=[0-9A-Za-z.-]+)?\1/g)) {
+      const target = decodeURIComponent(new URL(match[2], new URL(file, root)).pathname.slice(root.pathname.length));
+      if (!shipped.has(target)) continue;
+      const seen = addresses.get(target) || new Map();
       seen.set(match[3] || '(bare)', file);
-      addresses.set(match[2], seen);
+      addresses.set(target, seen);
     }
   }
   const split = [...addresses].filter(([, seen]) => seen.size > 1)

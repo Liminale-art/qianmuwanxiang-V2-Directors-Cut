@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { CREATIVE_SYSTEM_PROMPT, CREATIVE_GUIDES, CREATIVE_COUNTS } from '../qianmu-creative-prompts.js';
-import { createCreativeSchema } from '../qianmu-creative-contract.js';
+import { CREATIVE_SYSTEM_PROMPT, CREATIVE_GUIDES, CREATIVE_COUNTS } from '../features/creative/qianmu-creative-prompts.js';
+import { createCreativeSchema } from '../features/creative/qianmu-creative-contract.js';
 
 // 设置默认值在 qianmu-default-settings.js，放在前面一起看（原本就在 index.js 前部）
 const source = await readFile(new URL('../qianmu-default-settings.js', import.meta.url), 'utf8') + await readFile(new URL('../index.js', import.meta.url), 'utf8');

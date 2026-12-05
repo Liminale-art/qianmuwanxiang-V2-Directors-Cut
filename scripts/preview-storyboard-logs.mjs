@@ -3,7 +3,7 @@
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 const root=new URL('../',import.meta.url);
-const files=new Set(['style.css','features/text-collection/qianmu-text-collection-floor.css','qianmu-theme-skins.css']);
+const files=new Set(['style.css','features/text-collection/qianmu-text-collection-floor.css','features/appearance/qianmu-theme-skins.css']);
 async function allowModule(name){
   if(files.has(name))return;
   if(!/^[a-zA-Z0-9._-]+\.js$/.test(name))throw Error('Non-local preview dependency');
@@ -11,7 +11,7 @@ async function allowModule(name){
   const source=await readFile(new URL(name,root),'utf8');
   for(const match of source.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)['"]\.\/([^'"?]+)(?:\?[^'"]*)?['"]/g))await allowModule(match[1]);
 }
-for(const name of ['features/storyboard/qianmu-storyboard.js','qianmu-comfy-workbench.js','qianmu-runninghub-usage.js','qianmu-appearance-session.js','qianmu-icon-renderer.js'])await allowModule(name);
+for(const name of ['features/storyboard/qianmu-storyboard.js','qianmu-comfy-workbench.js','qianmu-runninghub-usage.js','features/appearance/qianmu-appearance-session.js','qianmu-icon-renderer.js'])await allowModule(name);
 const outer=`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>千幕日志 · 隔离预览</title><link rel="icon" href="data:,">
 <style>body{margin:0;padding:16px;background:#e7eeea;color:#293b32;font:14px/1.5 system-ui}main{max-width:1080px;margin:auto}h1{font-size:20px;margin:0}p{margin:7px 0}nav{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}button{border:1px solid #82988b;border-radius:6px;padding:7px 12px;background:white;color:#293b32;font:inherit}button[aria-pressed=true]{background:#3e6850;color:white}iframe{display:block;width:100%;height:1000px;margin:auto;border:1px solid #92a49b;box-sizing:border-box;background:white}iframe.narrow{width:min(390px,100%)}output{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;min-height:24px}</style>
 <main><h1>日志 · 实际组件预览</h1><p>全部为合成记录。没有真实聊天、模型、图片获取或持久写入；复制动作只计数。</p><nav aria-label="预览控制"><button data-family="classic">经典</button><button data-family="glass">流光</button><button data-family="editorial">纸间</button><button id="mode">切换明暗</button><button id="width">切换390宽</button><button id="tests">运行界面回归</button><button id="retry">重试运行配置</button></nav><output id="report">正在加载实际 renderer…</output><iframe title="日志收片隔离预览" src="/frame"></iframe></main><script type="module" src="/outer.js"></script></html>`;
@@ -38,10 +38,10 @@ ${labels}\n${['storyboardStageText','storyboardLogPresentation','storyboardLogEx
 return {render:()=>renderStoryboardLogs(state),bind:root=>root.querySelectorAll('[data-storyboard-log]').forEach(row=>{const log=state.logs.find(item=>item.id===row.dataset.storyboardLog);bindStoryboardLogExchange(row,log,state);bindStoryboardLogStages(row,log,state);})};
 }`;
 }
-const client=`import {createPreview} from '/entry.js';import {confirmRunningHubRetryExecution} from '/qianmu-comfy-workbench.js';import {createQianmuAppearanceSession} from '/qianmu-appearance-session.js';import {applyQianmuIcons} from '/qianmu-icon-renderer.js';
+const client=`import {createPreview} from '/entry.js';import {confirmRunningHubRetryExecution} from '/qianmu-comfy-workbench.js';import {createQianmuAppearanceSession} from '/features/appearance/qianmu-appearance-session.js';import {applyQianmuIcons} from '/qianmu-icon-renderer.js';
 const panel=document.getElementById('panel'),modal=document.getElementById('story-director-modal'),notice=document.getElementById('notice');let family='classic',dark=false,copyCount=0;
 let settings={theme:'light',appearance:{version:1,family:'classic',mode:'light',source:'manual',accent:'#719688'}};
-const appearance=createQianmuAppearanceSession({document,readSettings:()=>settings,styleUrl:new URL('/qianmu-theme-skins.css',location.href)});
+const appearance=createQianmuAppearanceSession({document,readSettings:()=>settings,styleUrl:new URL('/features/appearance/qianmu-theme-skins.css',location.href)});
 const long='合成的长提示词，只用于验证折叠与换行。'.repeat(400),now=Date.now();
 const state={logs:[{id:'failed',status:'failed',source:'comfy',pipelineId:'failed-p',submissionState:'unknown',model:'合成测试模型',startedAt:now,durationMs:1800,params:{width:1024,height:1536},error:'请求超时，请先核查原任务'},
  {id:'success',status:'success',source:'comfy',pipelineId:'success-p',model:'合成测试模型',startedAt:now-2000,durationMs:1500,params:{width:1024,height:1024}}],pipelineLogs:[

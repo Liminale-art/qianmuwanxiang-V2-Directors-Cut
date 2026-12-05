@@ -1,6 +1,6 @@
 // Explicit cross-family wire projection. Pure and bounded; native requests are never rewritten.
 import { IMAGE_NATIVE_PROTOCOLS, isImageModelMetadataField, resolveImageProtocolBinding } from './qianmu-image-models.js';
-import { normalizeOpenAIImageCompatibility, normalizeOpenAICompatibleHeaders } from '../../qianmu-openai-image-compat.js';
+import { normalizeOpenAIImageCompatibility, normalizeOpenAICompatibleHeaders } from '../model/qianmu-openai-image-compat.js';
 
 const object = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
 const present = value => value !== undefined && value !== null && value !== '';

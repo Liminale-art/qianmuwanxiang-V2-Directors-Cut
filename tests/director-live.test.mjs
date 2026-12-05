@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { completeDirectorCards, directorPreviewPlan, directorSectionStatus, directorSectionEnabled, directorQualitySummary, renderDirectorLive, renderModelDiagnostics, modelFailureText } from '../features/director/qianmu-director-live.js';
-import { validateCreativePlan } from '../qianmu-creative-contract.js';
+import { validateCreativePlan } from '../features/creative/qianmu-creative-contract.js';
 
 test('only closed known top-level cards are staged; nested fields and incomplete strings never become cards',()=>{
   const first={title:'Read "{quoted}"',objective:'A\nB',extra:{quests:[{title:'must not appear'}]}};

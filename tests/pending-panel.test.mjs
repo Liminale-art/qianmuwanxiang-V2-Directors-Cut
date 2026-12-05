@@ -40,5 +40,5 @@ test('the collection entry shows the stand-in, and surfaces that paint first say
   // The two forced early layouts found by profiling stay out of the render path.
   assert.doesNotMatch(await read('qianmu-main-tabs.js'), /next\.replaceWith\(previous\);previousBar\.scrollLeft=scroll/);
   assert.match(entry, /sync:\(\)=>appearanceSession\.settle\(\)/);
-  assert.match(await read('qianmu-appearance-session.js'), /settle\(\) \{ return settled\(\) \? Promise\.resolve\(ready\) : sync\(\); \}/);
+  assert.match(await read('features/appearance/qianmu-appearance-session.js'), /settle\(\) \{ return settled\(\) \? Promise\.resolve\(ready\) : sync\(\); \}/);
 });

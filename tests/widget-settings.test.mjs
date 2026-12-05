@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { storyboardFunctionSource } from './helpers/storyboard-form-fixture.mjs';
-import { QIANMU_HIVE_COMMANDS, upgradeProseHiveCommands } from '../qianmu-hive-commands.js';
+import { QIANMU_HIVE_COMMANDS, upgradeProseHiveCommands } from '../features/quick-wheel/qianmu-hive-commands.js';
 
 // 设置默认值在 qianmu-default-settings.js，放在前面一起看（原本就在 index.js 前部）
 const source = readFileSync(new URL('../qianmu-default-settings.js', import.meta.url), 'utf8') + readFileSync(new URL('../index.js', import.meta.url), 'utf8');

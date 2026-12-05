@@ -8,14 +8,14 @@ import {inspectHistoricalChatMutation,historicalChatMutationNext} from '../chat/
 import {comfyLibraryBackupDigest as mappingDigest} from '../comfy/qianmu-comfy-library-backup.js';
 import {isStAccountStorageConfigured} from '../../qianmu-st-account-storage.js';
 import {createNativeHistoricalJournal} from '../chat/qianmu-historical-journal-native.js';
-import {createNativeMappingJournal} from '../../qianmu-mapping-journal-native.js';
-import {createNativeResourceJournal} from '../../qianmu-resource-journal-native.js';
-import {createNativeMutationJournal} from '../../qianmu-mutation-journal-native.js';
+import {createNativeMappingJournal} from '../mapping/qianmu-mapping-journal-native.js';
+import {createNativeResourceJournal} from '../journal/qianmu-resource-journal-native.js';
+import {createNativeMutationJournal} from '../journal/qianmu-mutation-journal-native.js';
 import {createNativeVibeStageJournal} from '../vibe/qianmu-vibe-stage-native.js';
 import {validateStoryboardPackageCheckpoint,prepareVibeStageCheckpoint,VIBE_STAGE_PHASES as phases} from '../vibe/qianmu-vibe-stage-contract.js';
 export {validateStoryboardPackageCheckpoint} from '../vibe/qianmu-vibe-stage-contract.js';
-import {validateResourceRestoreCheckpoint,resourceOrder} from '../../qianmu-resource-journal-contract.js';
-export {validateResourceRestoreCheckpoint} from '../../qianmu-resource-journal-contract.js';
+import {validateResourceRestoreCheckpoint,resourceOrder} from '../journal/qianmu-resource-journal-contract.js';
+export {validateResourceRestoreCheckpoint} from '../journal/qianmu-resource-journal-contract.js';
 // Asset checkpoints are identity-only; the separate mutation store holds complete before/after configuration.
 const fail=message=>{throw Object.assign(new Error(message),{code:'storyboard_package_journal',submissionState:'not_submitted'});};
 const account=value=>typeof value==='string'&&/^st-user:.+/.test(value)&&value.length<=512&&!/[\u0000-\u001f\u007f]/.test(value);

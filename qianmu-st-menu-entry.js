@@ -1,4 +1,4 @@
-import {QIANMU_HIVE_THEME_LOGO} from './qianmu-hive-theme-logo.js';
+import {QIANMU_HIVE_THEME_LOGO} from './features/quick-wheel/qianmu-hive-theme-logo.js';
 
 // One entry in ST's main hamburger menu. Never add an extra button to send_form.
 export function renderQianmuStMenuEntry({document=globalThis.document,enabled,id,fallbackId,onOpen}={}){

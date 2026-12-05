@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { renderQianmuThemeMenu, bindQianmuThemeMenu } from '../qianmu-theme-menu.js';
+import { renderQianmuThemeMenu, bindQianmuThemeMenu } from '../features/appearance/qianmu-theme-menu.js';
 
-const skinStyles = await readFile(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8');
+const skinStyles = await readFile(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8');
 
 function fixture() {
     function node(className, parent = null) {
@@ -428,6 +428,6 @@ test('production rerender, allowed close and extension disposal all release menu
     assert.match(entry, /renderQianmuThemeMenu\(THEMES, themeKey, \{settings,supported:appearanceSession.supported\}\)/);
     const start = entry.indexOf('function renderModal()'), render = entry.slice(start, entry.indexOf('\nfunction ', start + 1));
     assert.equal(/const themePick =|const closeOnce =/.test(render), false, 'the old leaking menu binder must be removed from renderModal');
-    const module = await readFile(new URL('../qianmu-theme-menu.js', import.meta.url), 'utf8');
+    const module = await readFile(new URL('../features/appearance/qianmu-theme-menu.js', import.meta.url), 'utf8');
     assert.doesNotMatch(module, /localStorage|indexedDB|fetch\(|renderModal|saveSettings|MutationObserver/);
 });

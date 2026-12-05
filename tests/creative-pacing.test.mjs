@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CREATIVE_LAWS, CREATIVE_BLUEPRINT, CREATIVE_GUIDES, CREATIVE_COUNTS, creativeSectionGuidance } from '../qianmu-creative-prompts.js';
-import { createCreativeSchema } from '../qianmu-creative-contract.js';
+import { CREATIVE_LAWS, CREATIVE_BLUEPRINT, CREATIVE_GUIDES, CREATIVE_COUNTS, creativeSectionGuidance } from '../features/creative/qianmu-creative-prompts.js';
+import { createCreativeSchema } from '../features/creative/qianmu-creative-contract.js';
 
 // These checks keep approved instructions consistent. They do not score generated
 // fiction or claim that a model will obey a scene's intended pacing.

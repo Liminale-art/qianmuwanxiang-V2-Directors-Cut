@@ -2,7 +2,7 @@
 // real restore/storage protocols have their own contract and persistence tests.
 export async function installRestoreReviewFixture() {
     Object.assign(window, await import('/features/storyboard/qianmu-storyboard-bundle-view.js'), await import('/features/storyboard/qianmu-storyboard-restore-storage-view.js'),
-        await import('/qianmu-appearance-session.js'), await import('/qianmu-appearance-settings.js'));
+        await import('/features/appearance/qianmu-appearance-session.js'), await import('/features/appearance/qianmu-appearance-settings.js'));
     window.setup = async ({ rich = false, aliases = false, environment = false, family = 'classic', mode = 'light', kind = 'bundle', hold = '', fail = '' } = {}) => {
         window.owner?.close(); window.appearance?.reset();
         document.body.innerHTML = '<div id="story-director-modal" class="open sd-theme-light"><button id="opener">打开</button></div>';

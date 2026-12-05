@@ -1,8 +1,8 @@
 import {createPreviewEntry} from '/entry.js';
-import {createQianmuAppearanceSession} from '/qianmu-appearance-session.js';
+import {createQianmuAppearanceSession} from '/features/appearance/qianmu-appearance-session.js';
 
 let settings = {theme: 'light'}, result, running = false;
-const session = createQianmuAppearanceSession({document, readSettings: () => settings, styleUrl: new URL('/qianmu-theme-skins.css', location.href)});
+const session = createQianmuAppearanceSession({document, readSettings: () => settings, styleUrl: new URL('/features/appearance/qianmu-theme-skins.css', location.href)});
 const paragraphs = Array.from({length: 12}, (_, index) => [
     '午后的阳光落在窗边，花盆的影子轻轻投向木桌。她放下书，望向远处的花园。',
     '桌上摊着一封没有署名的信，浅蓝色信纸边缘留着折痕。风从半开的窗吹进来。',

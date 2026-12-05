@@ -10,7 +10,7 @@ const appearance=process.env.QIANMU_TEST_APPEARANCE||'';
 assert.ok(!appearance||/^(editorial|glass)\/(light|dark)$/.test(appearance),'invalid isolated appearance');
 const browser=await chromium.launch({channel:process.env.QIANMU_BROWSER_CHANNEL||undefined,headless:true});
 const context=await browser.newContext({hasTouch:true}),errors=[],checks=[];let external=0,referenceImage;
-const css=await readFile(new URL('../style.css',import.meta.url),'utf8')+(appearance?'\n'+await readFile(new URL('../qianmu-theme-skins.css',import.meta.url),'utf8'):'');
+const css=await readFile(new URL('../style.css',import.meta.url),'utf8')+(appearance?'\n'+await readFile(new URL('../features/appearance/qianmu-theme-skins.css',import.meta.url),'utf8'):'');
 const qa=new URL(`../dist/local-qa/${appearance?appearance.replace('/','-')+'/':''}`,import.meta.url);
 await mkdir(qa,{recursive:true});
 await context.route('**/*',async route=>{
@@ -52,7 +52,7 @@ try{
   };
   await page.evaluate(async appearance=>{
     if(appearance){
-      Object.assign(window,await import('/qianmu-appearance-session.js'),await import('/qianmu-appearance-settings.js'));
+      Object.assign(window,await import('/features/appearance/qianmu-appearance-session.js'),await import('/features/appearance/qianmu-appearance-settings.js'));
       const [family,mode]=appearance.split('/');window.appearanceSettings={theme:'dark',appearance:updateAppearancePreferences({}, {family,mode})};
       window.appearanceSession=createQianmuAppearanceSession({readSettings:()=>appearanceSettings,loadStyles:()=>({promise:Promise.resolve(true),cancel(){}})});
       appearanceSession.mount(document.getElementById('story-director-modal'));await appearanceSession.sync();

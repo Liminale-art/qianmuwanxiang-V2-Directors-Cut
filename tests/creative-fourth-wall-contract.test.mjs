@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import {
   CREATIVE_COUNTS, CREATIVE_DETAIL_COUNTS, CREATIVE_GUIDES, CREATIVE_LAWS,
   creativeSectionGuidance,
-} from '../qianmu-creative-prompts.js';
+} from '../features/creative/qianmu-creative-prompts.js';
 import {
   createCreativeSchema, normalizeCreativeSections, validateCreativePlan,
   pruneInvalidCreativeItems, projectCreativeContinuity,
-} from '../qianmu-creative-contract.js';
+} from '../features/creative/qianmu-creative-contract.js';
 
 const selected = form => ({ interludeType: 'fourth_wall', fourthWallForm: form, personaNames: ['访客', 'Guest'], parallelSceneEnabled: false });
 const diary = (lengths = [450, 250, 300, 600, 400]) => ({

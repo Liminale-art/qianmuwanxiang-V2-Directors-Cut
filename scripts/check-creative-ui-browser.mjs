@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.QIANMU_PLAYWRIGHT_MODULE || 'playwright');
 const entry = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
-const skin = await readFile(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8');
+const skin = await readFile(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8');
 function section(name) {
   const match = new RegExp(`^(?:async )?function ${name}\\(`, 'm').exec(entry);
   assert.ok(match, `Missing actual renderer ${name}`);
@@ -27,8 +27,8 @@ const renderers = ['directorDisplayPlan', 'renderDirectorSectionNotice', 'render
   'renderHeroActions', 'renderGenerateRow', 'renderHistorySection', 'renderInjectSections', 'renderDirectorSettingsTab', 'updateInjectDock', 'updateDirectorSelectionOrder', 'collectDirectorSelectedText', 'bindDirectorSelectionEvents', 'bindDirectorReadingEvents']
   .map(section).join('\n');
 const switchEvents = between("  root.querySelector('.sd-parallel-scene-enabled')?.addEventListener", "  root.querySelector('.sd-geopolitics-enabled')?.addEventListener");
-const assets = new Set(['qianmu-theme-surfaces.js', 'qianmu-theme-palette.js', 'qianmu-icon-renderer.js',
-  'qianmu-storyboard-utils.js', 'qianmu-main-tabs.js', 'features/director/qianmu-director-live.js', 'features/text-collection/qianmu-text-collection-floor.css', 'qianmu-creative-social.js', 'qianmu-creative-social.css']);
+const assets = new Set(['features/appearance/qianmu-theme-surfaces.js', 'features/appearance/qianmu-theme-palette.js', 'qianmu-icon-renderer.js',
+  'qianmu-storyboard-utils.js', 'qianmu-main-tabs.js', 'features/director/qianmu-director-live.js', 'features/text-collection/qianmu-text-collection-floor.css', 'features/creative/qianmu-creative-social.js', 'features/creative/qianmu-creative-social.css']);
 const origin = 'https://qianmu.test';
 const checks = [], failures = [], screenshots = [], pageErrors = [], blocked = [];
 const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || 'chrome', headless: true });
@@ -59,8 +59,8 @@ try {
   await page.addStyleTag({ content: css });
   await page.addStyleTag({ content: skin });
   await page.evaluate(async ({ renderers, switchEvents }) => {
-    Object.assign(window, await import('/qianmu-storyboard-utils.js'), await import('/qianmu-main-tabs.js'), await import('/features/director/qianmu-director-live.js'), await import('/qianmu-creative-social.js'));
-    const theme = await import('/qianmu-theme-surfaces.js'), icons = await import('/qianmu-icon-renderer.js');
+    Object.assign(window, await import('/qianmu-storyboard-utils.js'), await import('/qianmu-main-tabs.js'), await import('/features/director/qianmu-director-live.js'), await import('/features/creative/qianmu-creative-social.js'));
+    const theme = await import('/features/appearance/qianmu-theme-surfaces.js'), icons = await import('/qianmu-icon-renderer.js');
     const long = '他将交接记录重新对照，发现同一件事在两位同事的描述里有不同的侧重。'.repeat(16)
       + '\n' + 'long_unbroken_reference_'.repeat(18);
     window.plan = {

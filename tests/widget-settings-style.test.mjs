@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
-const theme = readFileSync(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8');
+const theme = readFileSync(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8');
 function rules(selector) {
     const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     return [...css.matchAll(new RegExp(`${escaped}\\s*\\{([^}]+)\\}`, 'g'))].map(match => match[1]);

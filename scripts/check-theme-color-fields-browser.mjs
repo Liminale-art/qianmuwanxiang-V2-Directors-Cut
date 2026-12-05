@@ -38,7 +38,7 @@ try {
     // The official ST 1.19 range rules dim every idle input and brighten hover.
     // Include both so a picker cannot pass only in the isolated unfiltered shell.
     await page.addStyleTag({ content: ':root{--SmartThemeBodyColor:rgb(32,32,32)}input,select,button{color:var(--SmartThemeBodyColor)}input[type="range"]{filter:brightness(.75)}input[type="range"]:hover{filter:brightness(1.25)}' });
-    for (const file of ['style.css', 'qianmu-theme-skins.css']) await page.addStyleTag({ content: await source(file) });
+    for (const file of ['style.css', 'features/appearance/qianmu-theme-skins.css']) await page.addStyleTag({ content: await source(file) });
     // Fixture positioning only; none of the picker/menu/input styling is replaced.
     await page.addStyleTag({ content: 'body{margin:0}#story-director-modal{position:relative!important;display:block!important;inset:auto!important;transform:none!important;width:100%!important;height:100dvh!important}#story-director-modal>.sd-window{position:relative!important;inset:auto!important;transform:none!important;margin:0!important;width:100%!important;max-width:900px!important;height:100dvh!important;max-height:none!important}.fixture-following{position:fixed;bottom:10px;right:10px;z-index:2147483647}' });
     await page.evaluate(async () => {

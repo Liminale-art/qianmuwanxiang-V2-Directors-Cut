@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
 import { parseDirectorFinal, paintModelLog, renderDirectorLive, directorPreviewPlan, directorQualitySummary, modelFailureText, renderModelDiagnostics } from '../features/director/qianmu-director-live.js';
-import { callExternalModel } from '../qianmu-model-external.js';
-import { callHostChatModel } from '../qianmu-model-host.js';
-import { CREATIVE_SYSTEM_PROMPT, CREATIVE_BLUEPRINT, CREATIVE_GUIDES, CREATIVE_DETAIL_COUNTS, creativeSectionGuidance } from '../qianmu-creative-prompts.js';
+import { callExternalModel } from '../features/model/qianmu-model-external.js';
+import { callHostChatModel } from '../features/model/qianmu-model-host.js';
+import { CREATIVE_SYSTEM_PROMPT, CREATIVE_BLUEPRINT, CREATIVE_GUIDES, CREATIVE_DETAIL_COUNTS, creativeSectionGuidance } from '../features/creative/qianmu-creative-prompts.js';
 import { effectiveGuides } from '../qianmu-prompt-card.js';
-import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity } from '../qianmu-creative-contract.js';
-import { selectCreativeOptions, upgradeCreativeDefaults, upgradeCreativeBlueprint, recentInterludeHint } from '../qianmu-creative-runtime.js';
+import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity } from '../features/creative/qianmu-creative-contract.js';
+import { selectCreativeOptions, upgradeCreativeDefaults, upgradeCreativeBlueprint, recentInterludeHint } from '../features/creative/qianmu-creative-runtime.js';
 import { hashText, isPlainObject, mergeDefaults, uniqueClean, sanitizeEventStage, advanceEventStage } from '../qianmu-storyboard-utils.js';
 import { captureCurrentChatSource } from '../qianmu-current-chat-source.js';
 import { createDirectorLeaveGuard } from '../features/director/qianmu-director-leave-guard.js';
@@ -32,7 +32,7 @@ const BASIC = Object.freeze({ parallelSceneEnabled: false, interludeEnabled: fal
 
 test('actual director host route uses Qianmu limits and never falls back to ambient generateRaw hooks', async () => {
   const source = between('async function callSillyTavernModel(', '// 字符串感知')
-    .replace(/await import\('\.\/qianmu-model-host\.js(?:\?[^']*)?'\)/, 'hostModule');
+    .replace(/await import\('\.\/features\/model\/qianmu-model-host\.js(?:\?[^']*)?'\)/, 'hostModule');
   let available = true, sent, rawCalls = 0;
   const c = { settings: { maxOutputTokens: 6200, temperature: 0.4 }, ctx: () => ({}),
     hostModule: { hostChatModelAvailable: () => available, callHostChatModel: async options => { sent = options; return { text: 'complete' }; } },

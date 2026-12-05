@@ -9,7 +9,7 @@ import {storyboardFunctionSource as section} from '../tests/helpers/storyboard-f
 const entry=await readFile(new URL('../index.js',import.meta.url),'utf8');
 const labels=entry.slice(entry.indexOf('const STORYBOARD_PIPELINE_STAGE_LABELS ='),entry.indexOf('\nfunction storyboardStageText('));
 const source=labels+'\n'+['storyboardLogPresentation','storyboardLogExchangeText','storyboardStageText','bindStoryboardLogExchange','bindStoryboardLogStages','renderStoryboardLogs','storyboardOpenImageLog'].map(section).join('\n');
-const css=await readFile(new URL('../style.css',import.meta.url),'utf8')+'\n'+await readFile(new URL('../qianmu-theme-skins.css',import.meta.url),'utf8');
+const css=await readFile(new URL('../style.css',import.meta.url),'utf8')+'\n'+await readFile(new URL('../features/appearance/qianmu-theme-skins.css',import.meta.url),'utf8');
 const require=createRequire(import.meta.url),{chromium}=require(process.env.QIANMU_PLAYWRIGHT_MODULE||'playwright');
 const browser=await chromium.launch({channel:process.env.QIANMU_BROWSER_CHANNEL||undefined,headless:true});
 const context=await browser.newContext(),page=await context.newPage(),checks=[],errors=[],blocked=[];
@@ -27,7 +27,7 @@ await context.route('**/*',async route=>{
 try{
   await page.goto('https://qianmu.test/');
   await page.evaluate(async source=>{
-    const [core,usage,{createQianmuAppearanceSession},{updateAppearancePreferences},storage]=await Promise.all([import('/features/storyboard/qianmu-storyboard.js'),import('/qianmu-runninghub-usage.js'),import('/qianmu-appearance-session.js'),import('/qianmu-appearance-settings.js'),import('/features/storage/qianmu-storage-backup-view.js')]);
+    const [core,usage,{createQianmuAppearanceSession},{updateAppearancePreferences},storage]=await Promise.all([import('/features/storyboard/qianmu-storyboard.js'),import('/qianmu-runninghub-usage.js'),import('/features/appearance/qianmu-appearance-session.js'),import('/features/appearance/qianmu-appearance-settings.js'),import('/features/storage/qianmu-storage-backup-view.js')]);
     window.state={view:'logs',logs:[
       {id:'job-1000000001',kind:'prompt_compiler',status:'failed',source:'comfy',submissionState:'not_submitted',error:'HTTP 503 '+('retained error '.repeat(200)),startedAt:1},
       {id:'job-1000000002',status:'failed',source:'comfy',submissionState:'unknown',error:'original unfinished diagnostic',startedAt:2},

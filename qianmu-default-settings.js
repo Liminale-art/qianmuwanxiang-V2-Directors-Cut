@@ -1,6 +1,6 @@
 // 千幕设置的出厂默认值与创作提示词默认值；index.js 读设置、补默认、导入配置时都用这一份。
-import { CREATIVE_SYSTEM_PROMPT, CREATIVE_BLUEPRINT } from './qianmu-creative-prompts.js?v=1.59.484';
-import { createCreativeSchema } from './qianmu-creative-contract.js?v=1.59.484';
+import { CREATIVE_SYSTEM_PROMPT, CREATIVE_BLUEPRINT } from './features/creative/qianmu-creative-prompts.js?v=1.59.484';
+import { createCreativeSchema } from './features/creative/qianmu-creative-contract.js?v=1.59.484';
 import { DEFAULT_TTS_PROVIDER_ID, createTtsProviderDefaults } from './features/tts/qianmu-tts-providers.js';
 import { createStoryboardDefaults } from './features/storyboard/qianmu-storyboard.js?v=1.59.440';
 
@@ -72,7 +72,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   outputSchemaHash: '',
   systemPromptBackup: null,       // 「恢复上次」：模板更新覆盖前，自动备份用户上一份幕后提示词
   outputSchemaBackup: null,       // 「恢复上次」：同上，备份用户上一份输出格式
-  // 幕后「提示词」卡：用户改过的栏目指引（只存覆盖，内置原文在 qianmu-creative-prompts.js），以及整套预设
+  // 幕后「提示词」卡：用户改过的栏目指引（只存覆盖，内置原文在 features/creative/qianmu-creative-prompts.js），以及整套预设
   promptOverrides: {},
   creativePromptPresets: [],      // [{ id, name, prompts }]
   creativePromptPresetSel: '',

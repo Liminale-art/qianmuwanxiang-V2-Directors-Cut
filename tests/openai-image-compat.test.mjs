@@ -5,7 +5,7 @@ import {
   normalizeOpenAICompatibleHeaders,
   normalizeOpenAIImageCompatibility,
   parseOpenAICompatibleHeaders,
-} from '../qianmu-openai-image-compat.js';
+} from '../features/model/qianmu-openai-image-compat.js';
 import { checkDirectImageConnection, generateDirectImage } from '../features/gallery/qianmu-image-direct.js';
 import { checkImageConnection, generateImage } from '../server/qianmu-image-gateway.js';
 import { STORYBOARD_SCHEMA_VERSION, normalizeStoryboardConnectionProfile } from '../features/storyboard/qianmu-storyboard.js';

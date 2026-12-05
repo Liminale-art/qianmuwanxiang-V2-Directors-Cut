@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
-import * as host from '../qianmu-model-host.js';
+import * as host from '../features/model/qianmu-model-host.js';
 const entry=await fs.readFile(new URL('../index.js',import.meta.url),'utf8');
 const wrapper=entry.slice(entry.indexOf('async function callSillyTavernModel('),entry.indexOf('// 字符串感知'))
-  .replace(/import\('\.\/qianmu-model-host\.js(?:\?[^']*)?'\)/,'loadHostModel()');
+  .replace(/import\('\.\/features\/model\/qianmu-model-host\.js(?:\?[^']*)?'\)/,'loadHostModel()');
 function fixture(context){
   let legacy=0,sends=0,payload;
   const c={settings:{},ctx:()=>context,getGenerateRaw:()=>async args=>{legacy++;assert.equal(args.prompt,'prompt');return 'legacy result';},

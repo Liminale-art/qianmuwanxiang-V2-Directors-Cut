@@ -6,10 +6,10 @@ import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { storyboardFunctionSource as section } from '../tests/helpers/storyboard-form-fixture.mjs';
 const require = createRequire(import.meta.url), { chromium } = require(process.env.QIANMU_PLAYWRIGHT_MODULE || 'playwright');
-const modules = ['qianmu-hive-theme-logo.js', 'qianmu-appearance-actions.js', 'qianmu-appearance-settings.js', 'qianmu-appearance-session.js', 'qianmu-appearance-runtime.js', 'qianmu-appearance-portals.js', 'qianmu-classic-palettes.js', 'qianmu-theme-surfaces.js', 'qianmu-theme-palette.js'];
+const modules = ['features/quick-wheel/qianmu-hive-theme-logo.js', 'features/appearance/qianmu-appearance-actions.js', 'features/appearance/qianmu-appearance-settings.js', 'features/appearance/qianmu-appearance-session.js', 'features/appearance/qianmu-appearance-runtime.js', 'features/appearance/qianmu-appearance-portals.js', 'features/appearance/qianmu-classic-palettes.js', 'features/appearance/qianmu-theme-surfaces.js', 'features/appearance/qianmu-theme-palette.js'];
 const logos = ['assets/logos/qianmulogo.png', 'assets/logos/qianmulogo-dark.png', 'assets/logos/qianmulogo-summer.png', 'assets/logos/qianmulogo-candy.png', 'assets/logos/qianmulogo-dream.png'];
 const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
-const skin = await readFile(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8');
+const skin = await readFile(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8');
 const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || undefined, headless: true });
 const context = await browser.newContext(), page = await context.newPage(), errors = [], checks = [];
 let external = 0;
@@ -25,10 +25,10 @@ await context.route('**/*', async route => {
 try {
     await page.goto('https://qianmu.test/'); await page.addStyleTag({ content: css }); await page.addStyleTag({ content: skin });
     await page.evaluate(async renderSource => {
-        const { QIANMU_HIVE_THEME_LOGO } = await import('./qianmu-hive-theme-logo.js');
-        const { createQianmuAppearanceSession } = await import('./qianmu-appearance-session.js');
-        const { changeQianmuAppearance, selectQianmuClassicTheme } = await import('./qianmu-appearance-actions.js');
-        const { THEME_KEYS, QUICK_HIVE_THEME_PALETTES } = await import('./qianmu-classic-palettes.js');
+        const { QIANMU_HIVE_THEME_LOGO } = await import('./features/quick-wheel/qianmu-hive-theme-logo.js');
+        const { createQianmuAppearanceSession } = await import('./features/appearance/qianmu-appearance-session.js');
+        const { changeQianmuAppearance, selectQianmuClassicTheme } = await import('./features/appearance/qianmu-appearance-actions.js');
+        const { THEME_KEYS, QUICK_HIVE_THEME_PALETTES } = await import('./features/appearance/qianmu-classic-palettes.js');
         const settings = { enabled: true, floatingButton: true, theme: 'dream' }, floatId = 'story-director-float';
         const logos = { light: 'assets/logos/qianmulogo.png', dark: 'assets/logos/qianmulogo-dark.png', summer: 'assets/logos/qianmulogo-summer.png', candy: 'assets/logos/qianmulogo-candy.png', kraft: 'assets/logos/qianmulogo.png', dream: 'assets/logos/qianmulogo-dream.png' };
         const session = createQianmuAppearanceSession({ readSettings: () => settings, document, loadStyles: () => ({ promise: Promise.resolve(true), cancel() {} }) });
@@ -97,7 +97,7 @@ try {
     }
     // Quantify original silhouette preservation, including transparent film holes.
     const fidelity = await page.evaluate(async () => {
-        const { QIANMU_HIVE_THEME_LOGO } = await import('./qianmu-hive-theme-logo.js');
+        const { QIANMU_HIVE_THEME_LOGO } = await import('./features/quick-wheel/qianmu-hive-theme-logo.js');
         const load = src => new Promise((resolve, reject) => { const image = new Image(); image.onload = () => resolve(image); image.onerror = reject; image.src = src; });
         const svg = QIANMU_HIVE_THEME_LOGO.replace('display:none', 'display:block').replaceAll('var(--qm-ink)', '#000').replaceAll('var(--qm-accent)', '#000');
         const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));

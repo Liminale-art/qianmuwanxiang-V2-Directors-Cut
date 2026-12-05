@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {
   createCreativeSchema, normalizeCreativeSections, validateCreativePlan,
   pruneInvalidCreativeItems, projectCreativeContinuity,
-} from '../qianmu-creative-contract.js';
-import { CREATIVE_COUNTS, CREATIVE_DETAIL_COUNTS } from '../qianmu-creative-prompts.js';
+} from '../features/creative/qianmu-creative-contract.js';
+import { CREATIVE_COUNTS, CREATIVE_DETAIL_COUNTS } from '../features/creative/qianmu-creative-prompts.js';
 
 const OFF = Object.freeze({ interludeEnabled: false, parallelSceneEnabled: false });
 const FULL = Object.freeze({ worldChatterEnabled: true, geopoliticsEnabled: true, interludeType: 'phone', personaNames: ['访客', 'Guest'], eligiblePhoneOwners: ['阿岚', '老周'] });

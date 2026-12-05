@@ -6,7 +6,7 @@ import {characterNativeFixture,namespace} from './helpers/character-native-fixtu
 import {mappingLegacyFixture} from './helpers/mapping-legacy-fixture.mjs';
 import {mappingReceiptsFixture} from './fixtures/storyboard-mapping-receipts.mjs';
 import {createStoryboardPackageJournal} from '../features/storyboard/qianmu-storyboard-package-journal.js';
-import {createNativeMappingJournal} from '../qianmu-mapping-journal-native.js';
+import {createNativeMappingJournal} from '../features/mapping/qianmu-mapping-journal-native.js';
 import {runRestoreStorage} from '../features/storyboard/qianmu-storyboard-restore-storage-runtime.js';
 import {characterWorkerStorageOptions} from '../features/character/qianmu-character-worker-storage.js';
 const origin='https://st.fixture.invalid';

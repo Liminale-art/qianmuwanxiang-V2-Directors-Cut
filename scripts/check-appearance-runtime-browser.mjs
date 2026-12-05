@@ -7,7 +7,7 @@ import { createStoryboardFormFixture, storyboardFunctionSource } from '../tests/
 const require = createRequire(import.meta.url), { chromium } = require(process.env.QIANMU_PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || undefined, headless: true });
 const context = await browser.newContext(), page = await context.newPage(), errors = [], checks = []; let external = 0;
-const modules = ['qianmu-appearance-runtime.js', 'qianmu-appearance-settings.js', 'qianmu-theme-surfaces.js', 'qianmu-theme-palette.js'];
+const modules = ['features/appearance/qianmu-appearance-runtime.js', 'features/appearance/qianmu-appearance-settings.js', 'features/appearance/qianmu-theme-surfaces.js', 'features/appearance/qianmu-theme-palette.js'];
 page.on('pageerror', error => errors.push(error.message));
 await context.route('**/*', async route => {
     const url = route.request().url();
@@ -18,10 +18,10 @@ await context.route('**/*', async route => {
 });
 try {
     await page.goto('https://qianmu.test/');
-    for (const file of ['style.css', 'qianmu-theme-skins.css']) await page.addStyleTag({ content: await readFile(new URL('../' + file, import.meta.url), 'utf8') });
+    for (const file of ['style.css', 'features/appearance/qianmu-theme-skins.css']) await page.addStyleTag({ content: await readFile(new URL('../' + file, import.meta.url), 'utf8') });
     await page.evaluate(async () => {
-        window.appearanceModule = await import('./qianmu-appearance-runtime.js');
-        window.appearanceSettings = await import('./qianmu-appearance-settings.js');
+        window.appearanceModule = await import('./features/appearance/qianmu-appearance-runtime.js');
+        window.appearanceSettings = await import('./features/appearance/qianmu-appearance-settings.js');
     });
     for (const family of ['novel', 'comfy']) {
         const form = createStoryboardFormFixture({ family });

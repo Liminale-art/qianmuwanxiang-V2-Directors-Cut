@@ -7,7 +7,7 @@ import { storyboardFunctionSource } from '../tests/helpers/storyboard-form-fixtu
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.QIANMU_PLAYWRIGHT_MODULE || 'playwright');
 const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
-const skin = await readFile(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8');
+const skin = await readFile(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8');
 const handler = storyboardFunctionSource('bindNotesHiveDetachDrag');
 const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || undefined, headless: true });
 const context = await browser.newContext({ viewport: { width: 393, height: 850 }, hasTouch: true });
@@ -16,7 +16,7 @@ page.on('pageerror', error => errors.push(error.message));
 await context.route('**/*', async route => {
   const url = route.request().url();
   if (url === 'https://qianmu.test/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body></body></html>' });
-  for (const file of ['qianmu-theme-surfaces.js', 'qianmu-theme-palette.js']) {
+  for (const file of ['features/appearance/qianmu-theme-surfaces.js', 'features/appearance/qianmu-theme-palette.js']) {
     if (url === 'https://qianmu.test/' + file) return route.fulfill({ contentType: 'text/javascript', body: await readFile(new URL('../' + file, import.meta.url), 'utf8') });
   }
   external++; return route.abort();
@@ -64,7 +64,7 @@ function clean(result, { committed = false } = {}) {
 
 try {
   await page.goto('https://qianmu.test/'); await page.addStyleTag({ content: css }); await page.addStyleTag({ content: skin });
-  await page.evaluate(async () => window.theme = await import('./qianmu-theme-surfaces.js'));
+  await page.evaluate(async () => window.theme = await import('./features/appearance/qianmu-theme-surfaces.js'));
   // The original normal-priority inline transform is hidden by a finished
   // fill-mode:both animation. Reproduce that precedence on the same live node.
   let start = await mount();

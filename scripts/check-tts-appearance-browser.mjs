@@ -24,7 +24,7 @@ const source = guide[0] + '\n' + names.map(storyboardFunctionSource).join('\n');
 const stylesheet = file => baseline
     ? execFileSync('git', ['show', `${baselineRef}:${file}`], { cwd: fileURLToPath(new URL('..', import.meta.url)), encoding: 'utf8' })
     : readFile(new URL('../' + file, import.meta.url), 'utf8');
-const css = await stylesheet('style.css') + '\n' + await stylesheet('qianmu-theme-skins.css');
+const css = await stylesheet('style.css') + '\n' + await stylesheet('features/appearance/qianmu-theme-skins.css');
 const require = createRequire(import.meta.url), { chromium } = require(process.env.QIANMU_PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || undefined, headless: true });
 const context = await browser.newContext(), page = await context.newPage();
@@ -50,8 +50,8 @@ try {
     await page.goto('https://qianmu.test/');
     await page.evaluate(async ({ source, folderBordersOnly }) => {
         const [utils, providers, { createQianmuAppearanceSession }, { updateAppearancePreferences }, { applyQianmuIcons }] = await Promise.all([
-            import('/qianmu-storyboard-utils.js'), import('/features/tts/qianmu-tts-providers.js'), import('/qianmu-appearance-session.js'),
-            import('/qianmu-appearance-settings.js'), import('/qianmu-icon-renderer.js'),
+            import('/qianmu-storyboard-utils.js'), import('/features/tts/qianmu-tts-providers.js'), import('/features/appearance/qianmu-appearance-session.js'),
+            import('/features/appearance/qianmu-appearance-settings.js'), import('/qianmu-icon-renderer.js'),
         ]);
         for (const name of ['htmlEscape', 'groupByFolder']) window[name] = utils[name];
         for (const name of ['getTtsProvider', 'listTtsProviders', 'ttsProviderSupports', 'createTtsProviderDefaults']) window[name] = providers[name];

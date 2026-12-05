@@ -29,7 +29,7 @@ assert.match(notesSource,/current\.runtime\.save\(note\)/,'all notes delegate to
 
 assert.match(storeSource, /DB_VERSION = 16[\s\S]*STORE_NOTES = 'notes'/, 'notes keep an isolated database store');
 assert.match(storeSource, /STORE_NOTES.*recoverable: false/, 'unowned legacy originals must not enter safe cleanup');
-assert.match(await readFile(new URL('../qianmu-hive-commands.js',import.meta.url),'utf8'), /id: 'notes', label: '便笺'[^\n]*glyph: 'notes'/, 'the hive owns the dedicated local note entry icon');
+assert.match(await readFile(new URL('../features/quick-wheel/qianmu-hive-commands.js',import.meta.url),'utf8'), /id: 'notes', label: '便笺'[^\n]*glyph: 'notes'/, 'the hive owns the dedicated local note entry icon');
 assert.match(source, /sd-detached-notes-entry[^\n]*data-qm-icon="notes"/, 'the detached note entry keeps the same semantic as its hive source');
 assert.doesNotMatch(source, /data-widget-toggle="notes"/, 'notes have no second feature switch outside the hive choices');
 assert.match(source, /function notesFeatureEnabled\(\)\s*\{\s*return Array\.isArray\(settings\.quickWheelCustomEnabled\) && settings\.quickWheelCustomEnabled\.includes\('notes'\);/, 'the valid hive selection is the single notes feature switch');

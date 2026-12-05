@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
-import { projectCreativeContinuity } from '../qianmu-creative-contract.js';
-import { selectCreativeOptions, recentInterludeHint } from '../qianmu-creative-runtime.js';
+import { projectCreativeContinuity } from '../features/creative/qianmu-creative-contract.js';
+import { selectCreativeOptions, recentInterludeHint } from '../features/creative/qianmu-creative-runtime.js';
 import { hashText } from '../qianmu-storyboard-utils.js';
 
 const entry = await readFile(new URL('../index.js', import.meta.url), 'utf8');

@@ -10,7 +10,7 @@ import { createStoryboardFormFixture, storyboardFunctionSource } from '../tests/
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.QIANMU_PLAYWRIGHT_MODULE || 'playwright');
 const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
-const skin = await readFile(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8');
+const skin = await readFile(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8');
 const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || undefined, headless: true });
 const context = await browser.newContext(), page = await context.newPage();
 const errors = [], checks = [], screenshots = []; let external = 0;
@@ -22,7 +22,7 @@ await context.route('**/*', async route => {
   if (parsed.origin === 'https://qianmu.test' && /^\/qianmu-[a-z0-9-]+\.css$/.test(parsed.pathname)) {
     return route.fulfill({ contentType: 'text/css', body: await readFile(new URL('..' + parsed.pathname, import.meta.url), 'utf8') });
   }
-  for (const file of ['qianmu-theme-surfaces.js', 'qianmu-theme-palette.js', 'qianmu-icon-renderer.js']) {
+  for (const file of ['features/appearance/qianmu-theme-surfaces.js', 'features/appearance/qianmu-theme-palette.js', 'qianmu-icon-renderer.js']) {
     if (url === `https://qianmu.test/${file}`) return route.fulfill({ contentType: 'text/javascript', body: await readFile(new URL('../' + file, import.meta.url), 'utf8') });
   }
   external++; return route.abort();
@@ -47,7 +47,7 @@ async function inspect() {
 try {
   await page.goto('https://qianmu.test/'); await page.addStyleTag({ content: css });
   await page.evaluate(async () => {
-    window.themeModule = await import('./qianmu-theme-surfaces.js');
+    window.themeModule = await import('./features/appearance/qianmu-theme-surfaces.js');
     window.icons = await import('./qianmu-icon-renderer.js');
     // Evaluate final CSS colors using the browser, including color-mix's color(srgb ...).
     window.colorChannels = value => {

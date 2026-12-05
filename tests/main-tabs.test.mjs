@@ -148,7 +148,7 @@ test('selection decorations are aria hidden; CSS has no gradient rail, folder si
  assert.match(markup,/pathLength="1"/);
  assert.match(markup,/ry="50%"/,'one vertical radius defines circular ends instead of an elliptical outline');
  assert.doesNotMatch(markup,/rx="999"/);
- const style=readFileSync(new URL('../style.css',import.meta.url),'utf8'),skins=readFileSync(new URL('../qianmu-theme-skins.css',import.meta.url),'utf8');
+ const style=readFileSync(new URL('../style.css',import.meta.url),'utf8'),skins=readFileSync(new URL('../features/appearance/qianmu-theme-skins.css',import.meta.url),'utf8');
  const tabCss=style.slice(style.indexOf('/* ---------- 6. 标签页'),style.indexOf('/* ---------- 7. 内容区'));
  assert.match(tabCss,/\.sd-tabs-shell\s*\{[^}]*background: transparent;/);
  assert.match(tabCss,/width: min\(48px, calc\(100% - 12px\)\)/);

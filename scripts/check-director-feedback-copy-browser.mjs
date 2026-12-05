@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { storyboardFunctionSource } from '../tests/helpers/storyboard-form-fixture.mjs';
 
 const { chromium } = createRequire(import.meta.url)(process.env.QIANMU_PLAYWRIGHT_MODULE || 'playwright');
-const css = (await Promise.all(['style.css', 'qianmu-theme-skins.css'].map(file => readFile(new URL('../' + file, import.meta.url), 'utf8')))).join('\n');
+const css = (await Promise.all(['style.css', 'features/appearance/qianmu-theme-skins.css'].map(file => readFile(new URL('../' + file, import.meta.url), 'utf8')))).join('\n');
 const qa = new URL('../dist/local-qa/director-feedback-copy/', import.meta.url);
 await mkdir(qa, { recursive: true });
 const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || 'msedge', headless: true });
@@ -30,7 +30,7 @@ try {
   await page.goto('https://qianmu.test/');
   await page.evaluate(async source => {
     const [utils, { createQianmuAppearanceSession }, { updateAppearancePreferences }] = await Promise.all([
-      import('/qianmu-storyboard-utils.js'), import('/qianmu-appearance-session.js'), import('/qianmu-appearance-settings.js'),
+      import('/qianmu-storyboard-utils.js'), import('/features/appearance/qianmu-appearance-session.js'), import('/features/appearance/qianmu-appearance-settings.js'),
     ]);
     Object.assign(window, utils, {
       settings: { theme: 'light', providerMode: 'sillytavern', streamEnabled: true, logHistory: [], apiProfiles: [], availableModels: [], maxOutputTokens: 32000, contextBudget: 1000000, temperature: .8 },

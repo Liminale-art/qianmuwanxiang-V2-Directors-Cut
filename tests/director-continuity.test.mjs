@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { CREATIVE_GUIDES, CREATIVE_COUNTS } from '../qianmu-creative-prompts.js';
-import { createCreativeSchema, normalizeCreativeSections } from '../qianmu-creative-contract.js';
+import { CREATIVE_GUIDES, CREATIVE_COUNTS } from '../features/creative/qianmu-creative-prompts.js';
+import { createCreativeSchema, normalizeCreativeSections } from '../features/creative/qianmu-creative-contract.js';
 import { isPlainObject, mergeDefaults } from '../qianmu-storyboard-utils.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));

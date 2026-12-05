@@ -5,7 +5,7 @@ import { FRONTEND } from '../scripts/build-yimu.mjs';
 
 // 忆幕独立安装（third-party/yimu，平铺目录），不能 import 千幕根目录文件，
 // 因此持有接口兼容层与回复解析器的逐字节副本。漏同步即失败。
-const PAIRS = [['qianmu-model-compat.js', 'yimu/model-compat.mjs'], ['qianmu-model-response.js', 'yimu/model-response.mjs']];
+const PAIRS = [['features/model/qianmu-model-compat.js', 'yimu/model-compat.mjs'], ['features/model/qianmu-model-response.js', 'yimu/model-response.mjs']];
 const root = new URL('../', import.meta.url);
 
 test('yimu copies of the shared model interface are byte-identical to the Qianmu originals', async () => {

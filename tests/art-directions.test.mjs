@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import * as core from '../features/storyboard/qianmu-storyboard.js';
-import * as art from '../qianmu-art-directions.js';
+import * as art from '../features/composition/qianmu-art-directions.js';
 import {createStoryboardFormFixture,storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 import {compilerEnvironment} from './helpers/comfy-compiler-fixture.mjs';
 import {captureStoryboardPackageSettings} from '../features/storyboard/qianmu-storyboard-package-fields.js';

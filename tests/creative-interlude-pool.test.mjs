@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { hashText } from '../qianmu-storyboard-utils.js';
-import { selectCreativeOptions, recentInterludeHint } from '../qianmu-creative-runtime.js';
-import { CREATIVE_SYSTEM_PROMPT, CREATIVE_BLUEPRINT, creativeSectionGuidance } from '../qianmu-creative-prompts.js';
-import { createCreativeSchema, projectCreativeContinuity } from '../qianmu-creative-contract.js';
+import { selectCreativeOptions, recentInterludeHint } from '../features/creative/qianmu-creative-runtime.js';
+import { CREATIVE_SYSTEM_PROMPT, CREATIVE_BLUEPRINT, creativeSectionGuidance } from '../features/creative/qianmu-creative-prompts.js';
+import { createCreativeSchema, projectCreativeContinuity } from '../features/creative/qianmu-creative-contract.js';
 
 const input = { sourceText: '这个世界使用手机。', narrativeText: '店主陈青收起当晚未寄出的信。', characterName: '陈青', personaNames: ['访客'] };
 const key = value => [value.interludeType, value.phoneViewType, value.phoneConversationKind, value.fourthWallForm].filter(Boolean).join('/');
@@ -85,7 +85,7 @@ test('exact v456-v458 built-in defaults upgrade while DIY, backups, old cards an
   const fingerprints = { 'v457-system': '24243610', 'v457-schema': '2705ca8b', 'v457-blueprint': 'e8c57aa2',
     'v458-system': '04b8c901', 'v458-schema': '8c9d7978', 'v458-blueprint': 'e8c57aa2' };
   const sandbox = vm.createContext({ hashText: value => fingerprints[value] || hashText(value) });
-  const runtime = fs.readFileSync(new URL('../qianmu-creative-runtime.js', import.meta.url), 'utf8');
+  const runtime = fs.readFileSync(new URL('../features/creative/qianmu-creative-runtime.js', import.meta.url), 'utf8');
   vm.runInContext(runtime.replace(/^import .+;\r?$/gm, '').replace(/^export /gm, ''), sandbox);
   const next = { systemPrompt: CREATIVE_SYSTEM_PROMPT, outputSchemaText: createCreativeSchema(), blueprint: CREATIVE_BLUEPRINT };
   for (const prior of ['v457', 'v458']) for (const marker of [undefined, '__legacy__']) {

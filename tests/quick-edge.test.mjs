@@ -1,7 +1,7 @@
 // 拖出入口贴边：靠边吸过去半藏、滑出／收回的位置、同一边错开、触屏第一下只滑出、半藏时的透明触控区。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { snapToEdge, edgeLeft, clampEdgeTop, spaceOnEdge, bindEdgeEntry } from '../qianmu-quick-edge.js';
+import { snapToEdge, edgeLeft, clampEdgeTop, spaceOnEdge, bindEdgeEntry } from '../features/quick-wheel/qianmu-quick-edge.js';
 
 const view = { left: 0, top: 0, width: 400, height: 800 };
 const size = { width: 42, height: 48 };

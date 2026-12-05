@@ -21,9 +21,9 @@ try{
   await page.goto('https://qianmu.test/');
   await page.addStyleTag({content:'body{margin:0;background:#ddd}.text_pole,.menu_button{background:white;color:black}dialog{font:14px Arial}.popup-buttons{display:flex;gap:10px;margin-top:12px}.popup-buttons button{flex:1;padding:8px}.popup-content{min-width:0}'});
   await page.addStyleTag({content:await readFile(new URL('../style.css',import.meta.url),'utf8')});
-  await page.addStyleTag({content:await readFile(new URL('../qianmu-theme-skins.css',import.meta.url),'utf8')});
+  await page.addStyleTag({content:await readFile(new URL('../features/appearance/qianmu-theme-skins.css',import.meta.url),'utf8')});
   await page.evaluate(async()=>{
-    Object.assign(window,await import('./qianmu-appearance-session.js'),await import('./features/ensemble/qianmu-ensemble-target-picker.js'),await import('./features/comfy/qianmu-comfy-route-view.js'),await import('./features/storyboard/qianmu-storyboard.js'));
+    Object.assign(window,await import('./features/appearance/qianmu-appearance-session.js'),await import('./features/ensemble/qianmu-ensemble-target-picker.js'),await import('./features/comfy/qianmu-comfy-route-view.js'),await import('./features/storyboard/qianmu-storyboard.js'));
     window.PickerPopup=class{
       constructor(content){this.dlg=document.createElement('dialog');this.dlg.innerHTML='<div class="popup-content"></div><div class="popup-buttons"><button class="menu_button popup-button-ok">选用</button><button class="menu_button popup-button-cancel">取消</button></div>';this.dlg.querySelector('.popup-content').append(content);}
       show(){document.body.append(this.dlg);this.dlg.showModal();return new Promise(resolve=>{this.dlg.querySelector('.popup-button-cancel').onclick=()=>{this.dlg.close();this.dlg.remove();resolve(false);};this.dlg.querySelector('.popup-button-ok').onclick=()=>{this.dlg.close();this.dlg.remove();resolve(true);};});}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
 import { storyboardFunctionSource } from './helpers/storyboard-form-fixture.mjs';
-import { QIANMU_HIVE_COMMANDS } from '../qianmu-hive-commands.js';
+import { QIANMU_HIVE_COMMANDS } from '../features/quick-wheel/qianmu-hive-commands.js';
 
 test('only the hive editor shortens chat-tool and settings labels; IDs, order and enabled actions remain intact', () => {
     const before = structuredClone(QIANMU_HIVE_COMMANDS);

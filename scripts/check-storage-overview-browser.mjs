@@ -34,7 +34,7 @@ await context.route('**/*', async route => {
   const url = route.request().url();
   if (url === 'https://qianmu.test/') return route.fulfill({contentType: 'text/html', body: '<!doctype html><html lang="zh-CN"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body></body></html>'});
   if (url === 'https://qianmu.test/qianmu-icon-renderer.js') return route.fulfill({contentType: 'text/javascript', body: await readFile(new URL('../qianmu-icon-renderer.js', import.meta.url), 'utf8')});
-  for(const file of ['qianmu-theme-surfaces.js','qianmu-theme-palette.js','features/storage/qianmu-storage-backup-view.js'])if(url===`https://qianmu.test/${file}`)return route.fulfill({contentType:'text/javascript',body:await readFile(new URL('../'+file,import.meta.url),'utf8')});
+  for(const file of ['features/appearance/qianmu-theme-surfaces.js','features/appearance/qianmu-theme-palette.js','features/storage/qianmu-storage-backup-view.js'])if(url===`https://qianmu.test/${file}`)return route.fulfill({contentType:'text/javascript',body:await readFile(new URL('../'+file,import.meta.url),'utf8')});
   // Stylesheet background art does not belong to the storage renderer under test.
   if (url.startsWith('https://qianmu.test/') && /\.(?:png|jpe?g|webp|woff2?)(?:\?|$)/.test(url)) return route.fulfill({status: 204, body: ''});
   external++; return route.abort();
@@ -49,7 +49,7 @@ try {
     for(const name of ['coreadExportData','exportTtsFavoritesBackup','ttsExportAudioCache','exportPinnedNotesBackup','storyboardImportAnyPackage','coreadImportDataFile'])window[name]=()=>{throw Error('Unexpected transfer: '+name);};
   });
   await page.addStyleTag({content: css});
-  await page.addStyleTag({content:await readFile(new URL('../qianmu-theme-skins.css',import.meta.url),'utf8')});
+  await page.addStyleTag({content:await readFile(new URL('../features/appearance/qianmu-theme-skins.css',import.meta.url),'utf8')});
   await page.addStyleTag({content: 'body{margin:0;background:#555}#story-director-modal{box-sizing:border-box}#story-director-modal .sd-storage-card{width:min(620px,100%);box-sizing:border-box;margin:0 auto}'});
   for (const width of [320, 393, 768, 1280]) for (const theme of ['light', 'dark', 'summer', 'candy', 'kraft', 'dream']) {
     await page.setViewportSize({width, height: 898});
@@ -92,7 +92,7 @@ try {
     await page.setViewportSize({width,height:898});
     const result=await page.evaluate(async ({html,theme,mode})=>{
       window.storageTheme?.dispose();document.body.innerHTML=`<div id="story-director-modal" class="open sd-theme-light"><section class="sd-window"><main class="sd-body">${html}</main></section></div>`;
-      const root=document.getElementById('story-director-modal'),{createQianmuThemeSurfaceController}=await import('/qianmu-theme-surfaces.js');
+      const root=document.getElementById('story-director-modal'),{createQianmuThemeSurfaceController}=await import('/features/appearance/qianmu-theme-surfaces.js');
       window.storageTheme=createQianmuThemeSurfaceController();storageTheme.register(root);storageTheme.setTheme({theme,mode,accent:'#5c79d3'});
       root.querySelectorAll('details').forEach(item=>item.open=true);await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
       const row=[...root.querySelectorAll('.sd-storage-resource-list .sd-storage-backup-row')].find(row=>row.firstElementChild.textContent==='图片配置'),card=root.querySelector('.sd-storage-card'),box=row.getBoundingClientRect();

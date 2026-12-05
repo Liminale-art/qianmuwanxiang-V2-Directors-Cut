@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import vm from 'node:vm';
-import { callHostChatModel } from '../qianmu-model-host.js';
+import { callHostChatModel } from '../features/model/qianmu-model-host.js';
 const repository=process.env.QIANMU_ST_UPSTREAM;
 if(!repository)throw new Error('Set QIANMU_ST_UPSTREAM to the read-only official reference clone.');
 const git=(...args)=>execFileSync('git',['-c',`safe.directory=${repository.replaceAll('\\','/')}`,'-C',repository,...args],{encoding:'utf8',windowsHide:true,maxBuffer:4*1048576});

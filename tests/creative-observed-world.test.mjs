@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hashText } from '../qianmu-storyboard-utils.js';
-import { CREATIVE_IDENTITY, CREATIVE_LAWS, CREATIVE_BLUEPRINT, CREATIVE_GUIDES, CREATIVE_COUNTS, CREATIVE_DETAIL_COUNTS, CREATIVE_SECTION_LABELS, creativeSectionGuidance } from '../qianmu-creative-prompts.js';
-import { createCreativeSchema, validateCreativePlan, projectCreativeContinuity } from '../qianmu-creative-contract.js';
+import { CREATIVE_IDENTITY, CREATIVE_LAWS, CREATIVE_BLUEPRINT, CREATIVE_GUIDES, CREATIVE_COUNTS, CREATIVE_DETAIL_COUNTS, CREATIVE_SECTION_LABELS, creativeSectionGuidance } from '../features/creative/qianmu-creative-prompts.js';
+import { createCreativeSchema, validateCreativePlan, projectCreativeContinuity } from '../features/creative/qianmu-creative-contract.js';
 
 const shape = options => {
   const schema = createCreativeSchema(options);

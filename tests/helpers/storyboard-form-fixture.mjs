@@ -3,9 +3,9 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import * as storyboard from '../../features/storyboard/qianmu-storyboard.js';
 import * as comfyView from '../../qianmu-comfy-workbench.js';
-import * as compositionView from '../../qianmu-composition-schemes-view.js';
-import * as compositionSchemes from '../../qianmu-composition-schemes.js';
-import { normalizeOpenAIImageCompatibility, serializeOpenAICompatibleHeaders } from '../../qianmu-openai-image-compat.js';
+import * as compositionView from '../../features/composition/qianmu-composition-schemes-view.js';
+import * as compositionSchemes from '../../features/composition/qianmu-composition-schemes.js';
+import { normalizeOpenAIImageCompatibility, serializeOpenAICompatibleHeaders } from '../../features/model/qianmu-openai-image-compat.js';
 
 const source = await readFile(new URL('../../index.js', import.meta.url), 'utf8');
 const preparationGuardSource=(await readFile(new URL('../../features/storyboard/qianmu-storyboard-preparation-guard.js',import.meta.url),'utf8')).replace(/^export /gm,'');

@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import vm from 'node:vm';
-import {isQianmuOwnedDockDescriptor,QIANMU_DETACHED_OWNED_SELECTOR} from '../qianmu-hive-ownership.js';
+import {isQianmuOwnedDockDescriptor,QIANMU_DETACHED_OWNED_SELECTOR} from '../features/quick-wheel/qianmu-hive-ownership.js';
 import {storyboardFunctionSource} from './helpers/storyboard-form-fixture.mjs';
 test('only proven Qianmu floating aliases are removed; external plugins keep their records',()=>{
  for(const selector of ['div.qm-prose-hive-layer','button[aria-label="打开正文助手"]','button[title="场外特助（拖回千幕归巢）"]','button.sd-detached-notes-entry.is-glass-dark'])assert.equal(isQianmuOwnedDockDescriptor({selector}),true);

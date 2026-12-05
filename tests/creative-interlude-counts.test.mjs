@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CREATIVE_DETAIL_COUNTS, CREATIVE_GUIDES, CREATIVE_SYSTEM_PROMPT, creativeSectionGuidance } from '../qianmu-creative-prompts.js';
-import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan } from '../qianmu-creative-contract.js';
-import { renderCreativeSocialCard } from '../qianmu-creative-social.js';
+import { CREATIVE_DETAIL_COUNTS, CREATIVE_GUIDES, CREATIVE_SYSTEM_PROMPT, creativeSectionGuidance } from '../features/creative/qianmu-creative-prompts.js';
+import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan } from '../features/creative/qianmu-creative-contract.js';
+import { renderCreativeSocialCard } from '../features/creative/qianmu-creative-social.js';
 
 const options = type => ({ interludeType: type, parallelSceneEnabled: false, eligiblePhoneOwners: ['小林'] });
 const forum = count => ({ type: 'forum', title: '桥头闲话', posts: Array.from({ length: count }, (_, i) => ({

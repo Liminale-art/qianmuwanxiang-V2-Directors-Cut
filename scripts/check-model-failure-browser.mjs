@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 const index = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const start = index.indexOf('const LOG_STATUS_LABELS ='), end = index.indexOf('\nfunction renderTtsVoiceMapRows', start);
 assert.ok(start > 0 && end > start);
-const css = await readFile(new URL('../style.css', import.meta.url), 'utf8') + '\n' + await readFile(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8');
+const css = await readFile(new URL('../style.css', import.meta.url), 'utf8') + '\n' + await readFile(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8');
 const require = createRequire(import.meta.url), { chromium } = require(process.env.QIANMU_PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || undefined, headless: true });
 const context = await browser.newContext(), page = await context.newPage();
@@ -26,7 +26,7 @@ try {
   await page.goto('https://qianmu.test/');
   await page.evaluate(async source => {
     const [utils, live, { createQianmuAppearanceSession }, { updateAppearancePreferences }] = await Promise.all([
-      import('/qianmu-storyboard-utils.js'), import('/features/director/qianmu-director-live.js'), import('/qianmu-appearance-session.js'), import('/qianmu-appearance-settings.js'),
+      import('/qianmu-storyboard-utils.js'), import('/features/director/qianmu-director-live.js'), import('/features/appearance/qianmu-appearance-session.js'), import('/features/appearance/qianmu-appearance-settings.js'),
     ]);
     for (const name of ['htmlEscape', 'infoTag', 'estimateTokens']) window[name] = utils[name];
     Object.assign(window, { settings: { theme: 'dark', logOpenState: {} }, ...live });

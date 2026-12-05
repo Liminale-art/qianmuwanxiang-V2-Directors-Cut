@@ -23,7 +23,7 @@ const settle = () => page.evaluate(() => new Promise(resolve => requestAnimation
 const ok = (label, result) => { assert.ok(result, label); checks.push(label); };
 try {
   await page.goto('https://qianmu.test/');
-  for (const file of ['style.css', 'qianmu-theme-skins.css']) await page.addStyleTag({ content: await readFile(new URL('../' + file, import.meta.url), 'utf8') });
+  for (const file of ['style.css', 'features/appearance/qianmu-theme-skins.css']) await page.addStyleTag({ content: await readFile(new URL('../' + file, import.meta.url), 'utf8') });
   await page.addStyleTag({ content: 'body{margin:0}#story-director-modal{position:relative!important;inset:auto!important;display:block!important;transform:none!important;width:100%!important;height:100dvh!important}#story-director-modal>.sd-window{position:absolute!important;inset:auto!important;transform:none!important;margin:0!important;top:10px!important;width:var(--fixture-width)!important;left:var(--fixture-left)!important;height:calc(100dvh - 20px)!important;max-height:none!important;overflow:hidden!important}.fixture-content{height:1800px}#story-director-modal .fixture-title{display:none!important}#story-director-modal .fixture-narrow .sd-header{justify-content:flex-start!important}' });
   await page.evaluate(async () => {
     for (const module of ['qianmu-theme-menu','qianmu-appearance-settings','qianmu-appearance-session','qianmu-classic-palettes','qianmu-icon-renderer']) Object.assign(window, await import('/' + module + '.js'));

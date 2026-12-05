@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { renderCreativeSocialCard, bindCreativeSocialEvents, resetCreativeSocialState } from '../qianmu-creative-social.js';
+import { renderCreativeSocialCard, bindCreativeSocialEvents, resetCreativeSocialState } from '../features/creative/qianmu-creative-social.js';
 
 const forum = { type: 'forum', title: '桥头今日事', posts: [
   { author: '卖花的阿姨', handle: 'rose', time: '片刻前', content: '买了花却忘记带伞的人，可以回来躲雨。', replies: [
@@ -246,6 +246,6 @@ test('session state is bounded and an evicted result returns unselected', () => 
 });
 
 test('module contains no persistent or external side-effect API', async () => {
-  const source = await readFile(new URL('../qianmu-creative-social.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../features/creative/qianmu-creative-social.js', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /\b(?:fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|indexedDB|injectToInput|saveSettings)\b/);
 });

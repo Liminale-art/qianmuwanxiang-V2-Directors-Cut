@@ -13,7 +13,7 @@ const functions = ['renderPlanSectionFold', 'renderRelationUndercurrentsCard', '
   'updateDirectorSelectionOrder', 'updateInjectDock', 'collectDirectorSelectedText', 'bindDirectorSelectionEvents', 'renderGenerateRow',
   'renderPlugTab', 'renderQuickWheelSettings', 'bindWidgetSettings', 'bindDirectorReadingEvents', 'renderDirectorSettingsTab', 'renderInjectSections',
   'renderNoPlan', 'renderDashboardTab', 'renderHeroActions', 'renderInjectBadge'].map(storyboardFunctionSource).join('\n');
-const css = await readFile(new URL('../style.css', import.meta.url), 'utf8') + '\n' + await readFile(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8');
+const css = await readFile(new URL('../style.css', import.meta.url), 'utf8') + '\n' + await readFile(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8');
 const qa = new URL('../dist/local-qa/director-polish-456/', import.meta.url);
 await mkdir(qa, { recursive: true });
 const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || undefined, headless: true });
@@ -33,7 +33,7 @@ await context.route('**/*', async route => {
 try {
   await page.goto('https://qianmu.test/');
   await page.evaluate(async source => {
-    const [{ createQianmuAppearanceSession }, { updateAppearancePreferences }, { applyQianmuIcons }, { QIANMU_HIVE_COMMANDS }] = await Promise.all([import('/qianmu-appearance-session.js'), import('/qianmu-appearance-settings.js'), import('/qianmu-icon-renderer.js'), import('/qianmu-hive-commands.js')]);
+    const [{ createQianmuAppearanceSession }, { updateAppearancePreferences }, { applyQianmuIcons }, { QIANMU_HIVE_COMMANDS }] = await Promise.all([import('/features/appearance/qianmu-appearance-session.js'), import('/features/appearance/qianmu-appearance-settings.js'), import('/qianmu-icon-renderer.js'), import('/features/quick-wheel/qianmu-hive-commands.js')]);
     Object.assign(window, {
       MODAL_ID: 'story-director-modal', settings: { theme: 'dark' }, injectSelection: new Map(), mediaCalls: [], fixtureMediaRecords: [{ id: 'fixture-image' }],
       directorWorldEntryLinks: new Map([['npc_updates:1', { packetId: 'fixture-packet', signature: 'fixture-signature', records: [{ id: 'fixture-image' }] }]]),
@@ -464,7 +464,7 @@ try {
       await page.locator('[data-acc="castfold-character"]').screenshot({ animations: 'disabled', path: fileURLToPath(new URL(`character-${mode}-${width}.png`, qa)) });
     }
     ok(label + ' generated-content placeholder labels and font size match preview/world baseline', await page.evaluate(async () => {
-      const { renderCreativeSocialCard } = await import('/qianmu-creative-social.js');
+      const { renderCreativeSocialCard } = await import('/features/creative/qianmu-creative-social.js');
       const prior = plan; plan = null;
       const fixture = document.createElement('div'); fixture.innerHTML = renderDashboardTab() + renderNoPlan() + renderCreativeSocialCard(null) + renderItemList([], 'character');
       document.querySelector('.sd-body').append(fixture);

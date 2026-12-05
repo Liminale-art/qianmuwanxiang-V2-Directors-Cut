@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { APPEARANCE_DEFAULT_ACCENT, readAppearancePreferences, updateAppearancePreferences, appearanceThemeOptions } from '../qianmu-appearance-settings.js';
+import { APPEARANCE_DEFAULT_ACCENT, readAppearancePreferences, updateAppearancePreferences, appearanceThemeOptions } from '../features/appearance/qianmu-appearance-settings.js';
 
 test('classic settings remain the default and are never migrated by a read', () => {
     for (const theme of ['light', 'dark', 'summer', 'candy', 'kraft', 'dream', 'unknown']) {

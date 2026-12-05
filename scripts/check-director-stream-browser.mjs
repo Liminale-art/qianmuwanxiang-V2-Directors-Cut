@@ -40,7 +40,7 @@ try{
     window.log={id:'live',status:'loading',response:'',request:'合成请求'};
     document.querySelector('#config').innerHTML=renderConfig(true,['fixture'],[]);
     document.querySelector('#logs').innerHTML=renderLogEntry(log,0);
-    const {callExternalModel}=await import('/qianmu-model-external.js');
+    const {callExternalModel}=await import('/features/model/qianmu-model-external.js');
     window.finished=callExternalModel([{role:'user',content:'fixture'}],full=>{
       log.response=full;document.querySelector('#preview').innerHTML=renderDirectorLive(log);paintModelLog(document,log);
     },{stream:true,onResponse:result=>{log.reasoning=result.reasoning;log.completion=result;paintModelLog(document,log);}},new AbortController(),{

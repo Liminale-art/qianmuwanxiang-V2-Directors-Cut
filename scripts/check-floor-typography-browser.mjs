@@ -29,7 +29,7 @@ try {
     await page.goto('https://qianmu.test/');
     // Deliberately large host text exposes controls that accidentally inherit ST sizes.
     await page.addStyleTag({ content: 'body{margin:0;font:24px/1.6 serif}button,input{font:24px/1.6 serif}#fixture-host{font-size:24px}#story-director-modal{display:block!important;position:absolute!important;left:-2000px!important;width:540px!important;visibility:hidden!important}' });
-    for (const file of ['style.css', 'qianmu-theme-skins.css']) await page.addStyleTag({ content: await readFile(new URL('../' + file, import.meta.url), 'utf8') });
+    for (const file of ['style.css', 'features/appearance/qianmu-theme-skins.css']) await page.addStyleTag({ content: await readFile(new URL('../' + file, import.meta.url), 'utf8') });
     await page.evaluate(async ({ code, constants }) => {
         for (const module of ['qianmu-appearance-session', 'qianmu-appearance-settings', 'qianmu-icon-renderer']) Object.assign(window, await import(`./${module}.js`));
         const noop = () => {};

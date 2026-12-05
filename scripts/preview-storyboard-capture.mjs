@@ -15,9 +15,9 @@ window.addEventListener('message',event=>{if(event.origin!==location.origin||eve
 const frame = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><title>本层插画真实组件</title>
 <style>body{margin:0;background:#15171c;color:#eee;font:16px/1.6 Georgia,serif;--SmartThemeBlurTintColor:#191c20;--SmartThemeBodyColor:#eee;--SmartThemeQuoteColor:#eee}button{background:#ddd;color:#fff;border:2px solid #414247;border-radius:24px;text-shadow:0 0 3px #fff;box-shadow:0 0 4px #aaa}button[aria-pressed=true]{background:#eee;color:#eee}dialog{background:#14171b;color:#eee;border-radius:5px;text-shadow:0 0 3px black}dialog small{color:#101114}.popup{background:#15171c!important;color:#fff!important}.popup button{background:#e4e4e4!important;color:white!important}.host-label{padding:20px;opacity:.5}.fixture-trigger{position:absolute;left:20px;top:75px}</style>
 <p class="host-label">模拟 ST 宿主 · 这些颜色不应污染千幕面板</p><button class="fixture-trigger">宿主原按钮</button><script type="module" src="/frame.js"></script></html>`;
-const files = new Set(['style.css', 'features/text-collection/qianmu-text-collection-floor.css', 'qianmu-theme-skins.css', 'qianmu-storyboard-capture-view.js', 'qianmu-icon-renderer.js',
-    'qianmu-appearance-session.js', 'qianmu-appearance-runtime.js', 'qianmu-appearance-settings.js', 'qianmu-appearance-portals.js',
-    'qianmu-classic-palettes.js', 'qianmu-theme-surfaces.js', 'qianmu-theme-palette.js', 'qianmu-input-boundary.js', 'qianmu-feature-runtime.js']);
+const files = new Set(['style.css', 'features/text-collection/qianmu-text-collection-floor.css', 'features/appearance/qianmu-theme-skins.css', 'qianmu-storyboard-capture-view.js', 'qianmu-icon-renderer.js',
+    'features/appearance/qianmu-appearance-session.js', 'features/appearance/qianmu-appearance-runtime.js', 'features/appearance/qianmu-appearance-settings.js', 'features/appearance/qianmu-appearance-portals.js',
+    'features/appearance/qianmu-classic-palettes.js', 'features/appearance/qianmu-theme-surfaces.js', 'features/appearance/qianmu-theme-palette.js', 'qianmu-input-boundary.js', 'qianmu-feature-runtime.js']);
 createServer(async (req, res) => {
     try {
         const path = new URL(req.url, 'http://127.0.0.1').pathname.slice(1);

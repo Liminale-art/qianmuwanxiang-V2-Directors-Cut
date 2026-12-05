@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
-import {QUICK_HIVE_THEME_PALETTES} from '../qianmu-classic-palettes.js';
+import {QUICK_HIVE_THEME_PALETTES} from '../features/appearance/qianmu-classic-palettes.js';
 import {storyboardFunctionSource as section} from '../tests/helpers/storyboard-form-fixture.mjs';
 const require = createRequire(import.meta.url), {chromium} = require(process.env.QIANMU_PLAYWRIGHT_MODULE || 'playwright');
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');

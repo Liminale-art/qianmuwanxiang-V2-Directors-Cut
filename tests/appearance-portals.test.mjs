@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { prepareQianmuPortalBaseline } from '../qianmu-appearance-portals.js';
-import { createQianmuThemeSurfaceController, createQianmuThemeSnapshot, QIANMU_THEME_PROPERTIES } from '../qianmu-theme-surfaces.js';
+import { prepareQianmuPortalBaseline } from '../features/appearance/qianmu-appearance-portals.js';
+import { createQianmuThemeSurfaceController, createQianmuThemeSnapshot, QIANMU_THEME_PROPERTIES } from '../features/appearance/qianmu-theme-surfaces.js';
 
 function element() {
     const styles = new Map(), attrs = new Map();

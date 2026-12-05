@@ -26,7 +26,7 @@ async function device(){
   const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));await page.goto(origin);await setup(page);return page;
 }
 async function setup(page){
-  await page.addStyleTag({url:origin+'/style.css'});await page.addStyleTag({url:origin+'/qianmu-theme-skins.css'});
+  await page.addStyleTag({url:origin+'/style.css'});await page.addStyleTag({url:origin+'/features/appearance/qianmu-theme-skins.css'});
   await page.addStyleTag({content:'body{margin:0}#story-director-modal{display:block!important;position:relative!important;inset:auto!important;transform:none!important;width:100%;height:100dvh}'});
   await page.evaluate(async()=>{
     window.proposal=await(await fetch('/fixture')).json();window.namespace=proposal.namespace;window.active=true;window.wire=[];window.workers=[];

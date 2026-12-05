@@ -11,7 +11,7 @@ import {
   normalizeNarrativeLedgerEntry,
   validateNarrativeLedger,
   validateNarrativeLedgerEntry,
-} from '../qianmu-narrative-ledger.js';
+} from '../features/narrative/qianmu-narrative-ledger.js';
 import { adaptDirectorPlanToProductionPackets } from '../qianmu-production-packet.js';
 
 const proseFact = {
@@ -216,8 +216,8 @@ test('empty or invalid event floors do not expire real first-floor records', () 
 test('the ledger contract remains a lazy release chunk', async () => {
   const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
   const release = JSON.parse(await readFile(new URL('../release-files.json', import.meta.url), 'utf8'));
-assert.match(source, /narrativeLedger:\s*\{[\s\S]*import\('\.\/qianmu-narrative-ledger\.js\?v=1\.59\.202'\)/);
+assert.match(source, /narrativeLedger:\s*\{[\s\S]*import\('\.\/features\/narrative\/qianmu-narrative-ledger\.js\?v=1\.59\.202'\)/);
   const init = source.slice(source.indexOf('function init()'), source.indexOf('function destroy()'));
   assert.doesNotMatch(init, /featureRuntime\.load\('narrativeLedger'\)/);
-  assert.ok(release.files.includes('qianmu-narrative-ledger.js'));
+  assert.ok(release.files.includes('features/narrative/qianmu-narrative-ledger.js'));
 });

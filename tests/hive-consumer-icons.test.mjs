@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import {storyboardFunctionSource} from './helpers/storyboard-form-fixture.mjs';
-import {QIANMU_HIVE_COMMANDS} from '../qianmu-hive-commands.js';
+import {QIANMU_HIVE_COMMANDS} from '../features/quick-wheel/qianmu-hive-commands.js';
 import {qianmuIconMarkup} from '../qianmu-icon-renderer.js';
 
 const dashboard=QIANMU_HIVE_COMMANDS.find(command=>command.id==='dashboard');

@@ -54,14 +54,14 @@ assert.deepEqual(parseQianmuDialoguePayload('[{"speaker":"乙","text":"再见"}]
 
 // 设置默认值在 qianmu-default-settings.js，放在前面一起看（原本就在 index.js 前部）
 const source = await readFile(new URL('../qianmu-default-settings.js', import.meta.url), 'utf8') + await readFile(new URL('../index.js', import.meta.url), 'utf8');
-const external = await readFile(new URL('../qianmu-model-external.js', import.meta.url), 'utf8');
+const external = await readFile(new URL('../features/model/qianmu-model-external.js', import.meta.url), 'utf8');
 assert.match(source, /return callExternalModel\(messages, onDelta, cfg/);
 assert.match(external, /if \(!stream && cfg\?\.jsonSchema\)[\s\S]*body\.response_format = responseFormat/, '结构化字段只能在明确提供 Schema 的非流式请求中出现');
 assert.match(source, /structuredOutputMode: 'none'/, '全新安装必须默认兼容模式');
 assert.match(source, /profile\.structuredOutputMode[\s\S]*normalizeQianmuStructuredOutputMode/, 'API 预设必须独立保存能力声明');
 assert.match(source, /return runtime\.callStoryboardCompiler\(messages,profileId,requestOptions/, '编译器能力门面保持在按需模块');
 assert.match(await readFile(new URL('../features/storyboard/qianmu-storyboard-compiler-transport.js',import.meta.url),'utf8'), /jsonSchema:requestOptions\.jsonSchema/, '分镜编译器必须传入严格 Schema');
-const stProxy = await readFile(new URL('../qianmu-st-model-proxy.js', import.meta.url), 'utf8');
+const stProxy = await readFile(new URL('../features/model/qianmu-st-model-proxy.js', import.meta.url), 'utf8');
 assert.match(stProxy, /const root = resolveApiRoot\(apiUrl\)[\s\S]*stProxyBody\(root,/, 'ST 代理生成前必须消除完整端点重复拼接');
 assert.match(stProxy, /const problem = proxyPayloadError\(await response\.clone\(\)\.json\(\)[^\n]*\n\s*if \(problem\) \{[^\n]*throw new Error/, 'ST 代理返回 200 错误包时不得继续伪装成功');
 

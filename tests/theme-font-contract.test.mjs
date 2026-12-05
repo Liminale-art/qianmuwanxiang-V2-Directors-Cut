@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const base = await readFile(new URL('../style.css', import.meta.url), 'utf8');
-const skins = await readFile(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8');
+const skins = await readFile(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8');
 const rules = source => [...source.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({ selector: selector.trim(), body }));
 
 test('classic panel follows the verified interface family without a forced serif heading', () => {

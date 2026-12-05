@@ -6,7 +6,7 @@ import {
   normalizeOpenAICompatibleHeaders,
   normalizeOpenAIImageCompatibility,
   openAICompatibilityAllows,
-} from '../../qianmu-openai-image-compat.js';
+} from '../model/qianmu-openai-image-compat.js';
 import { NOVEL_STATIC_MODELS, finalizeModelList, collectImageModelPages, modelsFromComfyObjectInfo, novelModelCapabilities, novelReferenceIssue, novelPreciseReferenceParameters, isImageModelMetadataField } from './qianmu-image-models.js';
 import {normalizeNovelVibeEntries,novelVibeParameters} from '../vibe/qianmu-novel-vibe.js';
 import { prepareComfyWorkflow, comfyCandidateCount } from '../comfy/qianmu-comfy-workflow.js?v=1.59.440';

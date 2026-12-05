@@ -7,7 +7,7 @@ import {createStoryboardFormFixture,storyboardFunctionSource} from '../tests/hel
 const require=createRequire(import.meta.url),{chromium}=require(process.env.QIANMU_PLAYWRIGHT_MODULE||'playwright');
 const root=new URL('../',import.meta.url),out=new URL('../dist/local-qa/art-directions/',import.meta.url);await mkdir(out,{recursive:true});
 const assets=new Set((await readdir(root)).filter(name=>/^qianmu-[\w-]+\.js$/.test(name)));
-const css=(await Promise.all(['style.css','qianmu-theme-skins.css'].map(file=>readFile(new URL(file,root),'utf8')))).join('\n');
+const css=(await Promise.all(['style.css','features/appearance/qianmu-theme-skins.css'].map(file=>readFile(new URL(file,root),'utf8')))).join('\n');
 const handlers=['storyboardLoadArtistPreset','storyboardLoadArtistChoice'].map(storyboardFunctionSource).join('\n');
 const browser=await chromium.launch({channel:process.env.QIANMU_BROWSER_CHANNEL||undefined,headless:true});
 const context=await browser.newContext({reducedMotion:'reduce'}),page=await context.newPage(),errors=[],screenshots=[];let external=0,passed=0;
@@ -20,7 +20,7 @@ await context.route('**/*',async route=>{
 });
 try{
   await page.goto('https://qianmu.test/');await page.addStyleTag({content:css});
-  await page.evaluate(async()=>{window.art=await import('./qianmu-art-directions.js');window.core=await import('./features/storyboard/qianmu-storyboard.js');window.theme=await import('./qianmu-theme-surfaces.js');window.icons=await import('./qianmu-icon-renderer.js');});
+  await page.evaluate(async()=>{window.art=await import('./features/composition/qianmu-art-directions.js');window.core=await import('./features/storyboard/qianmu-storyboard.js');window.theme=await import('./features/appearance/qianmu-theme-surfaces.js');window.icons=await import('./qianmu-icon-renderer.js');});
   for(const family of ['novel','banana','seedream','openai'])for(const width of [320,393,1280])for(const skin of ['classic','editorial','glass'])for(const mode of ['light','dark']){
     const f=createStoryboardFormFixture({family}),profile=f.context.storyboardProviderProfile(f.state),capabilities=f.context.getStoryboardCapabilities(family,profile.capabilityModelId);
     const picker=f.context.renderStoryboardArtDirectionChoice(f.state,profile,capabilities),card=f.content.match(/<details class="sd-card sd-storyboard-prompt-card"[\s\S]*?<\/details>/)?.[0];

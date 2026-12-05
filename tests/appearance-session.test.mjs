@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createQianmuAppearanceSession, loadQianmuAppearanceStyles } from '../qianmu-appearance-session.js';
+import { createQianmuAppearanceSession, loadQianmuAppearanceStyles } from '../features/appearance/qianmu-appearance-session.js';
 
 function element() {
     const styles = new Map(), attrs = new Map();

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import * as storyboard from '../features/storyboard/qianmu-storyboard.js';
 import * as comfyRoutes from '../qianmu-comfy-route.js';
-import { normalizeOpenAIImageCompatibility } from '../qianmu-openai-image-compat.js';
+import { normalizeOpenAIImageCompatibility } from '../features/model/qianmu-openai-image-compat.js';
 import { recipesFixture, namespace } from './helpers/comfy-route-fixture.mjs';
 import { storyboardFunctionSource as section } from './helpers/storyboard-form-fixture.mjs';
 

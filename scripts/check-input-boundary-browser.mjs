@@ -20,7 +20,7 @@ await context.route('**/*', async route => {
 });
 try {
     await page.goto('https://qianmu.test/');
-    await page.addStyleTag({content:await readFile(new URL('../style.css',import.meta.url),'utf8')+'\n'+await readFile(new URL('../qianmu-theme-skins.css',import.meta.url),'utf8')+'\ntextarea:focus{outline:4px solid red!important;box-shadow:0 0 3px red!important}'});
+    await page.addStyleTag({content:await readFile(new URL('../style.css',import.meta.url),'utf8')+'\n'+await readFile(new URL('../features/appearance/qianmu-theme-skins.css',import.meta.url),'utf8')+'\ntextarea:focus{outline:4px solid red!important;box-shadow:0 0 3px red!important}'});
     await page.evaluate(async () => {
         const { mountQianmuInputBoundary } = await import('/qianmu-input-boundary.js');
         const root = document.querySelector('#root'), editor = document.querySelector('#editor'), host = document.querySelector('#host');
@@ -68,7 +68,7 @@ try {
     await page.locator('#editor').press('Control+Enter');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'host');
     const reset = await page.evaluate(async () => {
-        const { createQianmuAppearanceSession } = await import('/qianmu-appearance-session.js');
+        const { createQianmuAppearanceSession } = await import('/features/appearance/qianmu-appearance-session.js');
         const root = document.querySelector('#root');
         const session = createQianmuAppearanceSession({ readSettings: () => ({ theme: 'light' }) });
         session.mountPortal(root);
@@ -81,8 +81,8 @@ try {
     await page.addStyleTag({ content: ':is(button,input,select,textarea,summary,a):focus{outline:4px solid black!important} :is(input,select,textarea):focus{box-shadow:0 0 3px black!important} [data-focus-fixture]{position:relative!important;display:block!important;inset:auto!important;transform:none!important;width:100%!important;height:auto!important}' });
     await page.keyboard.press('Tab');
     const focusChecks = await page.evaluate(async () => {
-        const { createQianmuAppearanceSession } = await import('/qianmu-appearance-session.js');
-        const { updateAppearancePreferences } = await import('/qianmu-appearance-settings.js');
+        const { createQianmuAppearanceSession } = await import('/features/appearance/qianmu-appearance-session.js');
+        const { updateAppearancePreferences } = await import('/features/appearance/qianmu-appearance-settings.js');
         let settings = { theme: 'light' }, checks = 0;
         const session = createQianmuAppearanceSession({ readSettings: () => settings, loadStyles: () => ({ promise: Promise.resolve(true), cancel() {} }), loadFont: () => ({ promise: Promise.resolve(true), cancel() {} }) });
         const roots = ['story-director-modal', 'sd-reader-portal', 'qianmu-notes-panel-layer', 'boundary', 'theme-portal', 'lightbox', 'assistant'].map(kind => {

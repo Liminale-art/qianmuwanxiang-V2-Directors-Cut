@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import { qianmuIconMarkup, ICONSAX_STROKE_WIDTH, ICONSAX_ICON_MARKUP } from '../qianmu-icon-renderer.js';
-import {QIANMU_HIVE_COMMANDS} from '../qianmu-hive-commands.js';
+import {QIANMU_HIVE_COMMANDS} from '../features/quick-wheel/qianmu-hive-commands.js';
 
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
@@ -61,7 +61,7 @@ for (const [semantic, glyph] of Object.entries({backstage:'fire-9', assistant:'a
     assert.equal(geometry, ICONSAX_ICON_MARKUP[glyph][sourceVariant], `${semantic} uses ${glyph}/${sourceVariant}`);
   }
 }
-const commands=await readFile(new URL('../qianmu-hive-commands.js',import.meta.url),'utf8');
+const commands=await readFile(new URL('../features/quick-wheel/qianmu-hive-commands.js',import.meta.url),'utf8');
 for (const [id, glyph] of Object.entries({theater: 'theater', assistant: 'assistant', notes: 'notes', 'text-collection': 'bookmarks', settings: 'backstage'})) {
   assert.equal(QIANMU_HIVE_COMMANDS.find(command => command.id === id)?.glyph, glyph, `${id}: hive uses its dedicated entry, not a reused generic action`);
 }

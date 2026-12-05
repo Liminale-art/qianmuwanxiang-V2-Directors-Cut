@@ -6,7 +6,7 @@ import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),{chromium}=require(process.env.QIANMU_PLAYWRIGHT_MODULE||'playwright');
 const browser=await chromium.launch({channel:process.env.QIANMU_BROWSER_CHANNEL||undefined,headless:true}),context=await browser.newContext({hasTouch:true}),errors=[];let external=0;
 const css=await readFile(new URL('../style.css',import.meta.url),'utf8');
-const skin=await readFile(new URL('../qianmu-theme-skins.css',import.meta.url),'utf8');
+const skin=await readFile(new URL('../features/appearance/qianmu-theme-skins.css',import.meta.url),'utf8');
 const appearance=(process.env.QIANMU_TEST_APPEARANCE||'').split('/');
 const deadline=setTimeout(()=>{void browser.close();},120000);
 await context.route('**/*',async route=>{const url=new URL(route.request().url());
@@ -18,7 +18,7 @@ try {
   const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));await page.goto('https://qianmu.test/');
   await page.evaluate(async appearance=>{
     const {createFocusLibraryStore}=await import('/features/focus/qianmu-focus-library-store.js'),{openFocusLibrary}=await import('/qianmu-focus-library-ui.js');
-    const {createQianmuAppearanceSession}=await import('/qianmu-appearance-session.js'),{updateAppearancePreferences}=await import('/qianmu-appearance-settings.js'),{applyQianmuIcons}=await import('/qianmu-icon-renderer.js');
+    const {createQianmuAppearanceSession}=await import('/features/appearance/qianmu-appearance-session.js'),{updateAppearancePreferences}=await import('/features/appearance/qianmu-appearance-settings.js'),{applyQianmuIcons}=await import('/qianmu-icon-renderer.js');
     window.appearanceSettings={theme:'dark'};window.appearanceSession=createQianmuAppearanceSession({readSettings:()=>appearanceSettings,loadStyles:()=>({promise:Promise.resolve(true),cancel(){}})});
     window.setAppearance=async(family,mode)=>{appearanceSettings.appearance=updateAppearancePreferences(appearanceSettings,{family:family||'classic',mode:mode||'dark'});await appearanceSession.sync();};
     appearanceSession.mount(document.querySelector('#story-director-modal'));await setAppearance(...appearance);

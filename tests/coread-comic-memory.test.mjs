@@ -635,7 +635,7 @@ test('a batch in flight is discarded when the reader moves to another book', asy
 
 // ── 接线 ──
 test('wiring: progress saves trigger follow-reading, the reply can carry the current page, usage is passed through', async () => {
-  const index = await read('index.js'), proxy = await read('qianmu-st-model-proxy.js'), css = await read('style.css');
+  const index = await read('index.js'), proxy = await read('features/model/qianmu-st-model-proxy.js'), css = await read('style.css');
   assert.match(section('coreadSaveProgress'), /if \(summarize\) \{ coreadMaybeAutoDistillText\(\); void coreadComicAuto\(\); \}/);
   assert.match(section('coreadOpenBook'), /coreadComicStop\(\);[\s\S]*void coreadComicLoad\(bookId\);/);
   assert.match(section('coreadCloseReader'), /coreadComicStop\(\);/);

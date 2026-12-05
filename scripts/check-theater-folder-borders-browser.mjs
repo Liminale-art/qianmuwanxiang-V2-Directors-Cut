@@ -9,7 +9,7 @@ import { storyboardFunctionSource } from '../tests/helpers/storyboard-form-fixtu
 const source = ['renderLibrarySection', 'renderLibraryListBody', 'renderLibraryRow'].map(storyboardFunctionSource).join('\n');
 const baseline = process.argv.includes('--baseline');
 const css = (baseline ? execFileSync('git', ['show', 'HEAD:style.css'], { cwd: fileURLToPath(new URL('..', import.meta.url)), encoding: 'utf8' }) : await readFile(new URL('../style.css', import.meta.url), 'utf8')) + '\n'
-    + await readFile(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8');
+    + await readFile(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8');
 const { chromium } = createRequire(import.meta.url)(process.env.QIANMU_PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || undefined, headless: true });
 const context = await browser.newContext(), page = await context.newPage();
@@ -38,7 +38,7 @@ try {
     await page.goto('https://qianmu.test/');
     await page.evaluate(async source => {
         const [utils, { createQianmuAppearanceSession }, { updateAppearancePreferences }, { applyQianmuIcons }] = await Promise.all([
-            import('/qianmu-storyboard-utils.js'), import('/qianmu-appearance-session.js'), import('/qianmu-appearance-settings.js'), import('/qianmu-icon-renderer.js'),
+            import('/qianmu-storyboard-utils.js'), import('/features/appearance/qianmu-appearance-session.js'), import('/features/appearance/qianmu-appearance-settings.js'), import('/qianmu-icon-renderer.js'),
         ]);
         Object.assign(window, { htmlEscape: utils.htmlEscape, groupByFolder: utils.groupByFolder, settings: { theme: 'dark' } });
         (0, eval)(source);

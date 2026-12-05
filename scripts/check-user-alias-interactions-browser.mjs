@@ -35,7 +35,7 @@ async function check(name, run) { try { await run(); checks.push(name); } catch 
 try {
     await page.goto('https://qianmu.test/');
     await page.addStyleTag({ content: await readFile(new URL('../style.css', import.meta.url), 'utf8') });
-    await page.addStyleTag({ content: await readFile(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8') });
+    await page.addStyleTag({ content: await readFile(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8') });
     await page.evaluate(installUserAliasFixture, { library, namespace, chatHash });
     await check('28 original affected bindings paginate without writing, truncation or automatically resolving a conflict', async () => {
         await ready(); assert.equal(await page.locator('[data-alias-choice]').count(), 24); assert.match(await page.locator('dialog main').innerText(), /28 条原绑定/);

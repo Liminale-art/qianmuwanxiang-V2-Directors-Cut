@@ -6,7 +6,7 @@ import {createRequire} from 'node:module';
 import vm from 'node:vm';
 import {createStoryboardFormFixture,storyboardFunctionSource as section} from '../tests/helpers/storyboard-form-fixture.mjs';
 const require=createRequire(import.meta.url),{chromium}=require(process.env.QIANMU_PLAYWRIGHT_MODULE||'playwright');
-const css=(await Promise.all(['style.css','qianmu-theme-skins.css'].map(p=>readFile(new URL('../'+p,import.meta.url),'utf8')))).join('\n');
+const css=(await Promise.all(['style.css','features/appearance/qianmu-theme-skins.css'].map(p=>readFile(new URL('../'+p,import.meta.url),'utf8')))).join('\n');
 const out=new URL('../dist/local-qa/world-automatic/',import.meta.url);await mkdir(out,{recursive:true});
 const browser=await chromium.launch({channel:process.env.QIANMU_BROWSER_CHANNEL||undefined,headless:true});
 const context=await browser.newContext(),page=await context.newPage(),errors=[],checks=[],screenshots=[];let external=0;
@@ -14,12 +14,12 @@ page.on('pageerror',error=>errors.push(error.message));
 await context.route('**/*',async route=>{
   const url=route.request().url();
   if(url==='https://qianmu.test/')return route.fulfill({contentType:'text/html',body:'<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body></body></html>'});
-  for(const file of ['qianmu-theme-surfaces.js','qianmu-theme-palette.js'])if(url===`https://qianmu.test/${file}`)return route.fulfill({contentType:'text/javascript',body:await readFile(new URL('../'+file,import.meta.url),'utf8')});
+  for(const file of ['features/appearance/qianmu-theme-surfaces.js','features/appearance/qianmu-theme-palette.js'])if(url===`https://qianmu.test/${file}`)return route.fulfill({contentType:'text/javascript',body:await readFile(new URL('../'+file,import.meta.url),'utf8')});
   external++;return route.abort();
 });
 try{
   await page.goto('https://qianmu.test/');await page.addStyleTag({content:css});
-  await page.evaluate(async()=>{window.theme=await import('./qianmu-theme-surfaces.js');});
+  await page.evaluate(async()=>{window.theme=await import('./features/appearance/qianmu-theme-surfaces.js');});
   for(const family of ['novel','openai','comfy']){
     const f=createStoryboardFormFixture({family});Object.assign(f.context,{getChatKey:()=> 'fixture',directorProductionPacketState:{packets:[],chatKey:'fixture'}});
     vm.runInContext(section('renderStoryboardProductionSources'),f.context);f.state.directorBridge.worldSideShotsEnabled=true;

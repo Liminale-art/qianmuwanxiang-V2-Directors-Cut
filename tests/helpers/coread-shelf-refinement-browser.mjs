@@ -9,7 +9,7 @@ export async function checkShelfRefinementBrowser(page) {
   await mkdir(qa,{recursive:true});
   await page.evaluate(async()=>{
     const [{createQianmuAppearanceSession},{updateAppearancePreferences}]=await Promise.all([
-      import('/qianmu-appearance-session.js'),import('/qianmu-appearance-settings.js')]);
+      import('/features/appearance/qianmu-appearance-session.js'),import('/features/appearance/qianmu-appearance-settings.js')]);
     window.shelfAppearance=createQianmuAppearanceSession({readSettings:()=>settings,
       loadStyles:()=>({promise:Promise.resolve(true),cancel(){}}),loadFont:()=>({promise:Promise.resolve(true),cancel(){}})});
     shelfAppearance.mount(document.getElementById('story-director-modal'));

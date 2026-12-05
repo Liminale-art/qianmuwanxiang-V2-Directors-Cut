@@ -5,8 +5,8 @@ export async function installStoryboardLinkReviewFixture({ hostSource }) {
     const model = await import('/features/storyboard/qianmu-storyboard-link-review.js');
     const mutation = await import('/features/storyboard/qianmu-storyboard-package-mutation.js');
     const assets = await import('/features/storyboard/qianmu-storyboard-package-assets.js');
-    const { createQianmuAppearanceSession } = await import('/qianmu-appearance-session.js');
-    const { updateAppearancePreferences } = await import('/qianmu-appearance-settings.js');
+    const { createQianmuAppearanceSession } = await import('/features/appearance/qianmu-appearance-session.js');
+    const { updateAppearancePreferences } = await import('/features/appearance/qianmu-appearance-settings.js');
     window.setup = async ({ family = 'classic', mode = 'light', empty = false } = {}) => {
         window.fixture?.releaseLock?.(); window.owner?.close(); window.fixture?.release?.();
         await window.fixture?.run; window.appearance?.reset();

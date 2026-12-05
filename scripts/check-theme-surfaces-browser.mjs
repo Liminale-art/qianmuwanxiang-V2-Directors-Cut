@@ -11,13 +11,13 @@ page.on('pageerror',e=>errors.push(e.message));
 await context.route('**/*',async route=>{
  const url=route.request().url();
  if(url==='https://qianmu.test/')return route.fulfill({contentType:'text/html',body:'<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body></body></html>'});
- for(const file of ['qianmu-theme-surfaces.js','qianmu-theme-palette.js'])if(url===`https://qianmu.test/${file}`)return route.fulfill({contentType:'text/javascript',body:await readFile(new URL('../'+file,import.meta.url),'utf8')});
+ for(const file of ['features/appearance/qianmu-theme-surfaces.js','features/appearance/qianmu-theme-palette.js'])if(url===`https://qianmu.test/${file}`)return route.fulfill({contentType:'text/javascript',body:await readFile(new URL('../'+file,import.meta.url),'utf8')});
  if(url.startsWith('https://qianmu.test/')&&/\.(?:png|jpe?g|webp|woff2?)(?:\?|$)/.test(url))return route.fulfill({status:204,body:''});
  external++;return route.abort();
 });
 try{
  await page.goto('https://qianmu.test/');await page.addStyleTag({content:css});
- await page.evaluate(async()=>{window.themeSurfaces=await import('./qianmu-theme-surfaces.js');});
+ await page.evaluate(async()=>{window.themeSurfaces=await import('./features/appearance/qianmu-theme-surfaces.js');});
  for(const family of ['novel','comfy']){
   const form=createStoryboardFormFixture({family});
   await page.evaluate(({content,nav,dragSource})=>{

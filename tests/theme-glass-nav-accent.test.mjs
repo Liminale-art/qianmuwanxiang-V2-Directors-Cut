@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { createThemePalette } from '../qianmu-theme-palette.js';
+import { createThemePalette } from '../features/appearance/qianmu-theme-palette.js';
 
-const skins = await readFile(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8');
+const skins = await readFile(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8');
 const selector = '#story-director-modal[data-qm-theme="glass"] .sd-storyboard-nav button.active';
 const activeRule = skins.slice(skins.indexOf(`${selector} {`)).split('}')[0];
 

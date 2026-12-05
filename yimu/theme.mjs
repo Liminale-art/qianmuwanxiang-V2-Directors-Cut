@@ -28,7 +28,7 @@ const ATTRIBUTES = ['class', 'style', 'data-qm-theme', 'data-qm-mode'];
 // !important font rules. Join that same boundary instead of fighting it with
 // a second font cascade (layered !important rules beat unlayered ones).
 const FONT_SURFACE_CLASS = 'qm-yimu-surface';
-// Same opaque reader surfaces as qianmu-classic-palettes.js. Kept local so the
+// Same opaque reader surfaces as features/appearance/qianmu-classic-palettes.js. Kept local so the
 // independently installed Yimu bundle never imports the Qianmu extension.
 const CLASSIC_SURFACES = Object.freeze({
     light: '#f3efe7', dark: '#1c1e22', summer: '#e9f5ee',

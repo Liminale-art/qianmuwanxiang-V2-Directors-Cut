@@ -7,7 +7,7 @@ import {characterLibraryBackupDigest as digest} from '../features/character/qian
 import {emptyCharacterSources,inspectCharacterSources,characterSourceLibrary} from '../features/character/qianmu-character-source-backup.js';
 import {buildCharacterBackupFile,readCharacterBackupFile,selectCharacterBackupWorkflows} from '../features/character/qianmu-character-backup-file.js';
 import {createCharacterRestoreSession} from '../features/character/qianmu-character-backup-restore.js';
-import {createNativeResourceJournal} from '../qianmu-resource-journal-native.js';
+import {createNativeResourceJournal} from '../features/journal/qianmu-resource-journal-native.js';
 import {fixture as bundleFixture,data} from './fixtures/storyboard-bundle.mjs';
 import {inspectStoryboardResourceBundle} from '../features/storyboard/qianmu-storyboard-bundle-resources.js';
 import {openStoryboardBundle} from '../features/storyboard/qianmu-storyboard-bundle.js';

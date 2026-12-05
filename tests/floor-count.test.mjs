@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { FLOOR_KEY, normalizeFloors, recordChat, recordList, chatFloors, floorTotal, floorRanking, createFloorCounter } from '../qianmu-floor-count.js';
-import { usageMarkup, threadMarkup } from '../qianmu-usage-view.js';
+import { usageMarkup, threadMarkup } from '../features/usage/qianmu-usage-view.js';
 import { heartData } from '../yimu/heart-view.mjs';
 
 test('the copy shipped with Yimu is the same file', async () => {

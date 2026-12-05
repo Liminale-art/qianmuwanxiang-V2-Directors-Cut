@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   resolveApiRoot, chatEndpoint, modelsEndpoint, authCandidates, authRejected, sendWithAuthFallback, chatPayload, probePayload,
   stProxyBody, proxyPayloadError, describeHttpFailure, redactSecrets, parseModelList, probeConnection,
-} from '../qianmu-model-compat.js';
+} from '../features/model/qianmu-model-compat.js';
 
 test('API root matrix: bare hosts gain /v1, explicit vendor paths are preserved, known endpoint suffixes are folded once', () => {
   const cases = [

@@ -8,7 +8,7 @@ import * as core from '../features/storyboard/qianmu-storyboard.js';
 import {projectNewComfyExecution} from '../features/comfy/qianmu-comfy-new-execution.js';
 import * as decisions from '../features/director/qianmu-director-decision.js';
 import * as orders from '../features/director/qianmu-director-work-order.js';
-import { adaptProductionPacketToNarrativeLedgerEntry } from '../qianmu-narrative-ledger.js';
+import { adaptProductionPacketToNarrativeLedgerEntry } from '../features/narrative/qianmu-narrative-ledger.js';
 import { scoreNarrativeDirectorCandidate } from '../features/director/qianmu-director-candidate.js';
 import * as comfyRoutes from '../qianmu-comfy-route.js';
 import * as formats from '../qianmu-prompt-formats.js';
@@ -20,7 +20,7 @@ import {createStoryboardFormFixture,storyboardFunctionSource as section} from '.
 import * as worldAutomatic from '../features/character/qianmu-world-automatic.js';
 import * as worldAutomaticHost from '../features/character/qianmu-world-automatic-host.js';
 import * as productionPackets from '../qianmu-production-packet.js';
-import * as ledgerRuntime from '../qianmu-narrative-ledger.js';
+import * as ledgerRuntime from '../features/narrative/qianmu-narrative-ledger.js';
 import * as candidateRuntime from '../features/director/qianmu-director-candidate.js';
 import {buildWorldSourceIndex} from '../features/character/qianmu-world-source.js';
 import {streamCheckpointTransport} from './helpers/stream-checkpoint-fixture.mjs';

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
 const { chromium } = createRequire(import.meta.url)(process.env.QIANMU_PLAYWRIGHT_MODULE || 'playwright');
-const css = (await Promise.all(['style.css', 'qianmu-theme-skins.css'].map(file => readFile(new URL('../' + file, import.meta.url), 'utf8')))).join('\n');
+const css = (await Promise.all(['style.css', 'features/appearance/qianmu-theme-skins.css'].map(file => readFile(new URL('../' + file, import.meta.url), 'utf8')))).join('\n');
 const index = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const bindSource = /^function bindDirectorReadingEvents\(root\)\s*\{\s*(bindCreativeSocialEvents\([^\n]+;)/m.exec(index)?.[1];
 assert.ok(bindSource, 'actual reading-root binding exists');
@@ -85,7 +85,7 @@ try {
   await page.goto('https://qianmu.test/');
   await page.evaluate(async ({ diary, scene, bindSource }) => {
     const [social, { createQianmuAppearanceSession }, { updateAppearancePreferences }] = await Promise.all([
-      import('/qianmu-creative-social.js'), import('/qianmu-appearance-session.js'), import('/qianmu-appearance-settings.js'),
+      import('/features/creative/qianmu-creative-social.js'), import('/features/appearance/qianmu-appearance-session.js'), import('/features/appearance/qianmu-appearance-settings.js'),
     ]);
     Object.assign(window, social, { samples: { diary, scene }, settings: { theme: 'light' } });
     window.bindReading = new Function('root', bindSource);

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { THEMES as themes, QUICK_HIVE_THEME_PALETTES as hivePalettes } from '../qianmu-classic-palettes.js';
+import { THEMES as themes, QUICK_HIVE_THEME_PALETTES as hivePalettes } from '../features/appearance/qianmu-classic-palettes.js';
 import { createStoryboardFormFixture, storyboardFunctionSource } from '../tests/helpers/storyboard-form-fixture.mjs';
 const require = createRequire(import.meta.url), { chromium } = require(process.env.QIANMU_PLAYWRIGHT_MODULE || 'playwright');
 const entry = await readFile(new URL('../index.js', import.meta.url), 'utf8');
@@ -15,7 +15,7 @@ const binding = entry.slice(bindingStart, bindingEnd);
 const names = ['renderModal', 'closeModal', 'storyboardNavigate', 'storyboardApplyRoute', 'storyboardPageKey', 'storyboardScroller',
   'storyboardRememberPageScroll', 'storyboardRestorePageScroll', 'storyboardPageTitle', 'renderStoryboardTab', 'renderStoryboardNav'];
 const code = names.map(storyboardFunctionSource).join('\n') + `\nObject.assign(window,{${names.join(',')}});`;
-const css = (await Promise.all(['style.css', 'qianmu-theme-skins.css'].map(file => readFile(new URL('../' + file, import.meta.url), 'utf8')))).join('\n');
+const css = (await Promise.all(['style.css', 'features/appearance/qianmu-theme-skins.css'].map(file => readFile(new URL('../' + file, import.meta.url), 'utf8')))).join('\n');
 const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || undefined, headless: true });
 const context = await browser.newContext(), page = await context.newPage(), errors = [], checks = []; let external = 0, skinRequests = 0, failSkin = false;
 let holdSkin = false, releaseSkin = null;
@@ -23,8 +23,8 @@ page.on('pageerror', error => errors.push(error.message));
 await context.route('**/*', async route => {
   const url = route.request().url();
   if (url === 'https://qianmu.test/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body></body></html>' });
-  if (url === 'https://qianmu.test/qianmu-theme-skins.css') { skinRequests++; if(holdSkin)await new Promise(resolve=>releaseSkin=resolve); return route.fulfill({status:failSkin?404:200,contentType:'text/css',body:failSkin?'':await readFile(new URL('../qianmu-theme-skins.css',import.meta.url),'utf8')}); }
-  for (const file of ['features/storyboard/qianmu-storyboard-nav-lifecycle.js', 'qianmu-theme-surfaces.js', 'qianmu-theme-palette.js', 'qianmu-icon-renderer.js', 'qianmu-theme-menu.js', 'qianmu-appearance-session.js', 'qianmu-appearance-runtime.js', 'qianmu-appearance-settings.js', 'qianmu-appearance-portals.js', 'qianmu-input-boundary.js', 'features/notes/qianmu-notes-theme.js', 'qianmu-classic-palettes.js', 'qianmu-appearance-actions.js', 'qianmu-hive-theme-logo.js']) {
+  if (url === 'https://qianmu.test/qianmu-theme-skins.css') { skinRequests++; if(holdSkin)await new Promise(resolve=>releaseSkin=resolve); return route.fulfill({status:failSkin?404:200,contentType:'text/css',body:failSkin?'':await readFile(new URL('../features/appearance/qianmu-theme-skins.css',import.meta.url),'utf8')}); }
+  for (const file of ['features/storyboard/qianmu-storyboard-nav-lifecycle.js', 'features/appearance/qianmu-theme-surfaces.js', 'features/appearance/qianmu-theme-palette.js', 'qianmu-icon-renderer.js', 'features/appearance/qianmu-theme-menu.js', 'features/appearance/qianmu-appearance-session.js', 'features/appearance/qianmu-appearance-runtime.js', 'features/appearance/qianmu-appearance-settings.js', 'features/appearance/qianmu-appearance-portals.js', 'qianmu-input-boundary.js', 'features/notes/qianmu-notes-theme.js', 'features/appearance/qianmu-classic-palettes.js', 'features/appearance/qianmu-appearance-actions.js', 'features/quick-wheel/qianmu-hive-theme-logo.js']) {
     if (url === `https://qianmu.test/${file}`) return route.fulfill({ contentType: 'text/javascript', body: await readFile(new URL('../' + file, import.meta.url), 'utf8') });
   }
   external++; return route.abort();
@@ -32,8 +32,8 @@ await context.route('**/*', async route => {
 try {
   await page.goto('https://qianmu.test/'); await page.addStyleTag({ content: css });
   await page.evaluate(async ({ code, binding, form, themes }) => {
-    const nav = await import('./features/storyboard/qianmu-storyboard-nav-lifecycle.js'), theme = await import('./qianmu-theme-surfaces.js'), icons = await import('./qianmu-icon-renderer.js');
-    Object.assign(window, nav, icons, await import('./qianmu-theme-menu.js'), await import('./qianmu-appearance-actions.js'), await import('./qianmu-appearance-settings.js'), { theme });
+    const nav = await import('./features/storyboard/qianmu-storyboard-nav-lifecycle.js'), theme = await import('./features/appearance/qianmu-theme-surfaces.js'), icons = await import('./qianmu-icon-renderer.js');
+    Object.assign(window, nav, icons, await import('./features/appearance/qianmu-theme-menu.js'), await import('./features/appearance/qianmu-appearance-actions.js'), await import('./features/appearance/qianmu-appearance-settings.js'), { theme });
     const noop = () => {}, counters = { saves: 0, captures: 0, float: 0, notes: 0 };
     Object.assign(window, {
       counters, form, FLOAT_LOGO_URLS:{}, FLOAT_LOGO_URL:'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>', toast:message=>{throw Error(message);}, state: { view: 'create', source: 'novel', assetView: 'tags', editingArtistPresetId: '', editingPromptItemId: '' },
@@ -55,7 +55,7 @@ try {
       renderStoryboardGallery: () => '<section class="sd-card">隔离的阅片室内容</section>', renderStoryboardLogs: () => '<section class="sd-card">隔离的日志内容</section>',
       qianmuVersionBadgeMarkup: () => '', renderInjectDock: () => '', renderQianmuMainTabs: () => '', updateTabsFade: noop, bindTabsScrollControls: noop,
     });
-    const {createQianmuAppearanceSession} = await import('./qianmu-appearance-session.js');
+    const {createQianmuAppearanceSession} = await import('./features/appearance/qianmu-appearance-session.js');
     window.appearanceSession = createQianmuAppearanceSession({readSettings:()=>settings,loadStyles:()=>({promise:Promise.resolve(true),cancel:noop})});
     new Function(code)();
     window.bindActiveTabEvents = new Function('root', `const state=storyboardState();\n${binding}`);
@@ -209,8 +209,8 @@ try {
   await page.addStyleTag({content:await readFile(new URL('../style.css',import.meta.url),'utf8')});
   const mounts = ['currentHiveThemeKey','currentHivePalette','syncNotesTheme','renderNotesPanelPortal','renderFloatingNotes','bindFloatingNoteEvents','renderFloatButton'];
   await page.evaluate(async ({functions,palettes}) => {
-    const noop=()=>{}, {createQianmuAppearanceSession}=await import('./qianmu-appearance-session.js');
-    Object.assign(window,await import('./features/notes/qianmu-notes-theme.js'),await import('./qianmu-appearance-settings.js'),await import('./qianmu-hive-theme-logo.js'),{
+    const noop=()=>{}, {createQianmuAppearanceSession}=await import('./features/appearance/qianmu-appearance-session.js');
+    Object.assign(window,await import('./features/notes/qianmu-notes-theme.js'),await import('./features/appearance/qianmu-appearance-settings.js'),await import('./features/quick-wheel/qianmu-hive-theme-logo.js'),{
       MODULE_NAME:'isolated-qianmu',QUICK_HIVE_THEME_PALETTES:palettes,NOTES_PANEL_LAYER_ID:'qianmu-notes-panel-layer',NOTES_FLOAT_LAYER_ID:'qianmu-notes-float-layer',FLOAT_ID:'story-director-float',
       NOTES_THEME_VARIABLES:['--sd-text','--sd-muted','--sd-accent','--sd-card','--sd-primary'],QUICK_HEX_BORDER_SVG:'',FLOAT_LOGO_URLS:{},FLOAT_LOGO_URL:'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>',
       notesPanelOpen:false,notesFeatureSettings:()=>settings.notes,notesFeatureEnabled:()=>true,proseFloorTools:{renderHive:noop},notesSyncControls:()=>({mount:noop}),stopNotesPanelResizeTracking:noop,bindNotesPanelResize:noop,
@@ -260,7 +260,7 @@ try {
   const reset=await page.evaluate(()=>{appearanceSession.reset();return {size:appearanceSession.size,links:document.querySelectorAll('link[href="https://qianmu.test/qianmu-theme-skins.css"]').length};});assert.deepEqual(reset,{size:0,links:0});checks.push('production session cleanup releases skin and registrations');
   failSkin=true;
   const failed=await page.evaluate(async()=>{
-    const {createQianmuAppearanceSession}=await import('./qianmu-appearance-session.js');window.expectedStyleErrors=[];
+    const {createQianmuAppearanceSession}=await import('./features/appearance/qianmu-appearance-session.js');window.expectedStyleErrors=[];
     appearanceSession=createQianmuAppearanceSession({readSettings:()=>settings,styleUrl:'https://qianmu.test/qianmu-theme-skins.css',onError:error=>expectedStyleErrors.push(error.message)});
     settings.appearance=updateAppearancePreferences(settings,{family:'glass'});appearanceSession.mountNotes(document);const ready=await appearanceSession.sync();
     return {ready,errors:expectedStyleErrors.length,theme:document.getElementById(NOTES_PANEL_LAYER_ID).dataset.qmTheme||'',links:document.querySelectorAll('link[href="https://qianmu.test/qianmu-theme-skins.css"]').length};
@@ -270,7 +270,7 @@ try {
   assert.deepEqual(retried,{ready:true,theme:'glass',errors:1});assert.equal(skinRequests,3);checks.push('explicit stylesheet retry recovers the same mounted notes without rendering');
   // Actual NEW appearance entry, including owned loader failures and a late result.
   await page.evaluate(async saveSource=>{
-    const {createQianmuAppearanceSession}=await import('./qianmu-appearance-session.js');
+    const {createQianmuAppearanceSession}=await import('./features/appearance/qianmu-appearance-session.js');
     appearanceSession.reset();document.getElementById(MODAL_ID)?._sdThemeMenuCleanup?.();
     document.body.innerHTML='<div id="story-director-modal" class="sd-theme-dream open"></div>';
     settings={theme:'dream',lastTab:'dashboard'};activeTab='dashboard';window.renderActiveTab=()=>form;

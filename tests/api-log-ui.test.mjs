@@ -1,4 +1,4 @@
-import { modelCacheText } from '../qianmu-model-response.js';
+import { modelCacheText } from '../features/model/qianmu-model-response.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -7,7 +7,7 @@ import { renderModelDiagnostics, modelFailureText } from '../features/director/q
 
 const entry = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
-const skinCss = await readFile(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8');
+const skinCss = await readFile(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8');
 const start = entry.indexOf('const LOG_STATUS_LABELS =');
 const end = entry.indexOf('\nfunction renderTtsVoiceMapRows', start);
 assert.ok(start > 0 && end > start, 'production log renderer is available');

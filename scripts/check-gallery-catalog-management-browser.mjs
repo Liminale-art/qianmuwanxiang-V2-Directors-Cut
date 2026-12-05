@@ -10,7 +10,7 @@ const timer = setTimeout(() => void browser.close(), 180000);
 await context.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.origin === 'https://qianmu.test') {
-        if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/qianmu-theme-skins.css"><div id="story-director-modal" class="open"><button id="anchor">管理目录</button></div>' });
+        if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/features/appearance/qianmu-theme-skins.css"><div id="story-director-modal" class="open"><button id="anchor">管理目录</button></div>' });
         if (/^\/(?:qianmu-[a-z0-9-]+\.js|style\.css|qianmu-theme-skins\.css)$/.test(url.pathname)) return route.fulfill({ contentType: url.pathname.endsWith('.css') ? 'text/css' : 'application/javascript', body: await readFile(new URL('..' + url.pathname, import.meta.url)) });
     }
     external++; return route.abort();
@@ -98,7 +98,7 @@ try {
         click('previous'); await wait(ready); choose('char:Long-'); await wait(ready); check('chat chooser has bounded pagination', dialog().querySelectorAll('[data-catalog-scope]').length === 24);
         click('next'); await wait(ready); choose('zz-'); await wait(ready);
         check('long chat identity remains exact rather than truncated or merged', dialog().textContent.includes(longChat));
-        const { createQianmuThemeSurfaceController } = await import('/qianmu-theme-surfaces.js');
+        const { createQianmuThemeSurfaceController } = await import('/features/appearance/qianmu-theme-surfaces.js');
         const themeController = createQianmuThemeSurfaceController(); themeController.register(parent);
         for (const [theme, mode] of [['classic','light'],['editorial','light'],['editorial','dark'],['glass','light'],['glass','dark']]) {
             themeController.setTheme(theme === 'classic' ? null : { theme, mode });

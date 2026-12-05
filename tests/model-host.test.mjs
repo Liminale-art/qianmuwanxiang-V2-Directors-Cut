@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { callHostChatModel, hostChatModelAvailable } from '../qianmu-model-host.js';
+import { callHostChatModel, hostChatModelAvailable } from '../features/model/qianmu-model-host.js';
 
 test('host route uses a cloned live configuration, official payload factory and an independent request',async()=>{
   const settings={chat_completion_source:'makersuite',model:'current',stream_openai:false};const before=JSON.stringify(settings);let calls=0,subscriptions=0;

@@ -5,8 +5,8 @@ import { readFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { storyboardFunctionSource } from '../tests/helpers/storyboard-form-fixture.mjs';
-import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from '../qianmu-hive-commands.js';
-import {isQianmuOwnedDockDescriptor} from '../qianmu-hive-ownership.js';
+import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from '../features/quick-wheel/qianmu-hive-commands.js';
+import {isQianmuOwnedDockDescriptor} from '../features/quick-wheel/qianmu-hive-ownership.js';
 import {titleGradientProbe} from './helpers/title-gradient-probe.mjs';
 
 const titleControlsOnly = process.argv.includes('--title-controls');
@@ -29,7 +29,7 @@ const names = ['renderActiveTab', 'renderPlugTab', 'renderQuickWheelSettings', '
     'renderLogEntry', 'renderStorageServiceStatus', 'formatStorageBytes', 'optionalServiceLabel', 'optionalServiceLatestDisplay', 'optionalServiceDetail', 'renderStorageManagementCard'];
 const source = declarations.join('\n') + '\n' + names.map(storyboardFunctionSource).join('\n');
 const css = await readFile(new URL('../style.css', import.meta.url), 'utf8') + '\n'
-    + await readFile(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8');
+    + await readFile(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8');
 const require = createRequire(import.meta.url), { chromium } = require(process.env.QIANMU_PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || undefined, headless: true });
 const context = await browser.newContext(), page = await context.newPage();
@@ -54,8 +54,8 @@ try {
     await page.goto('https://qianmu.test/');
     await page.evaluate(async source => {
         const [utils, storageView, { createQianmuAppearanceSession }, { updateAppearancePreferences }, { applyQianmuIcons }] = await Promise.all([
-            import('/qianmu-storyboard-utils.js'), import('/features/storage/qianmu-storage-backup-view.js'), import('/qianmu-appearance-session.js'),
-            import('/qianmu-appearance-settings.js'), import('/qianmu-icon-renderer.js'),
+            import('/qianmu-storyboard-utils.js'), import('/features/storage/qianmu-storage-backup-view.js'), import('/features/appearance/qianmu-appearance-session.js'),
+            import('/features/appearance/qianmu-appearance-settings.js'), import('/qianmu-icon-renderer.js'),
         ]);
         for (const name of ['htmlEscape', 'uniqueClean', 'infoTag', 'estimateTokens', 'isPlainObject']) window[name] = utils[name];
         Object.assign(window,storageView);

@@ -13,7 +13,7 @@ const timer = setTimeout(() => { console.error(JSON.stringify({timeout:true,chec
 await context.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.origin === 'https://qianmu.test') {
-        if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/qianmu-theme-skins.css"><div id="story-director-modal" class="open"></div>' });
+        if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/features/appearance/qianmu-theme-skins.css"><div id="story-director-modal" class="open"></div>' });
         if (/^\/(?:qianmu-[a-z0-9-]+\.js|style\.css|qianmu-theme-skins\.css)$/.test(url.pathname))
             return route.fulfill({ contentType: url.pathname.endsWith('.css') ? 'text/css' : 'application/javascript', body: await readFile(new URL('..' + url.pathname, import.meta.url)) });
     }
@@ -66,7 +66,7 @@ try {
                     }}),
                 })});
         };
-        const { createQianmuThemeSurfaceController }=await import('/qianmu-theme-surfaces.js');
+        const { createQianmuThemeSurfaceController }=await import('/features/appearance/qianmu-theme-surfaces.js');
         window.themeController=createQianmuThemeSurfaceController();window.themeController.register(document.getElementById('story-director-modal'));
         window.openFixture();
     });

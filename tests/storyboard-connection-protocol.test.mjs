@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import * as storyboard from '../features/storyboard/qianmu-storyboard.js';
 import * as service from '../qianmu-service-capabilities.js';
 import {uniqueClean} from '../qianmu-storyboard-utils.js';
-import { normalizeOpenAIImageCompatibility, parseOpenAICompatibleHeaders } from '../qianmu-openai-image-compat.js';
+import { normalizeOpenAIImageCompatibility, parseOpenAICompatibleHeaders } from '../features/model/qianmu-openai-image-compat.js';
 import { generateImage, imageGatewayCapabilities } from '../server/qianmu-image-gateway.js';
 import { generateDirectImage } from '../features/gallery/qianmu-image-direct.js';
 import { createStoryboardFormFixture, storyboardFunctionSource as fn } from './helpers/storyboard-form-fixture.mjs';

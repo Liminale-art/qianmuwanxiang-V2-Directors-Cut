@@ -15,7 +15,7 @@ const names = ['renderActiveTab', 'renderContextTab', 'renderTagRules', 'renderP
     'renderLibrarySection', 'renderLibraryListBody', 'renderLibraryRow'];
 const source = names.map(storyboardFunctionSource).join('\n');
 const css = await readFile(new URL('../style.css', import.meta.url), 'utf8') + '\n'
-    + await readFile(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8');
+    + await readFile(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8');
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.QIANMU_PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || undefined, headless: true });
@@ -39,8 +39,8 @@ try {
     await page.goto('https://qianmu.test/');
     await page.evaluate(async source => {
         const [utils, { createQianmuAppearanceSession }, { updateAppearancePreferences }, { applyQianmuIcons }, sources, identityView, archiveView] = await Promise.all([
-            import('/qianmu-storyboard-utils.js'), import('/qianmu-appearance-session.js'),
-            import('/qianmu-appearance-settings.js'), import('/qianmu-icon-renderer.js'), import('/qianmu-st-context-sources.js'),
+            import('/qianmu-storyboard-utils.js'), import('/features/appearance/qianmu-appearance-session.js'),
+            import('/features/appearance/qianmu-appearance-settings.js'), import('/qianmu-icon-renderer.js'), import('/qianmu-st-context-sources.js'),
             import('/features/reader/qianmu-reader-identity-view.js'), import('/qianmu-character-archive-view.js'),
         ]);
         for (const name of ['htmlEscape', 'infoTag', 'uniqueClean', 'isNoisePresetName', 'escapeRegExp', 'groupByFolder', 'estimateTokens']) window[name] = utils[name];

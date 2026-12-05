@@ -1,8 +1,8 @@
 // 使用时长：只数真正在用的时间；按天与按角色各一份；汇总与面板。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createUsageTracker, normalizeUsage, usageSummary, heatCells, quarterRange, compactTime, durationText, dayKey, zoneShift, createTokenMeter, estimateTextTokens, tokenSummary, compactTokens, tokenText } from '../qianmu-usage-tracker.js';
-import { usageMarkup, lastChatText, DRINKS, timeZoneText } from '../qianmu-usage-view.js';
+import { createUsageTracker, normalizeUsage, usageSummary, heatCells, quarterRange, compactTime, durationText, dayKey, zoneShift, createTokenMeter, estimateTextTokens, tokenSummary, compactTokens, tokenText } from '../features/usage/qianmu-usage-tracker.js';
+import { usageMarkup, lastChatText, DRINKS, timeZoneText } from '../features/usage/qianmu-usage-view.js';
 
 const T0 = new Date(2026, 10, 20, 14, 0, 0).getTime(), MIN = 60000;
 function fixture(saved = null) {
@@ -240,7 +240,7 @@ test('token mode: same heat grid shaded by the day total, the line under it spli
 
 test('heat cells bounce once instead of staying enlarged, and the picked day keeps an outline', async () => {
     const { readFile } = await import('node:fs/promises');
-    const view = await readFile(new URL('../qianmu-usage-view.js', import.meta.url), 'utf8');
+    const view = await readFile(new URL('../features/usage/qianmu-usage-view.js', import.meta.url), 'utf8');
     assert.ok(!/i\.on \{[^}]*transform: scale/.test(view) && !/i:hover[^{]*\{[^}]*transform: scale/.test(view), '不再停在放大的样子');
     assert.match(view, /@keyframes qm-usage-tap \{ 0%, 100% \{ scale: 1; \} 40% \{ scale: 1\.5; \} \}/);
     assert.match(view, /i:is\(:hover, \.on\) \{[^}]*qm-usage-pop[^}]*, qm-usage-tap/, '弹动叠在入场动画后面，取消选中不会重播入场');

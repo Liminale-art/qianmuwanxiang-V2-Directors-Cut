@@ -30,7 +30,7 @@ async function check(name, run) {
 }
 try {
     await page.goto('https://qianmu.test/');
-    for (const file of ['style.css', 'qianmu-theme-skins.css']) await page.addStyleTag({ content: await readFile(new URL('../' + file, import.meta.url), 'utf8') });
+    for (const file of ['style.css', 'features/appearance/qianmu-theme-skins.css']) await page.addStyleTag({ content: await readFile(new URL('../' + file, import.meta.url), 'utf8') });
     await page.addStyleTag({ content: 'body{margin:0}#story-director-modal{display:block!important;position:relative!important;inset:auto!important;transform:none!important;width:100%;height:100dvh}' });
     await page.evaluate(installRestoreReviewFixture);
     await check('conflict paging, choice, mandatory recheck and explicit approvals gate restoration', async () => {

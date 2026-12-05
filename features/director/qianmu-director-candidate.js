@@ -3,8 +3,8 @@ import {
   canExposeNarrativeLedgerEntryToMainline,
   normalizeNarrativeLedgerEntry,
   validateNarrativeLedgerEntry,
-} from '../../qianmu-narrative-ledger.js?v=1.59.202';
-import { narrativeContextField, narrativeContextKey } from '../../qianmu-narrative-context.js';
+} from '../narrative/qianmu-narrative-ledger.js?v=1.59.202';
+import { narrativeContextField, narrativeContextKey } from '../narrative/qianmu-narrative-context.js';
 
 export const QIANMU_DIRECTOR_CANDIDATE_SCHEMA = 'qianmu.director-candidate.v1';
 export const QIANMU_DIRECTOR_CANDIDATE_POOL_SCHEMA = 'qianmu.director-candidate-pool.v1';

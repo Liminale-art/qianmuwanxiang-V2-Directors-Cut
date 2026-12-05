@@ -18,7 +18,7 @@ import {
   normalizeOpenAICompatibleHeaders,
   normalizeOpenAIImageCompatibility,
   openAICompatibilityAllows,
-} from '../qianmu-openai-image-compat.js';
+} from '../features/model/qianmu-openai-image-compat.js';
 
 const MAX_PROMPT_LENGTH = 32_000;
 const MAX_NEGATIVE_LENGTH = 16_000;

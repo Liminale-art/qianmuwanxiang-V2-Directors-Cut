@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
-import { QIANMU_HIVE_COMMANDS } from '../qianmu-hive-commands.js';
+import { QIANMU_HIVE_COMMANDS } from '../features/quick-wheel/qianmu-hive-commands.js';
 import { directorPreviewPlan, directorSectionEnabled, directorSectionStatus, directorQualitySummary, renderDirectorLive } from '../features/director/qianmu-director-live.js';
-import { renderCreativeSocialCard } from '../qianmu-creative-social.js';
+import { renderCreativeSocialCard } from '../features/creative/qianmu-creative-social.js';
 
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const styles = await readFile(new URL('../style.css', import.meta.url), 'utf8');
-const socialStyles = await readFile(new URL('../qianmu-creative-social.css', import.meta.url), 'utf8');
-const skinStyles = await readFile(new URL('../qianmu-theme-skins.css', import.meta.url), 'utf8');
+const socialStyles = await readFile(new URL('../features/creative/qianmu-creative-social.css', import.meta.url), 'utf8');
+const skinStyles = await readFile(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8');
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 function section(name) {
   const match = new RegExp(`^(?:async )?function ${name}\\(`, 'm').exec(source);

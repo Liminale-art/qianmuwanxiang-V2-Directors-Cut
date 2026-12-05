@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { htmlEscape } from '../qianmu-storyboard-utils.js';
-import { renderCreativeSocialCard, bindCreativeSocialEvents, resetCreativeSocialState } from '../qianmu-creative-social.js';
+import { renderCreativeSocialCard, bindCreativeSocialEvents, resetCreativeSocialState } from '../features/creative/qianmu-creative-social.js';
 
 const diary = { type: 'fourth_wall', form: 'diary', title: '页边留下的事', character: '林芷',
   entries: Array.from({ length: 7 }, (_, index) => ({ time: `十月${index + 1}日 · 夜`,
@@ -113,10 +113,10 @@ test('read-only long pages reuse local scroll restoration without persistence or
 });
 
 test('fourth-wall layout is modal-scoped, uses the normal prose scale and avoids clipping text', async () => {
-  const css = await readFile(new URL('../qianmu-creative-social.css', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../features/creative/qianmu-creative-social.css', import.meta.url), 'utf8');
   assert.match(css, /#story-director-modal \.sd-fourth-wall-prose\s*\{[^}]*font-size:\s*var\(--qm-type-body, 12px\)[^}]*line-height:\s*1\.85/);
   assert.match(css, /#story-director-modal \.sd-fourth-wall-prose p\s*\{[^}]*white-space:\s*pre-wrap[^}]*overflow-wrap:\s*anywhere/);
   assert.doesNotMatch(css, /\.sd-fourth-wall[^}]*-webkit-line-clamp/);
-  const source = await readFile(new URL('../qianmu-creative-social.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../features/creative/qianmu-creative-social.js', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /\b(?:fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|indexedDB|injectToInput|saveSettings)\b/);
 });

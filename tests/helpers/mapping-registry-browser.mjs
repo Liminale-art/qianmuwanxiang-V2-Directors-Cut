@@ -2,11 +2,11 @@
 export async function installMappingRegistryFixture({ receipts, namespace }) {
     const { openMappingRegistry } = await import('/features/storyboard/qianmu-storyboard-mapping-view.js');
     const { runMappingRegistry } = await import('/features/storyboard/qianmu-storyboard-mapping-registry.js');
-    const { runMappingImport } = await import('/qianmu-mapping-import.js');
+    const { runMappingImport } = await import('/features/mapping/qianmu-mapping-import.js');
     const { mappingHead } = await import('/features/storyboard/qianmu-storyboard-mapping-contract.js');
     const { inspectBundleMappingReceipt } = await import('/features/storyboard-bundle/qianmu-bundle-mappings.js');
-    const { createQianmuAppearanceSession } = await import('/qianmu-appearance-session.js');
-    const { updateAppearancePreferences } = await import('/qianmu-appearance-settings.js');
+    const { createQianmuAppearanceSession } = await import('/features/appearance/qianmu-appearance-session.js');
+    const { updateAppearancePreferences } = await import('/features/appearance/qianmu-appearance-settings.js');
     const createUrl = URL.createObjectURL.bind(URL), revokeUrl = URL.revokeObjectURL.bind(URL);
     URL.createObjectURL = blob => { const url = createUrl(blob); fixture.urls.push(url); return url; };
     URL.revokeObjectURL = url => { fixture.revoked.push(url); revokeUrl(url); };

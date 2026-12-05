@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 const base=await readFile(new URL('../style.css',import.meta.url),'utf8');
-const skins=await readFile(new URL('../qianmu-theme-skins.css',import.meta.url),'utf8');
+const skins=await readFile(new URL('../features/appearance/qianmu-theme-skins.css',import.meta.url),'utf8');
 const rule=(css,selector)=>{const start=css.indexOf(selector+' {');assert.notEqual(start,-1,selector);return css.slice(start+selector.length+2,css.indexOf('}',start));};
 const owner=':root dialog.popup:is(.sd-comfy-route-dialog,.sd-ensemble-target-dialog)';
 test('classic owned popup protects its own shell against the observed host-important surface without opting in host popups',()=>{

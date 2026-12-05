@@ -14,8 +14,8 @@ import {
 const source = await readFile(new URL('../qianmu-default-settings.js', import.meta.url), 'utf8') + await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const utilsSource = await readFile(new URL('../qianmu-storyboard-utils.js', import.meta.url), 'utf8');
 const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
-const classic = await readFile(new URL('../qianmu-classic-palettes.js', import.meta.url), 'utf8');
-const quickCommands = await readFile(new URL('../qianmu-hive-commands.js', import.meta.url), 'utf8');
+const classic = await readFile(new URL('../features/appearance/qianmu-classic-palettes.js', import.meta.url), 'utf8');
+const quickCommands = await readFile(new URL('../features/quick-wheel/qianmu-hive-commands.js', import.meta.url), 'utf8');
 
 // 更新后只沿用用户自定义入口，全部千幕 tab 均可自由选择，不设置可见的产品上限。
 assert.match(source, /quickWheelCustomOrder/);

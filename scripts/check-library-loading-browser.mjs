@@ -8,7 +8,7 @@ const require=createRequire(import.meta.url),{chromium}=require(process.env.QIAN
 const browser=await chromium.launch({channel:process.env.QIANMU_BROWSER_CHANNEL||undefined,headless:true});
 const checks=[],errors=[];let external=0;
 const deadline=setTimeout(()=>{void browser.close();},120000);
-const css=await readFile(new URL('../style.css',import.meta.url),'utf8')+'\n'+await readFile(new URL('../qianmu-theme-skins.css',import.meta.url),'utf8');
+const css=await readFile(new URL('../style.css',import.meta.url),'utf8')+'\n'+await readFile(new URL('../features/appearance/qianmu-theme-skins.css',import.meta.url),'utf8');
 const qa=new URL('../dist/local-qa/library-loading/',import.meta.url);await mkdir(qa,{recursive:true});
 try{
   const context=await browser.newContext(),page=await context.newPage();
@@ -23,7 +23,7 @@ try{
   await page.evaluate(async()=>{
     const [{createComfyLibraryController},{createComfyPoolController},{createCharacterArchiveController},{createQianmuAppearanceSession},settings,{applyQianmuIcons}]=await Promise.all([
       import('/qianmu-comfy-library-view.js'),import('/qianmu-comfy-pool-view.js'),import('/qianmu-character-archive-view.js'),
-      import('/qianmu-appearance-session.js'),import('/qianmu-appearance-settings.js'),import('/qianmu-icon-renderer.js')]);
+      import('/features/appearance/qianmu-appearance-session.js'),import('/features/appearance/qianmu-appearance-settings.js'),import('/qianmu-icon-renderer.js')]);
     window.updatePreferences=settings.updateAppearancePreferences;
     window.appearanceSettings={theme:'dark'};
     window.appearanceSession=createQianmuAppearanceSession({readSettings:()=>appearanceSettings,loadStyles:()=>({promise:Promise.resolve(true),cancel(){}})});
