@@ -16,12 +16,15 @@ addEventListener('keydown', event => { if (event.key === 'Escape') { if (YM.open
 const rmq = (kind, id) => id ? `<button type="button" class="ym-rm ym-rmq" data-rm-kind="${kind}" data-rm-id="${id}" aria-label="删除">×</button>` : '';
 const rm = (kind, id) => id ? `<button type="button" class="ym-rm" data-rm-kind="${kind}" data-rm-id="${id}" aria-label="删除">×</button>` : '';
 // 一键清空：顶栏「返回」后面的小字钮，把存照、心迹、年表连同待凝定的印象一起清掉。量大，所以点一下变「再点清空」，几秒内再点才清。
+// 「誊一份」也挪到左边、跟在清空后面：右边留给图标，顶栏正中（手机的前置摄像头、刘海那一块）空着。
 const clearButton = (() => {
     const exit = document.getElementById('ym-exit');
     if (!exit || typeof exit.before !== 'function' || typeof document.createElement !== 'function') return null;
     const left = document.createElement('span'), button = document.createElement('button');
     left.className = 'ymbar-l'; button.type = 'button'; button.id = 'ym-clear'; button.textContent = '清空'; button.setAttribute('aria-label', '清空存照、心迹与年表');
     exit.before(left); left.append(exit, button);
+    const exportButton = document.getElementById('ym-export');
+    if (exportButton) left.append(exportButton);
     return button;
 })();
 let clearTimer = 0;

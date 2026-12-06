@@ -17,7 +17,7 @@ html { scroll-behavior: smooth; }
 body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--hand); overflow-x: hidden; }
 .stage { max-width: 520px; margin: 0 auto; padding: 0 22px 120px; position: relative; }
 /* ---- 顶部：两个竖排大字作切换 ---- */
-.pin { position: sticky; top: 42px; z-index: 5; background: linear-gradient(var(--paper) 86%, transparent); }
+.pin { position: sticky; top: calc(42px + var(--ym-safe-top, 0px)); z-index: 5; background: linear-gradient(var(--paper) 86%, transparent); }
 .pin #ym-date { padding-inline: 0; }
 .pin .ym-cal { right: 0; }
 .switch { display: flex; justify-content: space-between; align-items: flex-start; padding: 18px 0 6px; }
@@ -90,10 +90,11 @@ body.ym-arriving :is(.ymbar, .pin, .chips, .end, .slip .no, .slip .sure, .slip .
 .chips button[aria-pressed="true"] { color: var(--ink); border-color: var(--red); }
 .end { text-align: center; font-size: 13px; color: var(--faint); letter-spacing: .5em; padding-top: 10px; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } .slip, .knot { opacity: 1; transform: none; } .drift > .ym-loose { opacity: .85; } }
-.ymbar { position: fixed; left: 0; right: 0; top: 0; height: 42px; z-index: 30; display: flex; justify-content: space-between; align-items: center; padding: 0 14px; }
+/* --ym-safe-top：手机刘海、前置摄像头那一条的高度，忆幕在外面量好写进来；顶栏整个往下让开 */
+.ymbar { position: fixed; left: 0; right: 0; top: 0; height: calc(42px + var(--ym-safe-top, 0px)); box-sizing: border-box; z-index: 30; display: flex; justify-content: space-between; align-items: center; padding: var(--ym-safe-top, 0px) 14px 0; }
 .ymbar button { all: unset; cursor: pointer; }
 .ymbar button:focus-visible { outline: 1px solid currentColor; outline-offset: 4px; }
-body { padding-top: 42px; }
+body { padding-top: calc(42px + var(--ym-safe-top, 0px)); }
 .empty { margin: 0; padding: 46px 22px; font-size: 14px; letter-spacing: .2em; opacity: .6; }
 .ymbar { background: linear-gradient(var(--paper) 78%, transparent); font-size: 12px; letter-spacing: .3em; color: var(--faint); }
 .ymbar #ym-theme { color: var(--red); }

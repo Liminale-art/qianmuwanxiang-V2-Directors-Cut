@@ -31,7 +31,7 @@ body::before { content: ''; position: fixed; inset: 0; pointer-events: none; z-i
 .title .slit { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--red); box-shadow: 0 0 18px 1px var(--red); transform-origin: top; animation: open 1.8s cubic-bezier(.7,0,.2,1) both; }
 @keyframes open { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 .title p { position: absolute; left: 22px; bottom: 26px; margin: 0; font-size: 12px; letter-spacing: .34em; color: var(--dim); writing-mode: vertical-rl; }
-.pin { position: sticky; top: 42px; z-index: 6; background: linear-gradient(var(--black) 82%, transparent); font-family: var(--label); }
+.pin { position: sticky; top: calc(42px + var(--ym-safe-top, 0px)); z-index: 6; background: linear-gradient(var(--black) 82%, transparent); font-family: var(--label); }
 .jump { display: flex; gap: 22px; padding: 12px 22px 4px; font-size: 12px; letter-spacing: .3em; }
 .jump button { all: unset; cursor: pointer; color: var(--dim); padding-bottom: 2px; border-bottom: 1px solid transparent; }
 .jump button.on { color: var(--bone); border-bottom-color: var(--red); }
@@ -92,12 +92,12 @@ h2 + .lead { padding: 0 22px 34px; margin: 0; font-size: 12px; color: var(--dim)
 .cell.now h3 { color: var(--bone); } .cell.now .on { color: var(--red); }
 .fin { padding: 90px 22px 140px; text-align: center; font-size: 12px; letter-spacing: .6em; color: var(--dim); }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
-.ymbar { position: fixed; left: 0; right: 0; top: 0; height: 42px; z-index: 30; display: flex; justify-content: space-between; align-items: center; padding: 0 14px;
+.ymbar { position: fixed; left: 0; right: 0; top: 0; height: calc(42px + var(--ym-safe-top, 0px)); box-sizing: border-box; z-index: 30; display: flex; justify-content: space-between; align-items: center; padding: var(--ym-safe-top, 0px) 14px 0;
   background: linear-gradient(var(--black) 70%, transparent); font-size: 12px; letter-spacing: .4em; color: var(--dim); font-family: var(--label); }
 .ymbar button { all: unset; cursor: pointer; }
 .ymbar button:focus-visible { outline: 1px solid currentColor; outline-offset: 4px; }
 .ymbar #ym-theme { color: var(--red); }
-body { padding-top: 42px; }
+body { padding-top: calc(42px + var(--ym-safe-top, 0px)); }
 .empty { margin: 0; padding: 46px 22px; font-size: 14px; letter-spacing: .2em; opacity: .6; color: var(--dim); }
 /*@@HEART_SHARED_CSS@@*/
 /* 删除单条：暗底上的一点灰，待确认时转红。 */

@@ -13,6 +13,23 @@ export const heartModeOf = value => value === 'paper' ? 'paper' : 'dark';
 // 千幕发行的心脏开场（页面与字体在千幕的 assets/heart-opening/）：装了千幕才有。心迹页的楷体先用它带的那份本地子集。
 export const HEART_OPENING = Symbol.for('qianmu.heart-opening.v1');
 export const heartOpeningBase = () => { const base = globalThis[HEART_OPENING]?.base; return typeof base === 'string' && base ? base : ''; };
+/** 手机顶上刘海、前置摄像头那一条的高度（px）。ST 的页面铺到刘海底下（viewport-fit=cover），
+ *  可内嵌页面里 env(safe-area-inset-top) 是 0，所以在外面量好，写进心迹页与开场的 --ym-safe-top，顶栏照它往下让。 */
+export function safeTopOf(document) {
+    try {
+        const probe = document.createElement('div');
+        probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none';
+        document.body.append(probe);
+        const value = Math.round(probe.getBoundingClientRect?.().height || 0);
+        probe.remove();
+        return Number.isFinite(value) && value > 0 ? value : 0;
+    } catch { return 0; }
+}
+/** 把量好的高度写进内嵌页面的根上（同源页面才写得进去）。 */
+export function applySafeTop(frame, document) {
+    const root = frame?.contentDocument?.documentElement;
+    if (root?.style?.setProperty) root.style.setProperty('--ym-safe-top', `${safeTopOf(document)}px`);
+}
 /** 补全每批几层：用户自己定，1–200，记在本机。 */
 export const fillPerOf = value => { const n = Number(value); return Number.isSafeInteger(n) && n >= 1 && n <= 200 ? n : FILL_BATCH_FLOORS; };
 const realDay = at => { const d = new Date(at); return `${d.getMonth() + 1}月${d.getDate()}日`; };
@@ -130,7 +147,7 @@ export function mountHeartView({ document = globalThis.document, storage = globa
         try {
             const data = { ...heartData((session.source || getState)(), floors, { fillPer: fillPer() }), mode, ...(replay && heartOpeningBase() ? { opening: true } : {}) }, signature = JSON.stringify(data);
             if (changedOnly && signature === fed || typeof frame?.contentWindow?.yimuRender !== 'function') return;
-            fontFace();
+            fontFace(); applySafeTop(frame, document);
             frame.contentWindow.yimuRender(data); fed = signature; renders++;
             if (session.prepare && !prepared && typeof frame.contentWindow.yimuPrepare === 'function') { prepared = true; frame.contentWindow.yimuPrepare(session.prepare); }
         } catch { /* 页面还没准备好：等它的 load */ }

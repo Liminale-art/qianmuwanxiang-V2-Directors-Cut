@@ -3,21 +3,32 @@
 // 开场在最上面一层的全屏内嵌框里；同时心迹页（素笺）在它底下备着：有心迹就停在心迹，只有存照就停在心间存照，
 // 把每一条的位置交给开场。开场点开、字落定以后淡掉，心迹页接着显示。暗场还是纸上跟着心迹页上选的那一种。
 // 心迹页顶栏的小图标可以再看一次（整个重来：心迹页也重新备一遍）。
-import { heartData, heartOpeningBase } from './heart-view.mjs';
+import { heartData, heartOpeningBase, applySafeTop } from './heart-view.mjs';
 
 const DAY_KEY = 'yimu:heart-opening-day:v1';
 const dayKey = at => { const d = new Date(at); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 
 /** 开场要的字。view：点开后落到哪一栏（有心迹落心迹，只有存照落心间存照）；
- *  floats：心脏周围浮现的竖排字，心间存照（firm）与还没凝定的印象；thoughts／impressions：落到页上的那几条（也拿来拼成心脏）。 */
+ *  floats：心脏周围浮现的竖排字（见 floatsOf）；thoughts／impressions：落到页上的那几条（也拿来拼成心脏）。 */
 export function openingInput(state = {}) {
     const data = heartData(state);
     return {
         view: data.thoughts.length ? 'heart' : 'diary',
-        floats: [...data.impressions.slice(0, 8).map(item => ({ say: item.say, firm: true })), ...data.loose.slice(0, 8).map(item => ({ say: item.text, firm: false }))],
+        floats: floatsOf(data, state.document?.recollect?.fragments),
         thoughts: data.thoughts.slice(0, 8).map(item => ({ say: item.say, about: item.about, when: `${item.when}${item.story ? ` · ${item.story}` : ''}` })),
         impressions: data.impressions.slice(0, 8).map(item => ({ say: item.say, about: `${item.about}${item.story ? ` · ${item.story}` : ''}` })),
     };
+}
+// 浮现的字：心间存照、还没凝定的印象（firm: false，更淡）、心迹、私忆（印象最深的在前），各至多八条。
+// 红的是心迹；这个聊天还没有心迹时，红的是确信的存照（心间存照页上盖红章的那一档），一条确信的都没有就是最近有动静的那一条存照。
+function floatsOf(data, fragments) {
+    const firm = data.impressions.slice(0, 8), sure = firm.some(item => item.sure === 3), thoughts = data.thoughts.slice(0, 8);
+    const redFirm = (item, index) => !thoughts.length && (sure ? item.sure === 3 : index === 0);
+    return [...firm.map((item, index) => ({ say: item.say, firm: true, ...redFirm(item, index) ? { red: true } : {} })),
+        ...data.loose.slice(0, 8).map(item => ({ say: item.text, firm: false })),
+        ...thoughts.map(item => ({ say: item.say, firm: true, red: true })),
+        ...(Array.isArray(fragments) ? [...fragments] : []).sort((a, b) => (b.strength || 0) - (a.strength || 0) || (b.at || 0) - (a.at || 0))
+            .map(item => item.gist || item.text).filter(Boolean).slice(0, 8).map(say => ({ say, firm: true }))];
 }
 /** 这个聊天能放开场：忆幕开着、聊天读进来了、已经写下过心迹或心间存照（印象凝定成存照才算）。 */
 export function openingReady(state) {
@@ -42,7 +53,10 @@ export function mountHeartOpening({ document = globalThis.document, storage = gl
         if (!frame || event.source !== frame.contentWindow) return;
         const type = event.data?.yimuOpening;
         // 开场页脚本跑完：交字；心迹页的位置已经到了就一并交过去（之后每排一次再交）
-        if (type === 'ready') { send({ yimuOpening: 'data', data: openingInput(getState()) }); if (geo) send({ yimuOpening: 'geometry', geo }); }
+        if (type === 'ready') {
+            applySafeTop(frame, document); // 顶栏让开刘海
+            send({ yimuOpening: 'data', data: openingInput(getState()) }); if (geo) send({ yimuOpening: 'geometry', geo });
+        }
         else if (type === 'expand') {
             heart.reveal({ lOff: Number(event.data.lOff) || 0, c: Number(event.data.c) || 0 });
             layer?.classList.add('ym-opening-leaving'); clearTimeout(leaving); leaving = setTimeout(remove, 900);

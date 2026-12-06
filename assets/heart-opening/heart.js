@@ -63,7 +63,7 @@ const list = (items, n) => (Array.isArray(items) ? items : []).map(item => clip(
 // thoughts／impressions：落到页上的那几条。心脏本身由这些字拼成。
 const VIEW = INPUT.view === 'diary' ? 'diary' : 'heart';
 const rows = items => (Array.isArray(items) ? items : []).filter(item => item?.say);
-const FLOATS = rows(INPUT.floats).map(item => ({say: clip(item.say, 80), firm: item.firm !== false})).slice(0, 16);
+const FLOATS = rows(INPUT.floats).map(item => ({say: clip(item.say, 80), firm: item.firm !== false, red: item.red === true})).slice(0, 16);
 const THOUGHTS = rows(INPUT.thoughts).slice(0, 4).map(item => ({say: String(item.say), about: clip(item.about, 12), when: clip(item.when, 16)}));
 const SLIPS = rows(INPUT.impressions).slice(0, 4).map(item => ({say: String(item.say), about: clip(item.about, 20)}));
 const DATA = {floats: FLOATS.map(f => f.say), landing: list((VIEW === 'diary' ? SLIPS : THOUGHTS).map(item => item.say), 8)};
@@ -926,8 +926,8 @@ function drawMarks(c) {
         ctx.beginPath(); ctx.arc(FCX, FCY, 9, 0, Math.PI * 2); ctx.moveTo(FCX - 15, FCY); ctx.lineTo(FCX + 15, FCY); ctx.moveTo(FCX, FCY - 15); ctx.lineTo(FCX, FCY + 15); ctx.stroke();
     }
 }
-// 跳起来一会儿还没点：心脏周围（前后两层）渐隐渐显竖排的心间存照与还没凝定的印象，大小随机，一个字一个字往下显出来。
-// 心迹不在这里先露，留到点开后落到页上。存照亮一些；还没凝定的印象更淡、字也小一些。
+// 跳起来一会儿还没点：心脏周围（前后两层）渐隐渐显竖排的心间存照、还没凝定的印象、心迹、私忆，大小随机，一个字一个字往下显出来。
+// 心迹是红的（还没有心迹时红的是确信的存照），其余亮白（纸上是墨）；还没凝定的印象更淡、字也小一些。
 // 一列放不下的长句按句读分列：标点处断开，一句一列，从右往左排（像竖写的信笺），最多三列，多出的句子不显；
 // 一句本身太长就在中间均匀断成几列。列尾的逗号、句号这类不竖排（竖着画位置不对），换列本身就是停顿；问号、叹号留着。
 const POOL = FLOATS.slice();
@@ -950,7 +950,7 @@ function updateFloats(c) {
     if (c >= 0 || !POOL.length || t < AWAKE_T + 1.4 || floats.length >= 4 || t < nextFloat) return;
     nextFloat = t + 1.5 + Math.random() * 1.3;
     if (poolAt % POOL.length === 0) POOL.sort(() => Math.random() - 0.5);
-    const {say, firm} = POOL[poolAt++ % POOL.length];
+    const {say, firm, red} = POOL[poolAt++ % POOL.length];
     // 字号先按一列估出列数：分成两三列的取小号，单列的长句不取最大的两档；还没凝定的印象最大取到 15
     const rough = floatColumns(say, 12), longest = Math.max(...rough.map(col => col.length)), pool = rough.length >= 3 ? SIZES.slice(0, 3) : rough.length === 2 ? SIZES.slice(0, 4) : longest > 8 ? SIZES.slice(0, 5) : SIZES;
     const sizes = firm ? pool : pool.filter(s => s <= 15), size = sizes[Math.floor(Math.random() ** 1.6 * sizes.length)], front = Math.random() < 0.42, lh = size * 1.16, gap = size * 1.75;
@@ -966,18 +966,19 @@ function updateFloats(c) {
         if (core > count * 0.2) continue;
         const l = x - wide - size / 2, r = x + size / 2;
         if (floats.some(f => l < f.r + 6 && f.l < r + 6 && y < f.y + f.tall + 10 && f.y < y + tall + 10)) continue;
-        floats.push({firm, cols, x, y, l, r, tall, size, lh, gap, front, born: t, hold: 2.4 + Math.random() * 2.2 + Math.max(0, count - 8) * 0.04,
+        floats.push({firm, red, cols, x, y, l, r, tall, size, lh, gap, front, born: t, hold: 2.4 + Math.random() * 2.2 + Math.max(0, count - 8) * 0.04,
             peak: (front ? 0.95 : 0.4 + Math.random() * 0.2) * (firm ? 1 : 0.62)});
         if (window.HeartSound) HeartSound.event('float', {pan: (x / W - 0.5) * 1.6});
         return;
     }
 }
 function drawFloats(front, c) {
-    const pal = PAL[mode], fade = c >= 0 ? 1 - smooth(c / 0.4) : 1, col = mode === 'dark' ? pal.tints[0] : pal.ink;
+    const pal = PAL[mode], fade = c >= 0 ? 1 - smooth(c / 0.4) : 1;
     ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     for (const f of floats) {
         if (f.front !== front) continue;
         const age = t - f.born, out = 1 - step(1.2 + f.hold, 2.8 + f.hold, age);
+        const col = f.red ? (mode === 'dark' ? [244, 86, 74] : pal.red) : (mode === 'dark' ? pal.tints[0] : pal.ink);
         ctx.font = `${f.size}px ${HAND}`; ctx.fillStyle = rgba(col, 1);
         ctx.shadowColor = mode === 'dark' ? rgba(col, f.firm ? 0.55 : 0.3) : 'transparent'; ctx.shadowBlur = mode === 'dark' ? 6 * DPR : 0;
         // 一列显完接下一列（从右往左）
@@ -1981,6 +1982,7 @@ window.__heart = {
     hold: () => { playing = false; }, play: () => { playing = true; if (window.HeartSound) HeartSound.pause(false); },
     seekClick: c => { playing = false; t = click + c; render(); },
     get t() { return t; }, get fps() { return Math.round(fps); }, N, veins: VEINS.length,
+    floats: () => floats.map(f => ({red: !!f.red, firm: f.firm, cols: f.cols.length, size: f.size})), pool: () => POOL.map(f => ({red: !!f.red, firm: f.firm})),
     get final() { return finalInfo && {lineDone: finalInfo.lineDone, fall: finalInfo.fall, endT: finalInfo.endT, slots: slots.length, knots: finalInfo.knots.length}; },
 };
 if (mode === 'paper') document.body.classList.add('paper');

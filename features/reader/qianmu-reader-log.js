@@ -5,7 +5,7 @@
 // 只存数字、最近对话的几句摘录与几句划线摘句，不存书的正文；不发任何请求。
 // R7（用户 2026-11-30）：每天每本书各读了多久、多少字（daily），每本书第一次读的时刻（first），和每位书友聊过几句（said），
 // 划线摘句（quotes，首页「今日摘句」用），以及自然达成的印记（marks，只有文字）。
-import { createUsageTracker, normalizeUsage, usageSummary, dayKey, zoneShift } from '../usage/qianmu-usage-tracker.js?v=1.59.664';
+import { createUsageTracker, normalizeUsage, usageSummary, dayKey, zoneShift } from '../usage/qianmu-usage-tracker.js?v=1.59.665';
 import { newMarks, READER_MARKS } from './qianmu-reader-marks.js';
 
 export const READ_JUMP_CHARS = 12000;

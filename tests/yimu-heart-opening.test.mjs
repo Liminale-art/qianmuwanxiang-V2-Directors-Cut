@@ -29,10 +29,10 @@ const chat = (thoughts = 2, impressions = 1) => ({ snapshot: { name: '阿澈', u
 test('the opening is handed the chat\'s own words: floats from impressions and unsettled notes, and the entries that land on the page', () => {
     const input = openingInput(chat());
     assert.equal(input.view, 'heart', '有心迹：落到心迹');
-    assert.deepEqual(input.floats, [{ say: '示例存照。', firm: true }, { say: '还没凝定的一笔', firm: false }], '浮现的是存照与还没凝定的印象，心迹不先露');
+    assert.deepEqual(input.floats, [{ say: '示例存照。', firm: true }, { say: '还没凝定的一笔', firm: false }, { say: '示例心迹1。', firm: true, red: true }, { say: '示例心迹0。', firm: true, red: true },
+        { say: '深的大意', firm: true }, { say: '浅的一段', firm: true }], '浮现的是存照、还没凝定的印象、心迹（红）、私忆（印象深的在前，有大意用大意）');
     assert.deepEqual(input.thoughts, [{ say: '示例心迹1。', about: '对自己', when: '12月2日' }, { say: '示例心迹0。', about: '对小满', when: '12月1日 · 三月初四' }], '新的在前；故事里的日子跟在后面，同心迹页');
     assert.deepEqual(input.impressions, [{ say: '示例存照。', about: '小满' }]);
-    assert.equal('privates' in input, false, '私忆不再浮现');
     assert.equal(openingInput(chat(20)).thoughts.length, 8);
     assert.equal(openingInput(chat(0)).view, 'diary', '只有存照：落到心间存照');
     assert.deepEqual(openingInput({}), { view: 'diary', floats: [], thoughts: [], impressions: [] });
@@ -170,4 +170,12 @@ test('the heart entry stays hidden until the chat has something for the page, an
     const root = new URL('../assets/heart-opening/', import.meta.url), html = await readFile(new URL('index.html', root), 'utf8'), page = await readFile(new URL('heart.js', root), 'utf8');
     assert.match(html, /<p class="hint" id="op-hint" hidden>误入一方阈限 · 建议佩戴<span class="ear">🎧<\/span><\/p>/);
     assert.match(page, /const HINT_KEY = 'qianmu:heart-hint:v1'/); assert.match(page, /post\('started'\); showHint\(\);/);
+});
+
+test('floats keep a red accent: the thoughts are red; with no thoughts, the settled impressions, or the newest one when none is settled', () => {
+    const base = chat(0), heart = base.document.heart, own = { id: 'i2', about: '小满', text: '认定的一条。', days: [{ day: '第5天', text: '看见的', at: 5 }], at: 5, updatedAt: 1, own: true };
+    const red = state => openingInput(state).floats.filter(item => item.red).map(item => item.say);
+    assert.deepEqual(red(base), ['示例存照。'], '没有心迹、也没有确信的：最近那条存照是红的');
+    assert.deepEqual(red({ ...base, document: { ...base.document, heart: { ...heart, impressions: [...heart.impressions, own] } } }), ['认定的一条。'], '有确信的存照：只有它是红的');
+    assert.deepEqual(red(chat()), ['示例心迹1。', '示例心迹0。'], '有心迹：红的只有心迹');
 });
