@@ -58,7 +58,7 @@ test('the committed bundle matches the sources', { skip: !existsSync(fileURLToPa
 
 test('忆幕 loads its single-file bundle, which is self-contained and listed for installation', async () => {
   const manifest = JSON.parse(await read('yimu/manifest.json'));
-  assert.equal(manifest.js, 'index.bundle.mjs?v=' + manifest.version);
+  assert.equal(manifest.js, 'loader.mjs?v=' + manifest.version); assert.equal(manifest.css, undefined);
   const bundle = await read('yimu/index.bundle.mjs');
   assert.ok(!/from\s*["']\.\.?\//.test(bundle), 'no local imports remain');
   assert.ok(!bundle.includes('import.meta.url'));
