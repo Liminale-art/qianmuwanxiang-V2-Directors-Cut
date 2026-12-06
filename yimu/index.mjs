@@ -5,6 +5,7 @@ import { readYimuServiceRelease } from './release-version.mjs';
 import { createView, mountEntries } from './view.mjs';
 import { COMPANION_READY } from './companion-runtime.mjs';
 import { createJournal } from './journal.mjs';
+import { mountHeartOpening } from './heart-opening.mjs';
 
 let instance = null;
 export function boot() {
@@ -14,7 +15,7 @@ export function boot() {
         const saved = globalThis.SillyTavern.getContext().extensionSettings?.yimu;
         return { showShortcut: saved?.showShortcut === true, ...(Number.isSafeInteger(saved?.manualBatchFloors) ? { manualBatchFloors: saved.manualBatchFloors } : {}) };
     };
-    let removeEntries = null, settledService = null, pending = null;
+    let removeEntries = null, settledService = null, pending = null, opening = null;
     const host = createHost();
     // 日志只在本机浏览器里：整理与每轮生成各记一笔，供「管理」页查看。
     const journal = createJournal();
@@ -24,8 +25,10 @@ export function boot() {
         if (status && status !== 'checking') settledService = state.service;
         const shown = status === 'checking' && !state.loading && settledService ? { ...state, service: settledService } : state;
         removeEntries?.update(ui, shown);
+        // 心脏开场：每天第一次进到有心迹的聊天时放一次（装了千幕才有）
+        opening?.check(state);
         // 面板关着时不整页重画（一轮生成会报好几次状态，每次都要重排全部记忆卡片）：只记下最新状态，打开时画一次。
-        if (view.isOpen?.() === false) { pending = { ...shown, ui }; return; }
+        if (view.isOpen?.() === false) { pending = { ...shown, ui }; view.heart?.update(); return; }
         pending = null; view.render({ ...shown, ui });
     };
     const view = createView({ connectionApi: host.connectionApi, journal, onNotice: notify, floors: onUpdate => host.floors(onUpdate), onAction: async (type, payload) => {
@@ -57,6 +60,7 @@ export function boot() {
         void controller.refresh(warm ? { quiet: true, auto: false } : {});
     };
     removeEntries = mountEntries(open);
+    opening = mountHeartOpening({ heart: view.heart, getState: () => controller.state });
     render(controller.state);
     const unsubscribe = host.subscribe((name, args) => controller.event(name, args));
     const focus = () => { void controller.refresh({ quiet: true, auto: false }); };
@@ -65,7 +69,7 @@ export function boot() {
     const interceptor = (...args) => controller.intercept(...args);
     globalThis.yimuGenerationInterceptor = interceptor;
     const dispose = () => {
-        controller.destroy(); unsubscribe(); removeEntries(); view.destroy();
+        opening.destroy(); controller.destroy(); unsubscribe(); removeEntries(); view.destroy();
         globalThis.removeEventListener('focus', focus);
         globalThis.removeEventListener(COMPANION_READY, focus);
         globalThis.removeEventListener('pagehide', dispose);

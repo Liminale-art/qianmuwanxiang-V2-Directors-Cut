@@ -516,7 +516,7 @@ test('word lists are remembered per text and callers that extend one work on the
 test('a closed panel is not repainted and a quiet refresh does not probe a service it has just confirmed', async () => {
     const { readFile } = await import('node:fs/promises');
     const [entry, runtime, view] = await Promise.all(['index.mjs', 'runtime.mjs', 'view.mjs'].map(name => readFile(new URL(`../yimu/${name}`, import.meta.url), 'utf8')));
-    assert.match(entry, /if \(view\.isOpen\?\.\(\) === false\) \{ pending = \{ \.\.\.shown, ui \}; return; \}/);
+    assert.match(entry, /if \(view\.isOpen\?\.\(\) === false\) \{ pending = \{ \.\.\.shown, ui \}; view\.heart\?\.update\(\); return; \}/, '面板关着时只把新状态交给开着的心迹页（心脏开场打开的那一页）');
     assert.match(entry, /view\.open\(\);\s*if \(pending\) \{ const state = pending; pending = null; view\.render\(state\); \}/, 'the latest state is painted when the panel opens');
     assert.match(view, /render, open, close, isOpen: \(\) => opened,/);
     assert.match(runtime, /if \(quiet && probe && !serviceFresh\(\)\) await checkService\(\);/);

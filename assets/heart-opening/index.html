@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>心迹</title>
+<!-- 随包带的本地字体子集（常用字＋墙上的字）：页面一打开就开始取 -->
+<link rel="preload" href="fonts/serif-sc-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/wenkai-400.woff2" as="font" type="font/woff2" crossorigin>
+<!-- 子集里没有的生僻字：楷体再从字体服务补，取不到就用本机字体；不挡住页面 -->
+<link rel="stylesheet" href="https://fontsapi.zeoseven.com/292/main/result.css" media="print" onload="this.media='all'">
+<style>
+@font-face { font-family: "QM Serif"; src: url("fonts/serif-sc-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "QM WenKai"; src: url("fonts/wenkai-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+:root { --paper: #f1ece2; --faint: #8b8479; --hand: "QM WenKai", "LXGW WenKai", "Kaiti SC", "STKaiti", "KaiTi", "Songti SC", "Noto Serif SC", serif; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #07080a; -webkit-tap-highlight-color: transparent; }
+body.paper { background: var(--paper); }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.bar { position: fixed; left: 0; right: 0; top: 0; height: 42px; padding: env(safe-area-inset-top) 14px 0; display: flex; justify-content: space-between; align-items: center;
+  font: 12px/1 var(--hand); letter-spacing: .3em; color: rgba(238, 234, 226, .5); z-index: 2; pointer-events: none; }
+body.paper .bar { color: var(--faint); }
+.bar button { all: unset; cursor: pointer; pointer-events: auto; padding: 8px 0; }
+.bar button:focus-visible { outline: 1px solid currentColor; outline-offset: 4px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="bar"><button id="op-exit" type="button" aria-label="退出">← 回去</button><button id="op-sound" type="button" aria-pressed="true">有声</button></div>
+<script src="sound.js"></script>
+<script src="thread-art.js"></script>
+<script src="model.js"></script>
+<script src="heart.js"></script>
+</body>
+</html>

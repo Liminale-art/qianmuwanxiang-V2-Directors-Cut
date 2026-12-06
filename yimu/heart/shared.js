@@ -350,5 +350,11 @@ window.yimuRender = raw => {
     if (!YM.anchor) { YM.anchor = dayStart(Date.now()); YM.month = YM.anchor; }
     repaint();
 };
+// 从心脏开场接过来时：停在最近写下心迹的那一天
+window.yimuFocusLatest = () => {
+    const at = Math.max(...YM.raw.thoughts.map(item => item.at).filter(Number.isFinite));
+    if (!Number.isFinite(at)) return;
+    YM.mode = 'day'; YM.anchor = dayStart(at); YM.month = YM.anchor; YM.open = false; repaint();
+};
 // 告诉外面可以交数据了（不等字体文件下完）
 tell('ready');

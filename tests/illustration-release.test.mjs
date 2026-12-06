@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {posix} from 'node:path';
 import {collectReleaseFiles,buildRelease} from '../scripts/build-release.mjs';
 
-const root=new URL('../',import.meta.url),version='1.59.662',viewVersion='1.59.441';
+const root=new URL('../',import.meta.url),version='1.59.663',viewVersion='1.59.441';
 const edge=(parent,...children)=>children.map(child=>[parent,`features/gallery/qianmu-${child}.js`]);
 const affectedEdges=[
   ...edge('index.js','image-info-view','gallery-collections-view','gallery-taxonomy','gallery-summary'),

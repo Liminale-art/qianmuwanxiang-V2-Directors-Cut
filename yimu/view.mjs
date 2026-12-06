@@ -1451,7 +1451,7 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
         }
     });
     return {
-        render, open, close, isOpen: () => opened,
+        render, open, close, isOpen: () => opened, heart,
         destroy() { if (destroyed) return; close(); destroyed = true; scopeGeneration++; clearTimeout(settingsTimer); clearTimeout(deleteTimer); manage.destroy(); heart.destroy(); variablesView.destroy(); recollectView.destroy(); unsubscribeRetrieval(); theme.destroy(); navigation.destroy(); versionBadge.destroy(); promptView.destroy(); contextRulesView.destroy(); apiView?.destroy(); story.destroy(); backup.destroy(); retrieval.destroy(); backdrop.remove(); dialog.remove(); cards.clear(); edits.clear(); groups.clear(); },
     };
 }
