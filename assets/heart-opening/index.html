@@ -21,14 +21,23 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: non
 body.paper .bar { color: var(--faint); }
 .bar button { all: unset; cursor: pointer; pointer-events: auto; padding: 8px 0; }
 .bar button:focus-visible { outline: 1px solid currentColor; outline-offset: 4px; }
+/* 第一次打开时两只手底下的一行小字：慢慢显出，指尖对上时淡掉，之后不再出现 */
+.hint { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 11vh); margin: 0; text-align: center; pointer-events: none; z-index: 2;
+  font: 12px/1.6 var(--hand); letter-spacing: .32em; text-indent: .32em; color: rgba(238, 234, 226, .62); opacity: 0; transition: opacity 2.4s ease; }
+.hint.on { opacity: 1; }
+.hint.off { opacity: 0; transition-duration: 1.2s; }
+body.paper .hint { color: var(--faint); }
+/* 耳机是彩色的表情字：去色、压淡，和字一个调子 */
+.hint .ear { filter: grayscale(1); opacity: .75; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div class="bar"><button id="op-exit" type="button" aria-label="退出">← 回去</button><button id="op-sound" type="button" aria-pressed="true">有声</button></div>
-<script src="sound.js"></script>
-<script src="thread-art.js"></script>
-<script src="model.js"></script>
-<script src="heart.js"></script>
+<p class="hint" id="op-hint" hidden>误入一方阈限 · 建议佩戴<span class="ear">🎧</span></p>
+<script src="sound.js?v=1.59.664"></script>
+<script src="thread-art.js?v=1.59.664"></script>
+<script src="model.js?v=1.59.664"></script>
+<script src="heart.js?v=1.59.664"></script>
 </body>
 </html>

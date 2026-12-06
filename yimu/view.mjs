@@ -16,7 +16,7 @@ import { mountContextRulesView } from './context-view.mjs';
 import { renderSceneLabels, editableMemoryText, editedMemoryValue } from './scene-view.mjs';
 import { mountRetrievalView } from './retrieval-view.mjs';
 import { mountManageView } from './manage-view.mjs';
-import { mountHeartView } from './heart-view.mjs';
+import { mountHeartView, heartEmpty } from './heart-view.mjs';
 import { mountVariableView } from './variable-view.mjs';
 import { mountRecollectView } from './recollect-view.mjs';
 import { memoryWarmth, FADING, SUNKEN } from './decay.mjs';
@@ -201,7 +201,7 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
     const closeButton = iconButton('关闭忆幕', 'close', () => close(), 'ym-close');
     // 心迹与观察日记的入口：面板右上角、关闭按钮前的一支羽毛笔。点开就是全屏的独立页面（自带两套主题，不跟随忆幕的主题）。
     const heart = mountHeartView({ document, getFloors: floors, getState: () => state, onAction: (type, payload) => dispatch(type, payload), onNotice });
-    const heartEntry = iconButton('心迹与心间存照', 'loveletter', () => heart.open(), 'ym-heart-entry');
+    const heartEntry = iconButton('心迹与心间存照', 'loveletter', () => heart.enter(), 'ym-heart-entry');
     const headerActions = el('div', 'ym-actions ym-header-actions');
     headerActions.append(backButton, heartEntry, closeButton);
     header.append(heading, headerActions);
@@ -896,7 +896,9 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
             }));
         }
         addManual.disabled = !available;
-        search.disabled = filter.disabled = !available; heartEntry.hidden = !state.snapshot; // 打开了聊天就在：读不到记忆（服务端待更新等）时页面是空的，但入口不该跟着消失
+        // 心迹入口：读到了记忆、而这个聊天还没有存照、印象、心迹、年表时不显示（第一次有了才出现）；
+        // 读不到记忆（服务端待更新等）时照常显示，入口不跟着消失。
+        search.disabled = filter.disabled = !available; heartEntry.hidden = !state.snapshot || heartEmpty(state);
         selectToggle.disabled = !available || Boolean(state.busy) && !selecting;
         // 冷却开关关着时，间隔层数那一格变灰（值照存）。
         for (const [key, control] of controls) control.input.disabled = !available || key === 'recallCooldown' && settingValue('recallCooldownEnabled') !== true;

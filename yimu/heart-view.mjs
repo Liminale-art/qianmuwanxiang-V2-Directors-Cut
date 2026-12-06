@@ -7,6 +7,9 @@ import { gradeOf, SURE_WORDS, citedTraces } from './heart-contract.mjs';
 import { fillPlan, FILL_BATCH_FLOORS } from './core.mjs';
 
 const THEME_KEY = 'yimu:heart-theme:v1', FILL_PER_KEY = 'yimu:heart-fill-per:v1';
+// 素笺的明暗：暗场（默认）或纸上，在心迹页右上角换，记在本机；心脏开场也跟着它。
+const MODE_KEY = 'yimu:heart-mode:v1';
+export const heartModeOf = value => value === 'paper' ? 'paper' : 'dark';
 // 千幕发行的心脏开场（页面与字体在千幕的 assets/heart-opening/）：装了千幕才有。心迹页的楷体先用它带的那份本地子集。
 export const HEART_OPENING = Symbol.for('qianmu.heart-opening.v1');
 export const heartOpeningBase = () => { const base = globalThis[HEART_OPENING]?.base; return typeof base === 'string' && base ? base : ''; };
@@ -48,6 +51,13 @@ export function heartData(state = {}, floors = null, { fillPer = FILL_BATCH_FLOO
         // 存的时候按楼层从早到晚排好（同层按记下的先后），这里整体倒过来。
         events: [...(heart.events || [])].reverse().map(item => ({ id: item.id, title: item.title, text: item.text, date: item.date || '', when: realDay(item.at), floor: item.floor, at: item.at })),
     };
+}
+/** 读到了这个聊天的记忆，而心迹页上什么都没有（存照、还没凝定的印象、心迹、年表都没有）：面板上的心迹入口不显示。读不到记忆时不算空。 */
+export function heartEmpty(state = {}) {
+    const document = state.document;
+    if (!document || typeof document !== 'object' || state.error) return false;
+    const heart = document.heart || {}, has = list => Array.isArray(list) && list.length > 0;
+    return !has(heart.impressions) && !has(heart.thoughts) && !has(heart.events) && !(Array.isArray(document.observations) && document.observations.some(item => !item.used));
 }
 const THOUGHT_LABELS = { you: name => `对${name}`, self: () => '对自己', others: name => `对${name}`, books: name => `读${/[《》]/.test(name) ? name : `《${name}》`}` };
 
@@ -98,10 +108,11 @@ function saveFile(name, text, document) {
 export function mountHeartView({ document = globalThis.document, storage = globalThis.localStorage ?? null, getState = () => ({}), getFloors = () => null, onAction = async () => false, themes = HEART_THEMES, save = saveFile, onNotice = () => {} } = {}) {
     if (!document?.createElement) throw new TypeError('心迹页缺少文档容器');
     const view = document.defaultView || globalThis;
-    let layer = null, frame = null, opened = false, fed = '', floors = null, replay = null;
-    // 这一次打开的方式（心脏开场打开时才有）：source 取状态、theme 这次用哪套、hidden 先在底下备着、prepare 让页面备好并交出位置
+    let layer = null, frame = null, opened = false, fed = '', floors = null, replay = null, entry = null;
+    // 这一次打开的方式（心脏开场打开时才有）：source 取状态、theme 这次用哪套、hidden 先在底下备着、prepare 让页面停在哪一栏（heart／diary）并交出位置
     let session = {}, prepared = false;
     const saved = () => { try { return storage?.getItem(THEME_KEY) || ''; } catch { return ''; } };
+    let mode = (() => { try { return heartModeOf(storage?.getItem(MODE_KEY)); } catch { return 'dark'; } })();
     let themeId = themes.some(theme => theme.id === saved()) ? saved() : themes[0].id;
     const current = () => themes.find(theme => theme.id === (session.theme || themeId)) || themes[0];
     const fontFace = () => {
@@ -117,11 +128,11 @@ export function mountHeartView({ document = globalThis.document, storage = globa
     let renders = 0;
     const feed = ({ changedOnly = false } = {}) => {
         try {
-            const data = { ...heartData((session.source || getState)(), floors, { fillPer: fillPer() }), ...(replay && heartOpeningBase() ? { opening: true } : {}) }, signature = JSON.stringify(data);
+            const data = { ...heartData((session.source || getState)(), floors, { fillPer: fillPer() }), mode, ...(replay && heartOpeningBase() ? { opening: true } : {}) }, signature = JSON.stringify(data);
             if (changedOnly && signature === fed || typeof frame?.contentWindow?.yimuRender !== 'function') return;
             fontFace();
             frame.contentWindow.yimuRender(data); fed = signature; renders++;
-            if (session.prepare && !prepared && typeof frame.contentWindow.yimuPrepare === 'function') { prepared = true; frame.contentWindow.yimuPrepare(); }
+            if (session.prepare && !prepared && typeof frame.contentWindow.yimuPrepare === 'function') { prepared = true; frame.contentWindow.yimuPrepare(session.prepare); }
         } catch { /* 页面还没准备好：等它的 load */ }
     };
     function show() {
@@ -131,7 +142,8 @@ export function mountHeartView({ document = globalThis.document, storage = globa
         // 页面脚本一跑完就发 ready，这时就把数据交过去；load 要等字体文件都下完（新内容里的新字要另取字体分片），
         // 等它才交会让页面空着好几秒。load 只做兜底：ready 已经交过就不重画。
         next.addEventListener('load', () => feed({ changedOnly: true }));
-        next.srcdoc = current().html;
+        // 明暗在页面一出来时就对（不等数据交过去再换，免得闪一下）
+        next.srcdoc = current().html.replace('<html', `<html data-mode="${mode}"`);
         if (frame) frame.remove();
         frame = next; fed = ''; prepared = false; layer.append(frame);
     }
@@ -142,6 +154,12 @@ export function mountHeartView({ document = globalThis.document, storage = globa
         else if (type === 'exit') close();
         else if (type === 'geometry') { if (session.prepare) session.onGeometry?.(event.data.geo); }
         else if (type === 'opening') replay?.();
+        else if (type === 'mode') {
+            // 页面自己已经换好了；这里记下，之后交的数据与开场都照它
+            mode = heartModeOf(event.data.mode);
+            try { storage?.setItem(MODE_KEY, mode); } catch { /* 记不下就只在这次生效 */ }
+            feed({ changedOnly: true });
+        }
         else if (type === 'export') void exportPage();
         else if (type === 'remove') {
             const { kind, id } = event.data;
@@ -192,7 +210,7 @@ export function mountHeartView({ document = globalThis.document, storage = globa
     }
     async function exportPage() {
         try {
-            const state = (session.source || getState)(), data = heartData(state, floors), now = new Date();
+            const state = (session.source || getState)(), data = { ...heartData(state, floors), mode }, now = new Date();
             // 头像换成内嵌的图，离线也能看；取不到就不带头像。
             try { data.avatar = await inlineImage(data.avatar, view); } catch (error) { console.warn('[忆幕] 导出时没取到头像', error); data.avatar = ''; }
             const name = `心迹-${String(data.char || '未名').replace(/[\\/:*?"<>|]/g, '_')}-${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}.html`;
@@ -208,11 +226,11 @@ export function mountHeartView({ document = globalThis.document, storage = globa
         if (opened) return;
         opened = true;
         session = { source: typeof options.getState === 'function' ? options.getState : null, theme: themes.some(theme => theme.id === options.theme) ? options.theme : '',
-            prepare: options.prepare === true, onGeometry: typeof options.onGeometry === 'function' ? options.onGeometry : null };
+            prepare: options.prepare === 'heart' || options.prepare === 'diary' ? options.prepare : '', onGeometry: typeof options.onGeometry === 'function' ? options.onGeometry : null };
         layer = document.createElement('div'); layer.className = 'ym-heart-layer'; layer.setAttribute('role', 'dialog'); layer.setAttribute('aria-label', '心迹与心间存照');
         if (options.hidden === true) { layer.style.visibility = 'hidden'; layer.style.pointerEvents = 'none'; }
-        // 忆幕的面板是顶层对话框：全屏页放进同一个对话框里才能盖在它上面；找不到就放进页面。
-        (document.querySelector?.('#yimu-dialog[open]') || document.body).append(layer);
+        // 直接放进页面：忆幕面板自己是一层（z 2147482000，里面又是 z 1 的层叠），放进面板里就盖不过千幕的便笺浮层（2147483002）
+        document.body.append(layer);
         view.addEventListener?.('message', onMessage);
         show();
     }
@@ -225,13 +243,19 @@ export function mountHeartView({ document = globalThis.document, storage = globa
     function reveal(arrival = {}) {
         if (!opened || !layer) return false;
         layer.style.visibility = ''; layer.style.pointerEvents = '';
-        session = { ...session, prepare: false, onGeometry: null };
+        session = { ...session, prepare: '', onGeometry: null };
         try { frame?.contentWindow?.yimuArrive?.(arrival); } catch (error) { console.warn('[忆幕] 心迹页没有接上开场', error); }
         return true;
     }
     /** 面板状态变了就来问一次：页面开着、数据确实变了才重交。 */
     const update = () => { if (opened) feed({ changedOnly: true }); };
-    return { open, close, update, reveal, get opened() { return opened; }, get theme() { return themeId; }, get hidden() { return !!layer && layer.style.visibility === 'hidden'; },
-        // 心迹页上「再看一次开场」：给了才显那个小图标
-        set replay(fn) { replay = typeof fn === 'function' ? fn : null; }, destroy: close };
+    /** 从面板的心迹入口打开：心脏开场今天要放就放（它会在底下备好心迹页），否则直接打开。 */
+    function enter() {
+        let played = false;
+        try { played = entry?.() === true; } catch (error) { console.warn('[忆幕] 心脏开场没有放起来', error); }
+        if (!played) open();
+    }
+    return { open, close, update, reveal, enter, get opened() { return opened; }, get theme() { return themeId; }, get mode() { return mode; }, get hidden() { return !!layer && layer.style.visibility === 'hidden'; },
+        // 心迹页上「再看一次开场」：给了才显那个小图标；entry：入口点开时先问它要不要放开场
+        set replay(fn) { replay = typeof fn === 'function' ? fn : null; }, set entry(fn) { entry = typeof fn === 'function' ? fn : null; }, destroy: close };
 }

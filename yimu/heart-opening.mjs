@@ -1,24 +1,30 @@
-// 素笺心脏开场：每天第一次进到开着忆幕、已经写下过心迹的聊天时放一次。页面与素材随千幕发行（见 heart-view.mjs 的 HEART_OPENING），
-// 只装了忆幕就没有开场。开场在最上面一层的全屏内嵌框里，字用这个聊天的心迹、心间存照、私忆；
-// 同时心迹页（素笺）在它底下备着、停在心迹，把每条心迹与红线的位置交给开场。开场点开、字落定以后淡掉，心迹页接着显示。
+// 素笺心脏开场：每天第一次从忆幕的心迹入口打开、而这个聊天已经有心迹或心间存照时放一次（不是一进聊天就放）。
+// 页面与素材随千幕发行（见 heart-view.mjs 的 HEART_OPENING），只装了忆幕就没有开场，入口照常直接打开心迹页。
+// 开场在最上面一层的全屏内嵌框里；同时心迹页（素笺）在它底下备着：有心迹就停在心迹，只有存照就停在心间存照，
+// 把每一条的位置交给开场。开场点开、字落定以后淡掉，心迹页接着显示。暗场还是纸上跟着心迹页上选的那一种。
 // 心迹页顶栏的小图标可以再看一次（整个重来：心迹页也重新备一遍）。
 import { heartData, heartOpeningBase } from './heart-view.mjs';
 
 const DAY_KEY = 'yimu:heart-opening-day:v1';
 const dayKey = at => { const d = new Date(at); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 
-/** 开场要的字：心间存照、心迹（带「谁」「何时」，同心迹页上的写法）、私忆（印象最深的在前），各取八条。 */
+/** 开场要的字。view：点开后落到哪一栏（有心迹落心迹，只有存照落心间存照）；
+ *  floats：心脏周围浮现的竖排字，心间存照（firm）与还没凝定的印象；thoughts／impressions：落到页上的那几条（也拿来拼成心脏）。 */
 export function openingInput(state = {}) {
-    const data = heartData(state), fragments = state.document?.recollect?.fragments;
+    const data = heartData(state);
     return {
-        impressions: data.impressions.slice(0, 8).map(item => item.say),
+        view: data.thoughts.length ? 'heart' : 'diary',
+        floats: [...data.impressions.slice(0, 8).map(item => ({ say: item.say, firm: true })), ...data.loose.slice(0, 8).map(item => ({ say: item.text, firm: false }))],
         thoughts: data.thoughts.slice(0, 8).map(item => ({ say: item.say, about: item.about, when: `${item.when}${item.story ? ` · ${item.story}` : ''}` })),
-        privates: (Array.isArray(fragments) ? [...fragments] : []).sort((a, b) => (b.strength || 0) - (a.strength || 0) || (b.at || 0) - (a.at || 0))
-            .map(item => item.gist || item.text).filter(Boolean).slice(0, 8),
+        impressions: data.impressions.slice(0, 8).map(item => ({ say: item.say, about: `${item.about}${item.story ? ` · ${item.story}` : ''}` })),
     };
 }
-/** 这个聊天能放开场：忆幕开着、聊天读进来了、已经写下过心迹。 */
-export const openingReady = state => state?.document?.enabled === true && !!state.snapshot && !state.loading && !state.error && (state.document.heart?.thoughts?.length || 0) > 0;
+/** 这个聊天能放开场：忆幕开着、聊天读进来了、已经写下过心迹或心间存照（印象凝定成存照才算）。 */
+export function openingReady(state) {
+    if (state?.document?.enabled !== true || !state.snapshot || state.loading || state.error) return false;
+    const data = heartData(state);
+    return data.thoughts.length > 0 || data.impressions.length > 0;
+}
 
 export function mountHeartOpening({ document = globalThis.document, storage = globalThis.localStorage ?? null, heart, getState = () => ({}), base = heartOpeningBase, now = () => Date.now() } = {}) {
     if (!document?.createElement || !heart) throw new TypeError('心脏开场缺少文档容器或心迹页');
@@ -44,25 +50,28 @@ export function mountHeartOpening({ document = globalThis.document, storage = gl
         else if (type === 'exit') { remove(); heart.close(); }
     }
     function play() {
-        const at = base();
+        const at = base(), state = getState();
         if (!at || layer) return false;
-        layer = document.createElement('div'); layer.className = 'ym-opening-layer'; layer.setAttribute('role', 'dialog'); layer.setAttribute('aria-label', '心迹');
+        const mode = heart.mode === 'paper' ? 'paper' : 'dark', input = openingInput(state);
+        layer = document.createElement('div'); layer.className = `ym-opening-layer${mode === 'paper' ? ' ym-opening-paper' : ''}`; layer.setAttribute('role', 'dialog'); layer.setAttribute('aria-label', '心迹');
         frame = document.createElement('iframe'); frame.className = 'ym-opening-frame'; frame.setAttribute('title', '心迹'); frame.setAttribute('allow', 'autoplay');
-        frame.src = new URL('index.html', at).href;
+        const url = new URL('index.html', at); url.searchParams.set('mode', mode);
+        frame.src = url.href;
         layer.append(frame);
         // 心迹页先在底下备着（同一个容器里低一层）；已经开着就整个重来
         if (heart.opened) heart.close();
-        heart.open({ getState, theme: 'sujian', hidden: true, prepare: true, onGeometry: next => { geo = next; send({ yimuOpening: 'geometry', geo }); } });
+        heart.open({ getState, theme: 'sujian', hidden: true, prepare: input.view, onGeometry: next => { geo = next; send({ yimuOpening: 'geometry', geo }); } });
         view.addEventListener?.('message', onMessage);
-        (document.querySelector?.('#yimu-dialog[open]') || document.body).append(layer);
+        document.body.append(layer);
         return true;
     }
-    /** 状态变了来问一次：今天还没放过、这个聊天能放、心迹页没开着，就放。 */
-    function check(state) {
+    /** 从心迹入口打开时来问：今天还没放过、这个聊天能放，就放开场（返回 true，入口不再直接打开心迹页）。 */
+    function check(state = getState()) {
         if (layer || heart.opened || !base() || !openingReady(state) || playedToday()) return false;
         markToday();
         return play();
     }
+    heart.entry = () => check();
     heart.replay = () => { remove(); play(); };
-    return { check, play, get playing() { return !!layer; }, destroy() { remove(); heart.replay = null; } };
+    return { check, play, get playing() { return !!layer; }, destroy() { remove(); heart.replay = null; heart.entry = null; } };
 }

@@ -76,7 +76,7 @@ test('opening goes full screen in its own frame; the top-right button cycles the
     assert.equal(document.body.children.length, 1, '只开一层');
     const layer = document.body.children[0]; assert.equal(layer.className, 'ym-heart-layer');
     let frame = layer.children[0];
-    assert.equal(frame.tagName, 'IFRAME'); assert.equal(frame.dataset.theme, 'sujian'); assert.equal(frame.srcdoc, HEART_THEMES[0].html);
+    assert.equal(frame.tagName, 'IFRAME'); assert.equal(frame.dataset.theme, 'sujian'); assert.equal(frame.srcdoc, HEART_THEMES[0].html.replace('<html', '<html data-mode="dark"'), '默认暗场，页面一出来就是');
     frame.listeners.get('load')(); assert.equal(frame.contentWindow.rendered[0].char, '阿澈', '页面加载好后把数据交给它');
     const post = (source, data) => document.listeners.get('message')({ source, data });
     // 页面脚本跑完就说 ready：不等字体文件下完就交数据；之后的 load 不再重画同样的数据。

@@ -7,7 +7,7 @@ const KEY = 'qianmu:heart-sound:v1';
 const loadOn = () => { try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; } };
 const saveOn = v => { try { localStorage.setItem(KEY, v ? 'on' : 'off'); } catch { /* 存不了就只在这一次生效 */ } };
 let ac = null, out = null, noise = null, on = loadOn(), V = null, mode = 'dark';
-const now = () => ac.currentTime;
+const now = () => ac.currentTime, BUS_GAIN = 2;
 const gainNode = v => { const g = ac.createGain(); g.gain.value = v; return g; };
 const osc = (type, f) => { const o = ac.createOscillator(); o.type = type; o.frequency.value = f; return o; };
 const filt = (type, f, q = 0.7) => { const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
@@ -24,9 +24,13 @@ function ensure() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     ac = new AC();
-    const comp = ac.createDynamicsCompressor();
-    comp.threshold.value = -16; comp.ratio.value = 3; comp.attack.value = 0.005; comp.release.value = 0.2;
-    out = gainNode(on ? 0.85 : 0); chain(out, comp, ac.destination);
+    // 总线：压缩把整体响度抬起来，再补增益，最后一道限幅不让峰值破音。
+    // 12-09 用户反馈手机外放要开到 40% 以上才正常：原来跳起来时平均约 −18 dBFS、峰值约 −3 dBFS，峰值已经顶到头，
+    // 只加增益会破，所以先压后补，整体抬到平均约 −12 dBFS（约 +6 dB），各声音之间的比例不变。
+    const comp = ac.createDynamicsCompressor(), limit = ac.createDynamicsCompressor();
+    comp.threshold.value = -26; comp.knee.value = 10; comp.ratio.value = 3.5; comp.attack.value = 0.004; comp.release.value = 0.25;
+    limit.threshold.value = -2; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.001; limit.release.value = 0.08;
+    out = gainNode(on ? 0.85 : 0); chain(out, comp, gainNode(BUS_GAIN), limit, ac.destination);
     noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -45,7 +49,8 @@ const SFX = {data: 'data.mp3', bed: 'bed.mp3', beatStrong: 'beat-strong.mp3', be
 // 12-07：展开页的红线与碎开再 +15%；两只手对上的一声（touchHit）与红线缠过去的一声（threadHands）是用户的素材，音量待试听
 // 12-07 晚：心跳稍大（+12%）、故障声 −7%
 // 12-08：流动（文件本身平均约 −32 dB，先给到和红线那一声差不多的响度，待试听）
-const MIX = {data: 16, bed: 0.55, beat: 0.9, morse: 0.22, glitch: 0.41, touchHit: 0.9, threadHands: 0.8, flow: 1.8}, TAP_GAIN = 1.265;
+// 12-09 用户试听：流动的水流感太强、突兀，压一半（约 −6 dB）
+const MIX = {data: 16, bed: 0.55, beat: 0.9, morse: 0.22, glitch: 0.41, touchHit: 0.9, threadHands: 0.8, flow: 0.9}, TAP_GAIN = 1.265;
 // 两段素材里声音真正起来的位置（秒）：对上那一声几乎立刻起；红线那一声前面有 0.27 秒的空白，对齐时往前提
 const ONSET = {touchHit: 0.028, threadHands: 0.27};
 // 三个故障声各自的响度差得多，按"响的那一截"拉到差不多（试听后可再调）。

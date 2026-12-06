@@ -10,7 +10,8 @@
 :root { --paper: #f1ece2; --ink: #1d1a17; --faint: #8b8479; --red: #b3261e; --line: #cfc6b6; --wash: #e6dfd1;
   --ymd-ink: var(--ink); --ymd-mute: var(--faint); --ymd-accent: var(--red); --ymd-paper: var(--paper); --ymd-line: var(--line);
   --hand: "QM WenKai", "LXGW WenKai", "Kaiti SC", "STKaiti", "KaiTi", "Songti SC", "Noto Serif SC", serif; }
-@media (prefers-color-scheme: dark) { :root { --paper: #15130f; --ink: #ece5d8; --faint: #8a8275; --red: #e2574c; --line: #3a352c; --wash: #201d18; } }
+/* 暗场（默认）与纸上：右上角的小圆换，忆幕记着选的那一种，打开时写在 html 的 data-mode 上 */
+:root:not([data-mode="paper"]) { --paper: #15130f; --ink: #ece5d8; --faint: #8a8275; --red: #e2574c; --line: #3a352c; --wash: #201d18; color-scheme: dark; }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--hand); overflow-x: hidden; }
@@ -71,8 +72,8 @@ section[hidden] { display: none; }
 :is(#thread, #thread-front) path.s0 { stroke-width: 1.55; }
 :is(#thread, #thread-front) path.s1 { stroke-width: 1.05; stroke-opacity: .4; }
 /* 从开场接过来的那一刻：心迹已经在了，别的慢慢显出来 */
-body:is(.ym-prep, .ym-arriving) .knot { transition: none; }
-body.ym-arriving :is(.ymbar, .pin, .chips, .end) { animation: ym-arrive .9s ease both; }
+body:is(.ym-prep, .ym-arriving) :is(.knot, .slip) { transition: none; }
+body.ym-arriving :is(.ymbar, .pin, .chips, .end, .slip .no, .slip .sure, .slip .days, .slip .why, .drift) { animation: ym-arrive .9s ease both; }
 @keyframes ym-arrive { from { opacity: 0; } }
 .knot { position: relative; z-index: 1; margin: 0 0 92px; max-width: 74%; opacity: 0; transform: translateY(30px) scale(.97); transition: opacity 1s, transform 1s cubic-bezier(.2,.7,.2,1); }
 .knot.in { opacity: 1; transform: none; }
@@ -96,7 +97,15 @@ body { padding-top: 42px; }
 .empty { margin: 0; padding: 46px 22px; font-size: 14px; letter-spacing: .2em; opacity: .6; }
 .ymbar { background: linear-gradient(var(--paper) 78%, transparent); font-size: 12px; letter-spacing: .3em; color: var(--faint); }
 .ymbar #ym-theme { color: var(--red); }
-.ymbar #ym-replay svg { display: block; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; }
+.ymbar :is(#ym-replay, #ym-mode) svg { display: block; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+/* 再看一次开场：一小段心电图，一道红的脉冲从左往右走过 */
+#ym-replay svg { width: 26px; }
+#ym-replay .beat { stroke: var(--red); stroke-width: 1.4; stroke-dasharray: 20 180; stroke-dashoffset: 166; animation: ym-ecg 2.6s linear infinite; }
+#ym-replay .trace { opacity: .45; }
+/* 一周 200：前一半脉冲走过整条线，后一半停在线外，像两下心跳之间的空 */
+@keyframes ym-ecg { from { stroke-dashoffset: 200; } to { stroke-dashoffset: 0; } }
+#ym-mode svg { width: 14px; }
+#ym-mode .half { fill: currentColor; stroke: none; }
 /* ---- 年表：一条细线上的红点 ---- */
 #chron { position: relative; padding: 6px 0 0 26px; }
 #chron::before { content: ''; position: absolute; left: 4px; top: 12px; bottom: 30px; width: 1px; background: var(--line); }
@@ -117,7 +126,7 @@ body { padding-top: 42px; }
 </style>
 </head>
 <body data-view="diary">
-<div class="ymbar"><button id="ym-exit" aria-label="退出">← 回去</button><span class="ymbar-r"><button id="ym-replay" aria-label="再看一次开场" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.2 8.6A5.3 5.3 0 1 1 11.6 4.2"/><path d="M11.9 1.6v2.9H9"/></svg></button><button id="ym-export" aria-label="导出为网页">誊一份</button><button id="ym-theme" aria-label="切换主题">换一页纸</button></span></div>
+<div class="ymbar"><button id="ym-exit" aria-label="退出">← 回去</button><span class="ymbar-r"><button id="ym-replay" aria-label="再看一次开场" hidden><svg viewBox="0 0 26 14" aria-hidden="true"><path class="trace" d="M1 8h7l1.6-2.6 1.8 5.6 2.2-10 2 9.4 1.4-2.4H25"/><path class="beat" pathLength="100" d="M1 8h7l1.6-2.6 1.8 5.6 2.2-10 2 9.4 1.4-2.4H25"/></svg></button><button id="ym-export" aria-label="导出为网页">誊一份</button><button id="ym-theme" aria-label="切换主题">换一页纸</button><button id="ym-mode" aria-label="换到纸上"><svg viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.6"/><path class="half" d="M7 1.4a5.6 5.6 0 0 1 0 11.2z"/></svg></button></span></div>
 <div class="stage">
   <div class="pin">
     <nav class="switch" role="tablist">
@@ -212,42 +221,75 @@ function drawThread(now = performance.now()) {
 function tickThread(now) { thread.raf = 0; if (heart.hidden || document.hidden) return; drawThread(now); thread.raf = requestAnimationFrame(tickThread); }
 function kickThread() { if (!thread.raf && !threadStill && !heart.hidden) thread.raf = requestAnimationFrame(tickThread); }
 document.addEventListener('visibilitychange', kickThread);
-addEventListener('scroll', () => drawThread(), { passive: true }); addEventListener('resize', () => { if (!heart.hidden) layoutThread(); });
-// 字体取到以后折行会变：重排一次
-document.fonts?.addEventListener?.('loadingdone', () => { if (!heart.hidden) layoutThread(); });
+// 尺寸变了、字体取到以后折行会变：重排一次（备在心间存照时重交位置）
+const relayout = () => { if (!heart.hidden) layoutThread(); else if (thread.prep === 'diary') sendDiaryGeometry(); };
+addEventListener('scroll', () => drawThread(), { passive: true }); addEventListener('resize', relayout);
+document.fonts?.addEventListener?.('loadingdone', relayout);
 // —— 心脏开场 ——
 // 开场放着的时候，这一页先在底下备好：停在心迹、最近写下心迹的那天、页顶；每排一次就把屏幕上每条心迹（谁、何时、每个字的中心与字号）
 // 和红线的位置交给开场，点开后的字就落在这里它们真正的位置。开场落定后接过来：心迹已经在了，两股的相位接着开场那一刻走。
+// 一段字里每个字在屏幕上的中心与字号（首字下沉的那个字大 2.4 倍）；屏幕下缘以下的不要
+function charsOf(say, cap) {
+  const H = innerHeight, size = parseFloat(getComputedStyle(say).fontSize) || 18, chars = [], range = document.createRange(), walk = document.createTreeWalker(say, NodeFilter.SHOW_TEXT);
+  let first = cap;
+  for (let node = walk.nextNode(); node; node = walk.nextNode()) for (let i = 0; i < node.data.length;) {
+    const ch = String.fromCodePoint(node.data.codePointAt(i)), next = i + ch.length;
+    range.setStart(node, i); range.setEnd(node, next); i = next;
+    if (!ch.trim()) continue;
+    const r = range.getBoundingClientRect();
+    if (!r.width || r.top + r.height / 2 > H + 40) { first = false; continue; }
+    chars.push({ ch, x: +(r.left + r.width / 2).toFixed(1), y: +(r.top + r.height / 2).toFixed(1), size: first ? size * 2.4 : size, ...(first ? { cap: true } : {}) });
+    first = false;
+  }
+  return chars;
+}
+// 只有心间存照时：备在心间存照，交每一条的「谁」与那段字的位置（页上没有红线）
+function sendDiaryGeometry() {
+  const H = innerHeight, knots = [...views.diary.querySelectorAll('.slip')].filter(slip => slip.getBoundingClientRect().top < H).map(slip => {
+    const who = slip.querySelector('.who'), wr = who.getBoundingClientRect();
+    return { about: who.textContent, when: '', ax: wr.left, ay: wr.top + wr.height / 2, chars: charsOf(slip.querySelector('p.say'), false) };
+  });
+  parent.postMessage({ yimuHeart: 'geometry', geo: { view: 'diary', W: innerWidth, H, path: [], knots } }, '*');
+}
 function sendGeometry() {
   if (!thread.prep) return;
+  if (thread.prep === 'diary') { sendDiaryGeometry(); return; }
   const H = innerHeight, box = heart.getBoundingClientRect(), path = [];
   for (const p of thread.pts) { path.push([+(p[0] + box.left).toFixed(1), +(p[1] + box.top).toFixed(1)]); if (p[1] + box.top > H + 300) break; }
   const knots = thread.points.filter(p => p.knot.getBoundingClientRect().top < H).map(p => {
-    const knot = p.knot, about = knot.querySelector('.about'), when = knot.querySelector('.when'), say = knot.querySelector('p.first');
-    const ar = about.getBoundingClientRect(), wr = when.getBoundingClientRect(), size = parseFloat(getComputedStyle(say).fontSize) || 18, chars = [], range = document.createRange();
-    const walk = document.createTreeWalker(say, NodeFilter.SHOW_TEXT);
-    let first = true;
-    for (let node = walk.nextNode(); node; node = walk.nextNode()) for (let i = 0; i < node.data.length;) {
-      const ch = String.fromCodePoint(node.data.codePointAt(i)), next = i + ch.length;
-      range.setStart(node, i); range.setEnd(node, next); i = next;
-      if (!ch.trim()) continue;
-      const r = range.getBoundingClientRect();
-      if (!r.width || r.top + r.height / 2 > H + 40) { first = false; continue; }
-      chars.push({ ch, x: +(r.left + r.width / 2).toFixed(1), y: +(r.top + r.height / 2).toFixed(1), size: first ? size * 2.4 : size, ...(first ? { cap: true } : {}) });
-      first = false;
-    }
-    return { about: about.textContent, when: when.textContent, ax: ar.left, ay: ar.top + ar.height / 2, wx: wr.left, px: p.x + box.left, py: p.y + box.top, chars };
+    const knot = p.knot, about = knot.querySelector('.about'), when = knot.querySelector('.when'), ar = about.getBoundingClientRect(), wr = when.getBoundingClientRect();
+    return { about: about.textContent, when: when.textContent, ax: ar.left, ay: ar.top + ar.height / 2, wx: wr.left, px: p.x + box.left, py: p.y + box.top, chars: charsOf(knot.querySelector('p.first'), true) };
   });
-  parent.postMessage({ yimuHeart: 'geometry', geo: { W: innerWidth, H, path: path.length > 1 ? path : [], knots } }, '*');
+  parent.postMessage({ yimuHeart: 'geometry', geo: { view: 'heart', W: innerWidth, H, path: path.length > 1 ? path : [], knots } }, '*');
 }
-window.yimuPrepare = () => { thread.prep = true; body.classList.add('ym-prep'); window.yimuFocusLatest?.(); showView('heart'); layoutThread(); };
+// view：heart 停在心迹（最近写下心迹的那天），diary 停在心间存照（最近有动静的存照那天）
+window.yimuPrepare = (view = 'heart') => {
+  const diary = view === 'diary';
+  thread.prep = diary ? 'diary' : 'heart'; body.classList.add('ym-prep'); window.yimuFocusLatest?.(diary ? 'impressions' : 'thoughts');
+  showView(diary ? 'diary' : 'heart');
+  if (!diary) { layoutThread(); return; }
+  views.diary.querySelectorAll('.slip').forEach(slip => slip.classList.add('in'));
+  sendDiaryGeometry();
+};
 window.yimuArrive = ({ lOff = 0, c = 0 } = {}) => {
+  const diary = thread.prep === 'diary';
   thread.prep = false; thread.phase = { lOff: Number(lOff) || 0, c: Number(c) || 0, at: performance.now() };
-  body.classList.remove('ym-prep'); body.classList.add('ym-arriving'); heart.querySelectorAll('.knot').forEach(knot => knot.classList.add('in'));
+  body.classList.remove('ym-prep'); body.classList.add('ym-arriving');
+  setTimeout(() => body.classList.remove('ym-arriving'), 1000);
+  if (diary) { views.diary.querySelectorAll('.slip').forEach(slip => slip.classList.add('in')); return; }
+  heart.querySelectorAll('.knot').forEach(knot => knot.classList.add('in'));
   thread.floor = innerHeight - heart.getBoundingClientRect().top + 170;
-  drawThread(); kickThread(); setTimeout(() => body.classList.remove('ym-arriving'), 1000);
+  drawThread(); kickThread();
 };
 document.getElementById('ym-replay').addEventListener('click', () => tell('opening'));
+// 暗场／纸上：这一页先换好，再告诉忆幕记下（下次打开与心脏开场都照它）
+const modeButton = document.getElementById('ym-mode');
+function showMode(mode) { document.documentElement.dataset.mode = mode; modeButton.setAttribute('aria-label', mode === 'paper' ? '换到暗场' : '换到纸上'); }
+showMode(document.documentElement.dataset.mode === 'paper' ? 'paper' : 'dark');
+modeButton.addEventListener('click', () => {
+  const mode = document.documentElement.dataset.mode === 'paper' ? 'dark' : 'paper';
+  showMode(mode); parent.postMessage({ yimuHeart: 'mode', mode }, '*');
+});
 function applyAbout() {
   chips.forEach(c => c.setAttribute('aria-pressed', String(c.dataset.about === about)));
   heart.querySelectorAll('.knot').forEach(k => { k.hidden = about !== 'all' && k.dataset.about !== about; });
@@ -273,8 +315,12 @@ window.yimuPaint = D => {
   views.chron.innerHTML = D.events.length ? D.events.map(it => `<article class="mark${it.now ? ' now' : ''}">${rm('event', it.id)}<span class="on">${it.when}${it.date ? ` · ${it.date}` : ''}</span><br><h3>${it.title}</h3><p>${it.text}</p></article>`).join('')
     : '<p class="empty">还没有值得标一个日子的事。</p>';
   document.getElementById('ym-replay').hidden = !D.opening;
+  if (D.mode === 'paper' || D.mode === 'dark') showMode(D.mode);
+  // 备着给开场量位置时，重画出来的存照也已经在最终的位置上
+  if (thread.prep === 'diary') views.diary.querySelectorAll('.slip').forEach(slip => slip.classList.add('in'));
   document.querySelectorAll('.slip, .knot, .mark').forEach(n => reveal.observe(n));
   applyAbout();
+  if (thread.prep === 'diary') sendDiaryGeometry();
 };
 </script>
 </body>

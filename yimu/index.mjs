@@ -25,8 +25,6 @@ export function boot() {
         if (status && status !== 'checking') settledService = state.service;
         const shown = status === 'checking' && !state.loading && settledService ? { ...state, service: settledService } : state;
         removeEntries?.update(ui, shown);
-        // 心脏开场：每天第一次进到有心迹的聊天时放一次（装了千幕才有）
-        opening?.check(state);
         // 面板关着时不整页重画（一轮生成会报好几次状态，每次都要重排全部记忆卡片）：只记下最新状态，打开时画一次。
         if (view.isOpen?.() === false) { pending = { ...shown, ui }; view.heart?.update(); return; }
         pending = null; view.render({ ...shown, ui });

@@ -350,9 +350,9 @@ window.yimuRender = raw => {
     if (!YM.anchor) { YM.anchor = dayStart(Date.now()); YM.month = YM.anchor; }
     repaint();
 };
-// 从心脏开场接过来时：停在最近写下心迹的那一天
-window.yimuFocusLatest = () => {
-    const at = Math.max(...YM.raw.thoughts.map(item => item.at).filter(Number.isFinite));
+// 从心脏开场接过来时：停在最近写下心迹（kind 为 impressions 时是最近有动静的存照）的那一天
+window.yimuFocusLatest = (kind = 'thoughts') => {
+    const at = Math.max(...(YM.raw[kind] || []).map(item => item.at).filter(Number.isFinite));
     if (!Number.isFinite(at)) return;
     YM.mode = 'day'; YM.anchor = dayStart(at); YM.month = YM.anchor; YM.open = false; repaint();
 };

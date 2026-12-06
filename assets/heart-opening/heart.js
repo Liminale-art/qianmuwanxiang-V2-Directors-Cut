@@ -1,13 +1,31 @@
 // 素笺心脏开场：两只手指尖对上 → 字点组成的解剖心脏，散 → 聚 → 联 → 紧 → 跳（唤醒）；跳起来以后点一下，字散开、红线抽成心迹那条线，
-// 心迹的字落进各自的位置，再交给忆幕的心迹页（素笺）接着显示。
-// 这一页在忆幕开的全屏 iframe 里：脚本跑完先向外说 ready，外面把这个聊天的心迹、存照、私忆交进来（yimuOpening: 'data'）才开始；
-// 心迹页在底下备好后把每条心迹、每个字的位置交进来（'geometry'），点开后的字就落在心迹页上它们真正的位置，最后说 'expand'，外面把这一页淡掉。
+// 心迹的字落进各自的位置，再交给忆幕的心迹页（素笺）接着显示；只有心间存照时字落进心间存照那一栏，红线不往下长、淡掉。
+// 这一页在忆幕开的全屏 iframe 里：脚本跑完先向外说 ready，外面把这个聊天的心迹、存照与印象交进来（yimuOpening: 'data'）才开始；
+// 心迹页在底下备好后把每一条、每个字的位置交进来（'geometry'），点开后的字就落在心迹页上它们真正的位置，最后说 'expand'，外面把这一页淡掉。
+// 暗场还是纸上由地址上的 mode 定（跟着心迹页上选的那一种）。
+if (new URLSearchParams(location.search).get('mode') === 'paper') document.body.classList.add('paper');
 // 心脏是距离场拼出来的（心室、心耳、大血管、两条沟），字点撒在表面上（预先算好，见 model.js）；血管沿沟往下长。
 // 反差：字点的调度是机器的（网格瞬移、扫描、故障、色散），红线是柔的。
 window.__heartErrs = [];
 addEventListener('error', e => window.__heartErrs.push({at: +performance.now().toFixed(0), msg: String(e.message), line: e.lineno}));
 const post = (type, extra = {}) => { try { parent.postMessage({yimuOpening: type, ...extra}, '*'); } catch (error) { console.warn('[心脏开场] 消息没有发出', error); } };
 let GEO = null;
+// 第一次打开（这个浏览器里从没见过）：两只手底下慢慢显出一行小字，第一次点下去（指尖对上）时淡掉，之后不再出现
+const HINT_KEY = 'qianmu:heart-hint:v1', hintNode = document.getElementById('op-hint');
+let hintUp = false;
+function showHint() {
+    let seen = true;
+    try { seen = localStorage.getItem(HINT_KEY) === 'seen'; localStorage.setItem(HINT_KEY, 'seen'); } catch { /* 记不下：这次照样显，下次也许还会显 */ seen = false; }
+    if (seen || !hintNode) return;
+    hintNode.hidden = false; hintUp = true;
+    setTimeout(() => { if (hintUp) hintNode.classList.add('on'); }, 900);
+}
+function hideHint() {
+    if (!hintUp) return;
+    hintUp = false; hintNode.classList.add('off');
+    setTimeout(() => { hintNode.hidden = true; }, 1300);
+}
+addEventListener('pointerup', hideHint, true);
 function start(INPUT) {
 'use strict';
 const BOOT = performance.now();
@@ -41,10 +59,16 @@ let mode = query.get('mode') === 'paper' ? 'paper' : query.get('mode') === 'dark
 // 字来自这个聊天：心间存照、心迹、私忆（每条最多 40 字，各取最近的几条）。心迹另带「谁 · 何时」，点开后排版用。
 const clip = (value, n) => [...String(value || '').replace(/\s+/g, ' ').trim()].slice(0, n).join('');
 const list = (items, n) => (Array.isArray(items) ? items : []).map(item => clip(item, 40)).filter(Boolean).slice(0, n);
-const DATA = {impressions: list(INPUT.impressions, 8), thoughts: list((INPUT.thoughts || []).map(item => item?.say), 8), privates: list(INPUT.privates, 8)};
-const THOUGHTS = (Array.isArray(INPUT.thoughts) ? INPUT.thoughts : []).filter(item => item?.say).slice(0, 4).map(item => ({say: String(item.say), about: clip(item.about, 12), when: clip(item.when, 16)}));
-if (!DATA.impressions.length && !DATA.thoughts.length && !DATA.privates.length) DATA.thoughts.push('心迹');
-const SOUL = [...DATA.impressions, ...DATA.thoughts, ...DATA.privates];
+// view：点开后落到心迹页的哪一栏（heart 心迹／diary 心间存照）；floats：浮现的字（firm 是存照，否则是还没凝定的印象）；
+// thoughts／impressions：落到页上的那几条。心脏本身由这些字拼成。
+const VIEW = INPUT.view === 'diary' ? 'diary' : 'heart';
+const rows = items => (Array.isArray(items) ? items : []).filter(item => item?.say);
+const FLOATS = rows(INPUT.floats).map(item => ({say: clip(item.say, 80), firm: item.firm !== false})).slice(0, 16);
+const THOUGHTS = rows(INPUT.thoughts).slice(0, 4).map(item => ({say: String(item.say), about: clip(item.about, 12), when: clip(item.when, 16)}));
+const SLIPS = rows(INPUT.impressions).slice(0, 4).map(item => ({say: String(item.say), about: clip(item.about, 20)}));
+const DATA = {floats: FLOATS.map(f => f.say), landing: list((VIEW === 'diary' ? SLIPS : THOUGHTS).map(item => item.say), 8)};
+if (!DATA.floats.length && !DATA.landing.length) DATA.landing.push('心迹');
+const SOUL = [...DATA.landing, ...DATA.floats.map(s => clip(s, 40))];
 const NOISE = '的一是在不了有和人这中大为上个国我以要他时来用们生到作地于出就分对成会可主发年动同工也能下过子说产种面而方后多定行学法所民得经十三之进着等部度家电力里如水化高自二理起小物现实加量都两体制机当使点从业本去把性好应开它合还因由其些然前外天政四日那社义事平形相全表间样与关各重新线内数正心反你明看原又么利比或但质气第向道命此变条只没结解问意建月公无系军很情者最立代想已通并提直题程展五果料象员革位入常文总次品式活设及管特件长求老头基资边流路级少图山统接知较将组见计别她手角期根论运农指几九区强放决西被干做必战先回则任取据处队南给色光门即保治北造百规热领七海口东导器压志世金增争济阶油思术极交受联什认六共权收证改清己美再采转更单风切打白教速花带安场身车例真务具万每目至达走积示议声报斗完类八离华名确才科张信马节话米整空元况今集温传土许步群广石记需段研界拉林律叫且究观越织装影算低持音众书布复容儿须际商非验连断深难近千周委素技备半办青省列习响约支般史感劳便团往历市克何除消构府称太准精值号率族维划选标写存候毛亲快效斯院查江型眼王按格养易置派层片始却专状育厂京识适属圆包火住调满县局照参红细引听该铁价严';
 const CODE = '01{}[]<>=+-*/#;:.$&|~^%_()!?@0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 const soulText = SOUL.join('');
@@ -467,6 +491,8 @@ function drawWall(c) {
     if (pre) preWall = 0.07 * smooth(preT / 1.5);
     if (t < P.gather) a = Math.max(a, preWall);
     if (mode === 'paper') a *= 0.78;
+    // 手机屏小、字格也小：墙整体提亮一些（两只手时约 0.07 → 0.1，心脏出来后约 0.1 → 0.14），不然看着发虚
+    if (small) a *= 1.4;
     if (c >= 0) a *= 1 - smooth(c / 1.4);
     if (a < 0.01) return;
     const dark = mode === 'dark', size0 = CW * 0.72, sites = reduce ? [] : burnSites().filter(s => s.g > 0.02), pal = PAL[mode];
@@ -900,46 +926,69 @@ function drawMarks(c) {
         ctx.beginPath(); ctx.arc(FCX, FCY, 9, 0, Math.PI * 2); ctx.moveTo(FCX - 15, FCY); ctx.lineTo(FCX + 15, FCY); ctx.moveTo(FCX, FCY - 15); ctx.lineTo(FCX, FCY + 15); ctx.stroke();
     }
 }
-// 跳起来一会儿还没点：心脏周围（前后两层）渐隐渐显竖排的心间存照、心迹、私忆，大小随机，一个字一个字往下显出来。
-const POOL = [...DATA.impressions.map(s => ['imp', s]), ...DATA.thoughts.map(s => ['tho', s]), ...DATA.privates.map(s => ['pri', s])];
+// 跳起来一会儿还没点：心脏周围（前后两层）渐隐渐显竖排的心间存照与还没凝定的印象，大小随机，一个字一个字往下显出来。
+// 心迹不在这里先露，留到点开后落到页上。存照亮一些；还没凝定的印象更淡、字也小一些。
+// 一列放不下的长句按句读分列：标点处断开，一句一列，从右往左排（像竖写的信笺），最多三列，多出的句子不显；
+// 一句本身太长就在中间均匀断成几列。列尾的逗号、句号这类不竖排（竖着画位置不对），换列本身就是停顿；问号、叹号留着。
+const POOL = FLOATS.slice();
 let floats = [], nextFloat = 0, poolAt = 0;
-const SIZES = [11, 12, 13, 15, 17, 20, 24];
+const SIZES = [11, 12, 13, 15, 17, 20, 24], FLOAT_COLS = 3;
+const CLAUSE = /[^，。！？；：、,.!?;:…—～~]+[，。！？；：、,.!?;:…—～~]*/gu, SOFT_TAIL = /[\s，。、；：,.;:…—～~]+$/u, SOFT_HEAD = /^[\s，。、；：,.;:…—～~]+/u;
+function floatColumns(text, colMax) {
+    const cols = [];
+    for (const part of String(text).match(CLAUSE) || []) {
+        const chars = [...part.replace(SOFT_HEAD, '').replace(SOFT_TAIL, '')];
+        if (!chars.length) continue;
+        const pieces = Math.ceil(chars.length / colMax), per = Math.ceil(chars.length / pieces);
+        for (let k = 0; k < chars.length; k += per) cols.push(chars.slice(k, k + per));
+        if (cols.length >= FLOAT_COLS) break;
+    }
+    return cols.slice(0, FLOAT_COLS);
+}
 function updateFloats(c) {
     floats = floats.filter(f => t - f.born < f.hold + 3.2 && t >= f.born);
     if (c >= 0 || !POOL.length || t < AWAKE_T + 1.4 || floats.length >= 4 || t < nextFloat) return;
     nextFloat = t + 1.5 + Math.random() * 1.3;
     if (poolAt % POOL.length === 0) POOL.sort(() => Math.random() - 0.5);
-    const [kind, text] = POOL[poolAt++ % POOL.length], size = SIZES[Math.floor(Math.random() ** 1.6 * SIZES.length)], front = Math.random() < 0.42, lh = size * 1.16;
-    const chars = [...text].slice(0, Math.max(3, Math.floor((H - 170) / lh)));
-    // 避开心脏：一列字里落在心脏中心那一圈的不能超过两成（边上可以叠一点）；离屏幕边留得宽一些。
+    const {say, firm} = POOL[poolAt++ % POOL.length];
+    // 字号先按一列估出列数：分成两三列的取小号，单列的长句不取最大的两档；还没凝定的印象最大取到 15
+    const rough = floatColumns(say, 12), longest = Math.max(...rough.map(col => col.length)), pool = rough.length >= 3 ? SIZES.slice(0, 3) : rough.length === 2 ? SIZES.slice(0, 4) : longest > 8 ? SIZES.slice(0, 5) : SIZES;
+    const sizes = firm ? pool : pool.filter(s => s <= 15), size = sizes[Math.floor(Math.random() ** 1.6 * sizes.length)], front = Math.random() < 0.42, lh = size * 1.16, gap = size * 1.75;
+    const cols = floatColumns(say, Math.min(12, Math.max(4, Math.floor((H - 220) / lh))));
+    if (!cols.length) return;
+    const tall = Math.max(...cols.map(col => col.length)) * lh, wide = (cols.length - 1) * gap, count = cols.reduce((n, col) => n + col.length, 0);
+    // 避开心脏：落在心脏中心那一圈的字不能超过两成（边上可以叠一点）；离屏幕边留得宽一些。x 是最右那一列。
     const mx = Math.max(30, W * 0.08), inCore = (x, y) => ((x - FCX) / (FW * 0.34)) ** 2 + ((y - FCY) / (FH * 0.4)) ** 2 < 1;
     for (let tryN = 0; tryN < 14; tryN++) {
-        const x = lerp(mx + size / 2, W - mx - size / 2, Math.random()), y = lerp(64, Math.max(70, H - 150 - chars.length * lh), Math.random());
+        const x = lerp(mx + size / 2 + wide, W - mx - size / 2, Math.random()), y = lerp(64, Math.max(70, H - 150 - tall), Math.random());
         let core = 0;
-        for (let j = 0; j < chars.length; j++) if (inCore(x, y + j * lh)) core++;
-        if (core > chars.length * 0.2) continue;
-        if (floats.some(f => Math.abs(f.x - x) < (f.size + size) * 0.7 + 6 && y < f.y + f.chars.length * f.lh + 10 && f.y < y + chars.length * lh + 10)) continue;
-        floats.push({kind, chars, x, y, size, lh, front, born: t, hold: 2.4 + Math.random() * 2.2, peak: front ? 0.95 : 0.4 + Math.random() * 0.2});
+        cols.forEach((col, k) => { for (let j = 0; j < col.length; j++) if (inCore(x - k * gap, y + j * lh)) core++; });
+        if (core > count * 0.2) continue;
+        const l = x - wide - size / 2, r = x + size / 2;
+        if (floats.some(f => l < f.r + 6 && f.l < r + 6 && y < f.y + f.tall + 10 && f.y < y + tall + 10)) continue;
+        floats.push({firm, cols, x, y, l, r, tall, size, lh, gap, front, born: t, hold: 2.4 + Math.random() * 2.2 + Math.max(0, count - 8) * 0.04,
+            peak: (front ? 0.95 : 0.4 + Math.random() * 0.2) * (firm ? 1 : 0.62)});
         if (window.HeartSound) HeartSound.event('float', {pan: (x / W - 0.5) * 1.6});
         return;
     }
 }
 function drawFloats(front, c) {
-    const pal = PAL[mode], fade = c >= 0 ? 1 - smooth(c / 0.4) : 1;
+    const pal = PAL[mode], fade = c >= 0 ? 1 - smooth(c / 0.4) : 1, col = mode === 'dark' ? pal.tints[0] : pal.ink;
     ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     for (const f of floats) {
         if (f.front !== front) continue;
         const age = t - f.born, out = 1 - step(1.2 + f.hold, 2.8 + f.hold, age);
-        // 红与白：心迹是红的，存照与私忆是亮白（纸上是墨）。
-        const col = f.kind === 'tho' ? (mode === 'dark' ? [244, 86, 74] : pal.red) : (mode === 'dark' ? pal.tints[0] : pal.ink);
-        // 越靠边越淡
-        const edgeDim = 0.3 + 0.7 * smooth((Math.min(f.x, W - f.x) - 30) / (W * 0.22));
         ctx.font = `${f.size}px ${HAND}`; ctx.fillStyle = rgba(col, 1);
-        ctx.shadowColor = mode === 'dark' ? rgba(col, 0.55) : 'transparent'; ctx.shadowBlur = mode === 'dark' ? 6 * DPR : 0;
-        f.chars.forEach((ch, j) => {
-            const a = step(j * 0.07, j * 0.07 + 0.5, age) * out * f.peak * fade * edgeDim;
-            if (a < 0.01) return;
-            ctx.globalAlpha = a; ctx.fillText(ch, f.x, f.y + j * f.lh - age * 3);
+        ctx.shadowColor = mode === 'dark' ? rgba(col, f.firm ? 0.55 : 0.3) : 'transparent'; ctx.shadowBlur = mode === 'dark' ? 6 * DPR : 0;
+        // 一列显完接下一列（从右往左）
+        let g = 0;
+        f.cols.forEach((chars, k) => {
+            const x = f.x - k * f.gap, edgeDim = 0.3 + 0.7 * smooth((Math.min(x, W - x) - 30) / (W * 0.22)); // 越靠边越淡
+            chars.forEach((ch, j) => {
+                const a = step(g * 0.07, g * 0.07 + 0.5, age) * out * f.peak * fade * edgeDim; g++;
+                if (a < 0.01) return;
+                ctx.globalAlpha = a; ctx.fillText(ch, x, f.y + j * f.lh - age * 3);
+            });
         });
     }
     ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
@@ -1014,10 +1063,29 @@ function wrapLines(text, widthOf) {
 // 心迹页交来的位置（同一块屏幕上的坐标）：每条心迹「谁」「何时」的位置、红线经过它的那一点、每个字的中心与字号，和心迹页那条红线本身。
 // 屏幕尺寸对得上才用；对不上（还没交来、刚转过屏）就按心迹页的排法自己排一份。
 function geoKnots() {
-    if (!GEO || Math.abs(GEO.W - W) > 2 || Math.abs(GEO.H - H) > 2 || !Array.isArray(GEO.knots) || !GEO.knots.length || !Array.isArray(GEO.path) || GEO.path.length < 2) return null;
+    // 落到心间存照时页上没有红线（只交每一条的「谁」与字）；落到心迹时要有那条线
+    const diary = VIEW === 'diary';
+    if (!GEO || (GEO.view === 'diary') !== diary || Math.abs(GEO.W - W) > 2 || Math.abs(GEO.H - H) > 2 || !Array.isArray(GEO.knots) || !GEO.knots.length || !diary && (!Array.isArray(GEO.path) || GEO.path.length < 2)) return null;
     const knots = GEO.knots.filter(k => Array.isArray(k.chars) && k.chars.length).map(k => ({left: k.ax, top: k.ay - 8, wx: k.wx, right: k.ax, px: k.px, py: k.py, about: String(k.about || ''), when: String(k.when || ''),
-        chars: k.chars.map(c => ({ch: String(c.ch), x: +c.x, y: +c.y, size: +c.size || 18, cap: !!c.cap}))}));
+        ...(diary ? {tone: 'faint'} : {}), chars: k.chars.map(c => ({ch: String(c.ch), x: +c.x, y: +c.y, size: +c.size || 18, cap: !!c.cap}))}));
     return knots.length ? knots : null;
+}
+// 心间存照交来的位置还没到（或屏幕尺寸对不上）：照心间存照的排法自己排——「谁」一行淡的小字，下面 22px 的一段，双数条靠右；排到屏幕下缘为止
+function diaryKnots() {
+    const cw = Math.min(W - 44, 476), left = (W - cw) / 2, maxW = Math.min(cw, 22 * 13), knots = [];
+    let y = clamp(H * 0.2, 110, 190);
+    ctx.font = `22px ${HAND}`;
+    SLIPS.forEach(({say, about}, q) => {
+        if (y > H - 80) return;
+        const lines = wrapLines(say, () => maxW), chars = [];
+        lines.forEach((line, li) => {
+            let x = q % 2 ? left + cw - ctx.measureText(line).width : left;
+            for (const ch of line) { const w = ctx.measureText(ch).width; chars.push({ch, x: x + w / 2, y: y + 44 + li * 34, size: 22}); x += w; }
+        });
+        knots.push({left, right: left + cw, top: y, about, when: '', tone: 'faint', chars});
+        y += 150 + lines.length * 34;
+    });
+    return knots;
 }
 // 心迹的字可能有图集里还没有的：补进字表、重画一遍图集
 function ensureChars(text) {
@@ -1026,11 +1094,12 @@ function ensureChars(text) {
     if (added) buildAtlas();
 }
 function layoutFinal(E) {
-    const cw = W - CONTENT * 2, geo = geoKnots();
+    const cw = W - CONTENT * 2, geo = geoKnots(), diary = VIEW === 'diary';
     let knots = [];
     const hy = clamp(E[1], 100, H * 0.2);
     let y = hy + 112;
     if (geo) knots = geo;
+    else if (diary) knots = diaryKnots();
     else THOUGHTS.forEach(({say: text, about, when}, q) => {
         const indent = q % 2 === 0, left = CONTENT + (indent ? cw * 0.26 : 0), maxW = cw * 0.74 - 6, chars = [], cap = q === 0;
         ctx.font = `18px ${HAND}`;
@@ -1047,15 +1116,17 @@ function layoutFinal(E) {
         y += 36 + rows * LH + 70;
     });
     if (!knots.length) knots.push({left: W / 2, right: W / 2, top: hy + 112, px: W / 2, py: hy + 120, about: '', when: '', chars: [{ch: '心', x: W / 2, y: hy + 150, size: 18}]});
-    if (!geo) {
+    if (!geo && !diary) {
         // 整块（字与线经过的点）在屏幕上居中。
         const minX = Math.min(...knots.map(k => Math.min(k.left, k.px))), maxX = Math.max(...knots.map(k => Math.max(k.right, k.px))), dx = (W - minX - maxX) / 2;
         for (const k of knots) { k.left += dx; k.right += dx; k.px += dx; for (const c of k.chars) c.x += dx; }
     }
     ensureChars(knots.flatMap(k => k.chars.map(c => c.ch)).join(''));
     // 主线：屏幕顶 → 入口 → 依次到每条心迹的左边或右边 → 往下出去。心迹页交来了那条线，入口以下就是它。
-    const cx = W / 2, J = geo ? GEO.path[0].slice(0, 2) : [cx, hy], top = bez([[cx, -40]], [cx, -40], [cx + 26, -40 + (J[1] + 40) * 0.45], [J[0], J[1] - (J[1] + 40) * 0.3], J), dense = top.slice();
-    if (geo) for (const p of GEO.path.slice(1)) dense.push([+p[0], +p[1]]);
+    // 落到心间存照：页上没有红线。线不往下长，只松开、垂顺到心脏入口，随后从上往下淡掉（同心迹那边入口以上那段的淡法）。
+    const cx = W / 2, J = diary ? [E[0], E[1]] : geo ? GEO.path[0].slice(0, 2) : [cx, hy], top = bez([[cx, -40]], [cx, -40], [cx + 26, -40 + (J[1] + 40) * 0.45], [J[0], J[1] - (J[1] + 40) * 0.3], J), dense = top.slice();
+    if (diary) { /* 只有入口以上那段 */ }
+    else if (geo) for (const p of GEO.path.slice(1)) dense.push([+p[0], +p[1]]);
     else {
         let a = J;
         for (const k of knots) { const b = [k.px, k.py], mid = (b[1] - a[1]) * 0.5; bez(dense, a, [a[0], a[1] + mid], [b[0], b[1] - mid], b, 60); a = b; }
@@ -1063,11 +1134,11 @@ function layoutFinal(E) {
     }
     const total = lengthOf(dense), n = Math.ceil(total / STEP) + 1, pts = resample(dense, n), dl = total / (n - 1), L = pts.map((_, i) => i * dl);
     const nrm = pts.map((p, i) => { const pa = pts[Math.max(0, i - 1)], pb = pts[Math.min(n - 1, i + 1)], l = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) || 1; return [-(pb[1] - pa[1]) / l, (pb[0] - pa[0]) / l]; });
-    const j = Math.round(lengthOf(top) / dl);
-    // 线头的快慢：一段段先快后慢，不停顿。
+    const j = Math.min(n - 1, Math.round(lengthOf(top) / dl));
+    // 线头的快慢：一段段先快后慢，不停顿。落到心间存照时线不长，心脏碎开一会儿字就开始落。
     const sched = [[0.6, L[j]]];
-    let time = 0.6;
-    for (const k of [...knots.map(kn => L[pts.reduce((best, p, i) => i > j && Math.hypot(p[0] - kn.px, p[1] - kn.py) < Math.hypot(pts[best][0] - kn.px, pts[best][1] - kn.py) ? i : best, j)]), L[n - 1]]) {
+    let time = diary ? 1.0 : 0.6;
+    if (!diary) for (const k of [...knots.map(kn => L[pts.reduce((best, p, i) => i > j && Math.hypot(p[0] - kn.px, p[1] - kn.py) < Math.hypot(pts[best][0] - kn.px, pts[best][1] - kn.py) ? i : best, j)]), L[n - 1]]) {
         time += Math.max(0.25, (k - sched[sched.length - 1][1]) / 430 * (0.9 + hash(runSeed + sched.length) * 0.2));
         sched.push([time, k]);
     }
@@ -1163,10 +1234,11 @@ function drawFinal(c) {
         if (a <= 0) return;
         ctx.globalAlpha = a; ctx.font = `11px ${HAND}`;
         if ('letterSpacing' in ctx) ctx.letterSpacing = '3.3px';
-        ctx.fillStyle = rgba(pg.red, 1); ctx.fillText(kn.about, kn.left, kn.top + 8);
+        // 心间存照的「谁」是淡的
+        ctx.fillStyle = rgba(kn.tone === 'faint' ? pg.faint : pg.red, 1); ctx.fillText(kn.about, kn.left, kn.top + 8);
         const w = ctx.measureText(kn.about).width;
         if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-        ctx.fillStyle = rgba(pg.faint, 1); ctx.fillText(kn.when, kn.wx ?? kn.left + w + 8, kn.top + 8);
+        if (kn.when) { ctx.fillStyle = rgba(pg.faint, 1); ctx.fillText(kn.when, kn.wx ?? kn.left + w + 8, kn.top + 8); }
     });
     drawFall(F, c, red, pg);
     drawStrands(F, c, tipL, path, red, true);
@@ -1916,11 +1988,11 @@ if (mode === 'paper') document.body.classList.add('paper');
 // CDN 那两份只补子集里没有的生僻字：它们后到时重画一遍字形图集，换上真字。
 function fontsReady() {
     if (!document.fonts) return Promise.resolve();
-    const local = Promise.all([document.fonts.load('17px "QM Serif"', CHARS.join('')), document.fonts.load('18px "QM WenKai"', soulText + '她我们第三年冬秋二夏春·')].map(p => p.catch(() => [])));
+    const local = Promise.all([document.fonts.load('17px "QM Serif"', CHARS.join('')), document.fonts.load('18px "QM WenKai"', soulText + DATA.floats.join('') + SLIPS.map(s => s.about).join('') + '她我们第三年冬秋二夏春·')].map(p => p.catch(() => [])));
     return Promise.race([local, new Promise(r => setTimeout(r, 1500))]);
 }
 document.fonts?.addEventListener?.('loadingdone', () => { if (window.__heart.boot && W > 0) buildAtlas(); });
-fontsReady().then(() => { window.__heart.boot = Math.round(performance.now() - BOOT); layout(); last = 0; raf = requestAnimationFrame(frame); post('started'); });
+fontsReady().then(() => { window.__heart.boot = Math.round(performance.now() - BOOT); layout(); last = 0; raf = requestAnimationFrame(frame); post('started'); showHint(); });
 }
 // ── 和外面（忆幕）往来 ──
 // data：这个聊天的字，收到第一份才开始（之后的忽略）；geometry：心迹页上的位置，随时更新。
