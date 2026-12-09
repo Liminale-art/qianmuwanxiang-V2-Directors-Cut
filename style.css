@@ -1620,8 +1620,11 @@ html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text[data-sd
   inset-inline: auto !important;
   transform: none !important;
   font-size: var(--sd-prose-font-size) !important;
-  /* 字重：设过才生效；没设时沿用主题与字库给的字重。字库应用层用同一变量，见 qianmu-font-runtime。 */
+  /* 字重：设过才生效；没设时沿用主题与字库给的字重。字库应用层用同一变量，见 qianmu-font-runtime。
+     多数中文字体只有常规、粗两档，600 以上还会触发合成加粗，所以数值部分只到 500，
+     超出的档位由描边补齐，滑杆才是连续的。 */
   font-weight: var(--sd-prose-font-weight, inherit) !important;
+  -webkit-text-stroke: var(--sd-prose-stroke-width, 0) currentColor !important;
   letter-spacing: var(--sd-prose-letter-spacing, normal) !important;
   line-height: var(--sd-prose-line-height) !important;
   text-indent: var(--sd-prose-indent) !important;
@@ -1630,7 +1633,7 @@ html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text[data-sd
    正文块里再嵌着的代码、表格、折叠面板、自带 class／style 的块（正则作者的面板）里的引号保持原样。
    行内带样式的注释（span）算正文，照常跟着引用字号。 */
 html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text:not([data-sd-prose-mixed="1"]):not(:has(style, .np-min-card, [data-sd-prose-exempt], > :is(div, section, article, p):is([class], [style]):not(.sd-prose-run))) q:not(.mes_text :is(pre, code, table, details, fieldset, figure, svg, .np-min-card, [data-sd-prose-exempt], :is(div, section, article, aside, header, footer, nav, ul, ol, li, dl, blockquote)[style], :is(div, section, article, aside, header, footer, nav)[class]:not(.sd-prose-run)) q),
-html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] q:not(.mes_text :is(pre, code, table, details, fieldset, figure, svg, .np-min-card, [data-sd-prose-exempt], :is(div, section, article, aside, header, footer, nav, ul, ol, li, dl, blockquote)[style], :is(div, section, article, aside, header, footer, nav)[class]:not(.sd-prose-run)) q) { font-size: var(--sd-prose-quote-font-size, var(--sd-prose-font-size)) !important; font-weight: var(--sd-prose-quote-font-weight, var(--sd-prose-font-weight, inherit)) !important; }
+html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] q:not(.mes_text :is(pre, code, table, details, fieldset, figure, svg, .np-min-card, [data-sd-prose-exempt], :is(div, section, article, aside, header, footer, nav, ul, ol, li, dl, blockquote)[style], :is(div, section, article, aside, header, footer, nav)[class]:not(.sd-prose-run)) q) { font-size: var(--sd-prose-quote-font-size, var(--sd-prose-font-size)) !important; font-weight: var(--sd-prose-quote-font-weight, var(--sd-prose-font-weight, inherit)) !important; -webkit-text-stroke: var(--sd-prose-quote-stroke-width, var(--sd-prose-stroke-width, 0)) currentColor !important; }
 @media screen and (max-width: 720px) {
   html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text:not([data-sd-prose-mixed="1"]):not(:has(style, .np-min-card, [data-sd-prose-exempt], > :is(div, section, article, p):is([class], [style]):not(.sd-prose-run))),
   html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] {
@@ -1764,10 +1767,15 @@ html body.sd-minimal-reading #top-settings-holder:not(:has(.openDrawer)) .drawer
   -webkit-text-fill-color: transparent !important;
   transition: none !important;
 }
-/* 抽屉从盲区下方展开，不压住顶部。 */
-html body.sd-minimal-reading .drawer-content {
+/* 抽屉从盲区下方展开，不压住顶部。ST 的 mobile-styles 用 #right-nav-panel 这类 id 选择器
+   把 top 钉在 --topBarBlockSize 上，这里要把同样的 id 写进 :is() 才压得过。 */
+html body.sd-minimal-reading :is(.drawer-content, #right-nav-panel, #left-nav-panel, #floatingPrompt, #cfgConfig, #logprobsViewer) {
   top: calc(var(--qm-minimal-topbar-h) + env(safe-area-inset-top, 0px)) !important;
 }
+/* 盲区里只有图标本身是手型；主题常把整个开关区域设成 cursor: pointer，空白处也成了手。 */
+html body.sd-minimal-reading #top-settings-holder:not(:has(.openDrawer)),
+html body.sd-minimal-reading #top-settings-holder:not(:has(.openDrawer)) * { cursor: default !important; }
+html body.sd-minimal-reading #top-settings-holder:not(:has(.openDrawer)) .drawer-icon { cursor: pointer !important; }
 /* 聊天内容在输入栏上方渐隐；聊天区底色与气泡不在这里改。 */
 html body.sd-minimal-reading #chat {
   padding-bottom: calc(var(--qm-minimal-fade) + 12px) !important;

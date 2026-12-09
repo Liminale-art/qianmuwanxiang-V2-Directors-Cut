@@ -257,6 +257,9 @@ assert.match(minimalCss, /#top-settings-holder:not\(:has\(\.openDrawer\)\)[\s\S]
 assert.doesNotMatch(minimalCss, /#chat\s*\{[^}]*background:\s*transparent|\.mes\b[^{]*\{[^}]*background/, '极简阅读不得改聊天区底色或气泡');
 assert.match(minimalCss, /#chat\s*\{[^}]*mask-image:\s*linear-gradient/, '聊天内容在输入栏上方渐隐');
 assert.match(minimalCss, /#toast-container\s*\{[^}]*margin-top:\s*calc\(var\(--qm-minimal-topbar-h\)/, '顶栏归零后提示框必须补回上边距，不得贴在屏幕顶端');
+assert.match(minimalCss, /:is\(\.drawer-content, #right-nav-panel, #left-nav-panel[^)]*\)\s*\{[^}]*top:\s*calc\(var\(--qm-minimal-topbar-h\)/, '角色管理、AI 响应设置等面板要压过 ST 移动端用 id 钉死的 top，不能贴顶');
+assert.match(minimalCss, /#top-settings-holder:not\(:has\(\.openDrawer\)\) \* \{ cursor: default !important; \}/, '盲区空白处不显示手型');
+assert.match(minimalCss, /#top-settings-holder:not\(:has\(\.openDrawer\)\) \.drawer-icon \{ cursor: pointer !important; \}/, '只有图标本身是手型');
 assert.match(minimalCss, /\.popup #toast-container\.toast-top-center\s*\{[^}]*top:\s*calc\(var\(--qm-minimal-topbar-h\)/, '弹窗内提示同样避让顶栏');
 assert.match(minimalCss, /#send_textarea[\s\S]*background:\s*transparent !important/, '输入框必须全透明');
 assert.doesNotMatch(minimalCss, /SmartThemeChatTintColor|SmartThemeBodyColor|(?:^|[^-\w])color:\s*var\(--SmartTheme/, '极简阅读不得重设 ST 主题的文字配色');
@@ -278,18 +281,20 @@ const quoteRule = css.slice(css.indexOf('/* 引用（引号内文字）单独的
 assert.match(quoteRule, /\.mes_text:not\(\[data-sd-prose-mixed="1"\]\):not\(:has\([^{]*\) q:not\(\.mes_text :is\(/, '整条正文时只给不在卡片里的引号');
 assert.match(quoteRule, /\.sd-prose-run\[data-sd-prose-run="1"\] q:not\(\.mes_text :is\(/, '混排时只给正文块里的引号');
 for (const part of ['pre', 'code', 'table', 'details', '.np-min-card', '[data-sd-prose-exempt]', '[style]', '[class]:not(.sd-prose-run)']) assert.equal(quoteRule.split(part).length - 1 >= 2, true, part);
-assert.match(quoteRule, /\{ font-size: var\(--sd-prose-quote-font-size, var\(--sd-prose-font-size\)\) !important; font-weight: var\(--sd-prose-quote-font-weight, var\(--sd-prose-font-weight, inherit\)\) !important; \}/);
+assert.match(quoteRule, /\{ font-size: var\(--sd-prose-quote-font-size, var\(--sd-prose-font-size\)\) !important; font-weight: var\(--sd-prose-quote-font-weight, var\(--sd-prose-font-weight, inherit\)\) !important; -webkit-text-stroke: var\(--sd-prose-quote-stroke-width, var\(--sd-prose-stroke-width, 0\)\) currentColor !important; \}/);
 assert.doesNotMatch(css, /\.mes_text q \{ font-size: var\(--sd-prose-quote-font-size/, '不再有作用到楼层里全部引号的规则');
 
 // 字重：正文与引用各一根滑杆，0 表示跟随主题与字库；引用没设过时跟正文；关闭排版时一并清除。
 assert.match(source, /\{ key: 'fontWeight', label: '正文字重', min: 0, max: 900, step: 10, unit: '' \}/);
 assert.match(source, /\{ key: 'quoteFontWeight', label: '引用字重', min: 0, max: 900, step: 10, unit: '' \}/);
 assert.match(source, /if \(!Number\.isFinite\(Number\(layout\.quoteFontWeight\)\) \|\| layout\.quoteFontWeight === null\) layout\.quoteFontWeight = layout\.fontWeight;/, '引用字重没设过时跟正文');
-assert.match(source, /if \(layout\.fontWeight > 0\) rootStyle\.setProperty\('--sd-prose-font-weight', String\(layout\.fontWeight\)\);/, '0 不写变量，跟回主题与字库');
-assert.match(source, /if \(layout\.quoteFontWeight > 0\) rootStyle\.setProperty\('--sd-prose-quote-font-weight', String\(layout\.quoteFontWeight\)\);/);
-assert.match(source, /PROSE_LAYOUT_CSS_VARS = \['--sd-prose-font-size', '--sd-prose-quote-font-size', '--sd-prose-font-weight', '--sd-prose-quote-font-weight',/, '关闭排版时一并清除字重');
-assert.match(css, /font-size: var\(--sd-prose-font-size\) !important;\n\s*\/\* 字重[^\n]*\*\/\n\s*font-weight: var\(--sd-prose-font-weight, inherit\) !important;/, '正文块挂字重，没设时继承主题与字库');
-assert.match(css, /font-weight: var\(--sd-prose-quote-font-weight, var\(--sd-prose-font-weight, inherit\)\) !important/, '引用字重缺省时跟正文字重');
+assert.match(source, /if \(layout\.fontWeight > 0\) \{\n\s*rootStyle\.setProperty\('--sd-prose-font-weight', String\(Math\.min\(500, layout\.fontWeight\)\)\);/, '0 不写变量；600 以上不交给浏览器合成加粗');
+assert.match(source, /const proseStroke = \(weight\) => Math\.min\(0\.5, Math\.max\(0, \(weight - 400\) \/ 500 \* 0\.5\)\);/, '超出的档位用描边补齐，才是一条连续的坡度');
+assert.match(source, /rootStyle\.setProperty\('--sd-prose-stroke-width', `\$\{stroke\.toFixed\(3\)\}px`\);/);
+assert.match(source, /rootStyle\.setProperty\('--sd-prose-quote-stroke-width', `\$\{stroke\.toFixed\(3\)\}px`\);/);
+assert.match(source, /PROSE_LAYOUT_CSS_VARS = \['--sd-prose-font-size', '--sd-prose-quote-font-size', '--sd-prose-font-weight', '--sd-prose-quote-font-weight', '--sd-prose-stroke-width', '--sd-prose-quote-stroke-width',/, '关闭排版时一并清除字重与描边');
+assert.match(css, /font-size: var\(--sd-prose-font-size\) !important;[\s\S]{0,400}?font-weight: var\(--sd-prose-font-weight, inherit\) !important;\n\s*-webkit-text-stroke: var\(--sd-prose-stroke-width, 0\) currentColor !important;/, '正文块挂字重与描边，没设时继承主题与字库');
+assert.match(css, /font-weight: var\(--sd-prose-quote-font-weight, var\(--sd-prose-font-weight, inherit\)\) !important; -webkit-text-stroke: var\(--sd-prose-quote-stroke-width, var\(--sd-prose-stroke-width, 0\)\) currentColor !important;/, '引用字重与描边缺省时跟正文');
 assert.match(css, /\.sd-prose-run\[data-sd-prose-run="1"\] > p \{[\s\S]*?font-weight: inherit !important;[\s\S]*?line-height: inherit/, '段落要把字重接回正文块，否则段落自带的字重会盖掉继承值');
 // 字库应用层里的同名列也必须认这个变量，否则层内 !important 会把滑块压回去。
 const fontRuntime = await readFile(new URL('../features/font/qianmu-font-runtime.js', import.meta.url), 'utf8');
