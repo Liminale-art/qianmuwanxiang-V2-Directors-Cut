@@ -247,14 +247,15 @@ assert.match(sliderCss, /background-size:\s*var\(--fill-pct, 50%\) 100% !importa
 assert.match(sliderCss, /::-webkit-slider-thumb[\s\S]*inset 0 2px 3px rgba\(64, 52, 40, \.16\)/, '圆钮必须有微凹的内阴影');
 assert.match(sliderCss, /input\[type="range"\][^{]*\{[^}]*filter:\s*none !important/, '滑杆不得被宿主的 filter 压暗成旧样式');
 
-// 极简阅读：只做顶栏盲区、正文穿透与输入渐隐；全部挂在可撤销的 body 类上，不写死 ST 主题颜色。
+// 极简阅读：只做顶栏完全盲区与输入透明；全部挂在可撤销的 body 类上，不写死 ST 主题颜色。
 const minimalStart = css.indexOf('body.sd-minimal-reading');
 const minimalCss = css.slice(minimalStart, css.indexOf('#story-director-input-button', minimalStart));
 assert.match(minimalCss, /#top-bar\s*\{[^}]*height:\s*0 !important/, '顶栏收成不占位盲区');
-assert.match(minimalCss, /#top-settings-holder .drawer-icon[\s\S]*opacity:\s*0 !important/, '盲区内图标平时隐形');
-assert.match(minimalCss, /:has\(\.openDrawer\)[\s\S]*\.drawer-icon[^{]*\{[^}]*opacity:\s*1 !important/, '展开抽屉后图标必须浮出');
-assert.match(minimalCss, /#chat\s*\{[^}]*background:\s*transparent !important[\s\S]*mask-image:\s*linear-gradient/, '聊天区必须透出底图并在输入栏上方渐隐');
-assert.match(minimalCss, /#top-settings-holder:is\(:hover, :has\(\.openDrawer\)\)[\s\S]*background-color:\s*var\(--SmartThemeBlurTintColor/, '顶栏激活时必须恢复 ST 的不透明栏底，不能透明');
+assert.match(minimalCss, /\.drawer-toggle[\s\S]*opacity:\s*0 !important/, '盲区内开关与图标一律隐形');
+assert.doesNotMatch(minimalCss, /:hover|:has\(\.openDrawer\)[^{]*\.drawer-icon[^{]*opacity:\s*[.1-9]/, '盲区不随悬停或抽屉展开浮出');
+assert.match(minimalCss, /#top-settings-holder::before[\s\S]*content:\s*none !important/, '主题画在顶栏外壳上的花纹一并取消');
+assert.doesNotMatch(minimalCss, /#chat\s*\{|\bmes\b|mask-image/, '极简阅读不得改聊天区底色、气泡或渐隐遮罩');
+assert.match(minimalCss, /\.drawer-toggle::before[\s\S]*\.drawer-toggle::after/, '主题用伪元素画的图标必须一并隐去');
 assert.match(minimalCss, /#send_textarea[\s\S]*background:\s*transparent !important/, '输入框必须全透明');
 assert.doesNotMatch(minimalCss, /SmartThemeChatTintColor|SmartThemeBodyColor|(?:^|[^-\w])color:\s*var\(--SmartTheme/, '极简阅读不得重设 ST 主题的文字配色');
 assert.match(source, /delete layout\.sidePadding/, '旧版边距字段不得继续影响横向偏移');

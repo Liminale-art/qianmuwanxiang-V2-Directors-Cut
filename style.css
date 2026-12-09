@@ -1696,88 +1696,85 @@ html body.sd-prose-split-breaks :is(#chat .mes, .qm-collection-text) .mes_text [
 
 /* ============================================================
    极简阅读（聊天工具包 · 排版）
-   只做三件事：顶栏收成隐形盲区、聊天区与正文透出底图、输入区全透明并向上渐隐。
-   不重设 ST 主题的配色、字体与图标；全部规则都挂在 body.sd-minimal-reading 上，
-   关掉开关即整体撤销。这样换主题时不会像附件那份美化一样，把顶栏 UI 永久带走。
+   只做两件事：顶栏收成不占位的完全盲区、输入区全透明。
+   聊天区底色、气泡、正文与文字配色一律不动，由用户自己的 ST 主题决定。
+   盲区里的图标整组隐去（连同主题自绘的伪元素图标），不随悬停或抽屉展开浮出；
+   全部规则都挂在 body.sd-minimal-reading 上，关掉开关即整体撤销。
+   这样换主题时不会像附件那份美化一样，把顶栏 UI 永久带走。
    ============================================================ */
 body.sd-minimal-reading {
   --qm-minimal-topbar-h: calc(var(--topBarIconSize, 30px) + var(--topBarBlockPadding, 10px));
-  --qm-minimal-fade: 48px;
   /* 顶栏不再占位：#sheld 与 #chat 顶到屏幕边，隐形盲区由固定条覆盖。 */
   --topBarBlockSize: 0px !important;
 }
-body.sd-minimal-reading #top-bar {
+html body.sd-minimal-reading #top-bar {
   height: 0 !important; min-height: 0 !important; max-height: 0 !important;
   margin: 0 !important; padding: 0 !important;
-  background: transparent !important; border: none !important; box-shadow: none !important;
+  background: transparent !important; background-image: none !important;
+  border: none !important; box-shadow: none !important;
   backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
   overflow: visible !important; pointer-events: none !important;
 }
-body.sd-minimal-reading #top-settings-holder {
+html body.sd-minimal-reading #top-settings-holder {
   box-sizing: content-box !important;
   height: var(--qm-minimal-topbar-h) !important;
+  min-height: 0 !important;
+  max-height: var(--qm-minimal-topbar-h) !important;
+  margin: 0 !important;
   padding-top: env(safe-area-inset-top, 0px) !important;
-  background: transparent !important; border: none !important; box-shadow: none !important;
+  background: transparent !important; background-image: none !important;
+  border: none !important; box-shadow: none !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
   pointer-events: auto !important;
 }
-body.sd-minimal-reading #top-settings-holder .drawer,
-body.sd-minimal-reading #top-settings-holder .drawer.openDrawer {
+/* 主题画在顶栏外壳上的花纹、波浪、描边一并取消，避免盲区里露出装饰。 */
+html body.sd-minimal-reading #top-settings-holder::before,
+html body.sd-minimal-reading #top-settings-holder::after {
+  content: none !important;
+  display: none !important;
+  background: none !important;
+}
+html body.sd-minimal-reading #top-settings-holder .drawer,
+html body.sd-minimal-reading #top-settings-holder .drawer.openDrawer {
   position: static !important;
-  background: transparent !important;
+  background: transparent !important; background-image: none !important;
+  border: none !important; box-shadow: none !important;
 }
-body.sd-minimal-reading #top-settings-holder .drawer-toggle { pointer-events: auto !important; }
-body.sd-minimal-reading #top-settings-holder .drawer-icon,
-body.sd-minimal-reading #top-settings-holder .drawer-icon:hover {
+html body.sd-minimal-reading #top-settings-holder .drawer-toggle { pointer-events: auto !important; }
+/* 完全盲区：开关与图标（含主题用伪元素画的图标）全部隐去，不随悬停或展开浮出；
+   点击区域还在，只是看不见。深度选择器要压过主题对 .drawer-icon 的 opacity: 1 !important。 */
+html body.sd-minimal-reading #top-settings-holder .drawer-toggle,
+html body.sd-minimal-reading #top-settings-holder > .drawer > .drawer-toggle > .drawer-icon,
+html body.sd-minimal-reading #top-settings-holder .drawer-icon,
+html body.sd-minimal-reading #top-settings-holder > .drawer > .drawer-toggle > .drawer-icon::before,
+html body.sd-minimal-reading #top-settings-holder > .drawer > .drawer-toggle > .drawer-icon::after,
+html body.sd-minimal-reading #top-settings-holder .drawer-toggle::before,
+html body.sd-minimal-reading #top-settings-holder .drawer-toggle::after {
   opacity: 0 !important;
-  background: transparent !important; border: none !important; box-shadow: none !important;
-  transition: opacity .15s ease !important;
+  background: transparent !important; background-image: none !important;
+  border: none !important; border-color: transparent !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+  -webkit-text-fill-color: transparent !important;
+  transition: none !important;
 }
-/* 平时全隐形，鼠标移到原处或已展开抽屉时浮出；颜色与图标本身不动。 */
-body.sd-minimal-reading #top-settings-holder .drawer-toggle:hover .drawer-icon,
-body.sd-minimal-reading #top-settings-holder .drawer-icon:hover { opacity: .6 !important; }
-body.sd-minimal-reading #top-settings-holder:has(.openDrawer) .drawer-icon { opacity: .35 !important; }
-body.sd-minimal-reading #top-settings-holder:has(.openDrawer) .drawer.openDrawer .drawer-icon,
-body.sd-minimal-reading #top-settings-holder:has(.openDrawer) .drawer-icon.openIcon,
-body.sd-minimal-reading #top-settings-holder:has(.openDrawer) .drawer-icon:hover { opacity: 1 !important; }
-/* 抽屉展开或鼠标移到顶部时，顶栏恢复 ST 自己的不透明栏底材质，避免正文透上来压住图标。 */
-body.sd-minimal-reading #top-settings-holder:is(:hover, :has(.openDrawer)) {
-  background-color: var(--SmartThemeBlurTintColor, var(--sd-card)) !important;
-  backdrop-filter: blur(var(--SmartThemeBlurStrength, 10px)) !important;
-  -webkit-backdrop-filter: blur(var(--SmartThemeBlurStrength, 10px)) !important;
-  border-bottom: 1px solid var(--SmartThemeBorderColor, transparent) !important;
-}
-/* 抽屉从盲区下方展开，不压住顶部隐形图标。 */
-body.sd-minimal-reading .drawer-content {
+/* 抽屉从盲区下方展开，不压住顶部。 */
+html body.sd-minimal-reading .drawer-content {
   top: calc(var(--qm-minimal-topbar-h) + env(safe-area-inset-top, 0px)) !important;
 }
-/* 聊天区与正文透出底层背景，去掉气泡色块与投影；正文颜色、字体仍由 ST 主题决定。 */
-body.sd-minimal-reading #chat {
-  background: transparent !important;
-  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
-  padding-bottom: calc(var(--qm-minimal-fade) + 12px) !important;
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--qm-minimal-fade)), transparent 100%) !important;
-  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--qm-minimal-fade)), transparent 100%) !important;
-}
-body.sd-minimal-reading #chat .mes,
-body.sd-minimal-reading #chat .mes .mes_block,
-body.sd-minimal-reading #chat .mes .mes_text {
-  background: transparent !important; background-image: none !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
-}
-/* 输入区全透明，上缘由聊天区的渐隐接住。 */
-body.sd-minimal-reading #form_sheld,
-body.sd-minimal-reading #form_sheld #send_form,
-body.sd-minimal-reading #form_sheld #send_form:has(#send_textarea:focus-visible) {
+/* 输入区全透明；聊天区底色与气泡不在这里改。 */
+html body.sd-minimal-reading #form_sheld,
+html body.sd-minimal-reading #form_sheld #send_form,
+html body.sd-minimal-reading #form_sheld #send_form:has(#send_textarea:focus-visible) {
   background: transparent !important; background-image: none !important;
   backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
   border-color: transparent !important;
   box-shadow: none !important;
   outline: none !important;
 }
-body.sd-minimal-reading #send_textarea,
-body.sd-minimal-reading #send_textarea:focus {
+html body.sd-minimal-reading #send_textarea,
+html body.sd-minimal-reading #send_textarea:focus {
   background: transparent !important; background-image: none !important;
   border-color: transparent !important;
   box-shadow: none !important;
