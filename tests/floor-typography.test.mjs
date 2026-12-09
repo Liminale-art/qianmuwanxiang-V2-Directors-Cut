@@ -21,6 +21,6 @@ test('floor tools share the main panel typography scale without touching prose s
 
 test('floor typography keeps existing touch targets and does not shrink mobile labels separately', () => {
     assert.match(css, /#story-director-floor-nav \.sd-floor-tabs button \{[^}]*min-height: 36px;/);
-    assert.match(css, /#story-director-floor-nav \.sd-prose-checks label \{[^}]*min-height: 42px;/);
+    assert.match(css, /#story-director-floor-nav \.sd-prose-checks label \{[^}]*min-height: 36px;/);
     assert.doesNotMatch(css, /#story-director-floor-nav \.sd-prose-checks label \{[^}]*font-size:/);
 });

@@ -5468,7 +5468,7 @@ function bindFloorProseNumberControls(root) {
       if (other.dataset.proseKey !== key || (!sliding && !commit && other === control)) continue;
       if (other.value !== formatted) other.value = formatted;
       if (other.type === 'range') updateFillPct(other, spec, value);
-      // 滑块拖动时：数字框触发滚轴入场动画
+      // 滑块拖动时：数字框触发滚筒入场动画
       if (sliding && other.type === 'number') {
         other.classList.remove('is-spinning');
         void other.offsetWidth;
@@ -5519,6 +5519,14 @@ function bindFloorProseNumberControls(root) {
     const spec = PROSE_LAYOUT_CONTROLS.find((item) => item.key === control.dataset.proseKey);
     if (!spec) continue;
     updateFillPct(control, spec, Number(control.value));
+  }
+  // 拖动滑杆时面板半透明（方便看正文实时变化）
+  const panelRoot = root.closest('#story-director-floor-nav') ?? root;
+  const setSliding = (on) => panelRoot.classList.toggle('sd-panel-sliding', on);
+  for (const rangeCtl of controls.filter((c) => c.type === 'range')) {
+    rangeCtl.addEventListener('pointerdown', () => setSliding(true));
+    rangeCtl.addEventListener('pointerup', () => setSliding(false));
+    rangeCtl.addEventListener('pointercancel', () => setSliding(false));
   }
 }
 
