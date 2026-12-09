@@ -278,5 +278,19 @@ const quoteRule = css.slice(css.indexOf('/* 引用（引号内文字）单独的
 assert.match(quoteRule, /\.mes_text:not\(\[data-sd-prose-mixed="1"\]\):not\(:has\([^{]*\) q:not\(\.mes_text :is\(/, '整条正文时只给不在卡片里的引号');
 assert.match(quoteRule, /\.sd-prose-run\[data-sd-prose-run="1"\] q:not\(\.mes_text :is\(/, '混排时只给正文块里的引号');
 for (const part of ['pre', 'code', 'table', 'details', '.np-min-card', '[data-sd-prose-exempt]', '[style]', '[class]:not(.sd-prose-run)']) assert.equal(quoteRule.split(part).length - 1 >= 2, true, part);
-assert.match(quoteRule, /\{ font-size: var\(--sd-prose-quote-font-size, var\(--sd-prose-font-size\)\) !important; \}/);
+assert.match(quoteRule, /\{ font-size: var\(--sd-prose-quote-font-size, var\(--sd-prose-font-size\)\) !important; font-weight: var\(--sd-prose-quote-font-weight, var\(--sd-prose-font-weight, inherit\)\) !important; \}/);
 assert.doesNotMatch(css, /\.mes_text q \{ font-size: var\(--sd-prose-quote-font-size/, '不再有作用到楼层里全部引号的规则');
+
+// 字重：正文与引用各一根滑杆，0 表示跟随主题与字库；引用没设过时跟正文；关闭排版时一并清除。
+assert.match(source, /\{ key: 'fontWeight', label: '正文字重', min: 0, max: 900, step: 10, unit: '' \}/);
+assert.match(source, /\{ key: 'quoteFontWeight', label: '引用字重', min: 0, max: 900, step: 10, unit: '' \}/);
+assert.match(source, /if \(!Number\.isFinite\(Number\(layout\.quoteFontWeight\)\) \|\| layout\.quoteFontWeight === null\) layout\.quoteFontWeight = layout\.fontWeight;/, '引用字重没设过时跟正文');
+assert.match(source, /if \(layout\.fontWeight > 0\) rootStyle\.setProperty\('--sd-prose-font-weight', String\(layout\.fontWeight\)\);/, '0 不写变量，跟回主题与字库');
+assert.match(source, /if \(layout\.quoteFontWeight > 0\) rootStyle\.setProperty\('--sd-prose-quote-font-weight', String\(layout\.quoteFontWeight\)\);/);
+assert.match(source, /PROSE_LAYOUT_CSS_VARS = \['--sd-prose-font-size', '--sd-prose-quote-font-size', '--sd-prose-font-weight', '--sd-prose-quote-font-weight',/, '关闭排版时一并清除字重');
+assert.match(css, /font-size: var\(--sd-prose-font-size\) !important;\n\s*\/\* 字重[^\n]*\*\/\n\s*font-weight: var\(--sd-prose-font-weight, inherit\) !important;/, '正文块挂字重，没设时继承主题与字库');
+assert.match(css, /font-weight: var\(--sd-prose-quote-font-weight, var\(--sd-prose-font-weight, inherit\)\) !important/, '引用字重缺省时跟正文字重');
+// 字库应用层里的同名列也必须认这个变量，否则层内 !important 会把滑块压回去。
+const fontRuntime = await readFile(new URL('../features/font/qianmu-font-runtime.js', import.meta.url), 'utf8');
+assert.match(fontRuntime, /\{ font-weight:var\(--sd-prose-font-weight, \$\{weight\}\) !important; \}/, '字库正文目标让排版字重优先');
+assert.match(fontRuntime, /\{ font-weight:var\(--sd-prose-quote-font-weight, var\(--sd-prose-font-weight, \$\{weight\}\)\) !important; \}/, '字库引用目标让引用字重优先');

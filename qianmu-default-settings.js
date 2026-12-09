@@ -19,6 +19,8 @@ export const PROSE_LAYOUT_DEFAULTS = Object.freeze({
   indent: 2,
   contentWidth: 80,
   letterSpacing: 0,
+  // 字重 0 = 跟随主题与字库本身；超过 0 才写成 CSS 数值。字体只提供几档时由浏览器就近取档，不另造字形。
+  fontWeight: 0,
   horizontalOffset: 0,
   splitBreaks: false,
   justify: false,
