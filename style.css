@@ -1770,6 +1770,20 @@ html body.sd-minimal-reading #chat {
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--qm-minimal-fade)), transparent 100%) !important;
   mask-image: linear-gradient(to bottom, #000 calc(100% - var(--qm-minimal-fade)), transparent 100%) !important;
 }
+/* --topBarBlockSize 归零是为了让聊天区顶到屏幕边；ST 的提示框与弹窗内提示靠它避让顶栏，
+   这里把同样的高度补回去，避免一句话提示贴在屏幕最顶端。 */
+html body.sd-minimal-reading #toast-container {
+  margin-top: calc(var(--qm-minimal-topbar-h) + env(safe-area-inset-top, 0px)) !important;
+}
+html body.sd-minimal-reading .popup #toast-container.toast-top-center {
+  top: calc(var(--qm-minimal-topbar-h) + env(safe-area-inset-top, 0px)) !important;
+}
+html body.sd-minimal-reading .popup :is(#toast-container.toast-top-left, #toast-container.toast-top-right) {
+  top: calc(var(--toast-edge, 12px) + var(--qm-minimal-topbar-h) + env(safe-area-inset-top, 0px)) !important;
+}
+html body.sd-minimal-reading #character_popup {
+  top: calc(var(--qm-minimal-topbar-h) + env(safe-area-inset-top, 0px)) !important;
+}
 /* 输入区全透明。 */
 html body.sd-minimal-reading #form_sheld,
 html body.sd-minimal-reading #form_sheld #send_form,

@@ -256,6 +256,8 @@ assert.doesNotMatch(minimalCss, /:hover/, '盲区不随悬停显示');
 assert.match(minimalCss, /#top-settings-holder:not\(:has\(\.openDrawer\)\)[\s\S]*?::before[\s\S]*?content:\s*none !important/, '盲区里主题花纹一并取消');
 assert.doesNotMatch(minimalCss, /#chat\s*\{[^}]*background:\s*transparent|\.mes\b[^{]*\{[^}]*background/, '极简阅读不得改聊天区底色或气泡');
 assert.match(minimalCss, /#chat\s*\{[^}]*mask-image:\s*linear-gradient/, '聊天内容在输入栏上方渐隐');
+assert.match(minimalCss, /#toast-container\s*\{[^}]*margin-top:\s*calc\(var\(--qm-minimal-topbar-h\)/, '顶栏归零后提示框必须补回上边距，不得贴在屏幕顶端');
+assert.match(minimalCss, /\.popup #toast-container\.toast-top-center\s*\{[^}]*top:\s*calc\(var\(--qm-minimal-topbar-h\)/, '弹窗内提示同样避让顶栏');
 assert.match(minimalCss, /#send_textarea[\s\S]*background:\s*transparent !important/, '输入框必须全透明');
 assert.doesNotMatch(minimalCss, /SmartThemeChatTintColor|SmartThemeBodyColor|(?:^|[^-\w])color:\s*var\(--SmartTheme/, '极简阅读不得重设 ST 主题的文字配色');
 assert.match(source, /delete layout\.sidePadding/, '旧版边距字段不得继续影响横向偏移');
