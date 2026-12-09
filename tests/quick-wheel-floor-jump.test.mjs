@@ -231,10 +231,9 @@ assert.match(source, /rootStyle\.setProperty\('--sd-prose-horizontal-offset', `\
 assert.match(source, /delete layout\.sidePadding/, '旧版边距字段不得继续影响横向偏移');
 assert.match(css, /html body\.sd-prose-justify :is\(#chat \.mes, \.qm-collection-text\) \.mes_text/);
 assert.match(css, /body\.sd-prose-split-breaks :is\(#chat \.mes, \.qm-collection-text\) \.mes_text \[data-sd-prose-gap="1"\][\s\S]*height:\s*var\(--sd-prose-paragraph-gap\) !important/, '段距必须使用稳定的间隔元素而非无效的 br margin');
-assert.match(css, /\.sd-floor-search\s*\{[^}]*grid-template-columns:\s*auto minmax\(0, 1fr\) auto auto/);
-assert.match(css, /\.sd-floor-actions\s*\{[^}]*grid-template-columns:\s*1fr 1fr/);
+assert.match(css, /\.sd-floor-search\s*\{[^}]*grid-template-columns:\s*36px auto minmax\(0, 1fr\) auto auto 36px/);
+assert.match(css, /#story-director-floor-nav \.sd-floor-search \.sd-floor-top,\s*#story-director-floor-nav \.sd-floor-search \.sd-floor-bottom\s*\{[^}]*border-radius:\s*50%/);
 assert.match(css, /\.sd-floor-jump\s*\{[^}]*border-radius:\s*999px/);
-assert.match(css, /\.sd-floor-actions button\s*\{[^}]*border-radius:\s*999px/);
 
 console.log('Quick wheel and floor jump contract OK');
 

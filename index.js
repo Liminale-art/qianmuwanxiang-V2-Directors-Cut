@@ -4,11 +4,11 @@ import { renderPromptCardBody, effectiveGuides, withPromptValue, promptValue, pr
   promptFile, readPromptFile, normalizePromptPresets, PROMPT_CARD_TABS } from './features/creative/qianmu-prompt-card.js';
 import { renderCreativeSocialCard, bindCreativeSocialEvents, resetCreativeSocialState } from './features/creative/qianmu-creative-social.js?v=1.59.460';
 import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity } from './features/creative/qianmu-creative-contract.js?v=1.59.484';
-import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.665';
+import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.666';
 import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOptions, recentInterludeHint } from './features/creative/qianmu-creative-runtime.js?v=1.59.484';
 import { readGagaMemoryContext } from './features/narrative/qianmu-memory-context.js?v=1.59.448';
 import {resolveImageAccountNamespace} from './features/account/qianmu-account-identity.js';
-import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.665';
+import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.666';
 import {createYimuCompanionBridge, offerLinkUpdate, runLink, formatReadLabel} from './qianmu-yimu-companion.js';
 import './features/heart-opening/qianmu-heart-opening.js';
 import {captureForeignAccountOriginals,persistStoryboardGatewayImage,storyboardImageExtension} from './features/storyboard/qianmu-storyboard-result-inbox.js';
@@ -23,7 +23,7 @@ import {attachSettingsPersistence} from './qianmu-settings-persistence.js?v=1.59
 import {createSettingsSidecars} from './qianmu-settings-sidecars.js?v=1.59.529';
 import {createReaderChatSync} from './features/reader/qianmu-reader-chat-sync.js?v=1.59.531';
 import {createTtsFavoritesSync} from './features/tts/qianmu-tts-favorites-sync.js?v=1.59.531';
-import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.665';
+import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.666';
 import {createReaderNotesSync} from './features/reader/qianmu-reader-notes-sync.js';
 import {scheduleQianmuIdlePreload} from './qianmu-idle-preload.js?v=1.59.484';
 globalThis.qianmuPerf ||= createPerfProbe();
@@ -35,15 +35,15 @@ import {readBuiltinFont} from './features/font/qianmu-font-builtins.js';
 import {scanTtsFloor,followTextOrder} from './features/tts/qianmu-tts-floor-ui.js?v=1.59.484';
 import {clearRichProseRuns,proseLayoutTargets,prepareRichProseRuns,clearProseBreakMarks,changedProseRoots,syncDropCap,markProseBreaks,markDropCaps,clearDropCapInk} from './features/prose/qianmu-prose-rich-compat.js?v=1.59.414';
 import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from './features/quick-wheel/qianmu-hive-commands.js?v=1.59.477';
-import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.665';
-import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.665';
-import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.665';
-import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.665';
-import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.665';
-import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.665';
-import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.665';
+import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.666';
+import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.666';
+import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.666';
+import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.666';
+import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.666';
+import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.666';
+import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.666';
 import { modelCacheText } from './features/model/qianmu-model-response.js?v=1.59.452';
-import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.665';
+import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.666';
 import {renderQianmuStMenuEntry} from './qianmu-st-menu-entry.js?v=1.59.484';
 import {QIANMU_DETACHED_OWNED_SELECTOR,isQianmuOwnedDockDescriptor} from './features/quick-wheel/qianmu-hive-ownership.js';
 import {completeStoryboardParagraphs} from './features/storyboard/qianmu-storyboard-complete-context.js';
@@ -76,13 +76,13 @@ import { captureDirectorSaveSnapshot, confirmDirectorSave } from './features/dir
 import { createChatWriteGuard } from './features/chat/qianmu-chat-write-guard.js?v=1.59.477';
 import { forgetChatSettings, renameChatSettings } from './features/chat/qianmu-chat-scoped-settings.js?v=1.59.527';
 import { createChatSaveFollowup } from './features/chat/qianmu-chat-save-followup.js?v=1.59.521';
-import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.665';
+import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.666';
 import { createApiQuick } from './features/api-quick/qianmu-api-quick.js';
 import { sceneTurns, canContinue, buildContinueMessages, flattenContinueMessages, renderTheaterTurns, lengthLine, normalizeWordCount, THEATER_TURN_INPUT_LIMIT } from './features/theater/qianmu-theater-continue.js';
 import { ensureToastLiquid } from './qianmu-toast-liquid.js';
-import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.665';
-import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.665';
-import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.665';
+import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.666';
+import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.666';
+import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.666';
 // Refresh only pure world labels; stateful helpers (notably uid) retain their shared module identity.
 import { heatTier, geoRelationLabel } from './qianmu-storyboard-utils.js?v=1.59.456';
 import { stCurrentPresetName, stCurrentPresetEntries, stPresetNames, stPresetEntries, stWorldBookEntries, stWorldBookNames, groupPresetNames } from './qianmu-st-context-sources.js?v=1.59.450';
@@ -113,7 +113,7 @@ import { createConfigUndoAction } from './features/config/qianmu-config-undo-act
 import { preserveCapturedPlanArchives, preserveCapturedSnapshotArchives } from './qianmu-plan-archive-write.js';
 import {migrateGallerySnapshots} from './features/gallery/qianmu-gallery-snapshot-migration.js';
 import {createGalleryShotReader} from './features/gallery/qianmu-gallery-shot-reader.js';
-import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.665';
+import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.666';
 import { createStorageCleanupSession } from './features/storage/qianmu-storage-cleanup-session.js';
 import { readQianmuLatestRelease, showQianmuUpdateGuide } from './qianmu-release-version.js';
 import { storyboardTagContent, storyboardTagText, validateStoryboardTagContent, createStoryboardTagIndex, searchStoryboardTags } from './features/storyboard/qianmu-tags.js';
@@ -224,8 +224,8 @@ import {
   ttsProviderHasCredentials,
   ttsProviderSupports,
 } from './features/tts/qianmu-tts-providers.js';
-import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.665';
-import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.665';
+import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.666';
+import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.666';
 import * as blobStore from './qianmu-blobstore.js';
 import {
   clearTemporaryQianmuNotes,
@@ -358,7 +358,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.665';
+const VERSION = '1.59.666';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -1053,7 +1053,7 @@ const PROSE_LAYOUT_CONTROLS = Object.freeze([
   // 引用（对白等引号内文字）单独的字号：各款字体的视觉大小没有统一标准，正文与引用用了不同字体时靠它对齐观感。
   { key: 'quoteFontSize', label: '引用字号', min: 12, max: 32, step: 1, unit: 'px' },
   { key: 'letterSpacing', label: '字距', min: -2, max: 2, step: 0.01, unit: 'em' },
-  { key: 'lineHeight', label: '行高', min: 1.2, max: 2.6, step: 0.05, unit: '倍' },
+  { key: 'lineHeight', label: '行高', min: 1.2, max: 2.6, step: 0.05, unit: 'lh' },
   { key: 'paragraphGap', label: '段距', min: 0, max: 2, step: 0.05, unit: 'em' },
   { key: 'indent', label: '缩进', min: 0, max: 4, step: 0.1, unit: 'em' },
   { key: 'contentWidth', label: '宽度', min: 36, max: 160, step: 2, unit: 'ch' },
@@ -5429,7 +5429,7 @@ function floorProseLayoutMarkup() {
   const layout = proseLayoutSettings();
   const controls = PROSE_LAYOUT_CONTROLS.map((spec) => {
     const value = proseLayoutFormatValue(spec.key, layout[spec.key]);
-    return `<label class="sd-prose-control"><span>${spec.label}</span><input type="range" data-prose-key="${spec.key}" min="${spec.min}" max="${spec.max}" step="${spec.step}" value="${value}"><input type="number" data-prose-key="${spec.key}" min="${spec.min}" max="${spec.max}" step="${spec.step}" value="${value}" inputmode="decimal"><small>${spec.unit}</small></label>`;
+    return `<label class="sd-prose-control"><span>${spec.label}</span><input type="range" data-prose-key="${spec.key}" min="${spec.min}" max="${spec.max}" step="${spec.step}" value="${value}"><span class="sd-num-stepper"><button type="button" class="sd-num-step" data-prose-key="${spec.key}" data-step="-1" tabindex="-1" aria-label="减小${spec.label}"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button><input type="number" data-prose-key="${spec.key}" min="${spec.min}" max="${spec.max}" step="${spec.step}" value="${value}" inputmode="decimal"><button type="button" class="sd-num-step" data-prose-key="${spec.key}" data-step="1" tabindex="-1" aria-label="增大${spec.label}"><i class="fa-solid fa-chevron-up" aria-hidden="true"></i></button></span><small>${spec.unit}</small></label>`;
   }).join('');
   return `<div class="sd-prose-checks">
       <label><input type="checkbox" data-prose-toggle="active" ${layout.active ? 'checked' : ''}><span>开启排版</span></label>
@@ -5444,6 +5444,10 @@ function floorProseLayoutMarkup() {
 
 function bindFloorProseNumberControls(root) {
   const controls = [...root.querySelectorAll('input[data-prose-key]')];
+  const updateFillPct = (rangeEl, spec, value) => {
+    const pct = (value - spec.min) / (spec.max - spec.min) * 100;
+    rangeEl.style.setProperty('--fill-pct', pct.toFixed(1) + '%');
+  };
   const update = (control, commit = false) => {
     const key = control.dataset.proseKey;
     const spec = PROSE_LAYOUT_CONTROLS.find((item) => item.key === key);
@@ -5463,6 +5467,13 @@ function bindFloorProseNumberControls(root) {
     for (const other of controls) {
       if (other.dataset.proseKey !== key || (!sliding && !commit && other === control)) continue;
       if (other.value !== formatted) other.value = formatted;
+      if (other.type === 'range') updateFillPct(other, spec, value);
+      // 滑块拖动时：数字框触发滚轴入场动画
+      if (sliding && other.type === 'number') {
+        other.classList.remove('is-spinning');
+        void other.offsetWidth;
+        other.classList.add('is-spinning');
+      }
     }
     if (changed) {
       applyProseLayout(false);
@@ -5488,6 +5499,27 @@ function bindFloorProseNumberControls(root) {
       control.blur();
     });
   }
+  // 步进按钮：±spec.step 一次
+  for (const btn of root.querySelectorAll('.sd-num-step[data-prose-key]')) {
+    const key = btn.dataset.proseKey;
+    btn.addEventListener('click', () => {
+      const numInput = controls.find((c) => c.dataset.proseKey === key && c.type === 'number');
+      if (!numInput) return;
+      const spec = PROSE_LAYOUT_CONTROLS.find((item) => item.key === key);
+      if (!spec) return;
+      const dir = Number(btn.dataset.step) || 1;
+      const cur = Number.isFinite(Number(numInput.value)) ? Number(numInput.value) : (spec.min + spec.max) / 2;
+      numInput.value = String(Math.min(spec.max, Math.max(spec.min, +((cur + spec.step * dir).toFixed(10)))));
+      numInput.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
+  // 初始化所有滑块的填充百分比
+  for (const control of controls) {
+    if (control.type !== 'range') continue;
+    const spec = PROSE_LAYOUT_CONTROLS.find((item) => item.key === control.dataset.proseKey);
+    if (!spec) continue;
+    updateFillPct(control, spec, Number(control.value));
+  }
 }
 
 function openFloorNavigator(initialView = floorNavigatorView) {
@@ -5505,8 +5537,7 @@ function openFloorNavigator(initialView = floorNavigatorView) {
         <nav class="sd-floor-tabs" role="tablist"><button type="button" role="tab" data-floor-tab="jump">跳层</button><button type="button" role="tab" data-floor-tab="layout">排版</button><button type="button" role="tab" data-floor-tab="recovery">备份</button><button type="button" role="tab" data-floor-tab="ring">通知</button><button type="button" role="tab" data-floor-tab="regex">快切</button></nav>
         <section class="sd-floor-view" data-floor-view="jump">
           <p class="sd-floor-chat-count">${chat.length ? `当前聊天共 ${chat.length} 层` : '当前没有打开聊天'}</p>
-          <div class="sd-floor-search"><span>第</span><input class="sd-floor-input" type="number" min="0" max="${Math.max(0, chat.length - 1)}" inputmode="numeric" placeholder="0–${Math.max(0, chat.length - 1)}"><span>层</span><button type="button" class="sd-floor-jump">跳转</button></div>
-          <div class="sd-floor-actions"><button type="button" class="sd-floor-top">跳转至顶部</button><button type="button" class="sd-floor-bottom">跳转至底部</button></div>
+          <div class="sd-floor-search"><button type="button" class="sd-floor-top" title="跳转至顶部"><i class="fa-solid fa-angles-up" aria-hidden="true"></i></button><span>第</span><input class="sd-floor-input" type="number" min="0" max="${Math.max(0, chat.length - 1)}" inputmode="numeric" placeholder="0–${Math.max(0, chat.length - 1)}"><span>层</span><button type="button" class="sd-floor-jump">跳转</button><button type="button" class="sd-floor-bottom" title="跳转至底部"><i class="fa-solid fa-angles-down" aria-hidden="true"></i></button></div>
         </section>
         <section class="sd-floor-view" data-floor-view="layout">${floorProseLayoutMarkup()}</section>
         <section class="sd-floor-view" data-floor-view="recovery"></section>
