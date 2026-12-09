@@ -23,6 +23,7 @@ export const PROSE_LAYOUT_DEFAULTS = Object.freeze({
   splitBreaks: false,
   justify: false,
   dropCap: false,                 // 首字下沉：每层角色回复的第一段
+  minimal: false,                 // 极简阅读：顶栏盲区、正文穿透、输入区渐隐（只影响聊天页）
   updatedAt: 0,
 });
 

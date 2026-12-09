@@ -11,10 +11,10 @@ const constants=defaultsSource.slice(defaultsSource.indexOf('export const PROSE_
 function fixture(key,initial){
   const layout={[key]:initial};let applied=0,persisted=0;
   const field=type=>{let value=String(initial),writes=0;const listeners=new Map();return {
-    type,dataset:{proseKey:key},get value(){return value;},set value(next){value=next;writes++;},get writes(){return writes;},
+    type,dataset:{proseKey:key},style:{setProperty(){},removeProperty(){}},classList:{add(){},remove(){}},get value(){return value;},set value(next){value=next;writes++;},get writes(){return writes;},
     draft(next){value=next;},addEventListener(name,listener){listeners.set(name,listener);},emit(name,event={}){listeners.get(name)?.(event);},blur(){this.emit('blur');}
   };};
-  const range=field('range'),number=field('number'),root={querySelectorAll:()=>[range,number]};
+  const range=field('range'),number=field('number'),root={querySelectorAll:()=>[range,number],closest:()=>null};
   const context=vm.createContext({proseLayoutSettings:()=>layout,applyProseLayout:()=>applied++,persistProseLayout:()=>persisted++});
   vm.runInContext(constants+section('proseLayoutFormatValue')+section('bindFloorProseNumberControls'),context);context.bindFloorProseNumberControls(root);
   return {layout,range,number,applied:()=>applied,persisted:()=>persisted,type(value){number.draft(value);number.emit('input');}};

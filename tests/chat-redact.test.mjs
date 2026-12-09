@@ -88,11 +88,12 @@ test('排版不因打码重排：只是包进／拆出遮罩的变动跳过，�
     assert.equal(changedProseRoots([{target: p, addedNodes: [], removedNodes: [text]}], layout).size, 1, '只动文字也照旧');
 });
 
-test('入口与工具包：打码开关和换行整理同一排，全宽下也是三列', () => {
+test('入口与工具包：换行整理、极简阅读、打码同一排，全宽下也是三列', () => {
     const index = readFileSync(new URL('../index.js', import.meta.url), 'utf8');
-    assert.match(index, /<span>换行整理为段落<\/span><\/label>\n\s*\$\{chatRedact\.toggleMarkup\(\)\}/);
+    assert.match(index, /<span>换行整理为段落<\/span><\/label>\n\s*<label><input type="checkbox" data-prose-toggle="minimal"[\s\S]*?<span>极简阅读<\/span><\/label>\n\s*\$\{chatRedact\.toggleMarkup\(\)\}/);
+    assert.doesNotMatch(index, /sd-prose-check-wide/);
     assert.match(index, /function applyProseLayout\(refreshBreaks = true\) \{\n {2}chatRedact\.apply\(\);/);
     const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
     assert.match(css, /#story-director-floor-nav \.sd-prose-checks \{ display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
-    assert.match(css, /\.sd-prose-checks \.sd-prose-check-wide \{ grid-column: span 2; \}/);
+    assert.doesNotMatch(css, /\.sd-prose-checks \.sd-prose-check-wide \{ grid-column: span 2; \}/);
 });

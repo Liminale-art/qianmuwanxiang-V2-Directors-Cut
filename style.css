@@ -846,12 +846,90 @@ html body #zmer-universal-toast-theme-layer { z-index: 2147483646 !important; }
 #story-director-floor-nav .sd-prose-controls { display: grid; gap: 7px; }
 #story-director-floor-nav .sd-prose-control { display: grid; grid-template-columns: 64px minmax(90px, 1fr) 80px 24px; align-items: center; gap: 9px; min-height: 43px; padding: 5px 11px; border: 1px solid var(--sd-hairline); border-radius: 13px; background: var(--sd-card); }
 #story-director-floor-nav .sd-prose-control > span { white-space: nowrap; color: var(--sd-text); font-size: var(--qm-type-label); text-align: center; }
-/* 自定义范围滑块：渐变填充轨 + 白色圆形拇指 */
-#story-director-floor-nav .sd-prose-control input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; min-width: 0; height: 4px; border-radius: 2px; outline: none; background: linear-gradient(to right, color-mix(in oklch, var(--sd-accent) 55%, white) 0%, var(--sd-accent) var(--fill-pct, 50%), rgba(140, 130, 118, .18) var(--fill-pct, 50%), rgba(140, 130, 118, .18) 100%); cursor: pointer; }
-#story-director-floor-nav .sd-prose-control input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: white; box-shadow: 0 1px 4px rgba(0,0,0,.24), 0 0 0 1px rgba(0,0,0,.07); cursor: grab; transition: box-shadow .15s ease, transform .12s ease; }
-#story-director-floor-nav .sd-prose-control input[type="range"]:active::-webkit-slider-thumb { cursor: grabbing; box-shadow: 0 2px 8px rgba(0,0,0,.3), 0 0 0 1.5px var(--sd-accent); transform: scale(1.12); }
-#story-director-floor-nav .sd-prose-control input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: none; border-radius: 50%; background: white; box-shadow: 0 1px 4px rgba(0,0,0,.24), 0 0 0 1px rgba(0,0,0,.07); cursor: grab; transition: box-shadow .15s ease; }
-#story-director-floor-nav .sd-prose-control input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: transparent; }
+/* 自定义范围滑块：跟随主题强调色的渐变填充轨（强调色 → 主色）＋微凹的白色圆钮。
+   宿主美化常以 !important 改 input[type=range] 与轨道伪元素，这里一并提高优先级，
+   否则会退回 ST 的旧滑杆。 */
+#story-director-floor-nav .sd-prose-control input[type="range"] {
+  -webkit-appearance: none !important; appearance: none !important;
+  width: 100% !important; min-width: 0 !important; height: 22px !important;
+  margin: 0 !important; padding: 0 !important; border: 0 !important; outline: none !important;
+  background: transparent !important; box-shadow: none !important; filter: none !important;
+  cursor: pointer !important;
+}
+#story-director-floor-nav .sd-prose-control input[type="range"]:hover { filter: none !important; }
+#story-director-floor-nav .sd-prose-control input[type="range"]:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--sd-accent) 55%, transparent) !important;
+  outline-offset: 3px !important; border-radius: 999px !important;
+}
+#story-director-floor-nav .sd-prose-control input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px !important; border-radius: 999px !important;
+  background-color: color-mix(in srgb, var(--sd-text) 14%, transparent) !important;
+  background-image: linear-gradient(90deg,
+    color-mix(in oklab, var(--sd-accent) 8%, white) 0%,
+    color-mix(in oklab, var(--sd-accent) 30%, white) 25%,
+    color-mix(in oklab, var(--sd-accent) 55%, white) 50%,
+    color-mix(in oklab, var(--sd-accent) 80%, white) 75%,
+    color-mix(in oklab, var(--sd-accent) 72%, var(--sd-primary)) 100%) !important;
+  background-repeat: no-repeat !important;
+  background-size: var(--fill-pct, 50%) 100% !important;
+  box-shadow: inset 0 .5px 1px rgba(0, 0, 0, .10), inset 0 -.5px 0 rgba(255, 255, 255, .28) !important;
+}
+#story-director-floor-nav .sd-prose-control input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none !important;
+  width: 18px !important; height: 18px !important; margin-top: -7px !important;
+  border: 0 !important; border-radius: 50% !important;
+  background: radial-gradient(circle at 50% 42%, #ffffff 0%, #ffffff 44%, #f7f5f2 70%, #e9e5df 100%) !important;
+  box-shadow:
+    inset 0 2px 3px rgba(64, 52, 40, .16),
+    inset 0 -1.5px 2px rgba(255, 255, 255, .95),
+    inset 0 0 0 .5px rgba(70, 60, 50, .08),
+    0 1px 2px rgba(0, 0, 0, .18),
+    0 3px 6px rgba(0, 0, 0, .10) !important;
+  cursor: grab !important; transition: box-shadow .15s ease, transform .12s ease !important;
+}
+#story-director-floor-nav .sd-prose-control input[type="range"]:active::-webkit-slider-thumb {
+  cursor: grabbing !important;
+  box-shadow:
+    inset 0 2px 3px rgba(64, 52, 40, .16),
+    inset 0 -1.5px 2px rgba(255, 255, 255, .95),
+    0 0 0 1.5px var(--sd-accent),
+    0 2px 8px rgba(0, 0, 0, .22) !important;
+  transform: scale(1.12) !important;
+}
+#story-director-floor-nav .sd-prose-control input[type="range"]::-moz-range-track {
+  height: 4px !important; border-radius: 999px !important;
+  background: color-mix(in srgb, var(--sd-text) 14%, transparent) !important;
+  box-shadow: inset 0 .5px 1px rgba(0, 0, 0, .10) !important;
+}
+#story-director-floor-nav .sd-prose-control input[type="range"]::-moz-range-progress {
+  height: 4px !important; border-radius: 999px !important;
+  background: linear-gradient(90deg,
+    color-mix(in oklab, var(--sd-accent) 16%, white) 0%,
+    color-mix(in oklab, var(--sd-accent) 34%, white) 22%,
+    color-mix(in oklab, var(--sd-accent) 60%, white) 46%,
+    color-mix(in oklab, var(--sd-accent) 82%, white) 66%,
+    var(--sd-accent) 82%,
+    color-mix(in oklab, var(--sd-accent) 72%, var(--sd-primary)) 100%) !important;
+}
+#story-director-floor-nav .sd-prose-control input[type="range"]::-moz-range-thumb {
+  width: 18px !important; height: 18px !important; border: 0 !important; border-radius: 50% !important;
+  background: radial-gradient(circle at 50% 42%, #ffffff 0%, #ffffff 44%, #f7f5f2 70%, #e9e5df 100%) !important;
+  box-shadow:
+    inset 0 2px 3px rgba(64, 52, 40, .16),
+    inset 0 -1.5px 2px rgba(255, 255, 255, .95),
+    inset 0 0 0 .5px rgba(70, 60, 50, .08),
+    0 1px 2px rgba(0, 0, 0, .18),
+    0 3px 6px rgba(0, 0, 0, .10) !important;
+  cursor: grab !important; transition: box-shadow .15s ease, transform .12s ease !important;
+}
+#story-director-floor-nav .sd-prose-control input[type="range"]:active::-moz-range-thumb {
+  transform: scale(1.12) !important;
+  box-shadow:
+    inset 0 2px 3px rgba(64, 52, 40, .16),
+    inset 0 -1.5px 2px rgba(255, 255, 255, .95),
+    0 0 0 1.5px var(--sd-accent),
+    0 2px 8px rgba(0, 0, 0, .22) !important;
+}
 /* 数字输入框：极简，无边框，光标可见 */
 #story-director-floor-nav .sd-prose-control input[type="number"] { width: 100%; min-width: 0; box-sizing: border-box; padding: 4px 2px; border: 0; outline: 0; background: transparent; color: inherit; text-align: center; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
 #story-director-floor-nav .sd-prose-control input[type="number"]::-webkit-inner-spin-button,
@@ -875,8 +953,7 @@ html body #zmer-universal-toast-theme-layer { z-index: 2147483646 !important; }
 #story-director-floor-nav > .sd-floor-shell { transition: opacity .18s ease; }
 #story-director-floor-nav > .sd-floor-backdrop { transition: opacity .18s ease; }
 #story-director-floor-nav .sd-prose-checks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-#story-director-floor-nav .sd-prose-checks .sd-prose-check-wide { grid-column: span 2; }
-#story-director-floor-nav .sd-prose-checks label { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 36px; padding: 0 12px; border: 1px solid var(--sd-border); border-radius: 999px; background: var(--sd-glass-weak); color: var(--sd-muted); white-space: nowrap; cursor: pointer; transition: background .18s ease, border-color .18s ease, color .18s ease; }
+#story-director-floor-nav .sd-prose-checks label { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 36px; padding: 0 8px; border: 1px solid var(--sd-border); border-radius: 999px; background: var(--sd-glass-weak); color: var(--sd-muted); white-space: nowrap; cursor: pointer; transition: background .18s ease, border-color .18s ease, color .18s ease; }
 #story-director-floor-nav .sd-prose-checks label:has(input:checked) { background: color-mix(in srgb, var(--sd-accent) 12%, var(--sd-card)); border-color: color-mix(in srgb, var(--sd-accent) 42%, var(--sd-border)); color: var(--sd-accent); }
 #story-director-floor-nav .sd-prose-checks input[type="checkbox"] { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
 /* 聊天工具包 · 通知 */
@@ -1518,10 +1595,9 @@ html[data-qm-toast-stack="8"] body #toast-container > div:nth-child(n+9) { displ
   #story-director-floor-nav .sd-floor-shell { padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
   #story-director-floor-nav .sd-floor-panel { --qm-floor-pad: 12px; border-radius: 18px; }
   #story-director-floor-nav .sd-prose-control { grid-template-columns: 56px minmax(70px, 1fr) 72px 20px; gap: 6px; padding-inline: 8px; }
-  /* 窄屏：三个短开关一行等分，「换行整理为段落」单独占第二行。 */
+  /* 窄屏：六个开关两行三列，「换行整理为段落」与极简阅读、打码同一排。 */
   #story-director-floor-nav .sd-prose-checks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
-  #story-director-floor-nav .sd-prose-checks label { min-height: 39px; gap: 5px; padding-inline: 6px; }
-  #story-director-floor-nav .sd-prose-checks .sd-prose-check-wide { grid-column: span 2; }
+  #story-director-floor-nav .sd-prose-checks label { min-height: 39px; gap: 5px; padding-inline: 5px; }
   #story-director-floor-nav .sd-floor-search { grid-template-columns: 32px auto minmax(0, 1fr) auto auto 32px; gap: 5px; padding: 5px 6px; }
   #story-director-floor-nav .sd-floor-search .sd-floor-top,
   #story-director-floor-nav .sd-floor-search .sd-floor-bottom { width: 32px; height: 32px; }
@@ -1617,6 +1693,95 @@ html body.sd-prose-layout.sd-prose-drop-cap :is(#chat .mes:not([is_user="true"])
 }
 html body.sd-prose-split-breaks :is(#chat .mes, .qm-collection-text) .mes_text [data-sd-prose-gap="1"] { display: block !important; width: 100% !important; height: var(--sd-prose-paragraph-gap) !important; overflow: hidden !important; line-height: 0 !important; pointer-events: none !important; }
 html body.sd-prose-split-breaks :is(#chat .mes, .qm-collection-text) .mes_text [data-sd-prose-indent="1"] { display: inline-block !important; width: var(--sd-prose-indent) !important; height: 0 !important; overflow: hidden !important; pointer-events: none !important; }
+
+/* ============================================================
+   极简阅读（聊天工具包 · 排版）
+   只做三件事：顶栏收成隐形盲区、聊天区与正文透出底图、输入区全透明并向上渐隐。
+   不重设 ST 主题的配色、字体与图标；全部规则都挂在 body.sd-minimal-reading 上，
+   关掉开关即整体撤销。这样换主题时不会像附件那份美化一样，把顶栏 UI 永久带走。
+   ============================================================ */
+body.sd-minimal-reading {
+  --qm-minimal-topbar-h: calc(var(--topBarIconSize, 30px) + var(--topBarBlockPadding, 10px));
+  --qm-minimal-fade: 48px;
+  /* 顶栏不再占位：#sheld 与 #chat 顶到屏幕边，隐形盲区由固定条覆盖。 */
+  --topBarBlockSize: 0px !important;
+}
+body.sd-minimal-reading #top-bar {
+  height: 0 !important; min-height: 0 !important; max-height: 0 !important;
+  margin: 0 !important; padding: 0 !important;
+  background: transparent !important; border: none !important; box-shadow: none !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  overflow: visible !important; pointer-events: none !important;
+}
+body.sd-minimal-reading #top-settings-holder {
+  box-sizing: content-box !important;
+  height: var(--qm-minimal-topbar-h) !important;
+  padding-top: env(safe-area-inset-top, 0px) !important;
+  background: transparent !important; border: none !important; box-shadow: none !important;
+  pointer-events: auto !important;
+}
+body.sd-minimal-reading #top-settings-holder .drawer,
+body.sd-minimal-reading #top-settings-holder .drawer.openDrawer {
+  position: static !important;
+  background: transparent !important;
+}
+body.sd-minimal-reading #top-settings-holder .drawer-toggle { pointer-events: auto !important; }
+body.sd-minimal-reading #top-settings-holder .drawer-icon,
+body.sd-minimal-reading #top-settings-holder .drawer-icon:hover {
+  opacity: 0 !important;
+  background: transparent !important; border: none !important; box-shadow: none !important;
+  transition: opacity .15s ease !important;
+}
+/* 平时全隐形，鼠标移到原处或已展开抽屉时浮出；颜色与图标本身不动。 */
+body.sd-minimal-reading #top-settings-holder .drawer-toggle:hover .drawer-icon,
+body.sd-minimal-reading #top-settings-holder .drawer-icon:hover { opacity: .6 !important; }
+body.sd-minimal-reading #top-settings-holder:has(.openDrawer) .drawer-icon { opacity: .35 !important; }
+body.sd-minimal-reading #top-settings-holder:has(.openDrawer) .drawer.openDrawer .drawer-icon,
+body.sd-minimal-reading #top-settings-holder:has(.openDrawer) .drawer-icon.openIcon,
+body.sd-minimal-reading #top-settings-holder:has(.openDrawer) .drawer-icon:hover { opacity: 1 !important; }
+/* 抽屉展开或鼠标移到顶部时，顶栏恢复 ST 自己的不透明栏底材质，避免正文透上来压住图标。 */
+body.sd-minimal-reading #top-settings-holder:is(:hover, :has(.openDrawer)) {
+  background-color: var(--SmartThemeBlurTintColor, var(--sd-card)) !important;
+  backdrop-filter: blur(var(--SmartThemeBlurStrength, 10px)) !important;
+  -webkit-backdrop-filter: blur(var(--SmartThemeBlurStrength, 10px)) !important;
+  border-bottom: 1px solid var(--SmartThemeBorderColor, transparent) !important;
+}
+/* 抽屉从盲区下方展开，不压住顶部隐形图标。 */
+body.sd-minimal-reading .drawer-content {
+  top: calc(var(--qm-minimal-topbar-h) + env(safe-area-inset-top, 0px)) !important;
+}
+/* 聊天区与正文透出底层背景，去掉气泡色块与投影；正文颜色、字体仍由 ST 主题决定。 */
+body.sd-minimal-reading #chat {
+  background: transparent !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  padding-bottom: calc(var(--qm-minimal-fade) + 12px) !important;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--qm-minimal-fade)), transparent 100%) !important;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--qm-minimal-fade)), transparent 100%) !important;
+}
+body.sd-minimal-reading #chat .mes,
+body.sd-minimal-reading #chat .mes .mes_block,
+body.sd-minimal-reading #chat .mes .mes_text {
+  background: transparent !important; background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+/* 输入区全透明，上缘由聊天区的渐隐接住。 */
+body.sd-minimal-reading #form_sheld,
+body.sd-minimal-reading #form_sheld #send_form,
+body.sd-minimal-reading #form_sheld #send_form:has(#send_textarea:focus-visible) {
+  background: transparent !important; background-image: none !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+body.sd-minimal-reading #send_textarea,
+body.sd-minimal-reading #send_textarea:focus {
+  background: transparent !important; background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
 
 #story-director-input-button {
   flex: 0 0 auto;

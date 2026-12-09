@@ -203,13 +203,21 @@ assert.match(css, /\.mes\.sd-floor-jump-hit/);
 
 // 楼层工具新增独立正文排版页：默认零介入，三项开关置于滑动条组上方。
 assert.match(source, /const PROSE_LAYOUT_DEFAULTS[\s\S]*active:\s*false/);
-for (const label of ['开启排版', '正文字号', '引用字号', '字距', '行高', '段距', '缩进', '宽度', '横移', '换行整理为段落', '两端对齐', '首字下沉']) {
+for (const label of ['开启排版', '正文字号', '引用字号', '字距', '行高', '段距', '缩进', '宽度', '横移', '换行整理为段落', '两端对齐', '首字下沉', '极简阅读']) {
   assert.match(source, new RegExp(label));
 }
 assert.match(source.slice(source.indexOf('const PROSE_LAYOUT_CONTROLS'), source.indexOf('const PROSE_LAYOUT_STORAGE_KEY =')), /key: 'letterSpacing', label: '字距', min: -2, max: 2, step: 0\.01, unit: 'em'/, '字距必须紧跟字号并允许在 ±2em 内细调');
 assert.match(source.slice(source.indexOf('const PROSE_LAYOUT_CONTROLS'), source.indexOf('const PROSE_LAYOUT_STORAGE_KEY')), /key: 'horizontalOffset', label: '横移', min: -20, max: 20, step: 0\.1, unit: 'px'/, '正文必须允许用户以小数精度校正主题造成的水平偏心');
 assert.match(source, /data-floor-tab="jump"[\s\S]*data-floor-tab="layout"/);
 assert.match(source, /data-prose-toggle="active"[\s\S]*开启排版/);
+assert.match(source, /const PROSE_LAYOUT_DEFAULTS[\s\S]*minimal:\s*false/, '极简阅读默认关，未开启时不介入聊天页');
+assert.match(source, /data-prose-toggle="minimal"[\s\S]*极简阅读[\s\S]*\$\{chatRedact\.toggleMarkup\(\)\}/, '极简阅读必须放在打码之前');
+assert.ok(source.indexOf('data-prose-toggle="minimal"') < source.indexOf('${chatRedact.toggleMarkup()}'));
+assert.match(source, /layout\.minimal = Boolean\(layout\.minimal\)/, '极简阅读必须归一为布尔值');
+assert.match(source, /document\.body\?\.classList\.toggle\('sd-minimal-reading', layout\.minimal\)/, '极简阅读必须通过可撤销的根类生效');
+assert.match(source, /document\.body\?\.classList\.remove\('sd-minimal-reading'\)/, '关闭极简阅读或停用排版时必须整体撤销');
+const jumpBody = source.slice(source.indexOf('async function jumpToChatFloor'), source.indexOf('function floorProseLayoutMarkup'));
+assert.doesNotMatch(jumpBody, /closeFloorNavigator\(\)|closeModal\(\)/, '跳层完成后工具包必须保持打开，由用户点空白处或 ❌ 关闭');
 assert.doesNotMatch(source, /已应用正文排版|跟随 SillyTavern 默认|恢复正文默认/);
 assert.ok(source.indexOf('data-prose-toggle="active"') < source.indexOf('<div class="sd-prose-controls">'), '排版开关组必须位于滑动条组上方');
 assert.match(source, /PROSE_LAYOUT_STORAGE_KEY[\s\S]*readCachedProseLayout[\s\S]*cacheProseLayout/, '正文排版必须具有刷新防丢的本地持久化镜像');
@@ -228,6 +236,27 @@ assert.match(source, /function proseLayoutMobileContentWidth[\s\S]*Math\.min\(10
 assert.match(css, /@media screen and \(max-width: 720px\)[\s\S]*html body\.sd-prose-layout :is\(#chat \.mes, \.qm-collection-text\) \.mes_text[\s\S]*width:\s*min\(var\(--sd-prose-content-width\), var\(--sd-prose-mobile-content-width, 100%\), 100%\) !important;/, '移动正文宽度必须映射为可调的相对宽度');
 assert.match(css, /@media screen and \(max-width: 720px\)[\s\S]*--sd-prose-auto-side-padding:\s*clamp\(1px, \.4vw, 2px\)/, '窄屏保护留白缩减为 1–2px，后半滑杆释放消息内空余宽度');
 assert.match(source, /rootStyle\.setProperty\('--sd-prose-horizontal-offset', `\$\{layout\.horizontalOffset\}px`\)/, '横向偏移必须即时写入正文 CSS 变量');
+
+// 滑杆：跟随主题强调色的渐变轨（强调色 → 主色）与微凹圆钮；宿主美化的 !important 也不能压回去。
+const sliderCss = css.slice(css.indexOf('.sd-prose-control input[type="range"]'), css.indexOf('.sd-prose-control input[type="number"]'));
+assert.match(sliderCss, /background-image:\s*linear-gradient\(90deg,/, '滑杆填充必须跟随主题强调色渐变');
+assert.match(sliderCss, /color-mix\(in oklab, var\(--sd-accent\) 8%, white\) 0%/, '渐变左端必须有足够的浅色过渡');
+assert.match(sliderCss, /color-mix\(in oklab, var\(--sd-accent\) 30%, white\) 25%/, '浅色过渡必须均匀铺开，不能只亮在起点');
+assert.match(sliderCss, /color-mix\(in oklab, var\(--sd-accent\) 72%, var\(--sd-primary\)\) 100%/, '渐变末端混入主题主色');
+assert.match(sliderCss, /background-size:\s*var\(--fill-pct, 50%\) 100% !important/, '渐变必须随当前值占据填充段');
+assert.match(sliderCss, /::-webkit-slider-thumb[\s\S]*inset 0 2px 3px rgba\(64, 52, 40, \.16\)/, '圆钮必须有微凹的内阴影');
+assert.match(sliderCss, /input\[type="range"\][^{]*\{[^}]*filter:\s*none !important/, '滑杆不得被宿主的 filter 压暗成旧样式');
+
+// 极简阅读：只做顶栏盲区、正文穿透与输入渐隐；全部挂在可撤销的 body 类上，不写死 ST 主题颜色。
+const minimalStart = css.indexOf('body.sd-minimal-reading');
+const minimalCss = css.slice(minimalStart, css.indexOf('#story-director-input-button', minimalStart));
+assert.match(minimalCss, /#top-bar\s*\{[^}]*height:\s*0 !important/, '顶栏收成不占位盲区');
+assert.match(minimalCss, /#top-settings-holder .drawer-icon[\s\S]*opacity:\s*0 !important/, '盲区内图标平时隐形');
+assert.match(minimalCss, /:has\(\.openDrawer\)[\s\S]*\.drawer-icon[^{]*\{[^}]*opacity:\s*1 !important/, '展开抽屉后图标必须浮出');
+assert.match(minimalCss, /#chat\s*\{[^}]*background:\s*transparent !important[\s\S]*mask-image:\s*linear-gradient/, '聊天区必须透出底图并在输入栏上方渐隐');
+assert.match(minimalCss, /#top-settings-holder:is\(:hover, :has\(\.openDrawer\)\)[\s\S]*background-color:\s*var\(--SmartThemeBlurTintColor/, '顶栏激活时必须恢复 ST 的不透明栏底，不能透明');
+assert.match(minimalCss, /#send_textarea[\s\S]*background:\s*transparent !important/, '输入框必须全透明');
+assert.doesNotMatch(minimalCss, /SmartThemeChatTintColor|SmartThemeBodyColor|(?:^|[^-\w])color:\s*var\(--SmartTheme/, '极简阅读不得重设 ST 主题的文字配色');
 assert.match(source, /delete layout\.sidePadding/, '旧版边距字段不得继续影响横向偏移');
 assert.match(css, /html body\.sd-prose-justify :is\(#chat \.mes, \.qm-collection-text\) \.mes_text/);
 assert.match(css, /body\.sd-prose-split-breaks :is\(#chat \.mes, \.qm-collection-text\) \.mes_text \[data-sd-prose-gap="1"\][\s\S]*height:\s*var\(--sd-prose-paragraph-gap\) !important/, '段距必须使用稳定的间隔元素而非无效的 br margin');
