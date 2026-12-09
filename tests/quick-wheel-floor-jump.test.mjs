@@ -290,6 +290,7 @@ assert.match(source, /if \(layout\.quoteFontWeight > 0\) rootStyle\.setProperty\
 assert.match(source, /PROSE_LAYOUT_CSS_VARS = \['--sd-prose-font-size', '--sd-prose-quote-font-size', '--sd-prose-font-weight', '--sd-prose-quote-font-weight',/, '关闭排版时一并清除字重');
 assert.match(css, /font-size: var\(--sd-prose-font-size\) !important;\n\s*\/\* 字重[^\n]*\*\/\n\s*font-weight: var\(--sd-prose-font-weight, inherit\) !important;/, '正文块挂字重，没设时继承主题与字库');
 assert.match(css, /font-weight: var\(--sd-prose-quote-font-weight, var\(--sd-prose-font-weight, inherit\)\) !important/, '引用字重缺省时跟正文字重');
+assert.match(css, /\.sd-prose-run\[data-sd-prose-run="1"\] > p \{[\s\S]*?font-weight: inherit !important;[\s\S]*?line-height: inherit/, '段落要把字重接回正文块，否则段落自带的字重会盖掉继承值');
 // 字库应用层里的同名列也必须认这个变量，否则层内 !important 会把滑块压回去。
 const fontRuntime = await readFile(new URL('../features/font/qianmu-font-runtime.js', import.meta.url), 'utf8');
 assert.match(fontRuntime, /\{ font-weight:var\(--sd-prose-font-weight, \$\{weight\}\) !important; \}/, '字库正文目标让排版字重优先');

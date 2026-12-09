@@ -1650,6 +1650,8 @@ html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text:not([da
 html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] > p {
   margin-block: 0 var(--sd-prose-paragraph-gap) !important;
   font-size: inherit !important;
+  /* 段落自带的字重声明会盖过父级的继承值（哪怕父级是 !important），与字号同理要显式接回。 */
+  font-weight: inherit !important;
   line-height: inherit !important;
   text-indent: var(--sd-prose-indent) !important;
 }
