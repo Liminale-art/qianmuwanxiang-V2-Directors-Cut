@@ -231,10 +231,10 @@ test('the deprecated presets are gone and the two new ringtones are present', ()
 });
 
 test('toast skin: styles/font size/duration are normalized; position is retired', () => {
-  assert.deepEqual(TOAST_STYLES.map(([id, label]) => [id, label]), [['default', '极简'], ['glow', '赛博'], ['iris', '玻璃']]);
+  assert.deepEqual(TOAST_STYLES.map(([id, label]) => [id, label]), [['default', '极简'], ['glow', '警戒线'], ['iris', '玻璃']]);
   assert.deepEqual(TOAST_DURATIONS.map(([, label]) => label), ['1s', '2s', '3s', '4s', '5s', '6s', '7s', '8s', '9s', '10s']);
-  assert.equal(normalizeRingtone({ ringtone: { toastStyle: 'arc' } }).toastStyle, 'glow', '旧样式1迁移为赛博（glow）');
-  assert.equal(normalizeRingtone({ ringtone: { toastStyle: 'splat' } }).toastStyle, 'glow', '涂鸦弃用后迁移为赛博（glow）');
+  assert.equal(normalizeRingtone({ ringtone: { toastStyle: 'arc' } }).toastStyle, 'glow', '旧样式1迁移为警戒线（glow）');
+  assert.equal(normalizeRingtone({ ringtone: { toastStyle: 'splat' } }).toastStyle, 'glow', '涂鸦弃用后迁移为警戒线（glow）');
   assert.deepEqual(TOAST_FONT_SIZES, [['xs', '小'], ['sm', '默认'], ['md', '中'], ['lg', '大']]);
   assert.ok(TOAST_DURATIONS.every(([seconds]) => Number.isFinite(seconds) && seconds > 0));
   const s = normalizeRingtone({ ringtone: { toastSkin: 'yes', toastPosition: 'top-right', toastStyle: 'mosaic', toastFontSize: 'xl', toastDuration: 99 } });
@@ -608,7 +608,7 @@ test('wheel picker with too few values keeps a plain strip (no copies)', async (
   v.dispose();
 });
 
-test('赛博 style (stored as glow): signage panels — bright status border, translucent base with dots and stripes, no drop shadow; each status has its own ornament and motion', async () => {
+test('警戒线 style (stored as glow): signage panels — bright status border, translucent base with dots and stripes, no drop shadow; each status has its own ornament and motion', async () => {
   const css = await readFile(new URL('style.css', root), 'utf8');
   const glow = css.split('\n').filter(line => line.includes('data-qm-toast="glow"')).join('\n');
   const G = 'html[data-qm-toast="glow"] body #toast-container > ';

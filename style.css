@@ -1551,7 +1551,7 @@ html[data-qm-toast="default"] body #toast-container > div .toast-title { margin-
 html[data-qm-toast="default"] body #toast-container > div .toast-title + .toast-message { color: color-mix(in srgb, var(--qm-toast-ink) 68%, transparent) !important; }
 html[data-qm-toast="default"][data-qm-toast-mode="dark"] body #toast-container > .toast-error .toast-title { color: var(--qm-toast-accent) !important; }
 html[data-qm-toast="default"][data-qm-toast-theme="editorial"] body #toast-container > div { border-radius: 0 !important; }
-/* 赛博（存的是 glow；12-11 重做，原名「辉光」）：照工业警示牌做的赛博感游戏 UI 面板。深色半透底上铺状态色的细网点与斜纹，字带一层同色微光；
+/* 警戒线（存的是 glow；12-11 重做，原名「辉光」）：照工业警示牌做的赛博感游戏 UI 面板。深色半透底上铺状态色的细网点与斜纹，字带一层同色微光；
    直角；外框是一道 1.5px 的高亮状态色边（里面再一线淡的内光），底半透、不带投影，只有贴着边框的一圈细光晕；底板斜纹各状态不同（蓝宽斜带、绿交叉格、黄细密斜纹、红粗斜带叠细交叉线）。各状态有自己的装饰与动态：蓝（提示）两侧竖轨闪动；绿（成功）右侧三道箭头逐个点亮；
    黄（警告）上下两条警示带向两边滚动，两头各一块三角牌；红（错误）不描整圈，四角加粗的折线就是外框（其余边只留一线淡光），两头的实心三角牌闪动。
    只按提示状态取色，不读主题、不分日夜。卡片的两层伪元素与正文的两层伪元素各放一件装饰（正文伪元素按卡片定位）。只用 CSS，不改动提示库。 */

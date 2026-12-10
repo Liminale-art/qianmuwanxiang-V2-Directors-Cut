@@ -53,10 +53,10 @@ export const RINGTONE_DEFAULTS = Object.freeze({
   toastSkin: false, toastStyle: 'default', toastFontSize: 'sm', toastDuration: 4, toastStack: 3,
 });
 // ST notification skin. Placement stays ST's own top-centre; only the card is restyled.
-// 'default' follows the Qianmu theme and day/night; 赛博 (stored as 'glow') is a signage-style neon panel that only
+// 'default' follows the Qianmu theme and day/night; 警戒线 (stored as 'glow') is a signage-style neon panel that only
 // follows day/night (edge tinted by status), with a left→right light sweep; 玻璃 is a soft iridescent liquid glass.
 // 'default' keeps its stored id; since C-13 it is the redesigned 极简 card.
-export const TOAST_STYLES = Object.freeze([['default', '极简'], ['glow', '赛博'], ['iris', '玻璃']]);
+export const TOAST_STYLES = Object.freeze([['default', '极简'], ['glow', '警戒线'], ['iris', '玻璃']]);
 // 'sm' keeps its stored id and is now the default size; 'xs' is the smaller step below it.
 export const TOAST_FONT_SIZES = Object.freeze([['xs', '小'], ['sm', '默认'], ['md', '中'], ['lg', '大']]);
 // 停留时间 1–10 s and 堆叠数量 1–8 are both picked on a horizontal wheel.
@@ -128,7 +128,7 @@ export function normalizeRingtone(owner) {
   next.flashText = typeof next.flashText === 'string' ? [...next.flashText.trim()].slice(0, RINGTONE_LIMITS.flashText).join('') : RINGTONE_DEFAULTS.flashText;
   next.iconSource = next.iconSource === 'custom' ? 'custom' : 'builtin';
   next.toastSkin = next.toastSkin === true;
-  if (next.toastStyle === 'arc' || next.toastStyle === 'splat') next.toastStyle = 'glow'; // 样式1 历次更名→赛博（存的仍是 glow）
+  if (next.toastStyle === 'arc' || next.toastStyle === 'splat') next.toastStyle = 'glow'; // 样式1 历次更名→警戒线（存的仍是 glow）
   if (!TOAST_STYLES.some(([id]) => id === next.toastStyle)) next.toastStyle = RINGTONE_DEFAULTS.toastStyle;
   if (!TOAST_FONT_SIZES.some(([id]) => id === next.toastFontSize)) next.toastFontSize = RINGTONE_DEFAULTS.toastFontSize;
   if (!TOAST_DURATIONS.some(([seconds]) => seconds === next.toastDuration)) next.toastDuration = RINGTONE_DEFAULTS.toastDuration;
