@@ -29,7 +29,7 @@ function eventNode({ dataset = {}, active = false, open = false } = {}) {
 }
 
 // Executes production renderers/bindings; only the host DOM, storage and icon painter are doubles.
-function fixture(overrides = {}) {
+function fixture(overrides = {}, { absentDocks = [] } = {}) {
     const calls = [], layers = new Map(); let reorder = null;
     const settings = {
         floatingButton: true, quickWheelEnabled: true, quickWheelCustomExpanded: false,
@@ -73,9 +73,13 @@ function fixture(overrides = {}) {
         quickDockNormalizeIconUrl: value => String(value || ''), quickDockSanitizeSvg: () => '',
         quickDockIconMarkup: (item, className) => `<img class="${className}" src="${escape(item.iconUrl)}" alt="">`,
         quickDockBindIconFallback: (button, item) => calls.push(`fallback:${item.key}`),
+        // 页面上找得到的收纳入口；absentDocks 模拟已卸载或停用的插件。
+        quickDockScanStored() {},
+        quickDockRuntime: new Map(settings.quickWheelDockedPlugins.filter(item => !absentDocks.includes(item.key))
+            .map(item => [item.key, { ...item, host: { isConnected: true } }])),
     });
     const names = ['migrateWidgetSettings', 'normalizeQuickWheelSettings', 'notesFeatureEnabled', 'closeNotesPanel',
-        'renderFloatingNotes', 'refreshWidgetRuntime', 'bindWidgetSettings', 'quickDialDockIds', 'renderQuickWheelSettings', 'renderPlugTab'];
+        'renderFloatingNotes', 'refreshWidgetRuntime', 'bindWidgetSettings', 'quickWheelPrimaryItems', 'quickWheelItems', 'quickDialDockIds', 'renderQuickWheelSettings', 'renderPlugTab'];
     vm.runInContext(names.map(storyboardFunctionSource).join('\n'), context);
     function mount() {
         reorder = null;
@@ -245,6 +249,19 @@ test('dial order: stowed third-party entries are listed with the commands and so
     assert.equal(f.calls.length, before, 'a stowed entry cannot be switched off from here');
     f.reorder().onReorder(['dock:dock_a', 'dashboard', 'dock:gone', 'dock:dock_b']);
     assert.deepEqual(plain(f.settings.quickDialOrder), ['dock:dock_a', 'dashboard', 'dock:dock_b'], 'removed stowed entries are dropped');
+});
+
+test('dial order: stowed entries whose plugin is uninstalled or off stay out of the list, but keep their saved place', () => {
+    const docked = [{ key: 'dock_a', selector: '#a', label: '外部甲' }, { key: 'dock_b', selector: '#b', label: '外部乙' }];
+    const f = fixture({ quickLauncher: 'dial', quickWheelDockedPlugins: docked, quickDialOrder: ['dock:dock_b', 'tts', 'dock:dock_a'] }, { absentDocks: ['dock_b'] });
+    const mounted = f.mount(), ids = mounted.commands.map(button => button.dataset.command);
+    assert.equal(ids.includes('dock:dock_b'), false, 'an entry the dial would not show is not listed');
+    assert.deepEqual(ids.slice(0, 2), ['tts', 'dock:dock_a']);
+    assert.deepEqual(f.calls.filter(call => call.startsWith('fallback:')), ['fallback:dock_a']);
+    f.reorder().onReorder(['dock:dock_a', 'tts']);
+    assert.deepEqual(plain(f.settings.quickDialOrder), ['dock:dock_a', 'tts', 'dock:dock_b'], 'the absent entry keeps its record for when it returns');
+    const off = fixture({ quickLauncher: 'dial', quickWheelEnabled: false, quickWheelDockedPlugins: docked });
+    assert.doesNotMatch(off.mount().html, /dock:/, 'no stowed entries while stowing is off');
 });
 
 test('notes label alone hides and restores the detached entry, preserving placement and never reopening its panel', () => {
