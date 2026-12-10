@@ -283,6 +283,8 @@ const quoteRule = css.slice(css.indexOf('/* 引用（引号内文字）单独的
 assert.match(quoteRule, /\.mes_text:not\(\[data-sd-prose-mixed="1"\]\):not\(:has\([^{]*\) q:not\(\.mes_text :is\(/, '整条正文时只给不在卡片里的引号');
 assert.match(quoteRule, /\.sd-prose-run\[data-sd-prose-run="1"\] q:not\(\.mes_text :is\(/, '混排时只给正文块里的引号');
 for (const part of ['pre', 'code', 'table', 'details', '.np-min-card', '[data-sd-prose-exempt]', '[style]', '[class]:not(.sd-prose-run)']) assert.equal(quoteRule.split(part).length - 1 >= 2, true, part);
+assert.equal(quoteRule.split('blockquote)[style]:not(.sd-prose-run)').length - 1, 4, '千幕自己的正文块带了行内样式（展开宽度）也不算带样式的面板');
+assert.doesNotMatch(quoteRule, /blockquote\)\[style\],/);
 assert.match(quoteRule, /\{ font-size: var\(--sd-prose-quote-font-size, var\(--sd-prose-font-size\)\) !important; -webkit-text-stroke: var\(--sd-prose-quote-stroke-width, var\(--sd-prose-stroke-width, 0\)\) currentColor !important; \}/);
 assert.doesNotMatch(css, /\.mes_text q \{ font-size: var\(--sd-prose-quote-font-size/, '不再有作用到楼层里全部引号的规则');
 
