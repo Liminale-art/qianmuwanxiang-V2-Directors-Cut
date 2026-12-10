@@ -231,10 +231,10 @@ test('the deprecated presets are gone and the two new ringtones are present', ()
 });
 
 test('toast skin: styles/font size/duration are normalized; position is retired', () => {
-  assert.deepEqual(TOAST_STYLES.map(([id, label]) => [id, label]), [['default', '极简'], ['glow', '辉光'], ['iris', '玻璃']]);
+  assert.deepEqual(TOAST_STYLES.map(([id, label]) => [id, label]), [['default', '极简'], ['glow', '赛博'], ['iris', '玻璃']]);
   assert.deepEqual(TOAST_DURATIONS.map(([, label]) => label), ['1s', '2s', '3s', '4s', '5s', '6s', '7s', '8s', '9s', '10s']);
-  assert.equal(normalizeRingtone({ ringtone: { toastStyle: 'arc' } }).toastStyle, 'glow', '旧样式1迁移为辉光');
-  assert.equal(normalizeRingtone({ ringtone: { toastStyle: 'splat' } }).toastStyle, 'glow', '涂鸦弃用后迁移为辉光');
+  assert.equal(normalizeRingtone({ ringtone: { toastStyle: 'arc' } }).toastStyle, 'glow', '旧样式1迁移为赛博（glow）');
+  assert.equal(normalizeRingtone({ ringtone: { toastStyle: 'splat' } }).toastStyle, 'glow', '涂鸦弃用后迁移为赛博（glow）');
   assert.deepEqual(TOAST_FONT_SIZES, [['xs', '小'], ['sm', '默认'], ['md', '中'], ['lg', '大']]);
   assert.ok(TOAST_DURATIONS.every(([seconds]) => Number.isFinite(seconds) && seconds > 0));
   const s = normalizeRingtone({ ringtone: { toastSkin: 'yes', toastPosition: 'top-right', toastStyle: 'mosaic', toastFontSize: 'xl', toastDuration: 99 } });
@@ -608,24 +608,29 @@ test('wheel picker with too few values keeps a plain strip (no copies)', async (
   v.dispose();
 });
 
-test('辉光 style: signage panels — dots, stripes and inner frame over a dark base; each status has its own ornament and motion', async () => {
+test('赛博 style (stored as glow): signage panels — bright status border, translucent base with dots and stripes, no drop shadow; each status has its own ornament and motion', async () => {
   const css = await readFile(new URL('style.css', root), 'utf8');
   const glow = css.split('\n').filter(line => line.includes('data-qm-toast="glow"')).join('\n');
   const G = 'html[data-qm-toast="glow"] body #toast-container > ';
   const rule = head => { const line = css.split('\n').find(item => item.startsWith(head + ' {')); assert.ok(line, head); return line; };
   const card = rule(G + 'div');
   assert.ok(!glow.includes('data-qm-toast-theme') && !/html\[data-qm-toast="glow"\]\[data-qm-toast-mode=/.test(css), '只按状态取色，不读主题、不分日夜');
-  assert.ok(/radial-gradient\(circle, color-mix\(in srgb, var\(--gw-c\) 24%, transparent\) \.7px, transparent 1\.15px\) 0 0 \/ 4px 4px, repeating-linear-gradient\(-58deg/.test(card), '网点＋斜纹铺在深底上');
-  assert.ok(card.includes('inset 0 0 0 4px color-mix(in srgb, var(--gw-c) 30%, transparent)') && card.includes('border-radius: 4px'), '内圈细框线、方正的牌子');
+  assert.ok(/radial-gradient\(circle, color-mix\(in srgb, var\(--gw-c\) 24%, transparent\) \.7px, transparent 1\.15px\) 0 0 \/ 4px 4px, var\(--gw-pattern\), linear-gradient/.test(card), '网点＋斜纹铺在深底上');
+  const patterns = ['div', '.toast-success', '.toast-warning', '.toast-error'].map(cls => (cls === 'div' ? card : rule(G + cls)).match(/--gw-pattern: ([^;]+);/)[1]);
+  assert.equal(new Set(patterns).size, 4, '四种状态的底板斜纹各不相同');
+  assert.ok(card.includes('border: 1.5px solid color-mix(in srgb, var(--gw-c) 78%, white)') && card.includes('border-radius: 0 !important'), '外框就是一道高亮的状态色边，直角');
+  assert.ok(!/rgba\(6, 7, 8|0 10px 28px/.test(card), '不再有黑色外圈与投影');
+  assert.match(card, /rgba\(12, 14, 16, \.4\)/, '面板半透');
   for (const [cls, hue] of [['.toast-success', 'hsl(98'], ['.toast-warning', 'hsl(42'], ['.toast-error', 'hsl(8 ']]) assert.ok(rule(G + cls).includes(`--gw-c: ${hue}`), cls);
   const info = G + 'div:not(.toast-success, .toast-warning, .toast-error)';
-  assert.match(rule(`${info}::before, ${info}::after`), /mask: repeating-linear-gradient\(90deg, #000 0 2px, transparent 2px 3\.5px\)[^]*animation: qm-gw-rail 1\.8s linear infinite;/, '蓝：两侧竖轨，光沿轨道走');
-  assert.ok(rule(`${info}::before`).includes('animation-direction: reverse'), '两侧反向，像绕着走');
+  assert.match(rule(`${info}::before, ${info}::after`), /opacity: var\(--gw-o\) !important;[^]*mask: repeating-linear-gradient\(90deg, #000 0 2px, transparent 2px 3\.5px\)[^]*animation: qm-gw-blink 1\.4s ease-in-out infinite;/, '蓝：两侧竖轨闪动');
+  assert.ok(!css.includes('qm-gw-rail'), '竖轨不再流光');
   assert.match(rule(G + '.toast-success::after'), /var\(--gw-x\) 0 \/ var\(--gw-w\) 100%[^]*preserveAspectRatio='none'[^]*animation: qm-gw-chevron 1\.6s steps\(1, end\) infinite;/, '绿：右侧三道箭头逐个点亮');
   assert.match(rule(G + '.toast-warning .toast-message::after'), /var\(--gw-t\) 0 \/ 22px 4px repeat-x[^]*calc\(0px - var\(--gw-t\)\) 100% \/ 22px 4px repeat-x[^]*animation: qm-gw-tape/, '黄：上下两条警示带向两边滚动');
   assert.match(rule(`${G}.toast-error::before, ${G}.toast-error::after`), /opacity: var\(--gw-o\) !important; animation: qm-gw-blink/, '红：两头的三角牌闪动');
-  assert.ok(rule(G + '.toast-error .toast-message::after').includes('border: 2px solid var(--gw-c)'), '红：四角折线框');
-  for (const name of ['--gw-y', '--gw-x', '--gw-w', '--gw-t', '--gw-o']) assert.ok(css.includes(`@property ${name} {`), `${name} 注册过，动画能逐帧改它`);
+  assert.ok(rule(G + '.toast-error .toast-message::after').includes('inset: 0 !important; border: 3px solid'), '红：四角加粗的折线就是外框');
+  assert.ok(rule(G + '.toast-error').includes('border: 0 !important'), '红不描整圈');
+  for (const name of ['--gw-x', '--gw-w', '--gw-t', '--gw-o']) assert.ok(css.includes(`@property ${name} {`), `${name} 注册过，动画能逐帧改它`);
   assert.match(css, /prefers-reduced-motion: reduce\) \{[^\n]*div \.toast-message::after \{ animation: none !important; \} \}/, '减少动态时连正文伪元素上的也停');
   for (const retired of ['--gw-edge', '--gw-base', 'qm-toast-glow-expand', 'qm-toast-glow-sweep']) assert.ok(!css.includes(retired), retired + ' 已随旧样式移除');
   assert.ok(!css.includes('data-qm-toast="splat"') && !css.includes('qm-toast-splat'), '涂鸦样式已弃用');

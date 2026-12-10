@@ -76,7 +76,7 @@ test('illustration update preserves host node evidence and refreshes original-ta
   const files=await collectReleaseFiles();
   for(const file of ['server/qianmu-comfy-cloud-response.js','server/qianmu-comfy-cloud-query.js','server/qianmu-runninghub-results.js','server/qianmu-runninghub-download.js','server/qianmu-comfy-cloud-receive.js'])assert.ok(files.includes(file));
   const entry=await readFile(new URL('index.js',root),'utf8');
-  assert.ok(entry.includes("const VERSION = '1.59.678';"));
+  assert.ok(entry.includes("const VERSION = '1.59.679';"));
   assert.deepEqual([...entry.matchAll(/'\.\/([^']+\.js)\?v=1\.59\.439'/g)].map(match=>match[1]),
     ['features/storyboard/qianmu-world-shot.js','features/comfy/qianmu-comfy-prompt.js','features/storyboard/qianmu-storyboard-contract.js']);
   assert.ok(entry.includes("'./features/comfy/qianmu-comfy-recovery-action.js?v=1.59.440'"));
