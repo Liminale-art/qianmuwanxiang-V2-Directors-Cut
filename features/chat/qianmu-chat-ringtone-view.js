@@ -228,9 +228,12 @@ export function mountChatRingtoneView({ root, actions, notify = () => {} }) {
     }
     card.append(row);
     const volume = el('label', 'qm-ring-volume');
-    const range = el('input'); range.type = 'range'; range.min = '0'; range.max = '100'; range.step = '1'; range.value = String(s.volume);
+    // 千幕统一滑杆（样式见 style.css 的 qm-range）：0–100，填充段即当前值。
+    const range = el('input', 'qm-range'); range.type = 'range'; range.min = '0'; range.max = '100'; range.step = '1'; range.value = String(s.volume);
+    const fill = () => range.style.setProperty('--fill-pct', `${range.value}%`);
+    fill();
     const value = el('output', '', `${s.volume}%`);
-    range.addEventListener('input', () => { value.textContent = `${range.value}%`; actions.setVolume(Number(range.value)); });
+    range.addEventListener('input', () => { fill(); value.textContent = `${range.value}%`; actions.setVolume(Number(range.value)); });
     range.addEventListener('change', () => actions.setVolume(Number(range.value), true));
     volume.append(el('span', '', '音量'), range, value);
     card.append(volume);

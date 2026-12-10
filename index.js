@@ -4,11 +4,11 @@ import { renderPromptCardBody, effectiveGuides, withPromptValue, promptValue, pr
   promptFile, readPromptFile, normalizePromptPresets, PROMPT_CARD_TABS } from './features/creative/qianmu-prompt-card.js';
 import { renderCreativeSocialCard, bindCreativeSocialEvents, resetCreativeSocialState } from './features/creative/qianmu-creative-social.js?v=1.59.460';
 import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity } from './features/creative/qianmu-creative-contract.js?v=1.59.484';
-import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.674';
+import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.675';
 import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOptions, recentInterludeHint } from './features/creative/qianmu-creative-runtime.js?v=1.59.484';
 import { readGagaMemoryContext } from './features/narrative/qianmu-memory-context.js?v=1.59.448';
 import {resolveImageAccountNamespace} from './features/account/qianmu-account-identity.js';
-import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.674';
+import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.675';
 import {createYimuCompanionBridge, offerLinkUpdate, runLink, formatReadLabel} from './qianmu-yimu-companion.js';
 import './features/heart-opening/qianmu-heart-opening.js';
 import {captureForeignAccountOriginals,persistStoryboardGatewayImage,storyboardImageExtension} from './features/storyboard/qianmu-storyboard-result-inbox.js';
@@ -23,7 +23,7 @@ import {attachSettingsPersistence} from './qianmu-settings-persistence.js?v=1.59
 import {createSettingsSidecars} from './qianmu-settings-sidecars.js?v=1.59.529';
 import {createReaderChatSync} from './features/reader/qianmu-reader-chat-sync.js?v=1.59.531';
 import {createTtsFavoritesSync} from './features/tts/qianmu-tts-favorites-sync.js?v=1.59.531';
-import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.674';
+import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.675';
 import {createReaderNotesSync} from './features/reader/qianmu-reader-notes-sync.js';
 import {scheduleQianmuIdlePreload} from './qianmu-idle-preload.js?v=1.59.484';
 globalThis.qianmuPerf ||= createPerfProbe();
@@ -35,15 +35,15 @@ import {readBuiltinFont} from './features/font/qianmu-font-builtins.js';
 import {scanTtsFloor,followTextOrder} from './features/tts/qianmu-tts-floor-ui.js?v=1.59.484';
 import {clearRichProseRuns,proseLayoutTargets,prepareRichProseRuns,clearProseBreakMarks,changedProseRoots,syncDropCap,markProseBreaks,markDropCaps,clearDropCapInk} from './features/prose/qianmu-prose-rich-compat.js?v=1.59.414';
 import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from './features/quick-wheel/qianmu-hive-commands.js?v=1.59.477';
-import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.674';
-import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.674';
-import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.674';
-import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.674';
-import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.674';
-import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.674';
-import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.674';
+import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.675';
+import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.675';
+import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.675';
+import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.675';
+import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.675';
+import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.675';
+import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.675';
 import { modelCacheText } from './features/model/qianmu-model-response.js?v=1.59.452';
-import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.674';
+import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.675';
 import {renderQianmuStMenuEntry} from './qianmu-st-menu-entry.js?v=1.59.484';
 import {QIANMU_DETACHED_OWNED_SELECTOR,isQianmuOwnedDockDescriptor} from './features/quick-wheel/qianmu-hive-ownership.js';
 import {completeStoryboardParagraphs} from './features/storyboard/qianmu-storyboard-complete-context.js';
@@ -76,13 +76,13 @@ import { captureDirectorSaveSnapshot, confirmDirectorSave } from './features/dir
 import { createChatWriteGuard } from './features/chat/qianmu-chat-write-guard.js?v=1.59.477';
 import { forgetChatSettings, renameChatSettings } from './features/chat/qianmu-chat-scoped-settings.js?v=1.59.527';
 import { createChatSaveFollowup } from './features/chat/qianmu-chat-save-followup.js?v=1.59.521';
-import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.674';
+import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.675';
 import { createApiQuick } from './features/api-quick/qianmu-api-quick.js';
 import { sceneTurns, canContinue, buildContinueMessages, flattenContinueMessages, renderTheaterTurns, lengthLine, normalizeWordCount, THEATER_TURN_INPUT_LIMIT } from './features/theater/qianmu-theater-continue.js';
 import { ensureToastLiquid } from './qianmu-toast-liquid.js';
-import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.674';
-import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.674';
-import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.674';
+import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.675';
+import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.675';
+import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.675';
 // Refresh only pure world labels; stateful helpers (notably uid) retain their shared module identity.
 import { heatTier, geoRelationLabel } from './qianmu-storyboard-utils.js?v=1.59.456';
 import { stCurrentPresetName, stCurrentPresetEntries, stPresetNames, stPresetEntries, stWorldBookEntries, stWorldBookNames, groupPresetNames } from './qianmu-st-context-sources.js?v=1.59.450';
@@ -113,7 +113,7 @@ import { createConfigUndoAction } from './features/config/qianmu-config-undo-act
 import { preserveCapturedPlanArchives, preserveCapturedSnapshotArchives } from './qianmu-plan-archive-write.js';
 import {migrateGallerySnapshots} from './features/gallery/qianmu-gallery-snapshot-migration.js';
 import {createGalleryShotReader} from './features/gallery/qianmu-gallery-shot-reader.js';
-import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.674';
+import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.675';
 import { createStorageCleanupSession } from './features/storage/qianmu-storage-cleanup-session.js';
 import { readQianmuLatestRelease, showQianmuUpdateGuide } from './qianmu-release-version.js';
 import { storyboardTagContent, storyboardTagText, validateStoryboardTagContent, createStoryboardTagIndex, searchStoryboardTags } from './features/storyboard/qianmu-tags.js';
@@ -224,8 +224,8 @@ import {
   ttsProviderHasCredentials,
   ttsProviderSupports,
 } from './features/tts/qianmu-tts-providers.js';
-import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.674';
-import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.674';
+import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.675';
+import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.675';
 import * as blobStore from './qianmu-blobstore.js';
 import {
   clearTemporaryQianmuNotes,
@@ -358,7 +358,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.674';
+const VERSION = '1.59.675';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -1049,13 +1049,12 @@ function currentHivePalette() {
 }
 
 const PROSE_LAYOUT_CONTROLS = Object.freeze([
+  // 字重 0–100（见 proseStrokeWidth）：两条并排放在第一行（pair）。
+  { key: 'fontWeight', label: '正文字重', min: 0, max: 100, step: 1, unit: '', pair: true },
+  { key: 'quoteFontWeight', label: '引用字重', min: 0, max: 100, step: 1, unit: '', pair: true },
   { key: 'fontSize', label: '正文字号', min: 12, max: 32, step: 1, unit: 'px' },
   // 引用（对白等引号内文字）单独的字号：各款字体的视觉大小没有统一标准，正文与引用用了不同字体时靠它对齐观感。
   { key: 'quoteFontSize', label: '引用字号', min: 12, max: 32, step: 1, unit: 'px' },
-  // 字重：0 表示跟随主题与字库自带字重；大于 0 才写成 CSS 数值。字体只有几档时由浏览器就近取档，
-  // 可变字体按数值连续变化，字库里的字形文件本身不被改写。
-  { key: 'fontWeight', label: '正文字重', min: 0, max: 900, step: 10, unit: '' },
-  { key: 'quoteFontWeight', label: '引用字重', min: 0, max: 900, step: 10, unit: '' },
   { key: 'letterSpacing', label: '字距', min: -2, max: 2, step: 0.01, unit: 'em' },
   { key: 'lineHeight', label: '行高', min: 1.2, max: 2.6, step: 0.05, unit: 'lh' },
   { key: 'paragraphGap', label: '段距', min: 0, max: 2, step: 0.05, unit: 'em' },
@@ -4993,7 +4992,7 @@ function bindNotesHiveDetachDrag(button, item, layout) {
 }
 
 const PROSE_LAYOUT_BODY_CLASSES = ['sd-prose-layout', 'sd-prose-justify', 'sd-prose-drop-cap', 'sd-prose-split-breaks'];
-const PROSE_LAYOUT_CSS_VARS = ['--sd-prose-font-size', '--sd-prose-quote-font-size', '--sd-prose-font-weight', '--sd-prose-quote-font-weight', '--sd-prose-stroke-width', '--sd-prose-quote-stroke-width', '--sd-prose-letter-spacing', '--sd-prose-line-height', '--sd-prose-paragraph-gap', '--sd-prose-indent', '--sd-prose-content-width', '--sd-prose-mobile-content-width', '--sd-prose-horizontal-offset', '--sd-prose-side-padding'];
+const PROSE_LAYOUT_CSS_VARS = ['--sd-prose-font-size', '--sd-prose-quote-font-size', '--sd-prose-stroke-width', '--sd-prose-quote-stroke-width', '--sd-prose-letter-spacing', '--sd-prose-line-height', '--sd-prose-paragraph-gap', '--sd-prose-indent', '--sd-prose-content-width', '--sd-prose-mobile-content-width', '--sd-prose-horizontal-offset', '--sd-prose-side-padding'];
 let proseLayoutObserver = null;
 let proseLayoutWidthObserver = null;
 let proseLayoutFrame = 0;
@@ -5035,6 +5034,64 @@ function proseLayoutMobileContentWidth(contentWidth) {
   const width = Number(contentWidth);
   if (!Number.isFinite(width)) return 100;
   return Math.min(100, Math.max(45, Number((width * 1.25).toFixed(2))));
+}
+
+// 字重 0–100：0 不改，正文照旧用主题与字体库给的字重；1–100 在原字形上用描边逐级加粗，每 1 都有变化。
+// 不改 font-weight：多数中文字体只有一两档，换档会整段重排、各设备取到的档位还不一样。
+// 描边以 em 计，跟着字号走；100 约等于常规到粗体的一半距离。
+const PROSE_STROKE_MAX_EM = 0.03;
+const proseStrokeWidth = (weight) => `${(Math.min(100, Math.max(0, Number(weight) || 0)) / 100 * PROSE_STROKE_MAX_EM).toFixed(5)}em`;
+
+// 排版写到页面上的全部变量；正式应用写在根上，拖动预览只写在看得见的楼层上。
+function proseLayoutCssValues(layout) {
+  const values = [
+    ['--sd-prose-font-size', `${layout.fontSize}px`],
+    ['--sd-prose-quote-font-size', `${Number.isFinite(Number(layout.quoteFontSize)) ? layout.quoteFontSize : layout.fontSize}px`],
+  ];
+  if (layout.fontWeight > 0) values.push(['--sd-prose-stroke-width', proseStrokeWidth(layout.fontWeight)]);
+  if (layout.quoteFontWeight > 0) values.push(['--sd-prose-quote-stroke-width', proseStrokeWidth(layout.quoteFontWeight)]);
+  values.push(
+    ['--sd-prose-letter-spacing', `${layout.letterSpacing}em`],
+    ['--sd-prose-line-height', String(layout.lineHeight)],
+    ['--sd-prose-paragraph-gap', `${layout.paragraphGap}em`],
+    ['--sd-prose-indent', `${layout.indent}em`],
+    ['--sd-prose-content-width', `${layout.contentWidth}ch`],
+    ['--sd-prose-mobile-content-width', `${proseLayoutMobileContentWidth(layout.contentWidth)}%`],
+    ['--sd-prose-horizontal-offset', `${layout.horizontalOffset}px`],
+  );
+  return values;
+}
+
+// 拖动滑杆时的预览：根上的变量一改，整段聊天（长聊天上百层）都要重算样式，手机上每一下要卡好几百毫秒。
+// 拖动中只把变量写到可视区上下各一屏的楼层上，一帧最多一次；松手再走完整的 applyProseLayout 并保存。
+let proseLayoutPreviewNodes = new Set();
+let proseLayoutPreviewFrame = 0;
+function proseLayoutPreview() {
+  if (proseLayoutPreviewFrame) return;
+  proseLayoutPreviewFrame = requestAnimationFrame(() => {
+    proseLayoutPreviewFrame = 0;
+    const layout = proseLayoutSettings(), chat = document.getElementById('chat');
+    if (!layout.active || !chat) return;
+    const view = chat.getBoundingClientRect(), reach = view.height;
+    const values = proseLayoutCssValues(layout), names = new Set(values.map(([name]) => name));
+    for (const message of chat.querySelectorAll(':scope > .mes')) {
+      const row = message.getBoundingClientRect();
+      if (row.bottom < view.top - reach) continue;
+      if (row.top > view.bottom + reach) break;
+      proseLayoutPreviewNodes.add(message);
+    }
+    for (const message of proseLayoutPreviewNodes) {
+      for (const [name, value] of values) message.style.setProperty(name, value);
+      // 预览中降回 0 的字重：根上旧的描边还在，这里显式写 0 盖住它。
+      for (const name of ['--sd-prose-stroke-width', '--sd-prose-quote-stroke-width']) if (!names.has(name)) message.style.setProperty(name, name === '--sd-prose-quote-stroke-width' ? 'var(--sd-prose-stroke-width, 0)' : '0');
+    }
+  });
+}
+function proseLayoutEndPreview() {
+  if (proseLayoutPreviewFrame) cancelAnimationFrame(proseLayoutPreviewFrame);
+  proseLayoutPreviewFrame = 0;
+  for (const message of proseLayoutPreviewNodes) PROSE_LAYOUT_CSS_VARS.forEach((name) => message.style.removeProperty(name));
+  proseLayoutPreviewNodes = new Set();
 }
 
 function proseLayoutMessageRoots(root = document) {
@@ -5204,6 +5261,7 @@ function stopProseLayout(cleanDom = true) {
   proseLayoutFrame = 0;
   proseLayoutPendingRoots.clear();
   proseLayoutCancelViewportRestore();
+  proseLayoutEndPreview();
   document.body?.classList.remove(...PROSE_LAYOUT_BODY_CLASSES);
   document.body?.classList.remove('sd-minimal-reading');
   PROSE_LAYOUT_CSS_VARS.forEach((name) => document.documentElement.style.removeProperty(name));
@@ -5230,29 +5288,7 @@ function applyProseLayout(refreshBreaks = true) {
   document.body?.classList.toggle('sd-prose-drop-cap', layout.dropCap);
   document.body?.classList.toggle('sd-prose-split-breaks', layout.splitBreaks);
   const rootStyle = document.documentElement.style;
-  rootStyle.setProperty('--sd-prose-font-size', `${layout.fontSize}px`);
-  rootStyle.setProperty('--sd-prose-quote-font-size', `${Number.isFinite(Number(layout.quoteFontSize)) ? layout.quoteFontSize : layout.fontSize}px`);
-  // 字重：多数中文字体只有常规、粗体两档，600 以上还会触发浏览器的合成加粗，中间没有档位可走。
-  // 因此 font-weight 只取到 500（顺带用上细体／中黑这类真实档位），再往上用描边逐档加粗，
-  // 滑杆才是一条连续的坡度；字库里的可变字体同样适用。
-  const proseStroke = (weight) => Math.min(0.5, Math.max(0, (weight - 400) / 500 * 0.5));
-  if (layout.fontWeight > 0) {
-    rootStyle.setProperty('--sd-prose-font-weight', String(Math.min(500, layout.fontWeight)));
-    const stroke = proseStroke(layout.fontWeight);
-    if (stroke > 0) rootStyle.setProperty('--sd-prose-stroke-width', `${stroke.toFixed(3)}px`);
-  }
-  if (layout.quoteFontWeight > 0) {
-    rootStyle.setProperty('--sd-prose-quote-font-weight', String(Math.min(500, layout.quoteFontWeight)));
-    const stroke = proseStroke(layout.quoteFontWeight);
-    if (stroke > 0) rootStyle.setProperty('--sd-prose-quote-stroke-width', `${stroke.toFixed(3)}px`);
-  }
-  rootStyle.setProperty('--sd-prose-letter-spacing', `${layout.letterSpacing}em`);
-  rootStyle.setProperty('--sd-prose-line-height', String(layout.lineHeight));
-  rootStyle.setProperty('--sd-prose-paragraph-gap', `${layout.paragraphGap}em`);
-  rootStyle.setProperty('--sd-prose-indent', `${layout.indent}em`);
-  rootStyle.setProperty('--sd-prose-content-width', `${layout.contentWidth}ch`);
-  rootStyle.setProperty('--sd-prose-mobile-content-width', `${proseLayoutMobileContentWidth(layout.contentWidth)}%`);
-  rootStyle.setProperty('--sd-prose-horizontal-offset', `${layout.horizontalOffset}px`);
+  for (const [name, value] of proseLayoutCssValues(layout)) rootStyle.setProperty(name, value);
   proseLayoutPrepareRichRuns(document);
   proseLayoutUpdateWidth(document);
   if (layout.splitBreaks) {
@@ -5448,10 +5484,12 @@ async function jumpToChatFloor(floor) {
 
 function floorProseLayoutMarkup() {
   const layout = proseLayoutSettings();
-  const controls = PROSE_LAYOUT_CONTROLS.map((spec) => {
+  const control = (spec) => {
     const value = proseLayoutFormatValue(spec.key, layout[spec.key]);
-    return `<label class="sd-prose-control"><span>${spec.label}</span><input type="range" data-prose-key="${spec.key}" min="${spec.min}" max="${spec.max}" step="${spec.step}" value="${value}"><span class="sd-num-stepper"><button type="button" class="sd-num-step" data-prose-key="${spec.key}" data-step="-1" tabindex="-1" aria-label="减小${spec.label}"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button><input type="number" data-prose-key="${spec.key}" min="${spec.min}" max="${spec.max}" step="${spec.step}" value="${value}" inputmode="decimal"><button type="button" class="sd-num-step" data-prose-key="${spec.key}" data-step="1" tabindex="-1" aria-label="增大${spec.label}"><i class="fa-solid fa-chevron-up" aria-hidden="true"></i></button></span><small>${spec.unit}</small></label>`;
-  }).join('');
+    return `<label class="sd-prose-control${spec.pair ? ' is-half' : ''}"><span>${spec.label}</span><input type="range" class="qm-range" data-prose-key="${spec.key}" min="${spec.min}" max="${spec.max}" step="${spec.step}" value="${value}"><span class="sd-num-stepper"><button type="button" class="sd-num-step" data-prose-key="${spec.key}" data-step="-1" tabindex="-1" aria-label="减小${spec.label}"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button><input type="number" data-prose-key="${spec.key}" min="${spec.min}" max="${spec.max}" step="${spec.step}" value="${value}" inputmode="decimal"><button type="button" class="sd-num-step" data-prose-key="${spec.key}" data-step="1" tabindex="-1" aria-label="增大${spec.label}"><i class="fa-solid fa-chevron-up" aria-hidden="true"></i></button></span>${spec.pair ? '' : `<small>${spec.unit}</small>`}</label>`;
+  };
+  const paired = PROSE_LAYOUT_CONTROLS.filter((spec) => spec.pair);
+  const controls = `<div class="sd-prose-pair">${paired.map(control).join('')}</div>${PROSE_LAYOUT_CONTROLS.filter((spec) => !spec.pair).map(control).join('')}`;
   return `<div class="sd-prose-checks">
       <label><input type="checkbox" data-prose-toggle="active" ${layout.active ? 'checked' : ''}><span>开启排版</span></label>
       <label><input type="checkbox" data-prose-toggle="justify" ${layout.justify ? 'checked' : ''}><span>两端对齐</span></label>
@@ -5497,15 +5535,24 @@ function bindFloorProseNumberControls(root) {
         other.classList.add('is-spinning');
       }
     }
-    if (changed) {
-      applyProseLayout(false);
-      persistProseLayout();
+    // 拖动中（滑杆的 input）只预览看得见的楼层；松手的 change、数字框与步进按钮才完整应用并保存。
+    if (sliding && !commit) {
+      if (changed) { previewDirty = true; proseLayoutPreview(); }
+      return;
     }
+    if (changed || previewDirty) commitPreview();
+  };
+  let previewDirty = false;
+  const commitPreview = () => {
+    previewDirty = false;
+    proseLayoutEndPreview();
+    applyProseLayout(false);
+    persistProseLayout();
   };
   for (const control of controls) {
     if (control.type === 'range') {
       control.addEventListener('input', () => update(control));
-      control.addEventListener('change', () => update(control));
+      control.addEventListener('change', () => update(control, true));
       continue;
     }
     let composing = false;
@@ -5544,7 +5591,11 @@ function bindFloorProseNumberControls(root) {
   }
   // 拖动滑杆时面板半透明（方便看正文实时变化）
   const panelRoot = root.closest('#story-director-floor-nav') ?? root;
-  const setSliding = (on) => panelRoot.classList.toggle('sd-panel-sliding', on);
+  const setSliding = (on) => {
+    panelRoot.classList.toggle('sd-panel-sliding', on);
+    // 有的浏览器触屏松手不发 change；松手就把拖动中的预览落定。
+    if (!on && previewDirty) commitPreview();
+  };
   for (const rangeCtl of controls.filter((c) => c.type === 'range')) {
     rangeCtl.addEventListener('pointerdown', () => setSliding(true));
     rangeCtl.addEventListener('pointerup', () => setSliding(false));

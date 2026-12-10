@@ -846,22 +846,23 @@ html body #zmer-universal-toast-theme-layer { z-index: 2147483646 !important; }
 #story-director-floor-nav .sd-prose-controls { display: grid; gap: 7px; }
 #story-director-floor-nav .sd-prose-control { display: grid; grid-template-columns: 64px minmax(90px, 1fr) 80px 24px; align-items: center; gap: 9px; min-height: 43px; padding: 5px 11px; border: 1px solid var(--sd-hairline); border-radius: 13px; background: var(--sd-card); }
 #story-director-floor-nav .sd-prose-control > span { white-space: nowrap; color: var(--sd-text); font-size: var(--qm-type-label); text-align: center; }
-/* 自定义范围滑块：跟随主题强调色的渐变填充轨（强调色 → 主色）＋微凹的白色圆钮。
+/* 千幕统一滑杆（qm-range）：跟随主题强调色的渐变填充轨（强调色 → 主色）＋微凹的白色圆钮。
+   排版页是样板；以后千幕面板里的滑杆一律加 qm-range 类，拖动时把当前位置写进 --fill-pct（0%–100%）。
    宿主美化常以 !important 改 input[type=range] 与轨道伪元素，这里一并提高优先级，
    否则会退回 ST 的旧滑杆。 */
-#story-director-floor-nav .sd-prose-control input[type="range"] {
+:is(#story-director-floor-nav, [id^="story-director-"]) input[type="range"].qm-range {
   -webkit-appearance: none !important; appearance: none !important;
   width: 100% !important; min-width: 0 !important; height: 22px !important;
   margin: 0 !important; padding: 0 !important; border: 0 !important; outline: none !important;
   background: transparent !important; box-shadow: none !important; filter: none !important;
   cursor: pointer !important;
 }
-#story-director-floor-nav .sd-prose-control input[type="range"]:hover { filter: none !important; }
-#story-director-floor-nav .sd-prose-control input[type="range"]:focus-visible {
+:is(#story-director-floor-nav, [id^="story-director-"]) input[type="range"].qm-range:hover { filter: none !important; }
+:is(#story-director-floor-nav, [id^="story-director-"]) input[type="range"].qm-range:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--sd-accent) 55%, transparent) !important;
   outline-offset: 3px !important; border-radius: 999px !important;
 }
-#story-director-floor-nav .sd-prose-control input[type="range"]::-webkit-slider-runnable-track {
+:is(#story-director-floor-nav, [id^="story-director-"]) input[type="range"].qm-range::-webkit-slider-runnable-track {
   height: 4px !important; border-radius: 999px !important;
   background-color: color-mix(in srgb, var(--sd-text) 14%, transparent) !important;
   background-image: linear-gradient(90deg,
@@ -874,7 +875,7 @@ html body #zmer-universal-toast-theme-layer { z-index: 2147483646 !important; }
   background-size: var(--fill-pct, 50%) 100% !important;
   box-shadow: inset 0 .5px 1px rgba(0, 0, 0, .10), inset 0 -.5px 0 rgba(255, 255, 255, .28) !important;
 }
-#story-director-floor-nav .sd-prose-control input[type="range"]::-webkit-slider-thumb {
+:is(#story-director-floor-nav, [id^="story-director-"]) input[type="range"].qm-range::-webkit-slider-thumb {
   -webkit-appearance: none !important;
   width: 18px !important; height: 18px !important; margin-top: -7px !important;
   border: 0 !important; border-radius: 50% !important;
@@ -887,7 +888,7 @@ html body #zmer-universal-toast-theme-layer { z-index: 2147483646 !important; }
     0 3px 6px rgba(0, 0, 0, .10) !important;
   cursor: grab !important; transition: box-shadow .15s ease, transform .12s ease !important;
 }
-#story-director-floor-nav .sd-prose-control input[type="range"]:active::-webkit-slider-thumb {
+:is(#story-director-floor-nav, [id^="story-director-"]) input[type="range"].qm-range:active::-webkit-slider-thumb {
   cursor: grabbing !important;
   box-shadow:
     inset 0 2px 3px rgba(64, 52, 40, .16),
@@ -896,12 +897,12 @@ html body #zmer-universal-toast-theme-layer { z-index: 2147483646 !important; }
     0 2px 8px rgba(0, 0, 0, .22) !important;
   transform: scale(1.12) !important;
 }
-#story-director-floor-nav .sd-prose-control input[type="range"]::-moz-range-track {
+:is(#story-director-floor-nav, [id^="story-director-"]) input[type="range"].qm-range::-moz-range-track {
   height: 4px !important; border-radius: 999px !important;
   background: color-mix(in srgb, var(--sd-text) 14%, transparent) !important;
   box-shadow: inset 0 .5px 1px rgba(0, 0, 0, .10) !important;
 }
-#story-director-floor-nav .sd-prose-control input[type="range"]::-moz-range-progress {
+:is(#story-director-floor-nav, [id^="story-director-"]) input[type="range"].qm-range::-moz-range-progress {
   height: 4px !important; border-radius: 999px !important;
   background: linear-gradient(90deg,
     color-mix(in oklab, var(--sd-accent) 16%, white) 0%,
@@ -911,7 +912,7 @@ html body #zmer-universal-toast-theme-layer { z-index: 2147483646 !important; }
     var(--sd-accent) 82%,
     color-mix(in oklab, var(--sd-accent) 72%, var(--sd-primary)) 100%) !important;
 }
-#story-director-floor-nav .sd-prose-control input[type="range"]::-moz-range-thumb {
+:is(#story-director-floor-nav, [id^="story-director-"]) input[type="range"].qm-range::-moz-range-thumb {
   width: 18px !important; height: 18px !important; border: 0 !important; border-radius: 50% !important;
   background: radial-gradient(circle at 50% 42%, #ffffff 0%, #ffffff 44%, #f7f5f2 70%, #e9e5df 100%) !important;
   box-shadow:
@@ -922,7 +923,7 @@ html body #zmer-universal-toast-theme-layer { z-index: 2147483646 !important; }
     0 3px 6px rgba(0, 0, 0, .10) !important;
   cursor: grab !important; transition: box-shadow .15s ease, transform .12s ease !important;
 }
-#story-director-floor-nav .sd-prose-control input[type="range"]:active::-moz-range-thumb {
+:is(#story-director-floor-nav, [id^="story-director-"]) input[type="range"].qm-range:active::-moz-range-thumb {
   transform: scale(1.12) !important;
   box-shadow:
     inset 0 2px 3px rgba(64, 52, 40, .16),
@@ -947,6 +948,13 @@ html body #zmer-universal-toast-theme-layer { z-index: 2147483646 !important; }
 }
 #story-director-floor-nav .sd-num-stepper > input[type="number"].is-spinning { animation: sd-num-tick 240ms cubic-bezier(.25, .9, .35, 1); }
 #story-director-floor-nav .sd-prose-control small { color: var(--sd-muted); font-size: var(--qm-type-caption); text-align: left; }
+/* 正文字重与引用字重并排在第一行：每格上面是名字与数值，下面是整格宽的滑杆。 */
+#story-director-floor-nav .sd-prose-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+#story-director-floor-nav .sd-prose-control.is-half { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label num" "range range"; row-gap: 0; column-gap: 6px; padding: 4px 11px 7px; }
+#story-director-floor-nav .sd-prose-control.is-half > span:first-child { grid-area: label; text-align: left; }
+#story-director-floor-nav .sd-prose-control.is-half > input[type="range"] { grid-area: range; }
+#story-director-floor-nav .sd-prose-control.is-half > .sd-num-stepper { grid-area: num; width: auto; }
+#story-director-floor-nav .sd-prose-control.is-half > .sd-num-stepper > input[type="number"] { flex: 0 0 2.6em; width: 2.6em; }
 /* 拖动滑杆时整个工具包半透明，方便看到正文实时变化 */
 #story-director-floor-nav.sd-panel-sliding > .sd-floor-shell { opacity: .38; transition: opacity .12s ease; }
 #story-director-floor-nav.sd-panel-sliding > .sd-floor-backdrop { opacity: .18; transition: opacity .12s ease; }
@@ -1620,10 +1628,7 @@ html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text[data-sd
   inset-inline: auto !important;
   transform: none !important;
   font-size: var(--sd-prose-font-size) !important;
-  /* 字重：设过才生效；没设时沿用主题与字库给的字重。字库应用层用同一变量，见 qianmu-font-runtime。
-     多数中文字体只有常规、粗两档，600 以上还会触发合成加粗，所以数值部分只到 500，
-     超出的档位由描边补齐，滑杆才是连续的。 */
-  font-weight: var(--sd-prose-font-weight, inherit) !important;
+  /* 字重滑杆：不改 font-weight（不换档、不重排），只在原字形上加描边；没设时为 0。 */
   -webkit-text-stroke: var(--sd-prose-stroke-width, 0) currentColor !important;
   letter-spacing: var(--sd-prose-letter-spacing, normal) !important;
   line-height: var(--sd-prose-line-height) !important;
@@ -1633,7 +1638,7 @@ html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text[data-sd
    正文块里再嵌着的代码、表格、折叠面板、自带 class／style 的块（正则作者的面板）里的引号保持原样。
    行内带样式的注释（span）算正文，照常跟着引用字号。 */
 html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text:not([data-sd-prose-mixed="1"]):not(:has(style, .np-min-card, [data-sd-prose-exempt], > :is(div, section, article, p):is([class], [style]):not(.sd-prose-run))) q:not(.mes_text :is(pre, code, table, details, fieldset, figure, svg, .np-min-card, [data-sd-prose-exempt], :is(div, section, article, aside, header, footer, nav, ul, ol, li, dl, blockquote)[style], :is(div, section, article, aside, header, footer, nav)[class]:not(.sd-prose-run)) q),
-html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] q:not(.mes_text :is(pre, code, table, details, fieldset, figure, svg, .np-min-card, [data-sd-prose-exempt], :is(div, section, article, aside, header, footer, nav, ul, ol, li, dl, blockquote)[style], :is(div, section, article, aside, header, footer, nav)[class]:not(.sd-prose-run)) q) { font-size: var(--sd-prose-quote-font-size, var(--sd-prose-font-size)) !important; font-weight: var(--sd-prose-quote-font-weight, var(--sd-prose-font-weight, inherit)) !important; -webkit-text-stroke: var(--sd-prose-quote-stroke-width, var(--sd-prose-stroke-width, 0)) currentColor !important; }
+html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] q:not(.mes_text :is(pre, code, table, details, fieldset, figure, svg, .np-min-card, [data-sd-prose-exempt], :is(div, section, article, aside, header, footer, nav, ul, ol, li, dl, blockquote)[style], :is(div, section, article, aside, header, footer, nav)[class]:not(.sd-prose-run)) q) { font-size: var(--sd-prose-quote-font-size, var(--sd-prose-font-size)) !important; -webkit-text-stroke: var(--sd-prose-quote-stroke-width, var(--sd-prose-stroke-width, 0)) currentColor !important; }
 @media screen and (max-width: 720px) {
   html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text:not([data-sd-prose-mixed="1"]):not(:has(style, .np-min-card, [data-sd-prose-exempt], > :is(div, section, article, p):is([class], [style]):not(.sd-prose-run))),
   html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] {
@@ -1653,8 +1658,6 @@ html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text:not([da
 html body.sd-prose-layout :is(#chat .mes, .qm-collection-text) .mes_text[data-sd-prose-mixed="1"] > .sd-prose-run[data-sd-prose-run="1"] > p {
   margin-block: 0 var(--sd-prose-paragraph-gap) !important;
   font-size: inherit !important;
-  /* 段落自带的字重声明会盖过父级的继承值（哪怕父级是 !important），与字号同理要显式接回。 */
-  font-weight: inherit !important;
   line-height: inherit !important;
   text-indent: var(--sd-prose-indent) !important;
 }

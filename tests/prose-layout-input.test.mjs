@@ -9,15 +9,15 @@ const defaultsSource=await readFile(new URL('../qianmu-default-settings.js',impo
 const constants=defaultsSource.slice(defaultsSource.indexOf('export const PROSE_LAYOUT_DEFAULTS ='),defaultsSource.indexOf('export const DEFAULT_SETTINGS =')).replace('export const','const')
   +source.slice(source.indexOf('const PROSE_LAYOUT_CONTROLS ='),source.indexOf('const PROSE_LAYOUT_STORAGE_KEY ='));
 function fixture(key,initial){
-  const layout={[key]:initial};let applied=0,persisted=0;
+  const layout={[key]:initial};let applied=0,persisted=0,previewed=0,ended=0;
   const field=type=>{let value=String(initial),writes=0;const listeners=new Map();return {
     type,dataset:{proseKey:key},style:{setProperty(){},removeProperty(){}},classList:{add(){},remove(){}},get value(){return value;},set value(next){value=next;writes++;},get writes(){return writes;},
     draft(next){value=next;},addEventListener(name,listener){listeners.set(name,listener);},emit(name,event={}){listeners.get(name)?.(event);},blur(){this.emit('blur');}
   };};
-  const range=field('range'),number=field('number'),root={querySelectorAll:()=>[range,number],closest:()=>null};
-  const context=vm.createContext({proseLayoutSettings:()=>layout,applyProseLayout:()=>applied++,persistProseLayout:()=>persisted++});
+  const range=field('range'),number=field('number'),root={querySelectorAll:()=>[range,number],closest:()=>null,classList:{toggle(){}}};
+  const context=vm.createContext({proseLayoutSettings:()=>layout,applyProseLayout:()=>applied++,persistProseLayout:()=>persisted++,proseLayoutPreview:()=>previewed++,proseLayoutEndPreview:()=>ended++});
   vm.runInContext(constants+section('proseLayoutFormatValue')+section('bindFloorProseNumberControls'),context);context.bindFloorProseNumberControls(root);
-  return {layout,range,number,applied:()=>applied,persisted:()=>persisted,type(value){number.draft(value);number.emit('input');}};
+  return {layout,range,number,applied:()=>applied,persisted:()=>persisted,previewed:()=>previewed,ended:()=>ended,type(value){number.draft(value);number.emit('input');}};
 }
 test('width drafts can be cleared and typed from 1 through 16 to 160 without clamping or caret-buffer replacement',()=>{
   const e=fixture('contentWidth',80);
@@ -56,9 +56,18 @@ test('IME composition is not interrupted and Enter commits only after compositio
   assert.equal(prevented,true);assert.equal(e.layout.fontSize,32);assert.equal(e.number.value,'32');
   e.number.draft('20');e.number.emit('input',{isComposing:true});assert.equal(e.layout.fontSize,32);
 });
-test('slider still previews and saves immediately, with paired input updated and no duplicate work on change',()=>{
-  const e=fixture('contentWidth',80);e.range.draft('142');e.range.emit('input');assert.equal(e.layout.contentWidth,142);assert.equal(e.number.value,'142');
-  assert.equal(e.applied(),1);assert.equal(e.persisted(),1);e.range.emit('change');assert.equal(e.applied(),1);assert.equal(e.persisted(),1);
+test('dragging only previews; release applies and saves once, with the paired input kept in step',()=>{
+  const e=fixture('contentWidth',80);e.range.emit('pointerdown');
+  for(const value of ['100','120','142']){e.range.draft(value);e.range.emit('input');}
+  assert.equal(e.layout.contentWidth,142);assert.equal(e.number.value,'142');
+  assert.equal(e.previewed(),3);assert.equal(e.applied(),0);assert.equal(e.persisted(),0);
+  e.range.emit('pointerup');assert.equal(e.applied(),1);assert.equal(e.persisted(),1);assert.equal(e.ended(),1);
+  e.range.emit('change');assert.equal(e.applied(),1,'松手已落定，change 不再重做');assert.equal(e.persisted(),1);
+});
+test('a release that only fires change (no pointerup) still applies and saves once',()=>{
+  const e=fixture('fontWeight',0);e.range.draft('37');e.range.emit('input');assert.equal(e.applied(),0);
+  e.range.emit('change');assert.equal(e.layout.fontWeight,37);assert.equal(e.applied(),1);assert.equal(e.persisted(),1);
+  e.range.emit('pointerup');assert.equal(e.applied(),1);
 });
 
 test('letter spacing accepts hundredth-em values and clamps both directions at 2em on commit',()=>{

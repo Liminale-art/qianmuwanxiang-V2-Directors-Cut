@@ -235,10 +235,12 @@ assert.match(css, /html body\.sd-prose-layout :is\(#chat \.mes, \.qm-collection-
 assert.match(source, /function proseLayoutMobileContentWidth[\s\S]*Math\.min\(100,[\s\S]*width \* 1\.25[\s\S]*--sd-prose-mobile-content-width/, '窄屏必须将字符行宽映射为真实可见的相对宽度');
 assert.match(css, /@media screen and \(max-width: 720px\)[\s\S]*html body\.sd-prose-layout :is\(#chat \.mes, \.qm-collection-text\) \.mes_text[\s\S]*width:\s*min\(var\(--sd-prose-content-width\), var\(--sd-prose-mobile-content-width, 100%\), 100%\) !important;/, '移动正文宽度必须映射为可调的相对宽度');
 assert.match(css, /@media screen and \(max-width: 720px\)[\s\S]*--sd-prose-auto-side-padding:\s*clamp\(1px, \.4vw, 2px\)/, '窄屏保护留白缩减为 1–2px，后半滑杆释放消息内空余宽度');
-assert.match(source, /rootStyle\.setProperty\('--sd-prose-horizontal-offset', `\$\{layout\.horizontalOffset\}px`\)/, '横向偏移必须即时写入正文 CSS 变量');
+assert.match(source, /\['--sd-prose-horizontal-offset', `\$\{layout\.horizontalOffset\}px`\]/, '横向偏移必须即时写入正文 CSS 变量');
 
 // 滑杆：跟随主题强调色的渐变轨（强调色 → 主色）与微凹圆钮；宿主美化的 !important 也不能压回去。
-const sliderCss = css.slice(css.indexOf('.sd-prose-control input[type="range"]'), css.indexOf('.sd-prose-control input[type="number"]'));
+const sliderCss = css.slice(css.indexOf('input[type="range"].qm-range'), css.indexOf('.sd-prose-control input[type="number"]'));
+assert.match(sliderCss, /^input\[type="range"\]\.qm-range \{/, '统一滑杆按 qm-range 类取样式');
+assert.match(source, /<input type="range" class="qm-range" data-prose-key=/, '排版滑杆用统一滑杆');
 assert.match(sliderCss, /background-image:\s*linear-gradient\(90deg,/, '滑杆填充必须跟随主题强调色渐变');
 assert.match(sliderCss, /color-mix\(in oklab, var\(--sd-accent\) 8%, white\) 0%/, '渐变左端必须有足够的浅色过渡');
 assert.match(sliderCss, /color-mix\(in oklab, var\(--sd-accent\) 30%, white\) 25%/, '浅色过渡必须均匀铺开，不能只亮在起点');
@@ -274,29 +276,32 @@ console.log('Quick wheel and floor jump contract OK');
 
 // 引用字号：独立滑杆；没设过时取正文字号；样式只作用于排版开启时正文里的引用。
 assert.match(source, /if \(!Number\.isFinite\(Number\(layout\.quoteFontSize\)\) \|\| layout\.quoteFontSize === null\) layout\.quoteFontSize = layout\.fontSize;/);
-assert.match(source, /setProperty\('--sd-prose-quote-font-size', `\$\{Number\.isFinite\(Number\(layout\.quoteFontSize\)\) \? layout\.quoteFontSize : layout\.fontSize\}px`\)/);
+assert.match(source, /\['--sd-prose-quote-font-size', `\$\{Number\.isFinite\(Number\(layout\.quoteFontSize\)\) \? layout\.quoteFontSize : layout\.fontSize\}px`\]/);
 assert.match(source, /PROSE_LAYOUT_CSS_VARS = \['--sd-prose-font-size', '--sd-prose-quote-font-size',/, '关闭排版时一并清除');
 // 引用字号只给正文块里的引号：状态栏、折叠面板、代码、表格和自带 class／style 的块里的引号保持原样。
 const quoteRule = css.slice(css.indexOf('/* 引用（引号内文字）单独的字号'), css.indexOf('@media screen and (max-width: 720px)', css.indexOf('/* 引用（引号内文字）单独的字号')));
 assert.match(quoteRule, /\.mes_text:not\(\[data-sd-prose-mixed="1"\]\):not\(:has\([^{]*\) q:not\(\.mes_text :is\(/, '整条正文时只给不在卡片里的引号');
 assert.match(quoteRule, /\.sd-prose-run\[data-sd-prose-run="1"\] q:not\(\.mes_text :is\(/, '混排时只给正文块里的引号');
 for (const part of ['pre', 'code', 'table', 'details', '.np-min-card', '[data-sd-prose-exempt]', '[style]', '[class]:not(.sd-prose-run)']) assert.equal(quoteRule.split(part).length - 1 >= 2, true, part);
-assert.match(quoteRule, /\{ font-size: var\(--sd-prose-quote-font-size, var\(--sd-prose-font-size\)\) !important; font-weight: var\(--sd-prose-quote-font-weight, var\(--sd-prose-font-weight, inherit\)\) !important; -webkit-text-stroke: var\(--sd-prose-quote-stroke-width, var\(--sd-prose-stroke-width, 0\)\) currentColor !important; \}/);
+assert.match(quoteRule, /\{ font-size: var\(--sd-prose-quote-font-size, var\(--sd-prose-font-size\)\) !important; -webkit-text-stroke: var\(--sd-prose-quote-stroke-width, var\(--sd-prose-stroke-width, 0\)\) currentColor !important; \}/);
 assert.doesNotMatch(css, /\.mes_text q \{ font-size: var\(--sd-prose-quote-font-size/, '不再有作用到楼层里全部引号的规则');
 
-// 字重：正文与引用各一根滑杆，0 表示跟随主题与字库；引用没设过时跟正文；关闭排版时一并清除。
-assert.match(source, /\{ key: 'fontWeight', label: '正文字重', min: 0, max: 900, step: 10, unit: '' \}/);
-assert.match(source, /\{ key: 'quoteFontWeight', label: '引用字重', min: 0, max: 900, step: 10, unit: '' \}/);
+// 字重：正文与引用各一根 0–100 的滑杆，并排放在第一行；0 不改，引用没设过时跟正文；只加描边，不改 font-weight。
+const controlsSrc = source.slice(source.indexOf('const PROSE_LAYOUT_CONTROLS'), source.indexOf('const PROSE_LAYOUT_STORAGE_KEY ='));
+assert.match(controlsSrc, /\[\s*(?:\/\/[^\n]*\n\s*)?\{ key: 'fontWeight', label: '正文字重', min: 0, max: 100, step: 1, unit: '', pair: true \},\n\s*\{ key: 'quoteFontWeight', label: '引用字重', min: 0, max: 100, step: 1, unit: '', pair: true \},\n\s*\{ key: 'fontSize'/, '两根字重在滑杆列表最前面');
+assert.match(source, /<div class="sd-prose-pair">\$\{paired\.map\(control\)\.join\(''\)\}<\/div>/, '两根字重并排成一行');
 assert.match(source, /if \(!Number\.isFinite\(Number\(layout\.quoteFontWeight\)\) \|\| layout\.quoteFontWeight === null\) layout\.quoteFontWeight = layout\.fontWeight;/, '引用字重没设过时跟正文');
-assert.match(source, /if \(layout\.fontWeight > 0\) \{\n\s*rootStyle\.setProperty\('--sd-prose-font-weight', String\(Math\.min\(500, layout\.fontWeight\)\)\);/, '0 不写变量；600 以上不交给浏览器合成加粗');
-assert.match(source, /const proseStroke = \(weight\) => Math\.min\(0\.5, Math\.max\(0, \(weight - 400\) \/ 500 \* 0\.5\)\);/, '超出的档位用描边补齐，才是一条连续的坡度');
-assert.match(source, /rootStyle\.setProperty\('--sd-prose-stroke-width', `\$\{stroke\.toFixed\(3\)\}px`\);/);
-assert.match(source, /rootStyle\.setProperty\('--sd-prose-quote-stroke-width', `\$\{stroke\.toFixed\(3\)\}px`\);/);
-assert.match(source, /PROSE_LAYOUT_CSS_VARS = \['--sd-prose-font-size', '--sd-prose-quote-font-size', '--sd-prose-font-weight', '--sd-prose-quote-font-weight', '--sd-prose-stroke-width', '--sd-prose-quote-stroke-width',/, '关闭排版时一并清除字重与描边');
-assert.match(css, /font-size: var\(--sd-prose-font-size\) !important;[\s\S]{0,400}?font-weight: var\(--sd-prose-font-weight, inherit\) !important;\n\s*-webkit-text-stroke: var\(--sd-prose-stroke-width, 0\) currentColor !important;/, '正文块挂字重与描边，没设时继承主题与字库');
-assert.match(css, /font-weight: var\(--sd-prose-quote-font-weight, var\(--sd-prose-font-weight, inherit\)\) !important; -webkit-text-stroke: var\(--sd-prose-quote-stroke-width, var\(--sd-prose-stroke-width, 0\)\) currentColor !important;/, '引用字重与描边缺省时跟正文');
-assert.match(css, /\.sd-prose-run\[data-sd-prose-run="1"\] > p \{[\s\S]*?font-weight: inherit !important;[\s\S]*?line-height: inherit/, '段落要把字重接回正文块，否则段落自带的字重会盖掉继承值');
-// 字库应用层里的同名列也必须认这个变量，否则层内 !important 会把滑块压回去。
+assert.match(source, /if \(layout\.fontWeight > 0\) values\.push\(\['--sd-prose-stroke-width', proseStrokeWidth\(layout\.fontWeight\)\]\);/, '0 不写变量');
+assert.match(source, /const proseStrokeWidth = \(weight\) => `\$\{\(Math\.min\(100, Math\.max\(0, Number\(weight\) \|\| 0\)\) \/ 100 \* PROSE_STROKE_MAX_EM\)\.toFixed\(5\)\}em`;/, '描边随数值线性变化、以 em 计');
+assert.doesNotMatch(source, /--sd-prose-font-weight|--sd-prose-quote-font-weight/, '不再改 font-weight');
+assert.match(source, /PROSE_LAYOUT_CSS_VARS = \['--sd-prose-font-size', '--sd-prose-quote-font-size', '--sd-prose-stroke-width', '--sd-prose-quote-stroke-width',/, '关闭排版时一并清除描边');
+assert.match(css, /font-size: var\(--sd-prose-font-size\) !important;[\s\S]{0,200}?-webkit-text-stroke: var\(--sd-prose-stroke-width, 0\) currentColor !important;/, '正文块挂描边');
+assert.doesNotMatch(css, /--sd-prose-font-weight/, '样式里不再改字重');
 const fontRuntime = await readFile(new URL('../features/font/qianmu-font-runtime.js', import.meta.url), 'utf8');
-assert.match(fontRuntime, /\{ font-weight:var\(--sd-prose-font-weight, \$\{weight\}\) !important; \}/, '字库正文目标让排版字重优先');
-assert.match(fontRuntime, /\{ font-weight:var\(--sd-prose-quote-font-weight, var\(--sd-prose-font-weight, \$\{weight\}\)\) !important; \}/, '字库引用目标让引用字重优先');
+assert.doesNotMatch(fontRuntime, /--sd-prose-font-weight|--sd-prose-quote-font-weight/, '字库应用层回到只管自己的字重');
+// 拖动中只预览看得见的楼层，松手才完整应用并保存。
+const previewSrc = source.slice(source.indexOf('function proseLayoutPreview'), source.indexOf('function proseLayoutMessageRoots'));
+assert.match(previewSrc, /requestAnimationFrame/, '一帧最多预览一次');
+assert.match(previewSrc, /message\.style\.setProperty\(name, value\)/, '预览变量写在楼层上，不写根');
+assert.doesNotMatch(previewSrc, /documentElement/, '预览不碰根变量');
+assert.match(source.slice(source.indexOf('function stopProseLayout'), source.indexOf('function applyProseLayout')), /proseLayoutEndPreview\(\);/, '正式应用前清掉预览变量');
