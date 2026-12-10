@@ -304,7 +304,7 @@ assert.match(lightRule, /#chat > \.mes\[data-sd-prose-light="1"\]/, '拖动预�
 assert.equal((css.match(/font-weight: var\(--sd-prose-font-weight\)/g) || []).length, 1, '正文 font-weight 只在变细的规则里出现');
 const fontRuntime = await readFile(new URL('../features/font/qianmu-font-runtime.js', import.meta.url), 'utf8');
 assert.match(fontRuntime, /\{ font-weight:var\(--sd-prose-font-weight, \$\{weight\}\) !important; \}/, '字库正文目标认变细');
-assert.match(fontRuntime, /\{ font-weight:var\(--sd-prose-quote-font-weight, var\(--sd-prose-font-weight, \$\{weight\}\)\) !important; \}/, '字库引用目标认变细');
+assert.match(fontRuntime, /\{ font-weight:var\(--sd-prose-quote-font-weight, \$\{weight\}\) !important; \}/, '字库引用目标只认引用自己的字重变量');
 // 拖动中只预览看得见的楼层，松手才完整应用并保存。
 const previewSrc = source.slice(source.indexOf('function proseLayoutPreview'), source.indexOf('function proseLayoutMessageRoots'));
 assert.match(previewSrc, /requestAnimationFrame/, '一帧最多预览一次');
