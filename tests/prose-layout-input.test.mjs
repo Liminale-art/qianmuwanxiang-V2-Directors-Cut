@@ -88,3 +88,17 @@ test('previously saved wide spacing is normalized into the new 2em bounds withou
 test('the actual floor navigator uses this single binding path, with no old per-keystroke numeric setter',()=>{
   const open=section('openFloorNavigator');assert.match(open,/bindFloorProseNumberControls\(root\)/);assert.doesNotMatch(open,/setProseNumber|control\.addEventListener\('input'/);
 });
+
+test('weight -100..100 maps to stroke above zero, lighter font-weight below zero, and nothing at zero',()=>{
+  const helpers=source.slice(source.indexOf('function proseLayoutMobileContentWidth'),source.indexOf('let proseLayoutPreviewNodes'));
+  const context=vm.createContext({});vm.runInContext(helpers+';globalThis.run=(l)=>Object.fromEntries(proseLayoutCssValues(l));globalThis.flags=proseLightFlags;',context);
+  const base={fontSize:18,quoteFontSize:18,letterSpacing:0,lineHeight:1.8,paragraphGap:.45,indent:2,contentWidth:80,horizontalOffset:0};
+  const v=(fontWeight,quoteFontWeight)=>context.run({...base,fontWeight,quoteFontWeight});
+  for(const name of ['--sd-prose-font-weight','--sd-prose-quote-font-weight','--sd-prose-stroke-width','--sd-prose-quote-stroke-width'])assert.equal(name in v(0,0),false,name);
+  assert.equal(v(1,0)['--sd-prose-stroke-width'],'0.00030em');assert.equal(v(100,0)['--sd-prose-stroke-width'],'0.03000em');
+  assert.equal(v(-1,0)['--sd-prose-font-weight'],'397');assert.equal(v(-100,0)['--sd-prose-font-weight'],'100');assert.equal('--sd-prose-stroke-width' in v(-50,0),false);
+  const q=v(60,-50);assert.equal(q['--sd-prose-quote-font-weight'],'250');assert.equal(q['--sd-prose-quote-stroke-width'],'0px','引用变细不接正文描边');
+  assert.deepEqual({...context.flags({fontWeight:-10,quoteFontWeight:0})},{body:true,quote:true},'引用为 0 时跟正文变细');
+  assert.deepEqual({...context.flags({fontWeight:-10,quoteFontWeight:20})},{body:true,quote:false});
+  assert.deepEqual({...context.flags({fontWeight:30,quoteFontWeight:-1})},{body:false,quote:true});
+});

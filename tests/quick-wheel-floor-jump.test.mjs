@@ -286,19 +286,25 @@ for (const part of ['pre', 'code', 'table', 'details', '.np-min-card', '[data-sd
 assert.match(quoteRule, /\{ font-size: var\(--sd-prose-quote-font-size, var\(--sd-prose-font-size\)\) !important; -webkit-text-stroke: var\(--sd-prose-quote-stroke-width, var\(--sd-prose-stroke-width, 0\)\) currentColor !important; \}/);
 assert.doesNotMatch(css, /\.mes_text q \{ font-size: var\(--sd-prose-quote-font-size/, '不再有作用到楼层里全部引号的规则');
 
-// 字重：正文与引用各一根 0–100 的滑杆，并排放在第一行；0 不改，引用没设过时跟正文；只加描边，不改 font-weight。
+// 字重：正文与引用各一根 -100–100 的滑杆，并排放在第一行；0 不改，引用没设过时跟正文；正值加描边，负值才改 font-weight。
 const controlsSrc = source.slice(source.indexOf('const PROSE_LAYOUT_CONTROLS'), source.indexOf('const PROSE_LAYOUT_STORAGE_KEY ='));
-assert.match(controlsSrc, /\[\s*(?:\/\/[^\n]*\n\s*)?\{ key: 'fontWeight', label: '正文字重', min: 0, max: 100, step: 1, unit: '', pair: true \},\n\s*\{ key: 'quoteFontWeight', label: '引用字重', min: 0, max: 100, step: 1, unit: '', pair: true \},\n\s*\{ key: 'fontSize'/, '两根字重在滑杆列表最前面');
+assert.match(controlsSrc, /\[\s*(?:\/\/[^\n]*\n\s*)?\{ key: 'fontWeight', label: '正文字重', min: -100, max: 100, step: 1, unit: '', pair: true \},\n\s*\{ key: 'quoteFontWeight', label: '引用字重', min: -100, max: 100, step: 1, unit: '', pair: true \},\n\s*\{ key: 'fontSize'/, '两根字重在滑杆列表最前面');
 assert.match(source, /<div class="sd-prose-pair">\$\{paired\.map\(control\)\.join\(''\)\}<\/div>/, '两根字重并排成一行');
 assert.match(source, /if \(!Number\.isFinite\(Number\(layout\.quoteFontWeight\)\) \|\| layout\.quoteFontWeight === null\) layout\.quoteFontWeight = layout\.fontWeight;/, '引用字重没设过时跟正文');
 assert.match(source, /if \(layout\.fontWeight > 0\) values\.push\(\['--sd-prose-stroke-width', proseStrokeWidth\(layout\.fontWeight\)\]\);/, '0 不写变量');
 assert.match(source, /const proseStrokeWidth = \(weight\) => `\$\{\(Math\.min\(100, Math\.max\(0, Number\(weight\) \|\| 0\)\) \/ 100 \* PROSE_STROKE_MAX_EM\)\.toFixed\(5\)\}em`;/, '描边随数值线性变化、以 em 计');
-assert.doesNotMatch(source, /--sd-prose-font-weight|--sd-prose-quote-font-weight/, '不再改 font-weight');
-assert.match(source, /PROSE_LAYOUT_CSS_VARS = \['--sd-prose-font-size', '--sd-prose-quote-font-size', '--sd-prose-stroke-width', '--sd-prose-quote-stroke-width',/, '关闭排版时一并清除描边');
+assert.match(source, /if \(layout\.fontWeight < 0\) values\.push\(\['--sd-prose-font-weight', proseLightWeight\(layout\.fontWeight\)\]\);/, '只有负值才写 font-weight');
+assert.match(source, /PROSE_WEIGHT_CSS_VARS = \['--sd-prose-font-weight', '--sd-prose-quote-font-weight', '--sd-prose-stroke-width', '--sd-prose-quote-stroke-width'\];/);
+assert.match(source, /PROSE_LAYOUT_CSS_VARS = \['--sd-prose-font-size', '--sd-prose-quote-font-size', \.\.\.PROSE_WEIGHT_CSS_VARS,/, '关闭排版时一并清除字重与描边');
+assert.match(source, /PROSE_LAYOUT_BODY_CLASSES = \[[^\]]*'sd-prose-light', 'sd-prose-quote-light'\]/, '关闭排版时撤掉变细的类');
 assert.match(css, /font-size: var\(--sd-prose-font-size\) !important;[\s\S]{0,200}?-webkit-text-stroke: var\(--sd-prose-stroke-width, 0\) currentColor !important;/, '正文块挂描边');
-assert.doesNotMatch(css, /--sd-prose-font-weight/, '样式里不再改字重');
+const lightRule = css.slice(css.indexOf('/* 字重往细走'), css.indexOf('@media screen and (max-width: 720px)', css.indexOf('/* 字重往细走')));
+assert.match(lightRule, /html body\.sd-prose-layout\.sd-prose-light :is\(#chat > \.mes:not\(\[data-sd-prose-light="0"\]\)/, '变细只在设了负值（body 类）时生效');
+assert.match(lightRule, /#chat > \.mes\[data-sd-prose-light="1"\]/, '拖动预览按楼层标记变细');
+assert.equal((css.match(/font-weight: var\(--sd-prose-font-weight\)/g) || []).length, 1, '正文 font-weight 只在变细的规则里出现');
 const fontRuntime = await readFile(new URL('../features/font/qianmu-font-runtime.js', import.meta.url), 'utf8');
-assert.doesNotMatch(fontRuntime, /--sd-prose-font-weight|--sd-prose-quote-font-weight/, '字库应用层回到只管自己的字重');
+assert.match(fontRuntime, /\{ font-weight:var\(--sd-prose-font-weight, \$\{weight\}\) !important; \}/, '字库正文目标认变细');
+assert.match(fontRuntime, /\{ font-weight:var\(--sd-prose-quote-font-weight, var\(--sd-prose-font-weight, \$\{weight\}\)\) !important; \}/, '字库引用目标认变细');
 // 拖动中只预览看得见的楼层，松手才完整应用并保存。
 const previewSrc = source.slice(source.indexOf('function proseLayoutPreview'), source.indexOf('function proseLayoutMessageRoots'));
 assert.match(previewSrc, /requestAnimationFrame/, '一帧最多预览一次');

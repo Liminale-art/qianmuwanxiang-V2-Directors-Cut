@@ -119,16 +119,19 @@ function faceDescriptors(face) {
 export function fontScopeCss(scope, family, selection = {}) {
   if (!/^QianmuFont_[a-zA-Z0-9_]+$/.test(family)) return '';
   const weight = selectedWeight(selection.weight), style = styleValue(selection.style);
+  // 排版的字重滑杆设了负值时才有 --sd-prose-font-weight／--sd-prose-quote-font-weight；
+  // 层里的 !important 胜过未分层的，所以字库这里要先认这两个变量，否则变细会被压回去。
   // Important declarations in this narrowly scoped layer outrank unlayered
   // host/font-provider rules. This avoids an unbounded specificity contest and
   // never rewrites another extension's stylesheet or its enabled state.
   const layer = css => `@layer qianmu-font-application {\n${css}\n}`;
   const font = `font-family:${quoted(family)},var(--mainFontFamily,system-ui,sans-serif) !important;`;
-  if (scope === 'body') return layer(`:root { --qm-body-font:${quoted(family)},var(--mainFontFamily,system-ui,sans-serif); }\ntextarea#send_textarea,\n${PROSE_EDIT},\n${PROSE_ROOT},\n${PROSE_RUN},\n${PROSE_MIXED_PARAGRAPH},\n${READING_META} { ${font} font-weight:${weight} !important; font-style:${style} !important; }\n${READING_META_PSEUDO} { ${font} }\n${PROSE_EDIT} { font-size:var(--sd-prose-font-size, inherit) !important; }\n${PROSE_TEXT_TARGET} { ${font} }\n${READER_TEXT} { ${font} font-weight:${weight} !important; font-style:${style} !important; }\n.sd-reader-article .sd-reader-h2 { font-weight:600 !important; }`);
+  if (scope === 'body') return layer(`:root { --qm-body-font:${quoted(family)},var(--mainFontFamily,system-ui,sans-serif); }\ntextarea#send_textarea,\n${PROSE_EDIT},\n${PROSE_ROOT},\n${PROSE_RUN},\n${PROSE_MIXED_PARAGRAPH},\n${READING_META} { ${font} font-weight:${weight} !important; font-style:${style} !important; }\n${PROSE_EDIT},\n${PROSE_ROOT},\n${PROSE_RUN},\n${PROSE_MIXED_PARAGRAPH} { font-weight:var(--sd-prose-font-weight, ${weight}) !important; }\n${READING_META_PSEUDO} { ${font} }\n${PROSE_EDIT} { font-size:var(--sd-prose-font-size, inherit) !important; }\n${PROSE_TEXT_TARGET} { ${font} }\n${READER_TEXT} { ${font} font-weight:${weight} !important; font-style:${style} !important; }\n.sd-reader-article .sd-reader-h2 { font-weight:600 !important; }`);
   // ST's messageFormatting wraps "…" “…” «…» 「…」 『…』 ＂…＂ in <q>. Same
   // specificity as PROSE_TEXT_TARGET; painted after body so it wins by order.
   if (scope === 'quote') return layer(`${PROSE_QUOTE_TARGET} { ${font} font-weight:${weight} !important; font-style:${style} !important; }
 ${PROSE_QUOTE_TARGET} * { ${font} }
+${PROSE_QUOTE_TARGET} { font-weight:var(--sd-prose-quote-font-weight, var(--sd-prose-font-weight, ${weight})) !important; }
 ${READER_QUOTE} { ${font} font-weight:${weight} !important; font-style:${style} !important; }`);
   if (scope !== 'st') return '';
   // Classic Qianmu panels may follow the applied interface family without
