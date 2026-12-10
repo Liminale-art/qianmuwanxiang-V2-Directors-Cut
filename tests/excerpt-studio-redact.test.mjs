@@ -170,17 +170,19 @@ test('打码样子：图样类（胶带、贴纸、笔触、修正带、条码�
         } else assert.ok(REDACT_CSS.includes(`.qm-rd.is-${art.key}::before{width:${Number((1.4 * art.w / art.h).toFixed(3))}em`), `${art.key} 宽按比例`);
     }
     assert.ok(!/border-image|stretch/.test(REDACT_CSS), '素材不再拉伸');
-    assert.match(REDACT_CSS, /\.qm-rd:is\(\.is-tape,\.is-sticker,\.is-stroke,\.is-whiteout,\.is-barcode,\.is-stamp\)>\.qm-rd-o\{display:none\}/, '图样类都整个换掉名字');
+    assert.match(REDACT_CSS, /\.qm-rd:is\(\.is-tape,\.is-sticker,\.is-stroke,\.is-whiteout,\.is-barcode,\.is-stamp,\.is-image\)>\.qm-rd-o\{display:none\}/, '图样类（连同图片）都整个换掉名字');
     assert.ok(!/repeat-x|repeat-y|margin-inline:-/.test(REDACT_CSS), '胶带不再按字宽铺，图样不往前后的字上压');
     assert.ok(!/is-stamp::after|position:absolute;left:50%/.test(REDACT_CSS), '印章不再盖在字上');
     assert.ok(!/background-size:100% 100%/.test(REDACT_CSS), '笔触不再按词拉伸');
-    assert.match(REDACT_CSS, /\.qm-rd\.is-image\{[^}]*var\(--qm-rd-i,[^}]*center\/contain no-repeat\}/);
+    assert.ok(REDACT_CSS.includes('.qm-rd.is-image::before{width:calc(1.4em * var(--qm-rd-ir,1));background-image:var(--qm-rd-i,'), '图片按量过的比例换掉名字');
+    assert.ok(REDACT_CSS.includes('.qm-v .qm-rd.is-image::before{width:1.4em;height:calc(1.4em / var(--qm-rd-ir,1))}'), '竖排图片正着放');
+    assert.ok(!/\.qm-rd\.is-image\{/.test(REDACT_CSS), '图片不再盖在字上');
     assert.match(REDACT_CSS, /\.qm-rd:is\(\.is-blur,\.is-frost\)>\.qm-rd-o\{display:inline-block;text-indent:0\}/);
     assert.match(REDACT_CSS, /\.is-blur>\.qm-rd-o\{filter:blur\(\.18em\)\}/);
     assert.match(REDACT_CSS, /\.is-frost>\.qm-rd-o\{filter:blur\(\.13em\);/);
     assert.ok(!REDACT_CSS.includes('is-serial') && !REDACT_CSS.includes('is-bars'));
     // 各词各自的效果：图片的那一截认自己那张图
-    const terms = [{term: '沈砚', label: 'Char', style: {look: 'image', image: {id: 'img_a'}}}, {term: '城南', label: '***', style: {look: 'sticker', variant: 's03'}}];
+    const terms = [{term: '沈砚', label: 'Char', style: {look: 'image', image: {id: 'img_a', r: 2.5}}}, {term: '城南', label: '***', style: {look: 'sticker', variant: 's03'}}];
     const rule = compileRedaction({look: 'blur'}, terms);
     assert.deepEqual(rule.styles.map(style => style.look), ['image', 'sticker']);
     assert.deepEqual(redactRanges('城南的沈砚', rule).map(range => range.style.look), ['sticker', 'image']);
@@ -195,6 +197,17 @@ test('打码样子：图样类（胶带、贴纸、笔触、修正带、条码�
     const masks = spans.filter(item => typeof item === 'object');
     assert.deepEqual(masks.map(span => span.className), ['qm-rd is-sticker is-s03', 'qm-rd is-image']);
     assert.equal(masks[1].style.props['--qm-rd-i'], 'var(--qm-rd-img-img_a)');
+    assert.equal(masks[1].style.props['--qm-rd-ir'], '2.5', '这张图的宽高比挂在这一截上');
+});
+
+test('打码图片的宽高比：收合理的、夹在 1/8 到 8 之间，坏的不留', async () => {
+    const {redactImageRatio} = await import('../features/redact/qianmu-redact-core.js');
+    assert.equal(redactImageRatio(480, 192), 2.5);
+    assert.equal(redactImageRatio(1000, 10), 8);
+    assert.equal(redactImageRatio(0, 0), 0);
+    assert.deepEqual(normalizeRedact({look: 'image', image: {id: 'img_a', r: 1.23456}}).image, {id: 'img_a', r: 1.235});
+    assert.deepEqual(normalizeRedact({look: 'image', image: {id: 'img_a', r: 'x'}}).image, {id: 'img_a'});
+    assert.deepEqual(normalizeRedact({look: 'image', image: {id: 'img_a', r: -2}}).image, {id: 'img_a'});
 });
 
 test('每项单设效果：书摘成图与聊天都收 styles；没单设的用规则本身的；词删了它的效果也不留', async () => {

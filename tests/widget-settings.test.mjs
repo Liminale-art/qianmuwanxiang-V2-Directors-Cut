@@ -68,9 +68,14 @@ function fixture(overrides = {}) {
         applyQianmuIcons() {}, bindFloatingNoteEvents() {}, appearanceSession: { mountNotes() {} },
         bindQuickDialReorder: (_list, options) => { reorder = options; },
         bindQuickCellLayout: () => () => {},
+        quickDockNormalizePath: value => Array.isArray(value) ? value : [], isQianmuOwnedDockDescriptor: () => false,
+        quickDockCleanLabel: value => String(value || '').trim(), quickDockNextFallbackLabel: () => '插件收纳1',
+        quickDockNormalizeIconUrl: value => String(value || ''), quickDockSanitizeSvg: () => '',
+        quickDockIconMarkup: (item, className) => `<img class="${className}" src="${escape(item.iconUrl)}" alt="">`,
+        quickDockBindIconFallback: (button, item) => calls.push(`fallback:${item.key}`),
     });
     const names = ['migrateWidgetSettings', 'normalizeQuickWheelSettings', 'notesFeatureEnabled', 'closeNotesPanel',
-        'renderFloatingNotes', 'refreshWidgetRuntime', 'bindWidgetSettings', 'renderQuickWheelSettings', 'renderPlugTab'];
+        'renderFloatingNotes', 'refreshWidgetRuntime', 'bindWidgetSettings', 'quickDialDockIds', 'renderQuickWheelSettings', 'renderPlugTab'];
     vm.runInContext(names.map(storyboardFunctionSource).join('\n'), context);
     function mount() {
         reorder = null;
@@ -88,7 +93,8 @@ function fixture(overrides = {}) {
         const count = eventNode(); count.textContent = html.match(/<b>(\d+ 项)<\/b>/)?.[1] || '';
         const range = eventNode(), size = eventNode();
         const root = {
-            querySelectorAll: selector => selector === '[data-widget-toggle]' ? widgets : selector === '.sd-wheel-command-toggle' ? commands : [],
+            querySelectorAll: selector => selector === '[data-widget-toggle]' ? widgets : selector === '.sd-wheel-command-toggle' ? commands
+                : selector === '.sd-wheel-command-toggle.is-docked' ? commands.filter(button => button.dataset.command.startsWith('dock:')) : [],
             querySelector: selector => ({ '.sd-float-size': range, '.sd-float-size-value': size,
                 '.sd-wheel-custom-details': details, '.sd-wheel-custom-details > summary > b': count })[selector] ?? null,
         };
@@ -222,6 +228,23 @@ test('dial order: dragging entries stores a dial-only order, ignores unknown ids
     assert.deepEqual(plain(f.settings.quickDialOrder), ['tts', 'dashboard']);
     assert.deepEqual(plain(f.settings.quickWheelCustomOrder), order);
     assert.deepEqual(f.calls.slice(before), ['close-wheel', 'save']);
+});
+
+test('dial order: stowed third-party entries are listed with the commands and sort together; the hive list leaves them out', () => {
+    const docked = [{ key: 'dock_a', selector: '#a', label: '外部甲', iconUrl: 'https://example.com/a.png' }, { key: 'dock_b', selector: '#b', label: '外部乙' }];
+    const hive = fixture({ quickLauncher: 'hive', quickWheelDockedPlugins: docked });
+    assert.doesNotMatch(hive.mount().html, /dock:/, 'the hive list keeps only the commands');
+    const f = fixture({ quickLauncher: 'dial', quickWheelDockedPlugins: docked, quickDialOrder: ['dock:dock_b', 'tts'] }), mounted = f.mount();
+    const ids = mounted.commands.map(button => button.dataset.command);
+    assert.deepEqual(ids.slice(0, 2), ['dock:dock_b', 'tts'], 'a sorted stowed entry keeps its place');
+    assert.equal(ids.at(-1), 'dock:dock_a', 'an unsorted stowed entry follows the commands');
+    assert.match(mounted.html, /class="sd-widget-toggle sd-wheel-command-toggle is-docked active" data-command="dock:dock_a"><img class="sd-wheel-docked-logo" src="https:\/\/example.com\/a.png" alt=""><span>外部甲<\/span>/);
+    assert.ok(f.calls.includes('fallback:dock_a') && f.calls.includes('fallback:dock_b'), 'broken icons fall back like on the dial');
+    const before = f.calls.length;
+    mounted.command('dock:dock_a').click();
+    assert.equal(f.calls.length, before, 'a stowed entry cannot be switched off from here');
+    f.reorder().onReorder(['dock:dock_a', 'dashboard', 'dock:gone', 'dock:dock_b']);
+    assert.deepEqual(plain(f.settings.quickDialOrder), ['dock:dock_a', 'dashboard', 'dock:dock_b'], 'removed stowed entries are dropped');
 });
 
 test('notes label alone hides and restores the detached entry, preserving placement and never reopening its panel', () => {

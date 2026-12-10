@@ -3,7 +3,7 @@
 // 设置存在 settings.chatRedact：{on, rule, schemes:[{id, name, rule}], images:{rimg_…: 地址}}（本地选的图压小存成 data: 地址，链接原样存）。
 // 角色名、用户名与每个自定义词各自的效果记在 rule.styles 里（没单设的用 rule 本身的 look）。
 import {normalizeRedactRule, sortTerms, compileRedaction, markRedaction, redactVars, usesArt, redactArtUrl, REDACT_LOOKS,
-    redactVariants, variantOf, styleOf, withStyle, ruleStyles, activeWords, renameWord, restyleRedaction, isRedactVar, REDACT_WORD_LIMIT, REDACT_LABELS, REDACT_CSS} from '../redact/qianmu-redact-core.js';
+    redactVariants, variantOf, styleOf, withStyle, ruleStyles, activeWords, renameWord, restyleRedaction, isRedactVar, redactImageRatio, REDACT_WORD_LIMIT, REDACT_LABELS, REDACT_CSS} from '../redact/qianmu-redact-core.js';
 
 const IMAGE_ID = /^rimg_[\w-]{1,40}$/;
 const SCHEME_LIMIT = 30, IMAGE_LIMIT = 12, IMAGE_EDGE = 480, NAME_MAX = 30;
@@ -414,11 +414,16 @@ export function createChatRedact({getOwner, save, getContext, notify = () => {},
         let picture = null;
         if (style.look === 'image') {
             const link = el('input'); link.type = 'url'; link.placeholder = 'https://'; link.setAttribute('aria-label', '图片链接');
-            const useImage = src => { const id = newId('rimg'); setStyle({image: {id}}, value => { value.images[id] = src; }); };
+            // 存图时记下宽高比，打码按原比例换掉名字。
+            const useImage = (src, w, h) => { const id = newId('rimg'), r = redactImageRatio(w, h); setStyle({image: {id, ...(r ? {r} : {})}}, value => { value.images[id] = src; }); };
             const useLink = () => {
                 const url = link.value.trim();
                 if (!/^https?:\/\/[^\s"'()\\]+$/i.test(url)) { notify('请填一个 http 或 https 开头的图片地址。', 'warning'); return; }
-                useImage(url);
+                // 链接的图先读一遍量出比例；读不到也照样用（按方的画）。
+                const probe = new (view().Image)();
+                const done = ok => { probe.onload = probe.onerror = null; useImage(url, ok ? probe.naturalWidth : 0, ok ? probe.naturalHeight : 0); };
+                probe.onload = () => done(true); probe.onerror = () => done(false);
+                probe.src = url;
             };
             link.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); useLink(); } });
             picture = row('图片', button('本地', () => pickLocal(useImage)), link, iconButton('fa-check', '用这个链接', useLink));
@@ -477,12 +482,13 @@ export function createChatRedact({getOwner, save, getContext, notify = () => {},
                 const canvas = document.createElement('canvas');
                 canvas.width = Math.max(1, Math.round(bitmap.width * scale)); canvas.height = Math.max(1, Math.round(bitmap.height * scale));
                 canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+                const {width, height} = canvas;
                 bitmap.close?.();
                 let src = canvas.toDataURL('image/webp', .85);
                 if (!src.startsWith('data:image/webp')) src = canvas.toDataURL('image/png');
                 canvas.width = canvas.height = 0;
                 if (!isImageSrc(src)) throw new Error('这张图太大了，换一张小一点的。');
-                done(src);
+                done(src, width, height);
             } catch (error) { notify(error?.message || '这张图读不出来。', 'warning'); }
         });
         input.click();

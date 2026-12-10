@@ -10,7 +10,8 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 // 位移图的尺寸按常见的一行提示框的比例画；实际提示框更宽或更高时整张拉伸贴上，边缘仍是边缘。
 const MAP_WIDTH = 480, MAP_HEIGHT = 64;
 // 负值：从边缘往里取样，边缘处的背景被放大、拉弯，像透过一块凸透镜。三通道略有差别形成色散。
-export const TOAST_LIQUID_SCALES = Object.freeze([['r', -40], ['g', -36], ['b', -32]]);
+// 12-11 减弱：比原先（-40/-36/-32）弯得轻，边缘仍看得出透镜感。
+export const TOAST_LIQUID_SCALES = Object.freeze([['r', -24], ['g', -22], ['b', -20]]);
 
 export function toastLiquidSupported(navigator) {
   const brands = navigator?.userAgentData?.brands;

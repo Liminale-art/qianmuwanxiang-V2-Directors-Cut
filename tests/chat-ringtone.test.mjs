@@ -608,24 +608,26 @@ test('wheel picker with too few values keeps a plain strip (no copies)', async (
   v.dispose();
 });
 
-test('辉光 style: side-glow card — charcoal translucent base, fine bright rim, wide solid bar, inner wash, outer backlight', async () => {
+test('辉光 style: signage panels — dots, stripes and inner frame over a dark base; each status has its own ornament and motion', async () => {
   const css = await readFile(new URL('style.css', root), 'utf8');
   const glow = css.split('\n').filter(line => line.includes('data-qm-toast="glow"')).join('\n');
-  const card = glow.match(/html\[data-qm-toast="glow"\] body #toast-container > div \{[^\n]*/)[0];
-  assert.ok(!glow.includes('data-qm-toast-theme'), '只按日夜与状态取色，不读主题');
-  assert.ok(card.includes('border-radius: 14px') && card.includes('border: 1px solid rgba(255, 255, 255, .15)'), '圆角矩形＋极细亮边');
-  assert.ok(card.includes('--gw-base: rgba(22, 24, 28, .38)') && /backdrop-filter: blur\(16px\)/.test(card), '炭灰半透基底（透底度较高）');
-  assert.ok(card.includes('--gw-edge: color-mix(in srgb, var(--qm-toast-status) 92%, white)'), '强调色跟随提示状态');
-  assert.ok(/background: linear-gradient\(90deg, color-mix\(in srgb, var\(--gw-edge\) 36%, transparent\) 0,[^;]*transparent 38%\), var\(--gw-base\)/.test(card) && card.includes('background-origin: border-box'), '卡内的光只在左侧一段、柔和淡出；渐变从边框起铺，左缘不露底色细线');
-  assert.ok(card.includes('border-left-color: var(--gw-edge)'), '左边框与色条同色');
-  assert.ok(/box-shadow: -40px 0 42px -17px color-mix\(in srgb, var\(--gw-edge\) 62%, transparent\)/.test(card), '背光只在卡片左侧透出（阴影纵向收窄），不沿整条底边铺开');
-  assert.ok(card.includes('overflow: hidden'), '色条随卡片圆角裁切');
-  const bar = glow.match(/div::before \{[^\n]*/)[0];
-  assert.ok(bar.includes('width: 12px') && bar.includes('background: var(--gw-edge)') && bar.includes('left: -1px') && bar.includes('border-radius: 0'), '最左侧贴边的较宽纯色竖条');
-  assert.ok(!bar.includes('linear-gradient'), '色条为纯色');
-  assert.ok(!/html\[data-qm-toast="glow"\]\[data-qm-toast-mode=/.test(css) && /--qm-toast-ok: hsl\(148 70% 58%\)/.test(card), '辉光不分日夜，统一用夜间的状态色与基底');
-  assert.ok(!glow.includes('::after'), '不再有第三层装饰');
-  for (const retired of ['clip-path: polygon', 'qm-toast-glow-expand', 'qm-toast-glow-edge', '--gw-flash', 'qm-toast-glow-sweep', 'qm-toast-glow-glitch']) assert.ok(!css.includes(retired) || retired === 'clip-path: polygon' && !glow.includes(retired), retired + ' 已随旧样式移除');
+  const G = 'html[data-qm-toast="glow"] body #toast-container > ';
+  const rule = head => { const line = css.split('\n').find(item => item.startsWith(head + ' {')); assert.ok(line, head); return line; };
+  const card = rule(G + 'div');
+  assert.ok(!glow.includes('data-qm-toast-theme') && !/html\[data-qm-toast="glow"\]\[data-qm-toast-mode=/.test(css), '只按状态取色，不读主题、不分日夜');
+  assert.ok(/radial-gradient\(circle, color-mix\(in srgb, var\(--gw-c\) 24%, transparent\) \.7px, transparent 1\.15px\) 0 0 \/ 4px 4px, repeating-linear-gradient\(-58deg/.test(card), '网点＋斜纹铺在深底上');
+  assert.ok(card.includes('inset 0 0 0 4px color-mix(in srgb, var(--gw-c) 30%, transparent)') && card.includes('border-radius: 4px'), '内圈细框线、方正的牌子');
+  for (const [cls, hue] of [['.toast-success', 'hsl(98'], ['.toast-warning', 'hsl(42'], ['.toast-error', 'hsl(8 ']]) assert.ok(rule(G + cls).includes(`--gw-c: ${hue}`), cls);
+  const info = G + 'div:not(.toast-success, .toast-warning, .toast-error)';
+  assert.match(rule(`${info}::before, ${info}::after`), /mask: repeating-linear-gradient\(90deg, #000 0 2px, transparent 2px 3\.5px\)[^]*animation: qm-gw-rail 1\.8s linear infinite;/, '蓝：两侧竖轨，光沿轨道走');
+  assert.ok(rule(`${info}::before`).includes('animation-direction: reverse'), '两侧反向，像绕着走');
+  assert.match(rule(G + '.toast-success::after'), /var\(--gw-x\) 0 \/ var\(--gw-w\) 100%[^]*preserveAspectRatio='none'[^]*animation: qm-gw-chevron 1\.6s steps\(1, end\) infinite;/, '绿：右侧三道箭头逐个点亮');
+  assert.match(rule(G + '.toast-warning .toast-message::after'), /var\(--gw-t\) 0 \/ 22px 4px repeat-x[^]*calc\(0px - var\(--gw-t\)\) 100% \/ 22px 4px repeat-x[^]*animation: qm-gw-tape/, '黄：上下两条警示带向两边滚动');
+  assert.match(rule(`${G}.toast-error::before, ${G}.toast-error::after`), /opacity: var\(--gw-o\) !important; animation: qm-gw-blink/, '红：两头的三角牌闪动');
+  assert.ok(rule(G + '.toast-error .toast-message::after').includes('border: 2px solid var(--gw-c)'), '红：四角折线框');
+  for (const name of ['--gw-y', '--gw-x', '--gw-w', '--gw-t', '--gw-o']) assert.ok(css.includes(`@property ${name} {`), `${name} 注册过，动画能逐帧改它`);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{[^\n]*div \.toast-message::after \{ animation: none !important; \} \}/, '减少动态时连正文伪元素上的也停');
+  for (const retired of ['--gw-edge', '--gw-base', 'qm-toast-glow-expand', 'qm-toast-glow-sweep']) assert.ok(!css.includes(retired), retired + ' 已随旧样式移除');
   assert.ok(!css.includes('data-qm-toast="splat"') && !css.includes('qm-toast-splat'), '涂鸦样式已弃用');
 });
 

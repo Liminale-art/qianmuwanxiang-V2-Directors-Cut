@@ -27,7 +27,7 @@ import {buildStyleBar, STYLE_ICONS} from './features/excerpt/qianmu-excerpt-styl
 import {buildExportPanel, exportGeometry, normalizeExportChoice, canvasLimits} from './features/excerpt/qianmu-excerpt-export.js';
 import {guardTouchRanges} from './qianmu-touch-range.js';
 import {normalizeRedact, clearRedaction, REDACT_LOOKS, redactVariants, REDACT_WORD_LIMIT, usesArt, redactArtUrl, prepareRedaction, onRedactArt, isRedactVar,
-    redactImageIds, styleOf, withStyle, variantOf} from './features/excerpt/qianmu-excerpt-redact.js';
+    redactImageIds, redactImageRatio, styleOf, withStyle, variantOf} from './features/excerpt/qianmu-excerpt-redact.js';
 import {appendStroke, sketchRoom, normalizeBrushSettings, clearInkCaches, loadInkAssets, setUserBrushes, userBrushImages, alphaCanvas, USER_BRUSH_LIMIT}
     from './features/excerpt/qianmu-excerpt-ink.js';
 import {createInkTool, buildInkPanel} from './features/excerpt/qianmu-excerpt-ink-tool.js';
@@ -2000,7 +2000,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         imageUrls.set(id, URL.createObjectURL(prepared.blob));
         animInfo.set(id, prepared.anim || null);
         if (target === 'bg') await setBackground(layer => { layer.image = {id, w: prepared.w, h: prepared.h, cx: 0.5, cy: 0.5, zoom: 1}; delete layer.bind; }, {reflow: false});
-        else if (target === 'redact') await setRedactStyle({look: 'image', image: {id}});
+        else if (target === 'redact') { const r = redactImageRatio(prepared.w, prepared.h); await setRedactStyle({look: 'image', image: {id, ...(r ? {r} : {})}}); }
         else await edit(target, element => { element.image = {id, w: prepared.w, h: prepared.h, cx: 0.5, cy: 0.5, zoom: 1}; delete element.bind; }, {reflow: false});
         // 动图存不下（超过 16MB 或边长 2560）时存的是第一帧：说一声，不悄悄变成静图。
         if (prepared.dropped) warn(prepared.dropped === 'bytes' ? '动图超过 16MB，存成了静图（第一帧）' : '动图边长超过 2560，存成了静图（第一帧）');

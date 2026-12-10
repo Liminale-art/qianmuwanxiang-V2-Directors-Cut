@@ -27,7 +27,7 @@ const ART = new Map(REDACT_ART.map(item => [item.key, item]));
 export const redactArt = key => ART.get(key) || null;
 export const redactArtUrl = key => ART.has(key) ? new URL(`../../assets/redact/${ART.get(key).file}.webp`, import.meta.url).href : '';
 
-// 样式与各自的几种（第一种是默认）。文字：角色名→Char、用户名→User、自定义词→***；图片：本地／链接，铺满字的那一块。
+// 样式与各自的几种（第一种是默认）。文字：角色名→Char、用户名→User、自定义词→***；图片：本地／链接，按原比例换掉名字。
 export const REDACT_LOOKS = Object.freeze([
     ['blur', '模糊', []],
     ['frost', '毛玻璃', []],
@@ -50,15 +50,19 @@ export const REDACT_WORD_LIMIT = 20;
 const WORD_MAX = 40;
 export const REDACT_LABELS = Object.freeze({char: 'Char', user: 'User', word: '***'});
 
-// 一种效果：{look, variant?, image?}。variant 只记这个样式认得的（换样式时由调用方清掉）；image 只收 imageId 认得的编号。
+// 一种效果：{look, variant?, image?}。variant 只记这个样式认得的（换样式时由调用方清掉）；image 只收 imageId 认得的编号，
+// image.r 是图的宽高比（选图时量的，按它换掉名字；没量到的按方的画）。
+const ratioOf = value => { const r = Number(value); return Number.isFinite(r) && r > 0 ? Math.round(Math.min(8, Math.max(.125, r)) * 1000) / 1000 : 0; };
+export const redactImageRatio = (w, h) => ratioOf(Number(w) / Number(h));
+const imageOf = value => { const r = ratioOf(value.r); return {id: value.id, ...(r ? {r} : {})}; };
 function normalizeStyle(raw, imageId) {
     if (!isRecord(raw)) return null;
     const style = {look: LOOK_KEYS.includes(raw.look) ? raw.look : 'blur'};
     if (redactVariants(style.look).some(([key]) => key === raw.variant)) style.variant = raw.variant;
-    if (imageId && isRecord(raw.image) && typeof raw.image.id === 'string' && imageId.test(raw.image.id)) style.image = {id: raw.image.id};
+    if (imageId && isRecord(raw.image) && typeof raw.image.id === 'string' && imageId.test(raw.image.id)) style.image = imageOf(raw.image);
     return style;
 }
-const pickStyle = value => ({look: value.look, ...(value.variant ? {variant: value.variant} : {}), ...(value.image ? {image: {id: value.image.id}} : {})});
+const pickStyle = value => ({look: value.look, ...(value.variant ? {variant: value.variant} : {}), ...(value.image ? {image: imageOf(value.image)} : {})});
 // 没有规则、规则坏了：null（不打码）。char／user 没写时算开着（新打开打码时两样都遮）。
 // imageId：认哪种图片编号（书摘成图是本机成图图片，聊天是打码自己的图）；不给就不收图片。
 // styles：角色名、用户名与各个自定义词各自的效果（{char, user, words: {词: 效果}}，没设的用规则本身的 look）；只有 styles: true 时收。
@@ -215,7 +219,7 @@ function dress(span, text, style, label) {
     const variant = variantOf(style);
     span.className = `qm-rd is-${style.look}${variant ? ` is-${variant}` : ''}${label === '' ? ' is-tail' : ''}`;
     delete span.dataset.as; delete span.dataset.mark;
-    span.style.removeProperty?.('--qm-rd-turn'); span.style.removeProperty?.('--qm-rd-i');
+    span.style.removeProperty?.('--qm-rd-turn'); span.style.removeProperty?.('--qm-rd-i'); span.style.removeProperty?.('--qm-rd-ir');
     const shown = labelOf({...style, variant}, label);
     if (shown !== null) { span.classList.add('is-swap'); span.dataset.as = shown; }
     if (style.look === 'stamp') {
@@ -223,7 +227,10 @@ function dress(span, text, style, label) {
         span.style.setProperty('--qm-rd-turn', `${(seedOf(text) % 17) - 12}deg`);
     }
     // 图片挂在外层节点的变量上（按图片编号一张一个），这一截认它自己的那张。
-    if (style.look === 'image' && style.image) span.style.setProperty('--qm-rd-i', `var(--qm-rd-img-${style.image.id})`);
+    if (style.look === 'image' && style.image) {
+        span.style.setProperty('--qm-rd-i', `var(--qm-rd-img-${style.image.id})`);
+        if (style.image.r) span.style.setProperty('--qm-rd-ir', String(style.image.r));
+    }
 }
 // 要遮的词没变、只换了效果：已包好的遮罩就地换上新效果，不拆了重包（长聊天里几万处时快得多）。
 // 认不出的（没记词、词不在规则里）返回 false，交给调用方整个重包。
@@ -324,16 +331,15 @@ const BOTTOM = svgUrl(SVG('0 0 40 10', '<polygon points="0,0 0,6 4,3 8,8 12,4 16
 const SCRAPE_L = svgUrl(SVG('0 0 6 40', '<polygon points="6,0 1.5,0 2.5,3 .5,6 2,9 1,13 3,15 .8,19 2,24 .3,27 2.6,31 1,35 2,40 6,40"/>'));
 const SCRAPE_R = svgUrl(SVG('0 0 6 40', '<polygon points="0,0 4.5,0 3.5,4 5.6,7 4,11 5.2,14 3,17 5.5,21 4.2,26 5.8,29 3.4,33 5,37 4,40 0,40"/>'));
 const SOLID = 'linear-gradient(#000,#000)';
-const COVER = 'color:transparent;-webkit-text-fill-color:transparent;-webkit-text-stroke:0;text-shadow:none;-webkit-box-decoration-break:clone;box-decoration-break:clone';
 const MASK = (images, sizes, positions, repeat = 'no-repeat') => ['image', 'size', 'position', 'repeat'].map((key, index) => {
     const value = [images, sizes, positions, repeat][index];
     return `-webkit-mask-${key}:${value};mask-${key}:${value}`;
 }).join(';');
 const EDGES_H = (l, r, w) => MASK(`${l},${r},${SOLID}`, `${w} 100%,${w} 100%,calc(100% - ${w} - ${w} + .02em) 100%`, 'left center,right center,center');
 const EDGES_V = (t, b, w) => MASK(`${t},${b},${SOLID}`, `100% ${w},100% ${w},100% calc(100% - ${w} - ${w} + .02em)`, 'center top,center bottom,center');
-// 图样类（胶带、贴纸、笔触、修正带、条码、印章）都整个换掉名字：名字藏起，换成一块按字高缩放、比例固定的图样，
+// 图样类（胶带、贴纸、笔触、修正带、条码、印章、图片）都整个换掉名字：名字藏起，换成一块按字高缩放、比例固定的图样，
 // 占它自己的位置排在行里，不盖在字上、不压到前后的字。素材按原图比例（不铺、不拉伸）；竖排时胶带、笔触用转过 90° 的一份。
-// 修正带、条码、印章没有原图，用固定比例。名字跨几截（跨页、跨样式）时只在开头那一截画一次。
+// 修正带、条码、印章没有原图，用固定比例；图片按选图时量的比例（--qm-rd-ir），竖排也正着放。名字跨几截（跨页、跨样式）时只在开头那一截画一次。
 const em = value => `${Number(value.toFixed(3))}em`;
 const PIC_H = 1.4;
 const ART_CSS = REDACT_ART.map(art => {
@@ -344,8 +350,8 @@ const ART_CSS = REDACT_ART.map(art => {
     return `${sel}::before{width:${w};background-image:var(--qm-rd-art-${art.key})}`
         + `.qm-v ${sel}::before{width:${em(PIC_H)};height:${w};background-image:var(--qm-rd-art-v-${art.key})}`;
 }).join('\n');
-const SWAP = '.qm-rd:is(.is-tape,.is-sticker,.is-stroke,.is-whiteout,.is-barcode,.is-stamp)';
-// 打码的样式（书摘成图进 BASE_CSS：编辑页、测量、导出同一份；聊天里挂在页面上）。模糊、毛玻璃、图片盖在字的那一块上
+const SWAP = '.qm-rd:is(.is-tape,.is-sticker,.is-stroke,.is-whiteout,.is-barcode,.is-stamp,.is-image)';
+// 打码的样式（书摘成图进 BASE_CSS：编辑页、测量、导出同一份；聊天里挂在页面上）。模糊、毛玻璃盖在字的那一块上
 // （往左右放出去的用负的外边距抵掉，字的排法与不打码时一样）；换字的（is-swap）原文藏起、写 data-as；图样类整个换掉名字。
 // 模糊、毛玻璃的原文是 inline-block（滤镜要），不跟段落的首行缩进。
 export const REDACT_CSS = `
@@ -359,7 +365,6 @@ export const REDACT_CSS = `
 .qm-rd.is-frost::after{content:"";position:absolute;inset:-.03em -.1em;border-radius:.22em;pointer-events:none;
 background:${NOISE} 0 0/48px 48px,linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,.2) 60%,rgba(255,255,255,.32));
 box-shadow:inset 0 0 0 .02em rgba(255,255,255,.75),inset 0 .05em 0 rgba(255,255,255,.6),0 .02em .06em rgba(0,0,0,.1)}
-.qm-rd.is-image{${COVER};padding-block:.06em;background:var(--qm-rd-i,linear-gradient(rgba(128,128,128,.55),rgba(128,128,128,.55))) center/contain no-repeat}
 ${SWAP}>.qm-rd-o{display:none}
 ${SWAP}.is-tail{display:none}
 ${SWAP}::before{content:"";display:inline-block;height:${em(PIC_H)};vertical-align:-.32em;text-indent:0;background:center/contain no-repeat}
@@ -386,4 +391,6 @@ ${MASK(HOLES, '28px 28px', '0 0', 'repeat')}}
 .qm-rd.is-stamp.is-blue::before{color:rgba(36,62,140,.9);-webkit-text-fill-color:rgba(36,62,140,.9);background:rgba(36,62,140,.32)}
 .qm-v .qm-rd.is-stamp::before{width:2.1em;height:auto;min-width:0;min-height:3.8em;margin-inline:0;margin-block:.18em;padding:.3em 0}
 ${ART_CSS}
+.qm-rd.is-image::before{width:calc(${em(PIC_H)} * var(--qm-rd-ir,1));background-image:var(--qm-rd-i,linear-gradient(rgba(128,128,128,.55),rgba(128,128,128,.55)))}
+.qm-v .qm-rd.is-image::before{width:${em(PIC_H)};height:calc(${em(PIC_H)} / var(--qm-rd-ir,1))}
 `;

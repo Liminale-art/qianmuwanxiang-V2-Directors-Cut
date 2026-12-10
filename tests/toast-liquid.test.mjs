@@ -65,7 +65,7 @@ test('the filter is mounted once as a page node with a fixed id, and the html ma
 test('the glass toast references the filter only behind the Chromium mark, with an opaque fallback without blur', async () => {
   const css = await readFile(new URL('style.css', root), 'utf8');
   const iris = css.split('\n').filter(line => line.includes('data-qm-toast="iris"')).join('\n');
-  assert.match(iris, /html\[data-qm-toast="iris"\]\[data-qm-toast-liquid\] body #toast-container > div \{ --lq-tint: color-mix\(in srgb, var\(--qm-toast-bg\) 1\d%, transparent\); backdrop-filter: url\(#qm-toast-liquid\) blur\([12]px\)/, 'behind the mark: nearly clear, the lens does the work');
+  assert.match(iris, /html\[data-qm-toast="iris"\]\[data-qm-toast-liquid\] body #toast-container > div \{ --lq-tint: color-mix\(in srgb, var\(--qm-toast-bg\) 23%, transparent\); backdrop-filter: url\(#qm-toast-liquid\) blur\([12]px\)/, 'behind the mark: nearly clear, the lens does the work');
   assert.equal(iris.match(/url\(#qm-toast-liquid\)/g).length, 2, 'standard and prefixed declaration, both behind the mark');
   assert.match(iris, /html\[data-qm-toast="iris"\] body\.no-blur #toast-container > div \{ --lq-tint: color-mix\(in srgb, var\(--qm-toast-bg\) 9\d%, transparent\) !important; --lq-ink: var\(--qm-toast-ink\); --lq-text-halo: transparent; backdrop-filter: none !important;/, 'ST "no blur": an opaque card with the toast theme\'s own ink instead of an unreadable clear one, even over the clear liquid tint');
   assert.doesNotMatch(iris.split(/\r?\n/).find(line => line.includes('#toast-container > div { --iris-neon')), /0 0 \d+px color-mix\(in srgb, var\(--qm-toast-status\)/, 'no status-coloured glow around the frame; the bell carries the status');

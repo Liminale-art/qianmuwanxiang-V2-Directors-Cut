@@ -5,7 +5,7 @@ import {originsOf} from './qianmu-excerpt-bind.js';
 import {normalizeRedactRule, sortTerms, compileRedaction, markRedaction, redactVars, redactArtKeys, redactArtData, loadRedactArt,
     activeWords, styleOf, ruleStyles, REDACT_LABELS} from '../redact/qianmu-redact-core.js';
 
-export {onRedactArt, REDACT_LOOKS, redactVariants, REDACT_WORD_LIMIT, REDACT_CSS, redactRanges, clearRedaction, usesArt, REDACT_ART, redactArtUrl, isRedactVar,
+export {onRedactArt, redactImageRatio, REDACT_LOOKS, redactVariants, REDACT_WORD_LIMIT, REDACT_CSS, redactRanges, clearRedaction, usesArt, REDACT_ART, redactArtUrl, isRedactVar,
     styleOf, withStyle, variantOf} from '../redact/qianmu-redact-core.js';
 
 const IMAGE_ID = /^img_[\w-]{1,64}$/;
