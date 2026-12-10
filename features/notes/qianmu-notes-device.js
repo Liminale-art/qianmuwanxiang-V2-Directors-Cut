@@ -5,7 +5,7 @@ const KEY = 'qianmu.notes.device.v1';
 const MAX_GEOMETRY = 100000;
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const defaults = () => ({ detached: false, position: { x: null, y: null }, panelSize: { width: null, height: null } });
-// 拖出的便笺入口贴在左或右边（半藏）时记 side；这时 x 不用（由贴边位置算）。
+// 拖出的便笺入口贴在左或右边时记 side 与藏进屏外的宽度 depth；这时 x 不用（由贴边位置算）。
 const EDGE_SIDES = ['left', 'right'];
 const failure = (message, cause) => Object.assign(new Error(message, cause ? { cause } : undefined), { code: 'notes_device_storage' });
 const coordinate = (value, min) => value === null || typeof value === 'number' && Number.isFinite(value) && value >= min && value <= MAX_GEOMETRY;
@@ -21,7 +21,8 @@ function shape(input, strict = false) {
         const values = input[group];
         if (values === undefined) continue;
         if (!object(values)) { if (strict) invalid(); continue; }
-        if (strict && Object.keys(values).some(key => !fields.includes(key) && !(group === 'position' && key === 'side'))) invalid();
+        if (strict && Object.keys(values).some(key => !fields.includes(key) && !(group === 'position' && (key === 'side' || key === 'depth')))) invalid();
+        if (group === 'position' && values.depth !== undefined) { if (coordinate(values.depth, 0) && values.depth !== null) result.position.depth = values.depth; else if (strict) invalid(); }
         if (group === 'position' && values.side !== undefined) { if (EDGE_SIDES.includes(values.side)) result.position.side = values.side; else if (strict && values.side !== '') invalid(); }
         for (const field of fields) {
             const value = values[field];

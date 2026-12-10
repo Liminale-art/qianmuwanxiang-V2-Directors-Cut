@@ -4,18 +4,18 @@ import { renderPromptCardBody, effectiveGuides, withPromptValue, promptValue, pr
   promptFile, readPromptFile, normalizePromptPresets, PROMPT_CARD_TABS } from './features/creative/qianmu-prompt-card.js';
 import { renderCreativeSocialCard, bindCreativeSocialEvents, resetCreativeSocialState } from './features/creative/qianmu-creative-social.js?v=1.59.460';
 import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity } from './features/creative/qianmu-creative-contract.js?v=1.59.484';
-import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.676';
+import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.677';
 import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOptions, recentInterludeHint } from './features/creative/qianmu-creative-runtime.js?v=1.59.484';
 import { readGagaMemoryContext } from './features/narrative/qianmu-memory-context.js?v=1.59.448';
 import {resolveImageAccountNamespace} from './features/account/qianmu-account-identity.js';
-import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.676';
+import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.677';
 import {createYimuCompanionBridge, offerLinkUpdate, runLink, formatReadLabel} from './qianmu-yimu-companion.js';
 import './features/heart-opening/qianmu-heart-opening.js';
 import {captureForeignAccountOriginals,persistStoryboardGatewayImage,storyboardImageExtension} from './features/storyboard/qianmu-storyboard-result-inbox.js';
 import {drainStoryboardDeliveries} from './features/storyboard/qianmu-storyboard-delivery-drain.js';
 import {createProseFloorTools,injectStoryboardMessageButtons,isCharacterFloor} from './qianmu-prose-floor-tools.js?v=1.59.484';
 import {createProseHive} from './features/prose/qianmu-prose-hive.js?v=1.59.507';
-import {viewBox, snapToEdge, clampEdgeTop, spaceOnEdge, takenOnEdge, bindEdgeEntry} from './features/quick-wheel/qianmu-quick-edge.js';
+import {viewBox, snapToEdge, clampDrag, edgeLeft, clampEdgeTop, spaceOnEdge, takenOnEdge, bindEdgeEntry} from './features/quick-wheel/qianmu-quick-edge.js';
 import {createPerfProbe} from './qianmu-perf-probe.js?v=1.59.520';
 import {createBrowserCredentialStore} from './qianmu-browser-credentials.js?v=1.59.526';
 import {showPendingPanel} from './qianmu-pending-panel.js?v=1.59.520';
@@ -23,7 +23,7 @@ import {attachSettingsPersistence} from './qianmu-settings-persistence.js?v=1.59
 import {createSettingsSidecars} from './qianmu-settings-sidecars.js?v=1.59.529';
 import {createReaderChatSync} from './features/reader/qianmu-reader-chat-sync.js?v=1.59.531';
 import {createTtsFavoritesSync} from './features/tts/qianmu-tts-favorites-sync.js?v=1.59.531';
-import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.676';
+import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.677';
 import {createReaderNotesSync} from './features/reader/qianmu-reader-notes-sync.js';
 import {scheduleQianmuIdlePreload} from './qianmu-idle-preload.js?v=1.59.484';
 globalThis.qianmuPerf ||= createPerfProbe();
@@ -35,15 +35,15 @@ import {readBuiltinFont} from './features/font/qianmu-font-builtins.js';
 import {scanTtsFloor,followTextOrder} from './features/tts/qianmu-tts-floor-ui.js?v=1.59.484';
 import {clearRichProseRuns,proseLayoutTargets,prepareRichProseRuns,clearProseBreakMarks,changedProseRoots,syncDropCap,markProseBreaks,markDropCaps,clearDropCapInk} from './features/prose/qianmu-prose-rich-compat.js?v=1.59.414';
 import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from './features/quick-wheel/qianmu-hive-commands.js?v=1.59.477';
-import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.676';
-import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.676';
-import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.676';
-import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.676';
-import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.676';
-import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.676';
-import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.676';
+import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.677';
+import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.677';
+import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.677';
+import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.677';
+import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.677';
+import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.677';
+import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.677';
 import { modelCacheText } from './features/model/qianmu-model-response.js?v=1.59.452';
-import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.676';
+import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.677';
 import {renderQianmuStMenuEntry} from './qianmu-st-menu-entry.js?v=1.59.484';
 import {QIANMU_DETACHED_OWNED_SELECTOR,isQianmuOwnedDockDescriptor} from './features/quick-wheel/qianmu-hive-ownership.js';
 import {completeStoryboardParagraphs} from './features/storyboard/qianmu-storyboard-complete-context.js';
@@ -76,13 +76,13 @@ import { captureDirectorSaveSnapshot, confirmDirectorSave } from './features/dir
 import { createChatWriteGuard } from './features/chat/qianmu-chat-write-guard.js?v=1.59.477';
 import { forgetChatSettings, renameChatSettings } from './features/chat/qianmu-chat-scoped-settings.js?v=1.59.527';
 import { createChatSaveFollowup } from './features/chat/qianmu-chat-save-followup.js?v=1.59.521';
-import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.676';
+import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.677';
 import { createApiQuick } from './features/api-quick/qianmu-api-quick.js';
 import { sceneTurns, canContinue, buildContinueMessages, flattenContinueMessages, renderTheaterTurns, lengthLine, normalizeWordCount, THEATER_TURN_INPUT_LIMIT } from './features/theater/qianmu-theater-continue.js';
 import { ensureToastLiquid } from './qianmu-toast-liquid.js';
-import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.676';
-import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.676';
-import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.676';
+import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.677';
+import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.677';
+import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.677';
 // Refresh only pure world labels; stateful helpers (notably uid) retain their shared module identity.
 import { heatTier, geoRelationLabel } from './qianmu-storyboard-utils.js?v=1.59.456';
 import { stCurrentPresetName, stCurrentPresetEntries, stPresetNames, stPresetEntries, stWorldBookEntries, stWorldBookNames, groupPresetNames } from './qianmu-st-context-sources.js?v=1.59.450';
@@ -113,7 +113,7 @@ import { createConfigUndoAction } from './features/config/qianmu-config-undo-act
 import { preserveCapturedPlanArchives, preserveCapturedSnapshotArchives } from './qianmu-plan-archive-write.js';
 import {migrateGallerySnapshots} from './features/gallery/qianmu-gallery-snapshot-migration.js';
 import {createGalleryShotReader} from './features/gallery/qianmu-gallery-shot-reader.js';
-import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.676';
+import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.677';
 import { createStorageCleanupSession } from './features/storage/qianmu-storage-cleanup-session.js';
 import { readQianmuLatestRelease, showQianmuUpdateGuide } from './qianmu-release-version.js';
 import { storyboardTagContent, storyboardTagText, validateStoryboardTagContent, createStoryboardTagIndex, searchStoryboardTags } from './features/storyboard/qianmu-tags.js';
@@ -224,8 +224,8 @@ import {
   ttsProviderHasCredentials,
   ttsProviderSupports,
 } from './features/tts/qianmu-tts-providers.js';
-import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.676';
-import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.676';
+import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.677';
+import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.677';
 import * as blobStore from './qianmu-blobstore.js';
 import {
   clearTemporaryQianmuNotes,
@@ -358,7 +358,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.676';
+const VERSION = '1.59.677';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -6490,10 +6490,10 @@ function bindNotesAssistantStacking() {
   new MutationObserver((list) => { if (list.some((m) => [...m.addedNodes].some((n) => n instanceof HTMLElement && 'qmProseAssistantPortal' in n.dataset))) front(false); }).observe(document.body, { childList: true });
 }
 let notesEdge = null;
-// 放到左右边上就贴边半藏，避开同一边别的入口（和千幕入口一样）；否则原样。
+// 拖出屏幕边的部分就藏进去（藏多少由拖到哪定，至多半格），避开同一边别的入口（和千幕入口一样）；整个在屏内就原样。
 function notesDropPosition(position, entry) {
   const geometry = detachedNotesGeometry(), view = viewBox(), snapped = snapToEdge(position, geometry, view);
-  return snapped.side ? { x: 0, y: Math.max(0, spaceOnEdge(snapped.y, geometry, takenOnEdge(snapped.side, entry), view)), side: snapped.side } : position;
+  return snapped.side ? { x: 0, y: Math.max(0, spaceOnEdge(snapped.y, geometry, takenOnEdge(snapped.side, entry), view)), side: snapped.side, depth: snapped.depth } : clampDetachedNotesEntry(position);
 }
 function renderFloatingNotes({ hives = true } = {}) {
   // hives:false —— 只切换拖出的便笺入口（开合便笺面板时用），不重画与此无关的两个蜂巢。
@@ -6503,8 +6503,8 @@ function renderFloatingNotes({ hives = true } = {}) {
   notesEdge?.dispose(); notesEdge = null;
   if (settings.enabled === false || !notesFeatureEnabled() || !noteSettings.detached || notesPanelOpen) return;
   const geometry = detachedNotesGeometry();
-  const side = noteSettings.position?.side || '';   // 贴边：left 由贴边模块算，这里只定 top
-  const position = side ? { x: 0, y: clampEdgeTop(Number(noteSettings.position.y), geometry, viewBox()) } : clampDetachedNotesEntry(noteSettings.position);
+  const side = noteSettings.position?.side || '', depth = noteSettings.position?.depth;   // 贴边：left 按藏进去的宽度算，之后由贴边模块接管
+  const position = side ? { x: edgeLeft(side, geometry, viewBox(), false, depth), y: clampEdgeTop(Number(noteSettings.position.y), geometry, viewBox()) } : clampDetachedNotesEntry(noteSettings.position);
   const palette = currentHivePalette();
   const tone = noteSettings.appearance.tone === 'light' ? 'light' : 'dark';
   const edge = palette.edges[noteSettings.appearance.edgeIndex % palette.edges.length];
@@ -6517,7 +6517,7 @@ function renderFloatingNotes({ hives = true } = {}) {
   layer.innerHTML = `<button type="button" class="sd-detached-notes-entry is-glass-${tone}" style="left:${position.x}px;top:${position.y}px;--sd-notes-entry-width:${geometry.width}px;--sd-notes-entry-height:${geometry.height}px;--sd-wheel-glass-fill:${htmlEscape(fill)};--sd-wheel-edge:${htmlEscape(edge)};--sd-wheel-icon:${htmlEscape(icon)}" title="便笺（拖回千幕归巢）" aria-label="打开便笺"><i class="fa-solid fa-note-sticky" data-qm-icon="notes"></i>${QUICK_HEX_BORDER_SVG}</button>`;
   document.body.appendChild(layer);
   applyQianmuIcons(layer);
-  notesEdge = side ? bindEdgeEntry(layer.querySelector('.sd-detached-notes-entry'), { side, size: geometry, layer }) : null;
+  notesEdge = side ? bindEdgeEntry(layer.querySelector('.sd-detached-notes-entry'), { side, size: geometry, depth, layer }) : null;
   bindFloatingNoteEvents(layer);
   appearanceSession.mountNotes(document);
 }
@@ -6544,7 +6544,7 @@ function bindFloatingNoteEvents(layer) {
     const dy = event.clientY - drag.startY;
     if (!drag.moved && Math.hypot(dx, dy) <= (event.pointerType === 'touch' ? 12 : 6)) return;
     drag.moved = true;
-    const position = clampDetachedNotesEntry({ x: drag.originX + dx, y: drag.originY + dy });
+    const position = clampDrag({ x: drag.originX + dx, y: drag.originY + dy }, detachedNotesGeometry(), viewBox());
     entry.style.left = `${position.x}px`;
     entry.style.top = `${position.y}px`;
     entry.classList.add('is-dragging');
@@ -6557,7 +6557,7 @@ function bindFloatingNoteEvents(layer) {
     const moved = drag.moved;
     const pointerId = drag.pointerId;
     const inside = !cancelled && moved && detachedNoteCanReturnHome(entry);
-    const position = clampDetachedNotesEntry({ x: Number.parseFloat(entry.style.left), y: Number.parseFloat(entry.style.top) });
+    const position = clampDrag({ x: Number.parseFloat(entry.style.left), y: Number.parseFloat(entry.style.top) }, detachedNotesGeometry(), viewBox());
     drag = null;
     try { entry.releasePointerCapture?.(pointerId); } catch (_) {}
     entry.classList.remove('is-dragging', 'is-return-ready');

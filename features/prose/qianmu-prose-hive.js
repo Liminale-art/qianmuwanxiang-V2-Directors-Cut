@@ -1,19 +1,19 @@
 import {qianmuIconMarkup} from '../../qianmu-icon-renderer.js?v=1.59.478';
 import {QIANMU_HIVE_COMMANDS} from '../quick-wheel/qianmu-hive-commands.js?v=1.59.477';
-import {viewBox,snapToEdge,clampEdgeTop,spaceOnEdge,takenOnEdge,bindEdgeEntry} from '../quick-wheel/qianmu-quick-edge.js';
+import {viewBox,snapToEdge,clampDrag,edgeLeft,clampEdgeTop,spaceOnEdge,takenOnEdge,bindEdgeEntry} from '../quick-wheel/qianmu-quick-edge.js';
 // A detachable entry, not another assistant session. Geometry stays on this device.
 export function createProseHive({open,geometry,clamp,palette,theme,outline,applyIcons,mount,canDock,closeWheel,commandId='assistant',storageKey='qianmu-prose-hive-device-v1',title='场外特助（拖回千幕归巢）',ariaLabel='打开场外特助',isHostPage=null,document=globalThis.document,window=globalThis.window}={}) {
-  const key=storageKey;let state={detached:false,position:null,tone:'dark',edge:0,side:''},layer=null,unmount=null,disposed=false,edgeCtl=null;
+  const key=storageKey;let state={detached:false,position:null,tone:'dark',edge:0,side:'',depth:null},layer=null,unmount=null,disposed=false,edgeCtl=null,shown=null;
   try { const saved=JSON.parse(window.localStorage.getItem(key));if(saved&&typeof saved.detached==='boolean')state={...state,...saved}; } catch {}
   const save=()=>{try{window.localStorage.setItem(key,JSON.stringify(state));}catch{/* Geometry failure must not prevent opening the assistant. */}};
   const isolate=event=>event.stopPropagation();
   function remove(){edgeCtl?.dispose();edgeCtl=null;unmount?.();unmount=null;layer?.remove();layer=null;}
-  // 贴边（side）时 left 由贴边模块按藏／露算，这里只定 top；否则整个夹在屏内。
-  const placeOf=size=>state.side?{x:0,y:clampEdgeTop(Number(state.position?.y),size,viewBox(window))}:clamp(state.position||{});
-  // 放下的位置：贴边就吸过去并避开同一边别的入口，否则夹在屏内
-  function settle(pos,button){const size=geometry(),view=viewBox(window),snapped=snapToEdge(clamp(pos),size,view);
-    if(!snapped.side){state.position=clamp(pos);state.side='';return;}
-    state.side=snapped.side;state.position={x:snapped.x,y:spaceOnEdge(snapped.y,size,takenOnEdge(snapped.side,button,document),view)};}
+  // 贴边（side）时 left 按藏进去的宽度算（贴边模块随后接管藏／露）；否则整个夹在屏内。
+  const placeOf=size=>{if(!state.side)return clamp(state.position||{});const view=viewBox(window);return{x:edgeLeft(state.side,size,view,false,state.depth),y:clampEdgeTop(Number(state.position?.y),size,view)};};
+  // 放下的位置：拖出边的部分就藏进去（藏多少由拖到哪定）并避开同一边别的入口，否则夹在屏内
+  function settle(pos,button){const size=geometry(),view=viewBox(window),snapped=snapToEdge(clampDrag(pos,size,view),size,view);
+    if(!snapped.side){state.position=clamp(pos);state.side='';state.depth=null;return;}
+    state.side=snapped.side;state.depth=snapped.depth;state.position={x:snapped.x,y:spaceOnEdge(snapped.y,size,takenOnEdge(snapped.side,button,document),view)};}
   function render(){
     if(disposed)return;remove();if(!state.detached)return;
     const size=geometry(),position=placeOf(size),colors=palette(),tone=state.tone==='light'?'light':'dark';
@@ -25,7 +25,7 @@ export function createProseHive({open,geometry,clamp,palette,theme,outline,apply
     entry.innerHTML=qianmuIconMarkup(command.glyph)+(outline||'');
     for(const [name,value] of Object.entries({'left':`${position.x}px`,'top':`${position.y}px`,'--sd-notes-entry-width':`${size.width}px`,'--sd-notes-entry-height':`${size.height}px`,'--sd-wheel-glass-fill':colors[tone+'Fill'],'--sd-wheel-icon':colors[tone+'Icon'],'--sd-wheel-edge':colors.edges[Math.max(0,Math.trunc(Number(state.edge)||0))%colors.edges.length]}))entry.style.setProperty(name,value);
     layer.append(entry);document.body.append(layer);applyIcons?.(layer);unmount=mount?.(layer);
-    edgeCtl=bindEdgeEntry(entry,{side:state.side,size,layer,window,document});
+    edgeCtl=bindEdgeEntry(entry,{side:state.side,size,depth:state.depth,layer,window,document});shown={width:size.width,height:size.height,side:state.side};
     // C-19：聊天工具包这类入口只在聊天页出现——ST 打开任一全屏抽屉（角色、世界书、设置…）时先收起来。
     if(typeof isHostPage==='function')syncHostPage();
     for(const type of ['mousedown','touchstart','click'])entry.addEventListener(type,isolate);
@@ -61,7 +61,7 @@ export function createProseHive({open,geometry,clamp,palette,theme,outline,apply
       if(!drag.moved&&!fromHive)button.classList.add('is-dragging');
       drag.moved=true;event.preventDefault();
       if(fromHive){drag.ready=distance>=Math.max(54,Number(layout.itemSize||36)*1.25);button.style.setProperty('transform',`translate3d(${dx}px,${dy}px,0)`,'important');button.classList.toggle('is-undock-ready',drag.ready);}
-      else{const pos=clamp({x:drag.left+dx,y:drag.top+dy});button.style.left=`${pos.x}px`;button.style.top=`${pos.y}px`;button.classList.toggle('is-return-ready',canDock(button));}
+      else{const pos=clampDrag({x:drag.left+dx,y:drag.top+dy},geometry(),viewBox(window));button.style.left=`${pos.x}px`;button.style.top=`${pos.y}px`;button.classList.toggle('is-return-ready',canDock(button));}
     });
     const finish=(event,cancelled=false)=>{
       if(!drag||event.pointerId!==drag.id)return;event.stopPropagation();const previous=drag;drag=null;
@@ -69,7 +69,7 @@ export function createProseHive({open,geometry,clamp,palette,theme,outline,apply
       button.style.removeProperty('transform');button.classList.remove('is-undock-ready','is-return-ready','is-dragging');
       if(!previous.moved)return;suppressed=true;window.setTimeout(()=>{suppressed=false;},0);
       if(cancelled){if(!fromHive)render();return;}
-      if(fromHive){if(!previous.ready)return;const size=geometry();state={detached:true,position:null,tone:button.dataset.hiveTone,edge:Number(button.dataset.hiveEdgeIndex)||0,side:''};settle({x:event.clientX-size.width/2,y:event.clientY-size.height/2},null);closeWheel();}
+      if(fromHive){if(!previous.ready)return;const size=geometry();state={detached:true,position:null,tone:button.dataset.hiveTone,edge:Number(button.dataset.hiveEdgeIndex)||0,side:'',depth:null};settle({x:event.clientX-size.width/2,y:event.clientY-size.height/2},null);closeWheel();}
       else if(canDock(button))state.detached=false;
       else settle({x:parseFloat(button.style.left),y:parseFloat(button.style.top)},button);
       save();render();
@@ -79,8 +79,9 @@ export function createProseHive({open,geometry,clamp,palette,theme,outline,apply
   }
   const resized=()=>{
     const button=layer?.querySelector('button');if(disposed||!button)return;
-    if(state.side){render();return;}   // 贴边的整个重放（入口大小可能跟着变了）
     const size=geometry(),position=placeOf(size);
+    // 贴边的：入口大小没变就只挪上下、让贴边模块按新视口重放（键盘弹起会连发 resize，不整个重建）；大小变了才重画
+    if(state.side){if(!shown||shown.width!==size.width||shown.height!==size.height||shown.side!==state.side){render();return;}button.style.top=`${position.y}px`;edgeCtl?.place();return;}
     button.style.left=`${position.x}px`;button.style.top=`${position.y}px`;
     button.style.setProperty('--sd-notes-entry-width',`${size.width}px`);button.style.setProperty('--sd-notes-entry-height',`${size.height}px`);
   };window.addEventListener('resize',resized);window.visualViewport?.addEventListener('resize',resized);

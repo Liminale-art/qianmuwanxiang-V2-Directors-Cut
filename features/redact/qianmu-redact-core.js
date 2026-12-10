@@ -2,16 +2,16 @@
 // 与聊天正文（features/chat/qianmu-chat-redact.js）共用；字本身不改，只把命中的几截包进 <span class="qm-rd">，拿掉就是原文。
 const isRecord = value => !!value && typeof value === 'object' && !Array.isArray(value);
 
-// 胶带、贴纸与笔触素材（assets/redact/NN.webp，高 128）。tape：按字高等比缩放，中间铺字宽、两头（cap：左右各多少素材像素）露在字外一点；
-// pic：贴纸，整张等比缩到字高，换掉名字（不铺、不拉伸）；stroke：笔触，同贴纸一样换掉名字，竖排时转 90°。
-const group = (mode, rows) => rows.map(([key, file, label, w, cap = null]) => Object.freeze({key, file, label, mode, w, h: 128, cap}));
+// 胶带、贴纸与笔触素材（assets/redact/NN.webp，高 128）。三种都整张按原比例缩到字高，换掉名字（不铺、不拉伸、不盖在字上）；
+// tape：胶带，stroke：笔触，竖排时转 90°；pic：贴纸，竖排也正着放。
+const group = (mode, rows) => rows.map(([key, file, label, w]) => Object.freeze({key, file, label, mode, w, h: 128}));
 export const REDACT_ART = Object.freeze([
     ...group('tape', [
-        ['t01', '01', '红', 380, [34, 34]], ['t02', '02', '蓝刷痕', 352, [40, 40]], ['t06', '06', '蓝格', 403, [34, 30]],
-        ['t09', '09', '黑', 399, [30, 30]], ['t10', '10', '黑折角', 379, [60, 28]], ['t12', '12', '粉白', 303, [40, 40]],
-        ['t13', '13', '米白', 467, [34, 34]], ['t14', '14', '黑网格', 401, [28, 40]], ['t15', '15', '胶片', 339, [26, 30]],
-        ['t16', '16', '粉刷痕', 335, [36, 36]], ['t17', '17', '信纸', 487, [28, 28]], ['t18', '18', '绿棋盘', 385, [26, 26]],
-        ['t19', '19', '绿格', 355, [26, 30]], ['t20', '20', '格呢', 379, [24, 24]]]),
+        ['t01', '01', '红', 380], ['t02', '02', '蓝刷痕', 352], ['t06', '06', '蓝格', 403],
+        ['t09', '09', '黑', 399], ['t10', '10', '黑折角', 379], ['t12', '12', '粉白', 303],
+        ['t13', '13', '米白', 467], ['t14', '14', '黑网格', 401], ['t15', '15', '胶片', 339],
+        ['t16', '16', '粉刷痕', 335], ['t17', '17', '信纸', 487], ['t18', '18', '绿棋盘', 385],
+        ['t19', '19', '绿格', 355], ['t20', '20', '格呢', 379]]),
     ...group('pic', [
         ['s03', '03', '爱心', 141], ['s04', '04', '三叶草', 129], ['s05', '05', '云朵', 195],
         ['s07', '07', '黄气泡', 173], ['s08', '08', '蓝格气泡', 179], ['s11', '11', '白气泡', 174],
@@ -35,7 +35,6 @@ export const REDACT_LOOKS = Object.freeze([
     ['whiteout', '修正带', [['roller', '修正带'], ['fluid', '涂改液']]],
     ['stamp', '印章', [['red', '朱红'], ['blue', '靛蓝']]],
     ['barcode', '条码', []],
-    ['placeholder', '占位', [['skeleton', '骨架条'], ['redacted', 'REDACTED'], ['expunged', 'DATA EXPUNGED'], ['recalled', '已撤回']]],
     ['tape', '胶带', REDACT_ART.filter(item => item.mode === 'tape').map(item => [item.key, item.label])],
     ['sticker', '贴纸', REDACT_ART.filter(item => item.mode === 'pic').map(item => [item.key, item.label])],
     ['stroke', '笔触', REDACT_ART.filter(item => item.mode === 'stroke').map(item => [item.key, item.label])],
@@ -50,8 +49,6 @@ const turns = art => art.mode === 'tape' || art.mode === 'stroke';
 export const REDACT_WORD_LIMIT = 20;
 const WORD_MAX = 40;
 export const REDACT_LABELS = Object.freeze({char: 'Char', user: 'User', word: '***'});
-// 换成固定字的几种占位（不论遮的是谁都写这个）。
-const FIXED_LABELS = {redacted: '[REDACTED]', expunged: '[DATA EXPUNGED]'};
 
 // 一种效果：{look, variant?, image?}。variant 只记这个样式认得的（换样式时由调用方清掉）；image 只收 imageId 认得的编号。
 function normalizeStyle(raw, imageId) {
@@ -201,10 +198,8 @@ function seedOf(text) {
 // 换成别的字的几种：写的是什么（空串＝这一截只遮不写）。
 // label 是空串时这一截是词的后半（跨页、跨样式），只遮不写。不换字的样式返回 null。
 function labelOf(style, label) {
-    let shown = null;
-    if (style.look === 'text') shown = label;
-    else if (style.look === 'placeholder' && style.variant && style.variant !== 'skeleton') shown = FIXED_LABELS[style.variant] || '已撤回';
-    return shown === null ? null : label === '' ? '' : shown;
+    if (style.look !== 'text') return null;
+    return label;
 }
 // key：命中的词（小写），记在遮罩上，只换效果时按它找回这个词的新效果。
 function maskSpan(document, text, style, label, key = '') {
@@ -336,36 +331,28 @@ const MASK = (images, sizes, positions, repeat = 'no-repeat') => ['image', 'size
 }).join(';');
 const EDGES_H = (l, r, w) => MASK(`${l},${r},${SOLID}`, `${w} 100%,${w} 100%,calc(100% - ${w} - ${w} + .02em) 100%`, 'left center,right center,center');
 const EDGES_V = (t, b, w) => MASK(`${t},${b},${SOLID}`, `100% ${w},100% ${w},100% calc(100% - ${w} - ${w} + .02em)`, 'center top,center bottom,center');
-// 胶带、贴纸按字高等比缩放，不拉伸。胶带：字宽那一段铺素材的中间（比素材长时整条接着铺），左右两头另画在两个伪元素上、
-// 各往字外露 .2em（absolute，不占排版的位置）；竖排用转过的那份、两头在上下。贴纸：整张换掉名字（宽按素材比例）。
-// 笔触：和贴纸一样整张按字高等比换掉名字，不拉伸；竖排用转过的那份。
+// 图样类（胶带、贴纸、笔触、修正带、条码、印章）都整个换掉名字：名字藏起，换成一块按字高缩放、比例固定的图样，
+// 占它自己的位置排在行里，不盖在字上、不压到前后的字。素材按原图比例（不铺、不拉伸）；竖排时胶带、笔触用转过 90° 的一份。
+// 修正带、条码、印章没有原图，用固定比例。名字跨几截（跨页、跨样式）时只在开头那一截画一次。
 const em = value => `${Number(value.toFixed(3))}em`;
-const TAPE_H = 1.3 + .12 * 2, PIC_H = 1.4;
+const PIC_H = 1.4;
 const ART_CSS = REDACT_ART.map(art => {
-    const sel = `.qm-rd.is-${art.key}`;
-    if (art.mode === 'pic') {
-        return `${sel}::before{width:${em(PIC_H * art.w / art.h)};background-image:var(--qm-rd-art-${art.key})}`
-            + `.qm-v ${sel}::before{width:${em(PIC_H)};height:${em(PIC_H * art.h / art.w)}}`;
-    }
-    if (art.mode === 'stroke') {
-        // 竖排用转过的那份：宽高对调。
-        return `${sel}::before{width:${em(PIC_H * art.w / art.h)};background-image:var(--qm-rd-art-${art.key})}`
-            + `.qm-v ${sel}::before{width:${em(PIC_H)};height:${em(PIC_H * art.w / art.h)};background-image:var(--qm-rd-art-v-${art.key})}`;
-    }
-    const [l, r] = art.cap.map(cap => cap / art.h * TAPE_H);
-    return `${sel}{background-image:var(--qm-rd-art-${art.key})}${sel}::before,${sel}::after{background-image:var(--qm-rd-art-${art.key})}`
-        + `${sel}::before{width:${em(l)};right:calc(100% - ${em(l - .2)})}${sel}::after{width:${em(r)};left:calc(100% - ${em(r - .2)})}`
-        + `.qm-v ${sel},.qm-v ${sel}::before,.qm-v ${sel}::after{background-image:var(--qm-rd-art-v-${art.key})}`
-        + `.qm-v ${sel}::before{height:${em(l)};bottom:calc(100% - ${em(l - .2)})}.qm-v ${sel}::after{height:${em(r)};top:calc(100% - ${em(r - .2)})}`;
+    const sel = `.qm-rd.is-${art.key}`, w = em(PIC_H * art.w / art.h);
+    if (art.mode === 'pic') return `${sel}::before{width:${w};background-image:var(--qm-rd-art-${art.key})}`
+        + `.qm-v ${sel}::before{width:${em(PIC_H)};height:${em(PIC_H * art.h / art.w)}}`;
+    // 胶带、笔触：竖排用转过的那份，宽高对调。
+    return `${sel}::before{width:${w};background-image:var(--qm-rd-art-${art.key})}`
+        + `.qm-v ${sel}::before{width:${em(PIC_H)};height:${w};background-image:var(--qm-rd-art-v-${art.key})}`;
 }).join('\n');
-// 打码的样式（书摘成图进 BASE_CSS：编辑页、测量、导出同一份；聊天里挂在页面上）。盖上去的几种铺满字的那一块（随字号、字体），
-// 上下略放出一点盖住字的边；往左右放出去的用负的外边距抵掉，字的排法与不打码时一样。换字的几种（is-swap）原文藏起、写 data-as；
-// 贴纸整张换掉名字。模糊、毛玻璃、印章的原文是 inline-block（滤镜要），不跟段落的首行缩进。
+const SWAP = '.qm-rd:is(.is-tape,.is-sticker,.is-stroke,.is-whiteout,.is-barcode,.is-stamp)';
+// 打码的样式（书摘成图进 BASE_CSS：编辑页、测量、导出同一份；聊天里挂在页面上）。模糊、毛玻璃、图片盖在字的那一块上
+// （往左右放出去的用负的外边距抵掉，字的排法与不打码时一样）；换字的（is-swap）原文藏起、写 data-as；图样类整个换掉名字。
+// 模糊、毛玻璃的原文是 inline-block（滤镜要），不跟段落的首行缩进。
 export const REDACT_CSS = `
 .qm-rd{-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .qm-rd.is-swap>.qm-rd-o{display:none}
 .qm-rd.is-swap::before{content:attr(data-as)}
-.qm-rd:is(.is-blur,.is-frost,.is-stamp)>.qm-rd-o{display:inline-block;text-indent:0}
+.qm-rd:is(.is-blur,.is-frost)>.qm-rd-o{display:inline-block;text-indent:0}
 .qm-rd.is-blur>.qm-rd-o{filter:blur(.18em)}
 .qm-rd.is-frost{position:relative}
 .qm-rd.is-frost>.qm-rd-o{filter:blur(.13em);opacity:.85}
@@ -373,44 +360,30 @@ export const REDACT_CSS = `
 background:${NOISE} 0 0/48px 48px,linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,.2) 60%,rgba(255,255,255,.32));
 box-shadow:inset 0 0 0 .02em rgba(255,255,255,.75),inset 0 .05em 0 rgba(255,255,255,.6),0 .02em .06em rgba(0,0,0,.1)}
 .qm-rd.is-image{${COVER};padding-block:.06em;background:var(--qm-rd-i,linear-gradient(rgba(128,128,128,.55),rgba(128,128,128,.55))) center/contain no-repeat}
-.qm-rd.is-whiteout{${COVER};padding:.1em .14em;margin-inline:-.14em;box-shadow:0 .02em .05em rgba(0,0,0,.16);
+${SWAP}>.qm-rd-o{display:none}
+${SWAP}.is-tail{display:none}
+${SWAP}::before{content:"";display:inline-block;height:${em(PIC_H)};vertical-align:-.32em;text-indent:0;background:center/contain no-repeat}
+.qm-v ${SWAP}::before{vertical-align:middle}
+.qm-rd.is-whiteout::before{width:2.6em;height:1.1em;vertical-align:-.18em;box-shadow:0 .02em .05em rgba(0,0,0,.16);
 background:${NOISE} 0 0/40px 40px,linear-gradient(180deg,rgba(255,255,255,.7),rgba(0,0,0,.035)),#f7f5ef}
-.qm-rd.is-whiteout.is-roller{${EDGES_H(SCRAPE_L, SCRAPE_R, '.2em')}}
-.qm-v .qm-rd.is-whiteout{padding:.14em .1em}
-.qm-v .qm-rd.is-whiteout.is-roller{${EDGES_V(TOP, BOTTOM, '.2em')}}
-.qm-rd.is-whiteout.is-fluid{border-radius:.5em .32em .55em .38em/.55em .42em .48em .6em;
+.qm-rd.is-whiteout.is-roller::before{${EDGES_H(SCRAPE_L, SCRAPE_R, '.2em')}}
+.qm-v .qm-rd.is-whiteout::before{width:1.1em;height:2.6em}
+.qm-v .qm-rd.is-whiteout.is-roller::before{${EDGES_V(TOP, BOTTOM, '.2em')}}
+.qm-rd.is-whiteout.is-fluid::before{width:2.4em;height:1.2em;vertical-align:-.22em;border-radius:.5em .32em .55em .38em/.55em .42em .48em .6em;
 background:radial-gradient(ellipse 60% 45% at 32% 28%,rgba(255,255,255,.95),rgba(255,255,255,0) 70%),${NOISE} 0 0/40px 40px,linear-gradient(180deg,#fbfaf6,#efece3);
 box-shadow:inset 0 -.05em .07em rgba(0,0,0,.08),inset 0 .04em .03em rgba(255,255,255,.9),0 .03em .07em rgba(0,0,0,.2)}
-.qm-rd.is-stamp{position:relative}
-.qm-rd.is-stamp>.qm-rd-o{filter:blur(.12em);opacity:.7}
-.qm-rd.is-stamp::after{content:attr(data-mark);position:absolute;left:50%;top:50%;display:flex;align-items:center;justify-content:center;
-min-width:3.8em;width:calc(100% + .2em);height:2.1em;padding:0 .3em;box-sizing:border-box;transform:translate(-50%,-50%) rotate(var(--qm-rd-turn,-6deg));
-border:.17em solid;border-radius:.26em;box-shadow:inset 0 0 0 .1em rgba(255,255,255,.35),inset 0 0 0 .19em;font:700 .55em/1 "Noto Serif SC","Songti SC",serif;letter-spacing:.3em;text-indent:.3em;white-space:nowrap;
-color:rgba(190,40,34,.92);background:rgba(190,40,34,.34);mix-blend-mode:multiply;pointer-events:none;
-${MASK(HOLES, '28px 28px', '0 0', 'repeat')}}
-.qm-rd.is-stamp.is-blue::after{color:rgba(36,62,140,.9);background:rgba(36,62,140,.32)}
-.qm-v .qm-rd.is-stamp::after{width:2.1em;min-width:0;height:calc(100% + .2em);min-height:3.8em;padding:.3em 0}
-.qm-rd.is-barcode{${COVER};padding:.06em .12em;margin-inline:-.12em;background-color:#fbfaf6;
+.qm-v .qm-rd.is-whiteout.is-fluid::before{width:1.2em;height:2.4em}
+.qm-rd.is-barcode::before{width:2.8em;height:1.1em;vertical-align:-.18em;background-color:#fbfaf6;
 background-image:linear-gradient(90deg,rgba(255,255,255,.35),rgba(255,255,255,0) 40%),repeating-linear-gradient(90deg,#141414 0 .07em,transparent .07em .17em),repeating-linear-gradient(90deg,transparent 0 .11em,#141414 .11em .14em,transparent .14em .37em),repeating-linear-gradient(90deg,#141414 0 .03em,transparent .03em .29em);
+background-size:auto;background-position:0 0;background-repeat:repeat;box-shadow:inset 0 0 0 .1em #fbfaf6;
 ${MASK(HOLES, '22px 22px', '0 0', 'repeat')}}
-.qm-v .qm-rd.is-barcode{padding:.12em .06em;margin-inline:0;background-image:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 40%),repeating-linear-gradient(0deg,#141414 0 .07em,transparent .07em .17em),repeating-linear-gradient(0deg,transparent 0 .11em,#141414 .11em .14em,transparent .14em .37em),repeating-linear-gradient(0deg,#141414 0 .03em,transparent .03em .29em)}
-.qm-rd.is-placeholder{-webkit-text-stroke:0;text-shadow:none}
-.qm-rd.is-skeleton{${COVER};border-radius:.3em;background:linear-gradient(90deg,rgba(128,128,128,.16),rgba(128,128,128,.3) 45%,rgba(128,128,128,.16) 90%)}
-.qm-rd.is-redacted,.qm-rd.is-expunged{padding:.1em .3em;border-radius:.12em;background:rgba(128,128,128,.12)}
-.qm-rd.is-redacted::before,.qm-rd.is-expunged::before{font:600 .58em/1 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.08em;opacity:.8;vertical-align:.12em}
-.qm-rd.is-recalled{padding:.1em .45em;border-radius:.8em;background:rgba(128,128,128,.14);color:rgba(128,128,128,.95);-webkit-text-fill-color:rgba(128,128,128,.95)}
-.qm-rd.is-recalled::before{font-size:.6em;vertical-align:.14em;letter-spacing:.05em}
-.qm-rd.is-tape{${COVER};position:relative;padding-block:.12em;background-position:center;background-size:auto 100%;background-repeat:repeat-x}
-.qm-rd.is-tape::before,.qm-rd.is-tape::after{content:"";position:absolute;top:0;bottom:0;background-size:auto 100%;background-repeat:no-repeat;pointer-events:none}
-.qm-rd.is-tape::before{background-position:left center}
-.qm-rd.is-tape::after{background-position:right center}
-.qm-v .qm-rd.is-tape{background-size:100% auto;background-repeat:repeat-y}
-.qm-v .qm-rd.is-tape::before,.qm-v .qm-rd.is-tape::after{left:0;right:0;width:auto;background-size:100% auto}
-.qm-v .qm-rd.is-tape::before{top:auto;background-position:center top}
-.qm-v .qm-rd.is-tape::after{bottom:auto;background-position:center bottom}
-.qm-rd:is(.is-sticker,.is-stroke)>.qm-rd-o{display:none}
-.qm-rd:is(.is-sticker,.is-stroke).is-tail{display:none}
-.qm-rd:is(.is-sticker,.is-stroke)::before{content:"";display:inline-block;height:${em(PIC_H)};vertical-align:-.32em;background:center/contain no-repeat}
-.qm-v .qm-rd:is(.is-sticker,.is-stroke)::before{vertical-align:middle}
+.qm-v .qm-rd.is-barcode::before{width:1.1em;height:2.8em;background-image:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 40%),repeating-linear-gradient(0deg,#141414 0 .07em,transparent .07em .17em),repeating-linear-gradient(0deg,transparent 0 .11em,#141414 .11em .14em,transparent .14em .37em),repeating-linear-gradient(0deg,#141414 0 .03em,transparent .03em .29em)}
+.qm-rd.is-stamp::before{content:attr(data-mark);display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;
+height:2.1em;min-width:3.8em;margin-inline:.18em;padding:0 .3em;box-sizing:border-box;transform:rotate(var(--qm-rd-turn,-6deg));
+border:.17em solid;border-radius:.26em;box-shadow:inset 0 0 0 .1em rgba(255,255,255,.35),inset 0 0 0 .19em;font:700 .55em/1 "Noto Serif SC","Songti SC",serif;letter-spacing:.3em;text-indent:.3em;white-space:nowrap;
+color:rgba(190,40,34,.92);-webkit-text-fill-color:rgba(190,40,34,.92);background:rgba(190,40,34,.34);mix-blend-mode:multiply;
+${MASK(HOLES, '28px 28px', '0 0', 'repeat')}}
+.qm-rd.is-stamp.is-blue::before{color:rgba(36,62,140,.9);-webkit-text-fill-color:rgba(36,62,140,.9);background:rgba(36,62,140,.32)}
+.qm-v .qm-rd.is-stamp::before{width:2.1em;height:auto;min-width:0;min-height:3.8em;margin-inline:0;margin-block:.18em;padding:.3em 0}
 ${ART_CSS}
 `;

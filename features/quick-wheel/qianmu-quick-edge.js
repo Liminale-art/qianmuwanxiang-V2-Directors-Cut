@@ -1,9 +1,8 @@
-// 拖出的快捷入口贴边：放到左右边上（或拖过边）就吸过去、藏一半，和千幕主入口一样。
+// 拖出的快捷入口贴边：和千幕主入口一样，拖出屏幕边多少就藏多少（至多半格），整个在屏内就停在原处。
 // 电脑上指针移上去滑出、移开收回；触屏上第一下只滑出（不打开），滑出后再点才打开，几秒不点自己收回。
 // 半藏时在看得见的那半周围另铺一块透明的触控区（入口本身是六边形裁切，伪元素扩不了点击范围）。
 // 本模块只管位置与这几种手势，不存东西；位置、贴哪边由调用方记。
 
-export const EDGE_SNAP = 22;          // 离边多近算贴边（另按入口宽的 45% 取大）
 const SHOW_MARGIN = 4;                // 滑出后离边的距离
 const STACK_GAP = 8;                  // 同一边几个入口之间至少留的空
 const HIT_PAD = 16;                   // 触控区比看得见的半个多出的宽（朝屏内）与上下各多出的高
@@ -15,18 +14,32 @@ export function viewBox(win = globalThis.window) {
   return { left: Number(v?.offsetLeft || 0), top: Number(v?.offsetTop || 0), width: Math.max(1, Number(v?.width || win.innerWidth)), height: Math.max(1, Number(v?.height || win.innerHeight)) };
 }
 
-/** 放下时：靠左或右边足够近就贴边（半藏），否则原样。pos 是入口左上角。 */
-export function snapToEdge(pos, size, view, snap = Math.max(EDGE_SNAP, size.width * 0.45)) {
-  const right = view.left + view.width;
-  if (pos.x <= view.left + snap) return { x: view.left - size.width / 2, y: pos.y, side: 'left' };
-  if (pos.x + size.width >= right - snap) return { x: right - size.width / 2, y: pos.y, side: 'right' };
-  return { x: pos.x, y: pos.y, side: '' };
+// 藏进屏外的宽度（depth）由用户拖到哪决定，至多半格（和千幕主入口一样，总留半格能拖）。
+const edgeDepth = (depth, size) => Math.max(0, Math.min(size.width / 2, Number.isFinite(Number(depth)) ? Number(depth) : size.width / 2));
+/** 拖动时的位置：横向可以拖出屏幕至多半格，纵向留在屏内。pos 是入口左上角。 */
+export function clampDrag(pos, size, view) {
+  const right = view.left + view.width, bottom = view.top + view.height;
+  return {
+    x: Math.max(view.left - size.width / 2, Math.min(right - size.width / 2, Number(pos.x) || 0)),
+    y: Math.max(view.top, Math.min(bottom - size.height, Number(pos.y) || 0)),
+  };
 }
-/** 贴边入口此刻的 left：藏着时一半在屏外，滑出时整个在屏内。 */
-export function edgeLeft(side, size, view, revealed = false) {
+/** 放下时：有一部分拖出了左或右边就贴那一边，藏进去的就是拖出去的那么多（至多半格，不足 1px 不算）；整个在屏内就原样。 */
+export function snapToEdge(pos, size, view) {
   const right = view.left + view.width;
-  if (side === 'left') return revealed ? view.left + SHOW_MARGIN : view.left - size.width / 2;
-  return revealed ? right - size.width - SHOW_MARGIN : right - size.width / 2;
+  const over = { left: view.left - pos.x, right: pos.x + size.width - right };
+  for (const side of ['left', 'right']) {
+    if (over[side] < 1) continue;
+    const depth = edgeDepth(over[side], size);
+    return { x: edgeLeft(side, size, view, false, depth), y: pos.y, side, depth };
+  }
+  return { x: Math.max(view.left, Math.min(right - size.width, pos.x)), y: pos.y, side: '' };
+}
+/** 贴边入口此刻的 left：藏着时 depth 那么宽在屏外（没记就半格），滑出时整个在屏内。 */
+export function edgeLeft(side, size, view, revealed = false, depth) {
+  const right = view.left + view.width, d = edgeDepth(depth, size);
+  if (side === 'left') return revealed ? view.left + SHOW_MARGIN : view.left - d;
+  return revealed ? right - size.width - SHOW_MARGIN : right - size.width + d;
 }
 export function clampEdgeTop(y, size, view) {
   return Math.max(view.top, Math.min(view.top + view.height - size.height, Number.isFinite(y) ? y : view.top + view.height * 0.45));
@@ -55,7 +68,7 @@ export function takenOnEdge(side, self, document = globalThis.document) {
  * size：入口宽高；layer：入口所在的整屏图层（触控区放进去）。
  * 返回 { consumeTap()：触屏上半藏时这一下只滑出、返回 true（调用方不要打开）；place()：按此刻视口重放；dispose() }
  */
-export function bindEdgeEntry(entry, { side, size, layer, view = () => viewBox(), window = globalThis.window, document = globalThis.document } = {}) {
+export function bindEdgeEntry(entry, { side, size, depth, layer, view = () => viewBox(), window = globalThis.window, document = globalThis.document } = {}) {
   const none = { consumeTap: () => false, place() {}, dispose() {}, get revealed() { return false; } };
   if (!entry || (side !== 'left' && side !== 'right')) { if (entry) delete entry.dataset.edge; return none; }
   entry.dataset.edge = side;
@@ -65,10 +78,10 @@ export function bindEdgeEntry(entry, { side, size, layer, view = () => viewBox()
   const dragging = () => entry.classList.contains('is-dragging');
   function place() {
     const v = view();
-    entry.style.left = `${edgeLeft(side, size, v, revealed)}px`;
+    entry.style.left = `${edgeLeft(side, size, v, revealed, depth)}px`;
     entry.classList.toggle('is-edge-revealed', revealed);
     if (!hit) return;
-    const top = parseFloat(entry.style.top) || 0, w = size.width / 2 + HIT_PAD;
+    const top = parseFloat(entry.style.top) || 0, w = size.width - edgeDepth(depth, size) + HIT_PAD;
     hit.hidden = revealed;
     hit.style.left = `${side === 'left' ? v.left : v.left + v.width - w}px`;
     hit.style.top = `${top - HIT_PAD}px`;
@@ -90,7 +103,12 @@ export function bindEdgeEntry(entry, { side, size, layer, view = () => viewBox()
     hit.addEventListener('click', event => { event.stopPropagation(); event.preventDefault(); });
     layer.insertBefore(hit, layer.firstChild);
   }
+  // 第一次放位不走过渡：入口刚重建时 left 还是占位的 0，若这时已算过样式，
+  // left 过渡会让它从屏幕左边滑回来（移动端键盘弹起、视口变化时整个重画最明显）。
+  entry.style.transition = 'none';
   place();
+  void entry.offsetWidth;
+  entry.style.removeProperty('transition');
   return {
     get revealed() { return revealed; },
     consumeTap() {

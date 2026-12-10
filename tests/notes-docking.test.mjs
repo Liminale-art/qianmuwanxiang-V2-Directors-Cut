@@ -42,7 +42,7 @@ function fixture(size = 48) {
     getComputedStyle: node => node.style, clampDetachedNotesEntry: value => value,
     notesFeatureSettings: () => state.noteSettings, persistNotesDevice: () => state.saved++,
     renderFloatingNotes: () => state.rendered++, toast() {}, openNotesPanel() {}, setTimeout() {},
-    notesEdge: null, notesDropPosition: value => value,
+    notesEdge: null, notesDropPosition: value => value, clampDrag: value => value, detachedNotesGeometry: () => ({ width: size, height: size }), viewBox: () => ({ left: 0, top: 0, width: 1000, height: 1000 }),
   });
   vm.runInContext(['qianmuDockingSurfaceBusy', 'detachedNoteCanReturnHome', 'bindFloatingNoteEvents'].map(storyboardFunctionSource).join('\n'), context);
   context.bindFloatingNoteEvents({ querySelector: () => entry });

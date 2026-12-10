@@ -144,12 +144,12 @@ test('胶带与贴纸：每样素材都在、宽对得上、进了发行清单�
         assert.equal(bytes.toString('latin1', 8, 12), 'WEBP', art.key);
         // VP8X 头里的画布宽（24 位，减一）
         if (bytes.toString('latin1', 12, 16) === 'VP8X') assert.equal(bytes.readUIntLE(24, 3) + 1, art.w, `${art.key} 宽`);
-        assert.ok(REDACT_CSS.includes(`.qm-rd.is-${art.key}${art.mode === 'tape' ? '' : '::before'}{`), `${art.key} 有样式`);
-        if (art.mode === 'tape') assert.ok(art.cap[0] + art.cap[1] < art.w);
+        assert.ok(REDACT_CSS.includes(`.qm-rd.is-${art.key}::before{`), `${art.key} 有样式`);
     }
     const kinds = Object.fromEntries(looks.map(([key, , variants]) => [key, variants.length]));
     assert.equal(kinds.tape, 14); assert.equal(kinds.sticker, 18); assert.equal(kinds.stroke, 10);
     assert.ok(!('ink' in kinds), '墨迹已去掉，笔触单独一组');
+    assert.ok(!('placeholder' in kinds) && !/is-(?:placeholder|skeleton|redacted|expunged|recalled)/.test(REDACT_CSS), '占位一类已去掉');
     const art = key => ({art: `data:${key}`, artV: `data:${key}v`});
     assert.deepEqual(redactVars([{look: 'tape'}, {look: 'sticker', variant: 's05'}], {art}),
         [['--qm-rd-art-t01', 'url("data:t01")'], ['--qm-rd-art-v-t01', 'url("data:t01v")'], ['--qm-rd-art-s05', 'url("data:s05")']], '每张素材一个变量；贴纸不转，没有竖排那份');
@@ -159,22 +159,23 @@ test('胶带与贴纸：每样素材都在、宽对得上、进了发行清单�
     assert.equal(kinds.barcode, 0, '条码不再分几种');
 });
 
-test('打码样子：胶带按字高等比铺、两头在字外；贴纸整张换掉名字；图片等比放进去；模糊类不跟首行缩进', async () => {
+test('打码样子：图样类（胶带、贴纸、笔触、修正带、条码、印章）整个按原比例换掉名字、不盖在字上；图片等比放进去；模糊类不跟首行缩进', async () => {
     const {REDACT_ART, compileRedaction, markRedaction} = await import('../features/redact/qianmu-redact-core.js');
     for (const art of REDACT_ART) {
         assert.equal(art.mode, {t: 'tape', s: 'pic', b: 'stroke'}[art.key[0]], art.key);
-        if (art.mode === 'tape') assert.ok(REDACT_CSS.includes(`.qm-rd.is-${art.key}::before{width:`), `${art.key} 左头`);
-        else if (art.mode === 'stroke') {
+        if (art.mode !== 'pic') {
             const w = Number((1.4 * art.w / art.h).toFixed(3));
             assert.ok(REDACT_CSS.includes(`.qm-rd.is-${art.key}::before{width:${w}em;`), `${art.key} 宽按比例`);
             assert.ok(REDACT_CSS.includes(`.qm-v .qm-rd.is-${art.key}::before{width:1.4em;height:${w}em;background-image:var(--qm-rd-art-v-${art.key})}`), `${art.key} 竖排转过来`);
         } else assert.ok(REDACT_CSS.includes(`.qm-rd.is-${art.key}::before{width:${Number((1.4 * art.w / art.h).toFixed(3))}em`), `${art.key} 宽按比例`);
     }
     assert.ok(!/border-image|stretch/.test(REDACT_CSS), '素材不再拉伸');
-    assert.match(REDACT_CSS, /\.qm-rd:is\(\.is-sticker,\.is-stroke\)>\.qm-rd-o\{display:none\}/, '贴纸、笔触都整张换掉名字');
+    assert.match(REDACT_CSS, /\.qm-rd:is\(\.is-tape,\.is-sticker,\.is-stroke,\.is-whiteout,\.is-barcode,\.is-stamp\)>\.qm-rd-o\{display:none\}/, '图样类都整个换掉名字');
+    assert.ok(!/repeat-x|repeat-y|margin-inline:-/.test(REDACT_CSS), '胶带不再按字宽铺，图样不往前后的字上压');
+    assert.ok(!/is-stamp::after|position:absolute;left:50%/.test(REDACT_CSS), '印章不再盖在字上');
     assert.ok(!/background-size:100% 100%/.test(REDACT_CSS), '笔触不再按词拉伸');
     assert.match(REDACT_CSS, /\.qm-rd\.is-image\{[^}]*var\(--qm-rd-i,[^}]*center\/contain no-repeat\}/);
-    assert.match(REDACT_CSS, /\.qm-rd:is\(\.is-blur,\.is-frost,\.is-stamp\)>\.qm-rd-o\{display:inline-block;text-indent:0\}/);
+    assert.match(REDACT_CSS, /\.qm-rd:is\(\.is-blur,\.is-frost\)>\.qm-rd-o\{display:inline-block;text-indent:0\}/);
     assert.match(REDACT_CSS, /\.is-blur>\.qm-rd-o\{filter:blur\(\.18em\)\}/);
     assert.match(REDACT_CSS, /\.is-frost>\.qm-rd-o\{filter:blur\(\.13em\);/);
     assert.ok(!REDACT_CSS.includes('is-serial') && !REDACT_CSS.includes('is-bars'));
