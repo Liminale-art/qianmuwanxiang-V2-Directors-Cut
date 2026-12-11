@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, applyOperation, validateDocument, DEFAULTS, validateSettings } from '../yimu/contract.mjs';
 import { tracked, carryRecollect, mergeRecollect } from '../yimu/recollect-contract.mjs';
-import { recollectAsk, parseRecollect, recollectInjection, recollectPeople, recollectDue, recollectTask, recollectEvery, recollectCaps, RECOLLECT_WINDOW, FADE_FLOORS, RECALL_COOLDOWN } from '../yimu/recollect-core.mjs';
+import { sameName, canonicalName, laterText, sceneDate, recollectAsk, parseRecollect, recollectInjection, recollectPeople, recollectDue, recollectTask, recollectEvery, recollectCaps, RECOLLECT_WINDOW, FADE_FLOORS, RECALL_COOLDOWN } from '../yimu/recollect-core.mjs';
 import { recollectGroups } from '../yimu/recollect-view.mjs';
 
 const binding = { avatar: 'Rec.png', file: 'Rec-chat', integrity: 'rec_identity' };
@@ -102,7 +102,7 @@ test('the summary asks for the tracked people and reads back only theirs (counti
         later: [{ id: doc.recollect.fragments[0].id, text: '后来才明白她那天在等人。' }, { id: 'ghost', text: '编的' }] });
     const read = parseRecollect(response, { start: 11, end: 20 }, names, doc, [{ source: { start: 11, end: 20 }, scenes: [{ date: '三月初七' }] }]);
     assert.deepEqual(read.items.map(item => [item.who, item.feels, item.strength, item.cues.length, item.date]), [['林夏', ['哀', '念', '惧'], 5, 3, '三月初七'], ['林夏', undefined, 3, 0, '三月初七'], ['阿青', ['怒'], 3, 0, '三月初七']], '十层每人至多两条；阿青这是第二批，开始记；路人第一次，不记');
-    assert.deepEqual(read.later, [{ id: doc.recollect.fragments[0].id, text: '后来才明白她那天在等人。', floor: 20 }]);
+    assert.deepEqual(read.later, [{ id: doc.recollect.fragments[0].id, text: '她那天在等人。', floor: 20 }], '模型自己加的「后来才明白」去掉，只留补注本身');
     assert.deepEqual(read.seen.sort(), ['林夏', '路人', '阿青'].sort());
     assert.deepEqual(parseRecollect('不是 JSON', { start: 1, end: 2 }, names, doc), { items: [], later: [], seen: [] });
 });
@@ -143,4 +143,48 @@ test('the 亲历 page: the character and the user first (only when they have fra
     const groups = recollectGroups({ document: doc, snapshot: { name: '林夏', userName: '小满', messages: [] } });
     assert.deepEqual(groups.map(group => [group.name, group.status, group.items.length]), [['林夏', 'always', 1], ['阿青', 'steady', 1], ['路人', 'pending', 0], ['店主', 'mute', 0]]);
     assert.deepEqual(recollectGroups({ document: doc, snapshot: { name: '林夏', userName: '小满' } }, '阿青').map(group => group.name), ['阿青']);
+});
+
+test('names: a short form of the character or user name is the same person; others stay apart', () => {
+    assert.equal(sameName('墨白', '林墨白'), true); assert.equal(sameName('Mads', 'Mads Lindqvist'), true); assert.equal(sameName('Mads Lindqvist', 'Mads'), true);
+    assert.equal(sameName('Ann', 'Anna'), false, '拉丁字母只认整段'); assert.equal(sameName('林', '林墨白'), false, '一个字不算'); assert.equal(sameName('阿青', '林墨白'), false);
+    assert.equal(canonicalName('墨白', { char: '林墨白', user: '小满' }), '林墨白'); assert.equal(canonicalName('阿青', { char: '林墨白', user: '小满' }), '阿青');
+    const doc = fresh(), long = { char: '林墨白', user: '小满' };
+    const read = parseRecollect(JSON.stringify({ memories: [{ who: '墨白', text: '我记得。', floor: 2, with: ['小满', '墨白'] }, { who: '小满', text: '我也记得。', floor: 3 }] }), { start: 1, end: 4 }, long, doc);
+    assert.deepEqual(read.items.map(item => [item.who, item.with]), [['林墨白', ['小满', '林墨白']], ['小满', []]], '角色用简称写的片段不再因对不上名字被丢掉');
+    assert.equal(read.seen.includes('墨白'), false, '简称不另记成一个人');
+});
+
+test('time: the model gives the moment\'s story time (status bars count); otherwise the scene that covers this floor, not the first dated one', () => {
+    const slices = [{ source: { start: 1, end: 20 }, scenes: [
+        { date: '十年前的冬天', nature: 'memory', evidence: { floors: [2] } }, { date: '三月初七', nature: 'present', evidence: { floors: [1, 3, 4] } }, { date: '三月初八', nature: 'present', evidence: { floors: [12, 15] } }] }];
+    assert.equal(sceneDate(slices, 15), '三月初八'); assert.equal(sceneDate(slices, 13), '三月初八', '退到之前最近的一场');
+    assert.equal(sceneDate(slices, 2), '三月初七', '回忆里的日子不算'); assert.equal(sceneDate([], 2), '');
+    const read = parseRecollect(JSON.stringify({ memories: [{ who: '林夏', text: '甲', floor: 15, date: '3月8日 21:40' }, { who: '林夏', text: '乙', floor: 14 }] }), { start: 11, end: 20 }, names, fresh(), slices);
+    assert.deepEqual(read.items.map(item => item.date), ['3月8日 21:40', '三月初八']);
+    assert.match(recollectAsk({ ...DEFAULTS, recollect: true }, names, fresh()).protocol, /"date":"这一刻的故事日期与时间，照原文写（状态栏里写明的也算）/);
+});
+
+test('prompt: both {{char}} and {{user}} are recorded, macros filled with the real names; later notes are called 后知后觉', () => {
+    const ask = recollectAsk({ ...DEFAULTS, recollect: true }, names, record(fresh(), 1, 4, [frag('林夏', 2)]));
+    assert.match(ask.protocol, /林夏与小满的在场亲历须同等收录，不得只写小满一方/); assert.doesNotMatch(ask.protocol, /\{\{(?:char|user)\}\}/);
+    assert.match(ask.protocol, /「后知后觉」补注/); assert.match(ask.protocol, /不要以「后知后觉」「后来才明白」开头/);
+    assert.equal(laterText('后来才明白：她在等人'), '她在等人'); assert.equal(laterText('后知后觉，她在等人'), '她在等人'); assert.equal(laterText('她后来才明白'), '她后来才明白');
+});
+
+test('editing a fragment can set its time; leaving the field empty keeps the old one', () => {
+    let doc = record(fresh(), 1, 10, [frag('林夏', 3, { date: '三月初七' })]);
+    const id = doc.recollect.fragments[0].id;
+    doc = apply(doc, { type: 'memEdit', itemId: id, who: '林夏', text: '改过的。', date: '3月8日 21:40' });
+    assert.deepEqual([doc.recollect.fragments[0].date, doc.recollect.fragments[0].own], ['3月8日 21:40', true]);
+    doc = apply(doc, { type: 'memEdit', itemId: id, who: '林夏', text: '又改了。' });
+    assert.equal(doc.recollect.fragments[0].date, '3月8日 21:40');
+});
+
+test('page: a short name of {{char}} already in the people list folds under {{char}} instead of its own card', () => {
+    const doc = { recollect: { people: [{ name: '墨白', batches: [1, 11] }, { name: '阿青', batches: [1, 11] }], fragments: [
+        { id: 'a', who: '林墨白', text: '一', gist: '', strength: 3, cues: [], with: [], floor: 3, at: 1 },
+        { id: 'b', who: '墨白', text: '二', gist: '', strength: 3, cues: [], with: [], floor: 4, at: 1 }] } };
+    const groups = recollectGroups({ document: doc, snapshot: { name: '林墨白', userName: '小满', messages: [] } });
+    assert.deepEqual(groups.map(group => [group.name, group.items.length]), [['林墨白', 2], ['阿青', 0]]);
 });

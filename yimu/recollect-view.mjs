@@ -1,10 +1,10 @@
-// 「状态」页里的「亲历」：按人列出各自记得的片段（情绪、强度、勾起它的细节、后来才明白），每人一张可折叠的卡（与记忆页同样式）。
+// 「状态」页里的「亲历」：按人列出各自记得的片段（情绪、强度、勾起它的细节、后知后觉），每人一张可折叠的卡（与记忆页同样式）。
 // 角色与用户一直记（没有片段时不列出）；其他人显示「常在」（出现过两批）或「初见」，可设「留驻」或「不录」。片段可改（记为手写，重新总结时不换掉）、可删（点两下）、可补记。
 // 搜索与补记在页顶那一行（与变量共用）。角色记忆没开或还没有片段时留白。界面不带说明小字。
 import { createYimuIcon } from './icons.mjs';
 import { shownFloor, effectiveSettings } from './contract.mjs';
 import { FEELS, FEELS_MAX, STEADY_BATCHES, personKey } from './recollect-contract.mjs';
-import { faded } from './recollect-core.mjs';
+import { faded, canonicalName, laterText } from './recollect-core.mjs';
 
 const CONFIRM_MS = 4000;
 const plain = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
@@ -16,10 +16,11 @@ export function recollectGroups(state = {}, query = '') {
     const groups = new Map();
     const group = name => { const key = personKey(name); if (!groups.has(key)) groups.set(key, { name, key, items: [], latest: 0 }); return groups.get(key); };
     for (const name of [char, user]) if (name) group(name);
-    for (const person of data.people) Object.assign(group(person.name), { person });
+    for (const person of data.people) if (canonicalName(person.name, { char, user }) === person.name) Object.assign(group(person.name), { person });
     for (const item of data.fragments) {
         if (q && !plain(`${item.who}${item.text}${item.gist}${item.cues.join('')}`).includes(q)) continue;
-        const target = group(item.who); target.items.push({ ...item, faded: faded(item, floor) }); target.latest = Math.max(target.latest, item.floor);
+        // 模型写的简称（与角色、用户的名字对得上）归到角色、用户名下，不另成一张卡。
+        const target = group(canonicalName(item.who, { char, user })); target.items.push({ ...item, faded: faded(item, floor) }); target.latest = Math.max(target.latest, item.floor);
     }
     const status = item => item.key === personKey(char) || item.key === personKey(user) ? 'always' : item.person?.mute ? 'mute' : item.person?.pin ? 'pin' : (item.person?.batches.length || 0) >= STEADY_BATCHES ? 'steady' : 'pending';
     const order = { always: 0, pin: 1, steady: 1, pending: 2, mute: 3 };
@@ -46,7 +47,7 @@ export function mountRecollectView({ document = globalThis.document, onAction = 
     const element = el('div', 'ym-var-page ym-rec-page');
     const form = el('form', 'ym-card ym-var-form'); form.hidden = true;
     const field = (name, label, tag = 'input') => { const wrap = el('label', 'ym-field'), input = el(tag); input.name = name; input.setAttribute('aria-label', label); wrap.append(el('span', '', label), input); return { wrap, input }; };
-    const who = field('who', '谁'), body = field('text', '记得什么', 'textarea'), gist = field('gist', '大意'), cues = field('cues', '勾起它的细节');
+    const who = field('who', '谁'), body = field('text', '记得什么', 'textarea'), gist = field('gist', '大意'), cues = field('cues', '勾起它的细节'), when = field('date', '时间');
     const choose = (name, label, options) => { const wrap = el('label', 'ym-field'), select = el('select'); select.name = name; select.setAttribute('aria-label', label);
         for (const [value, text] of options) { const option = el('option', '', text); option.value = value; select.append(option); } wrap.append(el('span', '', label), select); return { wrap, input: select }; };
     // 情绪：九个小字钮，点的先后就是轻重（先点的在前），至多三种；再点一下取消。
@@ -60,13 +61,13 @@ export function mountRecollectView({ document = globalThis.document, onAction = 
     const pair = el('div', 'ym-rec-pair'); pair.append(strength.wrap);
     const save = el('button', 'ym-button ym-primary ym-small', '存下'); save.type = 'submit';
     const foot = el('div', 'ym-actions ym-var-form-foot'); foot.append(button('算了', () => hideForm()), save);
-    form.append(who.wrap, body.wrap, gist.wrap, feelBox, pair, cues.wrap, foot);
+    form.append(who.wrap, body.wrap, gist.wrap, feelBox, pair, when.wrap, cues.wrap, foot);
     const list = el('div', 'ym-list ym-rec-list');
     element.append(form, list);
 
     function showForm(item, name = '') {
         editing = item?.id || null;
-        who.input.value = item?.who || name; body.input.value = item?.text || ''; gist.input.value = item?.gist || ''; cues.input.value = (item?.cues || []).join('、');
+        who.input.value = item?.who || name; body.input.value = item?.text || ''; gist.input.value = item?.gist || ''; cues.input.value = (item?.cues || []).join('、'); when.input.value = item?.date || '';
         picked = [...(item?.feels || [])]; paintFeels(); strength.input.value = String(item?.strength || 3);
         who.input.disabled = Boolean(item); form.hidden = false; (item ? body.input : name ? body.input : who.input).focus?.();
     }
@@ -74,7 +75,8 @@ export function mountRecollectView({ document = globalThis.document, onAction = 
     form.addEventListener('submit', async event => {
         event.preventDefault();
         const payload = { who: who.input.value.trim(), text: body.input.value.trim(), gist: gist.input.value.trim(), feels: [...picked], strength: Number(strength.input.value) || 3,
-            cues: cues.input.value.split(/[、,，;；]/).map(item => item.trim()).filter(Boolean).slice(0, 3), ...(editing ? { itemId: editing } : {}) };
+            cues: cues.input.value.split(/[、,，;；]/).map(item => item.trim()).filter(Boolean).slice(0, 3),
+            ...(when.input.value.trim() ? { date: when.input.value.trim().slice(0, 60) } : {}), ...(editing ? { itemId: editing } : {}) };
         if (!payload.who || !payload.text) { form.dataset.shake = '1'; return; }
         delete form.dataset.shake; save.disabled = true;
         const done = await run('memEdit', payload);
@@ -98,7 +100,7 @@ export function mountRecollectView({ document = globalThis.document, onAction = 
         main.append(acts); node.append(main);
         const meta = [`${'●'.repeat(item.strength)}${'○'.repeat(5 - item.strength)}`, ...item.cues, ...(item.date ? [item.date] : [])];
         node.append(el('p', 'ym-rec-meta', meta.join(' · ')));
-        for (const note of item.later || []) node.append(el('p', 'ym-rec-later', `后来才明白：${note.text}`));
+        for (const note of item.later || []) node.append(el('p', 'ym-rec-later', `后知后觉：${laterText(note.text)}`));
         return node;
     }
     // 一个人一张卡：收起时一行（名字、几段、状态字、留驻／不录、补记），点名字那一行展开片段。搜索时对上的都展开。

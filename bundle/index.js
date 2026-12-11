@@ -1,1 +1,1 @@
-export{fs as onActivate,fw as onDelete,fu as onDisable,ft as onEnable,fv as onUpdate}from"./chunks/core-DP2EP8kV.js";
+export{fs as onActivate,fw as onDelete,fu as onDisable,ft as onEnable,fv as onUpdate}from"./chunks/core-BaNmQ-lu.js";
