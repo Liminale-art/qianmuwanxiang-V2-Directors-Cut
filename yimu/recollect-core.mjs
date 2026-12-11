@@ -102,9 +102,10 @@ export function recollectAsk(settings, names, document, { alone = false, span = 
     const old = recollect.fragments.filter(item => people.some(name => sameName(item.who, name))).slice(-OLD_FOR_LATER)
         .map(item => ({ id: item.id, who: item.who, gist: item.gist || item.text }));
     const caps = recollectCaps(span, people.length), recent = recentByPerson(recollect, people);
+    const char = String(names.char).trim(), user = String(names.user || '').trim() || '用户';
     return {
         caps,
-        protocol: `${alone ? `输出一个JSON对象，不用Markdown：{"memories":[]${old.length ? ',"later":[]' : ''}}。\n"memories"` : '另外返回"memories"'}（私忆存录）：${guide}\n优先给这些人写：${JSON.stringify(people)}；本段里有名有姓、亲身在场的其他人也可以写。这一段共 ${caps.floors} 层，每人至多 ${caps.each} 条、合计至多 ${caps.total} 条：按时间先后散在整段里，各写各的那一刻、各挂自己的楼层，不要都挑最后；平淡的段落可以少写，没有就返回空数组。${recent.length ? '下面「此前的私忆」是这个人最近记下的，接着他的心绪往下记，不要重复已记过的事。' : ''}格式：{"who":"名字","text":"第一人称，不超过60字","gist":"一句大意，不超过20字","feels":[此人当时的情绪，从${FEELS.join('、')}中选，按轻重排，心情复杂或矛盾时写几种，至多${FEELS_MAX}种],"strength":1到5的整数（越难忘越大）,"cues":["会勾起这段记忆的感官细节，如气味、声音、物件、天气，至多3个，每个不超过8字"],"with":["当时在场的人"],"date":"这一刻的故事日期与时间，照原文写（状态栏里写明的也算），原文没写就用空字符串","floor":依据所在楼层整数}。`
+        protocol: `${alone ? `输出一个JSON对象，不用Markdown：{"memories":[]${old.length ? ',"later":[]' : ''}}。\n"memories"` : '另外返回"memories"'}（私忆存录）：${guide}\n优先给这些人写：${JSON.stringify(people)}；本段里有名有姓、亲身在场的其他人也要写，不论当时和他在一起的是谁——${user}不在场、只有${char}在的段落里遇到的人同样算。这一段共 ${caps.floors} 层，每人至多 ${caps.each} 条、合计至多 ${caps.total} 条：按时间先后散在整段里，各写各的那一刻、各挂自己的楼层，不要都挑最后；平淡的段落可以少写，没有就返回空数组。${recent.length ? '下面「此前的私忆」是这个人最近记下的，接着他的心绪往下记，不要重复已记过的事。' : ''}格式：{"who":"名字","text":"第一人称，不超过60字","gist":"一句大意，不超过20字","feels":[此人当时的情绪，从${FEELS.join('、')}中选，按轻重排，心情复杂或矛盾时写几种，至多${FEELS_MAX}种],"strength":1到5的整数（越难忘越大）,"cues":["会勾起这段记忆的感官细节，如气味、声音、物件、天气，至多3个，每个不超过8字"],"with":["当时在场的人"],"date":"这一刻的故事日期与时间，照原文写（状态栏里写明的也算），原文没写就用空字符串","floor":依据所在楼层整数}。`
             + (old.length ? `\n另外返回"later"：按补注规则为下面的旧条目追加的「后知后觉」补注，每条：{"id":"旧片段编号","text":"直接写此人后来明白的那件事，不要以「后知后觉」「后来才明白」开头，不超过40字"}；没有就返回空数组。` : ''),
         data: [recent.length ? `此前的私忆：${JSON.stringify(recent)}` : '', old.length ? `旧片段：${JSON.stringify(old)}` : ''].filter(Boolean).join('\n'),
     };

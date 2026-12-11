@@ -165,9 +165,9 @@ test('time: the model gives the moment\'s story time (status bars count); otherw
     assert.match(recollectAsk({ ...DEFAULTS, recollect: true }, names, fresh()).protocol, /"date":"这一刻的故事日期与时间，照原文写（状态栏里写明的也算）/);
 });
 
-test('prompt: both {{char}} and {{user}} are recorded, macros filled with the real names; later notes are called 后知后觉', () => {
+test('prompt: people {{char}} meets without {{user}} are recorded too, macros filled with the real names; later notes are called 后知后觉', () => {
     const ask = recollectAsk({ ...DEFAULTS, recollect: true }, names, record(fresh(), 1, 4, [frag('林夏', 2)]));
-    assert.match(ask.protocol, /林夏与小满的在场亲历须同等收录，不得只写小满一方/); assert.doesNotMatch(ask.protocol, /\{\{(?:char|user)\}\}/);
+    assert.match(ask.protocol, /小满不在场、只有林夏在的段落同样收录，林夏在那里遇到的其他人物/); assert.match(ask.protocol, /小满不在场、只有林夏在的段落里遇到的人同样算/); assert.doesNotMatch(ask.protocol, /\{\{(?:char|user)\}\}/);
     assert.match(ask.protocol, /「后知后觉」补注/); assert.match(ask.protocol, /不要以「后知后觉」「后来才明白」开头/);
     assert.equal(laterText('后来才明白：她在等人'), '她在等人'); assert.equal(laterText('后知后觉，她在等人'), '她在等人'); assert.equal(laterText('她后来才明白'), '她后来才明白');
 });

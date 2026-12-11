@@ -804,7 +804,7 @@
 .ym-state-seg-tab { min-height: 0; margin: 0; padding: 0 10px; border: 0; border-radius: calc(var(--ym-control-radius) - 2px); background: transparent; color: var(--ym-muted); font: inherit; font-size: var(--ym-type-caption); letter-spacing: .06em; cursor: pointer; }
 .ym-state-seg-tab[aria-selected="true"] { background: color-mix(in srgb, var(--ym-accent) 14%, transparent); color: var(--ym-accent); font-weight: 600; }
 .ym-state-seg-tab:focus-visible { outline: 2px solid var(--ym-accent); outline-offset: 1px; }
-/* 亲历：每个人一张卡，卡首名字、记不记、常驻／不记、补记；片段下一行是难忘程度与勾起它的细节，再下面是后来才明白。 */
+/* 亲历：每个人一张卡，卡首名字、记不记、常驻／不记、补记；片段下一行是难忘程度与勾起它的细节，再下面是后知后觉。 */
 /* 亲历：每人一张与记忆页同样的卡，收起时一行。 */
 .ym-rec-list { display: grid; gap: 8px; min-width: 0; }
 .ym-rec-list > .ym-rec-group { padding: 8px 12px; }
@@ -815,6 +815,12 @@
 .ym-rec-status { flex: none; }
 .ym-rec-acts .ym-button:not(.ym-icon-button) { min-height: 26px; padding: 2px 8px; font-size: var(--ym-type-caption); }
 .ym-rec-body { margin-top: 6px; }
+/* 片段整行可点（打开修改表单），不挂按钮；删除在表单左端，离「存下」最远。 */
+.ym-rec-row { cursor: pointer; border-radius: 4px; -webkit-tap-highlight-color: transparent; }
+.ym-rec-row:active { background: color-mix(in srgb, var(--ym-accent) 7%, transparent); }
+.ym-rec-row:focus-visible { outline: 2px solid var(--ym-accent); outline-offset: 1px; }
+.ym-rec-remove { margin-right: auto; }
+.ym-rec-remove[hidden] { display: none; }
 .ym-rec-pin.is-on, .ym-rec-mute.is-on { color: var(--ym-accent); border-color: var(--ym-accent); }
 .ym-rec-group.is-mute, .ym-rec-group.is-pending { opacity: .78; }
 .ym-rec-feel { border-color: var(--ym-accent); color: var(--ym-accent); }

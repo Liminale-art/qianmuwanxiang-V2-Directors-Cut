@@ -1,5 +1,5 @@
 // 「状态」页里的「亲历」：按人列出各自记得的片段（情绪、强度、勾起它的细节、后知后觉），每人一张可折叠的卡（与记忆页同样式）。
-// 角色与用户一直记（没有片段时不列出）；其他人显示「常在」（出现过两批）或「初见」，可设「留驻」或「不录」。片段可改（记为手写，重新总结时不换掉）、可删（点两下）、可补记。
+// 角色与用户一直记（没有片段时不列出）；其他人显示「常在」（出现过两批）或「初见」，可设「留驻」或「不录」。点一条片段打开修改表单（记为手写，重新总结时不换掉），删除在表单里（点两下）；可补记。
 // 搜索与补记在页顶那一行（与变量共用）。角色记忆没开或还没有片段时留白。界面不带说明小字。
 import { createYimuIcon } from './icons.mjs';
 import { shownFloor, effectiveSettings } from './contract.mjs';
@@ -7,6 +7,8 @@ import { FEELS, FEELS_MAX, STEADY_BATCHES, personKey } from './recollect-contrac
 import { faded, canonicalName, laterText } from './recollect-core.mjs';
 
 const CONFIRM_MS = 4000;
+/** 点一条片段才算「点」：按下到抬起挪了超过这么多像素是在滑动，按住超过这么久是在选字。 */
+const TAP_SLOP = 10, TAP_HOLD_MS = 500;
 const plain = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
 
 /** 页面要的分组：角色、用户在前，然后常驻的（按最近的片段排），然后只出现过一批的「待定」，最后「不记」的。 */
@@ -60,7 +62,19 @@ export function mountRecollectView({ document = globalThis.document, onAction = 
     const strength = choose('strength', '难忘程度', [1, 2, 3, 4, 5].map(n => [String(n), String(n)]));
     const pair = el('div', 'ym-rec-pair'); pair.append(strength.wrap);
     const save = el('button', 'ym-button ym-primary ym-small', '存下'); save.type = 'submit';
-    const foot = el('div', 'ym-actions ym-var-form-foot'); foot.append(button('算了', () => hideForm()), save);
+    // 删除放在表单里、离「存下」最远的一头，要点两下；只在修改已有的一条时出现。
+    const remove = button('删除', node => {
+        if (!editing) return;
+        if (!node.hasAttribute('data-armed')) {
+            node.setAttribute('data-armed', 'true'); node.textContent = '再点删除'; node.setAttribute('aria-label', '再点删除'); node.title = '再点删除';
+            const timer = setTimeout(() => { timers.delete(timer); disarm(); }, CONFIRM_MS); timers.add(timer);
+            return;
+        }
+        node.disabled = true;
+        void run('memRemove', { itemId: editing }).then(done => { node.disabled = false; if (done !== false) hideForm(); });
+    }, 'ym-var-remove ym-rec-remove');
+    const disarm = () => { remove.removeAttribute('data-armed'); remove.textContent = '删除'; remove.setAttribute('aria-label', '删除'); remove.title = '删除'; };
+    const foot = el('div', 'ym-actions ym-var-form-foot'); foot.append(remove, button('算了', () => hideForm()), save);
     form.append(who.wrap, body.wrap, gist.wrap, feelBox, pair, when.wrap, cues.wrap, foot);
     const list = el('div', 'ym-list ym-rec-list');
     element.append(form, list);
@@ -69,9 +83,12 @@ export function mountRecollectView({ document = globalThis.document, onAction = 
         editing = item?.id || null;
         who.input.value = item?.who || name; body.input.value = item?.text || ''; gist.input.value = item?.gist || ''; cues.input.value = (item?.cues || []).join('、'); when.input.value = item?.date || '';
         picked = [...(item?.feels || [])]; paintFeels(); strength.input.value = String(item?.strength || 3);
-        who.input.disabled = Boolean(item); form.hidden = false; (item ? body.input : name ? body.input : who.input).focus?.();
+        who.input.disabled = Boolean(item); disarm(); remove.hidden = !item; form.hidden = false;
+        // 表单在页顶；点的是下面的一条时先把表单滚到眼前。改已有的一条不自动聚焦：误点时手机不会弹出键盘，要改哪栏点哪栏。
+        form.scrollIntoView?.({ block: 'nearest' });
+        if (!item) (name ? body.input : who.input).focus?.({ preventScroll: true });
     }
-    function hideForm() { form.hidden = true; editing = null; }
+    function hideForm() { form.hidden = true; editing = null; disarm(); }
     form.addEventListener('submit', async event => {
         event.preventDefault();
         const payload = { who: who.input.value.trim(), text: body.input.value.trim(), gist: gist.input.value.trim(), feels: [...picked], strength: Number(strength.input.value) || 3,
@@ -83,21 +100,24 @@ export function mountRecollectView({ document = globalThis.document, onAction = 
         save.disabled = false;
         if (done !== false) hideForm();
     });
+    // 点一条片段打开修改表单（用户 2026-12-11：每条不再挂按钮）。防误触：手指挪过一点（在滑动）、按得久（在选字）、
+    // 已经选中了字、或表单正开着（正在改别的，先存下或算了）时都不打开。
     function fragment(item) {
         const node = el('div', `ym-var-row ym-rec-row${item.faded ? ' is-faded' : ''}`); node.dataset.id = item.id;
+        node.setAttribute('role', 'button'); node.tabIndex = 0; node.setAttribute('aria-label', `修改：${item.faded && item.gist ? item.gist : item.text}`);
+        let down = null;
+        node.addEventListener('pointerdown', event => { down = { x: event.clientX, y: event.clientY, at: Date.now() }; });
+        node.addEventListener('click', event => {
+            const start = down; down = null;
+            if (start && (Math.hypot(event.clientX - start.x, event.clientY - start.y) > TAP_SLOP || Date.now() - start.at > TAP_HOLD_MS)) return;
+            if (String(document.getSelection?.() || '').trim() || !form.hidden) return;
+            showForm(item);
+        });
+        node.addEventListener('keydown', event => { if ((event.key === 'Enter' || event.key === ' ') && event.target === node && form.hidden) { event.preventDefault(); showForm(item); } });
         const main = el('div', 'ym-var-main');
         if (item.feels?.length) main.append(el('span', 'ym-var-tag ym-rec-feel', item.feels.join('·')));
         main.append(el('span', 'ym-var-value', item.faded && item.gist ? item.gist : item.text), el('span', 'ym-var-from', `#${shownFloor(item.floor)}`));
-        const acts = el('div', 'ym-actions ym-var-acts');
-        acts.append(button('修改', () => showForm(item), '', 'edit'), button('删除', node => {
-            if (!node.hasAttribute('data-armed')) {
-                node.setAttribute('data-armed', 'true'); node.setAttribute('aria-label', '再点删除'); node.title = '再点删除';
-                const timer = setTimeout(() => { timers.delete(timer); node.removeAttribute('data-armed'); node.setAttribute('aria-label', '删除'); node.title = '删除'; }, CONFIRM_MS); timers.add(timer);
-                return;
-            }
-            node.disabled = true; void run('memRemove', { itemId: item.id });
-        }, 'ym-var-remove', 'trash'));
-        main.append(acts); node.append(main);
+        node.append(main);
         const meta = [`${'●'.repeat(item.strength)}${'○'.repeat(5 - item.strength)}`, ...item.cues, ...(item.date ? [item.date] : [])];
         node.append(el('p', 'ym-rec-meta', meta.join(' · ')));
         for (const note of item.later || []) node.append(el('p', 'ym-rec-later', `后知后觉：${laterText(note.text)}`));
