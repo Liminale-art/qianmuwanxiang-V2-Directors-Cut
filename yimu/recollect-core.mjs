@@ -5,35 +5,28 @@
 //   情绪着色——与此人眼下心境（他最近一条片段的情绪）相同的优先；
 //   褪色——久远的只带大意，强烈的褪得慢；后知后觉（原称「后来才明白」）——加注随片段一起带。
 // 数据规则在 recollect-contract.mjs。
-import { recollectOf, tracked, personKey, FEELS, FEELS_MAX, feelsOf, RECOLLECT_LIMITS, STEADY_BATCHES } from './recollect-contract.mjs';
+import { recollectOf, tracked, personKey, sameName, FEELS, FEELS_MAX, feelsOf, RECOLLECT_LIMITS, STEADY_BATCHES } from './recollect-contract.mjs';
 import { recollectPrompt, composePrompt } from './prompt-settings.mjs';
 import { filterContextText } from './context-filter.mjs';
+import { asksToRemember } from './decay.mjs';
 
 const plain = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
-/**
- * 模型写的名字常常是简称（角色卡叫「林墨白」，正文与模型都写「墨白」；卡名带姓氏、模型只写名）。
- * 与角色、用户的名字对得上就算同一个人：完全相同；或是卡名里用空格、间隔号分开的一段；
- * 或都是汉字、短的那个至少两字且包含在长的里、长短只差一两个字。对不上的照原样当作别人。
- */
-export function sameName(name, full) {
-    const a = personKey(name), b = personKey(full);
-    if (!a || !b) return false;
-    if (a === b) return true;
-    const parts = value => String(value || '').normalize('NFKC').split(/[\s·・•.,，、_\-]+/).map(personKey).filter(part => part.length >= 2);
-    if (parts(full).includes(a) || parts(name).includes(b)) return true;
-    const [short, long] = a.length <= b.length ? [a, b] : [b, a];
-    return /^\p{Script=Han}+$/u.test(long) && short.length >= 2 && long.length - short.length <= 2 && long.includes(short);
-}
 /** 名字是角色或用户的简称时换成他们的正式名字（与名单、页面分组、知情边界用同一个名字）。 */
 export const canonicalName = (name, names = {}) => sameName(name, names.char) ? String(names.char).trim() : sameName(name, names.user) ? String(names.user).trim() : name;
 /** 补注要的是新明白的那件事本身；模型常在前面再写一遍「后来才明白」，存与显示时都去掉。 */
 export const laterText = value => String(value || '').replace(/^\s*(?:后知后觉|后来才明白|后来才知道|后来明白|后来才懂|后来懂了)\s*[：:，,、—\-]*\s*/u, '').trim();
 const fill = (text, names) => String(text).replaceAll('{{char}}', String(names?.char || '').trim()).replaceAll('{{user}}', String(names?.user || '').trim() || '用户');
 const parseJson = response => { try { return JSON.parse(String(response || '').trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/, '$1')); } catch { return null; } };
-/** 过了这么多层只剩大意；强度 4、5 的加倍。 */
+/**
+ * 记忆的流动（用户 2026-12-11：像切片那样，不一直带，也不彻底沉掉）：按剧情走了多少层分鲜活、淡去、沉底，
+ * 难忘程度 4、5 的褪得慢一倍；被带过一次就回暖，从那一层重新算。淡去与沉底的只带大意。
+ */
 export const FADE_FLOORS = 120;
-/** 被勾起带过一次后，这么多层内不再因同一处细节再带。 */
-export const RECALL_COOLDOWN = 10;
+export const SINK_FLOORS = 360;
+export const WARM_FLOORS = 80;
+/** 带过之后这么多层内不再带（设置「冷却间隔层」，默认 6，0＝不冷却）；正文在问「还记得吗」时不受冷却。 */
+export const RECALL_COOLDOWN = 6;
+export const cooldownOf = settings => Number.isSafeInteger(settings?.recollectCooldown) && settings.recollectCooldown >= 0 ? settings.recollectCooldown : RECALL_COOLDOWN;
 const OLD_FOR_LATER = 20;
 
 /** 这一批要给谁记：角色、用户，以及已经常驻或手动常驻的人（不记的除外）。 */
@@ -154,8 +147,15 @@ export function parseRecollect(response, { start, end }, names, document, slices
     return { items, later, seen };
 }
 
+/** 一条片段此刻的冷暖：fresh／fading／sunken。lastRecalled：上次被带入的楼层（本机记录）。用户自己写或改过的不褪。 */
+export function recollectWarmth(item, floor, lastRecalled = null) {
+    if (item.own) return 'fresh';
+    if (Number.isFinite(lastRecalled) && lastRecalled > 0 && floor - lastRecalled <= WARM_FLOORS) return 'fresh';
+    const age = floor - item.floor, slow = item.strength >= 4 ? 2 : 1;
+    return age <= FADE_FLOORS * slow ? 'fresh' : age <= SINK_FLOORS * slow ? 'fading' : 'sunken';
+}
 /** 一条片段此刻带全文还是只带大意。 */
-export const faded = (item, floor) => floor - item.floor > FADE_FLOORS * (item.strength >= 4 ? 2 : 1);
+export const faded = (item, floor, lastRecalled = null) => recollectWarmth(item, floor, lastRecalled) !== 'fresh';
 
 /** 生成前带进请求的那一段。开关关着、没有可带的返回空。recalledAt：每条片段上次被带入的楼层（rec:编号）。 */
 export function recollectInjection(document, settings, snapshot, { type = '', recalledAt = null } = {}) {
@@ -168,23 +168,29 @@ export function recollectInjection(document, settings, snapshot, { type = '', re
     const present = who => { const key = personKey(who); return Boolean(key) && !sameName(who, snapshot.userName) && (sameName(who, snapshot.name) || key.length >= 2 && recent.includes(key)); };
     const mood = new Map();
     for (const item of recollect.fragments) if (item.feels?.length) mood.set(personKey(canonicalName(item.who, { char: snapshot.name, user: snapshot.userName })), new Set(item.feels)); // 片段按楼层排好，留下的是最近一条的那几种情绪
-    const cooled = item => { const last = recalledAt?.get?.(`rec:${item.id}`); return Number.isFinite(last) && end - last < RECALL_COOLDOWN; };
+    const lastOf = item => recalledAt?.get?.(`rec:${item.id}`), cooldown = cooldownOf(settings), asked = asksToRemember(recent);
+    const cooling = item => { const last = lastOf(item); return cooldown > 0 && Number.isFinite(last) && end - last < cooldown; };
     // 还在保留原文里的那几层，正文就在眼前，不必再带。
     const fresh = end - Math.max(1, settings.recent || 5);
-    const picks = recollect.fragments.filter(item => item.floor <= fresh && present(item.who) && !cooled(item)).map(item => {
+    const picks = recollect.fragments.filter(item => item.floor <= fresh && present(item.who)).map(item => {
         const touched = item.cues.some(cue => plain(cue).length >= 2 && recent.includes(plain(cue)));
         // 心境相近：这一条的情绪与此人眼下的心境有一种相同就算（情绪是叠着的，不要求整组一样）。
         const congruent = Boolean(item.feels?.some(name => mood.get(personKey(canonicalName(item.who, { char: snapshot.name, user: snapshot.userName })))?.has(name)));
-        return { item, touched, congruent, score: (touched ? 10 : 0) + (congruent ? 3 : 0) + item.strength };
-    }).filter(pick => pick.touched || pick.congruent && pick.item.strength >= 3)
+        // 点名：正文在问「还记得吗」，同时提到了这段记忆里在场的某个人（与切片「明确点名」同理）。
+        const named = asked && item.with.some(name => plain(name).length >= 2 && !sameName(name, item.who) && recent.includes(plain(name)));
+        // 冷却：刚带过的这几层内不带；正文在问「还记得吗」、又碰到它的细节或点到它里面的人时破例。
+        const cooled = cooling(item) && !(asked && (touched || named));
+        return { item, touched, congruent, named, cooled, warmth: recollectWarmth(item, floor, lastOf(item)), score: (touched ? 10 : 0) + (named ? 5 : 0) + (congruent ? 3 : 0) + item.strength };
+    // 碰到细节、或被点名，冷暖都能带；心境相近的：鲜活的要难忘程度 3 以上，淡去的要 4 以上，沉底的不因心境浮上来。
+    }).filter(({ item, touched, congruent, named, cooled, warmth }) => !cooled && (touched || named || congruent && warmth !== 'sunken' && item.strength >= (warmth === 'fresh' ? 3 : 4)))
         .sort((a, b) => b.score - a.score || b.item.floor - a.item.floor).slice(0, Math.max(1, settings.recollectMax || 3));
     if (!picks.length) return { text: '', ids: [] };
-    const lines = picks.sort((a, b) => a.item.floor - b.item.floor).map(({ item, touched }) => {
+    const lines = picks.sort((a, b) => a.item.floor - b.item.floor).map(({ item, touched, warmth }) => {
         const head = [item.who, touched ? '被勾起' : '', (item.feels || []).join('·')].filter(Boolean).join(' · ');
-        const body = faded(item, floor) && item.gist ? `${item.gist}（只记得大概）` : item.text;
+        const body = warmth !== 'fresh' && item.gist ? `${item.gist}（只记得大概）` : item.text;
         return `【${head}】${body}${(item.later || []).map(note => `\n  后知后觉：${laterText(note.text)}`).join('')}`;
     });
     return { ids: picks.map(({ item }) => `rec:${item.id}`),
         text: `<yimu_recall>\n以下是故事里的人各自亲身记得的片段：只是此人当时看到、听到、感到的，未必是全部真相；每个人只知道自己经历过的事，不知道别人的。只在自然的时候影响此人的言行与心绪，不照着复述。\n${lines.join('\n')}\n</yimu_recall>` };
 }
-export { STEADY_BATCHES };
+export { STEADY_BATCHES, sameName };

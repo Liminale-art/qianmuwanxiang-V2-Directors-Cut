@@ -4,7 +4,7 @@
 import { createYimuIcon } from './icons.mjs';
 import { shownFloor, effectiveSettings } from './contract.mjs';
 import { FEELS, FEELS_MAX, STEADY_BATCHES, personKey } from './recollect-contract.mjs';
-import { faded, canonicalName, laterText } from './recollect-core.mjs';
+import { recollectWarmth, canonicalName, laterText } from './recollect-core.mjs';
 
 const CONFIRM_MS = 4000;
 /** 点一条片段才算「点」：按下到抬起挪了超过这么多像素是在滑动，按住超过这么久是在选字。 */
@@ -22,7 +22,8 @@ export function recollectGroups(state = {}, query = '') {
     for (const item of data.fragments) {
         if (q && !plain(`${item.who}${item.text}${item.gist}${item.cues.join('')}`).includes(q)) continue;
         // 模型写的简称（与角色、用户的名字对得上）归到角色、用户名下，不另成一张卡。
-        const target = group(canonicalName(item.who, { char, user })); target.items.push({ ...item, faded: faded(item, floor) }); target.latest = Math.max(target.latest, item.floor);
+        const warmth = recollectWarmth(item, floor, Number(state.recalledAt?.[`rec:${item.id}`]));
+        const target = group(canonicalName(item.who, { char, user })); target.items.push({ ...item, warmth, faded: warmth !== 'fresh' }); target.latest = Math.max(target.latest, item.floor);
     }
     const status = item => item.key === personKey(char) || item.key === personKey(user) ? 'always' : item.person?.mute ? 'mute' : item.person?.pin ? 'pin' : (item.person?.batches.length || 0) >= STEADY_BATCHES ? 'steady' : 'pending';
     const order = { always: 0, pin: 1, steady: 1, pending: 2, mute: 3 };
@@ -103,7 +104,7 @@ export function mountRecollectView({ document = globalThis.document, onAction = 
     // 点一条片段打开修改表单（用户 2026-12-11：每条不再挂按钮）。防误触：手指挪过一点（在滑动）、按得久（在选字）、
     // 已经选中了字、或表单正开着（正在改别的，先存下或算了）时都不打开。
     function fragment(item) {
-        const node = el('div', `ym-var-row ym-rec-row${item.faded ? ' is-faded' : ''}`); node.dataset.id = item.id;
+        const node = el('div', `ym-var-row ym-rec-row${item.faded ? ' is-faded' : ''}${item.warmth === 'sunken' ? ' is-sunken' : ''}`); node.dataset.id = item.id;
         node.setAttribute('role', 'button'); node.tabIndex = 0; node.setAttribute('aria-label', `修改：${item.faded && item.gist ? item.gist : item.text}`);
         let down = null;
         node.addEventListener('pointerdown', event => { down = { x: event.clientX, y: event.clientY, at: Date.now() }; });

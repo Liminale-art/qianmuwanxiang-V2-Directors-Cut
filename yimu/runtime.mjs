@@ -16,6 +16,8 @@ import { discoverVectorCandidates, discoverRerankCandidates } from './vector-con
 import { completedSlices } from './stream-slices.mjs';
 import { variableDue, variableRequest, variableState, variableBy, variableTaskPrompt, parseVariableLines, takeVariables, VARIABLE_TAG } from './variable-core.mjs';
 import { recollectAsk, parseRecollect, recollectInjection, recollectEvery, recollectDue, recollectTask, recollectCaps, recollectPeople } from './recollect-core.mjs';
+// 存录与补记都带上「最多保留片段」与主角名字：超出时按非主角、难忘程度低的先删（规则在 recollect-contract.mjs）。
+const keeping = (settings, names) => ({ keep: settings.recollectKeep, main: [names?.char, names?.user].map(name => String(name || '').trim()).filter(Boolean) });
 import { diaryWork, diaryPrompt, parseDiary, thoughtDue, thoughtRequest, takeThought, heartInjection, chronicleAsk, parseChronicle, impressionDue, impressionRequest, impressionNotes, takeImpressions, IMPRESSION_TAG, fillPrompt, realDay, HEART_TAG } from './heart-core.mjs';
 
 const uniqueId = () => globalThis.crypto?.randomUUID?.() || `ym_${Date.now()}_${Math.random().toString(36).slice(2)}`;
@@ -655,7 +657,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                         const read = parseRecollect(response, { start: batch.start, end: batch.end }, people, jobDocument, slices, recollect.caps);
                         const stale = (jobDocument.recollect?.fragments || []).some(item => !item.own && item.floor >= batch.start && item.floor <= batch.end);
                         if (read.items.length || read.later.length || read.seen.length || stale) {
-                            const result = await change(binding, { id: id(), type: 'memRecord', range: { start: batch.start, end: batch.end }, items: read.items, later: read.later, seen: read.seen, at: Date.now() });
+                            const result = await change(binding, { id: id(), type: 'memRecord', range: { start: batch.start, end: batch.end }, items: read.items, later: read.later, seen: read.seen, ...keeping(settings, people), at: Date.now() });
                             jobDocument = result.document; remembered = read.items.length;
                         }
                     } catch (error) { remembered = 0; console.warn('[忆幕] 亲历片段未存入：', error?.message || error); }
@@ -1055,7 +1057,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         if (disposed || !isCurrent(binding)) { closeLog(log, { status: 'cancelled' }); return; }
         const read = parseRecollect(response, range, people, state.document, [], recollectCaps(range.end - range.start + 1, recollectPeople(state.document, people).length));
         // 没拾到也存一笔：记下读到了哪一层，下次从后面接着读。
-        const operation = { id: id(), type: 'memRecord', range, items: read.items, later: read.later, seen: read.seen, at: Date.now() };
+        const operation = { id: id(), type: 'memRecord', range, items: read.items, later: read.later, seen: read.seen, ...keeping(settings, people), at: Date.now() };
         try { await change(binding, operation); }
         catch { await new Promise(resolve => setTimeout(resolve, 400)); if (disposed || !isCurrent(binding)) return; await change(binding, operation); }
         closeLog(log, { status: 'success', ...(read.items.length ? { memories: read.items.length } : {}) });
@@ -1296,9 +1298,9 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         if (type === 'varRemove') { await change(binding, { id: id(), type: 'varRemove', itemId: payload.itemId, at: Date.now() }); return true; }
         // 角色记忆：改或补记一条（记为用户写的）、删一条、名单里设常驻或不记。补记没给楼层的算在最新一层。
         if (type === 'memEdit') {
-            const { itemId, who, text, gist, feels, strength, cues } = payload, total = Math.max(1, snapshot.messages.length);
+            const { itemId, who, text, gist, feels, strength, cues, date } = payload, total = Math.max(1, snapshot.messages.length);
             await change(binding, { id: id(), type: 'memEdit', ...(itemId ? { itemId } : { floor: total }), who, text, gist: gist || '', feels: Array.isArray(feels) ? feels : [], strength: Number.isSafeInteger(strength) ? strength : 3,
-                cues: Array.isArray(cues) ? cues : [], at: Date.now() });
+                cues: Array.isArray(cues) ? cues : [], ...(typeof date === 'string' && date.trim() ? { date: date.trim().slice(0, 60) } : {}), ...keeping(effectiveSettings(state.document, state.defaults), { char: snapshot.name, user: snapshot.userName }), at: Date.now() });
             return true;
         }
         if (type === 'memRemove') { await change(binding, { id: id(), type: 'memRemove', itemId: payload.itemId, at: Date.now() }); return true; }

@@ -9,15 +9,15 @@ import { DEFAULT_PROMPTS, validatePromptConfig, resolvePromptConfig } from './pr
 import { DEFAULT_CONTEXT_RULES, validateContextRules } from './context-filter.mjs';
 import { validateHeart, applyHeartOperation, HEART_OPERATIONS, citedTraces } from './heart-contract.mjs';
 import { validateVariables, applyVariableOperation, VARIABLE_OPERATIONS, TEMP_FLOORS } from './variable-contract.mjs';
-import { validateRecollect, applyRecollectOperation, RECOLLECT_OPERATIONS } from './recollect-contract.mjs';
+import { validateRecollect, applyRecollectOperation, RECOLLECT_OPERATIONS, RECOLLECT_KEEP } from './recollect-contract.mjs';
 export {sourceRanges, stageDependenciesValid, stageSourceFromParents, validateStageSource} from './stage-contract.mjs';
 export {recallBlockReason, excerptDependenciesValid} from './recall-contract.mjs';
 // Frontend assets and the server plugin are released independently.  The
 // Shared contract file is copied to both sides. Keep VERSION as the legacy
 // service alias for existing data/tests; UI and packaging use the explicit
 // FRONTEND_VERSION/SERVICE_VERSION names below.
-export const FRONTEND_VERSION = '0.8.98';
-export const SERVICE_VERSION = '0.8.45';
+export const FRONTEND_VERSION = '0.8.99';
+export const SERVICE_VERSION = '0.8.46';
 export const VERSION = SERVICE_VERSION;
 // Floors are 1-based internally and in storage (floor N = messages[N - 1]); ST numbers
 // its messages from #0. Every floor number shown to the user goes through shownFloor so
@@ -37,7 +37,8 @@ export const DEFAULTS = Object.freeze({ recent: 5, trigger: 50000, triggerFloors
     variables: false, variableTemp: TEMP_FLOORS, variableBy: 'yimu',
     // 角色记忆（用户 2026-11-30）：默认关；开着时切片总结顺带给在场的人记亲历片段，生成前按在场、触景、心境挑几条带入。
     // recollectFloors（用户 2026-12-02）：0＝跟着切片总结一起拾（默认）；填了就每隔这么多层单独存录一次。
-    recollect: false, recollectMax: 3, recollectFloors: 0,
+    // recollectKeep、recollectCooldown（用户 2026-12-11）：最多保留多少条（满了按非主角、难忘程度低的先删）；带入过的这么多层内不再带（0＝不冷却）。
+    recollect: false, recollectMax: 3, recollectFloors: 0, recollectKeep: RECOLLECT_KEEP.fallback, recollectCooldown: 6,
     contextRules: DEFAULT_CONTEXT_RULES });
 const clone = value => structuredClone(value);
 // 召回冷却有自己的开关（用户 2026-11-26，默认关）：关着时间隔层数照存不用，一律按 0 算。
@@ -60,7 +61,7 @@ export function validateSettings(input, partial = true) {
     requireThat(input && typeof input === 'object' && !Array.isArray(input), '设置格式无效');
     const result = {};
     const bounds = { recent: [1, 2000], trigger: [256, 1000000], triggerFloors: [1, 2000], batch: [256, 100000], budget: [0, 1000000], maxSlices: [0, 2000], recallCooldown: [0, 2000], summarySlices: [0, 2000], stageThreshold: [1, 1000000],
-        stageRecent: [0, 2000], sliceChars: [1, 100000], stageChars: [1, 100000], diaryChars: [10, 400], chronicleChars: [20, 600], thoughtChars: [20, 2000], thoughtCooldown: [1, 2000], variableTemp: [1, 2000], recollectMax: [1, 12], recollectFloors: [1, 2000] };
+        stageRecent: [0, 2000], sliceChars: [1, 100000], stageChars: [1, 100000], diaryChars: [10, 400], chronicleChars: [20, 600], thoughtChars: [20, 2000], thoughtCooldown: [1, 2000], variableTemp: [1, 2000], recollectMax: [1, 12], recollectFloors: [1, 2000], recollectKeep: [RECOLLECT_KEEP.min, RECOLLECT_KEEP.max], recollectCooldown: [1, 2000] };
     for (const [key, value] of Object.entries(input)) {
         requireThat(Object.hasOwn(DEFAULTS, key), '未知的忆幕设置');
         if (value === null && partial) { result[key] = null; continue; }
@@ -70,7 +71,7 @@ export function validateSettings(input, partial = true) {
         else if (key === 'prompts') { result[key] = validatePromptConfig(value); continue; }
         else if (key === 'contextRules') { result[key] = validateContextRules(value); continue; }
         else if (bounds[key]) {
-            requireThat(Number.isSafeInteger(value) && (value === 0 && !['sliceChars', 'stageChars', 'diaryChars', 'chronicleChars', 'thoughtChars', 'thoughtCooldown', 'variableTemp', 'recollectMax'].includes(key) || value >= bounds[key][0]) && value <= bounds[key][1], '设置数值超出范围');
+            requireThat(Number.isSafeInteger(value) && (value === 0 && !['sliceChars', 'stageChars', 'diaryChars', 'chronicleChars', 'thoughtChars', 'thoughtCooldown', 'variableTemp', 'recollectMax', 'recollectKeep'].includes(key) || value >= bounds[key][0]) && value <= bounds[key][1], '设置数值超出范围');
         } else requireThat(typeof value === 'string' && value.length <= (key === 'preference' ? 12000 : 300), '设置文字过长或无效');
         result[key] = value;
     }

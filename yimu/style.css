@@ -819,6 +819,7 @@
 .ym-rec-row { cursor: pointer; border-radius: 4px; -webkit-tap-highlight-color: transparent; }
 .ym-rec-row:active { background: color-mix(in srgb, var(--ym-accent) 7%, transparent); }
 .ym-rec-row:focus-visible { outline: 2px solid var(--ym-accent); outline-offset: 1px; }
+.ym-rec-row.is-sunken .ym-var-value { opacity: .7; }
 .ym-rec-remove { margin-right: auto; }
 .ym-rec-remove[hidden] { display: none; }
 .ym-rec-pin.is-on, .ym-rec-mute.is-on { color: var(--ym-accent); border-color: var(--ym-accent); }

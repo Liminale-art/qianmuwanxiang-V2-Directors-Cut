@@ -51,6 +51,8 @@ const SETTINGS = [
     ['recollect', '私忆存录', 'checkbox'],
     ['recollectFloors', '每几层存录一次', 'number', 0],
     ['recollectMax', '每次最多带入片段', 'number', 1],
+    ['recollectKeep', '最多保留片段', 'number', 100],
+    ['recollectCooldown', '带入后冷却层数', 'number', 0],
     ['companionShareCustom', '允许伴读使用自定义切片', 'checkbox'],
 ];
 // 私忆「每几层存录一次」留空（0）＝跟着自动总结一起存录。
@@ -391,7 +393,7 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
         ['stage', '阶段总结', ['stageAuto', 'stageBasis', 'stageThreshold', 'stageRecent', 'stageChars']],
         ['heart', '心迹脉络', ['diary', 'diaryChars', 'diaryInject', 'chronicle', 'chronicleChars', 'thoughts', 'thoughtChars', 'thoughtCooldown', 'thoughtInject']],
         ['variables', '变量记录', ['variables', 'variableBy']],
-        ['recollect', '私忆存录', ['recollect', 'recollectFloors', 'recollectMax']],
+        ['recollect', '私忆存录', ['recollect', 'recollectFloors', 'recollectMax', 'recollectKeep', 'recollectCooldown']],
         ['extra', '附加功能', ['companionShareCustom']],
     ]) {
         const group = el('section', `ym-card ym-settings-group${name === 'budget' ? ' ym-budget-group' : ''}${name === 'extra' ? ' ym-extra-settings' : ''}`);

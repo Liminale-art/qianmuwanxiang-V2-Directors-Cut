@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, applyOperation, validateDocument, DEFAULTS, validateSettings } from '../yimu/contract.mjs';
-import { tracked, carryRecollect, mergeRecollect } from '../yimu/recollect-contract.mjs';
-import { sameName, canonicalName, laterText, sceneDate, recollectAsk, parseRecollect, recollectInjection, recollectPeople, recollectDue, recollectTask, recollectEvery, recollectCaps, RECOLLECT_WINDOW, FADE_FLOORS, RECALL_COOLDOWN } from '../yimu/recollect-core.mjs';
+import { tracked, carryRecollect, mergeRecollect, trimRecollect, RECOLLECT_KEEP, RECOLLECT_LIMITS } from '../yimu/recollect-contract.mjs';
+import { recollectWarmth, cooldownOf, SINK_FLOORS, WARM_FLOORS, sameName, canonicalName, laterText, sceneDate, recollectAsk, parseRecollect, recollectInjection, recollectPeople, recollectDue, recollectTask, recollectEvery, recollectCaps, RECOLLECT_WINDOW, FADE_FLOORS, RECALL_COOLDOWN } from '../yimu/recollect-core.mjs';
 import { recollectGroups } from '../yimu/recollect-view.mjs';
 
 const binding = { avatar: 'Rec.png', file: 'Rec-chat', integrity: 'rec_identity' };
@@ -113,7 +113,7 @@ test('before generation: only people present, their own fragments; cues touched 
         frag('阿青', 8, { feels: ['怒'], strength: 5, cues: ['旧伞'] }),
         frag('林夏', 20, { feels: ['惧', '喜'], strength: 4 }),
         frag('林夏', 30, { feels: ['喜'], strength: 2 })], { seen: ['阿青'] });
-    doc = record(doc, 41, 60, [frag('林夏', 50, { feels: ['喜', '羞'], strength: 3 })], { seen: ['阿青'] });
+    doc = record(doc, 41, 60, [frag('林夏', 50, { feels: ['喜', '羞'], strength: 4 })], { seen: ['阿青'] });
     const settings = { ...DEFAULTS, recollect: true, recent: 3 };
     const messages = Array.from({ length: 200 }, () => ({ mes: '……' }));
     messages[198] = { mes: '窗外飘来一阵栀子花的味道。' };
@@ -167,7 +167,7 @@ test('time: the model gives the moment\'s story time (status bars count); otherw
 
 test('prompt: people {{char}} meets without {{user}} are recorded too, macros filled with the real names; later notes are called 后知后觉', () => {
     const ask = recollectAsk({ ...DEFAULTS, recollect: true }, names, record(fresh(), 1, 4, [frag('林夏', 2)]));
-    assert.match(ask.protocol, /小满不在场、只有林夏在的段落同样收录，林夏在那里遇到的其他人物/); assert.match(ask.protocol, /小满不在场、只有林夏在的段落里遇到的人同样算/); assert.doesNotMatch(ask.protocol, /\{\{(?:char|user)\}\}/);
+    assert.match(ask.protocol, /小满未在场、仅林夏登场的独立叙事段落同等纳入收录；林夏际遇的所有人物均享有同等建条优先级，不区分是否与小满存在交集/); assert.match(ask.protocol, /小满不在场、只有林夏在的段落里遇到的人同样算/); assert.doesNotMatch(ask.protocol, /\{\{(?:char|user)\}\}/);
     assert.match(ask.protocol, /「后知后觉」补注/); assert.match(ask.protocol, /不要以「后知后觉」「后来才明白」开头/);
     assert.equal(laterText('后来才明白：她在等人'), '她在等人'); assert.equal(laterText('后知后觉，她在等人'), '她在等人'); assert.equal(laterText('她后来才明白'), '她后来才明白');
 });
@@ -187,4 +187,67 @@ test('page: a short name of {{char}} already in the people list folds under {{ch
         { id: 'b', who: '墨白', text: '二', gist: '', strength: 3, cues: [], with: [], floor: 4, at: 1 }] } };
     const groups = recollectGroups({ document: doc, snapshot: { name: '林墨白', userName: '小满', messages: [] } });
     assert.deepEqual(groups.map(group => [group.name, group.items.length]), [['林墨白', 2], ['阿青', 0]]);
+});
+
+test('settings: keep at most 1000 fragments by default (100–20000), cooldown 6 floors by default (0 = none)', () => {
+    assert.deepEqual([DEFAULTS.recollectKeep, DEFAULTS.recollectCooldown, RECOLLECT_KEEP.max, RECOLLECT_LIMITS.fragments], [1000, 6, 20000, 20000]);
+    assert.deepEqual(validateSettings({ recollectKeep: 20000, recollectCooldown: 0 }), { recollectKeep: 20000, recollectCooldown: 0 });
+    assert.throws(() => validateSettings({ recollectKeep: 99 }), /超出范围/); assert.throws(() => validateSettings({ recollectKeep: 0 }), /超出范围/); assert.throws(() => validateSettings({ recollectKeep: 20001 }), /超出范围/);
+    assert.deepEqual([cooldownOf({ recollectCooldown: 0 }), cooldownOf({ recollectCooldown: 12 }), cooldownOf({})], [0, 12, 6]);
+});
+
+test('when full: non-main low first, then non-main 3, main low, main 3, non-main 4–5, main 4–5; oldest first within a step; hand-written never', () => {
+    const f = (id, who, strength, floor, extra = {}) => ({ id, who, text: id, gist: '', strength, cues: [], with: [], floor, at: 1, ...extra });
+    const all = [f('mainLowOld', '墨白', 1, 1), f('npc5', '阿青', 5, 2), f('npc3', '阿青', 3, 3), f('npcLowNew', '阿青', 2, 9), f('npcLowOld', '阿青', 1, 4),
+        f('main3', '小满', 3, 5), f('main5', '林墨白', 5, 6), f('own', '阿青', 1, 7, { own: true })];
+    const left = n => trimRecollect(all, all.length - n, ['林墨白', '小满']).map(item => item.id);
+    const gone = n => all.map(item => item.id).filter(id => !left(n).includes(id));
+    assert.deepEqual(gone(2), ['npcLowNew', 'npcLowOld'].sort((a, b) => all.findIndex(x => x.id === a) - all.findIndex(x => x.id === b)), '先删非主角 1–2（简称「墨白」算主角）');
+    assert.deepEqual(gone(1), ['npcLowOld'], '同一级先删楼层早的');
+    assert.deepEqual(gone(3).includes('npc3'), true); assert.deepEqual(gone(4).includes('mainLowOld'), true);
+    assert.deepEqual(gone(5).includes('main3'), true); assert.deepEqual(gone(6).includes('npc5'), true); assert.deepEqual(gone(7).includes('main5'), true);
+    assert.deepEqual(trimRecollect(all, 0, ['林墨白', '小满']).map(item => item.id), ['own'], '只剩手写的：留着，可以超过上限');
+    assert.equal(trimRecollect(all, 100), all, '没满不动');
+});
+
+test('memRecord and memEdit trim to the keep they carry; without one the default 1000 applies', () => {
+    let doc = fresh();
+    doc.recollect = { fragments: Array.from({ length: 100 }, (_, i) => ({ id: `f${i}`, who: i < 50 ? '阿青' : '林夏', text: '旧的。', gist: '', strength: i % 2 ? 2 : 4, cues: [], with: [], floor: i + 1, at: 1 })), people: [] };
+    doc = record(doc, 200, 210, [frag('林夏', 201), frag('阿青', 202, { strength: 1 })], { keep: 100, main: ['林夏', '小满'] });
+    const ids = doc.recollect.fragments.map(item => item.id);
+    assert.equal(ids.length, 100); assert.ok(!ids.includes('f1') && !ids.includes('f3') && ids.includes('f0') && ids.includes('f51'), '删的是阿青难忘程度 2 里最早的两条');
+    assert.throws(() => record(doc, 220, 221, [], { keep: 50 }), /最多保留片段无效/);
+    doc = apply(doc, { type: 'memEdit', who: '林夏', text: '补记的。', floor: 230, keep: 100, main: ['林夏', '小满'] });
+    assert.equal(doc.recollect.fragments.length, 100); assert.ok(doc.recollect.fragments.some(item => item.text === '补记的。' && item.own));
+    const many = record(fresh(), 1, 10, [frag('林夏', 3)]);
+    assert.equal(many.recollect.fragments.length, 1);
+});
+
+test('warmth: fresh, fading, sunken by floors (4–5 twice as slow); recalled ones warm up again; hand-written never fade', () => {
+    const item = { strength: 3, floor: 1 };
+    assert.deepEqual([recollectWarmth(item, 1 + FADE_FLOORS), recollectWarmth(item, 2 + FADE_FLOORS), recollectWarmth(item, 1 + SINK_FLOORS), recollectWarmth(item, 2 + SINK_FLOORS)], ['fresh', 'fading', 'fading', 'sunken']);
+    assert.equal(recollectWarmth({ strength: 4, floor: 1 }, 2 + SINK_FLOORS), 'fading', '难忘的褪得慢');
+    assert.equal(recollectWarmth(item, 1000, 1000 - WARM_FLOORS), 'fresh', '刚被想起：回暖');
+    assert.equal(recollectWarmth({ ...item, own: true }, 5000), 'fresh');
+});
+
+test('sunken ones come back only on a touched detail or when someone asks to remember with a person in it; mood alone does not; asking also breaks the cooldown only for those', () => {
+    let doc = record(fresh(), 1, 10, [
+        frag('林夏', 2, { feels: ['念'], strength: 5, cues: ['旧伞'], with: ['阿青'], text: '初见那天她撑着旧伞。', gist: '初见与旧伞' }),
+        frag('林夏', 3, { feels: ['念'], strength: 5, text: '沉底的一段。', gist: '沉底' })]);
+    doc = record(doc, 990, 995, [frag('林夏', 990, { feels: ['念'], strength: 3 })]);
+    const settings = { ...DEFAULTS, recollect: true, recent: 3 };
+    const messages = Array.from({ length: 1000 }, () => ({ mes: '……' }));
+    const snapshot = { name: '林夏', userName: '小满', messages };
+    const text = () => recollectInjection(doc, settings, snapshot).text;
+    assert.ok(!text().includes('初见') && !text().includes('沉底'), '心境相同，但沉底了：不因心境浮上来');
+    messages[998] = { mes: '她把旧伞放在门口。' };
+    assert.ok(text().includes('初见与旧伞（只记得大概）') && !text().includes('沉底'), '碰到细节：浮上来，只带大意');
+    messages[998] = { mes: '你还记得阿青吗？' };
+    assert.ok(text().includes('初见与旧伞') && !text().includes('沉底'), '问还记得、点到在场的人：浮上来');
+    const first = recollectInjection(doc, settings, snapshot);
+    assert.ok(recollectInjection(doc, settings, snapshot, { recalledAt: new Map(first.ids.map(id => [id, 999])) }).text.includes('初见'), '被点名时不受冷却');
+    messages[998] = { mes: '以前的事不提了。' };
+    assert.equal(recollectInjection(doc, settings, snapshot, { recalledAt: new Map(first.ids.map(id => [id, 999])) }).text, '', '光说「以前」：不破冷却，也不捞沉底的');
+    assert.equal(recollectInjection(doc, { ...settings, recollectCooldown: 0 }, snapshot, { recalledAt: new Map(first.ids.map(id => [id, 999])) }).text.includes('初见'), true, '冷却设 0：回暖后照心境带');
 });

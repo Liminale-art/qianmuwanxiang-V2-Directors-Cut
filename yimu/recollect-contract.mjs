@@ -1,5 +1,5 @@
 // 角色记忆（亲历片段）：故事里的人各自亲身记得的片段——第一人称、只写此人当时看到听到感到的，
-// 带情绪与强度、勾起它的感官细节、当时在场的人；新的事让某人对旧片段有了新的理解时，另加「后来才明白」，原片段不改。
+// 带情绪与强度、勾起它的感官细节、当时在场的人；新的事让某人对旧片段有了新的理解时，另加「后知后觉」（旧称「后来才明白」），原片段不改。
 // 记谁：角色与用户一直记；其他人在两批以上的总结里出现过就记（常驻），另可手动设「常驻」或「不记」（用户 2026-11-30）。
 // 只有数据规则，前后端共用。
 const fail = message => { throw Object.assign(new Error(message), { status: 400, statusCode: 400 }); };
@@ -9,7 +9,10 @@ const idOf = value => { need(typeof value === 'string' && /^[a-zA-Z0-9_-]{1,100}
 const stamp = value => { need(Number.isSafeInteger(value) && value >= 0, '亲历片段的记录时间无效'); return value; };
 const floorOf = value => { need(Number.isSafeInteger(value) && value >= 1, '亲历片段的楼层无效'); return value; };
 
-export const RECOLLECT_LIMITS = Object.freeze({ fragments: 600, people: 200, batch: 12, text: 120, gist: 40, cue: 16, cues: 3, with: 8, notes: 3, note: 80, batches: 20 });
+// fragments 是能存的硬上限；平时按设置「最多保留片段」（RECOLLECT_KEEP）收，满了按 trimRecollect 的先后删。
+export const RECOLLECT_LIMITS = Object.freeze({ fragments: 20000, people: 200, batch: 12, text: 120, gist: 40, cue: 16, cues: 3, with: 8, notes: 3, note: 80, batches: 20 });
+/** 「最多保留片段」（用户 2026-12-11）：默认 1000，可调到 100–20000（有上万层的长聊天）。 */
+export const RECOLLECT_KEEP = Object.freeze({ fallback: 1000, min: 100, max: RECOLLECT_LIMITS.fragments });
 export const RECOLLECT_OPERATIONS = Object.freeze(['memRecord', 'memEdit', 'memRemove', 'memPerson']);
 /** 情绪只认这几种，好拿来比「心境相近」。一段记忆可以叠几种（用户 2026-11-30：情绪有复杂度），按轻重排，至多三种。 */
 export const FEELS = Object.freeze(['喜', '怒', '哀', '惧', '惊', '羞', '念', '安', '厌']);
@@ -26,6 +29,20 @@ const text = (value, limit, label, { empty = false } = {}) => {
     return result;
 };
 export const personKey = name => String(name || '').normalize('NFKC').replace(/\s+/g, '').toLowerCase();
+/**
+ * 模型写的名字常常是简称（角色卡叫「林墨白」，正文与模型都写「墨白」；卡名带姓氏、模型只写名）。
+ * 与角色、用户的名字对得上就算同一个人：完全相同；或是卡名里用空格、间隔号分开的一段；
+ * 或都是汉字、短的那个至少两字且包含在长的里、长短只差一两个字。对不上的照原样当作别人。
+ */
+export function sameName(name, full) {
+    const a = personKey(name), b = personKey(full);
+    if (!a || !b) return false;
+    if (a === b) return true;
+    const parts = value => String(value || '').normalize('NFKC').split(/[\s·・•.,，、_\-]+/).map(personKey).filter(part => part.length >= 2);
+    if (parts(full).includes(a) || parts(name).includes(b)) return true;
+    const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+    return /^\p{Script=Han}+$/u.test(long) && short.length >= 2 && long.length - short.length <= 2 && long.includes(short);
+}
 const names = (value, limit, each, label) => {
     const list = value ?? [];
     need(Array.isArray(list) && list.length <= limit, `${label}无效`);
@@ -88,6 +105,27 @@ export function tracked(recollect, name, { char = '', user = '' } = {}) {
     return Boolean(person && !person.mute && (person.pin || person.batches.length >= STEADY_BATCHES));
 }
 
+/**
+ * 超过「最多保留片段」时删哪些（用户 2026-12-11：先删非主角的、难忘程度低的，逐级往上）。
+ * 先后：非主角 1–2 → 非主角 3 → 主角 1–2 → 主角 3 → 非主角 4–5 → 主角 4–5；同一级里先删楼层早的。
+ * 主角＝角色与用户（简称也算）。用户自己写或改过的（own）从不自动删，只剩它们时可以超过上限。
+ */
+export function trimRecollect(fragments, keep = RECOLLECT_KEEP.fallback, main = []) {
+    const over = fragments.length - keep;
+    if (over <= 0) return fragments;
+    const isMain = who => main.some(name => sameName(who, name));
+    const tier = item => (isMain(item.who) ? [2, 3, 5] : [0, 1, 4])[item.strength <= 2 ? 0 : item.strength === 3 ? 1 : 2];
+    const drop = new Set(fragments.filter(item => !item.own).map(item => ({ item, tier: tier(item) }))
+        .sort((a, b) => a.tier - b.tier || a.item.floor - b.item.floor || a.item.at - b.item.at).slice(0, over).map(row => row.item.id));
+    return fragments.filter(item => !drop.has(item.id));
+}
+const keepOf = op => {
+    if (op.keep === undefined) return RECOLLECT_KEEP.fallback;
+    need(Number.isSafeInteger(op.keep) && op.keep >= RECOLLECT_KEEP.min && op.keep <= RECOLLECT_KEEP.max, '最多保留片段无效');
+    return op.keep;
+};
+const mainOf = op => names(op.main, 2, 40, '主角名字');
+
 function personFor(recollect, name) {
     let person = recollect.people.find(item => personKey(item.name) === personKey(name));
     if (!person) {
@@ -122,7 +160,7 @@ export function applyRecollectOperation(doc, op, opId) {
             if (person) person.batches = [...new Set([...person.batches, op.range.start])].sort((a, b) => a - b).slice(-RECOLLECT_LIMITS.batches);
         }
         recollect.fragments.sort((a, b) => a.floor - b.floor || a.at - b.at);
-        if (recollect.fragments.length > RECOLLECT_LIMITS.fragments) recollect.fragments = recollect.fragments.slice(-RECOLLECT_LIMITS.fragments);
+        recollect.fragments = trimRecollect(recollect.fragments, keepOf(op), mainOf(op));
         recollect.readTo = Math.max(recollect.readTo || 0, op.range.end);
     } else if (op.type === 'memEdit') {
         // 用户改一条或补记一条：记为用户写的，重新总结时不换掉。
@@ -136,6 +174,7 @@ export function applyRecollectOperation(doc, op, opId) {
             recollect.fragments.push(validateFragment({ ...fields, id: `${opId}_u`.slice(0, 100), floor: floorOf(op.floor), at, own: true }));
             recollect.fragments.sort((a, b) => a.floor - b.floor || a.at - b.at);
         }
+        recollect.fragments = trimRecollect(recollect.fragments, keepOf(op), mainOf(op));
         need(recollect.fragments.length <= RECOLLECT_LIMITS.fragments, '亲历片段已满，请先删掉一些');
     } else if (op.type === 'memRemove') {
         const before = recollect.fragments.length;
@@ -169,7 +208,7 @@ export function mergeRecollect(current, imported) {
     if (!imported) return current ? clone(current) : undefined;
     const base = current ? validateRecollect(current) : { fragments: [], people: [] }, extra = validateRecollect(imported);
     const ids = new Set(base.fragments.map(item => item.id)), keys = new Set(base.people.map(item => personKey(item.name)));
-    base.fragments = [...base.fragments, ...extra.fragments.filter(item => !ids.has(item.id))].sort((a, b) => a.floor - b.floor || a.at - b.at).slice(-RECOLLECT_LIMITS.fragments);
+    base.fragments = trimRecollect([...base.fragments, ...extra.fragments.filter(item => !ids.has(item.id))].sort((a, b) => a.floor - b.floor || a.at - b.at), RECOLLECT_LIMITS.fragments);
     base.people = [...base.people, ...extra.people.filter(item => !keys.has(personKey(item.name)))].slice(0, RECOLLECT_LIMITS.people);
     if (!base.readTo && extra.readTo) base.readTo = extra.readTo;
     return emptyRecollect(base) ? undefined : validateRecollect(base);
