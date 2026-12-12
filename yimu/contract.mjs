@@ -16,8 +16,8 @@ export {recallBlockReason, excerptDependenciesValid} from './recall-contract.mjs
 // Shared contract file is copied to both sides. Keep VERSION as the legacy
 // service alias for existing data/tests; UI and packaging use the explicit
 // FRONTEND_VERSION/SERVICE_VERSION names below.
-export const FRONTEND_VERSION = '0.8.99';
-export const SERVICE_VERSION = '0.8.46';
+export const FRONTEND_VERSION = '0.8.100';
+export const SERVICE_VERSION = '0.8.47';
 export const VERSION = SERVICE_VERSION;
 // Floors are 1-based internally and in storage (floor N = messages[N - 1]); ST numbers
 // its messages from #0. Every floor number shown to the user goes through shownFloor so
@@ -158,7 +158,22 @@ export function validateObservations(value) {
     const ids = new Set();
     return value.map(item => { const result = validateObservation(item); requireThat(!ids.has(result.id), '痕迹标识重复'); ids.add(result.id); return result; });
 }
-/** 从模型返回里取痕迹：格式不对的逐条丢掉，从不因为它让整次总结失败。 */
+/** 模型写的故事时间：去空白、至多 60 字；「不明」「未知」之类当作没写。 */
+export const storyDateText = value => { const text = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, 60) : ''; return /^(?:无|不明|不明确|未知|不详|空|留空|none|unknown|n\/a)?$/i.test(text) ? '' : text; };
+/**
+ * 模型没写时间时，从切片的场景里取这一层的日期：先找依据楼层含这一层、此刻正在发生的那一场（回忆、梦里的日子不算），
+ * 再退到这一层之前最近的一场正在发生的。原先取切片里第一个写了日期的场景，切片跨了几天或开头是回忆时会错。
+ */
+export function sceneDate(slices, floor) {
+    const slice = (slices || []).find(entry => entry?.source?.start <= floor && entry.source.end >= floor);
+    const scenes = (slice?.scenes || []).filter(scene => scene?.date && (!scene.nature || scene.nature === 'present' || scene.nature === 'unknown'));
+    const floorsOf = scene => (Array.isArray(scene?.evidence?.floors) ? scene.evidence.floors : []).filter(Number.isSafeInteger);
+    const here = scenes.find(scene => floorsOf(scene).includes(floor));
+    if (here) return String(here.date).slice(0, 60);
+    const before = scenes.map(scene => ({ scene, at: Math.max(-1, ...floorsOf(scene).filter(n => n <= floor)) })).filter(row => row.at >= 0).sort((a, b) => b.at - a.at)[0];
+    return String(before?.scene.date || (scenes.length === 1 ? scenes[0].date : '')).slice(0, 60);
+}
+/** 从模型返回里取痕迹：格式不对的逐条丢掉，从不因为它让整次总结失败。date：模型照原文写的这一刻的故事时间（没写为空）。 */
 export function parseObservations(response, { start = 1, end = Infinity } = {}) {
     let parsed;
     try { parsed = JSON.parse(String(response || '').trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/, '$1')); } catch { return []; }
@@ -170,7 +185,8 @@ export function parseObservations(response, { start = 1, end = Infinity } = {}) 
         const floor = Number.isSafeInteger(item?.floor) && item.floor >= start && item.floor <= end ? item.floor : null;
         if (!about || !text || floor === null || seen.has(`${about}\n${text}`)) return [];
         seen.add(`${about}\n${text}`);
-        return [{ about, text, floor, n: index + 1 }];
+        const date = storyDateText(item?.date);
+        return [{ about, text, floor, n: index + 1, ...(date ? { date } : {}) }];
     }).slice(0, OBSERVATION_BATCH);
 }
 export function validateDocument(raw) {

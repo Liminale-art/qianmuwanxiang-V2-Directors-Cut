@@ -1,4 +1,4 @@
-import { SERVICE_VERSION, DEFAULTS, shownFloor, bindingKey, effectiveSettings, fingerprintMessages, sourceMatches, parseObservations } from './contract.mjs';
+import { SERVICE_VERSION, DEFAULTS, shownFloor, bindingKey, effectiveSettings, fingerprintMessages, sourceMatches, parseObservations, sceneDate } from './contract.mjs';
 import { buildPlan, inspectSources, nextBatch, autoProgress, parseSummary, summaryPrompt, planManualRange, manualBatchFloors, initialRangePreview, estimateTokens, hiddenFloorsFor, autoBacklog, BACKLOG_ASK_FLOORS, fillPlan, sourceRows, observationProtocol } from './core.mjs';
 import { nextStage, parseStage, stagePrompt, planStageRange } from './layers.mjs';
 import { stageSourceFromParents } from './stage-contract.mjs';
@@ -634,8 +634,8 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 let observed = [];
                 if (names?.char && !controller.signal.aborted && !disposed && !localStops.has(key)) {
                     try {
-                        const dateOf = floor => slices.find(entry => entry.source.start <= floor && entry.source.end >= floor)?.scenes?.find(scene => scene?.date)?.date || '';
-                        observed = parseObservations(response, { start: batch.start, end: batch.end }).map(({ n, ...item }) => { const date = dateOf(item.floor); return date ? { ...item, date: date.slice(0, 60) } : item; });
+                        // 痕迹的时间：模型照原文写的那一刻（状态栏也算）；没写才取盖住那一层的场景日期。
+                        observed = parseObservations(response, { start: batch.start, end: batch.end }).map(({ n, ...item }) => { const date = item.date || sceneDate(slices, item.floor); return date ? { ...item, date } : item; });
                         const stale = (jobDocument.observations || []).some(item => item.floor >= batch.start && item.floor <= batch.end);
                         if (observed.length || stale) { const result = await change(binding, { id: id(), type: 'observe', items: observed, range: { start: batch.start, end: batch.end }, at: Date.now() }); jobDocument = result.document; }
                     } catch (error) { observed = []; console.warn('[忆幕] 印象未存入：', error?.message || error); }
@@ -912,8 +912,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                     if (log?.id) note(() => journal.update(log.id, { raw: response, responseTokens: estimateTokens(response), durationMs: Date.now() - log.started }));
                     if (stopped()) break;
                     const slices = fresh.document.entries.filter(entry => entry.kind === 'summary' && entry.status === 'active' && !entry.origin && entry.source);
-                    const dateOf = floor => slices.find(entry => entry.source.start <= floor && entry.source.end >= floor)?.scenes?.find(scene => scene?.date)?.date || '';
-                    const traces = observation ? parseObservations(response, batch).map(item => { const date = dateOf(item.floor); return date ? { ...item, date: date.slice(0, 60) } : item; }) : [];
+                    const traces = observation ? parseObservations(response, batch).map(({ n, ...item }) => { const date = item.date || sceneDate(slices, item.floor); return date ? { ...item, date } : item; }) : [];
                     const events = chronicle ? parseChronicle(response, batch, slices) : [];
                     if (traces.length) await change(binding, { id: id(), type: 'observe', items: traces, range: { start: batch.start, end: batch.end }, at: Date.now() });
                     if (events.length) await change(binding, { id: id(), type: 'heartDiary', at: Date.now(), impressions: [], events, used: [] });
@@ -1063,10 +1062,10 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         closeLog(log, { status: 'success', ...(read.items.length ? { memories: read.items.length } : {}) });
         recollectWarned = false;
     }
-    // 存照记在哪一天：最近一条带剧情日期的切片的日期；没有就用今天。
+    // 存照记在哪一天：最近一条带剧情日期的切片里，离它末尾最近、此刻正在发生的那一场的日期；没有就用今天。
     const storyDay = document => {
-        const dated = (document?.entries || []).filter(entry => entry.kind === 'summary' && entry.status === 'active' && entry.source)
-            .sort((a, b) => b.source.end - a.source.end).map(entry => entry.scenes?.find(scene => scene?.date)?.date).find(Boolean);
+        const slices = (document?.entries || []).filter(entry => entry.kind === 'summary' && entry.status === 'active' && entry.source);
+        const dated = slices.sort((a, b) => b.source.end - a.source.end).map(entry => sceneDate([entry], entry.source.end)).find(Boolean);
         return String(dated || realDay(Date.now())).slice(0, 60);
     };
 

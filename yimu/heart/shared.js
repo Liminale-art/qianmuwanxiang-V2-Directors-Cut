@@ -285,16 +285,16 @@ function sheetFields(kind, item) {
         ? `<textarea name="${name}" rows="4" placeholder="${hint}">${esc(value)}</textarea>` : `<input name="${name}" value="${esc(value)}" placeholder="${hint}">`}</label>`;
     if (kind === 'event') return field('title', '标题', item?.title || '', { hint: '不超过十二字的短名' }) + field('text', '内容', item?.text || '', { area: true })
         + field('date', '故事日期', item?.date || '', { hint: '可不填' }) + field('floor', '楼层', item ? Math.max(0, (item.floor || 1) - 1) : '', { hint: '发生在第几层，可不填' });
-    // 存照与心迹也带故事日期（用户 2026-11-30）；印象（trace）只有写的是谁与内容。
+    // 存照与心迹也带故事日期（用户 2026-11-30）；待凝定里的印象（trace）也带（用户 2026-12-11）。
     const story = field('date', '故事日期', item?.story || '', { hint: '可不填' });
     if (kind === 'thought') return field('about', '写的是谁', item?.who || '', { hint: '对方、自己，或书名' }) + field('text', '内容', item?.say || '', { area: true }) + story
         + (item ? '' : field('floor', '楼层', '', { hint: '写在第几层之后，可不填' }));
-    return field('about', '写的是谁', item?.about || '', { hint: '人名' }) + field('text', '内容', item?.say || '', { area: true }) + (kind === 'trace' ? '' : story);
+    return field('about', '写的是谁', item?.about || '', { hint: '人名' }) + field('text', '内容', item?.say || '', { area: true }) + story;
 }
 // 要改的那一条。「待凝定的印象」里的痕迹（trace）和还没凝定的印象（impression）在 loose 里，字段名换成小纸条认的样子。
 function sheetItem(kind, id) {
     const loose = (kind === 'trace' || kind === 'impression') && YM.raw.loose.find(entry => entry.kind === kind && entry.id === id);
-    if (loose) return { item: { about: loose.about, say: loose.text }, name: '印象' };
+    if (loose) return { item: { about: loose.about, say: loose.text, story: loose.story || '' }, name: '印象' };
     const item = ({ impression: YM.raw.impressions, thought: YM.raw.thoughts, event: YM.raw.events }[kind] || []).find(entry => entry.id === id);
     return item ? { item, name: SHEET_KINDS.find(([key]) => key === kind)[1] } : null;
 }

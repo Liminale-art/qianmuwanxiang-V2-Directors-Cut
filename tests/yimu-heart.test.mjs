@@ -303,12 +303,12 @@ test('「待凝定的印象」: each item gets a pen next to its ×, the title g
         assert.deepEqual(box.children[0].dataset, { edKind: rm.dataset.rmKind, edId: rm.dataset.rmId });
     }
     assert.deepEqual(title.children.map(node => [node.className, node.textContent]), [['ym-bind', '凝成存照'], ['ym-clear-loose', '清空']]);
-    // 改：痕迹与还没凝定的印象都按原来的字段（写的是谁、内容）放进小纸条。
-    assert.deepEqual(page.sheetItem('trace', 't1'), { item: { about: '乙', say: '她又点了辣的。' }, name: '印象' });
-    assert.deepEqual(page.sheetItem('impression', 'i9'), { item: { about: '丙', say: '他好像在等谁。' }, name: '印象' });
+    // 改：痕迹与还没凝定的印象都按原来的字段（写的是谁、内容、故事日期）放进小纸条。
+    assert.deepEqual(page.sheetItem('trace', 't1'), { item: { about: '乙', say: '她又点了辣的。', story: '' }, name: '印象' });
+    assert.deepEqual(page.sheetItem('impression', 'i9'), { item: { about: '丙', say: '他好像在等谁。', story: '' }, name: '印象' });
     assert.equal(page.sheetItem('impression', 'i1').name, '存照', '存照里的那条叫存照');
     assert.equal(page.sheetItem('trace', 'nope'), null);
-    assert.deepEqual([...page.sheetFields('trace', page.sheetItem('trace', 't1').item).matchAll(/name="(\w+)"/g)].map(match => match[1]), ['about', 'text']);
+    assert.deepEqual([...page.sheetFields('trace', page.sheetItem('trace', 't1').item).matchAll(/name="(\w+)"/g)].map(match => match[1]), ['about', 'text', 'date']);
     // 清空：点一下变「再点清空」，点别处收回；再点才发，这一栏处理中，存照不动。
     click(title.children[1]);
     assert.deepEqual([title.children[1].textContent, sent.length], ['再点清空', 0]);

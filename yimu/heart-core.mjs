@@ -2,7 +2,7 @@
 // 主模型顺带写的那则心迹的要求与摘取，以及开了注入时带进请求的那一小段。数据规则在 heart-contract.mjs。
 import { composePrompt, heartNotePrompt, heartChroniclePrompt, heartDiaryPrompt } from './prompt-settings.mjs';
 import { heartOf, gradeOf, SURE_WORDS, HEART_LIMITS, citedTraces } from './heart-contract.mjs';
-import { recallCooldownOf } from './contract.mjs';
+import { recallCooldownOf, sceneDate, storyDateText } from './contract.mjs';
 
 export const HEART_TAG = '忆幕之心迹';
 /** 攒够这么多条没看过的痕迹，就值得单独整理一次日记（阶段总结完成时不论多少都整理）。 */
@@ -36,9 +36,9 @@ export function diaryPrompt(settings, names, work) {
             `新痕迹：${JSON.stringify(work.traces.map((item, index) => ({ n: index + 1, about: item.about, text: item.text, day: traceDay(item) })))}`);
     }
     if (work.slices.length) {
-        parts.push(`"events":[{"title":"不超过12字的短名","text":"一两句，不超过${settings.chronicleChars || 90}字","floor":依据所在楼层整数}]`);
+        parts.push(`"events":[{"title":"不超过12字的短名","text":"一两句，不超过${settings.chronicleChars || 90}字","date":"这件事的故事日期，所给记忆里写明了就照写，否则用空字符串","floor":依据所在楼层整数}]`);
         data.push(`已有年表：${JSON.stringify(work.heart.events.slice(-60).map(item => ({ title: item.title, floor: item.floor })))}`,
-            `记忆：${JSON.stringify(work.slices.map(entry => ({ start: entry.source.start, end: entry.source.end, date: entry.scenes?.find(scene => scene?.date)?.date || '', text: entry.text })))}`);
+            `记忆：${JSON.stringify(work.slices.map(entry => ({ start: entry.source.start, end: entry.source.end, dates: [...new Set((entry.scenes || []).filter(scene => scene?.date && (!scene.nature || scene.nature === 'present' || scene.nature === 'unknown')).map(scene => scene.date))], text: entry.text })))}`);
     }
     const rules = [`输出一个JSON对象，不用Markdown：{${parts.join(',')}}。`];
     if (work.traces.length) rules.push('每条新痕迹至多归入一条印象；归不进已有印象的可以新开一条，哪怕暂时只有它一条依据——它会先留着，等别的日子再看见。impressions 只列这次有新痕迹归入或需要改口的，没有就返回空数组。');
@@ -55,7 +55,7 @@ export function chronicleAsk(settings, names, document) {
     if (!guide) return null;
     return {
         // 衔接语是用户 2026-11-21 的修订稿；中间接用户可编辑的「关系年表」提示词，末尾是固定的格式。
-        protocol: fill(`另外返回"events"字段：从本次正文中提取 0–${CHRONICLE_PER_BATCH} 条关系年表节点。节点覆盖各类具备里程碑意义的首次事件（如首次正式接触、首次进入新环境、确认关系等）与仪式性事件（如婚礼）；仅收录本次正文内明确发生的内容，日常相处不计入；已录入既有年表的节点不再重复输出，无符合条件的节点则返回空数组。\n${guide}\n格式：{"title":"不超过12字的短名","text":"一两句，不超过${settings.chronicleChars || 90}字","floor":依据所在楼层整数}。`, names),
+        protocol: fill(`另外返回"events"字段：从本次正文中提取 0–${CHRONICLE_PER_BATCH} 条关系年表节点。节点覆盖各类具备里程碑意义的首次事件（如首次正式接触、首次进入新环境、确认关系等）与仪式性事件（如婚礼）；仅收录本次正文内明确发生的内容，日常相处不计入；已录入既有年表的节点不再重复输出，无符合条件的节点则返回空数组。\n${guide}\n格式：{"title":"不超过12字的短名","text":"一两句，不超过${settings.chronicleChars || 90}字","date":"这件事的故事日期与时间，照原文写（状态栏里写明的也算），原文没写就用空字符串","floor":依据所在楼层整数}。`, names),
         // 参照最近两段阶段总结：看得到前情，才判断得出这一段算不算关系上的节点。
         data: [`已有年表：${JSON.stringify(heartOf(document).events.slice(-60).map(item => ({ title: item.title, floor: item.floor })))}`,
             ...((document?.entries || []).filter(entry => entry.kind === 'stage' && entry.status === 'active').slice(-2).map(entry => `前情（阶段总结）：${JSON.stringify({ title: entry.title || '', text: entry.text })}`))].join('\n'),
@@ -76,8 +76,8 @@ export function parseChronicle(response, { start, end }, slices = []) {
         const floor = Number.isSafeInteger(item?.floor) && item.floor >= start && item.floor <= end ? item.floor : null;
         if (!title || !text || text.length > 600 || floor === null || seen.has(`${floor}\n${title}`)) return [];
         seen.add(`${floor}\n${title}`);
-        const date = slices.find(entry => entry.source.start <= floor && entry.source.end >= floor)?.scenes?.find(scene => scene?.date)?.date;
-        return [{ title, text, floor, ...(date ? { date: String(date).slice(0, 60) } : {}) }];
+        const date = storyDateText(item?.date) || sceneDate(slices, floor);
+        return [{ title, text, floor, ...(date ? { date } : {}) }];
     }).slice(0, CHRONICLE_PER_BATCH);
 }
 
@@ -110,8 +110,8 @@ export function parseDiary(response, work) {
         const floor = Number.isSafeInteger(item?.floor) && item.floor >= first && item.floor <= last ? item.floor : null;
         if (!title || !text || text.length > 600 || floor === null || seen.has(`${floor}\n${title}`)) return [];
         seen.add(`${floor}\n${title}`);
-        const date = work.slices.find(entry => entry.source.start <= floor && entry.source.end >= floor)?.scenes?.find(scene => scene?.date)?.date;
-        return [{ title, text, floor, ...(date ? { date: String(date).slice(0, 60) } : {}) }];
+        const date = storyDateText(item?.date) || sceneDate(work.slices, floor);
+        return [{ title, text, floor, ...(date ? { date } : {}) }];
     }).slice(0, CHRONICLE_ITEMS);
     return { impressions, events };
 }

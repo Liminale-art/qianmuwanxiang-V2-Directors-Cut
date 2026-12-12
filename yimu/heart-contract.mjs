@@ -176,6 +176,8 @@ export function applyHeartOperation(doc, op, opId) {
         need(trace, '这一条已经不在了');
         if (op.about !== undefined) trace.about = str(op.about, 120, '写的是谁');
         trace.text = str(op.text, 300, '痕迹');
+        // 故事日期：给了空的就去掉。
+        if (op.date !== undefined) { if (op.date === '') delete trace.date; else trace.date = str(op.date, 60, '故事日期'); }
         return;
     } else if (op.type === 'heartRevert') {
         // 某一层起的回复被删掉了：那些回复里写下的心迹与存照一并撤回，问过的进度退回到删掉之前。

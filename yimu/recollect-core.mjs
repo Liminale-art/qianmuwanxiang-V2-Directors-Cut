@@ -9,6 +9,7 @@ import { recollectOf, tracked, personKey, sameName, FEELS, FEELS_MAX, feelsOf, R
 import { recollectPrompt, composePrompt } from './prompt-settings.mjs';
 import { filterContextText } from './context-filter.mjs';
 import { asksToRemember } from './decay.mjs';
+import { sceneDate, storyDateText } from './contract.mjs';
 
 const plain = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
 /** 名字是角色或用户的简称时换成他们的正式名字（与名单、页面分组、知情边界用同一个名字）。 */
@@ -104,20 +105,6 @@ export function recollectAsk(settings, names, document, { alone = false, span = 
     };
 }
 
-/**
- * 片段没带日期时从切片的场景里取：先找依据楼层含这一层、此刻正在发生的那一场（回忆、梦里的日子不算），
- * 再退到这一层之前最近的一场正在发生的。原先取切片里第一个写了日期的场景，切片跨了几天或开头是回忆时会错。
- */
-export function sceneDate(slices, floor) {
-    const slice = (slices || []).find(entry => entry?.source?.start <= floor && entry.source.end >= floor);
-    const scenes = (slice?.scenes || []).filter(scene => scene?.date && (!scene.nature || scene.nature === 'present' || scene.nature === 'unknown'));
-    const floorsOf = scene => (Array.isArray(scene?.evidence?.floors) ? scene.evidence.floors : []).filter(Number.isSafeInteger);
-    const here = scenes.find(scene => floorsOf(scene).includes(floor));
-    if (here) return here.date;
-    const before = scenes.map(scene => ({ scene, at: Math.max(-1, ...floorsOf(scene).filter(n => n <= floor)) })).filter(row => row.at >= 0).sort((a, b) => b.at - a.at)[0];
-    return before?.scene.date || (scenes.length === 1 ? scenes[0].date : '');
-}
-
 /** 从切片总结的返回里读出亲历片段。返回 { items, later, seen }：items 只留要记的人（算上这一批的出现），seen 是这一批出现过的名字。caps：每人与合计的条数（recollectCaps）。 */
 export function parseRecollect(response, { start, end }, names, document, slices = [], caps = recollectCaps(end - start + 1)) {
     const parsed = parseJson(response);
@@ -135,7 +122,7 @@ export function parseRecollect(response, { start, end }, names, document, slices
         const strength = Number.isSafeInteger(item?.strength) ? Math.min(5, Math.max(1, item.strength)) : 3;
         if (!who || !text || floor === null || (taken.get(personKey(who)) || 0) >= caps.each || !tracked(counted, who, names)) return [];
         taken.set(personKey(who), (taken.get(personKey(who)) || 0) + 1);
-        const date = clip(item?.date, 60) || sceneDate(slices, floor);
+        const date = storyDateText(item?.date) || sceneDate(slices, floor);
         return [{ who, text, gist: clip(item.gist, RECOLLECT_LIMITS.gist), strength, cues: list(item.cues, RECOLLECT_LIMITS.cues, RECOLLECT_LIMITS.cue), with: [...new Set(list(item.with, RECOLLECT_LIMITS.with, 40).map(named))],
             floor, ...((feels => feels.length ? { feels } : {})(feelsOf(Array.isArray(item.feels) ? item.feels : [item.feel]))), ...(date ? { date: String(date).slice(0, 60) } : {}) }];
     }).slice(0, Math.min(caps.total, RECOLLECT_LIMITS.batch));
@@ -193,4 +180,4 @@ export function recollectInjection(document, settings, snapshot, { type = '', re
     return { ids: picks.map(({ item }) => `rec:${item.id}`),
         text: `<yimu_recall>\n以下是故事里的人各自亲身记得的片段：只是此人当时看到、听到、感到的，未必是全部真相；每个人只知道自己经历过的事，不知道别人的。只在自然的时候影响此人的言行与心绪，不照着复述。\n${lines.join('\n')}\n</yimu_recall>` };
 }
-export { STEADY_BATCHES, sameName };
+export { STEADY_BATCHES, sameName, sceneDate };

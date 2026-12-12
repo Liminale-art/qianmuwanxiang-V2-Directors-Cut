@@ -378,7 +378,7 @@ function mergeScenes(a, b) {
 }
 
 /** 痕迹的输出协议（用户 2026-11-19 审定）。{{char}}／{{user}} 在发送前换成实际名字；没有角色名时不要痕迹。 */
-export const OBSERVATION_PROTOCOL = '另外返回 "traces"：0 到 3 条，记 {{char}} 在这段正文里留意到的、关于 {{user}} 或其他角色的事——习惯、偏好、在意的东西、反复出现的反应。每条不超过 20 字，以 {{char}} 的第一人称写，写明是关于谁；只写正文里看得见的，不推测原因、不下结论；没有值得记的就返回空数组。格式：{"about":"人名","text":"……","floor":依据所在楼层整数}。';
+export const OBSERVATION_PROTOCOL = '另外返回 "traces"：0 到 3 条，记 {{char}} 在这段正文里留意到的、关于 {{user}} 或其他角色的事——习惯、偏好、在意的东西、反复出现的反应。每条不超过 20 字，以 {{char}} 的第一人称写，写明是关于谁；只写正文里看得见的，不推测原因、不下结论；没有值得记的就返回空数组。格式：{"about":"人名","text":"……","date":"这一刻的故事日期与时间，照原文写（状态栏里写明的也算），原文没写就用空字符串","floor":依据所在楼层整数}。';
 export function observationProtocol(names) {
     const char = String(names?.char || '').trim(), user = String(names?.user || '').trim() || '用户';
     return char ? OBSERVATION_PROTOCOL.replaceAll('{{char}}', char).replaceAll('{{user}}', user) : '';

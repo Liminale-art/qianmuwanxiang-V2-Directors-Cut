@@ -46,7 +46,7 @@ export function heartData(state = {}, floors = null, { fillPer = FILL_BATCH_FLOO
     const graded = (heart.impressions || []).map(item => ({ item, sure: gradeOf(item) })), cited = citedTraces(heart), traceById = new Map(observations.map(item => [item.id, item]));
     const loose = [
         ...observations.filter(item => !item.used && !cited.has(item.id)).map(item => ({ kind: 'trace', id: item.id, about: item.about, text: item.text, day: dayOf(item), floor: item.floor, at: item.at, ...(item.date ? { story: item.date } : {}) })),
-        ...graded.filter(({ sure }) => sure === 0).map(({ item }) => ({ kind: 'impression', id: item.id, about: item.about, text: item.text, day: item.days.at(-1).day, at: item.updatedAt })),
+        ...graded.filter(({ sure }) => sure === 0).map(({ item }) => ({ kind: 'impression', id: item.id, about: item.about, text: item.text, day: item.days.at(-1).day, at: item.updatedAt, ...(item.date ? { story: item.date } : {}) })),
     ].sort((a, b) => b.at - a.at).slice(0, 60);
     return {
         char: state.snapshot?.name || '', user: state.snapshot?.userName || '', avatar: state.snapshot?.avatarUrl || '',
@@ -86,7 +86,7 @@ function heartFields(kind, raw = {}) {
     const floor = /^\d+$/.test(String(raw.floor ?? '').trim()) ? Number(raw.floor) + 1 : undefined;
     if (kind === 'event') return { title: line(raw.title, 60), text: line(raw.text, 600), date: line(raw.date, 60), ...(floor ? { floor } : {}) };
     return { about: line(raw.about, 120), text: line(raw.text, kind === 'thought' ? 2000 : kind === 'trace' ? 300 : 400), ...(kind === 'thought' && floor ? { floor } : {}),
-        ...(kind !== 'trace' && raw.date !== undefined ? { date: line(raw.date, 60) } : {}) };
+        ...(raw.date !== undefined ? { date: line(raw.date, 60) } : {}) };
 }
 
 export const HEART_EXPORT_FORMAT = 'yimu-heart';
