@@ -108,7 +108,7 @@ test('five slots: two entries on each side of the pointer fill the visible arc, 
 
 test('defocus: entries blur with distance through filter only, and the arc glow stays tight', () => {
   const module = readFileSync(new URL('../features/quick-wheel/qianmu-quick-dial.js', import.meta.url), 'utf8'), css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
-  assert.match(module, /node\.style\.filter = blur > 0\.05 \? `blur\(\$\{blur\.toFixed\(2\)\}px\)` : '';/, 'the pointed entry carries no filter at all');
+  assert.match(module, /put\(node, 'filter', blur > 0\.05 \? `blur\(\$\{blur\.toFixed\(1\)\}px\)` : ''\);/, 'the pointed entry carries no filter at all');
   assert.match(module, /opacity: 1, filter: 'none' \}, home = \{ transform: 'none' \};/, 'the logo slides in and out sharp');
   assert.match(css, /\.qm-dial-item \{[^}]*will-change: translate, opacity, filter;/);
   const glow = css.match(/\.qm-dial \.qm-dial-glow \{([^}]*)\}/)[1], wide = css.match(/\.qm-dial \.qm-dial-glow-wide \{([^}]*)\}/)[1];
@@ -183,4 +183,30 @@ test('wiring: same gestures as the hive (tap opens the panel, long press opens t
   assert.match(module, /scale\(\$\{\(from\.scale \/ grow\)\.toFixed\(3\)\}\)/, 'the slide starts at the floating entry size even when the logo entry is enlarged at the pointer');
   assert.match(css, /:is\(#story-director-quick-wheel, #qm-dial-leaving\)\.qm-dial\.qm-dial-right \.qm-dial-label \{ right: calc\(var\(--qd-r\) \+ 12px\); \}/, 'the name box sits outside the arc');
   assert.ok(JSON.parse(readFileSync(new URL('../release-files.json', import.meta.url), 'utf8')).files.includes('features/quick-wheel/qianmu-quick-dial.js'));
+});
+
+test('turning: one layout per frame, a fast mouse wheel never drops a slot, a trackpad turns continuously', () => {
+  const module = readFileSync(new URL('../features/quick-wheel/qianmu-quick-dial.js', import.meta.url), 'utf8');
+  assert.match(module, /view\.position = limit\(slide\.from - dy \/ view\.geo\.pitch\);\s*draw\(\);/, 'finger moves only queue a frame');
+  assert.match(module, /current\.drawing = requestAnimationFrame\(/);
+  assert.match(module, /if \(seen\[key\] === value\) return;/, 'unchanged entries are not restyled');
+  assert.match(module, /base = current\.heading \?\? nearest\(\)/, 'wheel notches add up while the dial is still settling');
+  assert.match(module, /if \(event\.deltaMode !== 0 \|\| Math\.abs\(px\) >= 50\) return step\(Math\.sign\(px\)\);/, 'a mouse wheel notch moves one slot');
+  assert.match(module, /current\.position = limit\(current\.position \+ px \/ current\.geo\.pitch\);[\s\S]{0,260}setTimeout\([\s\S]{0,160}settle\(nearest\(\)\);[\s\S]{0,40}WHEEL_IDLE\)/, 'a trackpad follows the fingers and snaps once it stops');
+  assert.match(module, /stopDraw\(current\);\s*clearTimeout\(current\.wheelIdle\);/, 'closing drops queued frames and timers');
+});
+
+test('opening: the panel starts building at the bottom of the dip instead of after the whole bounce', () => {
+  const module = readFileSync(new URL('../features/quick-wheel/qianmu-quick-dial.js', import.meta.url), 'utf8');
+  assert.match(module, /const PRESS_MS = 100;/);
+  assert.match(module, /chip\.animate\([\s\S]{0,200}\{ duration: 240, easing: 'ease-out' \}\);\s*setTimeout\(finish, PRESS_MS\);/);
+  assert.doesNotMatch(module, /motion\.onfinish = motion\.oncancel = finish;/);
+  assert.match(module, /settle\(target, \(\) => \{ if \(opens\) activate\(target\); \}, reduced\(\) \? 0 : opens \? SNAP_MS : 170\);/, 'snapping before an open is quicker');
+});
+
+test('docking limit: counts only entries present now and says how full the dial is', () => {
+  const source = readFileSync(new URL('../index.js', import.meta.url), 'utf8');
+  assert.match(source, /const used = quickWheelPrimaryItems\(\)\.length \+ quickDockRuntime\.size;/, 'records of plugins that are gone take no room');
+  assert.match(source, /toast\(`快捷盘收纳已达上限，目前 \$\{used\}\/\$\{QUICK_HIVE_SAFETY_LIMIT\}，请先解除一项收纳`, 'warning'\)/);
+  assert.doesNotMatch(source, /安全容量保护|quickDockReservedCount/);
 });

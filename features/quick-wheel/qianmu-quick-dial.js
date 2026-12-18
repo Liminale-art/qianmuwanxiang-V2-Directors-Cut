@@ -11,6 +11,9 @@ const GROW = 0.3;                     // 指针处入口放大的比例
 const DOT = 3.5;                      // 指针圆点半径
 const GAP = 9;                        // 弧线—圆点、圆点—入口之间的间距（两段相同）
 const HOME = '__home';
+const PRESS_MS = 100;                 // 点开入口时回缩到底的时刻：从这一刻开始打开面板
+const SNAP_MS = 130;                  // 拨动松手后停到最近一格、随即打开那一格的归位时长
+const WHEEL_IDLE = 140;               // 触控板滚动停下多久后归到最近一格
 const LEAVING_ID = 'qm-dial-leaving';   // 收起动画期间的 id：样式照常生效，但不再占用快捷盘图层的 id
 const DETACHABLE = new Set(['notes', 'assistant', 'floor']);   // 调用方没给 detachable 时的默认
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
@@ -125,6 +128,14 @@ export function createQuickDial({
     return { left: Number(vv?.offsetLeft || 0), top: Number(vv?.offsetTop || 0), width: Number(vv?.width || window.innerWidth), height: Number(vv?.height || window.innerHeight) };
   }
 
+  // 只在值真的变了时才写样式：拨动时每帧都要排一遍，没动的入口不再让浏览器重算。
+  function put(node, key, value) {
+    const seen = node._qd || (node._qd = {});
+    if (seen[key] === value) return;
+    seen[key] = value;
+    if (key === '--qd-grow') node.style.setProperty(key, value); else node.style[key] = value;
+  }
+
   function layout() {
     if (!view) return;
     const { geo, list, nodes, cyclic } = view, count = list.length, selected = quickDialSelected(view.position, count, cyclic);
@@ -134,12 +145,12 @@ export function createQuickDial({
       if (away >= SLOTS + 0.9) { if (!node.hidden) node.hidden = true; continue; }
       if (node.hidden) node.hidden = false;
       const angle = quickDialAngle(quickDialOffset(delta, geo), geo);
-      node.style.translate = `${(geo.sign * geo.ringX * Math.cos(angle)).toFixed(1)}px ${(geo.ringY * Math.sin(angle)).toFixed(1)}px`;
-      node.style.opacity = quickDialOpacity(delta).toFixed(3);
-      // 只改 filter：不触发布局。指针处不挂滤镜（filter 会让入口自身的毛玻璃底失去背景）。
+      put(node, 'translate', `${(geo.sign * geo.ringX * Math.cos(angle)).toFixed(1)}px ${(geo.ringY * Math.sin(angle)).toFixed(1)}px`);
+      put(node, 'opacity', quickDialOpacity(delta).toFixed(2));
+      // 只改 filter：不触发布局。指针处不挂滤镜（filter 会让入口自身的毛玻璃底失去背景）。模糊按 0.1px 取整，细小的变化不重画。
       const blur = quickDialBlur(delta);
-      node.style.filter = blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : '';
-      node.style.setProperty('--qd-grow', (1 + GROW * Math.max(0, 1 - Math.abs(delta))).toFixed(3));
+      put(node, 'filter', blur > 0.05 ? `blur(${blur.toFixed(1)}px)` : '');
+      put(node, '--qd-grow', (1 + GROW * Math.max(0, 1 - Math.abs(delta))).toFixed(3));
     }
     if (selected === view.selected) return;
     const first = view.selected < 0;
@@ -158,10 +169,23 @@ export function createQuickDial({
     return position < 0 ? position * 0.3 : position > last ? last + (position - last) * 0.3 : position;
   }
 
-  function settle(target, done) {
+  // 拨动与触控板滚动时，一帧只排一次：手机触屏与触控板一帧会来好几次移动，每次都排一遍白白多做。
+  function draw() {
+    if (!view || view.drawing) return;
+    const current = view;
+    current.drawing = requestAnimationFrame(() => { current.drawing = 0; if (view === current) layout(); });
+  }
+  function stopDraw(current = view) {
+    if (!current?.drawing) return;
+    cancelAnimationFrame(current.drawing);
+    current.drawing = 0;
+  }
+
+  function settle(target, done, duration = reduced() ? 0 : 170) {
     if (!view) return;
     cancelAnimationFrame(view.frame);
-    const current = view, from = view.position, started = performance.now(), duration = reduced() ? 0 : 170;
+    stopDraw();
+    const current = view, from = view.position, started = performance.now();
     current.root.classList.add('is-settling');
     const tick = now => {
       if (view !== current) return;
@@ -191,8 +215,10 @@ export function createQuickDial({
     const chip = current.nodes[at]?.firstElementChild;
     if (reduced() || typeof chip?.animate !== 'function') return finish();
     current.leaving = true;
-    const motion = chip.animate([{ transform: 'scale(1)' }, { transform: 'scale(.8)', offset: .42 }, { transform: 'scale(1.08)', offset: .8 }, { transform: 'scale(1)' }], { duration: 240, easing: 'ease-out' });
-    motion.onfinish = motion.oncancel = finish;
+    // 回缩到底就开始打开面板，弹回的后半段与轮盘淡出、面板出现同时进行（面板若要多搭一会儿，弹回仍在合成层上照常播），
+    // 不再等整段弹完才开始搭面板——那样弹完之后还要再空等一段。
+    chip.animate([{ transform: 'scale(1)' }, { transform: 'scale(.8)', offset: .42 }, { transform: 'scale(1.08)', offset: .8 }, { transform: 'scale(1)' }], { duration: 240, easing: 'ease-out' });
+    setTimeout(finish, PRESS_MS);
   }
 
   // 主面板入口在「logo 原位」与「盘上的格子」之间滑动。back=true 为收起时滑回。返回动画（没有可滑的则为 null）。
@@ -211,6 +237,8 @@ export function createQuickDial({
     if (!view) return;
     const current = view; view = null;
     cancelAnimationFrame(current.frame);
+    stopDraw(current);
+    clearTimeout(current.wheelIdle);
     current.stop();
     const done = () => { current.root.remove(); current.origin.classList?.remove('sd-wheel-away'); };
     // 立即让出快捷盘图层的身份与指针，盘面淡出、logo 滑回原位后再移除。
@@ -233,17 +261,17 @@ export function createQuickDial({
     if (!view || view.leaving) return;
     const dy = y - slide.startY;
     if (!slide.slid && Math.abs(dy) <= slop) return;
-    if (!slide.slid) { slide.slid = true; cancelAnimationFrame(view.frame); view.root.classList.add('is-sliding'); }
+    if (!slide.slid) { slide.slid = true; cancelAnimationFrame(view.frame); clearTimeout(view.wheelIdle); view.heading = null; view.root.classList.add('is-sliding'); }
     view.position = limit(slide.from - dy / view.geo.pitch);
-    layout();
+    draw();
   }
   function endSlide(slide, cancelled) {
     if (!view) return;
     view.root.classList.remove('is-sliding');
     if (!slide.slid) return;
     const target = cancelled ? slide.from : nearest();
-    const picked = quickDialSelected(target, view.list.length, view.cyclic);
-    settle(target, () => { if (!cancelled && picked !== slide.origin) activate(target); });
+    const picked = quickDialSelected(target, view.list.length, view.cyclic), opens = !cancelled && picked !== slide.origin;
+    settle(target, () => { if (opens) activate(target); }, reduced() ? 0 : opens ? SNAP_MS : 170);
   }
 
   function open(origin) {
@@ -363,11 +391,32 @@ export function createQuickDial({
       else close();
     };
     const cancel = event => up(event, true);
-    const step = by => { const next = nearest() + by; settle(view.cyclic ? next : clamp(next, 0, view.list.length - 1)); };
+    // 一格一格地走：转得快时目标格累加（还在归位途中的那一下也算数），不再因为四舍五入丢掉一格。
+    const step = by => {
+      const current = view, base = current.heading ?? nearest(), next = current.cyclic ? base + by : clamp(base + by, 0, current.list.length - 1);
+      current.heading = next;
+      settle(next, () => { if (view === current) current.heading = null; });
+    };
     const wheel = event => {
       if (!view || view.leaving) return;
       event.preventDefault();
-      step(Math.sign(event.deltaY));
+      const px = event.deltaY * (event.deltaMode === 1 ? 33 : event.deltaMode === 2 ? view.geo.pitch * 3 : 1);
+      if (!px) return;
+      // 鼠标滚轮一下一格；触控板是一串细小的滚动，跟着手连续转，停下片刻再归到最近一格。
+      if (event.deltaMode !== 0 || Math.abs(px) >= 50) return step(Math.sign(px));
+      const current = view;
+      cancelAnimationFrame(current.frame);
+      current.root.classList.remove('is-settling');
+      current.root.classList.add('is-sliding');
+      current.heading = null;
+      current.position = limit(current.position + px / current.geo.pitch);
+      draw();
+      clearTimeout(current.wheelIdle);
+      current.wheelIdle = setTimeout(() => {
+        if (view !== current || current.leaving) return;
+        current.root.classList.remove('is-sliding');
+        settle(nearest());
+      }, WHEEL_IDLE);
     };
     const key = event => {
       if (!view) return;

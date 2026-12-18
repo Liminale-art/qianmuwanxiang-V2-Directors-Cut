@@ -44,7 +44,7 @@ function fixture(overrides = {}, { absentDocks = [] } = {}) {
         body: { appendChild: layer => layers.set(layer.id, layer) },
     };
     const context = vm.createContext({
-        settings, document, QUICK_COMMANDS: QIANMU_HIVE_COMMANDS, QUICK_COMMAND_IDS: commandIds, QUICK_HIVE_SAFETY_LIMIT: 24,
+        settings, document, QUICK_COMMANDS: QIANMU_HIVE_COMMANDS, QUICK_COMMAND_IDS: commandIds, QUICK_HIVE_SAFETY_LIMIT: 24, QUICK_DOCK_RECORD_LIMIT: 64,
         DEFAULT_SETTINGS: { quickWheelCustomEnabled: defaultEnabled }, upgradeProseHiveCommands,
         isPlainObject: value => !!value && typeof value === 'object' && !Array.isArray(value),
         htmlEscape: escape, FLOAT_SIZE_MIN: 32, FLOAT_SIZE_MAX: 80,
