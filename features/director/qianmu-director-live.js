@@ -3,6 +3,7 @@ import { extractJson } from '../../qianmu-storyboard-utils.js?v=1.59.456';
 const FIELDS = {
   story_status: ['命运之脉', ['title', 'summary', 'current_arc']],
   quests: ['预演', ['title', 'content', 'description', 'trigger']],
+  affairs: ['幕后账本', ['title', 'owner', 'state', 'step']],
   character_dynamics: ['此间一人', ['title', 'name', 'content', 'description', 'current_goal', 'next_action']],
   npc_updates: ['各自人间', ['title', 'name', 'content', 'description', 'current_goal', 'next_action']],
   world_updates: ['世界回声', ['title', 'type', 'content', 'scope', 'timing']],

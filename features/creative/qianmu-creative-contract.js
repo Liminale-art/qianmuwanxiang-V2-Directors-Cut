@@ -1,8 +1,10 @@
 // Pure output contract. It checks structure and explicit empty/duplicate items,
 // not narrative truth or literary quality; those remain in the creative guidance.
 import { CREATIVE_COUNTS, CREATIVE_DETAIL_COUNTS, CREATIVE_SECTION_LABELS } from './qianmu-creative-prompts.js?v=1.59.484';
+import { ledgerItemProblem, LEDGER_INITIAL_MIN, LEDGER_STEPS_PER_RUN } from '../director/qianmu-director-ledger.js?v=1.59.689';
 
-const CORE_ARRAYS = ['quests', 'character_dynamics', 'npc_updates', 'chain_reactions', 'relation_undercurrents'];
+// 人物的事（原此间一人／各自人间／关系暗涌）改由幕后账本 affairs 交回增量，不再是每轮重写的栏目。
+const CORE_ARRAYS = ['quests', 'chain_reactions', 'affairs'];
 const WORLD_ARRAYS = ['world_chatter', 'factions', 'faction_relations', 'world_events'];
 const CARD_FIELDS = ['parallel_scene', 'interlude'];
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -13,7 +15,6 @@ const names = value => (Array.isArray(value) ? value : typeof value === 'string'
 const characterNames = options => Array.isArray(options.characterNames) ? options.characterNames
   : typeof options.characterName === 'string' && options.characterName.trim() ? [options.characterName.trim()] : [];
 const userNames = options => new Set(['user', '{{user}}', '<user>', '用户', ...names(options.personaNames)]);
-const charNames = options => new Set(['char', '{{char}}', '<char>', ...names(characterNames(options))]);
 const arrayValue = (plan, field) => field === 'story_status' ? plan.story_status?.directions : plan[field];
 function setArrayValue(plan, field, value) {
   if (field === 'story_status') {
@@ -29,6 +30,9 @@ const has = (item, ...keys) => keys.some(key => substantive(item?.[key]));
 const joined = (item, keys) => keys.map(key => Array.isArray(item?.[key])
   ? item[key].filter(value => typeof value === 'string').map(canonical).join('|')
   : canonical(item?.[key])).filter(Boolean).join('|');
+
+// options.ledgerIds：本轮账本里还在进行的事。没有或为空即账本为空，本轮须先开出一批。
+const ledgerOpen = options => Array.isArray(options.ledgerIds) && options.ledgerIds.length > 0;
 
 function enabled(field, options) {
   if (field === 'world_chatter') return options.worldChatterEnabled === true;
@@ -49,10 +53,8 @@ export function createCreativeSchema(options = {}) {
   const shape = {
     story_status: { title: 'Title for this run', current_arc: 'Current narrative thread', cycle: 'In-story date or time period, preferably a natural window or threshold; leave blank if unknown, do not advance it by generation count, and do not invent minute-level precision', directions: [{ horizon: 'near', title: 'Near-range trajectory anchored to a concrete upcoming time window (natural, not minute-precise)', content: "Definite candidate prose using a causal dramatic beat: named actor or group acts, another interest counters, and a verifiable new condition changes what someone can do, know, risk, keep, or lose; cross beyond USER/CHAR recap and stop at an observable action, object, exchange or changed circumstance, without a narrator explaining its significance or what the protagonist must face next" }, { horizon: 'far', title: 'Far-range trajectory anchored to a named later phase or threshold', content: 'A distinct long-form development with a natural time anchor, subplot or delayed consequence, setup/payoff or side-character life; write definite planned events rather than forecasts and leave unresolved USER choices open. Stop at the concrete change itself, not a summary of what the affair has now become or a conclusion supplied for the reader' }] },
     quests: [{ subject: 'Explicit person, group, or clearly named affair this preview concerns; never infer a person from the poetic title', title: 'Near-scene preview title', trigger: 'First of three linked third-person prose beats: write a standalone narrative sentence stating the established cause, access or limitation that lets this scene begin; use a natural sentence, not a XX time / trigger task notice', description: 'Second linked prose beat: continue from the condition into the concrete situation and its immediate consequence, naming the subject again when needed so this paragraph stands alone; this is the new opening beyond the source stopping point', inject_prompt: 'Third linked prose beat: write the first concrete action or line already entering the scene; prose, not an instruction to describe or arrange a scene, and no action decided for USER' }],
-    character_dynamics: [{ name: 'The CHAR who owns this affair; use an established name, never USER or an alias; group chats may include several CHARs', title: 'Title for 此间一人', content: "Standalone third-person prose naming CHAR and carrying an independent affair into concrete action or changed conditions; not a summary of the latest interaction with USER or a writing instruction. Convey feeling through action rather than a separate emotion field or summary" }],
-    npc_updates: [{ name: 'Other character name, excluding USER and every CHAR in the current chat; this supplies the subject prefix when a passage is inserted', role: `A concise but complete identity label, at most ${CREATIVE_DETAIL_COUNTS.roleChars.max} characters; not a biography`, current_goal: "Third-person prose about the named subject's present concern; the supplied subject prefix already identifies them, so do not restart with their name in every field", emotional_state: `A natural phrase for the current emotion, at most ${CREATIVE_DETAIL_COUNTS.emotionChars.max} characters; no padding to reach a minimum, explanation or compound sentence`, next_action: 'A specific next action, resulting change and natural conditions, readable with the subject prefix alone and flowing with adjacent selected fields; vary the opening without task instructions or routine reintroduction', hidden_agenda: 'Leave blank unless a concealed intention has a concrete basis; privacy or uncertainty alone does not imply malice or a conspiracy', relations: 'Third-person prose about actual ties; identify other participants and disambiguate subject changes without repeatedly naming the owner, not automatically USER or CHAR', inject_prompt: 'A short third-person opening beat using action, setting or clear reference to the prefixed subject; retain needed future conditions, name them only when needed for clarity, and do not declare an unadopted possibility a mainline fact' }],
     chain_reactions: [{ spark: 'Concrete cause from an established source or a clearly candidate, independently motivated new affair, relevant to the current narrative or valid world conditions; invention is not source evidence for a hidden link to USER', chain: "3–5 concise causal nodes joined by →, extending into a downstream consequence not yet present in the narrative. Track an effect into other lives or collective conditions through actions, resources, information, institutions or natural circumstances; identify needed conditions. Do not retell a story_status trajectory through individuals or divide its procedure into steps. The effect may stay local, widen, transfer or feed back without mandatory escalation. At least one chain starts in other people's own affairs and ends in their lives, without routing back to USER's identity, reputation, abilities or next encounter. Do not develop the USER–CHAR relationship" }],
-    relation_undercurrents: [{ parties: ['Exact name of participant one', 'Exact name of participant two; optionally add one third participant'], tone: 'Brief relationship tone', tension: 'One concise relational concern and its concrete expression', drift: 'Its practical effect or constrained next development; exclude the USER–CHAR pair even when a third person is added. At least two entries involve supporting people only' }],
+    affairs: [{ id: 'The existing id from 幕后账本 when updating an affair; leave blank to open a new one', owner: ['Exact name of the person whose own affair this is: a CHAR or another non-USER person. For an affair between people, list the 2–3 participants. Never USER or an alias'], title: 'One line naming the affair; required when opening, otherwise only when it changes', horizon: '近/中/远', state: '萌生/进行/搁置/可露/露过/了结/作废', step: 'What moved in this affair since its last recorded step: one definite third-person sentence of a concrete action, result or changed condition, not a recap, an inner monologue or a writing instruction; required when opening, blank when only the state or reveal plan changes', date: 'In-story date or period of this step; blank if unknown', known: ['Who knows the real cause; anyone else sees only the outward signs'], ripe_when: 'In natural language, the situation in which letting a little of it show would feel natural', ways: ['1–2 outward signs other people could notice, one sentence each: an action, object, message or scene; never the cause itself or an inner monologue. Required when state is 可露'], gates: { present: ['People who must be in the scene for a sign to show'], after: ['ids of affairs that must have shown or closed first'] }, priority: 'Integer 1–3; 1 is most pressing' }],
   };
   if (enabled('world_chatter', options)) shape.world_chatter = [{ text: 'A brief situated human voice: dialogue, self-talk, a call, complaint or joke, with just enough context to convey a life; not a clue report or pure ambient sound', who: 'The person or group whose voice is heard', where: 'Location' }];
   if (enabled('factions', options)) {
@@ -79,9 +81,12 @@ export function createCreativeSchema(options = {}) {
     const label = CREATIVE_SECTION_LABELS[field] || ({ factions: '世界格局: organizations', world_events: '世界格局: situations' })[field];
     return `${field} (${label}): ${count.max === count.min ? `exactly ${count.min}` : count.max ? `${count.min}–${count.max}` : `at least ${count.min}`} ${CARD_FIELDS.includes(field) ? 'complete card' : 'substantive entries'}`;
   });
+  quotas.push(ledgerOpen(options)
+    ? `affairs (${CREATIVE_SECTION_LABELS.affairs}): only the affairs that change in this run, reusing their ids; at most ${LEDGER_STEPS_PER_RUN} affairs take a new step; open a new affair only with a reason and within its owner's limit; no minimum`
+    : `affairs (${CREATIVE_SECTION_LABELS.affairs}): the ledger is empty, so open at least ${LEDGER_INITIAL_MIN} affairs already in motion, at least 1 owned by CHAR, each with its first step`);
   quotas.unshift("Across all enabled sections, do not turn USER's biography into a required causal theme. A personal link needs an established action, contact, shared stake or explicit source fact, and only within that source's actual scope: contact does not prove shared origin or another person's past. A newly invented intermediary, paraphrased motif or another candidate card is not independent evidence. Preserve supported personal connections while letting other people's stakes develop without returning to USER. Distinct wording alone does not create distinct causes.");
   const roleRule = names(characterNames(options)).length
-    ? `\nConfirmed CHAR names for this request: ${JSON.stringify(characterNames(options))}. Use a name from this list for character_dynamics.name; npc_updates covers other people. USER and aliases ${JSON.stringify(options.personaNames || [])} are excluded from both sections as the subject. They may appear in an interaction without becoming its subject.` : '';
+    ? `\nConfirmed CHAR names for this request: ${JSON.stringify(characterNames(options))}. Use these exact names as affairs.owner for CHAR's own affairs; other people own theirs under their own names. USER and aliases ${JSON.stringify(options.personaNames || [])} never own an affair. They may appear in an affair without becoming its owner.` : '';
   const formRule = options.interludeType === 'phone'
     ? phoneView === 'chat'
       ? `Phone form: at least ${CREATIVE_DETAIL_COUNTS.phoneMessages.min} messages; view_type is chat and conversation_kind is exactly ${phoneKind || 'direct or group'}${phoneKind ? ' for this request' : ''}. A direct exchange has exactly ${CREATIVE_DETAIL_COUNTS.phoneSpeakers.min} distinct speakers; a group exchange has at least ${CREATIVE_DETAIL_COUNTS.phoneSpeakers.min}. Exclude USER and every alias from both owner and senders. Output only this chat page, without posts.`
@@ -91,13 +96,12 @@ export function createCreativeSchema(options = {}) {
       : options.interludeType === 'vignette'
         ? `Vignette form (人间小传): type is vignette. Require title, character and content. character is one person already encountered in actual mainline narrative or valid memory, excluding CHAR names ${JSON.stringify(characterNames(options))} and USER with every alias ${JSON.stringify(options.personaNames || [])}; not an invented side-page person or a merely listed setting name. Output only third-person content: no entries, posts or messages. The story belongs to this person and stays within this card; it does not become mainline fact.`
       : `Forum form: at least ${CREATIVE_DETAIL_COUNTS.forumPosts.min} posts, each with ${CREATIVE_DETAIL_COUNTS.forumReplies.min}–${CREATIVE_DETAIL_COUNTS.forumReplies.max} replies. Adapt the fictional public exchange to the era rather than invent modern devices.`;
-  return `Return only one JSON object with the following field shapes (use the required counts below for the actual output). Write narrative text in the current chat's language; default to Chinese when no language is established. English instructions and field descriptions do not require English story output. Preserve JSON keys and enum values exactly.\n${JSON.stringify(shape, null, 2)}\n\n${quotas.join('\n')}\nThe story_status count applies to its directions array: exactly one horizon near and one horizon far. Near and far are temporal anchors, not camera distance: each direction names a natural time window or threshold and contains an actionable dramatic beat beyond the current recap. Do not invent minute-level precision unless it is established in the source. At least one direction begins with a non-USER, non-CHAR actor or group unless the source is explicitly closed. Every direction must change a concrete condition and end on a specific recoverable hook; do not use vague forecasts, personality summaries, task assignments, log-like next-step conclusions, or abstract uplift. Every preview requires an explicit subject. Preview paragraphs are ordered 发生条件 → 情境 → 落笔 and must read as three linked prose beats: the condition is a natural narrative opening rather than a timestamp trigger, the situation continues it, and the short opening action closes the fragment. Selectable narrative fields must stand alone as third-person prose with an identifiable subject and natural conditions, without model-written bracketed labels or instructions for writing. For NPC fields, the application supplies the name prefix: each passage must read independently with that prefix and flow when combined, not repeatedly reintroduce the owner; name people where a changed subject needs clarification. NPC role is a concise but complete identity label of at most ${CREATIVE_DETAIL_COUNTS.roleChars.max} characters. Only npc_updates may include emotional_state, a natural current-emotion phrase of at most ${CREATIVE_DETAIL_COUNTS.emotionChars.max} characters. Neither label has a minimum to pad toward: keep the essential identity or feeling, not a biography or compound explanation. character_dynamics must omit emotional_state and any separate emotion summary. Each ripple chain has 3–5 substantive nodes separated by →. Every relation uses an array of 2–3 exact participant names, chosen for the relationship and its narrative value rather than a required mix of group sizes; at least two relations include neither USER nor CHAR. A USER–CHAR pair remains excluded when a third person is present.\nFill faction_relations only from actual connections; do not force links or new additions. World events must include at least one non-USER, non-CHAR institutional, regional, neighborhood, trade, or public-service situation and must not duplicate a 命运之脉 trajectory. Report shortfalls honestly in limitations; reporting a shortfall does not satisfy the required count. Distinguish possibilities from established experiences. Write candidates concretely without turning them into mainline facts. Every preview provides a new opening, every CHAR entry carries an affair forward, and every ripple extends into a new downstream consequence; recaps and repeated emotional readings do not satisfy these purposes. 未映之幕, when enabled, is one independently readable 3–6 paragraph scene with a natural time/place anchor, a concrete turn and a specific ending; it is not a synopsis, branch analysis, or moral epilogue. Enduring world states and relationships can remain in force when their current effects add distinct information. Do not generate disabled sections. 未映之幕 and 幕间拾趣 are independent and have no narrative-injection fields. ${enabled('interlude', options) ? formRule + ' All generated fields are plain text, never HTML. Do not generate legacy theater/content cards.' : ''}${roleRule}`;
+  return `Return only one JSON object with the following field shapes (use the required counts below for the actual output). Write narrative text in the current chat's language; default to Chinese when no language is established. English instructions and field descriptions do not require English story output. Preserve JSON keys and enum values exactly.\n${JSON.stringify(shape, null, 2)}\n\n${quotas.join('\n')}\nThe story_status count applies to its directions array: exactly one horizon near and one horizon far. Near and far are temporal anchors, not camera distance: each direction names a natural time window or threshold and contains an actionable dramatic beat beyond the current recap. Do not invent minute-level precision unless it is established in the source. At least one direction begins with a non-USER, non-CHAR actor or group unless the source is explicitly closed. Every direction must change a concrete condition and end on a specific recoverable hook; do not use vague forecasts, personality summaries, task assignments, log-like next-step conclusions, or abstract uplift. Every preview requires an explicit subject. Preview paragraphs are ordered 发生条件 → 情境 → 落笔 and must read as three linked prose beats: the condition is a natural narrative opening rather than a timestamp trigger, the situation continues it, and the short opening action closes the fragment. Selectable narrative fields must stand alone as third-person prose with an identifiable subject and natural conditions, without model-written bracketed labels or instructions for writing. Each ripple chain has 3–5 substantive nodes separated by →. An affair belongs to its actual owner; an affair between people names its 2–3 participants, and the USER–CHAR relationship is not an affair, even with a third person added. Supporting people keep affairs and ties of their own, not only errands around USER or CHAR.\nFill faction_relations only from actual connections; do not force links or new additions. World events must include at least one non-USER, non-CHAR institutional, regional, neighborhood, trade, or public-service situation and must not duplicate a 命运之脉 trajectory. Report shortfalls honestly in limitations; reporting a shortfall does not satisfy the required count. Distinguish possibilities from established experiences. Write candidates concretely without turning them into mainline facts. Every preview provides a new opening, every affair step carries its affair forward, and every ripple extends into a new downstream consequence; recaps and repeated emotional readings do not satisfy these purposes. 未映之幕, when enabled, is one independently readable 3–6 paragraph scene with a natural time/place anchor, a concrete turn and a specific ending; it is not a synopsis, branch analysis, or moral epilogue. Enduring world states and relationships can remain in force when their current effects add distinct information. Do not generate disabled sections. 未映之幕 and 幕间拾趣 are independent and have no narrative-injection fields. ${enabled('interlude', options) ? formRule + ' All generated fields are plain text, never HTML. Do not generate legacy theater/content cards.' : ''}${roleRule}`;
 }
 
 /** Preserve legacy/unknown data; normalize only new section shapes and quests. */
 export function normalizeCreativeSections(plan, _options = {}) {
   const result = isObject(plan) ? clone(plan) : {};
-  const asItem = value => typeof value === 'string' ? { content: value } : value;
   if (Array.isArray(result.quests)) result.quests = result.quests.map(item => {
     if (typeof item === 'string') return { description: item };
     if (!isObject(item)) return item;
@@ -105,9 +109,8 @@ export function normalizeCreativeSections(plan, _options = {}) {
     if (!has(item, 'description') && substantive(item.objective)) return { ...item, description: item.objective };
     return item;
   });
-  if (result.character_dynamics === undefined || result.character_dynamics === null) result.character_dynamics = [];
-  else if (Array.isArray(result.character_dynamics)) result.character_dynamics = result.character_dynamics.map(asItem);
-  else if (isObject(result.character_dynamics) || typeof result.character_dynamics === 'string') result.character_dynamics = [asItem(result.character_dynamics)];
+  if (result.affairs === undefined || result.affairs === null) result.affairs = [];
+  else if (isObject(result.affairs)) result.affairs = [result.affairs];
   for (const field of CARD_FIELDS) {
     if (result[field] === undefined) result[field] = null;
     else if (typeof result[field] === 'string') result[field] = { content: result[field] };
@@ -120,41 +123,19 @@ export function normalizeCreativeSections(plan, _options = {}) {
 const CONTENT_FIELDS = {
   story_status: ['content'],
   quests: ['description', 'content', 'objective'],
-  character_dynamics: ['content', 'current_goal', 'next_action', 'hidden_agenda', 'relations'],
-  npc_updates: ['content', 'current_goal', 'next_action', 'hidden_agenda', 'relations'],
-  chain_reactions: ['spark', 'chain'], relation_undercurrents: ['tension', 'drift', 'content'],
+  chain_reactions: ['spark', 'chain'], affairs: ['id', 'owner', 'title', 'step'],
   world_chatter: ['text'], factions: ['agenda', 'standing', 'trend', 'clues'],
   faction_relations: ['between', 'kind', 'note'], world_events: ['essence', 'content'],
 };
 function itemProblem(field, item, options) {
   if (!isObject(item)) return '条目不是有效对象';
-  // Only an explicit structured subject can prove a role violation. Do not
-  // infer it from mentions in prose/title or reject existing unnamed DIY cards.
-  if (['character_dynamics', 'npc_updates'].includes(field) && has(item, 'name')) {
-    const subject = canonical(item.name);
-    const users = new Set(['user', '{{user}}', '<user>', '用户', ...names(options.personaNames)]);
-    const characters = new Set(names(characterNames(options)));
-    if (users.has(subject)) return '人物动态主体不能是 USER 或其别名';
-    if (field === 'character_dynamics' && characters.size && !characters.has(subject)) return '此间一人的主体须为本聊天的 CHAR';
-    if (field === 'npc_updates' && characters.has(subject)) return 'CHAR 的事务应在此间一人，不计入各自人间';
-  }
-  // Label length is a generation instruction, never a reason to discard the
-  // person's substantive prose. Preserve returned labels verbatim, without a
-  // truncation, repair request, or new warning path for presentation metadata.
   switch (field) {
     case 'story_status': return ['near', 'far'].includes(item.horizon) && has(item, 'title') && has(item, 'content') ? '' : '命运之脉须标明 near 或 far，并包含标题与具体内容';
     case 'quests': return has(item, 'subject') && has(item, 'description', 'content', 'objective') ? '' : '缺少明确主体或可回应的具体情境';
-    case 'character_dynamics': return has(item, 'content', 'current_goal', 'next_action', 'hidden_agenda', 'relations') ? '' : '缺少具体人物事务';
-    case 'npc_updates': return has(item, 'name', 'title') && has(item, ...CONTENT_FIELDS[field]) ? '' : '缺少人物或具体事务';
+    case 'affairs': return ledgerItemProblem(item, { ...options, characterNames: characterNames(options) });
     case 'chain_reactions': {
       const nodes = text(item.chain).split('→').map(value => value.trim());
       return has(item, 'spark') && nodes.length >= CREATIVE_DETAIL_COUNTS.rippleNodes.min && nodes.length <= CREATIVE_DETAIL_COUNTS.rippleNodes.max && nodes.every(substantive) ? '' : '世事相牵须有具体起因及用 → 连接的 3–5 个有效短节点';
-    }
-    case 'relation_undercurrents': {
-      if (!Array.isArray(item.parties) || item.parties.length < CREATIVE_DETAIL_COUNTS.relationParties.min || item.parties.length > CREATIVE_DETAIL_COUNTS.relationParties.max
-        || !item.parties.every(substantive) || new Set(names(item.parties)).size !== item.parties.length || !has(item, ...CONTENT_FIELDS[field])) return '关系须包含 2–3 个明确姓名及具体关切';
-      const participants = names(item.parties);
-      return participants.some(name => userNames(options).has(name)) && participants.some(name => charNames(options).has(name)) ? '关系暗涌不包含 USER–CHAR 关系，加入第三人也不能替代这一边界' : '';
     }
     case 'world_chatter': return has(item, 'text') && has(item, 'who') ? '' : '缺少具体当事者或有效信息';
     case 'factions': return has(item, 'name') && (has(item, 'agenda', 'standing', 'trend') || (Array.isArray(item.clues) && item.clues.some(substantive))) ? '' : '缺少组织名或有效处境';
@@ -274,10 +255,12 @@ export function validateCreativePlan(plan, options = {}) {
     if (duplicateIndices.length) issues.push({ field, reason: field === 'story_status' ? '命运之脉内容不得重复，近线 near 与远线 far 各一条' : '同栏目重复内容不重复计数', indices: duplicateIndices, validIndices });
     if (count && validIndices.length < count.min) issues.push({ field, reason: '有效内容不足', missing: count.min - validIndices.length, indices: [...invalidIndices, ...duplicateIndices].sort((a, b) => a - b), validIndices });
     if (count?.max && validIndices.length > count.max) issues.push({ field, reason: '本次输出超过栏目数量上限', excess: validIndices.length - count.max, max: count.max, validIndices });
-    if (field === 'relation_undercurrents') {
-      const principals = new Set([...userNames(options), ...charNames(options)]);
-      const supporting = validIndices.filter(index => names(value[index].parties).every(name => !principals.has(name)));
-      if (supporting.length < CREATIVE_DETAIL_COUNTS.supportingRelations.min) issues.push({ field, reason: '至少两条关系须在配角之间，不以 USER 或 CHAR 为参与者', missing: CREATIVE_DETAIL_COUNTS.supportingRelations.min - supporting.length, indices: [], validIndices });
+    if (field === 'affairs' && !ledgerOpen(options)) {
+      // 账本为空时先开出一批；之后只交回有变化的事，没有下限。
+      const opened = validIndices.filter(index => !String(value[index]?.id || '').trim());
+      const characters = new Set(names(characterNames(options)));
+      if (opened.length < LEDGER_INITIAL_MIN) issues.push({ field, reason: `账本为空时须开出至少 ${LEDGER_INITIAL_MIN} 件事`, missing: LEDGER_INITIAL_MIN - opened.length, indices: [], validIndices });
+      else if (characters.size && !opened.some(index => names(value[index].owner).some(name => characters.has(name)))) issues.push({ field, reason: '账本为空时开出的事至少一件属于 CHAR', missing: 1, indices: [], validIndices });
     }
   }
   for (const field of CARD_FIELDS) {
@@ -292,7 +275,7 @@ export function validateCreativePlan(plan, options = {}) {
   if (source.limitations !== undefined && !Array.isArray(source.limitations)) issues.push({ field: 'limitations', reason: '受限说明必须是数组', indices: [] });
   else if (Array.isArray(source.limitations)) {
     const invalid = source.limitations.flatMap((item, index) => {
-      if (!isObject(item) || !Object.hasOwn(CREATIVE_COUNTS, item.field) || !enabled(item.field, options)
+      if (!isObject(item) || !(Object.hasOwn(CREATIVE_COUNTS, item.field) || item.field === 'affairs') || !enabled(item.field, options)
         || !Number.isInteger(item.missing) || item.missing < 1 || !has(item, 'reason')) return [index];
       const actualMissing = Math.max(0, ...issues.filter(issue => issue.field === item.field).map(issue => issue.missing || 0));
       return item.missing === actualMissing ? [] : [index];
@@ -305,11 +288,6 @@ export function validateCreativePlan(plan, options = {}) {
 /** Use only on this run's candidate output, not stored history. */
 export function pruneInvalidCreativeItems(plan, options = {}) {
   const result = normalizeCreativeSections(plan, options);
-  // This function admits fresh output only. Ignore retired CHAR emotion metadata
-  // without rewriting stored history or discarding the person's actual prose.
-  if (Array.isArray(result.character_dynamics)) {
-    for (const item of result.character_dynamics) if (isObject(item)) delete item.emotional_state;
-  }
   const issues = validateCreativePlan(result, options), removed = [];
   const fields = new Set(issues.map(issue => issue.field));
   for (const field of fields) {
@@ -341,16 +319,14 @@ export function pruneInvalidCreativeItems(plan, options = {}) {
 const CONTINUITY_FIELDS = {
   story_status: ['title', 'current_arc', 'current_stage', 'cycle', 'progress', 'mood', 'summary'],
   quests: ['id', 'type', 'subject', 'title', 'objective', 'description', 'priority', 'status', 'deadline', 'trigger', 'reward'],
-  character_dynamics: ['title', 'content', 'name', 'role', 'current_goal', 'next_action', 'hidden_agenda', 'relations'],
-  npc_updates: ['name', 'role', 'current_goal', 'emotional_state', 'next_action', 'hidden_agenda', 'relations', 'title', 'content'],
+  // 人物的事由【幕后账本】带给下一次推演；上一轮从账本投影出的三栏不再重复送一遍。
   world_updates: ['type', 'title', 'content', 'scope', 'timing'],
   chain_reactions: ['spark', 'chain'],
-  relation_undercurrents: ['parties', 'tone', 'tension', 'drift', 'user_awareness'],
   factions: ['id', 'name', 'type', 'agenda', 'standing', 'trend', 'scale', 'clues'],
   faction_relations: ['between', 'kind', 'note'],
   world_events: ['id', 'title', 'essence', 'scope', 'stage', 'drift', 'touched', 'status'],
 };
-const LIST_PROPERTIES = new Set(['parties', 'clues', 'between', 'scope']);
+const LIST_PROPERTIES = new Set(['clues', 'between', 'scope']);
 function projectItem(item, fields) {
   if (!isObject(item)) return null;
   const result = {};

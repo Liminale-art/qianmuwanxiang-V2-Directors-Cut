@@ -74,13 +74,13 @@ test('the card renders the preset row, four tabs with a dot where something chan
   // 恢复默认是右上角放大图标前的小图标，只在改过的条目上出现
   const quests = html.slice(html.indexOf('data-key="quests">'), html.indexOf('</summary>', html.indexOf('data-key="quests">')));
   assert.match(quests, /sd-prompt-reset" data-key="quests" title="恢复默认"[^>]*><i class="fa-solid fa-rotate-left"><\/i><\/button>\s*<button type="button" class="sd-icon-btn sd-icon-sm sd-expand-editor"/);
-  const npc = html.slice(html.indexOf('data-key="npc_updates">'), html.indexOf('</summary>', html.indexOf('data-key="npc_updates">')));
+  const npc = html.slice(html.indexOf('data-key="affairs">'), html.indexOf('</summary>', html.indexOf('data-key="affairs">')));
   assert.doesNotMatch(npc, /sd-prompt-reset/);
   assert.doesNotMatch(html, />恢复默认<\/button>/);
   const entries = [...html.matchAll(/<details class="sd-prompt-entry( is-changed)?" data-key="(\w+)">/g)].map((m) => [m[2], !!m[1]]);
   assert.deepEqual(entries.map(([key]) => key), PROMPT_CARD_TABS[1].keys);
   assert.deepEqual(entries.filter(([, changed]) => changed).map(([key]) => key), ['quests']);
-  assert.match(html, /class="text_pole sd-textarea sd-prompt-text sd-prompt-ta-npc-updates" data-key="npc_updates"/);
+  assert.match(html, /class="text_pole sd-textarea sd-prompt-text sd-prompt-ta-affairs" data-key="affairs"/);
   assert.match(html, /data-target="sd-prompt-ta-quests"/);
   assert.doesNotMatch(html, /sd-restore-system/, '恢复上次 only on the 剧组之律 tab');
   const laws = renderPromptCardBody({ settings: {}, defaults, tab: 'laws', presets: [], selected: '', backup: true }, esc);

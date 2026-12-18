@@ -10,6 +10,7 @@ import { createDirectorLeaveGuard } from '../features/director/qianmu-director-l
 import { captureDirectorSaveSnapshot } from '../features/director/qianmu-director-save-confirmation.js';
 import { directorHostFixture } from './helpers/director-host-fixture.mjs';
 import { createDirectorNavigation } from '../features/director/qianmu-director-navigation.js';
+import * as ledger from '../features/director/qianmu-director-ledger.js';
 const entry=await fs.readFile(new URL('../index.js',import.meta.url),'utf8');
 const source=entry.slice(entry.indexOf('function makeStreamLogUpdater('),entry.indexOf('// MIGRATED to qianmu-storyboard-utils.js (commit 19)'));
 const normalizeSource=entry.slice(entry.indexOf('function normalizePlan('),entry.indexOf('// directorItemText -'));
@@ -35,10 +36,8 @@ const creativeOptions=Object.freeze({parallelSceneEnabled:false,interludeEnabled
 function completePlan(){
   return {quests:Array.from({length:5},(_,i)=>({title:i?'offer '+i:'first',subject:'visitor',description:i?'a visitor brings letter '+i:'complete card'})),
     story_status:{directions:[{horizon:'near',title:'New routes',content:'The delivery dispute changes the regional routes.'},{horizon:'far',title:'Old debts',content:'The accounts bring a different generation into the dispute.'}]},
-    character_dynamics:Array.from({length:2},(_,i)=>({title:'moment '+i,content:'the character attends to letter '+i})),
-    npc_updates:Array.from({length:3},(_,i)=>({name:'neighbor '+i,next_action:'collect delivery '+i})),
     chain_reactions:Array.from({length:3},(_,i)=>({spark:'road '+i+' closes',chain:'delivery '+i+' takes the longer route → suppliers postpone arrivals → shops change their opening hours'})),
-    relation_undercurrents:Array.from({length:3},(_,i)=>({parties:i===2?['neighbor '+i,'shopkeeper '+i,'dispatcher '+i]:['neighbor '+i,'shopkeeper '+i],tension:'unreturned letter '+i+' keeps the promise open'}))};
+    affairs:Array.from({length:3},(_,i)=>({owner:['neighbor '+i],title:'unreturned letter '+i,step:'neighbor '+i+' keeps the promise open'}))};
 }
 
 test('director parser repairs fenced JSON with a missing property comma without a second model call', () => {
@@ -59,14 +58,14 @@ function fixture({ saveHook, confirmHook, captureHook, hostOverrides }={}){
   const gate=deferred(),sent=deferred();
   let closes=0;
   const host=directorHostFixture({closeCurrentChat:async()=>{closes++;return true;},...hostOverrides});
-  const c={worldCompletions:[],busy:false,cancelRequested:false,abortController:null,directorRun:null,directorLiveLog:null,activeTab:'dashboard',MODAL_ID:'panel',
+  const c={...ledger,worldCompletions:[],busy:false,cancelRequested:false,abortController:null,directorRun:null,directorLiveLog:null,activeTab:'dashboard',MODAL_ID:'panel',
     settings:{enabled:true,providerMode:'external',streamEnabled:true,logHistory:[]},document:{getElementById:()=>null,querySelectorAll:selector=>selector==='.sd-generate-main'?[button]:[],addEventListener:(type,fn)=>listeners.set(type,fn),removeEventListener:(type,fn)=>{if(listeners.get(type)===fn)listeners.delete(type);}},AbortController,Date,console,
     directorLeaveGuard:null,directorHostState:host.state,directorAutoRefresh:null,directorNavigation:null,createDirectorNavigation,directorUnconfirmedSaves:new WeakMap(),captureCurrentChatSource,
     createDirectorLeaveGuard:options=>{const owner=createDirectorLeaveGuard(options);return {...owner,finish:async(...args)=>{releases++;return await owner.finish(...args);}};},
     captureDirectorSaveSnapshot:options=>{saveStages.push('capture');return captureHook?captureHook(options):captureDirectorSaveSnapshot(options);},
     confirmDirectorSave:async(snapshot,options)=>{saveStages.push('confirm');await options.guard();if(confirmHook)return await confirmHook({c,context,store,snapshot,options});return {status:'confirmed'};},
     validateApiSettings:()=>true,toast:(...args)=>notices.push(args),apiToast:()=>{},uid:()=>String(Math.random()),getChatStore:()=>store,getChatKey:()=>context.chatId||'one',ctx:()=>context,
-    featureRuntime:{load:async()=>({resolveImageAccountNamespace:async()=>account})},applyQianmuIcons:()=>{},theaterBusy:false,buildPrompt:async run=>{run.creativeOptions=creativeOptions;run.sourceFingerprint='fixture-source';return 'fixture';},directorSourceFingerprint:()=>'fixture-source',DEFAULT_SYSTEM_PROMPT:'system',
+    featureRuntime:{load:async()=>({resolveImageAccountNamespace:async()=>account})},applyQianmuIcons:()=>{},theaterBusy:false,buildPrompt:async run=>{run.creativeOptions=creativeOptions;run.ledger=ledger.prepareLedgerRun(store.ledger,context.chat);run.sourceFingerprint='fixture-source';return 'fixture';},directorSourceFingerprint:()=>'fixture-source',DEFAULT_SYSTEM_PROMPT:'system',
     resolveImageAccountNamespace:async()=>account,storyboardState:()=>({enabled:true,directorBridge:{worldSideShotsEnabled:true}}),
     pushLog:log=>{c.settings.logHistory.push(log);return log;},saveSettings:()=>{},clone:structuredClone,parseDirectorFinal,
     isPlainObject,mergeDefaults,normalizeCreativeSections,validateCreativePlan,pruneInvalidCreativeItems,directorPreviewPlan,directorQualitySummary,
@@ -207,12 +206,12 @@ test('actual director streams into its own log, stages complete cards, and commi
 
 test('actual creative-shortfall failure log renders named missing sections from its runtime quality object',async()=>{
   const e=fixture(),run=e.run();await e.sent.promise;
-  const plan=completePlan();plan.character_dynamics=[];
+  const plan=completePlan();plan.affairs=plan.affairs.slice(0,1);
   e.gate.resolve(JSON.stringify(plan));await run;
   const log=e.c.settings.logHistory[0];
   assert.equal(log.status,'error');assert.ok(Array.isArray(log.quality.issues));
-  assert.equal(log.quality.gaps.character_dynamics,2);
-  assert.match(modelFailureText(log),/此间一人缺 2 条/);
+  assert.equal(log.quality.gaps.affairs,2);
+  assert.match(modelFailureText(log),/幕后账本缺 2 条/);
   assert.equal(e.saves,0);assert.equal(e.injects,0);assert.equal(e.store.plan.original,true);
 });
 

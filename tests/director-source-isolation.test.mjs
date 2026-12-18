@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import * as utils from '../qianmu-storyboard-utils.js';
 import * as sources from '../qianmu-st-context-sources.js';
+import * as ledger from '../features/director/qianmu-director-ledger.js';
 const index = await readFile(new URL('../index.js',import.meta.url),'utf8');
 function source(name) {
   const match = new RegExp(`^(?:async )?function ${name}\\(`,'m').exec(index);
@@ -32,7 +33,7 @@ function fixture() {
     contextOptions:{includeChatHistory:true,contextDepth:5},contextBudget:0,systemPrompt:'OWN_SYSTEM'};
   const cache = {presets:{},worldBooks:{},presetNames:[],worldBookNames:[]};
   const store = {blueprint:'OWN_BLUEPRINT'};
-  const c = vm.createContext({...utils,...sources,structuredClone,settings,directorUnconfirmedSaves:new WeakMap(),contextScanCache:cache,ctx:()=>context,getChatKey:()=>state.chatKey,
+  const c = vm.createContext({...utils,...sources,...ledger,structuredClone,settings,directorUnconfirmedSaves:new WeakMap(),contextScanCache:cache,ctx:()=>context,getChatKey:()=>state.chatKey,
     contextWorldEpoch:0,contextWorldPreviewRevision:0,lastWorldView:'',
     saveSettings:()=>state.saved++,rerenderIfOpen:()=>{},toast:()=>{},resolveMacro:async text=>text,cleanContextText:text=>String(text||''),
     getCharacterName:()=> 'CHAR',getPersonaName:()=> 'USER',getCharacterDescription:()=> 'CHAR_DESCRIPTION',getPersonaDescription:()=> 'USER_DESCRIPTION',

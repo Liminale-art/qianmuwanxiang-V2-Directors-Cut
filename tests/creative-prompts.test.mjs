@@ -9,27 +9,32 @@ import { createCreativeSchema } from '../features/creative/qianmu-creative-contr
 
 const digest = value => createHash('sha256').update(value).digest('hex');
 
-test('relationship guidance and output contract agree on two or three people without a mandatory batch mix', () => {
-  assert.deepEqual(CREATIVE_DETAIL_COUNTS.relationParties, { min: 2, max: 3 });
-  assert.equal(CREATIVE_COUNTS.relation_undercurrents.min, 3);
-  assert.equal(CREATIVE_DETAIL_COUNTS.supportingRelations.min, 2);
-  assert.match(CREATIVE_LAWS, /Choose participants for the relationship and its narrative value; do not add people merely to vary group sizes/);
-  assert.match(CREATIVE_GUIDES.relation_undercurrents, /每条围绕 2–3 位明确参与者/);
-  assert.match(CREATIVE_GUIDES.relation_undercurrents, /人数依人物关系与叙事价值自然决定，不为凑齐双人、三人组合硬添参与者/);
-  for (const options of [{}, { interludeEnabled: false, parallelSceneEnabled: false }, { geopoliticsEnabled: true }]) {
-    const schema = createCreativeSchema(options);
-    assert.match(schema, /Every relation uses an array of 2–3 exact participant names, chosen for the relationship and its narrative value rather than a required mix of group sizes/);
-    assert.match(schema, /at least two relations include neither USER nor CHAR/);
-    assert.doesNotMatch([CREATIVE_LAWS, CREATIVE_GUIDES.relation_undercurrents, schema].join('\n'), /mixed set with at least one|include both a two-person and a three-person|三条中至少一条是双人关系/);
+test('ledger guidance and output contract agree on owners, quiet affairs and outward signs', () => {
+  assert.equal(CREATIVE_SECTION_LABELS.affairs, '幕后账本');
+  for (const key of ['character_dynamics', 'npc_updates', 'relation_undercurrents']) {
+    assert.ok(!Object.hasOwn(CREATIVE_COUNTS, key), key);
+    assert.ok(!Object.hasOwn(CREATIVE_GUIDES, key), key);
   }
+  assert.match(CREATIVE_GUIDES.affairs, /每件事属于它真正的主人/);
+  assert.match(CREATIVE_GUIDES.affairs, /\{\{user\}\} 不做任何一件事的主人/);
+  assert.match(CREATIVE_GUIDES.affairs, /加入第三人也一样/);
+  assert.match(CREATIVE_GUIDES.affairs, /本轮只交回有变化的事/);
+  assert.match(CREATIVE_GUIDES.affairs, /几轮没提不等于结束/);
+  assert.match(CREATIVE_GUIDES.affairs, /ways 给一两种旁人看得见的表现/);
+  assert.match(CREATIVE_GUIDES.affairs, /其中要有配角之间的事/);
+  assert.match(CREATIVE_LAWS, /- 幕后账本: return only the affairs that change in this run/);
+  assert.match(CREATIVE_LAWS, /USER owns none, and the USER–CHAR relationship is not an affair/);
+  assert.match(CREATIVE_LAWS, /silence over several runs neither closes it nor counts as progress/);
+  assert.doesNotMatch(CREATIVE_LAWS, /此间一人|各自人间|关系暗涌/);
 });
 
 test('Chinese identity stays exact while progression laws and guides remain separately reviewable', () => {
   assert.equal(digest(CREATIVE_IDENTITY), 'c6ec725f2dccfb70112216ab09c34fff7021e2b04a959428aaccec5bf1aa91d4');
   // 2026-11-26 人间小传：幕间拾趣多一种形式，第四面墙只留日记（用户审定）。
-  assert.equal(digest(CREATIVE_LAWS), '5c5c88b7ee3c039159d2309546fc18a6dee1789eb609915e8ec194cb2498a7a6');
+  // 2026-12-16 推演重构第 1 步：此间一人／各自人间／关系暗涌三栏换成幕后账本（助手草稿，待用户审）。
+  assert.equal(digest(CREATIVE_LAWS), '02c5c7b1156935e67417773bc9b253cdbe1d3ed2498d9c892db300ec23d56271');
   assert.equal(digest(CREATIVE_BLUEPRINT), 'e2451abdca74390ae2608a3edcf118993d247074a311348998a5eeb64f91a8e2');
-  assert.equal(digest(JSON.stringify(CREATIVE_GUIDES)), 'c4c12061990f9e37b566f2c06d0ecbad688733e45d0a17882876c93b3fc75fb8');
+  assert.equal(digest(JSON.stringify(CREATIVE_GUIDES)), '213806ca191c718610e2ff00ab315f6579605bf6cdac5881f98cbe6d698b4e27');
   assert.equal(CREATIVE_SYSTEM_PROMPT, `## Code of Being\n\n${CREATIVE_IDENTITY}\n\n## Laws of the Ensemble\n\n${CREATIVE_LAWS}`);
   assert.equal(CREATIVE_SECTION_LABELS.character_dynamics, '此间一人');
   assert.equal(CREATIVE_SECTION_LABELS.npc_updates, '各自人间');
@@ -39,7 +44,7 @@ test('Chinese identity stays exact while progression laws and guides remain sepa
 test('progression is mandatory without declaring candidates real or taking USER agency', () => {
   assert.match(CREATIVE_LAWS, /Every run must supply developments beyond the input's existing stopping point/);
   assert.match(CREATIVE_LAWS, /Each encounter must introduce a new, actionable opening/);
-  assert.match(CREATIVE_LAWS, /Each CHAR entry must carry one of CHAR's own affairs into a concrete action or consequential next step/);
+  assert.match(CREATIVE_LAWS, /Each affair step must carry its owner's affair into a concrete action or consequential next step/);
   assert.match(CREATIVE_LAWS, /Each ripple must extend its cause into a downstream consequence beyond the already narrated chain/);
   assert.match(CREATIVE_LAWS, /Candidate status controls whether a development is established in the mainline, not whether it is written concretely/);
   assert.match(CREATIVE_LAWS, /causal dramatic beat/);
@@ -54,26 +59,26 @@ test('progression is mandatory without declaring candidates real or taking USER 
 
 test('section responsibilities reject recaps, protagonist monopoly and unsupported conspiracy without a forced tone', () => {
   assert.match(CREATIVE_GUIDES.quests, /每条预演提供一个正文现有落点之外、可以接近和回应的近景情境/);
-  assert.match(CREATIVE_GUIDES.character_dynamics, /只以本聊天的 CHAR 为动态主体/);
-  assert.match(CREATIVE_GUIDES.character_dynamics, /群聊中的多个 CHAR/);
-  assert.match(CREATIVE_GUIDES.npc_updates, /即使暂时移除主角仍会进行/);
+  assert.match(CREATIVE_GUIDES.affairs, /CHAR 的事从他自己正在处理的事情出发/);
+  assert.match(CREATIVE_GUIDES.affairs, /暂时移开 \{\{user\}\} 与 CHAR，它照样在进行/);
   assert.match(CREATIVE_GUIDES.chain_reactions, /至少延伸到正文尚未呈现的一处结果/);
-  assert.match(CREATIVE_GUIDES.relation_undercurrents, /至少两条是配角之间的关系/);
+  assert.match(CREATIVE_GUIDES.affairs, /不围着主角转，也不让全员围观、评判或猜测主角/);
   assert.match(CREATIVE_LAWS, /A changed viewpoint, title, or emotional metaphor alone does not make a retelling new content/);
   assert.match(CREATIVE_LAWS, /Do not turn an ordinary remark, coincidence, or lack of information into evidence of guilt, a conspiracy/);
   assert.match(CREATIVE_LAWS, /Neither a dark turn nor a reassuring outcome is mandatory/);
-  assert.match(CREATIVE_LAWS, /excluding USER; 各自人间: at least 3 entries about other non-USER, non-CHAR people/);
+  assert.match(CREATIVE_LAWS, /Record each affair under its actual owner/);
 });
 
 test('count source is frozen and rendered in approved laws without an invented world echo quota', () => {
   assert.ok(Object.isFrozen(CREATIVE_COUNTS));
   for (const count of Object.values(CREATIVE_COUNTS)) assert.ok(Object.isFrozen(count));
   assert.deepEqual(Object.fromEntries(Object.entries(CREATIVE_COUNTS).map(([key, value]) => [key, value.min])), {
-    story_status: 2, quests: 5, character_dynamics: 2, npc_updates: 3, chain_reactions: 3, relation_undercurrents: 3,
+    story_status: 2, quests: 5, chain_reactions: 3,
     world_chatter: 8, factions: 3, world_events: 2, parallel_scene: 1, interlude: 1,
   });
   assert.ok(!Object.hasOwn(CREATIVE_COUNTS, 'world_updates'));
-  assert.ok(CREATIVE_LAWS.includes(`此间一人: at least ${CREATIVE_COUNTS.character_dynamics.min} entries`));
+  assert.ok(CREATIVE_LAWS.includes('advance at most 3 by one step each'));
+  assert.ok(CREATIVE_LAWS.includes('open at least 3 affairs already in motion, at least one owned by CHAR'));
   assert.ok(CREATIVE_LAWS.includes(`尘寰群生: ${CREATIVE_COUNTS.world_chatter.min}–${CREATIVE_COUNTS.world_chatter.max}`));
   assert.ok(CREATIVE_LAWS.includes(`世界格局: ${CREATIVE_COUNTS.factions.min}–${CREATIVE_COUNTS.factions.max}`));
   assert.ok(CREATIVE_LAWS.includes(`${CREATIVE_COUNTS.world_events.min}–${CREATIVE_COUNTS.world_events.max} ongoing situations`));
@@ -127,7 +132,8 @@ test('each optional guide honors its own switch without consuming another quota'
   assert.ok(!result.includes(CREATIVE_GUIDES.interlude));
   assert.ok(!result.includes(CREATIVE_GUIDES.forum));
   assert.ok(!result.includes(CREATIVE_GUIDES.phone));
-  for (const key of ['character_dynamics', 'npc_updates', 'quests', 'chain_reactions', 'relation_undercurrents']) assert.ok(result.includes(CREATIVE_GUIDES[key]));
+  for (const key of ['story_status', 'affairs', 'quests', 'chain_reactions']) assert.ok(result.includes(CREATIVE_GUIDES[key]));
+  assert.doesNotMatch(result, /### (?:此间一人|各自人间|关系暗涌)/);
 });
 
 test('caller must fix one interlude form; pure guide never silently selects or repairs it', () => {
@@ -167,7 +173,7 @@ test('v447 responsibilities weave near/far trajectories, lived voices and varied
   assert.match(CREATIVE_GUIDES.quests, /subject 明确写本条主体/);
   assert.match(CREATIVE_GUIDES.chain_reactions, /3–5 个简短节点/);
   assert.match(CREATIVE_GUIDES.chain_reactions, /至少一条体现真正的横向广度/);
-  assert.match(CREATIVE_GUIDES.relation_undercurrents, /不能加入第三人规避/);
+  assert.match(CREATIVE_GUIDES.affairs, /两人的关系进退不记在这里，加入第三人也一样/);
   assert.match(CREATIVE_GUIDES.world_chatter, /不要求藏线索、送情报或推动案件/);
   assert.match(CREATIVE_LAWS, /Situated human speech in 尘寰群生 may instead reveal temperament, an ordinary concern, or a way of living, without supplying a clue or new plot condition/);
   assert.match(CREATIVE_GUIDES.world_chatter, /纯天气、景色、机械声和动物反应不占名额/);
@@ -227,8 +233,8 @@ test('mystery restraint still permits supported history, quiet lives and fresh s
   assert.match(CREATIVE_LAWS, /The supplied cast is not the whole population unless the setting explicitly says so/);
   assert.match(CREATIVE_LAWS, /a disabled newcomer requirement does not close the world/);
   const regularGuidance = creativeSectionGuidance({ interludeEnabled: false, newcomerMode: false });
-  assert.ok(regularGuidance.includes(CREATIVE_GUIDES.relation_undercurrents));
-  assert.match(regularGuidance, /新联系也可在当下建立，不必倒造与主角的旧缘/);
+  assert.ok(regularGuidance.includes(CREATIVE_GUIDES.affairs));
+  assert.match(regularGuidance, /新人带着自己的第一件事进账本，不必倒造与主角的旧缘/);
   assert.match(regularGuidance, /明确封闭设定仍优先/);
   assert.ok(!regularGuidance.includes(CREATIVE_GUIDES.newcomer), 'permission for new lives is not an extra mandatory new-character quota');
   assert.match(CREATIVE_GUIDES.phone, /不限于已出场名单/);
@@ -245,22 +251,10 @@ test('a parallel scene cannot manufacture the evidence that another card uses to
   assert.doesNotMatch(createCreativeSchema(), /concrete alternate fact/);
 });
 
-test('NPC supplied subject anchor replaces routine name repetition without weakening standalone prose', () => {
-  const schema = createCreativeSchema();
-  const shape = JSON.parse(schema.slice(schema.indexOf('\n{') + 1, schema.indexOf('\n\n', schema.indexOf('\n{'))));
-  const npc = shape.npc_updates[0];
-  assert.match(npc.name, /supplies the subject prefix/);
-  assert.doesNotMatch(npc.current_goal, /naming this person/);
-  assert.match(npc.current_goal, /do not restart with their name in every field/);
-  assert.match(npc.next_action, /readable with the subject prefix alone and flowing with adjacent selected fields/);
-  assert.match(npc.relations, /identify other participants and disambiguate subject changes/);
-  assert.match(npc.inject_prompt, /name them only when needed for clarity/);
-  assert.match(schema, /each passage must read independently with that prefix and flow when combined/);
-  assert.match(CREATIVE_LAWS, /without depending on an unselected paragraph/);
+test('selectable passages still identify their actor without an NPC prefix rule', () => {
   assert.match(CREATIVE_LAWS, /sections without a subject prefix still identify their actor/);
-  assert.match(shape.character_dynamics[0].content, /naming CHAR/);
-  assert.match(CREATIVE_BLUEPRINT, /单段连同姓名前缀可读，多段合选也不反复介绍同一人/);
-  assert.match(CREATIVE_GUIDES.npc_updates, /人物切换时保留必要点名/);
+  assert.doesNotMatch(CREATIVE_LAWS, /NPC passages already carry their exact name/);
+  assert.doesNotMatch(createCreativeSchema(), /For NPC fields, the application supplies the name prefix/);
 });
 
 test('personal causal relevance applies to the whole batch and cannot be supplied by invented intermediaries', () => {
@@ -297,31 +291,8 @@ test('ripple breadth requires an independent destination and social breadth foll
   }
 });
 
-test('CHAR emotional metadata is not requested anywhere while NPC emotional cues remain', () => {
+test('affairs carry no emotion labels or role metadata', () => {
   const schema = createCreativeSchema();
-  const start = schema.indexOf('\n{') + 1;
-  const shape = JSON.parse(schema.slice(start, schema.indexOf('\n\n', start)));
-  assert.equal(Object.hasOwn(shape.character_dynamics[0], 'emotional_state'), false);
-  assert.equal(Object.hasOwn(shape.npc_updates[0], 'emotional_state'), true);
-  assert.match(CREATIVE_GUIDES.character_dynamics, /本栏不产出 emotional_state 或独立情绪摘要/);
-  assert.match(schema, /Only npc_updates may include emotional_state/);
-  assert.match(schema, /character_dynamics must omit emotional_state and any separate emotion summary/);
-  assert.doesNotMatch(schema, /Each CHAR and NPC emotional_state/);
-});
-
-test('NPC labels use shared generation ceilings without minimum padding or a forced short emotion target', () => {
-  assert.deepEqual(CREATIVE_DETAIL_COUNTS.roleChars, { max: 16 });
-  assert.deepEqual(CREATIVE_DETAIL_COUNTS.emotionChars, { max: 18 });
-  assert.ok(Object.isFrozen(CREATIVE_DETAIL_COUNTS.roleChars));
-  assert.ok(Object.isFrozen(CREATIVE_DETAIL_COUNTS.emotionChars));
-  const schema = createCreativeSchema();
-  const start = schema.indexOf('\n{') + 1;
-  const shape = JSON.parse(schema.slice(start, schema.indexOf('\n\n', start)));
-  assert.match(shape.npc_updates[0].role, /complete identity label, at most 16 characters/);
-  assert.match(shape.npc_updates[0].emotional_state, /current emotion, at most 18 characters/);
-  assert.match(schema, /Neither label has a minimum to pad toward/);
-  assert.match(CREATIVE_GUIDES.npc_updates, /role 是精简而完整的身份标签，不超过 16 字/);
-  assert.match(CREATIVE_GUIDES.npc_updates, /emotional_state 用不超过 18 字的自然短语表达当前情绪/);
-  assert.match(CREATIVE_GUIDES.npc_updates, /不堆履历、缘由或复合长句，也不为凑字数添词/);
-  assert.doesNotMatch([CREATIVE_LAWS, CREATIVE_GUIDES.npc_updates, schema].join('\n'), /4–32|4–8|8–12/);
+  assert.doesNotMatch(schema, /emotional_state|identity label|Only npc_updates/);
+  for (const key of ['roleChars', 'emotionChars', 'relationParties', 'supportingRelations']) assert.ok(!Object.hasOwn(CREATIVE_DETAIL_COUNTS, key), key);
 });

@@ -48,7 +48,7 @@ test('unchanged meals, sleep and transit compress, and an established montage co
 test('overhead development preserves local preview prose and does not turn living voices or phone pages into plot quotas', () => {
   assert.match(CREATIVE_BLUEPRINT, /预演落笔等局部片段按栏目职责保留，不代替俯瞰走向/);
   assert.match(CREATIVE_GUIDES.quests, /落笔写场景已经开始的第一拍/);
-  assert.match(CREATIVE_GUIDES.npc_updates, /每段与姓名前缀独立可读/);
+  assert.match(CREATIVE_GUIDES.affairs, /写成确定的第三人称叙述/);
   assert.match(CREATIVE_GUIDES.world_chatter, /这里的价值是生活的声音与人情，不要求藏线索、送情报或推动案件/);
   assert.match(CREATIVE_GUIDES.interlude, /主要话题从说话者自己的生活需求、闲趣和分歧中取材/);
   assert.match(CREATIVE_LAWS, /Situated human speech in 尘寰群生 may instead reveal temperament, an ordinary concern, or a way of living, without supplying a clue or new plot condition/);
@@ -64,6 +64,5 @@ test('the normal request includes the revised pacing without weakening USER agen
   assert.match(CREATIVE_LAWS, /one invented card cannot serve as evidence for another/);
   assert.match(CREATIVE_LAWS, /Do not write these side stories into mainline memory, continuity references, or narrative injection/);
   assert.deepEqual(CREATIVE_COUNTS.quests, { min: 5 });
-  assert.deepEqual(CREATIVE_COUNTS.character_dynamics, { min: 2 });
-  assert.deepEqual(CREATIVE_COUNTS.npc_updates, { min: 3 });
+  for (const field of ['character_dynamics', 'npc_updates', 'relation_undercurrents']) assert.ok(!Object.hasOwn(CREATIVE_COUNTS, field), field);
 });

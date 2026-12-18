@@ -335,6 +335,7 @@
     "features/model/qianmu-st-model-proxy.js",
     "features/model/qianmu-model-host.js",
     "features/director/qianmu-director-live.js",
+    "features/director/qianmu-director-ledger.js",
     "features/director/qianmu-director-leave-guard.js",
     "features/director/qianmu-director-navigation.js",
     "features/director/qianmu-director-host-state.js",

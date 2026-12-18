@@ -10,14 +10,15 @@ import { isPlainObject, mergeDefaults } from '../qianmu-storyboard-utils.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const source = fs.readFileSync(path.join(here, '..', 'index.js'), 'utf8');
 
-for (const field of ['quests', 'character_dynamics', 'npc_updates', 'chain_reactions', 'relation_undercurrents', 'world_chatter', 'geopolitics', 'parallel_scene', 'interlude']) {
+for (const field of ['quests', 'affairs', 'chain_reactions', 'world_chatter', 'geopolitics', 'parallel_scene', 'interlude']) {
   assert.ok(CREATIVE_GUIDES[field]?.trim(), `${field} 必须具备已审定的独立栏目引导`);
 }
 assert.ok(!Object.hasOwn(CREATIVE_GUIDES, 'threads'), '退役伏笔不得继续占用叙事辖区');
 assert.doesNotMatch(source, /chain_reactions，挑 1-2 桩/, '系统提示词不得与因果链至少三条的质量门控互相矛盾');
-assert.deepEqual(Object.fromEntries(['quests', 'character_dynamics', 'npc_updates', 'chain_reactions', 'relation_undercurrents'].map(field => [field, CREATIVE_COUNTS[field].min])), {
-  quests: 5, character_dynamics: 2, npc_updates: 3, chain_reactions: 3, relation_undercurrents: 3,
+assert.deepEqual(Object.fromEntries(['quests', 'chain_reactions'].map(field => [field, CREATIVE_COUNTS[field].min])), {
+  quests: 5, chain_reactions: 3,
 }, '核心栏目供给量必须沿用定稿，不因旧协议清理降低');
+for (const field of ['character_dynamics', 'npc_updates', 'relation_undercurrents']) assert.ok(!Object.hasOwn(CREATIVE_COUNTS, field), `${field} 由幕后账本投影，不再是每轮配额`);
 const historySource = source.slice(source.indexOf('function directorHistorySelection('), source.indexOf('let directorMemoryHostModule'));
 assert.match(historySource, /\[楼层['"]\s*\+\s*\(recentStartIndex \+ offset\)/, '推演近期对话必须携带可核验楼层号');
 const schema = createCreativeSchema({ interludeType: 'forum' });

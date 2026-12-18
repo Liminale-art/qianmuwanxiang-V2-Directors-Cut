@@ -14,6 +14,7 @@ import { createDirectorLeaveGuard } from '../features/director/qianmu-director-l
 import { captureDirectorSaveSnapshot } from '../features/director/qianmu-director-save-confirmation.js';
 import { directorHostFixture } from './helpers/director-host-fixture.mjs';
 import { createDirectorNavigation } from '../features/director/qianmu-director-navigation.js';
+import * as ledger from '../features/director/qianmu-director-ledger.js';
 
 // Execute the real loader, input composition, generation, merge and clear
 // handlers. The fixture only replaces UI, storage and model transport boundaries.
@@ -36,7 +37,7 @@ const parts = [
   between('const INJ_LEN =', '\n/* ============================================================'),
   between('const FACTION_TRENDS =', '\nfunction buildPlanDigest('),
   between('function makeStreamLogUpdater(', '// MIGRATED to qianmu-storyboard-utils.js (commit 19)'),
-  ...['getChatStore', 'currentPlan', 'directorDisplayPlan', 'directorGeopoliticsState', 'currentDirectorInjectionText', 'buildGeopoliticsDigest', 'bindGeopoliticsTabEvents', 'resetDirectorNarrativeBridge'].map(source),
+  ...['getChatStore', 'currentPlan', 'directorLedgerPreview', 'directorDisplayPlan', 'directorGeopoliticsState', 'currentDirectorInjectionText', 'buildGeopoliticsDigest', 'bindGeopoliticsTabEvents', 'resetDirectorNarrativeBridge'].map(source),
   `function bindPlanClearFixture(root) {\n${between("  root.querySelector('.sd-clear-plan')?.addEventListener", '  // 尘寰群生：')}\n}`,
   `function bindHistoryLoadFixture(root) {\n${between("  root.querySelectorAll('.sd-load-history').forEach", "  root.querySelectorAll('.sd-delete-history').forEach")}\n}`,
 ];
@@ -52,10 +53,12 @@ function plan(tag, { reviseBase = false, stage = '蔓延', world = true } = {}) 
   const result = {
     story_status: { title: `${tag}_TITLE`, directions: ['near', 'far'].map(horizon => ({ horizon, title: `${tag}_${horizon}`, content: `${tag}_${horizon}：街坊另找了一处地方收货。` })) },
     quests: Array.from({ length: 5 }, (_, i) => ({ subject: '伙计', title: `${tag}_预演_${i}`, description: `第${i}批货送到街口，伙计带来${tag}的新通知。` })),
-    character_dynamics: Array.from({ length: 2 }, (_, i) => ({ name: '阿岚', title: `${tag}_事务_${i}`, content: `阿岚核对${tag}第${i}份新账目。` })),
-    npc_updates: Array.from({ length: 3 }, (_, i) => ({ name: `${tag}_NPC_${i}`, next_action: `正在为${tag}第${i}家店核对送货路线。` })),
+    affairs: [
+      { owner: ['阿岚'], title: `${tag}_事务`, step: `阿岚核对${tag}的新账目。` },
+      { owner: [`${tag}_NPC_0`], title: `${tag}_送货`, step: `他正在为${tag}的店核对送货路线。` },
+      { owner: ['邻居', '掌柜'], title: `${tag}_借据`, step: `${tag}的借据尚未交还。` },
+    ],
     chain_reactions: Array.from({ length: 3 }, (_, i) => ({ spark: `${tag}第${i}条路临时改道。`, chain: `第${i}车货移入后巷 → 掌柜通知别处收货人 → 邻街工坊调整排班` })),
-    relation_undercurrents: Array.from({ length: 3 }, (_, i) => ({ parties: i === 2 ? ['邻居二', '掌柜二', '伙计二'] : [`邻居${i}`, `掌柜${i}`], tension: `${tag}第${i}份借据尚未交还。` })),
     limitations: [],
   };
   if (world) {
@@ -81,7 +84,7 @@ function fixture({ responses = [], providerMode = 'external', persisted, chat, s
   ] };
   const settings = { enabled: true, providerMode, streamEnabled: true, parallelSceneEnabled: false, interludeEnabled: false, geopoliticsEnabled: true,
     systemPrompt: creative.CREATIVE_SYSTEM_PROMPT, outputSchemaText: contract.createCreativeSchema(), contextOptions: { contextDepth: 8, includeChatHistory: true }, contextBudget: 100000, logHistory: [] };
-  const c = vm.createContext({
+  const c = vm.createContext({ ...ledger,
     ...utils, ...contract, ...creative, ...promptCard, ...runtime, ...live,
     settings, MODULE_NAME: 'fixture', BLUEPRINT_REVISION: 456, DEFAULT_BLUEPRINT: creative.CREATIVE_BLUEPRINT,
     DEFAULT_SYSTEM_PROMPT: creative.CREATIVE_SYSTEM_PROMPT, JSON_SCHEMA_TEXT: contract.createCreativeSchema(),

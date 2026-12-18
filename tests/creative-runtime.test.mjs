@@ -9,12 +9,14 @@ import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOption
 import { directorSectionStatus } from '../features/director/qianmu-director-live.js';
 
 const next = { systemPrompt: CREATIVE_SYSTEM_PROMPT, outputSchemaText: createCreativeSchema(), blueprint: CREATIVE_BLUEPRINT };
+// 1.59.687 shipped defaults (before the ledger replaced three sections): older defaults are rebuilt from these.
+const v687 = JSON.parse(fs.readFileSync(new URL('./fixtures/creative-defaults-v1.59.687.json', import.meta.url), 'utf8'));
 
 test('exact shipped v463 relationship defaults migrate without overwriting DIY prose, backups or saved plans', () => {
   // Reconstruct only the replaced sentence and verify against hashes measured
   // from bc3eeb0f before editing; unlike a hash stub, this checks the actual text.
   const previous = {
-    systemPrompt: next.systemPrompt
+    systemPrompt: v687.systemPrompt
       .replace(CREATIVE_IDENTITY, CREATIVE_IDENTITY.replaceAll('我', '你'))
       .replace('using only the specified forum, phone, fourth_wall or vignette form.', 'using only the specified forum, phone or fourth_wall form.')
       .replace('A fourth_wall card uses the diary form. Diary contains', 'A fourth_wall card uses exactly the selected diary or scene form. Diary contains')
@@ -22,7 +24,7 @@ test('exact shipped v463 relationship defaults migrate without overwriting DIY p
       .replace(
         'named participants each. Choose participants for the relationship and its narrative value; do not add people merely to vary group sizes.',
         'named participants each; use a mixed set with at least one two-person relation and one three-person relation, rather than producing three entries of the same shape.'),
-    outputSchemaText: next.outputSchemaText.replace('Selected for this run: forum, phone, fourth_wall or vignette', 'Selected for this run: forum, phone or fourth_wall').replace(
+    outputSchemaText: v687.outputSchemaText.replace('Selected for this run: forum, phone, fourth_wall or vignette', 'Selected for this run: forum, phone or fourth_wall').replace(
       'Every relation uses an array of 2–3 exact participant names, chosen for the relationship and its narrative value rather than a required mix of group sizes; at least two relations include neither USER nor CHAR.',
       'Every relation uses an array of 2–3 exact participant names; across the three minimum relations include both a two-person and a three-person relation, and at least two relations include neither USER nor CHAR.'),
   };

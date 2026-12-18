@@ -5,9 +5,10 @@ import { validateCreativePlan } from './qianmu-creative-contract.js?v=1.59.484';
 // Exact bundled defaults from prior releases, not phrase-based DIY detection.
 // Exact defaults through v1.59.463 are included so this release can migrate prior
 // built-in prose while preserving any text the author actually edited.
+// 64ba6896／003d7143：1.59.687 及之前（幕后账本取代三栏之前）的剧组之律与输出格式。
 const LEGACY_DEFAULT_HASHES = Object.freeze({
-  systemPrompt: Object.freeze(['2045b006', '91ad6303', 'a4c1bafd', '39271a80', 'bba2effb', 'c7c6f33d', 'b7f8c92b', 'e2441079', 'c3b76978', 'dd2092c1', '355e4aed', '24243610', '04b8c901', '473373cb', '1052677d', '5cd1c2ae']),
-  outputSchemaText: Object.freeze(['05c30a9e', '1bc3cd38', '241c5ebc', '3826d107', '51ab8d18', 'e8981ef7', '5e96c8fa', 'd3522824', '2013edaf', '2776c64f', 'f57a17f7', '2705ca8b', '8c9d7978', '823d8563']),
+  systemPrompt: Object.freeze(['2045b006', '91ad6303', 'a4c1bafd', '39271a80', 'bba2effb', 'c7c6f33d', 'b7f8c92b', 'e2441079', 'c3b76978', 'dd2092c1', '355e4aed', '24243610', '04b8c901', '473373cb', '1052677d', '5cd1c2ae', '64ba6896']),
+  outputSchemaText: Object.freeze(['05c30a9e', '1bc3cd38', '241c5ebc', '3826d107', '51ab8d18', 'e8981ef7', '5e96c8fa', 'd3522824', '2013edaf', '2776c64f', 'f57a17f7', '2705ca8b', '8c9d7978', '823d8563', '003d7143']),
   blueprint: Object.freeze(['4c919687', '1d95c305', '261d4a1a', '1d8cdeb6', 'af9d17bf', '352d7c3f', '321cc304', '87904bd2', '40c652ba', '370762df', 'e8c57aa2']),
 });
 const unchangedDefault = (value, current, legacyHashes, appliedHash) => {

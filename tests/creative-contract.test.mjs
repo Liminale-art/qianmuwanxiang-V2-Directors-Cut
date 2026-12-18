@@ -13,10 +13,12 @@ function complete(options = FULL) {
   const result = {
     story_status: { title: '街角的新日子', directions: items('story_status', i => ({ horizon: i ? 'far' : 'near', title: `脉络${i}`, content: `第${i}片旧城的工会改制会逐步影响下一季的工作选择。` })) },
     quests: items('quests', i => ({ subject: `店铺${i}`, title: `来信${i}`, description: `第${i}家店铺的伙计带来了未取的回信，正等人认领。`, trigger: '听见招呼后可以询问' })),
-    character_dynamics: items('character_dynamics', i => ({ title: `抉择${i}`, content: `阿岚把第${i}份旧账暂存在抽屉，打算核清出处后再归还。` })),
-    npc_updates: items('npc_updates', i => ({ name: `邻居${i}`, current_goal: `要赶在第${i}次班车离开前把旧物交到失主手中。`, next_action: `向第${i}位门卫问路。` })),
     chain_reactions: items('chain_reactions', i => ({ spark: `第${i}条道路延期修整`, chain: `第${i}家送货铺收到改道通知 → 掌柜延迟发车 → 当天的菜贩调整供货计划` })),
-    relation_undercurrents: items('relation_undercurrents', i => ({ parties: i === 2 ? [`店主${i}`, `邻居${i}`, `调度员${i}`] : [`店主${i}`, `邻居${i}`], tension: `第${i}张借条仍没有拿出来，两人避开了还款日期。` })),
+    affairs: [
+      { owner: ['阿岚'], title: '核清旧账的出处', horizon: '近', step: '阿岚把旧账暂存在抽屉，打算核清出处后再归还。' },
+      { owner: '邻居', title: '把旧物交还失主', step: '邻居赶在末班车离开前，向门卫问清了失主的住处。' },
+      { owner: ['店主', '邻居', '调度员'], title: '一张没拿出来的借条', step: '借条仍压在柜台下，三人都避开了还款日期。' },
+    ],
     limitations: [],
   };
   if (options.worldChatterEnabled) result.world_chatter = items('world_chatter', i => ({ text: `第${i}间早餐铺老板掀开蒸笼，招呼伙计添柴。`, who: `铺主${i}`, where: `巷口${i}` }));
@@ -38,7 +40,11 @@ const parseShape = schema => {
 
 test('schema preserves stable fields, count source, enabled world shapes and one fixed card form', () => {
   const schema = createCreativeSchema(FULL), shape = parseShape(schema);
-  for (const key of ['story_status', 'quests', 'character_dynamics', 'npc_updates', 'chain_reactions', 'relation_undercurrents', 'world_chatter', 'factions', 'faction_relations', 'world_events', 'parallel_scene', 'interlude', 'limitations']) assert.ok(Object.hasOwn(shape, key), key);
+  for (const key of ['story_status', 'quests', 'chain_reactions', 'affairs', 'world_chatter', 'factions', 'faction_relations', 'world_events', 'parallel_scene', 'interlude', 'limitations']) assert.ok(Object.hasOwn(shape, key), key);
+  for (const key of ['character_dynamics', 'npc_updates', 'relation_undercurrents']) assert.ok(!Object.hasOwn(shape, key), `${key} is projected from the ledger, not requested`);
+  assert.deepEqual(Object.keys(shape.affairs[0]), ['id', 'owner', 'title', 'horizon', 'state', 'step', 'date', 'known', 'ripe_when', 'ways', 'gates', 'priority']);
+  assert.equal(shape.affairs[0].state, '萌生/进行/搁置/可露/露过/了结/作废');
+  assert.equal(shape.affairs[0].horizon, '近/中/远');
   assert.equal(shape.interlude.type, 'phone');
   assert.equal(typeof shape.story_status.cycle, 'string');
   assert.match(shape.story_status.cycle, /In-story date or time period/);
@@ -57,7 +63,6 @@ test('schema preserves stable fields, count source, enabled world shapes and one
   assert.match(shape.quests[0].inject_prompt, /prose, not an instruction/);
   assert.match(shape.interlude.title, /actual group name/);
   assert.ok(!Object.hasOwn(shape.parallel_scene, 'title'));
-  assert.ok(!Object.hasOwn(shape.relation_undercurrents[0], 'user_awareness'));
 });
 
 test('schema defaults new cards on without silently selecting a type, keeps old world options off', () => {
@@ -93,15 +98,16 @@ test('English output protocol keeps narrative language, Chinese enums and establ
 test('output descriptions request concrete progression and explicit multi-CHAR subjects without changing quotas', () => {
   const schema = createCreativeSchema({ ...FULL, characterNames: ['阿岚', '老周'] }), shape = parseShape(schema);
   assert.match(shape.quests[0].description, /new opening beyond the source stopping point/);
-  assert.match(shape.character_dynamics[0].name, /never USER or an alias; group chats may include several CHARs/);
-  assert.match(shape.character_dynamics[0].content, /concrete action or changed conditions/);
-  assert.match(shape.npc_updates[0].name, /excluding USER and every CHAR/);
-  assert.match(shape.npc_updates[0].hidden_agenda, /Leave blank unless/);
+  assert.match(shape.affairs[0].owner[0], /a CHAR or another non-USER person.*2–3 participants\. Never USER or an alias/);
+  assert.match(shape.affairs[0].step, /concrete action, result or changed condition, not a recap/);
+  assert.match(shape.affairs[0].ways[0], /never the cause itself or an inner monologue/);
   assert.match(shape.chain_reactions[0].chain, /downstream consequence not yet present in the narrative/);
   assert.match(schema, /Confirmed CHAR names for this request: \["阿岚","老周"\]/);
-  assert.match(schema, /They may appear in an interaction without becoming its subject/);
-  assert.match(schema, /character_dynamics \(此间一人\): at least 2/);
-  assert.match(schema, /npc_updates \(各自人间\): at least 3/);
+  assert.match(schema, /They may appear in an affair without becoming its owner/);
+  assert.match(schema, /affairs \(幕后账本\): the ledger is empty, so open at least 3 affairs already in motion, at least 1 owned by CHAR/);
+  assert.match(createCreativeSchema({ ...FULL, ledgerIds: ['a1'] }), /affairs \(幕后账本\): only the affairs that change in this run, reusing their ids; at most 3 affairs take a new step/);
+  assert.match(schema, /the USER–CHAR relationship is not an affair, even with a third person added/);
+  assert.doesNotMatch(schema, /character_dynamics|npc_updates|relation_undercurrents|emotional_state/);
   assert.match(schema, /Write candidates concretely without turning them into mainline facts/);
 });
 
@@ -115,7 +121,7 @@ test('complete core and all enabled optional sections pass without a world echo 
 });
 
 test('every core quantity is independently enforced; genuine limitation is still a visible shortfall', () => {
-  for (const field of ['quests', 'character_dynamics', 'npc_updates', 'chain_reactions', 'relation_undercurrents']) {
+  for (const field of ['quests', 'chain_reactions']) {
     const plan = complete(OFF);
     plan[field].pop();
     plan.limitations = [{ field, missing: 1, reason: '封闭场景的已出现人物不足且明确禁止新增人物。' }];
@@ -136,52 +142,50 @@ test('empty, placeholder and same-field repeated bodies do not count, valid entr
   assert.deepEqual(result.plan.quests, [first, plan.quests[4]]);
   assert.deepEqual(result.removed.filter(item => item.field === 'quests').map(item => item.index), [1, 2, 3]);
   assert.equal(plan.quests.length, 5, 'input untouched');
-  assert.deepEqual(result.plan.npc_updates, plan.npc_updates);
+  assert.deepEqual(result.plan.affairs, plan.affairs);
 });
 
 test('same event across fields and persistent valid states are not forcibly replaced', () => {
   const plan = complete(OFF);
   const shared = '旧店仍在等那封回信，掌柜今日又核对了投递时间。';
-  plan.character_dynamics[0].content = shared;
-  plan.npc_updates[0].current_goal = shared;
+  plan.affairs[0].step = shared;
   plan.quests[0].description = shared;
   assert.deepEqual(validateCreativePlan(plan, OFF), []);
   assert.deepEqual(pruneInvalidCreativeItems(plan, OFF).plan, normalizeCreativeSections(plan));
 });
 
-test('explicit character subjects stay separate from USER and NPCs across fields, including group chats', () => {
+test('USER never owns an affair, alone or beside CHAR, while CHAR-owned and group-chat affairs pass', () => {
   const options = { ...OFF, characterNames: ['阿岚', '老周'], personaNames: ['访客', 'Guest'] };
   const plan = complete(OFF);
-  plan.character_dynamics[0].name = '阿岚';
-  plan.character_dynamics[1].name = ' 老周 ';
+  plan.affairs[1].owner = ' 老周 ';
   assert.deepEqual(validateCreativePlan(plan, options), []);
-  for (const field of ['character_dynamics', 'npc_updates']) for (const subject of ['访客', ' Guest ', 'USER', '{{user}}']) {
-    const bad = structuredClone(plan); bad[field][0].name = subject;
-    const issue = validateCreativePlan(bad, options).find(item => item.field === field && item.reason.includes('USER'));
-    assert.deepEqual(issue.indices, [0], `${field}: ${subject}`);
-    assert.equal(pruneInvalidCreativeItems(bad, options).plan[field].length, plan[field].length - 1);
-    assert.equal(bad[field].length, plan[field].length, 'input history remains untouched');
+  for (const owner of [['访客'], [' Guest '], ['USER'], ['{{user}}'], ['访客', '阿岚'], ['邻居', '老周', '访客']]) {
+    const bad = structuredClone(plan); bad.affairs[0].owner = owner;
+    const issue = validateCreativePlan(bad, options).find(item => item.field === 'affairs' && item.reason.includes('USER'));
+    assert.deepEqual(issue.indices, [0], owner.join('+'));
+    assert.equal(pruneInvalidCreativeItems(bad, options).plan.affairs.length, plan.affairs.length - 1);
+    assert.equal(bad.affairs.length, plan.affairs.length, 'input remains untouched');
   }
-  for (const subject of ['阿岚', '老周']) {
-    const bad = structuredClone(plan); bad.npc_updates[1].name = subject;
-    assert.ok(validateCreativePlan(bad, options).some(issue => issue.field === 'npc_updates' && issue.reason.includes('此间一人')));
-  }
-  const wrongSection = structuredClone(plan); wrongSection.character_dynamics[0].name = '邻居0';
-  assert.ok(validateCreativePlan(wrongSection, options).some(issue => issue.field === 'character_dynamics' && issue.reason.includes('CHAR')));
+  const tooMany = structuredClone(plan); tooMany.affairs[2].owner = ['甲', '乙', '丙', '丁'];
+  assert.ok(validateCreativePlan(tooMany, options).some(issue => issue.field === 'affairs' && issue.indices?.includes(2)));
 });
 
-test('role checks use explicit subject data, never guess from titles, mentions or literary wording', () => {
-  const plan = complete(OFF), options = { ...OFF, characterNames: ['阿岚'], personaNames: ['访客'] };
-  plan.character_dynamics[0] = { name: '阿岚', title: '访客与老周', content: '阿岚给访客留了口信。他有所察觉，但尚不能确定缘由，决定先核对证据。' };
-  plan.character_dynamics[1] = { title: '访客眼中的巷口', content: '自定义旧格式没有明确人物主体，不能仅凭标题判定。' };
-  plan.npc_updates[0].current_goal = '和阿岚、访客分别谈过后，开始检查窗台。';
+test('an empty ledger must open at least three affairs, one owned by CHAR; afterwards only changes are returned', () => {
+  const options = { ...OFF, characterNames: ['阿岚'] };
+  const plan = complete(OFF);
   assert.deepEqual(validateCreativePlan(plan, options), []);
-  assert.deepEqual(pruneInvalidCreativeItems(plan, options).plan, normalizeCreativeSections(plan));
-  const unknownGroup = { ...options, characterName: '群聊名称', characterNames: [] };
-  plan.character_dynamics[1].name = '老周';
-  assert.deepEqual(validateCreativePlan(plan, unknownGroup), [], 'an unavailable group roster does not become a false singleton');
-  const single = { ...OFF, characterName: '阿岚' };
-  assert.ok(validateCreativePlan(plan, single).some(issue => issue.field === 'character_dynamics'));
+  const noChar = structuredClone(plan); noChar.affairs[0].owner = ['老周'];
+  assert.ok(validateCreativePlan(noChar, options).some(issue => issue.field === 'affairs' && issue.reason.includes('CHAR') && issue.missing === 1));
+  const short = structuredClone(plan); short.affairs.pop();
+  assert.equal(validateCreativePlan(short, options).find(issue => issue.field === 'affairs').missing, 1);
+  const unknownGroup = { ...OFF, characterName: '群聊名称', characterNames: [] };
+  assert.deepEqual(validateCreativePlan(noChar, unknownGroup), [], 'an unavailable group roster does not demand a CHAR owner');
+  const running = { ...options, ledgerIds: ['a1', 'a2'] };
+  const changes = { ...plan, affairs: [{ id: 'a1', state: '搁置' }, { id: 'a2', step: '他把旧物交到了失主手里。', state: '了结' }] };
+  assert.deepEqual(validateCreativePlan(changes, running), []);
+  assert.deepEqual(validateCreativePlan({ ...plan, affairs: [] }, running), [], 'a quiet run returns no affair at all');
+  const empty = { ...plan, affairs: [{ id: 'a1' }, { id: 'a9', state: '进行' }] };
+  assert.deepEqual(validateCreativePlan(empty, running).find(issue => issue.field === 'affairs').indices, [0, 1], 'no change, or an unknown id without a new affair');
 });
 
 test('range ceilings are reported but qualified records are never arbitrarily truncated', () => {
@@ -258,7 +262,9 @@ test('new normalization is lossless for legacy fields, full text, unknown data a
   assert.deepEqual(normalized.extra, plan.extra);
   assert.deepEqual(normalized.director_comment, plan.director_comment);
   assert.deepEqual(normalized.world_updates, plan.world_updates);
-  assert.equal(normalized.character_dynamics[0].next_action, long);
+  assert.deepEqual(normalized.character_dynamics, plan.character_dynamics, 'retired sections in saved history stay as they were');
+  assert.deepEqual(normalized.affairs, []);
+  assert.deepEqual(normalizeCreativeSections({ affairs: { id: 'a1', state: '搁置' } }).affairs, [{ id: 'a1', state: '搁置' }]);
   assert.equal(normalized.interlude.type, 'bad');
   normalized.quests[0].custom.keep = false;
   assert.equal(plan.quests[0].custom.keep, true);
@@ -315,14 +321,13 @@ test('continuity is an allowlist projection with explicit candidate status and n
   plan.custom = { renamed_fun: plan.interlude };
   plan.quests[0].renamed_fun = plan.interlude;
   plan.quests[0].inject_prompt = '隐藏执行词';
-  plan.npc_updates[0].content = { interlude: plan.interlude };
+  plan.npc_updates = [{ name: '邻居', content: '从账本投影出的旧栏目' }];
   plan.factions[0].clues.push({ phone: '污染线索' });
   const projected = projectCreativeContinuity(plan);
   assert.equal(projected.reference_kind, 'candidate_reference');
-  for (const key of ['parallel_scene', 'interlude', 'director_comment', 'world_chatter', 'limitations', 'custom']) assert.ok(!Object.hasOwn(projected, key), key);
+  for (const key of ['parallel_scene', 'interlude', 'director_comment', 'world_chatter', 'limitations', 'custom', 'affairs', 'character_dynamics', 'npc_updates', 'relation_undercurrents']) assert.ok(!Object.hasOwn(projected, key), key);
   assert.ok(!Object.hasOwn(projected.quests[0], 'renamed_fun'));
   assert.ok(!Object.hasOwn(projected.quests[0], 'inject_prompt'));
-  assert.ok(!Object.hasOwn(projected.npc_updates[0], 'content'));
   assert.deepEqual(projected.factions[0].clues, ['布告栏贴出新的值班安排。']);
   assert.deepEqual(projected.world_updates, [{ content: '旧回声仍可读取' }]);
   assert.equal(projected.quests[0].description, plan.quests[0].description);
@@ -377,94 +382,6 @@ test('preview subjects are explicit and ripple node counts do not pretend to ass
   }
   plan.chain_reactions[0].chain = '送货停下 → 当事人联系店主 → 新的发货条件形成';
   assert.deepEqual(validateCreativePlan(plan, OFF), [], 'structural checks do not score whether lateral breadth is artistically sufficient');
-});
-
-test('relations exclude USER–CHAR pairs even with a third party and require two supporting-only links', () => {
-  const options = { ...OFF, personaNames: ['访客'], characterNames: ['阿岚', '老周'] };
-  const plan = complete(OFF);
-  for (const parties of [['访客', '阿岚'], ['邻居', '老周', '访客'], ['{{user}}', '{{char}}', '甲']]) {
-    plan.relation_undercurrents[0].parties = parties;
-    assert.ok(validateCreativePlan(plan, options).some(issue => issue.field === 'relation_undercurrents' && issue.reason.includes('USER–CHAR')));
-  }
-  plan.relation_undercurrents[0].parties = ['阿岚', '配角甲'];
-  assert.deepEqual(validateCreativePlan(plan, options), []);
-  plan.relation_undercurrents[1].parties = ['老周', '配角乙', '配角丙'];
-  assert.ok(validateCreativePlan(plan, options).some(issue => issue.field === 'relation_undercurrents' && issue.reason.includes('至少两条') && issue.missing === 1));
-  assert.equal(pruneInvalidCreativeItems(plan, options).plan.relation_undercurrents.length, 3, 'supporting shortfall must not delete otherwise valid entries');
-  const legacy = { relation_undercurrents: [{ parties: '甲、乙', tension: '旧关系', user_awareness: '旧记录' }] };
-  assert.deepEqual(normalizeCreativeSections(legacy).relation_undercurrents, legacy.relation_undercurrents, 'legacy text remains unsplit and untouched');
-});
-
-test('relations accept all pairs, all trios or a mix without changing or pruning the supplied participants', () => {
-  const options = { ...OFF, characterNames: ['阿岚'] };
-  for (const sizes of [[2, 2, 2], [3, 3, 3], [2, 3, 2]]) {
-    const plan = complete(OFF);
-    plan.relation_undercurrents.forEach((item, i) => { item.parties = [`店主${i}`, `邻居${i}`, `调度员${i}`].slice(0, sizes[i]); });
-    const original = structuredClone(plan);
-    assert.deepEqual(validateCreativePlan(plan, options), [], sizes.join(','));
-    assert.deepEqual(pruneInvalidCreativeItems(plan, options).plan.relation_undercurrents, original.relation_undercurrents);
-    assert.deepEqual(plan, original, 'validation does not rewrite existing content to fit a participant mix');
-  }
-});
-
-test('each relation still requires two or three distinct named participants and substantive content', () => {
-  for (const parties of [['店主'], ['店主', '邻居', '调度员', '门卫'], ['店主', '店主'], ['店主', '']]) {
-    const plan = complete(OFF);
-    plan.relation_undercurrents[0].parties = parties;
-    const issues = validateCreativePlan(plan, OFF).filter(issue => issue.field === 'relation_undercurrents');
-    assert.ok(issues.some(issue => issue.indices?.includes(0)), JSON.stringify(parties));
-    assert.ok(issues.some(issue => issue.missing === 1), 'an invalid row does not satisfy the unchanged three-entry minimum');
-    assert.deepEqual(pruneInvalidCreativeItems(plan, OFF).plan.relation_undercurrents, plan.relation_undercurrents.slice(1));
-  }
-  const plan = complete(OFF);
-  plan.relation_undercurrents[0].tension = '';
-  assert.ok(validateCreativePlan(plan, OFF).some(issue => issue.field === 'relation_undercurrents' && issue.indices?.includes(0)));
-});
-
-test('label brevity is a generation rule and never discards otherwise valid NPC or CHAR affairs', () => {
-  const plan = complete(OFF), options = { ...OFF, characterNames: ['阿岚'] };
-  plan.character_dynamics[0] = { name: '阿岚', content: '阿岚把旧账暂存在抽屉。', emotional_state: '旧版的一段长情绪'.repeat(10) };
-  assert.deepEqual(validateCreativePlan(plan, options), []);
-  for (const [role, emotion] of [
-    ['身份'.repeat(8), '情绪'.repeat(9)],
-    ['身份'.repeat(9), '情绪'.repeat(10)],
-    ['守门人', '安静'],
-    ['忙', '急'],
-    ['', ''],
-    [undefined, undefined],
-    ['兼有职责、履历与关系说明的旧版长定位'.repeat(4), '这是一整段会把人物当前情绪、缘由、关系判断和后续行动全部解释清楚的冗长分析句。'],
-  ]) {
-    plan.npc_updates[0].role = role;
-    plan.npc_updates[0].emotional_state = emotion;
-    const original = structuredClone(plan);
-    assert.deepEqual(validateCreativePlan(plan, options), [], 'presentation metadata does not invalidate substantive content');
-    const admitted = pruneInvalidCreativeItems(plan, options);
-    assert.deepEqual(admitted.removed, []);
-    assert.equal(admitted.plan.npc_updates.length, plan.npc_updates.length);
-    assert.deepEqual(admitted.plan.npc_updates, original.npc_updates, 'no truncation, rewriting or removal');
-    assert.deepEqual(normalizeCreativeSections(plan).npc_updates, original.npc_updates, 'saved history stays lossless');
-    assert.deepEqual(plan, original, 'validation and admission do not mutate the source');
-  }
-  plan.npc_updates[0] = { name: '门房', role: '守门人', emotional_state: '疑惑' };
-  assert.ok(validateCreativePlan(plan, options).some(issue => issue.field === 'npc_updates' && issue.indices?.includes(0)), 'short labels cannot substitute for an actual affair');
-});
-
-test('fresh CHAR emotion is dropped without touching prose, NPC emotion, legacy originals or stored history', () => {
-  const original = normalizeCreativeSections(complete(OFF));
-  original.character_dynamics[0].emotional_state = '旧版情绪元数据';
-  original.npc_updates[0].emotional_state = '耐心而专注';
-  const snapshot = structuredClone(original);
-  assert.deepEqual(normalizeCreativeSections(original), snapshot, 'ordinary history normalization remains lossless');
-  const admitted = pruneInvalidCreativeItems(original, OFF);
-  assert.deepEqual(admitted.removed, [], 'retired metadata must not discard a substantive CHAR card');
-  assert.equal(Object.hasOwn(admitted.plan.character_dynamics[0], 'emotional_state'), false);
-  assert.equal(admitted.plan.character_dynamics[0].content, snapshot.character_dynamics[0].content);
-  assert.equal(admitted.plan.npc_updates[0].emotional_state, '耐心而专注');
-  const continuity = projectCreativeContinuity(original);
-  assert.equal(Object.hasOwn(continuity.character_dynamics[0], 'emotional_state'), false);
-  assert.equal(continuity.npc_updates[0].emotional_state, '耐心而专注');
-  assert.deepEqual(original, snapshot, 'reading, admission and projection never mutate stored originals');
-  for (const malformed of [false, 7]) assert.doesNotThrow(() => pruneInvalidCreativeItems({ character_dynamics: malformed }, OFF));
 });
 
 test('forum bounds and complete replies are enforced, while legacy theater remains readable but not valid new output', () => {

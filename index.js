@@ -4,11 +4,11 @@ import { renderPromptCardBody, effectiveGuides, withPromptValue, promptValue, pr
   promptFile, readPromptFile, normalizePromptPresets, PROMPT_CARD_TABS } from './features/creative/qianmu-prompt-card.js';
 import { renderCreativeSocialCard, bindCreativeSocialEvents, resetCreativeSocialState } from './features/creative/qianmu-creative-social.js?v=1.59.460';
 import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity } from './features/creative/qianmu-creative-contract.js?v=1.59.484';
-import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.688';
+import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.689';
 import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOptions, recentInterludeHint } from './features/creative/qianmu-creative-runtime.js?v=1.59.484';
 import { readGagaMemoryContext } from './features/narrative/qianmu-memory-context.js?v=1.59.448';
 import {resolveImageAccountNamespace} from './features/account/qianmu-account-identity.js';
-import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.688';
+import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.689';
 import {createYimuCompanionBridge, offerLinkUpdate, runLink, formatReadLabel} from './qianmu-yimu-companion.js';
 import './features/heart-opening/qianmu-heart-opening.js';
 import {captureForeignAccountOriginals,persistStoryboardGatewayImage,storyboardImageExtension} from './features/storyboard/qianmu-storyboard-result-inbox.js';
@@ -23,7 +23,7 @@ import {attachSettingsPersistence} from './qianmu-settings-persistence.js?v=1.59
 import {createSettingsSidecars} from './qianmu-settings-sidecars.js?v=1.59.529';
 import {createReaderChatSync} from './features/reader/qianmu-reader-chat-sync.js?v=1.59.531';
 import {createTtsFavoritesSync} from './features/tts/qianmu-tts-favorites-sync.js?v=1.59.531';
-import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.688';
+import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.689';
 import {createReaderNotesSync} from './features/reader/qianmu-reader-notes-sync.js';
 import {scheduleQianmuIdlePreload} from './qianmu-idle-preload.js?v=1.59.484';
 globalThis.qianmuPerf ||= createPerfProbe();
@@ -35,15 +35,15 @@ import {readBuiltinFont} from './features/font/qianmu-font-builtins.js';
 import {scanTtsFloor,followTextOrder} from './features/tts/qianmu-tts-floor-ui.js?v=1.59.484';
 import {clearRichProseRuns,proseLayoutTargets,prepareRichProseRuns,clearProseBreakMarks,changedProseRoots,syncDropCap,markProseBreaks,markDropCaps,clearDropCapInk} from './features/prose/qianmu-prose-rich-compat.js?v=1.59.414';
 import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from './features/quick-wheel/qianmu-hive-commands.js?v=1.59.477';
-import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.688';
-import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.688';
-import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.688';
-import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.688';
-import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.688';
-import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.688';
-import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.688';
+import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.689';
+import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.689';
+import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.689';
+import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.689';
+import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.689';
+import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.689';
+import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.689';
 import { modelCacheText } from './features/model/qianmu-model-response.js?v=1.59.452';
-import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.688';
+import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.689';
 import {renderQianmuStMenuEntry} from './qianmu-st-menu-entry.js?v=1.59.484';
 import {QIANMU_DETACHED_OWNED_SELECTOR,isQianmuOwnedDockDescriptor} from './features/quick-wheel/qianmu-hive-ownership.js';
 import {completeStoryboardParagraphs} from './features/storyboard/qianmu-storyboard-complete-context.js';
@@ -73,16 +73,17 @@ import { createDirectorNavigation } from './features/director/qianmu-director-na
 import { createDirectorHostState } from './features/director/qianmu-director-host-state.js';
 import { createDirectorAutoRefresh } from './features/director/qianmu-director-auto-refresh.js';
 import { captureDirectorSaveSnapshot, confirmDirectorSave } from './features/director/qianmu-director-save-confirmation.js';
+import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair } from './features/director/qianmu-director-ledger.js?v=1.59.689';
 import { createChatWriteGuard } from './features/chat/qianmu-chat-write-guard.js?v=1.59.477';
 import { forgetChatSettings, renameChatSettings } from './features/chat/qianmu-chat-scoped-settings.js?v=1.59.527';
 import { createChatSaveFollowup } from './features/chat/qianmu-chat-save-followup.js?v=1.59.521';
-import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.688';
+import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.689';
 import { createApiQuick } from './features/api-quick/qianmu-api-quick.js';
 import { sceneTurns, canContinue, buildContinueMessages, flattenContinueMessages, renderTheaterTurns, lengthLine, normalizeWordCount, THEATER_TURN_INPUT_LIMIT } from './features/theater/qianmu-theater-continue.js';
 import { ensureToastLiquid } from './qianmu-toast-liquid.js';
-import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.688';
-import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.688';
-import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.688';
+import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.689';
+import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.689';
+import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.689';
 // Refresh only pure world labels; stateful helpers (notably uid) retain their shared module identity.
 import { heatTier, geoRelationLabel } from './qianmu-storyboard-utils.js?v=1.59.456';
 import { stCurrentPresetName, stCurrentPresetEntries, stPresetNames, stPresetEntries, stWorldBookEntries, stWorldBookNames, groupPresetNames } from './qianmu-st-context-sources.js?v=1.59.450';
@@ -113,7 +114,7 @@ import { createConfigUndoAction } from './features/config/qianmu-config-undo-act
 import { preserveCapturedPlanArchives, preserveCapturedSnapshotArchives } from './qianmu-plan-archive-write.js';
 import {migrateGallerySnapshots} from './features/gallery/qianmu-gallery-snapshot-migration.js';
 import {createGalleryShotReader} from './features/gallery/qianmu-gallery-shot-reader.js';
-import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.688';
+import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.689';
 import { createStorageCleanupSession } from './features/storage/qianmu-storage-cleanup-session.js';
 import { readQianmuLatestRelease, showQianmuUpdateGuide } from './qianmu-release-version.js';
 import { storyboardTagContent, storyboardTagText, validateStoryboardTagContent, createStoryboardTagIndex, searchStoryboardTags } from './features/storyboard/qianmu-tags.js';
@@ -224,8 +225,8 @@ import {
   ttsProviderHasCredentials,
   ttsProviderSupports,
 } from './features/tts/qianmu-tts-providers.js';
-import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.688';
-import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.688';
+import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.689';
+import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.689';
 import * as blobStore from './qianmu-blobstore.js';
 import {
   clearTemporaryQianmuNotes,
@@ -358,7 +359,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.688';
+const VERSION = '1.59.689';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -3058,6 +3059,7 @@ function directorSourceFingerprint() {
     continuity: projectCreativeContinuity(getChatStore().plan),
     interludeVariety: settings.interludeEnabled !== false ? recentInterludeHint(getChatStore().plan?.interlude) : '',
     geopolitics: settings.geopoliticsEnabled ? [getChatStore().factions, getChatStore().factionRelations, getChatStore().worldEvents, getChatStore().geoSeq, getChatStore().geoNodeCheckpoint] : null,
+    ledger: getChatStore().ledger || null,
     features: [settings.worldChatterEnabled, settings.geopoliticsEnabled, settings.parallelSceneEnabled, settings.interludeEnabled, settings.newcomerMode],
     memory: directorMemorySnapshot().snapshot?.fingerprint || '',
   }));
@@ -3090,7 +3092,9 @@ async function buildPrompt(run = {}) {
   const sameFloorReroll = directorSameFloorReroll(store) || ['reroll', 'blocked'].includes(run.world?.mode);
   run.sameFloorReroll = sameFloorReroll;
   run.rerollSeed = sameFloorReroll ? uid('director-reroll') : '';
-  run.creativeOptions = selectCreativeOptions(settings, {
+  // 幕后账本：按当前正文撤掉对不上的推演；同一落点再推，替换上一次。
+  run.ledger = prepareLedgerRun(store.ledger, ctx().chat);
+  const creativeOptions = selectCreativeOptions(settings, {
     chat: ctx().chat || [], characterName: charName, personaNames: [personaName, ctx().name1],
     characterNames: ctx().groupId
       ? (ctx().groups?.find(group => String(group.id) === String(ctx().groupId))?.members || [])
@@ -3100,6 +3104,7 @@ async function buildPrompt(run = {}) {
     narrativeText: [history.text, memory.text].filter(Boolean).join('\n'),
     previousInterlude: sameFloorReroll ? null : store.plan?.interlude,
   });
+  run.creativeOptions = Object.freeze({ ...creativeOptions, ledgerIds: ledgerAffairs(run.ledger.base).filter(isOpenAffair).map(view => view.id) });
   run.memoryStatus = { status: memory.status, diagnostics: memory.diagnostics };
   run.sourceFingerprint = directorSourceFingerprint();
   if (run.sourceFingerprint !== sourceAtStart) throw new Error('正文或记忆在准备期间已变化，请重新推演。未提交。');
@@ -3111,6 +3116,7 @@ async function buildPrompt(run = {}) {
   } else if (sameFloorReroll) {
     segments.push('【同楼层独立重推演】\n这是当前正文节点（同层重推或回退后）的重新取向。本次不得引用、复述或延续上一条推演的候选方向；请把上一条候选视为不存在，只依据正文、有效记忆与创作之律重新设计有效变化。允许改换冲突焦点、叙事视角、时间锚点与支线落点。独立批次标识：' + run.rerollSeed);
   }
+  segments.push(ledgerPromptSegment(run.ledger.base, run.creativeOptions));
   // Rerolls see only the entering-node baseline, never the previous candidate
   // at this node. Forward progression sees the last successfully saved world.
   if (settings.geopoliticsEnabled && run.world.reference) {
@@ -3240,7 +3246,7 @@ function recordDirectorQuality(log, plan, creativeOptions = {}) {
   // The candidate has already passed item pruning. Count only this response's
   // accepted narrative fields, never defaults, raw tokens or a saved old plan.
   log.hasValidContent = Boolean(plan.story_status?.directions?.length || plan.parallel_scene || plan.interlude
-    || ['quests', 'character_dynamics', 'npc_updates', 'chain_reactions', 'relation_undercurrents',
+    || ['quests', 'affairs', 'chain_reactions',
       'world_chatter', 'factions', 'faction_relations', 'world_events'].some(field => Array.isArray(plan[field]) && plan[field].length));
   return needs;
 }
@@ -3397,6 +3403,7 @@ async function generateDirectorPlan(showSuccessToast = true, silentFailure = fal
     log.memory = run.memoryStatus;
     log.creativeOptions = Object.fromEntries(['parallelSceneEnabled', 'interludeEnabled', 'interludeType', 'phoneViewType', 'phoneConversationKind', 'fourthWallForm', 'worldChatterEnabled', 'geopoliticsEnabled']
       .map(field => [field, run.creativeOptions[field]]));
+    log.ledgerNames = { characterNames: run.creativeOptions.characterNames, personaNames: run.creativeOptions.personaNames };
     if (['partial', 'unverified', 'unsupported'].includes(log.memory?.status)) {
       toast(log.memory.status === 'unsupported' ? '当前记忆版本尚未适配，本次仅使用其他已选资料。' : '部分记忆无法核对，本次只采用可用资料；详情已记入日志。', 'warning');
     }
@@ -3427,12 +3434,18 @@ async function generateDirectorPlan(showSuccessToast = true, silentFailure = fal
         base: captureGeopoliticsArchive(run.world.base), referenceAllowed: run.world.referenceAllowed,
         archiveHash: hashText(JSON.stringify(nextWorld)) };
     }
+    // 账本改动并进底稿；世界页现有三栏从并好的账本投影，交回的增量不留在方案里。
+    const ledgerRun = applyLedgerDelta(run.ledger.base, newPlan.affairs, { ...run.creativeOptions, anchor: run.ledger.anchor,
+      date: newPlan.story_status?.cycle, at: new Date().toISOString() });
+    log.ledger = ledgerRun.report;
+    delete newPlan.affairs;
+    Object.assign(newPlan, ledgerSections(ledgerRun.ledger, run.creativeOptions));
     // Admit synchronously before mutating metadata or invoking ST's delayed
     // writer. Protected close/switch clicks cannot slip into its 100ms wait.
     if (!run.leaveGuard.acquire(run.leaveTicket)) throw Object.assign(new Error('已取消生成'), { name: 'AbortError' });
     run.phase = 'saving'; log.saveState = 'saving'; renderBusyState();
     await guard();
-    const saveFields = ['directorQuality', 'plan', 'directorPlanRevisionId', 'injectOverride', 'updatedAt', 'lastPlanIdx', 'planAtLen', 'history',
+    const saveFields = ['directorQuality', 'plan', 'directorPlanRevisionId', 'injectOverride', 'updatedAt', 'lastPlanIdx', 'planAtLen', 'history', 'ledger',
       ...(nextWorld ? ['factions', 'factionRelations', 'worldEvents', 'geoSeq', 'geoNodeCheckpoint'] : [])];
     const previousValues = new Map(saveFields.map(field => [field, { owned: Object.hasOwn(store, field), value: store[field] }]));
     const pending = directorPendingSave(store), verifiedInput = directorInputStore(store);
@@ -3445,6 +3458,7 @@ async function generateDirectorPlan(showSuccessToast = true, silentFailure = fal
       removed: initialRemoved,
     };
     store.plan = newPlan;
+    store.ledger = ledgerRun.ledger;
     store.directorPlanRevisionId = uid('drev');
     delete store.injectOverride;   // 新推演有自己的摘要，旧幕手动覆盖不得串入
     store.updatedAt = now;
@@ -7018,12 +7032,18 @@ function currentPlan() {
   return getChatStore().plan;
 }
 
+// 生成中：已收到的账本改动先并进当前账本的副本，世界页照存下后的样子预览，不写回。
+function directorLedgerPreview(plan) {
+  if (!plan?._streamPreview || !Array.isArray(plan.affairs)) return plan;
+  const names = directorLiveLog?.ledgerNames || {}, run = prepareLedgerRun(getChatStore().ledger, ctx().chat);
+  return { ...plan, ...ledgerSections(applyLedgerDelta(run.base, plan.affairs, { ...names, anchor: run.anchor }).ledger, names) };
+}
 function directorDisplayPlan() {
   // During a live run, an old saved plan must not masquerade as newly
   // generated content. The live renderer exposes only complete top-level
   // cards as they close; once transport ends, the saved plan remains the
   // stable fallback for a failed run with no usable preview.
-  const live = directorPreviewPlan(directorLiveLog);
+  const live = directorLedgerPreview(directorPreviewPlan(directorLiveLog));
   if (directorLiveLog?.status === 'loading') return live;
   return live || currentPlan();
 }

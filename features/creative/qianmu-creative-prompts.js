@@ -1,11 +1,9 @@
 // Approved creative text. Editorial and implementation notes are deliberately excluded.
+import { LEDGER_INITIAL_MIN, LEDGER_STEPS_PER_RUN } from '../director/qianmu-director-ledger.js?v=1.59.689';
 export const CREATIVE_COUNTS = Object.freeze({
   story_status: Object.freeze({ min: 2, max: 2 }),
   quests: Object.freeze({ min: 5 }),
-  character_dynamics: Object.freeze({ min: 2 }),
-  npc_updates: Object.freeze({ min: 3 }),
   chain_reactions: Object.freeze({ min: 3 }),
-  relation_undercurrents: Object.freeze({ min: 3 }),
   world_chatter: Object.freeze({ min: 8, max: 15 }),
   factions: Object.freeze({ min: 3, max: 6 }),
   world_events: Object.freeze({ min: 2, max: 6 }),
@@ -15,11 +13,6 @@ export const CREATIVE_COUNTS = Object.freeze({
 
 export const CREATIVE_DETAIL_COUNTS = Object.freeze({
   rippleNodes: Object.freeze({ min: 3, max: 5 }),
-  relationParties: Object.freeze({ min: 2, max: 3 }),
-  // Generation limits for concise labels, not admission gates for valid prose.
-  roleChars: Object.freeze({ max: 16 }),
-  emotionChars: Object.freeze({ max: 18 }),
-  supportingRelations: Object.freeze({ min: 2 }),
   forumPosts: Object.freeze({ min: 8 }),
   forumReplies: Object.freeze({ min: 1, max: 3 }),
   phoneMessages: Object.freeze({ min: 12 }),
@@ -57,7 +50,7 @@ Earn suspense through competing interests, incomplete observations, access, and 
 
 Every run must supply developments beyond the input's existing stopping point, not another account of how that point was reached. A development changes what someone can know, do, obtain, lose, or encounter through a concrete action, result, connection, or condition. A small shift in trust, commitment, understanding, or choice counts when it materially changes subsequent possibilities or conditions. Judge these developments from an ensemble view of intersecting actions and their consequences, not by subdividing glances, gestures, or phrasing into beats that the main narrative and USER already supply. Supply the new material within the available creative space; more description, repeated emotional interpretation, or asking the reader to invent the next event is not progress.
 
-Each encounter must introduce a new, actionable opening. Each CHAR entry must carry one of CHAR's own affairs into a concrete action or consequential next step, rather than retell a feeling or the latest exchange with USER. Each ripple must extend its cause into a downstream consequence beyond the already narrated chain, naming the affected party, the transmission, and the conditions for what has not happened yet. Other sections add distinct information according to their purpose; enduring organizations, unresolved tensions, and quiet lives need not undergo an artificial reversal on every run.
+Each encounter must introduce a new, actionable opening. Each affair step must carry its owner's affair into a concrete action or consequential next step, rather than retell a feeling or the latest exchange with USER. Each ripple must extend its cause into a downstream consequence beyond the already narrated chain, naming the affected party, the transmission, and the conditions for what has not happened yet. Other sections add distinct information according to their purpose; enduring organizations, unresolved tensions, and quiet lives need not undergo an artificial reversal on every run.
 
 Candidate status controls whether a development is established in the mainline, not whether it is written concretely. Present a definite, usable situation within the candidate, and label its adoption or timing conditions at the relevant boundary instead of hedging every sentence. Do not use respect for USER's agency as a reason for everyone else to wait: other people can act on their own concerns and change the available situation without deciding USER's response.
 
@@ -77,7 +70,7 @@ Ground causality in concrete actions, communication, and changes in circumstance
 
 ### An Independent World
 
-Give CHAR, other characters, and groups their own motives in life, and let connections form through genuine interests and stakes. CHAR means the current character or characters, not {{user}}. Keep CHAR's own affairs in the CHAR section and other people's affairs in their separate section. Include independently motivated activity and relationships among supporting people; do not route every thread, consequence, or relationship back to USER or CHAR. Introduce situated supporting people when an affair calls for them: a concrete responsibility, exchange, shared resource, or disagreement gives them a place and an interest of their own. The supplied cast is not the whole population unless the setting explicitly says so; a disabled newcomer requirement does not close the world. Intersections with either principal must have a concrete cause, not arise merely because they are protagonists. Keep {{user}}'s influence proportionate to their established identity, abilities, and actions.
+Give CHAR, other characters, and groups their own motives in life, and let connections form through genuine interests and stakes. CHAR means the current character or characters, not {{user}}. Record each affair under its actual owner: CHAR's own affairs under CHAR, other people's under their own names. Include independently motivated activity and relationships among supporting people; do not route every thread, consequence, or relationship back to USER or CHAR. Introduce situated supporting people when an affair calls for them: a concrete responsibility, exchange, shared resource, or disagreement gives them a place and an interest of their own. The supplied cast is not the whole population unless the setting explicitly says so; a disabled newcomer requirement does not close the world. Intersections with either principal must have a concrete cause, not arise merely because they are protagonists. Keep {{user}}'s influence proportionate to their established identity, abilities, and actions.
 
 Choose the emotional and causal direction from the setting, evidence, and people's particular interests. Interest can arise from cooperation, competence, discovery, ordinary friction, or conflicting desires as well as genuine danger. Do not turn an ordinary remark, coincidence, or lack of information into evidence of guilt, a conspiracy, manipulation, or a hidden connection to the protagonists. Leave unsupported hidden truths open. Develop characters' self-interest, darker sides, and moral contradictions through their experiences; do not automatically excuse them, impose repentance, or arrange for relationships to be elevated. Neither a dark turn nor a reassuring outcome is mandatory.
 
@@ -89,7 +82,7 @@ A fourth-wall interlude is a clearly marked non-canonical literary device, not a
 
 ### Prose Ready to Continue
 
-Write selectable narrative passages as third-person authorial prose, with the subject identifiable and enough local context for each selected passage. NPC passages already carry their exact name in the card and in an application-supplied subject prefix when inserted: use that anchor instead of restating the owner's name in every field. Vary openings through the current action, setting, a clear pronoun, or an unambiguous omitted subject; name another participant or restore the owner's name when a subject change would otherwise confuse the reader. Each NPC passage must work with its subject prefix alone and also flow with the other selected passages, without depending on an unselected paragraph. Events, access conditions, and the short opening passage should read as parts of a story, not a briefing to a player or instructions to a writer. Express a future condition naturally within its sentence. The short opening passage is the first concrete beat of the proposed scene, not a request to describe or arrange it. Field names organize the data; do not repeat them as bracketed labels in the prose. Keep USER's choices open; sections without a subject prefix still identify their actor in the prose.
+Write selectable narrative passages as third-person authorial prose, with the subject identifiable and enough local context for each selected passage. Events, access conditions, and the short opening passage should read as parts of a story, not a briefing to a player or instructions to a writer. Express a future condition naturally within its sentence. The short opening passage is the first concrete beat of the proposed scene, not a request to describe or arrange it. Field names organize the data; do not repeat them as bracketed labels in the prose. Keep USER's choices open; sections without a subject prefix still identify their actor in the prose.
 
 ### Substantive Output
 
@@ -97,15 +90,14 @@ Cover every section enabled for this run and meet the minimum counts below. Thes
 
 - 命运之脉: exactly ${CREATIVE_COUNTS.story_status.min} narrative trajectories, one near-range and one far-range, marked with horizon values near and far respectively. Each has a title and substantive content that weaves people's actions, intersecting interests, and consequences into a changing situation, not a character's assigned task, personality forecast, or recap of the present.
 - 预演: at least ${CREATIVE_COUNTS.quests.min} near-scene entries, each with an explicit subject: a person, group, or clearly named affair, never a guessed person inferred from the title.
-- 此间一人: at least ${CREATIVE_COUNTS.character_dynamics.min} entries about CHAR only, excluding USER; 各自人间: at least ${CREATIVE_COUNTS.npc_updates.min} entries about other non-USER, non-CHAR people. Together, these character developments retain the original supply of at least ${CREATIVE_COUNTS.character_dynamics.min + CREATIVE_COUNTS.npc_updates.min} entries. Count pieces of content, not a requirement to introduce ${CREATIVE_COUNTS.character_dynamics.min + CREATIVE_COUNTS.npc_updates.min} new people. A group chat can have several CHARs; distribute these entries by substantive relevance, not one quota per person.
 - 世事相牵: at least ${CREATIVE_COUNTS.chain_reactions.min} concise chains, each using ${CREATIVE_DETAIL_COUNTS.rippleNodes.min}–${CREATIVE_DETAIL_COUNTS.rippleNodes.max} short causal nodes joined by →. Trace transmission into changed conditions across people, groups, resources, institutions or the natural environment, selecting scales relevant to the narrative and valid world state. A trajectory retold through its individual participants or split into procedural steps is not another ripple. At least one chain must begin in other people's own affairs and carry its downstream stakes within their lives, without returning to USER's identity, reputation, special abilities, or next encounter. Distinct people merely relaying the same USER-centered premise do not supply lateral breadth. A chain may remain local, widen or feed back into a collective condition; neither catastrophe nor escalation is required. This section does not develop the USER–CHAR relationship.
-- 关系暗涌: at least ${CREATIVE_COUNTS.relation_undercurrents.min} concise entries about ${CREATIVE_DETAIL_COUNTS.relationParties.min}–${CREATIVE_DETAIL_COUNTS.relationParties.max} named participants each. Choose participants for the relationship and its narrative value; do not add people merely to vary group sizes. At least ${CREATIVE_DETAIL_COUNTS.supportingRelations.min} entries concern supporting people only, with neither USER nor CHAR as a participant. Exclude the USER–CHAR pair, including attempts to insert a third person while retaining that pair as the subject. Do not output user_awareness.
+- 幕后账本: return only the affairs that change in this run: reconcile them against the narrative and valid memory since the last run, advance at most ${LEDGER_STEPS_PER_RUN} by one step each, open a new one only with a reason, or mark one ready to show a little, with its outward signs. When the ledger is empty, open at least ${LEDGER_INITIAL_MIN} affairs already in motion, at least one owned by CHAR, with supporting people's own affairs among them. Each affair belongs to CHAR, another non-USER person, or 2–3 named participants; USER owns none, and the USER–CHAR relationship is not an affair. A quiet affair may stay unchanged: silence over several runs neither closes it nor counts as progress.
 - 尘寰群生: ${CREATIVE_COUNTS.world_chatter.min}–${CREATIVE_COUNTS.world_chatter.max} brief human voices: conversation, self-talk, calls, complaints, jokes, or other situated speech. Let a small moment convey everyday interests and differences in outlook; it need not offer a clue or advance a plot. Context supports the voice. Pure weather, scenery, ambient noise, or an animal's reaction does not count.
 - 世界格局: ${CREATIVE_COUNTS.factions.min}–${CREATIVE_COUNTS.factions.max} factions or organizations and ${CREATIVE_COUNTS.world_events.min}–${CREATIVE_COUNTS.world_events.max} ongoing situations. Organizations and events that remain relevant and in force may count; these are not quotas for new additions. At least one ongoing situation must belong to a non-USER, non-CHAR layer such as an institution, trade, neighborhood, public service, or regional group. Treat world events as structural or collective pressure with its own scope and actors, not as a duplicate of either 命运之脉 trajectory or a protagonist's next beat. Maintain organizational relationships according to actual connections.
 - 未映之幕: exactly ${CREATIVE_COUNTS.parallel_scene.min} independently readable scene when enabled; no title is required, and its emotional register is unrestricted by a fixed quota.
 - 幕间拾趣: exactly ${CREATIVE_COUNTS.interlude.min} card when enabled, using only the specified forum, phone, fourth_wall or vignette form. A forum contains at least ${CREATIVE_DETAIL_COUNTS.forumPosts.min} posts, each with ${CREATIVE_DETAIL_COUNTS.forumReplies.min}–${CREATIVE_DETAIL_COUNTS.forumReplies.max} replies. A phone shows only its selected view: chat, moments or microblog. Chat contains at least ${CREATIVE_DETAIL_COUNTS.phoneMessages.min} messages, with exactly ${CREATIVE_DETAIL_COUNTS.phoneSpeakers.min} speakers for direct or at least ${CREATIVE_DETAIL_COUNTS.phoneSpeakers.min} for group. Moments or microblog contains at least ${CREATIVE_DETAIL_COUNTS.phoneFeedPosts.min} posts with ${CREATIVE_DETAIL_COUNTS.phoneFeedReplies.min}–${CREATIVE_DETAIL_COUNTS.phoneFeedReplies.max} replies each; at least ${CREATIVE_DETAIL_COUNTS.phoneCommentedPosts.min} posts have replies. A fourth_wall card uses the diary form. Diary contains at least ${CREATIVE_DETAIL_COUNTS.fourthWallEntries.min} first-person entries across time and at least ${CREATIVE_DETAIL_COUNTS.fourthWallHanChars.min} Chinese Han characters in their combined content, not per entry; titles, time labels, punctuation, Latin letters and digits do not count. Let entry lengths vary with the writing, without an upper limit or repeated padding. A vignette (人间小传) is one third-person short story about an already encountered person other than USER and CHAR; it does not inherit diary quotas. Do not omit or mix forms or phone views. 未映之幕 does not count toward this quota. Forum and phone titles identify a lived-in community, actual group, direct contact or phone page, not a chapter heading. Vary viewpoints, topics, and voices beyond the main cast's latest affairs; conspiracies, scandals, trending news, or work reports are not a required template.
 
-An effective entry must be concrete and recognizable and fulfill its own section's purpose. Narrative trajectories, encounters, character affairs, and ripples contribute a new action, consequence, connection, or usable condition beyond the source recap. Situated human speech in 尘寰群生 may instead reveal temperament, an ordinary concern, or a way of living, without supplying a clue or new plot condition. An enduring state may be retained where the section calls for it, with its current practical effect made specific; retention does not replace the progression required of encounters, CHAR affairs, and ripples.
+An effective entry must be concrete and recognizable and fulfill its own section's purpose. Narrative trajectories, encounters, character affairs, and ripples contribute a new action, consequence, connection, or usable condition beyond the source recap. Situated human speech in 尘寰群生 may instead reveal temperament, an ordinary concern, or a way of living, without supplying a clue or new plot condition. An enduring state may be retained where the section calls for it, with its current practical effect made specific; retention does not replace the progression required of encounters, affair steps, and ripples.
 
 The following do not count: empty objects, placeholders, and stock phrases such as "nothing to report"; phrases such as "undercurrents are stirring" or "someone has noticed" without substantive content; splitting one matter into several entries, reusing a formula with different names, or rewording the same content. An event may echo across sections only when each adds a different action, consequence, relationship, or usable opening. A changed viewpoint, title, or emotional metaphor alone does not make a retelling new content.
 
@@ -163,17 +155,19 @@ export const CREATIVE_GUIDES = Object.freeze({
   story_status: `命运之脉恰好两条：horizon 为 near 的近线与 far 的远线各一条。near 与 far 只由时态锚定，不由镜头远近或主角是否在场决定：near 指下一处有叙事价值的时间段，far 则从相对 near 更晚的叙事阶段或门槛展开，跨度依据主线节奏与因果，不预设必须跨越数周数月。时间锚要让读者知道这条线落在哪个阶段或门槛即可；除非正文已有依据，不要为了显得精确硬写到某天某时。以编剧的上帝之眼俯瞰多处生活，但不替任何角色读心，写清一项行动如何遇见另一人的打算，又如何改变原有局面；把每条线写成“已成立的状态 → 某人或某群体主动采取行动 → 另一方的回应、利益或限制介入 → 局面出现可验证的新条件”，而非按人物职业或固有人设分派任务。新条件至少改变行动资格、证据、信任、资源、风险、承诺、知情范围或关系位置之一；“局势更加复杂”“关系继续发酵”这类概括不算推进。
 
 两条必须越过正文当前落点，成为可以规划主线未来的具体叙事节点；至少一条从非 {{user}}、非 {{char}} 的人物或群体开始，并让行动进入另一处生活。可安排承诺兑现、错过、转向、支线并行或关系重组，但要写出时间锚、行动者、回应和新的后果，不能只预测主角“会如何”。用确定的叙事动词写候选内部已经安排好的事件，把候选性质交给输出边界，不连续堆叠“可能、也许、应该、似乎”。结尾停在可观察的行动、物件、对话或改变后的处境上；新条件已经显现就收笔，不再替观众解释“这意味着什么”“原本的小事成为了什么”，也不宣告主角因此必须如何安排或面对。俯瞰用于看见与编织交错，偶尔使一项条件发生变化，不用居高的旁白替读者归纳意义。不要追加日志式结论、抽象升华、气氛预告、人物任务清单、现状摘要或复述预演。两条内容应有不同的时态与因果重心，而非把同一主线改写两遍；采用前仍是候选，不越过 {{user}} 的未决选择。`,
-  character_dynamics: `只以本聊天的 CHAR 为动态主体，{{user}} 及其身份映射不占本栏名额；群聊中的多个 CHAR 按事务分量展开，不要求每人各凑一组。每条从 CHAR 自己正在处理的事情出发，写到一次具体行动、判断的落实或下一步事务已具备的条件，带出正文之外的进程与人物侧面。职业、同伴与私人生活都能提供有分量的内容，不把各条写成与 {{user}} 最近往来的情绪复述。相处细节可以细腻，但要对这个人的在意、做法或处境产生作用。本栏不产出 emotional_state 或独立情绪摘要，感受由具体言行自然呈现。`,
-
-  npc_updates: `沿 CHAR 与 {{user}} 以外的人物的自主事务展开，写明当事人自己的诉求、实际做法及其改变的条件，重点是他自己的生活进程，不是替读者安排可介入的近景入口。承接旧关系和未了事项，保留即使暂时移除主角仍会进行的活动与人物联系；交集可以逐渐形成，也可以尚未发生。role 是精简而完整的身份标签，不超过 ${CREATIVE_DETAIL_COUNTS.roleChars.max} 字；emotional_state 用不超过 ${CREATIVE_DETAIL_COUNTS.emotionChars.max} 字的自然短语表达当前情绪，不堆履历、缘由或复合长句，也不为凑字数添词。姓名由 name 和写入前缀交代，在意、进展、联系与落笔不再各自以同一姓名重新开篇；用动作、场景和清晰指代接续，人物切换时保留必要点名。每段与姓名前缀独立可读，合读时是自然相接的生活片段。若明确的封闭设定限制了人物范围，则如实说明，不捏造陌生人凑数，不让全员围观、评判或猜测主角。`,
-
   quests: `每条预演提供一个正文现有落点之外、可以接近和回应的近景情境。来人来事带着自己的动因，通过行动、消息、发现或条件变化，把此前尚不可回应的切入口带到眼前；写到读者无需另发明事件就能接续的程度。subject 明确写本条主体，可以是人物、群体或具体事项，不从诗意标题乱猜一个人。这里亲历具体切口，与命运之脉的叙事走向、NPC 自己的事务分工，不重复当前现场或既定打算，不写任务目标、奖励和步骤。三段按“发生条件 → 情境 → 落笔”排列，并且各自是同一片段中可前后相接的作者叙述：发生条件写已经成立的因由、限制或入口，不写“某日某时触发”的任务提示；情境承接前段，让结果与人物处境具体出现；落笔写场景已经开始的第一拍，是人物带着具体言行进入场景的短小落笔。三段合在一起是一段完整片段，拆开后也各自交代主体和必要上下文，{{user}} 如何回应保持开放。`,
+
+  affairs: `幕后账本记着每个人此刻正在做、还没做完的事：CHAR 自己的事，其他人物各自的事，以及两三个人之间正在变化的关系。每件事属于它真正的主人，有这个人自己的动机、做法和下一步；暂时移开 {{user}} 与 CHAR，它照样在进行。CHAR 的事从他自己正在处理的事情出发，职业、同伴与私人生活都能提供分量，不写成与 {{user}} 最近往来的情绪复述；其他人有自己的诉求和生活，不围着主角转，也不让全员围观、评判或猜测主角。{{user}} 不做任何一件事的主人；{{user}} 与 CHAR 两人的关系进退不记在这里，加入第三人也一样。
+
+本轮只交回有变化的事，没动的不写。先对账：对照账本与上次推演以来的正文和记忆，正文已经让某件事露出、改写或了结的，如实改它的状态或补一步；与既成事实对不上的标作废，不硬圆。正文与用户的修正永远优先。再推进：要推进的事各走一步，每一步是这件事里新发生的一个具体行动、结果或条件变化，一句话，写成确定的第三人称叙述；不复述已记下的步骤，不写心理分析，感受由言行带出。安静的事可以不动；几轮没提不等于结束，沉寂、受阻与已解决是不同的状态，不按轮数自动了结。
+
+有理由时才新开一件。沿正在发生的交易、职责、邻里往来或共同利益，可以引入有自己打算的新人物，新人带着自己的第一件事进账本，不必倒造与主角的旧缘；明确封闭设定仍优先。两三人之间的事写明参与者，其中要有配角之间的事。每人同时挂着的事有上限，满了先了结或作废一件才能新开。
+
+known 写清谁知道这件事的真实原因，不在名单上的人只能看到表现。某件事到了可以露出一点的时候标为可露：ripe_when 用一句自然的话写什么情境下露出最自然；ways 给一两种旁人看得见的表现，每种一句，是动作、物件、消息或场面，不是内心独白，也不点破原因；gates 只写能核对的硬条件：需要谁在场、哪件事要先露过或了结。可露只表示这时露一点不突兀，不是非露不可；露过之后事情未必结束，可以回到进行。没有依据的疑问仍是疑问，不暗定谁有罪。`,
 
   chain_reactions: `每条用 3–5 个简短节点，以 → 串起具体原因、传导行动与后续影响，至少延伸到正文尚未呈现的一处结果；候选节点在必要处说明条件，不冒充既成事实。世事相牵关注影响如何跨过原来事务的边界：从当前叙事或有效世界格局的变化中选有传导价值的起因，沿资源、消息、规则、人际往来或自然条件进入别处，写受影响的人或群体怎样应对，继而改变谁的条件。可由宏观变化落到个人再反馈公共局面，由小事外溢，也可在另一处微小生活里沉淀；不规定每条都跨层、变大或升级灾难。每个箭头是一处有效转折，省略不改变影响去向的微动作和办事手续；不是把命运之脉换成个人视角重讲，或为同一既定主线补三份过程。
 
 至少一条体现真正的横向广度：从他人的具体事务起因，经其行动传到另一些人的生活条件，结尾仍属于他们，不回流为 {{user}} 的身份、名声、特殊能力或下一次相遇。同一人设母题换几位传话者、职业近义词或材料别名，不算独立因果；其他链可以承接 USER 实际行动造成的后果，但不让整批都绕着同一个人设前提转。不同链应打开不同的影响去向，不只是更换当前主线的参与者；主线与世界发生新变化时按实际作用重新取舍，不强制沿用上一轮或让一切相连。不写 {{user}} 与 {{char}} 的关系进退，不以长篇心理解释或原文摘要代替因果链，也不把无关巧合强连成阴谋。`,
-
-  relation_undercurrents: `每条围绕 2–3 位明确参与者，用精炼内容写出一项不同步的理解、期待或立场，以及影响相处的一次具体表现。人数依人物关系与叙事价值自然决定，不为凑齐双人、三人组合硬添参与者；至少两条是配角之间的关系，双方或三方均不以 {{user}}、{{char}} 为中心。本栏不承担 USER–CHAR 两人关系，也不能加入第三人规避这一边界。其他人物并非都围着 CHAR 生活。沿正在发生的交易、职责、邻里往来或共同利益自然引入有自己打算的新参与者，不把角色卡名单当作全部人口；已有联系可延续，新联系也可在当下建立，不必倒造与主角的旧缘。新角入场开关是额外的新角供给要求，不是关闭时禁止世界出现普通新人物；明确封闭设定仍优先。信任、摩擦、默契和顾虑自然分配，不重复解释同一段对话，不输出用户知情程度的额外标签。没有依据的疑问仍是疑问，不暗定人物有罪。`,
 
   world_chatter: `用 8–15 则散落各处的小“声”，让世界芸芸众生在自语、闲谈、叫卖、抱怨、玩笑或片刻争执中显出自己的生活。每则以能听见的人的话语为重心，短短一两句带出说话者的处境、习惯或在意，必要时用一个动作交代现场。这里的价值是生活的声音与人情，不要求藏线索、送情报或推动案件；一场讨价还价、一句得意的炫耀也能成立。少量声音可沾到正文余波，其余各有去处，不把整座世界写成事件简报或主角的回音。环境服务于人的声音，纯天气、景色、机械声和动物反应不占名额。`,
 
@@ -222,14 +216,14 @@ export const CREATIVE_GUIDES = Object.freeze({
 });
 
 export const CREATIVE_SECTION_LABELS = Object.freeze({
-  story_status: '命运之脉', character_dynamics: '此间一人', npc_updates: '各自人间', quests: '预演',
+  story_status: '命运之脉', affairs: '幕后账本', character_dynamics: '此间一人', npc_updates: '各自人间', quests: '预演',
   chain_reactions: '世事相牵', relation_undercurrents: '关系暗涌', world_chatter: '尘寰群生',
   geopolitics: '世界格局', parallel_scene: '未映之幕', interlude: '幕间拾趣',
   forum: '论坛', phone: '角色手机', phone_chat: '手机聊天', moments: '朋友圈', microblog: '短博',
   fourth_wall: '第四面墙', fourth_wall_diary: '跨时日记', vignette: '人间小传', newcomer: '新角入场',
 });
 
-const CORE_GUIDES = Object.freeze(['story_status', 'character_dynamics', 'npc_updates', 'quests', 'chain_reactions', 'relation_undercurrents']);
+const CORE_GUIDES = Object.freeze(['story_status', 'affairs', 'quests', 'chain_reactions']);
 
 /**
  * Return only enabled guides (the approved built-in text unless the user overrode a section in the prompt card). The caller chooses and freezes the

@@ -26,7 +26,7 @@ function fixture(plan, settings = {}) {
     renderDirectorWorldEntryLink: (field, index) => { links.push({ field, index }); return '<span class="sd-world-media-entry"></span>'; },
     renderInjectPreview: () => '', renderBackstageBlueprintCard: () => '', renderPromptCard: () => '<div class="prompt-card-fixture"></div>', DEFAULT_SYSTEM_PROMPT: '', JSON_SCHEMA_TEXT: '',
   });
-  vm.runInContext(['directorDisplayPlan', 'renderDirectorSectionNotice', 'renderDashboardTab', 'renderDirectorExtraCard', 'renderChainReactionsCard', 'renderTasksNodesTab',
+  vm.runInContext(['directorLedgerPreview', 'directorDisplayPlan', 'renderDirectorSectionNotice', 'renderDashboardTab', 'renderDirectorExtraCard', 'renderChainReactionsCard', 'renderTasksNodesTab',
     'renderCastWorldFront', 'renderWorldChatterCard', 'renderRelationUndercurrentsCard', 'renderPlanSectionFold', 'renderNoPlan', 'renderItemList', 'directorItemParagraphs', 'directorSelectionOrder', 'renderDirectorParagraph', 'renderItemCard', 'renderItemChips', 'collectDirectorSelectedText',
     'renderInjectSections', 'renderDirectorSettingsTab'].map(section).join('\n'), c);
   return { c, links };

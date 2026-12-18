@@ -14,6 +14,7 @@ import { createDirectorLeaveGuard } from '../features/director/qianmu-director-l
 import { captureDirectorSaveSnapshot } from '../features/director/qianmu-director-save-confirmation.js';
 import { directorHostFixture } from './helpers/director-host-fixture.mjs';
 import { createDirectorNavigation } from '../features/director/qianmu-director-navigation.js';
+import * as ledger from '../features/director/qianmu-director-ledger.js';
 
 // Exercise the actual composition and generation functions up to the transport
 // boundary. Synthetic sentinels identify sources; no real model/network is used.
@@ -35,7 +36,7 @@ const parts = [
   between('function directorDedupePlan(', 'function makeStreamLogUpdater('),
   between('const FACTION_TRENDS =', '\nfunction buildPlanDigest('),
   between('function makeStreamLogUpdater(', '// MIGRATED to qianmu-storyboard-utils.js (commit 19)'),
-  source('getChatStore'), source('currentPlan'), source('directorDisplayPlan'),
+  source('getChatStore'), source('currentPlan'), source('directorLedgerPreview'), source('directorDisplayPlan'),
 ];
 const plain = value => JSON.parse(JSON.stringify(value));
 const markers = ['CANDIDATE_OLD', 'ARCHIVE_OLD', 'HISTORY_ONLY_', 'FAILED_LOG_ONLY', 'INJECTION_ONLY', 'PARTIAL_ONLY'];
@@ -46,16 +47,23 @@ function plan(tag) {
       { horizon: 'far', title: `${tag}_FAR`, content: `${tag}：到下一个集市日，商户商量新的交接办法。` },
     ] },
     quests: Array.from({ length: 5 }, (_, i) => ({ subject: '伙计', title: `${tag}来信${i}`, description: `${tag}第${i}份信到达街口，等待收信者。` })),
-    character_dynamics: Array.from({ length: 2 }, (_, i) => ({ name: '阿岚', title: `${tag}事务${i}`, content: `阿岚核对${tag}第${i}份账目。` })),
-    npc_updates: Array.from({ length: 3 }, (_, i) => ({ name: `${tag}_NPC_${i}`, next_action: `正在为第${i}家店铺检查送货路线。` })),
     chain_reactions: Array.from({ length: 3 }, (_, i) => ({ spark: `${tag}第${i}条路改道。`, chain: `第${i}车货转入后巷 → 掌柜通知收货人 → 邻街工坊调整排班` })),
-    relation_undercurrents: Array.from({ length: 3 }, (_, i) => ({ parties: i === 2 ? ['邻居二', '铺主二', '伙计二'] : [`邻居${i}`, `铺主${i}`], tension: `${tag}第${i}张欠条还没有交还。` })),
+    affairs: [
+      { owner: ['阿岚'], title: `${tag}事务`, step: `阿岚核对${tag}的账目。` },
+      { owner: [`${tag}_NPC_0`], title: `${tag}送货路线`, step: '他正在为店铺检查送货路线。' },
+      { owner: ['邻居', '铺主'], title: `${tag}欠条`, step: `${tag}的欠条还没有交还。` },
+    ],
     interlude: { type: 'phone', owner: '阿岚', title: `${tag}_PHONE`, conversation_kind: 'group', messages: Array.from({ length: 12 }, (_, i) => ({ sender: i % 2 ? '阿岚' : '老周', content: `${tag}_PHONE_MSG_${i}`, time: `08:${String(i).padStart(2, '0')}` })) },
     factions: Array.from({ length: 3 }, (_, i) => ({ id: `${tag}-f${i}`, name: `${tag}_FACTION_${i}`, standing: `第${i}处街坊仍在协调收货。` })),
     world_events: Array.from({ length: 2 }, (_, i) => ({ id: `${tag}-e${i}`, title: `${tag}_EVENT_${i}`, essence: `第${i}片街区开始整理货运入口。`, stage: '酝酿' })),
     limitations: [],
   };
 }
+
+const PROSE = [
+  { name: '阿岚', is_user: false, mes: 'PROSE_SOURCE：阿岚拿起手机，看见老周的消息。' },
+  { name: '访客', is_user: true, mes: 'USER_SOURCE：我问起尚未交还的信。' },
+];
 
 function fixture({ responses = [], providerMode = 'external', persisted } = {}) {
   let id = 0, saves = 0, injects = 0;
@@ -68,17 +76,15 @@ function fixture({ responses = [], providerMode = 'external', persisted } = {}) 
     factionRelations: [{ a: 'old-f', b: 'other', note: 'ARCHIVE_OLD_LINK' }],
     worldEvents: [{ id: 'old-e', title: 'ARCHIVE_OLD_EVENT', essence: 'ARCHIVE_OLD_CAUSE', stage: '蔓延' }],
     injectOverride: 'INJECTION_ONLY_OVERRIDE',
+    ledger: ledger.applyLedgerDelta(ledger.emptyLedger(), old.affairs, { characterNames: ['阿岚'], personaNames: ['访客'], anchor: ledger.ledgerAnchor(PROSE) }).ledger,
   };
   const context = { name1: '访客', chatId: 'chat-one', characterId: 0, characters: [{ chat: 'chat-one', avatar: 'fixture.png' }],
-    getRequestHeaders: () => ({}), saveMetadata: async () => {}, extensionSettings: { gagaDogSummary: {} }, chatMetadata: { fixture: initial }, chat: [
-    { name: '阿岚', is_user: false, mes: 'PROSE_SOURCE：阿岚拿起手机，看见老周的消息。' },
-    { name: '访客', is_user: true, mes: 'USER_SOURCE：我问起尚未交还的信。' },
-  ] };
+    getRequestHeaders: () => ({}), saveMetadata: async () => {}, extensionSettings: { gagaDogSummary: {} }, chatMetadata: { fixture: initial }, chat: structuredClone(PROSE) };
   const settings = { enabled: true, providerMode, streamEnabled: true, parallelSceneEnabled: false, interludeEnabled: true,
     geopoliticsEnabled: true, systemPrompt: creative.CREATIVE_SYSTEM_PROMPT, outputSchemaText: contract.createCreativeSchema(),
     contextOptions: { contextDepth: 5, includeChatHistory: true }, contextBudget: 100000,
     logHistory: [{ status: 'error', response: 'FAILED_LOG_ONLY', request: 'FAILED_LOG_ONLY_REQUEST' }] };
-  const c = vm.createContext({
+  const c = vm.createContext({ ...ledger,
     ...utils, ...contract, ...creative, ...promptCard, ...runtime, ...live,
     settings, MODULE_NAME: 'fixture', BLUEPRINT_REVISION: 453, DEFAULT_BLUEPRINT: creative.CREATIVE_BLUEPRINT,
     DEFAULT_SYSTEM_PROMPT: creative.CREATIVE_SYSTEM_PROMPT, JSON_SCHEMA_TEXT: contract.createCreativeSchema(),
@@ -175,7 +181,7 @@ test('legacy floor anchors, clearing only the current view and rollback all reta
 });
 
 test('a failed partial remains display-only across retry and refresh, never a request source', async () => {
-  const partial = '{"npc_updates":[{"name":"PARTIAL_ONLY_NPC","next_action":"PARTIAL_ONLY_ACTION"}],"quests":[';
+  const partial = '{"affairs":[{"owner":["PARTIAL_ONLY_NPC"],"title":"PARTIAL_ONLY_TITLE","step":"PARTIAL_ONLY_ACTION"}],"quests":[';
   const e = fixture({ responses: [({ request }) => {
     request.onDelta(partial);
     throw Object.assign(new Error('OFFLINE_EXPECTED_PARTIAL'), { modelResponse: { text: partial, complete: false, interrupted: true } });
@@ -235,7 +241,7 @@ test('additive loading of an older nested store keeps its histories but excludes
 
 test('repeated returned names are not evidence that a preceding candidate name entered the next request', async () => {
   const first = plan('FRESH_ONE'), second = plan('FRESH_TWO');
-  first.npc_updates[0].name = second.npc_updates[0].name = 'RETURNED_SAME_NAME';
+  first.affairs[1].owner = second.affairs[1].owner = ['RETURNED_SAME_NAME'];
   const e = fixture({ responses: [JSON.stringify(first), JSON.stringify(second)] });
   await e.c.generateDirectorPlan();
   await e.c.generateDirectorPlan();

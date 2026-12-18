@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import { projectCreativeContinuity } from '../features/creative/qianmu-creative-contract.js';
 import { selectCreativeOptions, recentInterludeHint } from '../features/creative/qianmu-creative-runtime.js';
 import { hashText } from '../qianmu-storyboard-utils.js';
+import * as ledger from '../features/director/qianmu-director-ledger.js';
 
 const entry = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const between = (start, end) => {
@@ -31,7 +32,7 @@ function fixture() {
         worldBooks: { world: [{ id: 'w1', content: '城市世界' }] } };
     const state = { memoryFingerprint: 'memory-a', memoryStatus: 'ready', presetNames: ['writing'], bookNames: ['world'],
         char: '林队', persona: '读者', charDescription: '刑警', personaDescription: '记者', onWorld: null, onPreset: null };
-    const c = { settings, contextScanCache: scan, hashText, projectCreativeContinuity, selectCreativeOptions, recentInterludeHint, directorUnconfirmedSaves: new WeakMap(),
+    const c = { ...ledger, settings, contextScanCache: scan, hashText, projectCreativeContinuity, selectCreativeOptions, recentInterludeHint, directorUnconfirmedSaves: new WeakMap(),
         ctx: () => context, getChatStore: () => store, getChatKey: () => 'chat',
         getCharacterName: () => state.char, getPersonaName: () => state.persona,
         getCharacterDescription: () => state.charDescription, getPersonaDescription: () => state.personaDescription,

@@ -15,6 +15,7 @@ import { createDirectorLeaveGuard } from '../features/director/qianmu-director-l
 import { captureDirectorSaveSnapshot } from '../features/director/qianmu-director-save-confirmation.js';
 import { directorHostFixture } from './helpers/director-host-fixture.mjs';
 import { createDirectorNavigation } from '../features/director/qianmu-director-navigation.js';
+import * as ledger from '../features/director/qianmu-director-ledger.js';
 
 const entry = await fs.readFile(new URL('../index.js', import.meta.url), 'utf8');
 function between(start, end) {
@@ -56,10 +57,12 @@ function fullPlan(options = {}) {
   const plan = {
     story_status: { title: '街角', cycle: '周三傍晚', directions: [{ horizon: 'near', title: '旧账回响', content: '账单核对逐渐改变街坊间的赊欠规则。' }, { horizon: 'far', title: '另一处收信人', content: '不同收信人的经历让跨城联络成为新的主线。' }] },
     quests: Array.from({ length: 5 }, (_, i) => ({ title: `来信${i}`, subject: '伙计', description: `第${i}份信送到了街口，伙计正在寻找收信者。` })),
-    character_dynamics: Array.from({ length: 2 }, (_, i) => ({ title: `待办${i}`, content: `阿岚把第${i}份账单拿到灯下核对，尚未动笔。` })),
-    npc_updates: Array.from({ length: 3 }, (_, i) => ({ name: `邻居${i}`, next_action: `邻居正在为第${i}家店铺检查送货的路。` })),
     chain_reactions: Array.from({ length: 3 }, (_, i) => ({ spark: `第${i}条路临时改道。`, chain: `伙计将第${i}车货改送后巷 → 掌柜通知收货人延迟 → 邻街工坊调整当日排班` })),
-    relation_undercurrents: Array.from({ length: 3 }, (_, i) => ({ parties: i === 2 ? [`邻居${i}`, `铺主${i}`, `调度员${i}`] : [`邻居${i}`, `铺主${i}`], tension: `第${i}张欠条尚未提起，两人都先谈了眼前的天气。` })),
+    affairs: [
+      { owner: ['阿岚'], title: '核对旧账单', step: '阿岚把账单拿到灯下核对，尚未动笔。' },
+      { owner: ['邻居'], title: '查看送货的路', step: '邻居沿着后巷检查了送货的路。' },
+      { owner: ['邻居', '铺主'], title: '一张没提起的欠条', step: '两人都先谈了眼前的天气。' },
+    ],
     limitations: [],
   };
   if (options.parallelSceneEnabled !== false) plan.parallel_scene = { title: '如果赶上早班车', content: 'PARALLEL_ONLY_CONTENT：车门没有在面前关上，旧友从空座旁抬起头。' };
@@ -95,6 +98,7 @@ function fixture({ settings: overrides = {}, responses = [], duringWorldRead, me
     estimateTokens: value => Math.ceil(String(value).length / 4), hashText, isPlainObject, mergeDefaults, uniqueClean,
     creativeSectionGuidance, effectiveGuides, createCreativeSchema, normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity, recentInterludeHint,
     selectCreativeOptions: (value, options) => { selectionCount++; return selectCreativeOptions(value, { ...options, random: () => { randomCount++; return random(); } }); },
+    ...ledger,
     busy: false, cancelRequested: false, abortController: null, directorRun: null, directorLiveLog: null, activeTab: 'dashboard', MODAL_ID: 'panel',
     directorLeaveGuard: null, directorHostState: directorHostFixture().state, directorAutoRefresh: null, directorNavigation: null, createDirectorNavigation,
     directorUnconfirmedSaves: new WeakMap(), captureCurrentChatSource, createDirectorLeaveGuard, captureDirectorSaveSnapshot,
@@ -637,7 +641,7 @@ test('actual normalization supports new readable cards and legacy fields without
   const result = e.c.normalizePlan(raw, { interludeType: 'phone' });
   assert.equal(result.quests[0].description, '完整旧际遇情境');
   assert.equal(result.quests[0].reward, '旧字段保留');
-  assert.equal(result.character_dynamics[0].name, '阿岚');
+  assert.deepEqual(result.character_dynamics, raw.character_dynamics, 'a retired section is kept as received, not reshaped');
   assert.equal(result.world_updates[0].content, '旧资料不清除');
   assert.equal(result.interlude.type, 'wrong');
   assert.ok(e.c.directorQualityNeeds(result, null, e.store, { interludeType: 'phone' }).issues.some(issue => issue.field === 'interlude'));
@@ -666,7 +670,7 @@ test('old complete plans and received invalid tokens never turn an empty new run
 
 test('a valid new direction or single scene earns a yellow shortfall notice without adopting an incomplete plan', async () => {
   for (const rawPlan of [{ story_status: { directions: [fullPlan(BASIC).story_status.directions[0]] } },
-    { character_dynamics: [{ content: '把旧收据拿到灯下核对。' }] }]) {
+    { affairs: [{ owner: ['阿岚'], title: '旧收据', step: '阿岚把旧收据拿到灯下核对。' }] }]) {
     const e = fixture({ settings: BASIC, responses: [JSON.stringify(rawPlan)] });
     await e.c.generateDirectorPlan();
     const log = e.settings.logHistory[0];
@@ -926,4 +930,42 @@ test('fourth-wall generation preserves the 457 world checkpoint policy across re
     assert.equal(e.settings.logHistory[3].status, 'error'); assert.equal(JSON.stringify(e.store), beforeFailure);
     assert.equal(e.requests.length, 4); assert.equal(e.randomCount, 4); assert.equal(e.saves, 3); assert.equal(e.injects, 3);
   }
+});
+
+test('the ledger runs through real generation: opened, advanced by id, replaced on the same floor, withdrawn after deleting floors', async () => {
+  const opening = fullPlan(BASIC);
+  const advance = { ...fullPlan(BASIC), affairs: [{ id: 'a1', step: 'ADVANCE_STEP：阿岚把核对好的账单交给掌柜。', state: '进行', date: '周四' }, { owner: ['老周'], title: '修收音机', step: '老周拆开了收音机后盖。' }] };
+  const reroll = { ...fullPlan(BASIC), affairs: [{ id: 'a2', state: '搁置' }] };
+  const e = fixture({ settings: BASIC, responses: [opening, advance, reroll, opening].map(plan => JSON.stringify(plan)) });
+  e.store.plan = null;
+  const userText = index => e.requests[index].messages[1].content;
+  const views = () => ledger.ledgerAffairs(e.store.ledger);
+
+  await e.c.generateDirectorPlan();
+  assert.equal(e.settings.logHistory.at(-1).status, 'success');
+  assert.match(userText(0), /【幕后账本】\n账本还是空的/);
+  assert.deepEqual(views().map(view => [view.id, view.owner.join('+'), view.steps.length]), [['a1', '阿岚', 1], ['a2', '邻居', 1], ['a3', '邻居+铺主', 1]]);
+  assert.deepEqual(e.store.plan.character_dynamics.map(item => [item.name, item.ledgerId]), [['阿岚', 'a1']]);
+  assert.deepEqual(e.store.plan.npc_updates.map(item => item.ledgerId), ['a2']);
+  assert.deepEqual(e.store.plan.relation_undercurrents.map(item => item.parties), [['邻居', '铺主']]);
+  assert.ok(!Object.hasOwn(e.store.plan, 'affairs'), 'the returned delta lives in the ledger, not in the saved plan');
+
+  e.context.chat.push({ name: '阿岚', is_user: false, mes: '阿岚把账单折好放进抽屉。' }, { name: '访客', is_user: true, mes: '我去了趟码头。' });
+  await e.c.generateDirectorPlan();
+  assert.match(userText(1), /"id":"a1"/);
+  assert.match(userText(1), /上次推演停在第 1 层/);
+  assert.deepEqual(views().find(view => view.id === 'a1').steps.map(step => [step.date, step.floor]), [['周三傍晚', 1], ['周四', 3]]);
+  assert.equal(views().find(view => view.id === 'a4').owner[0], '老周');
+
+  await e.c.generateDirectorPlan();
+  assert.doesNotMatch(userText(2), /ADVANCE_STEP|修收音机/, 'a same-floor rerun does not see the run it replaces');
+  assert.equal(views().find(view => view.id === 'a1').steps.length, 1);
+  assert.equal(views().some(view => view.title === '修收音机'), false);
+  assert.equal(views().find(view => view.id === 'a2').state, '搁置');
+
+  e.context.chat.splice(2);
+  await e.c.generateDirectorPlan();
+  assert.match(userText(3), /账本还是空的/, 'deleting back to the first run point withdraws every later run and reruns that point');
+  assert.deepEqual(e.store.ledger.runs.map(run => run.length), [2]);
+  assert.equal(e.saves, 4);
 });
