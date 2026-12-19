@@ -34,7 +34,7 @@ const parts = [
   between('function directorHistorySelection(', '\nfunction validateApiSettings('),
   between('function normalizePlan(', '// directorItemText -'),
   between('function directorDedupePlan(', 'function makeStreamLogUpdater('),
-  between('const FACTION_TRENDS =', '\nfunction buildPlanDigest('),
+  between('const FACTION_TRENDS =', '\nlet directorInjectionShown'),
   between('function makeStreamLogUpdater(', '// MIGRATED to qianmu-storyboard-utils.js (commit 19)'),
   source('getChatStore'), source('currentPlan'), source('directorLedgerPreview'), source('directorDisplayPlan'),
 ];

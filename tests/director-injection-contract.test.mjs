@@ -4,16 +4,10 @@ import { readFile } from 'node:fs/promises';
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
 
-assert.ok(source.includes('function currentDirectorInjectionText('), '必须有预览与实际注入共用的当前文本入口');
-assert.match(source, /active \? currentDirectorInjectionText\(store\.plan\) : ''/, '扩展提示注入必须读取手动覆盖层');
-assert.match(source, /const digest = currentDirectorInjectionText\(store\.plan\)/, '拦截器兜底注入必须读取同一覆盖层');
-assert.match(source, /sd-edit-injection[\s\S]*fa-pencil/, '当前注入内容标题后必须保留铅笔入口');
-assert.match(source, /target === 'sd-inject-preview'[\s\S]*injectOverride[\s\S]*applyDirectorInjection/, '保存修改后必须持久化并即时刷新实际注入');
-assert.ok(source.includes('sd-editor-reset-injection'), '注入编辑页必须能够恢复自动生成');
-assert.match(source, /injectionEditor \? '<button[^']*aria-label="返回"[^']*<\/button>'/, '注入编辑页返回按钮必须只有图标');
-assert.match(source, /aria-label="恢复自动生成"><i[^>]*><\/i><\/button><button[^']*aria-label="保存"><i[^>]*><\/i><\/button>/, '注入编辑页恢复与保存按钮必须只有图标');
-assert.equal((source.match(/sd-editor-tool-icon/g) || []).length, 3, '注入编辑页返回、恢复与保存必须共用同一图标规格');
-assert.doesNotMatch(css, /\.sd-editor-tool-icon\.sd-editor-save i[^}]*transform:/, '保存与恢复图标必须使用完全相同的尺寸规则');
+assert.ok(source.includes('async function directorInjectionText('), '预览与实际注入共用同一个文本入口');
+assert.match(source, /settings\.injectEnabled \? await directorInjectionText\(\) : ''/, '生成之外只按下一次照常生成预算，不记账');
+assert.match(source, /const text = await directorInjectionText\(type \|\| 'normal', true\)/, '拦截器按这一次的生成类型重算并记下这一拍');
+assert.doesNotMatch(source, /injectOverride|sd-edit-injection|sd-editor-reset-injection|sd-inject-section|buildPlanDigest|暗线灵感池/, '整份灵感池与它的手动覆盖、注入范围都已退役');
 assert.match(source, /const editorLayout = !!editorView \|\| \(activeTab === 'theater' && !!theaterView\)/, '通用文本编辑与幕外全部子视图必须启用同一独立滚动布局');
 assert.match(source, /sd-body\$\{editorLayout \? ' sd-editor-body'/, '编辑态必须为主内容区挂载专用布局类');
 assert.match(source, /sd-reader-card sd-editor-card sd-theater-view-card\$\{editing \? ' sd-reader-editor-card'/, '幕外阅读与编辑必须接入固定卡片布局');
@@ -32,7 +26,6 @@ assert.match(source, /renderBackstageBlueprintCard\(\)[\s\S]*data-acc="director-
 assert.match(source, /sd-backstage-blueprint sd-director-title-fold[\s\S]*<summary><b>编剧<\/b>/, '编剧标题必须移除图标并使用幕后统一标题规格');
 assert.equal((source.match(/sd-director-title-fold/g) || []).length, 2, '编剧与剧组之律必须共用标题规格');
 assert.match(css, /\.sd-director-title-fold > summary b\s*\{[^}]*font-size:\s*1\.06em[^}]*letter-spacing:\s*\.03em/, '幕后折叠卡标题必须与剧情推演标题字号一致');
-assert.ok((source.match(/delete (?:store|getChatStore\(\))\.injectOverride/g) || []).length >= 3, '新推演、清空与载入历史必须解除旧覆盖');
 assert.match(css, /sd-tts-fav-row\.sd-playing \.sd-tts-txt\.is-overflowing/, '收藏标题只能在播放且溢出时滚动');
 assert.match(css, /prefers-reduced-motion: reduce/, '标题滚动必须尊重系统减少动态效果设置');
 

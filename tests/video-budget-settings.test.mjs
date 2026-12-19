@@ -26,7 +26,7 @@ test('retired speculative dynamic-budget controls are removed rather than merely
 });
 
 test('opening API settings cannot rewrite legacy budgets or enable video automation', () => {
-  const bindings = section("if (activeTab === 'plug')", "root.querySelector('.sd-edit-injection')");
+  const bindings = section("if (activeTab === 'plug')", "  // 展开编辑：把目标 textarea 拉进行内全屏编辑视图");
   assert.doesNotMatch(bindings, /videoBudget|budgetPolicy|settings\.videoH3/);
   const policy=section('function storyboardVideoBudgetPolicy()', 'function renderPlugTab()');
   assert.match(policy, /enabled: false/);

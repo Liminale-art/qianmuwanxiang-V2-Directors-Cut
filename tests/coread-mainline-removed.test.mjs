@@ -12,7 +12,7 @@ test('the reader no longer injects its own memory into the story chat', () => {
     'coreadSelfTest', 'qmCoreadSelfTest', 'store.coreadBound', '主线联动', '反哺主线', '绑定档案', '管理档案']) {
     assert.equal(source.includes(removed), false, removed);
   }
-  const interceptor = source.slice(source.indexOf('async function qianmuDirectorInterceptor(chat)'), source.indexOf('function directorMainlineStarted'));
+  const interceptor = source.slice(source.indexOf('async function qianmuDirectorInterceptor(chat'), source.indexOf('function directorMainlineStarted'));
   assert.ok(interceptor.length > 0);
   assert.doesNotMatch(interceptor, /coread/i);
 });

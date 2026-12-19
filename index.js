@@ -4,11 +4,11 @@ import { renderPromptCardBody, effectiveGuides, withPromptValue, promptValue, pr
   promptFile, readPromptFile, normalizePromptPresets, PROMPT_CARD_TABS } from './features/creative/qianmu-prompt-card.js';
 import { renderCreativeSocialCard, bindCreativeSocialEvents, resetCreativeSocialState } from './features/creative/qianmu-creative-social.js?v=1.59.460';
 import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity } from './features/creative/qianmu-creative-contract.js?v=1.59.484';
-import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.689';
+import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.690';
 import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOptions, recentInterludeHint } from './features/creative/qianmu-creative-runtime.js?v=1.59.484';
 import { readGagaMemoryContext } from './features/narrative/qianmu-memory-context.js?v=1.59.448';
 import {resolveImageAccountNamespace} from './features/account/qianmu-account-identity.js';
-import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.689';
+import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.690';
 import {createYimuCompanionBridge, offerLinkUpdate, runLink, formatReadLabel} from './qianmu-yimu-companion.js';
 import './features/heart-opening/qianmu-heart-opening.js';
 import {captureForeignAccountOriginals,persistStoryboardGatewayImage,storyboardImageExtension} from './features/storyboard/qianmu-storyboard-result-inbox.js';
@@ -23,7 +23,7 @@ import {attachSettingsPersistence} from './qianmu-settings-persistence.js?v=1.59
 import {createSettingsSidecars} from './qianmu-settings-sidecars.js?v=1.59.529';
 import {createReaderChatSync} from './features/reader/qianmu-reader-chat-sync.js?v=1.59.531';
 import {createTtsFavoritesSync} from './features/tts/qianmu-tts-favorites-sync.js?v=1.59.531';
-import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.689';
+import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.690';
 import {createReaderNotesSync} from './features/reader/qianmu-reader-notes-sync.js';
 import {scheduleQianmuIdlePreload} from './qianmu-idle-preload.js?v=1.59.484';
 globalThis.qianmuPerf ||= createPerfProbe();
@@ -35,15 +35,15 @@ import {readBuiltinFont} from './features/font/qianmu-font-builtins.js';
 import {scanTtsFloor,followTextOrder} from './features/tts/qianmu-tts-floor-ui.js?v=1.59.484';
 import {clearRichProseRuns,proseLayoutTargets,prepareRichProseRuns,clearProseBreakMarks,changedProseRoots,syncDropCap,markProseBreaks,markDropCaps,clearDropCapInk} from './features/prose/qianmu-prose-rich-compat.js?v=1.59.414';
 import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from './features/quick-wheel/qianmu-hive-commands.js?v=1.59.477';
-import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.689';
-import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.689';
-import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.689';
-import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.689';
-import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.689';
-import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.689';
-import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.689';
+import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.690';
+import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.690';
+import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.690';
+import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.690';
+import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.690';
+import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.690';
+import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.690';
 import { modelCacheText } from './features/model/qianmu-model-response.js?v=1.59.452';
-import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.689';
+import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.690';
 import {renderQianmuStMenuEntry} from './qianmu-st-menu-entry.js?v=1.59.484';
 import {QIANMU_DETACHED_OWNED_SELECTOR,isQianmuOwnedDockDescriptor} from './features/quick-wheel/qianmu-hive-ownership.js';
 import {completeStoryboardParagraphs} from './features/storyboard/qianmu-storyboard-complete-context.js';
@@ -73,17 +73,18 @@ import { createDirectorNavigation } from './features/director/qianmu-director-na
 import { createDirectorHostState } from './features/director/qianmu-director-host-state.js';
 import { createDirectorAutoRefresh } from './features/director/qianmu-director-auto-refresh.js';
 import { captureDirectorSaveSnapshot, confirmDirectorSave } from './features/director/qianmu-director-save-confirmation.js';
-import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair } from './features/director/qianmu-director-ledger.js?v=1.59.689';
+import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair } from './features/director/qianmu-director-ledger.js?v=1.59.690';
+import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.690';
 import { createChatWriteGuard } from './features/chat/qianmu-chat-write-guard.js?v=1.59.477';
 import { forgetChatSettings, renameChatSettings } from './features/chat/qianmu-chat-scoped-settings.js?v=1.59.527';
 import { createChatSaveFollowup } from './features/chat/qianmu-chat-save-followup.js?v=1.59.521';
-import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.689';
+import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.690';
 import { createApiQuick } from './features/api-quick/qianmu-api-quick.js';
 import { sceneTurns, canContinue, buildContinueMessages, flattenContinueMessages, renderTheaterTurns, lengthLine, normalizeWordCount, THEATER_TURN_INPUT_LIMIT } from './features/theater/qianmu-theater-continue.js';
 import { ensureToastLiquid } from './qianmu-toast-liquid.js';
-import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.689';
-import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.689';
-import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.689';
+import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.690';
+import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.690';
+import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.690';
 // Refresh only pure world labels; stateful helpers (notably uid) retain their shared module identity.
 import { heatTier, geoRelationLabel } from './qianmu-storyboard-utils.js?v=1.59.456';
 import { stCurrentPresetName, stCurrentPresetEntries, stPresetNames, stPresetEntries, stWorldBookEntries, stWorldBookNames, groupPresetNames } from './qianmu-st-context-sources.js?v=1.59.450';
@@ -114,7 +115,7 @@ import { createConfigUndoAction } from './features/config/qianmu-config-undo-act
 import { preserveCapturedPlanArchives, preserveCapturedSnapshotArchives } from './qianmu-plan-archive-write.js';
 import {migrateGallerySnapshots} from './features/gallery/qianmu-gallery-snapshot-migration.js';
 import {createGalleryShotReader} from './features/gallery/qianmu-gallery-shot-reader.js';
-import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.689';
+import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.690';
 import { createStorageCleanupSession } from './features/storage/qianmu-storage-cleanup-session.js';
 import { readQianmuLatestRelease, showQianmuUpdateGuide } from './qianmu-release-version.js';
 import { storyboardTagContent, storyboardTagText, validateStoryboardTagContent, createStoryboardTagIndex, searchStoryboardTags } from './features/storyboard/qianmu-tags.js';
@@ -225,8 +226,8 @@ import {
   ttsProviderHasCredentials,
   ttsProviderSupports,
 } from './features/tts/qianmu-tts-providers.js';
-import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.689';
-import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.689';
+import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.690';
+import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.690';
 import * as blobStore from './qianmu-blobstore.js';
 import {
   clearTemporaryQianmuNotes,
@@ -359,7 +360,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.689';
+const VERSION = '1.59.690';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -1511,7 +1512,6 @@ function migrateSettings(s) {
   migrateTtsProviderSettings(s);
   // v1.58.15：退役伏笔显影的全局开关与注入位，避免旧设置继续影响提示词构建。
   delete s.liveStageEnabled;
-  if (isPlainObject(s.injectSections)) delete s.injectSections.threads;
   if (typeof s.maxContextMessages !== 'undefined' && typeof s.contextOptions?.contextDepth === 'undefined') {
     s.contextOptions.contextDepth = Number(s.maxContextMessages) || 5;
   }
@@ -2616,17 +2616,6 @@ async function buildWorldContextText() {
 
 // snip - 已迁移到 qianmu-storyboard-utils.js
 
-// 注入预览/注入段的字数弹性档：按各字段要求生成字数的约 2 倍设上限，留足溢出余地。
-// 生成那点字数本就 OK，截断纯属显示问题——统一抬到弹性档，根除「人物暗流/关系暗涌/世界大势」等显示不全。
-// 改这一处即可整体调节，推演与世界格局 digest 共用。
-const INJ_LEN = {
-  label: 60,    // 短名/标题/起点/时机/阶段名：title、name、spark、timing
-  line: 150,    // 一句话字段：objective、content、tension、drift、essence、hidden_agenda、note、next_action、mood
-  parties: 100, // 多名当事方
-  chain: 240,   // 多环因果链
-  arc: 120,     // 当前幕弧线
-};
-
 /* ============================================================
    活幕·势：势力格局 / 世界事件的跨推演续命（自成脉络的世界引擎）
    用 LLM 当「推演引擎」吐质性局势变化，不做数值模拟；
@@ -2767,84 +2756,29 @@ function mergeGeopolitics(store, plan, makeId = uid) {
   store.worldEvents = eList;
 }
 
-function buildPlanDigest(plan) {
-  if (!plan) return '';
-  const sec = settings?.injectSections || { quests: true, nodes: true, npc: true, relations: true, world: true };
-  const st = plan.story_status || {};
-  const lines = [];
-  lines.push('【千幕·暗线灵感池】');
-  lines.push('以下是千幕提供的候选预演与人物、世界动向，尚不自动成为已发生事实。依正文、有效记忆和人物知情范围承接，让行动及其后果自然交汇。世界里的人与事各有节奏；{{user}} 可参与、可旁观，也可全然不知。');
-  const arcLine = [st.current_arc, st.current_stage].filter(Boolean).join(' · ');
-  if (arcLine) lines.push(`当前幕：${snip(arcLine, INJ_LEN.arc)}`);
-  if (st.mood) lines.push(`氛围：${snip(st.mood, INJ_LEN.line)}`);
-  if (sec.quests !== false) {
-    const quests = (plan.quests || []).map((q) => `- ${snip(q.title, INJ_LEN.label)}：${snip(q.description || q.objective, INJ_LEN.line)}${q.trigger ? `（契机：${snip(q.trigger, INJ_LEN.line)}）` : ''}`).filter(Boolean);
-    if (quests.length) lines.push(`可选事件入口（{{user}} 可主动触碰，也可无视）：\n${quests.join('\n')}`);
-  }
-  if (sec.nodes !== false) {
-    const chains = (plan.chain_reactions || []).map((c) => `- ${snip(c.spark, INJ_LEN.label)} → ${snip(c.chain, INJ_LEN.chain)}`).filter(Boolean);
-    if (chains.length) lines.push(`世事相牵（由已有行动、线索与关系传导的影响）：\n${chains.join('\n')}`);
-  }
-  if (sec.npc !== false) {
-    const character = (plan.character_dynamics || []).map((item) => `- ${snip(item.title || item.name, INJ_LEN.label)}：${snip(item.content || item.next_action || item.current_goal || item.hidden_agenda || item.relations, INJ_LEN.line)}`);
-    if (character.length) lines.push(`此间一人（CHAR 自身仍在继续的生活与事务）：\n${character.join('\n')}`);
-    const npcs = (plan.npc_updates || []).map((n) => `- ${snip(n.name || n.title, INJ_LEN.label)}：${snip(n.content || n.next_action || n.current_goal, INJ_LEN.line)}${n.hidden_agenda && String(n.hidden_agenda).trim() !== '无' ? `（暗流：${snip(n.hidden_agenda, INJ_LEN.line)}）` : ''}`).filter(Boolean);
-    if (npcs.length) lines.push(`人物暗流（自行推进，不等待任何人）：\n${npcs.join('\n')}`);
-  }
-  if (sec.relations !== false) {
-    const rels = (plan.relation_undercurrents || []).map((r) => {
-      const who = snip(r.parties, INJ_LEN.parties);
-      const ten = snip(r.tension || r.content, INJ_LEN.line);
-      if (!who && !ten) return '';
-      return `- ${who}：${ten}${r.drift ? `（走势：${snip(r.drift, INJ_LEN.line)}）` : ''}`;
-    }).filter(Boolean);
-    if (rels.length) lines.push(`关系暗涌（角色之间自行纠缠的张力，可正可负，多在 {{user}} 视野之外）：\n${rels.join('\n')}`);
-  }
-  if (sec.world !== false) {
-    const worlds = (plan.world_updates || []).map((w) => `- ${snip(w.title, INJ_LEN.label)}：${snip(w.content, INJ_LEN.line)}${w.timing ? `（${snip(w.timing, INJ_LEN.label)}）` : ''}`).filter(Boolean);
-    if (worlds.length) lines.push(`世界涟漪（在背景中持续发酵）：\n${worlds.join('\n')}`);
-  }
-  // 活幕·势：把势力格局与世界事件作为「上游源头」注入（L1→L4：大势如何流转，余波才如何砸到街角个体）
-  if (settings?.geopoliticsEnabled && sec.geopolitics !== false) {
-    const geoLine = buildGeopoliticsDigest();
-    if (geoLine) lines.push(geoLine);
-  }
-  return lines.join('\n\n');
+// 正文注入（推演重构第 2 步）：只剩两段。「当前这一卷」一行每轮不变，利于缓存；「这一拍可以」由调度每轮从幕后账本挑，放在后面。
+// 长线做好之前，这一卷取最近一次推演的当前主线（命运之脉的 current_arc）。
+let directorInjectionShown = '';
+function directorVolumeLine(store) {
+  // 删楼回退到推演时的聊天长度之前，那次推演的主线已对应不上现状，先不带，等下次推演。
+  const len = Array.isArray(ctx().chat) ? ctx().chat.length : 0;
+  if (Number(store?.planAtLen) > 0 && len < Number(store.planAtLen)) return '';
+  const arc = String(store?.plan?.story_status?.current_arc || '').trim();
+  return arc ? `当前这一卷：${snip(arc, 120)}` : '';
 }
-
-// 当前真正注入的文本：默认由 plan 动态摘要；用户用铅笔修改后，当前聊天/当前推演改读覆盖层。
-// 覆盖层只存聊天元数据，不污染推演结构；新推演/载入历史/清空推演时会主动解除。
-function currentDirectorInjectionText(plan = getChatStore()?.plan) {
+// record：真正生成时才把给出的那一拍记进账本（不单独存盘，随这次回复由 ST 一起存）；设置变化与预览只算不记。
+async function directorInjectionText(type = 'normal', record = false) {
   const store = getChatStore();
   if (directorPendingSave(store)) return '';
-  if (Object.prototype.hasOwnProperty.call(store, 'injectOverride') && typeof store.injectOverride === 'string') {
-    return store.injectOverride;
-  }
-  return buildPlanDigest(plan);
+  const charName = await resolveMacro(getCharacterName()), personaName = await resolveMacro(getPersonaName());
+  const beat = scheduleBeat(store.ledger, ctx().chat, {
+    type, characterNames: directorCastNames(charName), personaNames: [personaName, ctx().name1].filter(Boolean),
+    date: store.plan?.story_status?.cycle, at: new Date().toISOString(),
+  });
+  if (record && beat.changed) store.ledger = beat.ledger;
+  return [directorVolumeLine(store), beat.text].filter(Boolean).join('\n\n');
 }
-
-// 势·注入段：势力格局 + 关系张力 + 进行中的世界事件，作为世界回声的上游源头喂给正文
-// 写明「处处皆是却不点破」——大势是余波的来处，落到个体耳边时绝不直说源头在两层之上。
-function buildGeopoliticsDigest() {
-  const store = getChatStore();
-  if (directorPendingSave(store)) return '';
-  const world = prepareDirectorWorldRun(store, ctx().chat);
-  if (world.mode === 'blocked' || (world.mode === 'reroll' && world.node.hash !== store.geoNodeCheckpoint?.node.hash)) return '';
-  const factions = Array.isArray(store.factions) ? store.factions : [];
-  const events = (Array.isArray(store.worldEvents) ? store.worldEvents : []).filter((e) => e.status !== 'closed');
-  const rels = Array.isArray(store.factionRelations) ? store.factionRelations : [];
-  if (!factions.length && !events.length) return '';
-  const byId = new Map(factions.map((f) => [f.id, f]));
-  const nameOf = (id) => byId.get(id)?.name || '某势力';
-  const out = ['世界格局延续参考（候选局势；是否成立以正文及有效记忆为准。让资源、制度与各方行动的影响通过具体联系传递，角色按真实处境参与）：'];
-  // 张力最盛的几对关系先行（冲突/张力优先），点出当前世界绷在哪
-  const hotRels = rels.filter((r) => r.kind === '冲突' || r.kind === '张力' || r.kind === '依附')
-    .map((r) => `- ${nameOf(r.a)} ${r.kind === '依附' ? '依附于' : `与 ${nameOf(r.b)} ${r.kind}`}${r.kind !== '依附' ? '' : ` ${nameOf(r.b)}`}${r.note ? `：${snip(r.note, INJ_LEN.line)}` : ''}`);
-  if (hotRels.length) out.push(hotRels.slice(0, 6).join('\n'));
-  const evLines = events.map((e) => `- ${snip(e.title, INJ_LEN.label)}【${e.stage}】：${snip(e.essence, INJ_LEN.line)}${e.drift ? `（走向：${snip(e.drift, INJ_LEN.line)}）` : ''}`);
-  if (evLines.length) out.push('进行中的世界事件：\n' + evLines.slice(0, 5).join('\n'));
-  return out.join('\n');
-}
+function directorInjectDepth(max = 20) { return Math.max(0, Math.min(max, Number(settings?.injectDepth ?? 1))); }
 
 function getInjectApi() {
   const context = ctx();
@@ -2860,18 +2794,15 @@ function getInjectApi() {
   };
 }
 
+// 生成之外（进聊天、改设置、推演存好、删楼）按「下一次照常生成」先算一遍放上去，提示词预览与 token 估算看到的就是它；
+// 真正生成时由拦截器按这一次的类型重算并记账。
 async function applyDirectorInjection({ strict = false } = {}) {
   const { setter, position, role } = getInjectApi();
   if (!setter) return;
   try {
-    const store = getChatStore();
-    // 悬空判定：删楼回退到「推演时的聊天长度」之前，注入的暗线已对应不上现状 → 暂不注入，待下次推演刷新
-    const len = Array.isArray(ctx().chat) ? ctx().chat.length : 0;
-    const dangling = Number.isFinite(Number(store?.planAtLen)) && Number(store.planAtLen) > 0 && len < Number(store.planAtLen);
-    const active = settings?.enabled && settings.injectEnabled && store?.plan && !dangling;
-    const text = active ? currentDirectorInjectionText(store.plan) : '';
-    const depth = Math.max(0, Math.min(20, Number(settings?.injectDepth ?? 2)));
-    setter(MODULE_NAME, text, position, depth, false, role);
+    const text = settings?.enabled && settings.injectEnabled ? await directorInjectionText() : '';
+    setter(MODULE_NAME, text, position, directorInjectDepth(), false, role);
+    directorInjectionShown = text;
   } catch (error) {
     console.warn(`[${MODULE_NAME}] apply injection failed`, error);
     if (strict) throw error;
@@ -2883,21 +2814,21 @@ function clearDirectorInjection() {
   try { setter?.(MODULE_NAME, '', position, 0, false, role); } catch (_) {}
 }
 
-async function qianmuDirectorInterceptor(chat) {
+// ST 在拼提示词之前调用拦截器（type：normal／regenerate／swipe／continue／impersonate／quiet），这一拍在这里挑定并记下。
+async function qianmuDirectorInterceptor(chat, _contextSize, _abort, type) {
   try {
     if (!initialized || !settings?.enabled || !settings.injectEnabled) return;
-    if (getInjectApi().setter) return;
-    const store = getChatStore();
-    if (!store?.plan || !Array.isArray(chat)) return;
-    const digest = currentDirectorInjectionText(store.plan);
-    if (!digest) return;
-    const depth = Math.max(0, Math.min(chat.length, Number(settings.injectDepth ?? 2)));
-    chat.splice(chat.length - depth, 0, {
+    const text = await directorInjectionText(type || 'normal', true);
+    directorInjectionShown = text;
+    const { setter, position, role } = getInjectApi();
+    if (setter) { setter(MODULE_NAME, text, position, directorInjectDepth(), false, role); return; }
+    if (!text || !Array.isArray(chat)) return;
+    chat.splice(chat.length - directorInjectDepth(chat.length), 0, {
       name: 'System',
       is_user: false,
       is_system: true,
       send_date: Date.now(),
-      mes: digest,
+      mes: text,
       extra: { type: 'narrator', qianmu_injected: true },
     });
   } catch (error) {
@@ -3065,6 +2996,14 @@ function directorSourceFingerprint() {
   }));
 }
 
+// 这次推演或注入里算作 CHAR 的名字：群聊取全部成员，单聊取角色名。
+function directorCastNames(charName) {
+  const context = ctx();
+  return context.groupId
+    ? (context.groups?.find(group => String(group.id) === String(context.groupId))?.members || [])
+      .map(avatar => context.characters?.find(character => character?.avatar === avatar)?.name).filter(Boolean)
+    : [charName];
+}
 async function buildPrompt(run = {}) {
   await prepareDirectorMemoryHost();
   if (!contextScanCache.presetScannedAt) await refreshPresets(false);
@@ -3096,10 +3035,7 @@ async function buildPrompt(run = {}) {
   run.ledger = prepareLedgerRun(store.ledger, ctx().chat);
   const creativeOptions = selectCreativeOptions(settings, {
     chat: ctx().chat || [], characterName: charName, personaNames: [personaName, ctx().name1],
-    characterNames: ctx().groupId
-      ? (ctx().groups?.find(group => String(group.id) === String(ctx().groupId))?.members || [])
-        .map(avatar => ctx().characters?.find(character => character?.avatar === avatar)?.name).filter(Boolean)
-      : [charName],
+    characterNames: directorCastNames(charName),
     sourceText: [worldText, presetText, history.text, memory.text].filter(Boolean).join('\n'),
     narrativeText: [history.text, memory.text].filter(Boolean).join('\n'),
     previousInterlude: sameFloorReroll ? null : store.plan?.interlude,
@@ -3445,7 +3381,7 @@ async function generateDirectorPlan(showSuccessToast = true, silentFailure = fal
     if (!run.leaveGuard.acquire(run.leaveTicket)) throw Object.assign(new Error('已取消生成'), { name: 'AbortError' });
     run.phase = 'saving'; log.saveState = 'saving'; renderBusyState();
     await guard();
-    const saveFields = ['directorQuality', 'plan', 'directorPlanRevisionId', 'injectOverride', 'updatedAt', 'lastPlanIdx', 'planAtLen', 'history', 'ledger',
+    const saveFields = ['directorQuality', 'plan', 'directorPlanRevisionId', 'updatedAt', 'lastPlanIdx', 'planAtLen', 'history', 'ledger',
       ...(nextWorld ? ['factions', 'factionRelations', 'worldEvents', 'geoSeq', 'geoNodeCheckpoint'] : [])];
     const previousValues = new Map(saveFields.map(field => [field, { owned: Object.hasOwn(store, field), value: store[field] }]));
     const pending = directorPendingSave(store), verifiedInput = directorInputStore(store);
@@ -3460,7 +3396,6 @@ async function generateDirectorPlan(showSuccessToast = true, silentFailure = fal
     store.plan = newPlan;
     store.ledger = ledgerRun.ledger;
     store.directorPlanRevisionId = uid('drev');
-    delete store.injectOverride;   // 新推演有自己的摘要，旧幕手动覆盖不得串入
     store.updatedAt = now;
     store.lastPlanIdx = (Array.isArray(ctx().chat) ? ctx().chat.length : 1) - 1;   // 任何推演（手动/自动）后都以当前末尾为新基准，自动推演从此重新累积
     store.planAtLen = Array.isArray(ctx().chat) ? ctx().chat.length : 0;            // 记下推演时的聊天长度：若日后删楼回退到此长度之前，则注入的暗线已悬空，自动清空待下次推演
@@ -3779,10 +3714,6 @@ async function commitEditorValue(target, val) {
     applyPromptSettings(withPromptValue(settings, key, val, promptCardDefaults()));
     if (key === 'systemPrompt') await applyDirectorInjection();
     refreshPromptCard();
-  } else if (target === 'sd-inject-preview') {
-    getChatStore().injectOverride = String(val ?? '').trim();
-    await saveMetadata();
-    await applyDirectorInjection();
   } else if (target === 'sd-theater-instruction') {
     getTheater().instruction = val || '';
     theaterScriptSource = '';   // 手动改动即视为即兴，脱离剧札来源
@@ -3798,13 +3729,12 @@ async function commitEditorValue(target, val) {
 
 function renderEditorView() {
   const ev = editorView;
-  const injectionEditor = ev.target === 'sd-inject-preview';
   return `
     <section class="sd-card sd-reader-card sd-editor-card">
       <div class="sd-sticky-bar sd-editor-bar">
-        ${injectionEditor ? '<button type="button" class="sd-icon-btn sd-editor-tool-icon sd-editor-back" title="返回" aria-label="返回"><i class="fa-solid fa-arrow-left"></i></button>' : '<button type="button" class="sd-btn sd-mini-btn sd-editor-back"><i class="fa-solid fa-arrow-left"></i>返回</button>'}
+        <button type="button" class="sd-btn sd-mini-btn sd-editor-back"><i class="fa-solid fa-arrow-left"></i>返回</button>
         <h3>${htmlEscape(ev.title)}</h3>
-        <div class="sd-editor-actions">${injectionEditor ? '<button type="button" class="sd-icon-btn sd-editor-tool-icon sd-editor-reset-injection" title="恢复自动生成" aria-label="恢复自动生成"><i class="fa-solid fa-arrow-rotate-left"></i></button><button type="button" class="sd-icon-btn sd-editor-tool-icon sd-primary sd-editor-save" title="保存" aria-label="保存"><i class="fa-solid fa-check"></i></button>' : '<button type="button" class="sd-btn sd-mini-btn sd-primary sd-editor-save"><i class="fa-solid fa-check"></i>保存</button>'}</div>
+        <div class="sd-editor-actions"><button type="button" class="sd-btn sd-mini-btn sd-primary sd-editor-save"><i class="fa-solid fa-check"></i>保存</button></div>
       </div>
       <textarea class="text_pole sd-editor-area" spellcheck="false" placeholder="${htmlEscape(ev.placeholder)}">${htmlEscape(ev.value)}</textarea>
     </section>`;
@@ -8975,36 +8905,13 @@ function renderContextEntry(kind, groupName, item, index, sourceLabel = '') {
   return `<div class="sd-source-row sd-context-item sd-unified-source-entry"><label class="sd-context-entry-label"><input type="checkbox" class="sd-context-check" data-kind="${kind}" data-group="${htmlEscape(groupName)}" data-id="${htmlEscape(String(id))}" ${checked ? 'checked' : ''}><span>${htmlEscape(title)}</span>${sourceLabel ? infoTag(sourceLabel) : ''}</label></div>`;
 }
 
-// 注入范围开关：勾选哪些类别会被写进暗线灵感池（控注入 token）
-function renderInjectSections() {
-  const sec = settings.injectSections || {};
-  const legacyWorld = currentPlan()?.world_updates;
-  const items = [
-    ['quests', '预演'],
-    ['nodes', '世事相牵'],
-    ['npc', '动向'],
-    ['relations', '关系'],
-  ];
-  // New plans no longer generate world_updates; retain its original toggle only
-  // while reading an older plan that actually contains that material.
-  if (Array.isArray(legacyWorld) && legacyWorld.some(item => item && (item.title || item.content || item.timing))) items.push(['world', '世界涟漪（旧版）']);
-  if (settings.geopoliticsEnabled) items.push(['geopolitics', '世界']);
-  const boxes = items.map(([key, label]) => `<label class="sd-option-chip sd-inject-section"><input type="checkbox" class="sd-inject-section-toggle" data-key="${key}" ${sec[key] !== false ? 'checked' : ''}><span>${label}</span></label>`).join('');
-  return `<details class="sd-plain-fold sd-inject-subfold" data-acc="inject-sections"><summary><b>注入范围</b></summary><div class="sd-inject-section-grid">${boxes}</div></details>`;
-}
-
+// 当前注入内容：上一次放上去的那段（生成时即那次发出的；平时是「下一次照常生成」会带的）。
 function renderInjectPreview() {
-  const store = getChatStore();
-  // 关闭暗线注入或尚无可用推演时，不渲染一张解释性空卡；设置页只保留
-  // 真正可检查的注入范围与开关，避免“未开启”占据主要阅读空间。
-  if (!store?.plan || !settings.injectEnabled) return '';
-  const custom = Object.prototype.hasOwnProperty.call(store, 'injectOverride') && typeof store.injectOverride === 'string';
-  const text = currentDirectorInjectionText(store.plan);
+  const text = settings.injectEnabled ? directorInjectionShown : '';
   if (!String(text || '').trim()) return '';
-  // 与日志同款的终端式呈现：等宽块 + token 估算
   return `<details class="sd-plain-fold sd-inject-subfold" data-acc="inject-preview">
-    <summary><span class="sd-inject-title"><b>当前注入内容</b>${infoTag(`约 ${estimateTokens(text)} token`)}</span><span class="sd-inject-meta">${custom ? infoTag('已手动修改') : ''}<button type="button" class="sd-icon-btn sd-icon-sm sd-edit-injection" title="修改当前注入内容" aria-label="修改当前注入内容"><i class="fa-solid fa-pencil"></i></button></span></summary>
-    <pre class="sd-term sd-inject-term">${htmlEscape(text || '（本次推演结果为空）')}</pre>
+    <summary><span class="sd-inject-title"><b>当前注入内容</b>${infoTag(`约 ${estimateTokens(text)} token`)}</span></summary>
+    <pre class="sd-term sd-inject-term">${htmlEscape(text)}</pre>
   </details>`;
 }
 
@@ -9021,9 +8928,8 @@ function renderDirectorSettingsTab() {
       <h3>暗线注入正文</h3>
       <div class="sd-refresh-row sd-settings-refresh-row">
         <label class="checkbox_label"><input type="checkbox" class="sd-inject-enabled" ${settings.injectEnabled ? 'checked' : ''}> 启用暗线注入</label>
-        <label class="sd-floor-refresh"><span>注入深度</span><input class="text_pole sd-inject-depth" type="number" min="0" max="20" value="${htmlEscape(settings.injectDepth ?? 2)}"></label>
+        <label class="sd-floor-refresh"><span>注入深度</span><input class="text_pole sd-inject-depth" type="number" min="0" max="20" value="${htmlEscape(settings.injectDepth ?? 1)}"></label>
       </div>
-      ${renderInjectSections()}
       ${renderInjectPreview()}
     </section>
     <section class="sd-card sd-derivative-card">
@@ -23799,7 +23705,6 @@ function bindDirectorReadingEvents(root) {
     const store = getChatStore();
     store.plan = null;
     resetDirectorNarrativeBridge();
-    delete store.injectOverride;
     store.updatedAt = '';
     injectSelection.clear();
     resetCreativeSocialState();
@@ -23822,7 +23727,6 @@ function bindDirectorReadingEvents(root) {
     getChatStore().directorPlanRevisionId = record.directorPlanRevisionId || record.id || uid('drev');
     getChatStore().updatedAt = record.createdAt || new Date().toISOString();
     resetDirectorNarrativeBridge();
-    delete getChatStore().injectOverride;
     injectSelection.clear();
     resetCreativeSocialState();
     await saveMetadata();
@@ -23948,19 +23852,6 @@ function bindActiveTabEvents(root) {
   // 行内全屏编辑视图：返回 / 保存（保存直写数据模型，再退回原标签）
   if (editorView) {
     root.querySelector('.sd-editor-back')?.addEventListener('click', closeEditorView);
-    root.querySelector('.sd-editor-reset-injection')?.addEventListener('click', async () => {
-      const yes = await confirmDialog('恢复自动注入', '将放弃当前手动修改，重新按本次推演与注入范围生成内容。确认恢复？');
-      if (!yes) return;
-      delete getChatStore().injectOverride;
-      await saveMetadata();
-      await applyDirectorInjection();
-      editorView = null;
-      renderModal();
-      const body = document.getElementById(MODAL_ID)?.querySelector('.sd-body');
-      if (body && ttsEditorReturnScroll != null) body.scrollTop = ttsEditorReturnScroll;
-      ttsEditorReturnScroll = null;
-      toast('已恢复按当前推演自动生成注入内容。', 'success');
-    });
     root.querySelector('.sd-editor-save')?.addEventListener('click', async () => {
       const val = root.querySelector('.sd-editor-area')?.value ?? '';
       await commitEditorValue(editorView.target, val);
@@ -23991,16 +23882,6 @@ function bindActiveTabEvents(root) {
     bindStorageManagementEvents(root);
     void refreshOptionalServiceState(false);
   }
-  root.querySelector('.sd-edit-injection')?.addEventListener('click', (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    openTextEditor({
-      target: 'sd-inject-preview',
-      title: '修改当前注入内容',
-      value: currentDirectorInjectionText(),
-      placeholder: '留空并保存将使本次推演不注入任何暗线内容。',
-    });
-  });
   // 展开编辑：把目标 textarea 拉进行内全屏编辑视图，保存时按 target 直写数据模型
   root.querySelectorAll('.sd-expand-editor').forEach((el) => { el.dataset.bound = '1'; el.addEventListener('click', (e) => {
     e.preventDefault(); e.stopPropagation();   // 按钮可能位于 <summary> 内，阻止顺带折叠
@@ -24209,7 +24090,7 @@ function bindActiveTabEvents(root) {
     if (activeTab === 'settings') renderModal();
   });
   root.querySelector('.sd-inject-depth')?.addEventListener('change', async (e) => {
-    settings.injectDepth = Math.max(0, Math.min(20, Number(e.target.value ?? 2)));
+    settings.injectDepth = Math.max(0, Math.min(20, Number(e.target.value ?? 1)));
     saveSettings();
     await applyDirectorInjection();
   });
@@ -24236,13 +24117,6 @@ function bindActiveTabEvents(root) {
     toast(settings.geopoliticsEnabled ? '世界格局已开启：下次推演起，势力格局与世界事件将跨幕演进。' : '世界格局已关闭。', 'info');
     renderModal();
   });
-  root.querySelectorAll('.sd-inject-section-toggle').forEach((el) => el.addEventListener('change', async () => {
-    settings.injectSections ||= {};
-    settings.injectSections[el.dataset.key] = el.checked;
-    saveSettings();
-    await applyDirectorInjection();
-    if (activeTab === 'settings') renderModal();
-  }));
   // 自动推演开关：即时保存并弹 ST 提示，无需再点「保存幕后」（与暗线注入等开关一致的即时反馈）
   root.querySelector('.sd-auto-refresh')?.addEventListener('change', (e) => {
     settings.autoRefresh = !!e.target.checked;

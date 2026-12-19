@@ -61,8 +61,8 @@ assert.match(css, /#story-director-modal:not\(\.sd-theme-dark\):not\(\[data-qm-m
 assert.match(css, /\.sd-geo-node-rising \.sd-geo-tag-text \{ fill: var\(--sd-geo-ally-ink, var\(--sd-geo-ally\)\); \}/);
 assert.match(css, /\.sd-geo-d-trend-turbulent \{ color: var\(--sd-geo-conflict-ink, var\(--sd-geo-conflict\)\); \}/);
 
-// 本单元只调整可视化，不得改写原有世界格局的生成、合并与注入入口。
-for (const contract of ['mergeGeopolitics', 'buildGeopoliticsDigest', 'buildGeopoliticsArchiveSegment']) {
+// 本单元只调整可视化，不得改写原有世界格局的生成与合并入口（正文注入自推演重构第 2 步起不再带世界格局）。
+for (const contract of ['mergeGeopolitics', 'buildGeopoliticsArchiveSegment']) {
   assert.match(source, new RegExp(`function ${contract}`));
 }
 

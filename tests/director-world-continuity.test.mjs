@@ -15,6 +15,7 @@ import { captureDirectorSaveSnapshot } from '../features/director/qianmu-directo
 import { directorHostFixture } from './helpers/director-host-fixture.mjs';
 import { createDirectorNavigation } from '../features/director/qianmu-director-navigation.js';
 import * as ledger from '../features/director/qianmu-director-ledger.js';
+import { scheduleBeat } from '../features/director/qianmu-director-beat.js';
 
 // Execute the real loader, input composition, generation, merge and clear
 // handlers. The fixture only replaces UI, storage and model transport boundaries.
@@ -34,10 +35,9 @@ const parts = [
   between('function directorHistorySelection(', '\nfunction validateApiSettings('),
   between('function normalizePlan(', '// directorItemText -'),
   between('function directorDedupePlan(', 'function makeStreamLogUpdater('),
-  between('const INJ_LEN =', '\n/* ============================================================'),
-  between('const FACTION_TRENDS =', '\nfunction buildPlanDigest('),
+  between('const FACTION_TRENDS =', '\nlet directorInjectionShown'),
   between('function makeStreamLogUpdater(', '// MIGRATED to qianmu-storyboard-utils.js (commit 19)'),
-  ...['getChatStore', 'currentPlan', 'directorLedgerPreview', 'directorDisplayPlan', 'directorGeopoliticsState', 'currentDirectorInjectionText', 'buildGeopoliticsDigest', 'bindGeopoliticsTabEvents', 'resetDirectorNarrativeBridge'].map(source),
+  ...['getChatStore', 'currentPlan', 'directorLedgerPreview', 'directorDisplayPlan', 'directorGeopoliticsState', 'directorVolumeLine', 'directorCastNames', 'directorInjectionText', 'bindGeopoliticsTabEvents', 'resetDirectorNarrativeBridge'].map(source),
   `function bindPlanClearFixture(root) {\n${between("  root.querySelector('.sd-clear-plan')?.addEventListener", '  // 尘寰群生：')}\n}`,
   `function bindHistoryLoadFixture(root) {\n${between("  root.querySelectorAll('.sd-load-history').forEach", "  root.querySelectorAll('.sd-delete-history').forEach")}\n}`,
 ];
@@ -76,7 +76,7 @@ function fixture({ responses = [], providerMode = 'external', persisted, chat, s
   let id = 0, saves = 0, injects = 0, resets = 0, chatKey = 'chat-one';
   const requests = [], toasts = [], stages = [];
   const initial = persisted || { ...baseWorld(), blueprint: 'SELECTED_BLUEPRINT', plan: plan('OLD_CANDIDATE', { world: false }), planAtLen: 1, lastPlanIdx: 0,
-    history: [{ id: 'old-history', plan: plan('HISTORY_ONLY', { world: false }) }], injectOverride: 'OLD_OVERRIDE' };
+    history: [{ id: 'old-history', plan: plan('HISTORY_ONLY', { world: false }) }] };
   const context = { name1: '访客', chatId: 'chat-one', characterId: 0, characters: [{ chat: 'chat-one', avatar: 'fixture.png' }],
     getRequestHeaders: () => ({}), saveMetadata: async () => {}, extensionSettings: { gagaDogSummary: {} }, chatMetadata: { fixture: initial }, chat: chat || [
     { name: '阿岚', is_user: false, mes: 'PROSE_SOURCE：阿岚拿起手机。' },
@@ -84,7 +84,7 @@ function fixture({ responses = [], providerMode = 'external', persisted, chat, s
   ] };
   const settings = { enabled: true, providerMode, streamEnabled: true, parallelSceneEnabled: false, interludeEnabled: false, geopoliticsEnabled: true,
     systemPrompt: creative.CREATIVE_SYSTEM_PROMPT, outputSchemaText: contract.createCreativeSchema(), contextOptions: { contextDepth: 8, includeChatHistory: true }, contextBudget: 100000, logHistory: [] };
-  const c = vm.createContext({ ...ledger,
+  const c = vm.createContext({ ...ledger, scheduleBeat,
     ...utils, ...contract, ...creative, ...promptCard, ...runtime, ...live,
     settings, MODULE_NAME: 'fixture', BLUEPRINT_REVISION: 456, DEFAULT_BLUEPRINT: creative.CREATIVE_BLUEPRINT,
     DEFAULT_SYSTEM_PROMPT: creative.CREATIVE_SYSTEM_PROMPT, JSON_SCHEMA_TEXT: contract.createCreativeSchema(),
@@ -293,7 +293,7 @@ test('a rejected invoked save retains its candidate and prior history without tr
   assert.match(JSON.stringify(archive(f)), /SAVE_FAILED/);
   assert.deepEqual(plain(f.store.history.slice(1)), before.history);
   assert.deepEqual(plain(f.c.directorInputStore(f.store)), before);
-  assert.equal(f.c.currentDirectorInjectionText(), ''); assert.equal(f.c.buildGeopoliticsDigest(), '');
+  assert.equal(await f.c.directorInjectionText(), '');
   assert.equal(f.saves, 1); assert.equal(f.injects, 0);
   assert.equal(f.c.injectSelection.size, 1); assert.equal(f.resets, 0);
   assert.equal(lastLog(f).errorCode, 'DIRECTOR_SAVE_UNCONFIRMED'); assert.equal(lastLog(f).errorCause, 'OFFLINE_SAVE_REJECTED');
@@ -322,11 +322,11 @@ for (const hadUnknown of [false, true]) test(`staged metadata is quarantined bef
     if (f.store.plan?.story_status?.title === 'STAGING_WINDOW_TITLE') { reached.resolve(); return gate.promise; }
     return 'account-one';
   };
-  vm.runInContext([source('getInjectApi'), source('applyDirectorInjection').replace('async function applyDirectorInjection(', 'async function applyActualDirectorInjection(')].join('\n'), f.c);
+  vm.runInContext([source('getInjectApi'), source('directorInjectDepth'), source('applyDirectorInjection').replace('async function applyDirectorInjection(', 'async function applyActualDirectorInjection(')].join('\n'), f.c);
   f.settings.injectEnabled = true; f.context.setExtensionPrompt = (...args) => setterCalls.push(args);
   const run = f.c.generateDirectorPlan(); await reached.promise;
   assert.equal(f.saves, savesBefore); assert.ok(f.c.directorPendingSave(f.store));
-  assert.equal(f.c.currentDirectorInjectionText(), ''); assert.equal(f.c.buildGeopoliticsDigest(), '');
+  assert.equal(await f.c.directorInjectionText(), '');
   await f.c.applyActualDirectorInjection({ strict: true });
   assert.equal(setterCalls.at(-1)[1], '', 'the real setter path must not publish staged candidate text');
   assert.doesNotMatch(JSON.stringify(f.c.directorInputStore(f.store)), /STAGING_WINDOW/);
@@ -349,12 +349,11 @@ test('successive unknown saves never advance the world from an unconfirmed candi
       if (f.settings.geopoliticsEnabled) assert.deepEqual(f.stages[i].world.base, baseline);
       if (i < 3) {
         assert.equal(lastLog(f).saveState, 'unconfirmed');
-        assert.equal(f.c.currentDirectorInjectionText(), ''); assert.equal(f.c.buildGeopoliticsDigest(), '');
+        assert.equal(await f.c.directorInjectionText(), '');
       }
     }
     assert.equal(f.saves, 4); assert.equal(f.injects, 1); assert.equal(lastLog(f).saveState, 'confirmed');
     assert.equal(f.c.directorPendingSave(f.store), null);
-    assert.match(f.c.buildGeopoliticsDigest(), /CONFIRMED_FINAL/);
     assert.doesNotMatch(JSON.stringify(archive(f)), /UNKNOWN_/);
   }
 });
@@ -367,7 +366,7 @@ test('loading a history revision after an unknown save cannot release the world 
   await f.click('.sd-load-history', 'old-history');
   assert.notEqual(f.store.directorPlanRevisionId, priorRevision);
   assert.equal(f.c.directorPendingSave(f.store), pending);
-  assert.equal(f.c.currentDirectorInjectionText(), ''); assert.equal(f.c.buildGeopoliticsDigest(), '');
+  assert.equal(await f.c.directorInjectionText(), '');
   assert.match(JSON.stringify(archive(f)), /UNKNOWN_WORLD/, 'the retained archive itself is not silently rolled back');
   assert.deepEqual(plain(f.c.captureGeopoliticsArchive(f.c.directorInputStore(f.store))), baseline);
   await f.c.generateDirectorPlan();
@@ -441,29 +440,6 @@ test('post-save guards clear obsolete selections only while this run still owns 
       if (change === 'plan') assert.match(JSON.stringify(f.c.directorDisplayPlan()), /USER_SELECTED_DIFFERENT_PLAN/);
     }
   }
-});
-
-test('world injection digest suppresses legacy rewinds, checkpoint rewinds and edited last floors until a matching world is saved', async () => {
-  const legacy = fixture(); legacy.store.planAtLen = 2; legacy.store.lastPlanIdx = 1;
-  assert.ok(!Object.hasOwn(legacy.store, 'directorPlanRevisionId'));
-  assert.equal(legacy.c.directorPendingSave(legacy.store), null);
-  assert.equal(legacy.c.currentDirectorInjectionText(), 'OLD_OVERRIDE', 'a legacy store without a revision is not mistaken for an unknown save');
-  assert.match(legacy.c.buildGeopoliticsDigest(), /BASE_EVENT_A/);
-  legacy.context.chat.pop(); assert.equal(legacy.c.buildGeopoliticsDigest(), '', 'a legacy world cannot be injected after rewinding before its saved floor');
-  const seed = fixture({ responses: [JSON.stringify(plan('SAVED_FOR_DIGEST'))] }); await seed.c.generateDirectorPlan();
-  assert.match(seed.c.buildGeopoliticsDigest(), /SAVED_FOR_DIGEST/);
-  for (const change of ['rewind', 'last-edit', 'prefix-edit']) {
-    const f = fixture({ persisted: plain(seed.store) });
-    if (change === 'rewind') f.context.chat.pop();
-    else f.context.chat[change === 'last-edit' ? 1 : 0].mes = 'EDITED_PROSE';
-    const before = plain(f.store); assert.equal(f.c.buildGeopoliticsDigest(), '', change);
-    assert.deepEqual(plain(f.store), before, change); assert.equal(f.saves, 0, change);
-  }
-  const edited = fixture({ persisted: plain(seed.store), responses: [JSON.stringify(plan('ADOPTED_AFTER_EDIT'))] });
-  edited.context.chat[1].mes = 'EDITED_PROSE'; assert.equal(edited.c.buildGeopoliticsDigest(), '');
-  await edited.c.generateDirectorPlan(); assert.match(edited.c.buildGeopoliticsDigest(), /ADOPTED_AFTER_EDIT/);
-  edited.context.chat.push({ name: '阿岚', mes: 'FOLLOWING_PROSE' });
-  assert.match(edited.c.buildGeopoliticsDigest(), /ADOPTED_AFTER_EDIT/, 'forward prose may still consume the last saved world');
 });
 
 test('the real history-load handler restores only narrative cards and does not replace world data or its entering checkpoint', async () => {

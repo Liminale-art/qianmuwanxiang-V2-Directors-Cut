@@ -24,7 +24,7 @@ function between(startText, endText) {
 const renderers = ['directorDisplayPlan', 'renderDirectorSectionNotice', 'renderDashboardTab', 'renderDirectorExtraCard', 'renderChainReactionsCard', 'renderTasksNodesTab',
   'renderCastWorldFront', 'renderCastWorldTab', 'renderPlanSectionFold', 'renderRelationUndercurrentsCard', 'renderWorldChatterCard',
   'renderNoPlan', 'renderItemList', 'directorItemParagraphs', 'directorSelectionOrder', 'renderDirectorParagraph', 'renderItemCard', 'renderItemChips', 'renderInjectBadge', 'renderInjectDock',
-  'renderHeroActions', 'renderGenerateRow', 'renderHistorySection', 'renderInjectSections', 'renderDirectorSettingsTab', 'updateInjectDock', 'updateDirectorSelectionOrder', 'collectDirectorSelectedText', 'bindDirectorSelectionEvents', 'bindDirectorReadingEvents']
+  'renderHeroActions', 'renderGenerateRow', 'renderHistorySection', 'renderDirectorSettingsTab', 'updateInjectDock', 'updateDirectorSelectionOrder', 'collectDirectorSelectedText', 'bindDirectorSelectionEvents', 'bindDirectorReadingEvents']
   .map(section).join('\n');
 const switchEvents = between("  root.querySelector('.sd-parallel-scene-enabled')?.addEventListener", "  root.querySelector('.sd-geopolitics-enabled')?.addEventListener");
 const assets = new Set(['features/appearance/qianmu-theme-surfaces.js', 'features/appearance/qianmu-theme-palette.js', 'qianmu-icon-renderer.js',

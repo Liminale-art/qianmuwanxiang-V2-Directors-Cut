@@ -42,7 +42,7 @@ try {
       initializeSelectedContextState() {}, saveSettings() { calls.save++; }, toast() { calls.toast++; },
       maybeAutoScanContext() {}, getCharacterName: () => 'Character ' + chatKey, getPersonaName: () => 'User',
       renderTagRules: () => '<div style="height:240px">标签规则</div>', renderPresetSourcePanel: () => '<div style="height:200px">预设选择</div>',
-      renderContextSelectionReview: () => '', renderInjectSections: () => '<p>注入范围</p>', renderInjectPreview: () => '',
+      renderContextSelectionReview: () => '', renderInjectPreview: () => '',
       renderBackstageBlueprintCard: () => '<section class="sd-card" style="height:480px">当前剧本</section>',
       DEFAULT_SYSTEM_PROMPT: '', JSON_SCHEMA_TEXT: '',
     });

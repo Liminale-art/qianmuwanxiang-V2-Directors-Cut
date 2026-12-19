@@ -2846,11 +2846,8 @@ html[data-qm-theme-switching] [data-qm-theme] * {
   border-top: 1px solid var(--sd-hairline);
 }
 #story-director-modal .sd-inject-title,
-#story-director-modal .sd-inject-meta,
 #story-director-modal .sd-editor-actions { display: inline-flex; align-items: center; gap: 6px; }
 #story-director-modal .sd-inject-title { min-width: 0; }
-#story-director-modal .sd-inject-meta { justify-content: flex-end; flex-wrap: wrap; }
-#story-director-modal .sd-inject-meta .sd-edit-injection { width: 26px; height: 26px; }
 
 /* 有声各版块折叠标题：左对齐、紧凑（折叠态高度收敛、标题垂直居中；展开内容不受影响） */
 #story-director-modal .sd-plain-fold[data-acc^="tts-"] { margin-top: 0; }
@@ -4464,20 +4461,6 @@ html[data-qm-theme-switching] [data-qm-theme] * {
 #story-director-modal .sd-hint-sm { font-size: .8em; line-height: 1.4; }
 /* 语言增强/音效器：小字注释独占一行（紧贴 label 下方、控件上方留白），窄屏移动端不再挤成一坨 */
 #story-director-modal .sd-tts-fx-hint { display: block; margin: 2px 0 6px; opacity: .85; }
-#story-director-modal .sd-inject-section-grid {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 4px;
-  padding: 4px 3px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  overscroll-behavior-x: contain;
-}
-#story-director-modal .sd-inject-section-grid > .sd-inject-section {
-  flex: 1 0 auto;
-  padding-inline: 5px;
-  white-space: nowrap;
-}
 #story-director-modal .sd-option-chip {
   position: relative;
   display: inline-flex;
@@ -4518,7 +4501,6 @@ html[data-qm-theme-switching] [data-qm-theme] * {
   background: var(--sd-glass-weak);
 }
 #story-director-modal .sd-inject-subfold > summary { padding: 0 !important; }
-#story-director-modal .sd-inject-subfold + .sd-inject-subfold { margin-top: 4px; }
 #story-director-modal .sd-inject-subfold[open] > summary { margin-bottom: 9px; padding-bottom: 8px !important; border-bottom: 1px solid var(--sd-hairline); }
 #story-director-modal .sd-inject-subfold > p { margin: 8px 0 0; }
 #story-director-modal .sd-inject-title .sd-info-tag { margin-left: 2px; }
@@ -4715,20 +4697,6 @@ html[data-qm-theme-switching] [data-qm-theme] * {
 #story-director-modal .sd-editor-actions { flex: 0 0 auto; }
 #story-director-modal .sd-editor-actions .sd-icon-btn,
 #story-director-modal .sd-editor-bar > .sd-icon-btn { width: 32px; height: 32px; flex: 0 0 auto; }
-#story-director-modal .sd-editor-tool-icon {
-  width: 32px !important;
-  min-width: 32px !important;
-  height: 32px !important;
-  min-height: 32px !important;
-  padding: 0 !important;
-}
-#story-director-modal .sd-editor-tool-icon i {
-  display: inline-block;
-  width: 15px;
-  font-size: 15px;
-  line-height: 1;
-  text-align: center;
-}
 #story-director-modal .sd-editor-area {
   flex: 1 1 0;
   width: 100%;
@@ -13833,9 +13801,6 @@ html body :is(#story-director-modal, #sd-reader-portal, #qianmu-notes-panel-laye
 #story-director-modal .sd-derivative-options .sd-option-chip > span {
   font-size: var(--qm-type-action-title) !important;
   font-weight: 400 !important;
-}
-#story-director-modal .sd-injection-card .sd-inject-section-grid .sd-option-chip > span {
-  font-size: var(--qm-type-action-title) !important;
 }
 #story-director-modal .sd-director-law-fold > summary > b,
 #story-director-modal .sd-backstage-blueprint > summary > b {

@@ -2,6 +2,7 @@
 // 每件事由一串改动（patch）叠出当前样子，每条改动记着是哪一次推演写的；
 // 每次推演记下它当时的正文落点（层数＋最后一层的指纹）。删楼、重新生成或换 swipe 让落点对不上时，
 // 那次推演写的改动整批撤回；同一落点再推一次，替换上一次而不累积。
+// 调度每轮给正文的那一拍（beat）也记在这里：记着给的是哪一层；那一层不在了或被重新生成，就不算。
 // 纯函数：不读写 ST、不调模型、不碰界面。
 export const LEDGER_STATES = Object.freeze(['萌生', '进行', '搁置', '可露', '露过', '了结', '作废']);
 export const LEDGER_OPEN_STATES = Object.freeze(['萌生', '进行', '搁置', '可露', '露过']);
@@ -27,7 +28,7 @@ function hash(text) {
   return (h >>> 0).toString(16).padStart(8, '0');
 }
 // 与世界格局的节点一致：千幕自己塞进去的注入楼层不算正文。
-const storyRows = chat => (Array.isArray(chat) ? chat : []).filter(message => message?.extra?.qianmu_injected !== true);
+export const storyRows = chat => (Array.isArray(chat) ? chat : []).filter(message => message?.extra?.qianmu_injected !== true);
 const messageHash = message => hash(JSON.stringify([String(message?.name || ''), Boolean(message?.is_user), Boolean(message?.is_system), String(message?.mes || '')]));
 
 export function ledgerAnchor(chat) {
@@ -36,7 +37,7 @@ export function ledgerAnchor(chat) {
 }
 
 export function emptyLedger() {
-  return { version: 1, runSeq: 0, affairSeq: 0, runs: [], affairs: [] };
+  return { version: 1, runSeq: 0, affairSeq: 0, runs: [], affairs: [], beats: [] };
 }
 
 export function normalizeLedger(raw) {
@@ -48,7 +49,10 @@ export function normalizeLedger(raw) {
     ...affair, owner: list(affair.owner),
     patches: (Array.isArray(affair.patches) ? affair.patches : []).filter(patch => isObject(patch) && known.has(patch.run)),
   })).filter(affair => str(affair.id) && affair.owner.length && affair.patches.length);
-  return { version: 1, runSeq: Math.max(0, Number(raw.runSeq) || 0), affairSeq: Math.max(0, Number(raw.affairSeq) || 0), runs, affairs };
+  const beats = (Array.isArray(raw.beats) ? raw.beats : []).filter(beat => isObject(beat) && str(beat.affair) && str(beat.way)
+    && Number.isInteger(beat.floor) && beat.floor >= 0)
+    .map(({ check, ...beat }) => isObject(check) && str(check.run) ? { ...beat, check: { run: check.run, used: check.used === true } } : beat);
+  return { version: 1, runSeq: Math.max(0, Number(raw.runSeq) || 0), affairSeq: Math.max(0, Number(raw.affairSeq) || 0), runs, affairs, beats };
 }
 
 function holds(run, rows) {
@@ -61,15 +65,21 @@ function dropRuns(ledger, ids) {
   ledger.affairs = ledger.affairs
     .map(affair => ({ ...affair, patches: affair.patches.filter(patch => !ids.has(patch.run)) }))
     .filter(affair => affair.patches.length);
+  ledger.beats = ledger.beats.map(({ check, ...beat }) => check && !ids.has(check.run) ? { ...beat, check } : beat);
   return ledger;
 }
 
 // 照当前正文取账本：从最近一次推演往前找，第一处落点还对得上的推演及更早的都留下，之后的撤回。
 // 只看最后一层的指纹：改错字改到更早的楼层不撤账，删楼、重新生成或换 swipe 才撤。
+// 给过的那一拍只留已经落成回复的（层数在正文以内）、且那件事还在的；核对记号属于已撤回的推演时当作没核对过。
 export function currentLedger(raw, chat) {
   const ledger = normalizeLedger(raw), rows = storyRows(chat), stale = new Set();
   for (let i = ledger.runs.length - 1; i >= 0 && !holds(ledger.runs[i], rows); i--) stale.add(ledger.runs[i].id);
-  return { ledger: dropRuns(ledger, stale), dropped: [...stale] };
+  dropRuns(ledger, stale);
+  const affairs = new Set(ledger.affairs.map(affair => affair.id)), runs = new Set(ledger.runs.map(run => run.id));
+  ledger.beats = ledger.beats.filter(beat => affairs.has(beat.affair) && beat.floor < rows.length)
+    .map(({ check, ...beat }) => check && runs.has(check.run) ? { ...beat, check } : beat);   // 原始数据里可能留着已撤回推演的记号
+  return { ledger, dropped: [...stale] };
 }
 
 // 本次推演的底稿：在 currentLedger 之上，若正文自上次推演后没动（同一落点），上次那次也撤回，由本次替换。
@@ -225,6 +235,14 @@ export function applyLedgerDelta(base, ops, context = {}) {
     counts.set(key, (counts.get(key) || 0) + 1);
     report.opened.push(affair.id);
   }
+  // 上次推演以来给过的那几拍：这一次对账后，那件事露过或了结了就算用上，否则记作没用上。
+  report.shown = []; report.unused = [];
+  for (const beat of ledger.beats) {
+    if (beat.check || beat.floor >= anchor.length) continue;
+    const used = ['露过', '了结'].includes(views.get(beat.affair)?.state);
+    beat.check = { run: run.id, used };
+    (used ? report.shown : report.unused).push(beat.affair);
+  }
   return { ledger, report };
 }
 
@@ -253,7 +271,9 @@ export function ledgerPromptSegment(raw, options = {}) {
     known: view.known, ripe_when: view.ripeWhen, ways: view.ways, gates: view.gates,
   }));
   const counts = ledgerCounts(views, options).map(entry => `${entry.owner.join('、')} ${entry.open}/${entry.limit}`).join('；');
-  return `【幕后账本】\n以下是此前推演记下、仍在进行的事（了结与作废的不再列出）。这是幕后记录，不等于正文已发生；与正文或用户修正冲突时以正文为准。沿用已有 id，只交回本轮有变化的事。\n上次推演停在第 ${Math.max(0, (last?.length || 1) - 1)} 层，此后的正文与记忆是本轮对账的依据。本轮至多 ${steps} 件事各走一步。\n每件事上限：CHAR 每人 ${limits.char} 件，其他人每人 ${limits.other} 件，两三人之间的事每组 ${limits.other} 件；满了先了结或作废一件才能新开。目前：${counts}。\n${JSON.stringify(affairs)}`;
+  const given = ledger.beats.filter(beat => !beat.check).map(beat => `- ${beat.affair} 第 ${beat.floor} 层：${beat.way}`);
+  const beats = given.length ? `\n上次推演以来，这几件事的表现交给过正文（可以不用）。对照正文：写出来了，就把那件事标为露过；没写出来的照旧。\n${given.join('\n')}` : '';
+  return `【幕后账本】\n以下是此前推演记下、仍在进行的事（了结与作废的不再列出）。这是幕后记录，不等于正文已发生；与正文或用户修正冲突时以正文为准。沿用已有 id，只交回本轮有变化的事。\n上次推演停在第 ${Math.max(0, (last?.length || 1) - 1)} 层，此后的正文与记忆是本轮对账的依据。本轮至多 ${steps} 件事各走一步。\n每件事上限：CHAR 每人 ${limits.char} 件，其他人每人 ${limits.other} 件，两三人之间的事每组 ${limits.other} 件；满了先了结或作废一件才能新开。目前：${counts}。${beats}\n${JSON.stringify(affairs)}`;
 }
 
 // 世界页现有的三栏（此间一人／各自人间／关系暗涌）在窗改版前照旧显示：从账本里还在进行的事投影出来。

@@ -16,7 +16,7 @@ const between = (start, end) => {
 const fingerprintSource = between('function directorSourceFingerprint()', 'async function buildPrompt(');
 const rerollSource = between('function directorPendingSave(', 'let directorMemoryHostModule');
 const itemIdentitySource = between('function getContextItemId(', 'function getContextSelectionReviewStore(');
-const promptSource = between('async function buildPrompt(', 'function buildGeopoliticsArchiveSegment(');
+const promptSource = between('async function buildPrompt(', 'function buildGeopoliticsArchiveSegment(') + between('function directorCastNames(', 'async function buildPrompt(');
 
 function fixture() {
     const store = { blueprint: '审定剧本', plan: { story_status: { title: '当前主线' }, quests: [{ title: '际遇', description: '访客带来旧日来信。' }],
@@ -130,20 +130,4 @@ test('host APIs and extension disable flags are read live, not inferred from res
     assert.equal(c.directorMemorySnapshot().pluginAvailable, true);
     installed.enabled = false; assert.equal(c.directorMemorySnapshot().pluginAvailable, false);
     installed = null; assert.equal(c.directorMemorySnapshot().pluginAvailable, false);
-});
-test('actual body injection includes CHAR continuity and never emits read-only extras', () => {
-    const source = between('function buildPlanDigest(', 'function currentDirectorInjectionText(');
-    const c = { settings: { injectSections: {}, geopoliticsEnabled: false },
-        INJ_LEN: { label: 60, line: 150, parties: 100, chain: 240, arc: 120 },
-        snip: (value, length) => String(value || '').slice(0, length), buildGeopoliticsDigest: () => '' };
-    vm.createContext(c); vm.runInContext(source, c);
-    const plan = { character_dynamics: [{ title: '独立生活', content: 'CHAR 正在和同事复核一份证词。' }],
-        npc_updates: [{ name: '小陈', next_action: '接到自己的家人来电' }],
-        parallel_scene: { content: 'SECRET_PARALLEL' }, interlude: { content: 'SECRET_INTERLUDE' }, world_chatter: [{ text: 'SECRET_CHATTER' }] };
-    const result = c.buildPlanDigest(plan);
-    assert.match(result, /此间一人|CHAR 正在和同事复核一份证词/);
-    assert.match(result, /小陈|家人来电/);
-    assert.doesNotMatch(result, /SECRET_/);
-    c.settings.injectSections.npc = false;
-    assert.doesNotMatch(c.buildPlanDigest(plan), /CHAR 正在和同事复核一份证词|家人来电/);
 });

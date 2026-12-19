@@ -13,8 +13,7 @@ assert.match(source, /function renderLogEntry\(log, index, expanded = settings\.
 assert.match(source, /sd-log-entry[^`]*expanded \? ' open' : ''/);
 assert.doesNotMatch(source, /sd-log-entry[^`]*index === 0 \? 'open'/);
 
-// 注入子卡之间保留紧凑留白；剧组之律副注释靠右。
-assert.match(css, /\.sd-inject-subfold \+ \.sd-inject-subfold\s*\{[^}]*margin-top:\s*4px/);
+// 剧组之律副注释靠右。
 assert.match(css, /\.sd-director-law-fold > summary\s*\{[^}]*justify-content:\s*space-between/);
 assert.match(css, /\.sd-director-law-fold > summary \.sd-summary-note\s*\{[^}]*margin-left:\s*auto/);
 

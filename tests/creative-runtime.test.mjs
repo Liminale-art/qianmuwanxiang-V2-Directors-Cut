@@ -214,7 +214,7 @@ test('real world merger keeps full records and never advances or closes events b
   const sandbox = { uid: prefix => `${prefix}${++id}`, sanitizeEventStage: value => value || '酝酿',
     FACTION_TRENDS: ['rising', 'stable', 'declining', 'turbulent'], FACTION_SCALES: ['城邦内', '区域性', '跨区域', '全局性'], FACTION_RELATION_KINDS: ['同盟'] };
   vm.createContext(sandbox);
-  vm.runInContext(between('function resolveFactionKey(', 'function buildPlanDigest('), sandbox);
+  vm.runInContext(between('function resolveFactionKey(', '\nlet directorInjectionShown'), sandbox);
   const long = '完整的过往与选择。'.repeat(50);
   const store = { factions: [{ id: 'old', name: '旧组织', agenda: long, trend: 'declining', scale: '全局性' }], worldEvents: [{ id: 'case', title: '未结案', stage: '酝酿', status: 'active', essence: long }] };
   sandbox.mergeGeopolitics(store, { world_events: [{ id: 'case', title: '未结案', stage: '酝酿', touched: 'advance', essence: long }] });
@@ -227,19 +227,6 @@ test('real world merger keeps full records and never advances or closes events b
   assert.equal(store.factions.length, 1); assert.equal(store.factions[0].trend, 'declining'); assert.equal(store.factions[0].scale, '全局性');
   assert.equal(store.worldEvents.length, 1); assert.equal(store.worldEvents[0].status, 'closed'); assert.equal(store.worldEvents[0].essence, '明确保留的完整局势');
 });
-test('real injection includes CHAR dynamics but not fun, parallel or old review comments', () => {
-  const sandbox = { settings: { injectSections: {}, geopoliticsEnabled: false }, snip: value => String(value || ''), INJ_LEN: {}, buildGeopoliticsDigest: () => '' };
-  vm.createContext(sandbox);
-  vm.runInContext(between('function buildPlanDigest(', '// 当前真正注入的文本'), sandbox);
-  const text = sandbox.buildPlanDigest({ character_dynamics: [{ title: '夜班', content: '秦铎正在与同事重新核查证言。' }],
-    npc_updates: [{ title: '门房', content: '门房拒收了那封来路不明的信。' }], relation_undercurrents: [{ parties: '甲、乙', content: '甲保留着尚未说明的顾虑。' }],
-    parallel_scene: { content: 'PARALLEL_SECRET' }, interlude: { content: 'PHONE_SECRET' }, director_comment: ['OLD_COMMENT'] });
-  assert.match(text, /此间一人/); assert.match(text, /重新核查证言/);
-  assert.doesNotMatch(text, /PARALLEL_SECRET|PHONE_SECRET|OLD_COMMENT|导演系统/);
-  assert.match(text, /门房拒收/); assert.match(text, /尚未说明的顾虑/);
-  assert.match(sandbox.buildPlanDigest({ character_dynamics: [{ title: '未言', hidden_agenda: '保留调查的时间' }] }), /保留调查的时间/);
-});
-
 test('relation display removes awareness decoration while preserving full tension and escaped aliases', () => {
   const sandbox = { directorSectionStatus, htmlEscape: value => String(value ?? '').replaceAll('<', '&lt;'), renderDirectorWorldEntryLink: () => '' };
   vm.createContext(sandbox);

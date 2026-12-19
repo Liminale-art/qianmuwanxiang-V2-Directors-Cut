@@ -30,7 +30,7 @@ test('legacy H3 credentials can still be read but card removal does not delete o
 });
 
 test('API page keeps storage and shared service refresh without probing a retired credential card', () => {
-  const bindings = section("if (activeTab === 'plug')", "root.querySelector('.sd-edit-injection')");
+  const bindings = section("if (activeTab === 'plug')", "  // 展开编辑：把目标 textarea 拉进行内全屏编辑视图");
   assert.match(bindings, /bindStorageManagementEvents\(root\)/);
   assert.match(bindings, /refreshOptionalServiceState\(false\)/);
   assert.doesNotMatch(bindings, /storyboardVideoCredential|storyboardPaintVideoConnectionState|video\/minimax\/create|videoCoordinator|createTask|submit\(/i);

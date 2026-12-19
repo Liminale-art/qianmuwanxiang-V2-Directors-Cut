@@ -18,14 +18,12 @@ assert.match(ttsSchemeCfg, /inlineCount:\s*true/);
 assert.match(source, /sd-template-io-buttons[\s\S]*sd-lib-import-label[\s\S]*sd-lib-export-toggle/);
 assert.doesNotMatch(source, /推荐方案随配音模型自动切换/);
 
-// 注入范围与衍生模块共享选择标签，选中态用主题强调色；子折叠有独立视觉区域。
-assert.match(source, /sd-option-chip sd-inject-section/);
+// 衍生模块用选择标签，选中态用主题强调色；子折叠有独立视觉区域。
 assert.match(source, /sd-derivative-options[\s\S]*sd-option-chip[\s\S]*尘寰群生[\s\S]*世界格局/);
 assert.doesNotMatch(source, /sd-livestage-enabled|<span>伏笔显影<\/span>/);
 assert.match(css, /\.sd-option-chip:has\(input:checked\)\s*\{[^}]*--sd-accent/);
 assert.match(css, /\.sd-inject-subfold\s*\{[^}]*border:[^}]*background:/);
-assert.match(css, /\.sd-inject-subfold \+ \.sd-inject-subfold\s*\{[^}]*margin-top:\s*4px/, '注入范围与当前注入内容的间距须由 20px 缩减 80%');
-assert.match(source, /sd-inject-title[\s\S]*token[^<]*<\/span><span class="sd-inject-meta">[\s\S]*sd-edit-injection/);
+assert.match(source, /sd-inject-title[\s\S]*token[^<]*<\/span><\/summary>/, '当前注入内容只读：标题后只有 token 估算');
 
 // 剧组之律默认只露出单一折叠标题，展开后才包含两份文本与操作按钮。
 assert.match(source, /data-acc="director-law">\s*<summary><b>提示词<\/b><span class="sd-summary-note">一般无需改动<\/span><\/summary>[\s\S]*renderPromptCard\(\)/);

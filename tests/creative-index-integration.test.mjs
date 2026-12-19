@@ -16,6 +16,7 @@ import { captureDirectorSaveSnapshot } from '../features/director/qianmu-directo
 import { directorHostFixture } from './helpers/director-host-fixture.mjs';
 import { createDirectorNavigation } from '../features/director/qianmu-director-navigation.js';
 import * as ledger from '../features/director/qianmu-director-ledger.js';
+import { scheduleBeat } from '../features/director/qianmu-director-beat.js';
 
 const entry = await fs.readFile(new URL('../index.js', import.meta.url), 'utf8');
 function between(start, end) {
@@ -27,7 +28,7 @@ const promptSource = between('function directorHistorySelection(', '\nfunction v
 const normalizeSource = between('function normalizePlan(', '// directorItemText -');
 const qualitySource = between('function directorDedupePlan(', 'function makeStreamLogUpdater(');
 const generationSource = between('function makeStreamLogUpdater(', '// MIGRATED to qianmu-storyboard-utils.js (commit 19)');
-const geoSource = between('const FACTION_TRENDS =', '\nfunction buildPlanDigest(');
+const geoSource = between('const FACTION_TRENDS =', '\nlet directorInjectionShown');
 const plain = value => JSON.parse(JSON.stringify(value));
 const BASIC = Object.freeze({ parallelSceneEnabled: false, interludeEnabled: false });
 
@@ -810,9 +811,9 @@ test('both real transports receive a frozen fourth-wall form and save it once wi
     assert.doesNotMatch(sent, /OLD_SIDE_PAGE|HISTORY_SIDE_PAGE|FAILED_SIDE_PAGE/);
     assert.doesNotMatch(JSON.stringify(log), /OFFLINE_SECRET/);
     assert.doesNotMatch(JSON.stringify(projectCreativeContinuity(e.store.plan)), /FOURTH_WALL_ONLY|fourth_wall|vignette/);
-    Object.assign(e.c, { INJ_LEN: {}, snip: value => String(value || '') });
-    vm.runInContext(between('function buildPlanDigest(', 'function getInjectApi('), e.c);
-    assert.doesNotMatch(e.c.currentDirectorInjectionText(), /FOURTH_WALL_ONLY|fourth_wall|vignette/);
+    Object.assign(e.c, { scheduleBeat, snip: value => String(value || '') });
+    vm.runInContext(between('let directorInjectionShown', 'function getInjectApi('), e.c);
+    assert.doesNotMatch(await e.c.directorInjectionText(), /FOURTH_WALL_ONLY|fourth_wall|vignette/);
     // On a later real floor only side-page metadata may discourage repetition;
     // diary/scene prose and its title never become prior narrative evidence.
     e.context.chat.push({ name: '阿岚', is_user: false, mes: '第二天，送货车到了另一条街。' });
@@ -968,4 +969,22 @@ test('the ledger runs through real generation: opened, advanced by id, replaced 
   assert.match(userText(3), /账本还是空的/, 'deleting back to the first run point withdraws every later run and reruns that point');
   assert.deepEqual(e.store.ledger.runs.map(run => run.length), [2]);
   assert.equal(e.saves, 4);
+});
+
+test('a beat given to the prose is listed in the next real director request and checked off when the run marks it shown', async () => {
+  const ripe = { ...fullPlan(BASIC) };
+  ripe.affairs = ripe.affairs.map((item, index) => index ? item : { ...item, state: '可露', ways: ['BEAT_WAY：阿岚把账单翻过去压在手下。'] });
+  const shown = { ...fullPlan(BASIC), affairs: [{ id: 'a1', state: '露过', step: '访客看见了账单背面的字。' }] };
+  const e = fixture({ settings: BASIC, responses: [ripe, shown].map(plan => JSON.stringify(plan)) });
+  e.store.plan = null;
+  await e.c.generateDirectorPlan();
+  e.context.chat.push({ name: '访客', is_user: true, mes: '你在看什么？' });
+  const beat = scheduleBeat(e.store.ledger, e.context.chat, { characterNames: ['阿岚'], personaNames: ['访客'] });
+  assert.match(beat.text, /BEAT_WAY/);
+  e.store.ledger = beat.ledger;
+  e.context.chat.push({ name: '阿岚', is_user: false, mes: '阿岚把账单翻了过去。' });
+  await e.c.generateDirectorPlan();
+  assert.match(e.requests[1].messages[1].content, /交给过正文[\s\S]*- a1 第 3 层：BEAT_WAY/);
+  assert.deepEqual(plain(e.store.ledger.beats.map(item => [item.affair, item.floor, item.check])), [['a1', 3, { run: 'r2', used: true }]]);
+  assert.deepEqual(plain(e.settings.logHistory.at(-1).ledger.shown), ['a1']);
 });

@@ -10,7 +10,7 @@ const names = ['renderActiveTab', 'renderContextTab', 'renderTagRules', 'renderP
     'renderSelectedPresetEntries', 'renderWorldBookSourcePanel', 'renderSelectedWorldBookEntries',
     'renderContextEntry', 'getContextItemId', 'getContextSelectionReviewStore', 'contextSourceNeedsSelectionReview',
     'renderContextSelectionReview', 'getTagRules', 'cleanContextText', 'badge',
-    'renderDirectorSettingsTab', 'renderInjectSections', 'renderInjectPreview',
+    'renderDirectorSettingsTab', 'renderInjectPreview',
     'renderBackstageBlueprintCard', 'renderBlueprintEditorContent', 'templateLibraryCfg',
     'renderLibrarySection', 'renderLibraryListBody', 'renderLibraryRow'];
 const source = names.map(storyboardFunctionSource).join('\n');
@@ -56,7 +56,7 @@ try {
             getSelectedWorldBookNames: () => fixtureEmpty ? [] : [worldName], isWorldBookGlobal: name => name === worldName,
             isPresetItemSelected: (_name, id) => String(id) === '0', isWorldItemSelected: (_name, id) => String(id) === '1',
             DEFAULT_BLUEPRINT: '默认聊天剧本', DEFAULT_SYSTEM_PROMPT: '默认剧组之律', JSON_SCHEMA_TEXT: '{"type":"object"}',
-            currentDirectorInjectionText: () => '注入仅为隔离只读夹具\n<img src=x onerror=alert(1)>\n' + '原文保持不变\n'.repeat(90),
+            directorInjectionShown: '注入仅为隔离只读夹具\n<img src=x onerror=alert(1)>\n' + '原文保持不变\n'.repeat(90),
             applyQianmuIcons,
         });
         const forbidden = () => { calls.forbidden++; throw Error('Production writes are forbidden'); };
@@ -86,7 +86,7 @@ try {
                 contextSourceSelectionReviews: { presets: {}, worldBooks: {} },
                 contextOptions: { includeChatHistory: true, contextDepth: 12, tagRules: [{ name: 'thinking', action: 'remove' }] },
                 autoRefresh: true, autoRefreshEvery: 10, injectEnabled: state !== 'disabled', injectDepth: 2,
-                injectSections: { quests: true, nodes: true, npc: false, world: true }, geopoliticsEnabled: true, worldChatterEnabled: true,
+                geopoliticsEnabled: true, worldChatterEnabled: true,
                 systemPrompt: '保留用户编排\n'.repeat(90), outputSchemaText: '{"unchanged":true}', systemPromptBackup: '', outputSchemaBackup: '',
                 templates: fixtureEmpty ? [] : Array.from({ length: 32 }, (_, i) => ({ id: 't' + i, name: '原剧本' + i, folder: i < 3 ? '旅途' : '' })),
             });
@@ -111,7 +111,7 @@ try {
             await page.evaluate(async ({ family, mode, tab }) => { await setAppearance(family, mode); renderFixture(tab); }, { family, mode, tab });
             ok(label + ' actual source or backstage controls remain available', await page.evaluate(tab => tab === 'context'
                 ? document.querySelectorAll('.sd-context-item').length === 64 && document.querySelectorAll('.sd-refresh-presets,.sd-refresh-worldbooks').length === 0
-                : document.querySelectorAll('.sd-save-blueprint,.sd-prompt-card,.sd-edit-injection,.sd-lib-import').length === 4 && document.querySelectorAll('.sd-lib-row').length === 32, tab));
+                : document.querySelectorAll('.sd-save-blueprint,.sd-prompt-card,.sd-lib-import').length === 3 && document.querySelectorAll('.sd-lib-row').length === 32, tab));
             await page.evaluate(tab => {
                 if (tab === 'context') {
                     document.querySelectorAll('.sd-dropdown').forEach(node => { node.open = true; });
@@ -184,26 +184,9 @@ try {
                     - parseFloat(getComputedStyle(document.querySelector('.sd-backstage-blueprint-body > .sd-field-head h3')).fontSize) === 1));
             }
             if (tab === 'settings') {
-                ok(label + ' current plans omit the retired world scope without hiding the two real sources',
-                    await page.locator('.sd-inject-section-toggle[data-key=world]').count() === 0
-                    && await page.locator('.sd-inject-section-toggle[data-key=nodes],.sd-inject-section-toggle[data-key=geopolitics]').count() === 2);
-                const scopeRow = await page.evaluate(() => {
-                    const grid = document.querySelector('.sd-inject-section-grid');
-                    const spans = [...grid.querySelectorAll('.sd-option-chip > span')];
-                    const bounds = spans.map(node => node.closest('label').getBoundingClientRect());
-                    return { labels: spans.map(node => node.textContent).join('/'),
-                        fonts: spans.map(node => getComputedStyle(node).fontSize),
-                        tops: bounds.map(rect => rect.top), widths: bounds.map(rect => rect.width),
-                        scrollWidth: grid.scrollWidth, clientWidth: grid.clientWidth };
-                });
-                ok(label + ' five compact scope labels stay on one complete row without overflow: ' + JSON.stringify(scopeRow),
-                    scopeRow.labels === '预演/世事相牵/动向/关系/世界'
-                    && scopeRow.fonts.every(size => size === '12px')
-                    && scopeRow.tops.every(top => Math.abs(top - scopeRow.tops[0]) < 1)
-                    && scopeRow.scrollWidth <= scopeRow.clientWidth + 1);
                 ok(label + ' all derivative controls use regular weight', await page.locator('.sd-derivative-options .sd-option-chip > span')
                     .evaluateAll(nodes => nodes.length === 4 && nodes.every(node => getComputedStyle(node).fontWeight === '400')));
-                for (const selector of ['.sd-inject-section', '.sd-derivative-options .sd-option-chip']) {
+                for (const selector of ['.sd-derivative-options .sd-option-chip']) {
                     const chip = page.locator(selector).first();
                     const readState = () => chip.evaluate(node => {
                         const style = getComputedStyle(node);
@@ -280,29 +263,6 @@ try {
                 await page.locator('.sd-injection-card').scrollIntoViewIfNeeded();
                 await page.locator('.sd-injection-card').screenshot({ animations: 'disabled', path: fileURLToPath(new URL(`${family}-${mode}-injection-${width}.png`, qa)) });
                 await page.locator('.sd-derivative-card').screenshot({ animations: 'disabled', path: fileURLToPath(new URL(`${family}-${mode}-derivatives-${width}.png`, qa)) });
-            }
-            if (tab === 'settings') {
-                await page.evaluate(() => { renderFixture('settings', 'legacy-world'); document.querySelector('[data-acc="inject-sections"]').open = true; });
-                ok(label + ' old world material retains its sixth independent control on one scrollable row', await page.evaluate(() => {
-                    const grid = document.querySelector('.sd-inject-section-grid');
-                    const chips = [...grid.querySelectorAll('.sd-option-chip')];
-                    const top = chips[0].getBoundingClientRect().top;
-                    return chips.length === 6 && !!grid.querySelector('[data-key="world"]')
-                        && getComputedStyle(grid).overflowX === 'auto'
-                        && chips.every(node => Math.abs(node.getBoundingClientRect().top - top) < 1);
-                }));
-                if (width === 320) ok(label + ' overflow remains reachable by horizontal scrolling', await page.evaluate(() => {
-                    const grid = document.querySelector('.sd-inject-section-grid');
-                    grid.scrollLeft = grid.scrollWidth;
-                    return grid.scrollWidth > grid.clientWidth && grid.scrollLeft > 0;
-                }));
-                const legacy = page.locator('.sd-inject-section-toggle[data-key=world]');
-                const before = await legacy.isChecked();
-                await legacy.focus();
-                await page.keyboard.press('Space');
-                ok(label + ' old world control remains keyboard toggleable', await legacy.isChecked() !== before);
-                await legacy.locator('..').click();
-                ok(label + ' old world label remains clickable', await legacy.isChecked() === before);
             }
             if (tab === 'context') {
                 await page.evaluate(() => renderFixture('context', 'legacy-review'));

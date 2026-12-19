@@ -28,7 +28,7 @@ function fixture(plan, settings = {}) {
   });
   vm.runInContext(['directorLedgerPreview', 'directorDisplayPlan', 'renderDirectorSectionNotice', 'renderDashboardTab', 'renderDirectorExtraCard', 'renderChainReactionsCard', 'renderTasksNodesTab',
     'renderCastWorldFront', 'renderWorldChatterCard', 'renderRelationUndercurrentsCard', 'renderPlanSectionFold', 'renderNoPlan', 'renderItemList', 'directorItemParagraphs', 'directorSelectionOrder', 'renderDirectorParagraph', 'renderItemCard', 'renderItemChips', 'collectDirectorSelectedText',
-    'renderInjectSections', 'renderDirectorSettingsTab'].map(section).join('\n'), c);
+    'renderDirectorSettingsTab'].map(section).join('\n'), c);
   return { c, links };
 }
 
@@ -305,7 +305,7 @@ test('derivative switches are checked by default and each immediately saves only
 test('newcomer state updates every button and clearing current plan never deletes history or requests confirmation', async () => {
   const events = new Map(), attributes = new Map(), active = new Map();
   const button = { addEventListener: (type, fn) => events.set('newcomer', fn), classList: { toggle: (key, value) => active.set(key, value) }, setAttribute: (key, value) => attributes.set(key, value) };
-  const history = [{ id: 'saved', plan: { title: 'still available' } }], store = { plan: { title: 'current' }, history, injectOverride: 'override' };
+  const history = [{ id: 'saved', plan: { title: 'still available' } }], store = { plan: { title: 'current' }, history };
   let confirms = 0, saves = 0, injected = 0;
   const c = vm.createContext({ settings: { newcomerMode: false }, busy: false,
     bindCreativeSocialEvents() {}, bindDirectorSelectionEvents() {}, saveSettings() {}, toast() {},
@@ -322,7 +322,7 @@ test('newcomer state updates every button and clearing current plan never delete
   await events.get('clear')();
   assert.equal(confirms, 0); assert.equal(store.plan, null); assert.equal(store.history, history); assert.equal(history.length, 1);
   assert.equal(c.directorLiveLog, null);
-  assert.equal(store.injectOverride, undefined); assert.equal(c.injectSelection.size, 0); assert.equal(saves, 1); assert.equal(injected, 1);
+  assert.equal(c.injectSelection.size, 0); assert.equal(saves, 1); assert.equal(injected, 1);
 });
 
 test('creative card typography and overflow remain scoped to the Qianmu modal and inherit theme tokens', () => {

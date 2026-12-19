@@ -41,7 +41,7 @@ assert.deepEqual(sandbox.normalizePlan({ director_comment: ['众声：甲', { te
 assert.ok(!Object.hasOwn(sandbox.normalizePlan({ threads: [{ id: 'retired' }] }), 'threads'), '退役字段清理必须实际发生');
 
 assert.doesNotMatch(source, /function mergeThreads|function renderThreadsCard|sd-livestage-enabled/, '伏笔显影运行链与界面入口必须彻底移除');
-assert.match(source, /delete s\.liveStageEnabled[\s\S]*delete s\.injectSections\.threads/, '旧全局配置必须惰性清理');
+assert.match(source, /delete s\.liveStageEnabled/, '旧全局配置必须惰性清理');
 assert.match(source, /delete meta\[MODULE_NAME\]\.threads[\s\S]*delete meta\[MODULE_NAME\]\.threadQuality/, '旧聊天档案必须惰性清理');
 assert.match(source, /delete plan\.threads/, '模型遗留的伏笔字段不得重新进入推演结果');
 

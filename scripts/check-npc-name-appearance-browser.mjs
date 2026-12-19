@@ -11,7 +11,7 @@ const { chromium } = require(process.env.QIANMU_PLAYWRIGHT_MODULE || 'playwright
 const functions = ['renderPlanSectionFold', 'renderRelationUndercurrentsCard', 'renderItemList', 'renderItemCard', 'renderItemChips', 'getContextItemId',
   'renderDirectorWorldEntryLink', 'bindDirectorWorldEntryLinks', 'directorItemParagraphs', 'directorSelectionOrder', 'renderDirectorParagraph',
   'updateDirectorSelectionOrder', 'updateInjectDock', 'collectDirectorSelectedText', 'bindDirectorSelectionEvents', 'renderGenerateRow',
-  'renderPlugTab', 'renderQuickWheelSettings', 'bindWidgetSettings', 'bindDirectorReadingEvents', 'renderDirectorSettingsTab', 'renderInjectSections',
+  'renderPlugTab', 'renderQuickWheelSettings', 'bindWidgetSettings', 'bindDirectorReadingEvents', 'renderDirectorSettingsTab',
   'renderNoPlan', 'renderDashboardTab', 'renderHeroActions', 'renderInjectBadge'].map(storyboardFunctionSource).join('\n');
 const css = await readFile(new URL('../style.css', import.meta.url), 'utf8') + '\n' + await readFile(new URL('../features/appearance/qianmu-theme-skins.css', import.meta.url), 'utf8');
 const qa = new URL('../dist/local-qa/director-polish-456/', import.meta.url);
@@ -314,7 +314,7 @@ try {
       await renderFixture(family, mode);
       Object.assign(settings, { newcomerMode: false, floatingButton: false, quickWheelEnabled: false,
         quickWheelCustomExpanded: true, quickWheelCustomOrder: QUICK_COMMAND_IDS.slice(0, 3), quickWheelCustomEnabled: [QUICK_COMMAND_IDS[0]], logHistory: [],
-        streamEnabled: true, parallelSceneEnabled: true, interludeEnabled: true, worldChatterEnabled: false, geopoliticsEnabled: false, injectSections: { nodes: false, relations: false } });
+        streamEnabled: true, parallelSceneEnabled: true, interludeEnabled: true, worldChatterEnabled: false, geopoliticsEnabled: false });
       fixtureSaves = 0; renderControlsFixture();
     }, { family, mode });
     const newcomer = page.locator('.sd-newcomer-toggle');
@@ -361,10 +361,6 @@ try {
     ok(label + ' native derivative choice gets the shared soft fill and clear text', derivativeOn.soft && derivativeOn.opaque && derivativeOn.restrained && derivativeOn.contrast >= 4.5 && derivativeOn.fill !== derivativeOff && await derivative.locator('input').isChecked());
     await derivative.locator('input').focus(); await page.keyboard.press('Space');
     ok(label + ' derivative keyboard deselection returns to the unselected state', !(await derivative.locator('input').isChecked()));
-    const injection = page.locator('.sd-inject-section').nth(1);
-    await injection.locator('input').focus(); await page.keyboard.press('Space');
-    const injectionOn = await selectedPaint(injection);
-    ok(label + ' native injection choice uses the same visible selected palette', injectionOn.soft && injectionOn.opaque && injectionOn.contrast >= 4.5 && await injection.locator('input').isChecked());
     const streamOn = await selectedPaint(page.locator('.sd-stream-toggle'));
     ok(label + ' streaming switch is a soft toggle rather than a primary action', streamOn.soft && streamOn.opaque && streamOn.restrained && streamOn.contrast >= 4.5);
     const generationPaint = await selectedPaint(page.locator('.sd-generate-main'));
