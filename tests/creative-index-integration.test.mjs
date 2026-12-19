@@ -1043,3 +1043,55 @@ test('the first saved run brings a separate long-line request; its result anchor
   assert.equal(longline.currentLongLine(e.store.longLine, e.context.chat), null, 'deleting floors before its point withdraws the long line');
   assert.doesNotMatch(e.c.directorVolumeLine(e.store), /LL_NAME/);
 });
+
+test('director and long line read Yimu memory first; Yimu summary signals start an automatic run or an early long line only for this chat', async () => {
+  const longLineSource = between('// 长线（推演重构第 4 步下半）', '\nfunction getGenerateRaw(');
+  const reply = JSON.stringify({ volume: { name: 'LL', heading: 'LL_HEADING：旧账要算清。' }, people: [] });
+  const e = fixture({ settings: BASIC, responses: [JSON.stringify(fullPlan(BASIC)), reply, JSON.stringify(fullPlan(BASIC)), reply] });
+  e.store.plan = null;
+  e.context.chatMetadata.integrity = 'story-integrity';
+  vm.runInContext(longLineSource, e.c);
+  const reads = [];
+  let yimuText = 'YIMU_MEMORY：阶段与切片。';
+  e.c.yimuCompanionBridge = { consumeStory: async options => { reads.push(options); return { active: true, text: yimuText, consumedSliceIds: [] }; } };
+  let signals = 0;
+  e.c.directorAutoRefresh = { signal: () => { signals++; }, cancel() {} };
+  const settled = async () => { for (let i = 0; i < 50 && e.settings.logHistory.some(log => log.kind === 'longline' && log.status === 'loading'); i++) await new Promise(resolve => setTimeout(resolve, 0)); };
+  const story = { avatar: 'fixture.png', file: 'chat-one', integrity: 'story-integrity' };
+
+  await e.c.generateDirectorPlan();
+  await settled();
+  const directorText = e.requests[0].messages[1].content;
+  assert.match(directorText, /【已保存的故事记忆】\nYIMU_MEMORY/);
+  assert.doesNotMatch(directorText, /MEMORY_SOURCE/, 'the read-only adapter is the fallback, not added on top');
+  assert.equal(e.settings.logHistory.find(log => log.kind !== 'longline').memory.source, 'yimu');
+  assert.deepEqual(plain(reads[0]), { query: reads[0].query, excludeFrom: 1 }, 'slices overlapping the raw floors Qianmu sends are left out');
+  assert.match(e.requests[1].messages[1].content, /YIMU_MEMORY/, 'the long line reads the same memory');
+
+  e.c.directorSummarySignal({ kind: 'slice', end: 2, manual: false, redo: false, story });
+  e.c.directorSummarySignal({ kind: 'slice', end: 2, manual: true, redo: false, story });
+  e.c.directorSummarySignal({ kind: 'slice', end: 2, manual: false, redo: true, story });
+  e.c.directorSummarySignal({ kind: 'slice', end: 2, manual: false, redo: false, story: { ...story, file: 'another-chat' } });
+  assert.equal(signals, 1, 'only an automatic round of this chat counts');
+
+  e.c.directorSummarySignal({ kind: 'stage', end: 2, manual: false, redo: false, story });
+  await settled();
+  assert.equal(e.requests.length, 2, 'no director run since the current long line: a stage does not redo it');
+  e.context.chat.push({ name: '阿岚', is_user: false, mes: '阿岚把账单折好。' }, { name: '访客', is_user: true, mes: '我去了码头。' });
+  yimuText = '';
+  await e.c.generateDirectorPlan();
+  assert.match(e.requests[2].messages[1].content, /MEMORY_SOURCE/, 'Yimu without memory falls back to the adapter');
+  e.c.directorSummarySignal({ kind: 'stage', end: 3, manual: false, redo: true, story });
+  await settled();
+  assert.equal(e.requests.length, 3, 'a redone stage is not new');
+  e.c.busy = true;
+  e.c.directorSummarySignal({ kind: 'stage', end: 3, manual: true, redo: false, story });
+  assert.equal(longline.normalizeLongLine(e.store.longLine).stale, true, 'while busy the long line is marked to redo after the next saved run');
+  e.c.busy = false;
+  e.store.longLine = { ...e.store.longLine, stale: undefined };
+  e.c.directorSummarySignal({ kind: 'stage', end: 3, manual: true, redo: false, story });
+  await settled();
+  assert.equal(e.requests.length, 4);
+  assert.equal(e.settings.logHistory.at(-1).kind, 'longline');
+  assert.equal(longline.normalizeLongLine(e.store.longLine).entries.at(-1).reason, 'stage');
+});

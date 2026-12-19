@@ -1,5 +1,7 @@
 // A single, chat-bound pending trigger. This never saves, retries a model call,
 // or treats MESSAGE_RECEIVED / GENERATION_ENDED as a persistence receipt.
+// 两种来由（推演重构第 4.1 节）：兜底＝上次推演以来满 every 层角色回复；信号（忆幕整完一轮切片）＝满 SIGNAL_GAP 层就跑，两次推演之间至少隔这么多层。
+export const DIRECTOR_SIGNAL_GAP = 3;
 export function createDirectorAutoRefresh({ getContext, getStore, getSettings, captureSource, host,
     isBusy, run, notify = () => {}, setTimer = setTimeout, clearTimer = clearTimeout, now = Date.now } = {}) {
     const attempted = new WeakMap();
@@ -45,7 +47,7 @@ export function createDirectorAutoRefresh({ getContext, getStore, getSettings, c
             // generation until its finalizer clears it; wait for that tail first.
             if (state.streamingStopped) { cancel(); return; }
             const chat = getContext().chat, store = getStore();
-            if (count(store, chat) < ticket.every || attempted.get(store) === chat.length - 1) { cancel(); return; }
+            if (count(store, chat) < ticket.need || attempted.get(store) === chat.length - 1) { cancel(); return; }
             const last = chat.at(-1);
             const stamp = JSON.stringify([chat.length, last?.name, last?.mes, last?.swipe_id]);
             if (ticket.stable !== stamp) { ticket.stable = stamp; schedule(ticket); return; }
@@ -62,6 +64,14 @@ export function createDirectorAutoRefresh({ getContext, getStore, getSettings, c
             try { notify('暂无法确认正文状态，自动推演未启动。', 'warning'); } catch (_) {}
         }
     }
+    function open(settings, need, signal) {
+        cancel();
+        try {
+            const source = captureSource();
+            pending = { source, settings, every: settings.autoRefreshEvery, need, signal, startedAt: now(), stable: null };
+            schedule(pending);
+        } catch (_) { cancel(); }
+    }
     return Object.freeze({
         received(messageIndex, generationType) {
             if (disposed || generationType === 'quiet' || generationType === 'impersonate') return;
@@ -70,12 +80,16 @@ export function createDirectorAutoRefresh({ getContext, getStore, getSettings, c
                 || !Array.isArray(chat) || !chat.length) return;
             const message = chat[Number.isInteger(messageIndex) ? messageIndex : chat.length - 1];
             if (!message || message.is_user || message.is_system) return;
-            cancel();
-            try {
-                const source = captureSource();
-                pending = { source, settings, every: settings.autoRefreshEvery, startedAt: now(), stable: null };
-                schedule(pending);
-            } catch (_) { cancel(); }
+            // 还在等的信号不因为又来一层回复就退回兜底的层数。
+            open(settings, pending?.signal ? Math.min(pending.need, settings.autoRefreshEvery) : settings.autoRefreshEvery, pending?.signal === true);
+        },
+        // 忆幕整完一轮自动切片：上次推演以来满 DIRECTOR_SIGNAL_GAP 层角色回复就推演一次。自动推演关着时不跑。
+        signal() {
+            if (disposed) return;
+            const settings = getSettings(), chat = getContext().chat;
+            if (!settings.enabled || !settings.autoRefresh || !Number.isFinite(settings.autoRefreshEvery) || settings.autoRefreshEvery <= 0
+                || !Array.isArray(chat) || !chat.length) return;
+            open(settings, Math.min(DIRECTOR_SIGNAL_GAP, settings.autoRefreshEvery), true);
         },
         cancel,
         dispose() { disposed = true; cancel(); },

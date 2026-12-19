@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  normalizeLongLine, currentLongLine, longLineDue, parseLongLine, recordLongLine, longLineMarkStale, longLineVolumeText,
+  normalizeLongLine, currentLongLine, longLineDue, longLineStageDue, parseLongLine, recordLongLine, longLineMarkStale, longLineVolumeText,
   longLinePromptSegment, longLineMessages, renderLongLineRow, personLongLine,
 } from '../features/director/qianmu-director-longline.js';
 import { emptyLedger, prepareLedgerRun, applyLedgerDelta } from '../features/director/qianmu-director-ledger.js';
@@ -77,4 +77,15 @@ test('the request carries intent, script, open affairs and the previous version,
   assert.match(system.content, /^## Code of Being\n\n我是千幕/);
   assert.match(user.content, /REF[\s\S]*【这个故事】[\s\S]*【编剧方案】\nSCRIPT[\s\S]*【上一版长线】\n眼下的故事：生日前的一周[\s\S]*【幕后账本】\n还在进行的事：\n- a1 林岚（近·萌发）：订店；最近：打了电话。[\s\S]*【长线】\n整理这个故事的长线/);
   assert.match(user.content, /只交回一个 JSON/);
+});
+
+test('a finished Yimu stage redoes the long line early only when a director run came after the current version', () => {
+  const value = parseLongLine(reply).value;
+  assert.equal(longLineStageDue(null, emptyLedger(), chatOf(2)), false, 'no director run yet');
+  let ledger = runAt(emptyLedger(), chatOf(2), opening);
+  assert.equal(longLineStageDue(null, ledger, chatOf(2)), true, 'runs but no long line');
+  const raw = recordLongLine(null, chatOf(2), value);
+  assert.equal(longLineStageDue(raw, ledger, chatOf(2)), false, 'nothing new since this version');
+  ledger = runAt(ledger, chatOf(4), [{ id: 'a1', step: '又走一步。' }]);
+  assert.equal(longLineStageDue(raw, ledger, chatOf(4)), true);
 });

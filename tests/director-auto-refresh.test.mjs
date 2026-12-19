@@ -240,3 +240,36 @@ test('a continuously busy host expires the pending trigger after 15 minutes with
   f.generating = false; await f.advance(5000); assert.equal(f.runs, 0);
   f.auto.received(1); await f.advance(500); assert.equal(f.runs, 1); f.auto.dispose();
 });
+
+const reply = text => ({ name: 'Synthetic', mes: text, is_user: false, is_system: false });
+
+test('a summary signal runs once three replies have passed, well before the fallback interval', async () => {
+  const f = fixture(); f.settings = { enabled: true, autoRefresh: true, autoRefreshEvery: 15 };
+  f.context.chat.push(reply('r2'));
+  f.auto.signal(); await f.advance(2000);
+  assert.equal(f.runs, 0, 'two replies since the last run are too close');
+  f.context.chat.push(reply('r3'));
+  f.auto.received(3, 'normal'); await f.advance(2000);
+  assert.equal(f.runs, 0, 'an ordinary reply alone waits for the fallback interval');
+  f.auto.signal(); await f.advance(2000);
+  assert.equal(f.runs, 1);
+  assert.equal(f.store.lastPlanIdx, 3);
+});
+
+test('a pending signal is not downgraded to the fallback interval by the next reply, and auto off ignores signals', async () => {
+  const f = fixture(); f.settings = { enabled: true, autoRefresh: true, autoRefreshEvery: 15 };
+  f.context.chat.push(reply('r2'), reply('r3'));
+  f.generating = true;
+  f.auto.signal(); await f.advance(600);
+  assert.equal(f.runs, 0, 'waits while the host is generating');
+  f.context.chat.push(reply('r4'));
+  f.auto.received(4, 'normal');
+  f.generating = false; await f.advance(2000);
+  assert.equal(f.runs, 1);
+
+  const off = fixture(); off.settings = { enabled: true, autoRefresh: false, autoRefreshEvery: 15 };
+  off.context.chat.push(reply('r2'), reply('r3'), reply('r4'));
+  off.auto.signal(); await off.advance(2000);
+  assert.equal(off.runs, 0);
+  assert.equal(off.timerCount, 0);
+});

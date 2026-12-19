@@ -207,5 +207,15 @@ export function createCompanionActions({ state, api, change, emit, lifecycle, br
         } catch (error) { if (current()) view.error = error.message; throw error; }
         finally { view.busy = false; if (current()) emit(); }
     }
-    return { action, connect, destroy() { destroyed = true; detach(); } };
+    // 一轮总结整完后告诉千幕（推演重构第 5 步）。只是信号：类型、盖到第几层、是不是手动或重做、哪个故事聊天；不带记忆内容。
+    // 千幕旧版没有这个入口时什么也不做；千幕那边出错也不影响忆幕。
+    function notify(event) {
+        try {
+            connect();
+            if (destroyed || typeof attached?.summarized !== 'function' || !event?.story) return;
+            attached.summarized({ kind: event.kind, end: event.end, manual: event.manual === true, redo: event.redo === true,
+                story: { avatar: event.story.avatar, file: event.story.file, integrity: event.story.integrity } });
+        } catch (error) { console.warn('[忆幕] 总结信号未送达千幕：', error?.message || error); }
+    }
+    return { action, connect, notify, destroy() { destroyed = true; detach(); } };
 }

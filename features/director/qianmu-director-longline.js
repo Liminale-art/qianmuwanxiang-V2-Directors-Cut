@@ -2,7 +2,7 @@
 // 单独一次请求，很少动：没有长线时、每隔几次推演、导演意图的文字改过之后、用户手动「重整长线」。
 // 每一版记着正文落点（与幕后账本同一种锚点）：删楼、重新生成或换最后一楼的滑页让落点对不上时，那一版不算，退回更早的一版。
 // 纯函数：不读写 ST、不调模型、不碰界面。
-import { ledgerAnchor, ledgerAnchorHolds, storyRows, foldAffair, isOpenAffair, normalizeLedger } from './qianmu-director-ledger.js?v=1.59.694';
+import { ledgerAnchor, ledgerAnchorHolds, storyRows, foldAffair, isOpenAffair, normalizeLedger } from './qianmu-director-ledger.js?v=1.59.695';
 import { CREATIVE_IDENTITY } from '../creative/qianmu-creative-prompts.js?v=1.59.484';
 
 export const LONGLINE_KEEP = 6;
@@ -35,6 +35,13 @@ export function longLineDue(raw, ledgerRaw, chat, every = LONGLINE_EVERY) {
   if (!(every > 0) || !runs.length) return false;
   if (!current || normalizeLongLine(raw).stale) return true;
   return runs.filter(run => run.length > current.length).length >= every;
+}
+
+// 忆幕整完一段阶段总结时要不要提前重整：还没有长线（且推演过），或这一版之后推演过至少一次。只手动的设置由调用方先判断。
+export function longLineStageDue(raw, ledgerRaw, chat) {
+  const current = currentLongLine(raw, chat), runs = normalizeLedger(ledgerRaw).runs;
+  if (!runs.length) return false;
+  return !current || runs.some(run => run.length > current.length);
 }
 
 /** 解析模型交回的长线。返回 { value } 或 { problem }。options：{ ledgerIds, personaNames } */

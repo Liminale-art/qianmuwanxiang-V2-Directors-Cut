@@ -1384,3 +1384,21 @@ test('native hiding follows the kept recent floors exactly: changing 正文保�
     assert.deepEqual(hidden(), [true, true, true, true, false, false, false]);
     assert.ok((await f.inject()).prompt.includes('<yimu_memory>'));
 });
+
+test('a finished automatic slice round and a new stage each tell Qianmu once; a redo says it is a redo', async t => {
+    const key = Symbol.for('qianmu.yimu.companion.v1'), before = globalThis[key], events = [];
+    globalThis[key] = {version: 2, setConsumer() {}, clearConsumer() {}, readSnapshot() {}, list() {}, setLink() {}, clearLink() {},
+        summarized(event) { events.push(structuredClone(event)); return true; }};
+    t.after(() => { if (before === undefined) delete globalThis[key]; else globalThis[key] = before; });
+    const f = await fixture(t);
+    f.model(async () => JSON.stringify({slices: [{start: 1, end: 2, text: '前两层里的初次相遇。' + '甲'.repeat(1200)}, {start: 3, end: 4, text: '后两层形成了尚未履行的约定。' + '乙'.repeat(1200)}]}));
+    await f.enable(); await f.flush();
+    assert.deepEqual(events, [{kind: 'slice', end: 4, manual: false, redo: false, story: binding}]);
+    f.model(async () => JSON.stringify({text: '相遇之后形成了尚未履行的约定。'}));
+    await f.controller.action('stage', {start: 1, end: 4}); await f.flush();
+    assert.deepEqual(events.at(-1), {kind: 'stage', end: 4, manual: true, redo: false, story: binding});
+    const stage = f.controller.state.document.entries.find(entry => entry.kind === 'stage');
+    await f.controller.action('redo', {entryId: stage.id}); await f.flush();
+    assert.equal(events.at(-1).redo, true);
+    assert.equal(events.filter(event => event.kind === 'slice').length, 1);
+});

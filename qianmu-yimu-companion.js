@@ -21,6 +21,7 @@ function identity(item) {
 /** getState returns a live settings owner plus metadata only; readRecord is called solely after consent and returns {bookId, slices, dictBound?}. */
 export function createYimuCompanionBridge({getState, resolveAccount, listKeys, readRecord, readDictionary = () => null, hash = fingerprint} = {}) {
     let mounted = null, epoch = 0, consumer = null, link = null;
+    const summaryHandlers = new Set();
     const accountName = async () => {
         try { return await resolveAccount(); }
         catch { throw fail('account', '尚未确认当前 ST 账户，请稍后重新读取伴读目录'); }
@@ -265,8 +266,22 @@ export function createYimuCompanionBridge({getState, resolveAccount, listKeys, r
         if (result?.linked !== false) throw fail('unconfirmed', '解除尚未确认');
         return {linked: false};
     }
-    const api = Object.freeze({version: 2, list, readSnapshot, setConsumer, clearConsumer, setLink, clearLink});
-    return Object.freeze({api, consume, consumeStory, linkAvailable: () => !!link, linkStatus, snapshot, linkUpdate, unlink,
+    // 忆幕整完一轮总结后告诉千幕（推演重构第 5 步）：只是一个信号，不带记忆内容；千幕要读记忆仍走 consumeStory。
+    // kind：slice（一轮切片）或 stage（一轮阶段）；end：这一轮盖到的最后一层（从 1 数）；manual：用户手动发起；redo：重做已有的一条。
+    function summarized(event = {}) {
+        if (!['slice', 'stage'].includes(event?.kind) || !integer(event.end) || !event.story || typeof event.story !== 'object') return false;
+        const story = {avatar: text(event.story.avatar), file: text(event.story.file), integrity: text(event.story.integrity)};
+        if (!story.file || !story.integrity) return false;
+        const value = Object.freeze({kind: event.kind, end: event.end, manual: event.manual === true, redo: event.redo === true, story: Object.freeze(story)});
+        for (const handler of [...summaryHandlers]) { try { handler(value); } catch (error) { console.warn('[千幕] 忆幕总结信号处理失败', error); } }
+        return true;
+    }
+    function onSummary(handler) {
+        if (typeof handler !== 'function') throw new TypeError('Summary handler must be a function');
+        summaryHandlers.add(handler); return () => summaryHandlers.delete(handler);
+    }
+    const api = Object.freeze({version: 2, list, readSnapshot, setConsumer, clearConsumer, setLink, clearLink, summarized});
+    return Object.freeze({api, consume, consumeStory, onSummary, linkAvailable: () => !!link, linkStatus, snapshot, linkUpdate, unlink,
         mount(target = globalThis) {
             if (target[YIMU_COMPANION_KEY] && target[YIMU_COMPANION_KEY] !== api) return false;
             mounted = target; target[YIMU_COMPANION_KEY] = api;

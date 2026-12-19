@@ -59,7 +59,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   systemPrompt: DEFAULT_SYSTEM_PROMPT,
   outputSchemaText: JSON_SCHEMA_TEXT,
   autoRefresh: false,
-  autoRefreshEvery: 10,
+  autoRefreshEvery: 15,   // 兜底：上次推演以来满这么多层角色回复；忆幕整完一轮切片时隔 3 层就跑（推演重构 4.1）
   injectEnabled: true,
   injectDepth: 2,
   newcomerMode: false,

@@ -40,6 +40,7 @@ function fixture() {
         getCharacterDescription: () => state.charDescription, getPersonaDescription: () => state.personaDescription,
         getSelectedPresetNames: () => state.presetNames, getSelectedWorldBookNames: () => state.bookNames,
         directorMemorySnapshot: () => ({ snapshot: { fingerprint: state.memoryFingerprint }, text: '完整的有效记忆', status: state.memoryStatus, diagnostics: [] }),
+        directorMemoryRead: async () => c.directorMemorySnapshot(),
         directorHistorySelection: () => ({ text: context.chat.map(item => item.mes).join('\n'), recentStartIndex: 0 }),
         refreshPresets: async () => {}, refreshWorldBooks: async () => {}, prepareDirectorMemoryHost: async () => {}, resolveMacro: async value => value,
         buildWorldContextText: async () => { await state.onWorld?.(); return '世界资料'; },

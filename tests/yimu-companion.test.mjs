@@ -572,3 +572,23 @@ test('theater story read: off without a consumer, reads the open story like inje
     const lone=createYimuCompanionBridge({getState:()=>f.sourceState,resolveAccount:async()=>'st-user:fixture',hash,listKeys:async()=>[],readRecord:async()=>null});
     assert.deepEqual(await lone.consumeStory({}),{active:false,text:''});
 });
+
+test('a finished summary round reaches Qianmu as a bare signal for this story chat, never memory content', async t => {
+    const f = await fixture(t), seen = [];
+    const off = f.bridge.onSummary(event => seen.push(event));
+    f.controller.notify({ kind: 'slice', end: 8, manual: false, redo: false, story: f.binding, text: 'must not travel' });
+    f.controller.notify({ kind: 'stage', end: 6, manual: true, redo: true, story: f.binding });
+    assert.deepEqual(seen.map(event => ({ ...event, story: { ...event.story } })), [
+        { kind: 'slice', end: 8, manual: false, redo: false, story: f.binding },
+        { kind: 'stage', end: 6, manual: true, redo: true, story: f.binding },
+    ]);
+    assert.equal(f.bridge.api.summarized({ kind: 'diary', end: 3, story: f.binding }), false);
+    assert.equal(f.bridge.api.summarized({ kind: 'slice', end: -1, story: f.binding }), false);
+    off();
+    f.controller.notify({ kind: 'slice', end: 9, story: f.binding });
+    assert.equal(seen.length, 2, 'an unsubscribed handler hears nothing more');
+    f.bridge.onSummary(() => { throw new Error('qianmu side failure'); });
+    assert.doesNotThrow(() => f.controller.notify({ kind: 'slice', end: 9, story: f.binding }), 'a Qianmu handler failure never breaks Yimu');
+    f.attached({ version: 2, setConsumer() {}, clearConsumer() {}, readSnapshot() {}, list() {}, setLink() {}, clearLink() {} });
+    assert.doesNotThrow(() => f.controller.notify({ kind: 'slice', end: 9, story: f.binding }), 'an older Qianmu without the signal entry is skipped');
+});

@@ -424,7 +424,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             ...(vectorStatus === 'unavailable' ? { reason: '尚未配置向量候选接口，已回退关键词召回' } : {}) }, rerank: { status: rerankStatus,
             ...(rerankStatus === 'unavailable' ? { reason: '尚未配置重排候选接口，已保留当前顺序' } : {}) }, candidates: [], lastRun: null };
         emit();
-        let processed = false, noWork = false, failedBatch = null, failedSource = null, targetEnd = null, awaitingSave = false, announced = false, batchLog = null;
+        let processed = false, noWork = false, failedBatch = null, failedSource = null, targetEnd = null, awaitingSave = false, announced = false, batchLog = null, coveredEnd = 0;
         const retryState = { exhausted: false };
         let manualPlan = null;
         try {
@@ -665,7 +665,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 failedBatch = null; failedSource = null;
                 closeLog(batchLog, { status: 'success', slices: slices.map(slice => ({ start: slice.source.start, end: slice.source.end, title: slice.title || '' })), ...(observed.length ? { observations: observed.map(item => ({ about: item.about, text: item.text, floor: item.floor })) } : {}), ...(chronicled.length ? { events: chronicled.length } : {}), ...(remembered ? { memories: remembered } : {}) }); batchLog = null;
                 notice(`本次总结已存至记忆，总结范围：${shownFloor(batch.start)}–${shownFloor(batch.end)}`, 'success');
-                failures.delete(key);
+                failures.delete(key); coveredEnd = Math.max(coveredEnd, batch.end);
                 if (manualPlan) { manualIndex++; controller.manual.done = manualIndex; emit(); }
                 if (entryId || !isCurrent(binding) || generating || controller.manual?.pausing) break;
             }
@@ -676,7 +676,11 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 failures.delete(key); saveWaits = 0;
                 state.status = `已暂停：完成 ${manualIndex}／${manualPlan.batches.length} 批；剩余第 ${shownFloor(remaining.start)}—${shownFloor(manualPlan.range.end)} 层，请确认范围后点“开始总结”继续`;
                 emit();
-            } else if (processed && isCurrent(binding) && !controller.signal.aborted) { failures.delete(key); saveWaits = 0; state.status = '本轮整理已完成'; emit(); }
+            } else if (processed && isCurrent(binding) && !controller.signal.aborted) {
+                failures.delete(key); saveWaits = 0; state.status = '本轮整理已完成'; emit();
+                // 告诉千幕这一轮切片整完了（只是信号，千幕要读记忆另走读取）。
+                if (coveredEnd) companionActions.notify({ kind: 'slice', end: coveredEnd, manual: Boolean(force || manualPlan), redo: Boolean(entryId), story: binding });
+            }
             else if (awaitingSave) { if (announce && !announced) catchUp = true; waitForSave(); }
             else if (force && noWork && isCurrent(binding) && !controller.signal.aborted) {
                 const preview = historyOnly && doc.initialRange ? initialRangePreview(jobDocument, snapshot.messages, doc.initialRange, settings) : null;
@@ -730,7 +734,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         const controller = new AbortController(); controller.entryId = entryId; jobs.set(key, controller);
         state.streamPreview = '';
         emit();
-        let processed = false, cursor = first, failedStage = null, stageLog = null;
+        let processed = false, cursor = first, failedStage = null, stageLog = null, coveredEnd = 0;
         const retryState = { exhausted: false };
         try {
             const run = summaryRun(settings, state.snapshot);
@@ -796,10 +800,14 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 closeLog(stageLog, { status: 'success' }); stageLog = null;
                 stagedForDiary.add(key);
                 notice(`本次总结已存至记忆，总结范围：${shownFloor(startFloor)}–${shownFloor(endFloor)}`, 'success');
+                coveredEnd = Math.max(coveredEnd, endFloor);
                 if (entryId || !isCurrent(binding)) break;
                 cursor = endFloor + 1;
             }
-            if (processed && isCurrent(binding) && !controller.signal.aborted) { failures.delete(key); state.status = '阶段总结已完成'; }
+            if (processed && isCurrent(binding) && !controller.signal.aborted) {
+                failures.delete(key); state.status = '阶段总结已完成';
+                if (coveredEnd) companionActions.notify({ kind: 'stage', end: coveredEnd, manual: Boolean(force), redo: Boolean(entryId), story: binding });
+            }
         } catch (error) {
             closeLog(stageLog, { status: controller.signal.aborted ? 'cancelled' : 'error', error: error?.message || '未知错误', ...failedReply(stageLog, error) }); stageLog = null;
             if (!controller.signal.aborted && !disposed) {
