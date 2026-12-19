@@ -21,7 +21,7 @@ const chatOf = count => Array.from({ length: count }, (_, i) => i % 2 ? msg('林
 function seededLedger() {
   const prepared = ledger.prepareLedgerRun(null, chatOf(4));
   return ledger.applyLedgerDelta(prepared.base, [
-    { owner: ['林岚'], title: '瞒着订下生日那家店', state: '可露', step: '她给餐厅打了第二通电话。', ways: ['手机亮了一下，她扫了一眼就扣了过去。'] },
+    { owner: ['林岚'], title: '瞒着订下生日那家店', state: '待浮现', step: '她给餐厅打了第二通电话。', ways: ['手机亮了一下，她扫了一眼就扣了过去。'] },
     { owner: ['老周'], title: '修好那台旧收音机', step: '老周拆开后盖。' },
   ], { characterNames: ['林岚'], personaNames: ['阿远'], anchor: prepared.anchor }).ledger;
 }
@@ -39,13 +39,13 @@ function fixture({ setter = true } = {}) {
   vm.runInContext(`${pendingSource}\n${injectSource}\n${interceptorSource}\nthis.shown = () => directorInjectionShown;`, c);
   return { c, store, context, applied };
 }
-const BEAT = '【这一拍可以】（可以不用；用就只露这一点，不点破）\n- 林岚：手机亮了一下，她扫了一眼就扣了过去。\n  隐因：瞒着订下生日那家店。只有林岚知道；旁人与 {{user}} 只看得到表现。';
+const BEAT = '【此刻浮现】（可以不用；用就只浮出这一点，不点破）\n- 林岚：手机亮了一下，她扫了一眼就扣了过去。\n  实情：瞒着订下生日那家店。只有林岚知道；旁人与 {{user}} 只看得到表现。';
 
 test('outside generation the next beat is previewed at depth 1 but not recorded', async () => {
   const { c, store, applied } = fixture();
   const before = JSON.stringify(store.ledger);
   await c.applyDirectorInjection();
-  assert.deepEqual(applied.at(-1).slice(0, 4), ['qianmu', `当前这一卷：生日前的这一周\n\n${BEAT}`, 1, 1]);
+  assert.deepEqual(applied.at(-1).slice(0, 4), ['qianmu', `【眼下的故事】生日前的这一周\n\n${BEAT}`, 1, 1]);
   assert.equal(c.shown(), applied.at(-1)[1]);
   assert.equal(JSON.stringify(store.ledger), before, 'a preview never spends the beat');
   c.settings.injectEnabled = false;
@@ -56,17 +56,17 @@ test('outside generation the next beat is previewed at depth 1 but not recorded'
 test('the interceptor picks the beat for this generation and records it with the reply floor', async () => {
   const { c, store, context, applied } = fixture();
   await c.qianmuDirectorInterceptor([], 0, () => {}, 'normal');
-  assert.equal(applied.at(-1)[1], `当前这一卷：生日前的这一周\n\n${BEAT}`);
+  assert.equal(applied.at(-1)[1], `【眼下的故事】生日前的这一周\n\n${BEAT}`);
   assert.deepEqual(store.ledger.beats.map(beat => [beat.affair, beat.floor, beat.date]), [['a1', 5, '周四']]);
   context.chat.push(msg('林岚', '她把手机扣在桌上。'), msg('阿远', '怎么了？', true));
   await c.qianmuDirectorInterceptor([], 0, () => {}, 'normal');
-  assert.equal(applied.at(-1)[1], '当前这一卷：生日前的这一周', 'two floors later there is no room for another beat');
+  assert.equal(applied.at(-1)[1], '【眼下的故事】生日前的这一周', 'two floors later there is no room for another beat');
   await c.qianmuDirectorInterceptor([], 0, () => {}, 'impersonate');
-  assert.equal(applied.at(-1)[1], '当前这一卷：生日前的这一周');
+  assert.equal(applied.at(-1)[1], '【眼下的故事】生日前的这一周');
   assert.deepEqual(store.ledger.beats.map(beat => beat.floor), [5]);
   context.chat.splice(5);
   await c.qianmuDirectorInterceptor([], 0, () => {}, 'regenerate');
-  assert.equal(applied.at(-1)[1], `当前这一卷：生日前的这一周\n\n${BEAT}`, 'regenerating that floor gives it again');
+  assert.equal(applied.at(-1)[1], `【眼下的故事】生日前的这一周\n\n${BEAT}`, 'regenerating that floor gives it again');
   assert.deepEqual(store.ledger.beats.map(beat => beat.floor), [5], 'and replaces, not adds');
 });
 
@@ -86,7 +86,7 @@ test('without the extension prompt API the interceptor inserts the same text int
   const outgoing = chatOf(5);
   await c.qianmuDirectorInterceptor(outgoing, 0, () => {}, undefined);
   assert.equal(outgoing.length, 6);
-  assert.deepEqual(JSON.parse(JSON.stringify(outgoing[4])), { name: 'System', is_user: false, is_system: true, send_date: outgoing[4].send_date, mes: `当前这一卷：生日前的这一周\n\n${BEAT}`, extra: { type: 'narrator', qianmu_injected: true } });
+  assert.deepEqual(JSON.parse(JSON.stringify(outgoing[4])), { name: 'System', is_user: false, is_system: true, send_date: outgoing[4].send_date, mes: `【眼下的故事】生日前的这一周\n\n${BEAT}`, extra: { type: 'narrator', qianmu_injected: true } });
   assert.equal(store.ledger.beats.length, 1);
 });
 
@@ -111,5 +111,5 @@ test('nothing from the old pool reaches the prose: no rehearsals, ripples, peopl
   c.settings.geopoliticsEnabled = true;
   await c.applyDirectorInjection();
   assert.doesNotMatch(applied.at(-1)[1], /_ONLY/);
-  assert.match(applied.at(-1)[1], /^当前这一卷：生日前的这一周\n\n【这一拍可以】/);
+  assert.match(applied.at(-1)[1], /^【眼下的故事】生日前的这一周\n\n【此刻浮现】/);
 });

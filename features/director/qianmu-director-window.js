@@ -1,11 +1,11 @@
 // 幕后账本的窗（推演重构第 3 步）：世界页「此间一人」「各自人间」「关系暗涌」按人分组，
 // 点一个人原地展开，每件事一行；点开看来龙去脉与给过正文的那几拍；行尾「⋯」改一句、搁置／继续、否掉／恢复。
-// 了结、作废与否掉的收进那个人底下的「已过去」。揭晓前不看开着时，还没露过的事只显示一句占位和状态。
+// 落定、沉没与否掉的收进那个人底下的「已过去」。揭晓前不看开着时，还没浮现的事只显示一句占位和状态。
 // 这里只把账本排成要显示的样子并拼出 HTML，不读写 ST、不存盘；改动由 index.js 调 ledgerUserPatch 存。
-import { currentLedger, foldAffair, isOpenAffair, ledgerOwnerKey, ledgerStateLabel } from './qianmu-director-ledger.js?v=1.59.691';
+import { currentLedger, foldAffair, isOpenAffair, ledgerOwnerKey, ledgerStateLabel } from './qianmu-director-ledger.js?v=1.59.692';
 
 const canonical = value => String(value || '').trim().normalize('NFKC').replace(/\s+/gu, '').toLocaleLowerCase();
-export const LEDGER_HIDDEN_TITLE = '一件还没揭晓的事';
+export const LEDGER_HIDDEN_TITLE = '一件还没浮现的事';
 
 /**
  * 照当前正文取账本，排成窗：{ character: [...], npc: [...], relation: [...] }，每组 { key, owner, open, past }。

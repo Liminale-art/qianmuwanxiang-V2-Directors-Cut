@@ -1,7 +1,7 @@
-// 调度（推演重构第 2 步）：每次正文生成前，从幕后账本里挑这一拍能露的一点点。
-// 只看程序能核对的：状态是可露、硬条件满足、冷却与频率有余量；对不对味由推演在标可露时判断过。
+// 调度（推演重构第 2 步）：每次正文生成前，从幕后账本里挑此刻能浮现的一点点。
+// 只看程序能核对的：状态是待浮现、硬条件满足、冷却与频率有余量；对不对味由推演在标待浮现时判断过。
 // 纯函数：不读写 ST、不调模型、不碰界面。给出的那一拍记回账本的 beats，由调用方存。
-import { currentLedger, normalizeLedger, foldAffair, storyRows } from './qianmu-director-ledger.js?v=1.59.691';
+import { currentLedger, normalizeLedger, foldAffair, storyRows } from './qianmu-director-ledger.js?v=1.59.692';
 
 // 露出频率（导演意图做好前固定「适中」）：约每几层至多一拍。层＝ST 的楼层，用户与角色各算一层。
 export const BEAT_INTERVALS = Object.freeze({ 少: 6, 适中: 4, 多: 3 });
@@ -39,7 +39,7 @@ function ripeFloor(affair) {
 /**
  * 挑这一拍。options：{ type, characterNames, personaNames, interval, cooldown, date, at }
  * 返回 { floor, picks:[{ view, way }], text, ledger, changed }。ledger 是记上这一拍之后的原始账本，
- * 只动 beats：这一层及之后的旧记录作废（重新生成、换 swipe），再记这一次给的。续写沿用这一层已给的那一拍。
+ * 只动 beats：这一层及之后的旧记录沉没（重新生成、换 swipe），再记这一次给的。续写沿用这一层已给的那一拍。
  */
 export function scheduleBeat(raw, chat, options = {}) {
   const type = str(options.type) || 'normal', floor = beatFloor(chat, type);
@@ -67,10 +67,10 @@ export function scheduleBeat(raw, chat, options = {}) {
     const ownerLast = view => Math.min(...view.owner.map(name => prior
       .filter(beat => views.get(beat.affair)?.owner.some(other => canonical(other) === canonical(name)))
       .reduce((max, beat) => Math.max(max, beat.floor), -1)));
-    const candidates = [...views.values()].filter(view => view.state === '可露' && !view.vetoed && view.ways.length
+    const candidates = [...views.values()].filter(view => view.state === '待浮现' && !view.vetoed && view.ways.length
       && (lastBeatOf(view.id) < 0 || floor - lastBeatOf(view.id) >= cooldown)
       && view.gates.present.every(present)
-      && view.gates.after.every(id => ['露过', '了结'].includes(views.get(id)?.state)))
+      && view.gates.after.every(id => ['浮现', '落定'].includes(views.get(id)?.state)))
       .map(view => ({ view, mentioned: inputMentions(view, input, characterNames), ripe: ripeFloor(affairs.get(view.id)), ownerLast: ownerLast(view),
         seq: Number(view.id.slice(1)) || 0 }))
       .sort((a, b) => a.view.priority - b.view.priority || Number(b.mentioned) - Number(a.mentioned)
@@ -91,14 +91,14 @@ export function scheduleBeat(raw, chat, options = {}) {
   return { floor, picks, text: beatText(picks, options), ledger: next, changed: JSON.stringify(next.beats) !== before };
 }
 
-// 给正文的样子（方案 5.2）：可以不用；用就只露这一点，不点破。
+// 给正文的样子（方案 5.2，用户 12-19 定名「此刻浮现」）：可以不用；用就只浮出这一点，不点破。
 export function beatText(picks, options = {}) {
   if (!picks?.length) return '';
   const users = new Set(['user', '{{user}}', '<user>', '用户', ...(options.personaNames || [])].map(canonical));
   const lines = picks.map(({ view, way }) => {
     const knowers = view.known.length ? view.known : view.owner;
     const others = knowers.some(name => users.has(canonical(name))) ? '其他人只看得到表现' : '旁人与 {{user}} 只看得到表现';
-    return `- ${view.owner.join('、')}：${way}\n  隐因：${view.title.replace(/[。.]+$/u, '')}。只有${knowers.join('、')}知道；${others}。`;
+    return `- ${view.owner.join('、')}：${way}\n  实情：${view.title.replace(/[。.]+$/u, '')}。只有${knowers.join('、')}知道；${others}。`;
   });
-  return `【这一拍可以】（可以不用；用就只露这一点，不点破）\n${lines.join('\n')}`;
+  return `【此刻浮现】（可以不用；用就只浮出这一点，不点破）\n${lines.join('\n')}`;
 }

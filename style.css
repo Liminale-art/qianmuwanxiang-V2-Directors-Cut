@@ -13771,7 +13771,7 @@ html body :is(#story-director-modal, #sd-reader-portal, #qianmu-notes-panel-laye
 #story-director-modal .sd-ledger-affair-title { flex: 1 1 auto; min-width: 0; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
 #story-director-modal .sd-ledger-affair:is(.is-past, .is-hidden) .sd-ledger-affair-title { color: var(--sd-muted); font-weight: 400; }
 #story-director-modal .sd-ledger-state { flex: 0 0 auto; padding: 1px 6px; border: 1px solid var(--sd-border); border-radius: 3px; color: var(--sd-muted); font-size: var(--qm-type-caption); line-height: 1.5; }
-#story-director-modal .sd-ledger-state[data-state="可露"] { color: var(--sd-accent); border-color: color-mix(in srgb, var(--sd-accent) 50%, transparent); }
+#story-director-modal .sd-ledger-state[data-state="待浮现"] { color: var(--sd-accent); border-color: color-mix(in srgb, var(--sd-accent) 50%, transparent); }
 #story-director-modal .sd-ledger-affair-head > .sd-icon-btn { flex: 0 0 auto; width: 24px; min-width: 24px; height: 24px; min-height: 24px; padding: 3px !important; margin: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
 #story-director-modal .sd-ledger-latest { margin: 4px 0 0; color: var(--sd-muted); line-height: 1.6; overflow-wrap: anywhere; }
 #story-director-modal .sd-ledger-affair[open] > summary .sd-ledger-latest { display: none; }

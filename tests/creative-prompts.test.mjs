@@ -20,7 +20,7 @@ test('ledger guidance and output contract agree on owners, quiet affairs and out
   assert.match(CREATIVE_GUIDES.affairs, /加入第三人也一样/);
   assert.match(CREATIVE_GUIDES.affairs, /本轮只交回有变化的事/);
   assert.match(CREATIVE_GUIDES.affairs, /几轮没提不等于结束/);
-  assert.match(CREATIVE_GUIDES.affairs, /ways 给一两种旁人看得见的表现/);
+  assert.match(CREATIVE_GUIDES.affairs, /ways 给一两种旁人看得见的迹象/);
   assert.match(CREATIVE_GUIDES.affairs, /其中要有配角之间的事/);
   assert.match(CREATIVE_LAWS, /- 幕后账本: return only the affairs that change in this run/);
   assert.match(CREATIVE_LAWS, /USER owns none, and the USER–CHAR relationship is not an affair/);
@@ -32,9 +32,10 @@ test('Chinese identity stays exact while progression laws and guides remain sepa
   assert.equal(digest(CREATIVE_IDENTITY), 'c6ec725f2dccfb70112216ab09c34fff7021e2b04a959428aaccec5bf1aa91d4');
   // 2026-11-26 人间小传：幕间拾趣多一种形式，第四面墙只留日记（用户审定）。
   // 2026-12-16 推演重构第 1 步：此间一人／各自人间／关系暗涌三栏换成幕后账本（助手草稿，待用户审）。
+  // 2026-12-19 账本状态词按用户定名：萌发／上浮／搁置／待浮现／浮现／落定／沉没。
   assert.equal(digest(CREATIVE_LAWS), '02c5c7b1156935e67417773bc9b253cdbe1d3ed2498d9c892db300ec23d56271');
   assert.equal(digest(CREATIVE_BLUEPRINT), 'e2451abdca74390ae2608a3edcf118993d247074a311348998a5eeb64f91a8e2');
-  assert.equal(digest(JSON.stringify(CREATIVE_GUIDES)), '213806ca191c718610e2ff00ab315f6579605bf6cdac5881f98cbe6d698b4e27');
+  assert.equal(digest(JSON.stringify(CREATIVE_GUIDES)), '08cbc262a09fe94444d8a35727ccfb7685384a4502ff979f28d9f01d562750bb');
   assert.equal(CREATIVE_SYSTEM_PROMPT, `## Code of Being\n\n${CREATIVE_IDENTITY}\n\n## Laws of the Ensemble\n\n${CREATIVE_LAWS}`);
   assert.equal(CREATIVE_SECTION_LABELS.character_dynamics, '此间一人');
   assert.equal(CREATIVE_SECTION_LABELS.npc_updates, '各自人间');

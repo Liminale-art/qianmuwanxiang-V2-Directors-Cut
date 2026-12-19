@@ -43,7 +43,7 @@ test('schema preserves stable fields, count source, enabled world shapes and one
   for (const key of ['story_status', 'quests', 'chain_reactions', 'affairs', 'world_chatter', 'factions', 'faction_relations', 'world_events', 'parallel_scene', 'interlude', 'limitations']) assert.ok(Object.hasOwn(shape, key), key);
   for (const key of ['character_dynamics', 'npc_updates', 'relation_undercurrents']) assert.ok(!Object.hasOwn(shape, key), `${key} is projected from the ledger, not requested`);
   assert.deepEqual(Object.keys(shape.affairs[0]), ['id', 'owner', 'title', 'horizon', 'state', 'step', 'date', 'known', 'ripe_when', 'ways', 'gates', 'priority']);
-  assert.equal(shape.affairs[0].state, '萌生/进行/搁置/可露/露过/了结/作废');
+  assert.equal(shape.affairs[0].state, '萌发/上浮/搁置/待浮现/浮现/落定/沉没');
   assert.equal(shape.affairs[0].horizon, '近/中/远');
   assert.equal(shape.interlude.type, 'phone');
   assert.equal(typeof shape.story_status.cycle, 'string');
@@ -181,10 +181,10 @@ test('an empty ledger must open at least three affairs, one owned by CHAR; after
   const unknownGroup = { ...OFF, characterName: '群聊名称', characterNames: [] };
   assert.deepEqual(validateCreativePlan(noChar, unknownGroup), [], 'an unavailable group roster does not demand a CHAR owner');
   const running = { ...options, ledgerIds: ['a1', 'a2'] };
-  const changes = { ...plan, affairs: [{ id: 'a1', state: '搁置' }, { id: 'a2', step: '他把旧物交到了失主手里。', state: '了结' }] };
+  const changes = { ...plan, affairs: [{ id: 'a1', state: '搁置' }, { id: 'a2', step: '他把旧物交到了失主手里。', state: '落定' }] };
   assert.deepEqual(validateCreativePlan(changes, running), []);
   assert.deepEqual(validateCreativePlan({ ...plan, affairs: [] }, running), [], 'a quiet run returns no affair at all');
-  const empty = { ...plan, affairs: [{ id: 'a1' }, { id: 'a9', state: '进行' }] };
+  const empty = { ...plan, affairs: [{ id: 'a1' }, { id: 'a9', state: '上浮' }] };
   assert.deepEqual(validateCreativePlan(empty, running).find(issue => issue.field === 'affairs').indices, [0, 1], 'no change, or an unknown id without a new affair');
 });
 

@@ -16,7 +16,7 @@ function run(ledger, chat, ops) {
   return applyLedgerDelta(prepared.base, ops, { ...names, anchor: prepared.anchor, date: '三月初' }).ledger;
 }
 const opening = [
-  { owner: ['林岚'], title: '瞒着订下生日那家店', step: '她给餐厅打了第二通电话。', state: '可露', ways: ['手机亮了一下，她扫了一眼就扣了过去。'] },
+  { owner: ['林岚'], title: '瞒着订下生日那家店', step: '她给餐厅打了第二通电话。', state: '待浮现', ways: ['手机亮了一下，她扫了一眼就扣了过去。'] },
   { owner: '老周', title: '修好那台旧收音机', step: '老周拆开后盖，发现少了一枚电子管。' },
   { owner: ['老周', '小满'], title: '为铺子归谁闹别扭', step: '小满把钥匙放回柜台，没有说话。' },
 ];
@@ -35,7 +35,7 @@ test('user edit, hold, resume, veto and restore are user patches folded into the
   assert.equal(view(ledger, 'a1').state, '搁置');
   assert.equal(view(ledger, 'a1').held, true);
   ledger = patch(ledger, 'a1', { hold: false }).ledger;
-  assert.equal(view(ledger, 'a1').state, '可露', '继续回到搁置前的状态');
+  assert.equal(view(ledger, 'a1').state, '待浮现', '继续回到搁置前的状态');
 
   ledger = patch(ledger, 'a2', { vetoed: true }).ledger;
   assert.equal(isOpenAffair(view(ledger, 'a2')), false);
@@ -51,7 +51,7 @@ test('resuming an affair the director had paused moves it back to in progress', 
   let ledger = run(emptyLedger(), chatOf(4), opening);
   ledger = run(ledger, chatOf(6), [{ id: 'a2', state: '搁置', step: '电子管一时找不到，先放着。' }]);
   ledger = patch(ledger, 'a2', { hold: false }).ledger;
-  assert.equal(view(ledger, 'a2').state, '进行');
+  assert.equal(view(ledger, 'a2').state, '上浮');
   assert.equal(view(ledger, 'a2').held, false);
 });
 
@@ -80,7 +80,7 @@ test('the director cannot touch held affairs, cannot reopen vetoed ones and is t
 
   const prepared = prepareLedgerRun(ledger, chatOf(6));
   const { ledger: next, report } = applyLedgerDelta(prepared.base, [
-    { id: 'a1', state: '进行', step: '她又打了一通电话。' },
+    { id: 'a1', state: '上浮', step: '她又打了一通电话。' },
     { owner: '老周', title: '修好那台旧收音机', step: '又开出来。' },
   ], { ...names, anchor: prepared.anchor });
   assert.deepEqual(report.rejected.map(item => item.reason), ['用户搁置了这件事', '用户否掉过这件事']);
@@ -98,7 +98,7 @@ test('held and vetoed affairs are never scheduled for the prose', () => {
 test('the window groups by person, keeps closed and vetoed affairs under 已过去 and lists given beats', () => {
   let ledger = run(emptyLedger(), chatOf(4), opening.concat({ owner: '老周', title: '还清欠款', step: '他把钱数了两遍。' }));
   ledger = scheduleBeat(ledger, chatOf(4), names).ledger;          // 第 4 层给了 a1 一拍
-  ledger = run(ledger, chatOf(6), [{ id: 'a1', state: '露过', step: '她把手机扣了过去。' }, { id: 'a4', state: '了结', step: '欠款还清了。' }]);
+  ledger = run(ledger, chatOf(6), [{ id: 'a1', state: '浮现', step: '她把手机扣了过去。' }, { id: 'a4', state: '落定', step: '欠款还清了。' }]);
   ledger = patch(ledger, 'a2', { vetoed: true }).ledger;
   const window = ledgerWindow(ledger, chatOf(6), names);
   assert.deepEqual(window.character.map(group => group.owner), [['林岚']]);
@@ -119,7 +119,7 @@ test('the window groups by person, keeps closed and vetoed affairs under 已过�
 
 test('揭晓前不看 hides affairs that have not surfaced yet, but not the ones already shown', () => {
   let ledger = run(emptyLedger(), chatOf(4), opening);
-  ledger = run(ledger, chatOf(6), [{ id: 'a2', state: '露过', step: '收音机响了。' }]);
+  ledger = run(ledger, chatOf(6), [{ id: 'a2', state: '浮现', step: '收音机响了。' }]);
   const window = ledgerWindow(ledger, chatOf(6), { ...names, spoilerGuard: true });
   assert.equal(window.character[0].open[0].hidden, true);
   assert.equal(window.npc[0].open[0].hidden, false);

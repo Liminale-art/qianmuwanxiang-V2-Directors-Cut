@@ -6,15 +6,15 @@
 // 用户在世界页的修改（改一句、搁置、否掉）也是改动，标着 user，不属于哪一次推演，撤回推演时不跟着撤；
 // 但一件事只剩用户改动、开出它的推演已撤回时，整件事一起不算。
 // 纯函数：不读写 ST、不调模型、不碰界面。
-export const LEDGER_STATES = Object.freeze(['萌生', '进行', '搁置', '可露', '露过', '了结', '作废']);
-export const LEDGER_OPEN_STATES = Object.freeze(['萌生', '进行', '搁置', '可露', '露过']);
+export const LEDGER_STATES = Object.freeze(['萌发', '上浮', '搁置', '待浮现', '浮现', '落定', '沉没']);
+export const LEDGER_OPEN_STATES = Object.freeze(['萌发', '上浮', '搁置', '待浮现', '浮现']);
 export const LEDGER_HORIZONS = Object.freeze(['近', '中', '远']);
 export const LEDGER_LIMITS = Object.freeze({ char: 4, other: 2, min: 1, max: 8 });
 export const LEDGER_STEPS_PER_RUN = 3;
 export const LEDGER_INITIAL_MIN = 3;
-const OPENING_STATES = new Set(['萌生', '进行', '可露']);
+const OPENING_STATES = new Set(['萌发', '上浮', '待浮现']);
 // 界面上显示的状态词集中在这里，措辞定了只改这一处（推演提示词与正文注入另随同一批改）。
-export const LEDGER_STATE_LABELS = Object.freeze({ 萌生: '萌生', 进行: '进行', 搁置: '搁置', 可露: '可露', 露过: '露过', 了结: '了结', 作废: '作废', 否掉: '否掉' });
+export const LEDGER_STATE_LABELS = Object.freeze({ 萌发: '萌发', 上浮: '上浮', 搁置: '搁置', 待浮现: '待浮现', 浮现: '浮现', 落定: '落定', 沉没: '沉没', 否掉: '否掉' });
 export const ledgerStateLabel = view => LEDGER_STATE_LABELS[view?.vetoed ? '否掉' : view?.state] || String(view?.state || '');
 const PROMPT_STEP_TAIL = 4;
 
@@ -102,7 +102,7 @@ export function prepareLedgerRun(raw, chat) {
 
 export function foldAffair(affair) {
   const view = { id: affair.id, owner: [...affair.owner], origin: affair.origin || affair.patches[0]?.run || '',
-    title: '', horizon: '近', state: '萌生', steps: [], known: [], ripeWhen: '', ways: [], gates: { present: [], after: [] },
+    title: '', horizon: '近', state: '萌发', steps: [], known: [], ripeWhen: '', ways: [], gates: { present: [], after: [] },
     priority: 2, touched: '', floor: -1, held: false, vetoed: false, edited: false, shown: false };
   let heldFrom = '';
   for (const patch of affair.patches) {
@@ -110,7 +110,7 @@ export function foldAffair(affair) {
       // 用户搁置：记下搁置前的状态，「继续」时回到它（原本就是推演标的搁置则回到进行）。
       if (patch.title) { view.title = patch.title; view.edited = true; }
       if (patch.hold === true && !view.held) { view.held = true; heldFrom = view.state; view.state = '搁置'; }
-      else if (patch.hold === false && view.held) { view.held = false; view.state = heldFrom === '搁置' ? '进行' : heldFrom; }
+      else if (patch.hold === false && view.held) { view.held = false; view.state = heldFrom === '搁置' ? '上浮' : heldFrom; }
       if (patch.state) view.state = patch.state;
       if (typeof patch.vetoed === 'boolean') view.vetoed = patch.vetoed;
       continue;
@@ -118,7 +118,7 @@ export function foldAffair(affair) {
     if (patch.title) view.title = patch.title;
     if (patch.horizon) view.horizon = patch.horizon;
     if (patch.state) { if (view.held) heldFrom = patch.state; else view.state = patch.state; }
-    if (patch.state === '露过' || patch.state === '了结') view.shown = true;
+    if (patch.state === '浮现' || patch.state === '落定') view.shown = true;
     if (patch.known) view.known = [...patch.known];
     if (patch.ripeWhen !== undefined) view.ripeWhen = patch.ripeWhen;
     if (patch.ways) view.ways = [...patch.ways];
@@ -153,7 +153,7 @@ export function ledgerUserPatch(raw, id, change = {}, context = {}) {
     patch.hold = true;
   } else if (change.hold === false) {
     if (view.vetoed || view.state !== '搁置') return fail('');
-    if (view.held) patch.hold = false; else patch.state = '进行';
+    if (view.held) patch.hold = false; else patch.state = '上浮';
   }
   if (typeof change.vetoed === 'boolean') {
     if (change.vetoed === view.vetoed || (change.vetoed && !LEDGER_OPEN_STATES.includes(view.state))) return fail('');
@@ -200,7 +200,7 @@ export function ledgerItemProblem(item, options = {}) {
   if (owner.some(name => users.has(canonical(name)))) return 'USER 不做幕后事务的主人';
   if (owner.length > 3) return '一件事至多属于三个人';
   if (!substantive(item.title) || !substantive(item.step)) return '新开的事须有标题与第一步';
-  if (item.state !== undefined && !OPENING_STATES.has(item.state)) return '新开的事只能是萌生、进行或可露';
+  if (item.state !== undefined && !OPENING_STATES.has(item.state)) return '新开的事只能是萌发、上浮或待浮现';
   return '';
 }
 
@@ -213,7 +213,7 @@ const sanitizePriority = value => [1, 2, 3].includes(Number(value)) ? Number(val
 /**
  * 把本次推演交回的改动并进底稿（prepareLedgerRun 的 base），返回新账本与一份收录报告。
  * context：{ anchor, date, at, limits, characterNames, personaNames }
- * 先处理已有的事（了结、作废会空出名额），再按上限收新开的；超过上限的新事不收，记在报告里。
+ * 先处理已有的事（落定、沉没会空出名额），再按上限收新开的；超过上限的新事不收，记在报告里。
  */
 export function applyLedgerDelta(base, ops, context = {}) {
   const ledger = clone(normalizeLedger(base)), limits = normalizeLedgerLimits(context.limits);
@@ -253,12 +253,12 @@ export function applyLedgerDelta(base, ops, context = {}) {
     const affair = findExisting(item);
     if (!affair) { opens.push(item); continue; }
     const view = views.get(affair.id);
-    if (!isOpenAffair(view)) { report.rejected.push({ title: view.title, reason: view.vetoed ? '用户否掉了这件事' : '这件事已经了结或作废' }); continue; }
+    if (!isOpenAffair(view)) { report.rejected.push({ title: view.title, reason: view.vetoed ? '用户否掉了这件事' : '这件事已经落定或沉没' }); continue; }
     if (view.held) { report.rejected.push({ title: view.title, reason: '用户搁置了这件事' }); continue; }
     const patch = patchFrom(item, view);
-    if (patch.state === '可露' && !(patch.ways || view.ways).length) {
+    if (patch.state === '待浮现' && !(patch.ways || view.ways).length) {
       delete patch.state;
-      report.rejected.push({ title: view.title, reason: '标可露缺少露法，状态未改' });
+      report.rejected.push({ title: view.title, reason: '标待浮现缺少迹象，状态未改' });
     }
     if (Object.keys(patch).length <= 2) continue;
     affair.patches.push(patch);
@@ -278,20 +278,20 @@ export function applyLedgerDelta(base, ops, context = {}) {
       continue;
     }
     const patch = patchFrom(item, null);
-    patch.state ||= '萌生';
+    patch.state ||= '萌发';
     patch.horizon ||= '近';
-    if (patch.state === '可露' && !(patch.ways || []).length) patch.state = '进行';
+    if (patch.state === '待浮现' && !(patch.ways || []).length) patch.state = '上浮';
     const affair = { id: `a${++ledger.affairSeq}`, owner, origin: run.id, patches: [patch] };
     ledger.affairs.push(affair);
     views.set(affair.id, foldAffair(affair));
     counts.set(key, (counts.get(key) || 0) + 1);
     report.opened.push(affair.id);
   }
-  // 上次推演以来给过的那几拍：这一次对账后，那件事露过或了结了就算用上，否则记作没用上。
+  // 上次推演以来给过的那几拍：这一次对账后，那件事浮现或落定了就算用上，否则记作没用上。
   report.shown = []; report.unused = [];
   for (const beat of ledger.beats) {
     if (beat.check || beat.floor >= anchor.length) continue;
-    const used = ['露过', '了结'].includes(views.get(beat.affair)?.state);
+    const used = ['浮现', '落定'].includes(views.get(beat.affair)?.state);
     beat.check = { run: run.id, used };
     (used ? report.shown : report.unused).push(beat.affair);
   }
@@ -329,8 +329,8 @@ export function ledgerPromptSegment(raw, options = {}) {
     ? '\nuser_held 为 true 的是用户搁置的事，这一轮不要交回它的改动；user_edited 为 true 的标题是用户改过的，以它为准。' : '';
   const counts = ledgerCounts(views, options).map(entry => `${entry.owner.join('、')} ${entry.open}/${entry.limit}`).join('；');
   const given = ledger.beats.filter(beat => !beat.check).map(beat => `- ${beat.affair} 第 ${beat.floor} 层：${beat.way}`);
-  const beats = given.length ? `\n上次推演以来，这几件事的表现交给过正文（可以不用）。对照正文：写出来了，就把那件事标为露过；没写出来的照旧。\n${given.join('\n')}` : '';
-  return `【幕后账本】\n以下是此前推演记下、仍在进行的事（了结与作废的不再列出）。这是幕后记录，不等于正文已发生；与正文或用户修正冲突时以正文为准。沿用已有 id，只交回本轮有变化的事。\n上次推演停在第 ${Math.max(0, (last?.length || 1) - 1)} 层，此后的正文与记忆是本轮对账的依据。本轮至多 ${steps} 件事各走一步。\n每件事上限：CHAR 每人 ${limits.char} 件，其他人每人 ${limits.other} 件，两三人之间的事每组 ${limits.other} 件；满了先了结或作废一件才能新开。目前：${counts}。${userMarks}${vetoed}${beats}\n${JSON.stringify(affairs)}`;
+  const beats = given.length ? `\n上次推演以来，这几件事的表现交给过正文（可以不用）。对照正文：写出来了，就把那件事标为浮现；没写出来的照旧。\n${given.join('\n')}` : '';
+  return `【幕后账本】\n以下是此前推演记下、仍在进行的事（落定与沉没的不再列出）。这是幕后记录，不等于正文已发生；与正文或用户修正冲突时以正文为准。沿用已有 id，只交回本轮有变化的事。\n上次推演停在第 ${Math.max(0, (last?.length || 1) - 1)} 层，此后的正文与记忆是本轮对账的依据。本轮至多 ${steps} 件事各走一步。\n每件事上限：CHAR 每人 ${limits.char} 件，其他人每人 ${limits.other} 件，两三人之间的事每组 ${limits.other} 件；满了先落定或沉没一件才能新开。目前：${counts}。${userMarks}${vetoed}${beats}\n${JSON.stringify(affairs)}`;
 }
 
 // 世界页现有的三栏（此间一人／各自人间／关系暗涌）在窗改版前照旧显示：从账本里还在进行的事投影出来。

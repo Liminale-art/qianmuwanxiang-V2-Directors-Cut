@@ -935,7 +935,7 @@ test('fourth-wall generation preserves the 457 world checkpoint policy across re
 
 test('the ledger runs through real generation: opened, advanced by id, replaced on the same floor, withdrawn after deleting floors', async () => {
   const opening = fullPlan(BASIC);
-  const advance = { ...fullPlan(BASIC), affairs: [{ id: 'a1', step: 'ADVANCE_STEP：阿岚把核对好的账单交给掌柜。', state: '进行', date: '周四' }, { owner: ['老周'], title: '修收音机', step: '老周拆开了收音机后盖。' }] };
+  const advance = { ...fullPlan(BASIC), affairs: [{ id: 'a1', step: 'ADVANCE_STEP：阿岚把核对好的账单交给掌柜。', state: '上浮', date: '周四' }, { owner: ['老周'], title: '修收音机', step: '老周拆开了收音机后盖。' }] };
   const reroll = { ...fullPlan(BASIC), affairs: [{ id: 'a2', state: '搁置' }] };
   const e = fixture({ settings: BASIC, responses: [opening, advance, reroll, opening].map(plan => JSON.stringify(plan)) });
   e.store.plan = null;
@@ -973,8 +973,8 @@ test('the ledger runs through real generation: opened, advanced by id, replaced 
 
 test('a beat given to the prose is listed in the next real director request and checked off when the run marks it shown', async () => {
   const ripe = { ...fullPlan(BASIC) };
-  ripe.affairs = ripe.affairs.map((item, index) => index ? item : { ...item, state: '可露', ways: ['BEAT_WAY：阿岚把账单翻过去压在手下。'] });
-  const shown = { ...fullPlan(BASIC), affairs: [{ id: 'a1', state: '露过', step: '访客看见了账单背面的字。' }] };
+  ripe.affairs = ripe.affairs.map((item, index) => index ? item : { ...item, state: '待浮现', ways: ['BEAT_WAY：阿岚把账单翻过去压在手下。'] });
+  const shown = { ...fullPlan(BASIC), affairs: [{ id: 'a1', state: '浮现', step: '访客看见了账单背面的字。' }] };
   const e = fixture({ settings: BASIC, responses: [ripe, shown].map(plan => JSON.stringify(plan)) });
   e.store.plan = null;
   await e.c.generateDirectorPlan();
