@@ -15,6 +15,7 @@ import { captureDirectorSaveSnapshot } from '../features/director/qianmu-directo
 import { directorHostFixture } from './helpers/director-host-fixture.mjs';
 import { createDirectorNavigation } from '../features/director/qianmu-director-navigation.js';
 import * as ledger from '../features/director/qianmu-director-ledger.js';
+import * as intent from '../features/director/qianmu-director-intent.js';
 
 // Exercise the actual composition and generation functions up to the transport
 // boundary. Synthetic sentinels identify sources; no real model/network is used.
@@ -84,7 +85,7 @@ function fixture({ responses = [], providerMode = 'external', persisted } = {}) 
     geopoliticsEnabled: true, systemPrompt: creative.CREATIVE_SYSTEM_PROMPT, outputSchemaText: contract.createCreativeSchema(),
     contextOptions: { contextDepth: 5, includeChatHistory: true }, contextBudget: 100000,
     logHistory: [{ status: 'error', response: 'FAILED_LOG_ONLY', request: 'FAILED_LOG_ONLY_REQUEST' }] };
-  const c = vm.createContext({ ...ledger,
+  const c = vm.createContext({ ...ledger, ...intent,
     ...utils, ...contract, ...creative, ...promptCard, ...runtime, ...live,
     settings, MODULE_NAME: 'fixture', BLUEPRINT_REVISION: 453, DEFAULT_BLUEPRINT: creative.CREATIVE_BLUEPRINT,
     DEFAULT_SYSTEM_PROMPT: creative.CREATIVE_SYSTEM_PROMPT, JSON_SCHEMA_TEXT: contract.createCreativeSchema(),

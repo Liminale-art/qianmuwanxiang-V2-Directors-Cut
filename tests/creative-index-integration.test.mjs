@@ -16,6 +16,7 @@ import { captureDirectorSaveSnapshot } from '../features/director/qianmu-directo
 import { directorHostFixture } from './helpers/director-host-fixture.mjs';
 import { createDirectorNavigation } from '../features/director/qianmu-director-navigation.js';
 import * as ledger from '../features/director/qianmu-director-ledger.js';
+import * as intent from '../features/director/qianmu-director-intent.js';
 import { scheduleBeat } from '../features/director/qianmu-director-beat.js';
 
 const entry = await fs.readFile(new URL('../index.js', import.meta.url), 'utf8');
@@ -99,7 +100,7 @@ function fixture({ settings: overrides = {}, responses = [], duringWorldRead, me
     estimateTokens: value => Math.ceil(String(value).length / 4), hashText, isPlainObject, mergeDefaults, uniqueClean,
     creativeSectionGuidance, effectiveGuides, createCreativeSchema, normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity, recentInterludeHint,
     selectCreativeOptions: (value, options) => { selectionCount++; return selectCreativeOptions(value, { ...options, random: () => { randomCount++; return random(); } }); },
-    ...ledger,
+    ...ledger, ...intent,
     busy: false, cancelRequested: false, abortController: null, directorRun: null, directorLiveLog: null, activeTab: 'dashboard', MODAL_ID: 'panel',
     directorLeaveGuard: null, directorHostState: directorHostFixture().state, directorAutoRefresh: null, directorNavigation: null, createDirectorNavigation,
     directorUnconfirmedSaves: new WeakMap(), captureCurrentChatSource, createDirectorLeaveGuard, captureDirectorSaveSnapshot,
@@ -987,4 +988,18 @@ test('a beat given to the prose is listed in the next real director request and 
   assert.match(e.requests[1].messages[1].content, /交给过正文[\s\S]*- a1 第 3 层：BEAT_WAY/);
   assert.deepEqual(plain(e.store.ledger.beats.map(item => [item.affair, item.floor, item.check])), [['a1', 3, { run: 'r2', used: true }]]);
   assert.deepEqual(plain(e.settings.logHistory.at(-1).ledger.shown), ['a1']);
+});
+
+test('the director intent reaches the real request before the script, and its pace caps the run on save', async () => {
+  const ripe = { ...fullPlan(BASIC) };
+  ripe.affairs = ripe.affairs.map(item => ({ ...item, state: '待浮现', ways: ['她把账单翻了过去。'] }));
+  const e = fixture({ settings: BASIC, responses: [JSON.stringify(ripe)] });
+  e.store.plan = null;
+  e.store.directorIntent = { tone: 'INTENT_TONE：日常里带一点苦', avoid: 'INTENT_AVOID：不要有人死去', pace: '慢热', frequency: '多' };
+  await e.c.generateDirectorPlan();
+  assert.equal(e.settings.logHistory.at(-1).status, 'success');
+  const text = e.requests[0].messages[1].content;
+  assert.match(text, /【这个故事】[\s\S]*基调：INTENT_TONE[\s\S]*不要的走向：INTENT_AVOID[\s\S]*【编剧方案】/);
+  assert.doesNotMatch(text, /慢热|浮现频率/);
+  assert.equal(ledger.ledgerAffairs(e.store.ledger).filter(view => view.state === '待浮现').length, 1, '慢热：一轮只新标一件待浮现');
 });

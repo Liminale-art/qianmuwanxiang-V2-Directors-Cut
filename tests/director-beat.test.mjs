@@ -9,7 +9,7 @@ const chatOf = (count, say = i => `第${i}层`) => Array.from({ length: count },
 
 function run(ledger, chat, ops) {
   const prepared = prepareLedgerRun(ledger, chat);
-  return applyLedgerDelta(prepared.base, ops, { ...names, anchor: prepared.anchor, date: '三月初' }).ledger;
+  return applyLedgerDelta(prepared.base, ops, { ...names, anchor: prepared.anchor, date: '三月初', ripePerRun: 3 }).ledger;   // 夹具一次标三件待浮现：按紧凑的上限
 }
 
 // 三件待浮现的事：林岚的（优先 1）、老周的、老周与小满之间的；另有一件没标待浮现的。

@@ -13762,6 +13762,16 @@ html body :is(#story-director-modal, #sd-reader-portal, #qianmu-notes-panel-laye
   color: var(--sd-muted);
 }
 #story-director-modal .sd-plan-section .sd-npc-emotion { flex: 0 0 auto; width: max-content; max-width: 100%; min-width: 0; font-size: var(--qm-type-body); }
+/* 导演意图：编剧卡最上面「这个故事」一段。 */
+#story-director-modal .sd-intent { display: grid; gap: 10px; margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--sd-border); }
+#story-director-modal .sd-intent .sd-field-head h3 { margin: 0; }
+#story-director-modal .sd-intent-field { display: grid; gap: 4px; min-width: 0; }
+#story-director-modal :is(.sd-intent-field, .sd-intent-choice) > span { color: var(--sd-muted); font-size: var(--qm-type-caption); line-height: 1.5; }
+#story-director-modal textarea.sd-intent-text { width: 100%; height: 4.6em; min-height: 3.4em; max-height: 40vh; margin: 0; padding: 7px 10px; line-height: 1.6; resize: vertical; box-sizing: border-box; }
+#story-director-modal .sd-intent-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+#story-director-modal .sd-intent-choice > span { flex: 0 0 4.5em; }
+#story-director-modal .sd-intent-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+#story-director-modal .sd-intent-guard { justify-self: start; }
 /* 窗：一人一行，原地展开后每件事一行；点开是来龙去脉与给过正文的那几拍。 */
 #story-director-modal .sd-ledger-lead { margin: 0; color: var(--sd-muted); font-size: var(--qm-type-caption); line-height: 1.5; overflow-wrap: anywhere; }
 #story-director-modal .sd-ledger-affair { display: block; padding: 9px 0; border-top: 1px solid var(--sd-border); }

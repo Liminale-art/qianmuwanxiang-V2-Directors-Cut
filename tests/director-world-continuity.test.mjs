@@ -15,6 +15,7 @@ import { captureDirectorSaveSnapshot } from '../features/director/qianmu-directo
 import { directorHostFixture } from './helpers/director-host-fixture.mjs';
 import { createDirectorNavigation } from '../features/director/qianmu-director-navigation.js';
 import * as ledger from '../features/director/qianmu-director-ledger.js';
+import * as intent from '../features/director/qianmu-director-intent.js';
 import { scheduleBeat } from '../features/director/qianmu-director-beat.js';
 
 // Execute the real loader, input composition, generation, merge and clear
@@ -84,7 +85,7 @@ function fixture({ responses = [], providerMode = 'external', persisted, chat, s
   ] };
   const settings = { enabled: true, providerMode, streamEnabled: true, parallelSceneEnabled: false, interludeEnabled: false, geopoliticsEnabled: true,
     systemPrompt: creative.CREATIVE_SYSTEM_PROMPT, outputSchemaText: contract.createCreativeSchema(), contextOptions: { contextDepth: 8, includeChatHistory: true }, contextBudget: 100000, logHistory: [] };
-  const c = vm.createContext({ ...ledger, scheduleBeat,
+  const c = vm.createContext({ ...ledger, ...intent, scheduleBeat,
     ...utils, ...contract, ...creative, ...promptCard, ...runtime, ...live,
     settings, MODULE_NAME: 'fixture', BLUEPRINT_REVISION: 456, DEFAULT_BLUEPRINT: creative.CREATIVE_BLUEPRINT,
     DEFAULT_SYSTEM_PROMPT: creative.CREATIVE_SYSTEM_PROMPT, JSON_SCHEMA_TEXT: contract.createCreativeSchema(),

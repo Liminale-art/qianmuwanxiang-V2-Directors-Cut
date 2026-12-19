@@ -11,6 +11,7 @@ export const LEDGER_OPEN_STATES = Object.freeze(['萌发', '上浮', '搁置', '
 export const LEDGER_HORIZONS = Object.freeze(['近', '中', '远']);
 export const LEDGER_LIMITS = Object.freeze({ char: 4, other: 2, min: 1, max: 8 });
 export const LEDGER_STEPS_PER_RUN = 3;
+export const LEDGER_RIPE_PER_RUN = 2;   // 每轮至多新标几件待浮现（导演意图的节奏：慢热 1／适中 2／紧凑 3）
 export const LEDGER_INITIAL_MIN = 3;
 const OPENING_STATES = new Set(['萌发', '上浮', '待浮现']);
 // 界面上显示的状态词集中在这里，措辞定了只改这一处（推演提示词与正文注入另随同一批改）。
@@ -247,6 +248,8 @@ export function applyLedgerDelta(base, ops, context = {}) {
     const priority = sanitizePriority(item.priority); if (priority && priority !== view?.priority) patch.priority = priority;
     return patch;
   };
+  const ripeLimit = Number(context.ripePerRun) || LEDGER_RIPE_PER_RUN;
+  let ripeMarked = 0;
   const opens = [];
   for (const item of Array.isArray(ops) ? ops : []) {
     if (!isObject(item)) continue;
@@ -259,6 +262,10 @@ export function applyLedgerDelta(base, ops, context = {}) {
     if (patch.state === '待浮现' && !(patch.ways || view.ways).length) {
       delete patch.state;
       report.rejected.push({ title: view.title, reason: '标待浮现缺少迹象，状态未改' });
+    }
+    if (patch.state === '待浮现' && ++ripeMarked > ripeLimit) {
+      delete patch.state;
+      report.rejected.push({ title: view.title, reason: `本轮新标待浮现已满 ${ripeLimit} 件，状态未改` });
     }
     if (Object.keys(patch).length <= 2) continue;
     affair.patches.push(patch);
@@ -280,7 +287,7 @@ export function applyLedgerDelta(base, ops, context = {}) {
     const patch = patchFrom(item, null);
     patch.state ||= '萌发';
     patch.horizon ||= '近';
-    if (patch.state === '待浮现' && !(patch.ways || []).length) patch.state = '上浮';
+    if (patch.state === '待浮现' && (!(patch.ways || []).length || ++ripeMarked > ripeLimit)) patch.state = '上浮';
     const affair = { id: `a${++ledger.affairSeq}`, owner, origin: run.id, patches: [patch] };
     ledger.affairs.push(affair);
     views.set(affair.id, foldAffair(affair));
@@ -311,7 +318,7 @@ export function ledgerCounts(views, options = {}) {
 // 推演请求里的账本段：只发还在进行的事，每件带最近几步。
 export function ledgerPromptSegment(raw, options = {}) {
   const ledger = normalizeLedger(raw), all = ledger.affairs.map(foldAffair), views = all.filter(isOpenAffair);
-  const limits = normalizeLedgerLimits(options.limits), steps = Number(options.stepsPerRun) || LEDGER_STEPS_PER_RUN;
+  const limits = normalizeLedgerLimits(options.limits), steps = Number(options.stepsPerRun) || LEDGER_STEPS_PER_RUN, ripe = Number(options.ripePerRun) || LEDGER_RIPE_PER_RUN;
   const vetoedTitles = all.filter(view => view.vetoed).map(view => `- ${view.owner.join('、')}：${view.title}`);
   const vetoed = vetoedTitles.length ? `\n用户否掉了下面这些事，不要再开出来，也不要换个说法再开：\n${vetoedTitles.join('\n')}` : '';
   if (!views.length) {
@@ -330,7 +337,7 @@ export function ledgerPromptSegment(raw, options = {}) {
   const counts = ledgerCounts(views, options).map(entry => `${entry.owner.join('、')} ${entry.open}/${entry.limit}`).join('；');
   const given = ledger.beats.filter(beat => !beat.check).map(beat => `- ${beat.affair} 第 ${beat.floor} 层：${beat.way}`);
   const beats = given.length ? `\n上次推演以来，这几件事的表现交给过正文（可以不用）。对照正文：写出来了，就把那件事标为浮现；没写出来的照旧。\n${given.join('\n')}` : '';
-  return `【幕后账本】\n以下是此前推演记下、仍在进行的事（落定与沉没的不再列出）。这是幕后记录，不等于正文已发生；与正文或用户修正冲突时以正文为准。沿用已有 id，只交回本轮有变化的事。\n上次推演停在第 ${Math.max(0, (last?.length || 1) - 1)} 层，此后的正文与记忆是本轮对账的依据。本轮至多 ${steps} 件事各走一步。\n每件事上限：CHAR 每人 ${limits.char} 件，其他人每人 ${limits.other} 件，两三人之间的事每组 ${limits.other} 件；满了先落定或沉没一件才能新开。目前：${counts}。${userMarks}${vetoed}${beats}\n${JSON.stringify(affairs)}`;
+  return `【幕后账本】\n以下是此前推演记下、仍在进行的事（落定与沉没的不再列出）。这是幕后记录，不等于正文已发生；与正文或用户修正冲突时以正文为准。沿用已有 id，只交回本轮有变化的事。\n上次推演停在第 ${Math.max(0, (last?.length || 1) - 1)} 层，此后的正文与记忆是本轮对账的依据。本轮至多 ${steps} 件事各走一步，至多 ${ripe} 件新标为待浮现。\n每件事上限：CHAR 每人 ${limits.char} 件，其他人每人 ${limits.other} 件，两三人之间的事每组 ${limits.other} 件；满了先落定或沉没一件才能新开。目前：${counts}。${userMarks}${vetoed}${beats}\n${JSON.stringify(affairs)}`;
 }
 
 // 世界页现有的三栏（此间一人／各自人间／关系暗涌）在窗改版前照旧显示：从账本里还在进行的事投影出来。

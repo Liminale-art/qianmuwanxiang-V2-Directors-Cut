@@ -338,6 +338,7 @@
     "features/director/qianmu-director-ledger.js",
     "features/director/qianmu-director-beat.js",
     "features/director/qianmu-director-window.js",
+    "features/director/qianmu-director-intent.js",
     "features/director/qianmu-director-leave-guard.js",
     "features/director/qianmu-director-navigation.js",
     "features/director/qianmu-director-host-state.js",
