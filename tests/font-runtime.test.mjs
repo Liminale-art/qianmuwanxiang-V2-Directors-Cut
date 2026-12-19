@@ -332,7 +332,7 @@ test('an opaque sanitizer NetworkError is translated to an actionable hint while
   await f.runtime.sync(state([{ id: 'bad', source: { kind: 'local' }, faces: [{ weight: '400', style: 'normal', urls: [] }] }], { body: choice('bad') }));
   const last = f.statuses.at(-1);
   assert.equal(last.status, 'error');
-  assert.match(last.message, /无法解码此字体文件.*woff2/su);
+  assert.match(last.message, /浏览器解码不了这个字体.*WOFF2/su);
   assert.equal(last.detail, 'A network error occurred.');
   assert.equal(f.css(), '', 'the native appearance is retained'); f.runtime.dispose();
 });

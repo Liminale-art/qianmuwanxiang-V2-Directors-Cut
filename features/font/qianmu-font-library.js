@@ -223,7 +223,7 @@ export function createFontLibrary({ getOwner, save, resolveNamespace, isCurrent,
       const guard = () => { assertCurrent(token); if (owner.fontLibrary !== original) throw new Error('字体库已变化，未覆盖新的选择'); };
       // 进度记在模块里并报给当前打开的那个界面：导入途中关掉面板再打开，新界面接着显示同一条进度。
       const progress = (phase, value) => { if (!current(token)) return; liveProgress = value ? { phase, ...value } : null; view?.setProgress?.(liveProgress); };
-      let next, revealFontId = '', editedFontId = '', imported = false, matchResult = null;
+      let next, revealFontId = '', editedFontId = '', imported = false, matchResult = null, localFailures = null;
       if (type === 'add-web' || type === 'edit-web') {
         const tags = payload.tags === undefined ? undefined : fontLibraryTags(payload.tags);
         const name = fontInputName(payload.name);
@@ -267,13 +267,20 @@ export function createFontLibrary({ getOwner, save, resolveNamespace, isCurrent,
           return { name: fontInputName(value.name), tags: fontLibraryTags(value.tags === undefined ? [] : value.tags) };
         });
         next = read();
+        // 一款加不进不挡住其余的；全部加不进才报错，报出是哪几个文件。
+        const failed = [];
         for (const [index, file] of files.entries()) {
-          const item = await localReader(file, { FontFace }); guard();
-          if (details[index]) item.record = { ...item.record, ...details[index], name: details[index].name || item.record.name };
-          validateFontRecord(item.record);
+          let item;
+          try {
+            item = await localReader(file, { FontFace }); guard();
+            if (details[index]) item.record = { ...item.record, ...details[index], name: details[index].name || item.record.name };
+            validateFontRecord(item.record);
+          } catch (error) { guard(); failed.push(`${String(file?.name || '本地字体')}：${error?.message || '无法读取'}`); continue; }
           next = await stageLocal(item.record, item.bytes, next, guard);
           await yieldTask(); guard();
         }
+        if (failed.length === files.length) throw new Error(failed.join('\n'));
+        if (failed.length) localFailures = failed;
         revealFontId = next.fonts.find(font => !read().fonts.some(previous => previous.id === font.id))?.id || '';
       } else if (type === 'match-local') {
         // C-15: a local font's id is the SHA-256 of its bytes, so a file chosen
@@ -289,8 +296,8 @@ export function createFontLibrary({ getOwner, save, resolveNamespace, isCurrent,
         next = read(); matchResult = { matched: [], unmatched: [] };
         const locals = next.fonts.filter(font => font.source.kind === 'local');
         for (const [index, file] of files.entries()) {
-          let item = null;
-          try { item = await localReader(file, { FontFace }); } catch { item = null; }
+          let item = null, problem = '';
+          try { item = await localReader(file, { FontFace }); } catch (error) { item = null; problem = error?.message || '无法读取这个字体文件'; }
           guard();
           const id = item ? await localId(item.bytes) : ''; guard();
           const existing = id && locals.find(font => font.id === id);
@@ -299,7 +306,7 @@ export function createFontLibrary({ getOwner, save, resolveNamespace, isCurrent,
             matchResult.matched.push({ index, id: existing.id, name: existing.name });
           } else {
             const hint = locals.find(font => font.source.fileName && font.source.fileName === String(file?.name || ''));
-            matchResult.unmatched.push(hint ? { index, name: hint.name, tags: [...hint.tags] } : { index });
+            matchResult.unmatched.push({ index, ...(hint ? { name: hint.name, tags: [...hint.tags] } : {}), ...(problem ? { problem } : {}) });
           }
           await yieldTask(); guard();
         }
@@ -400,7 +407,7 @@ export function createFontLibrary({ getOwner, save, resolveNamespace, isCurrent,
           }
         } else { view?.render(); await sync(); }
       }
-      return { ...(revealFontId ? { revealFontId } : {}), ...(editedFontId ? { editedFontId } : {}), ...(matchResult ? { matchResult } : {}) };
+      return { ...(revealFontId ? { revealFontId } : {}), ...(editedFontId ? { editedFontId } : {}), ...(matchResult ? { matchResult } : {}), ...(localFailures ? { localFailures } : {}) };
     } catch (error) {
       error.userMessage ||= error.message || '字体操作未完成，请保留原资料后重试';
       throw error;

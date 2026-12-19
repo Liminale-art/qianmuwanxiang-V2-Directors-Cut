@@ -102,7 +102,7 @@ function cardTools(state, entry, selected, view = {}) {
 }
 function localUploadDialog(view) {
     if (!array(view.localUploads).length) return '';
-    return `<div class="qm-font-local-layer" data-font-local-layer><section class="sd-card qm-font-local-dialog" data-font-local-dialog role="dialog" aria-modal="true" aria-label="上传本地字体"><h3>上传本地字体</h3><div class="qm-font-local-files">${view.localUploads.map((item, index) => `<div class="qm-font-local-file"><p title="${escape(item.fileName)}">${escape(item.fileName)}</p><label>名称<input data-font-local-name="${index}" value="${escape(item.name)}" maxlength="160" aria-label="第 ${index + 1} 款字体名称"></label><div class="qm-font-local-tag-field"><span>标签</span>${tagEditor(`local-${index}`, `<input data-font-local-tags="${index}" value="${escape(item.tags)}" maxlength="2623" placeholder="如：宋体,黑体，多个标签用逗号分隔" aria-label="第 ${index + 1} 款字体标签">`)}</div></div>`).join('')}</div><footer><button type="button" class="sd-btn" data-font-action="local-cancel">取消</button><button type="button" class="sd-btn" data-font-action="local-confirm">加入字体库</button></footer></section></div>`;
+    return `<div class="qm-font-local-layer" data-font-local-layer><section class="sd-card qm-font-local-dialog" data-font-local-dialog role="dialog" aria-modal="true" aria-label="上传本地字体"><h3>上传本地字体</h3><div class="qm-font-local-files">${view.localUploads.map((item, index) => `<div class="qm-font-local-file${item.problem ? ' is-failed' : ''}"><div class="qm-font-local-file-head"><p title="${escape(item.fileName)}">${escape(item.fileName)}</p><button type="button" class="qm-font-local-remove" data-font-action="local-remove" data-font-local-index="${index}" title="移除" aria-label="移除 ${escape(item.fileName)}"><i class="fa-solid fa-xmark"></i></button></div>${item.problem ? `<p class="qm-font-local-problem" role="alert">${escape(item.problem)}</p></div>` : `<label>名称<input data-font-local-name="${index}" value="${escape(item.name)}" maxlength="160" aria-label="第 ${index + 1} 款字体名称"></label><div class="qm-font-local-tag-field"><span>标签</span>${tagEditor(`local-${index}`, `<input data-font-local-tags="${index}" value="${escape(item.tags)}" maxlength="2623" placeholder="如：宋体,黑体，多个标签用逗号分隔" aria-label="第 ${index + 1} 款字体标签">`)}</div></div>`}`).join('')}</div><footer><button type="button" class="sd-btn" data-font-action="local-cancel">取消</button><button type="button" class="sd-btn" data-font-action="local-confirm"${view.localUploads.some(item => !item.problem) ? '' : ' disabled'}>加入字体库</button></footer></section></div>`;
 }
 export function sortFontLibraryEntries(state = {}) {
     const pinned = new Map(strings(state.pinnedIds).map((id, index) => [id, index])), direction = state.sortOrder === 'desc' ? -1 : 1;
@@ -138,7 +138,7 @@ export function renderFontLibrary(state = {}, view = {}) {
       <details class="sd-card qm-font-add"${(view.addOpen ?? !array(state.entries).length) ? ' open' : ''}><summary><b>添加字体</b>${view.editWebId ? `<div class="qm-font-add-actions">${iconButton('cancel-web', 'fa-xmark', '取消编辑字体')}</div>` : ''}</summary><div class="qm-font-web">
       <div class="qm-font-web-label"><label for="qm-font-web-name">名称</label><div class="qm-font-name-input"><input id="qm-font-web-name" data-font-web-name type="text" maxlength="160" placeholder="可选，留空使用字体名" autocomplete="off" value="${escape(view.webName || '')}">${iconButton('add-web', 'fa-check', view.editWebId ? '保存字体修改' : '加入字体库', canSubmitWeb(view) ? '' : 'disabled', 'qm-font-field-action')}</div></div>
       <div class="qm-font-web-label"><span>字体链接</span><textarea data-font-web-source aria-label="字体链接" rows="3" placeholder="${view.editWebId && view.editWebSourceMissing ? '留空保留当前来源；替换时粘贴新链接' : '字体文件链接、字体 CSS 链接、@import 或 @font-face'}" spellcheck="false">${escape(view.webSource || '')}</textarea></div><div class="qm-font-web-label"><span>标签</span>${tagEditor('web', `<input data-font-web-tags type="text" maxlength="2623" placeholder="如：宋体,黑体，多个标签用逗号分隔" value="${escape(view.webTags || '')}" aria-label="字体标签">`)}</div></div>
-      <div class="qm-font-imports"><label class="sd-btn qm-font-file-pick" title="上传本地字体">上传本地字体<input class="sd-reader-native-file" type="file" data-font-file="local" accept=".woff2,.woff,.ttf,.otf" aria-label="上传本地字体" multiple></label><label class="sd-btn qm-font-file-pick" title="导入字体包">导入字体包<input class="sd-reader-native-file" type="file" data-font-file="import" accept=".zip,application/zip,.json,application/json" aria-label="导入字体包"></label></div>
+      <div class="qm-font-imports"><label class="sd-btn qm-font-file-pick" title="上传本地字体">上传本地字体<input class="sd-reader-native-file" type="file" data-font-file="local" accept=".woff2,.woff,.ttf,.otf,.ttc,.otc" aria-label="上传本地字体" multiple></label><label class="sd-btn qm-font-file-pick" title="导入字体包">导入字体包<input class="sd-reader-native-file" type="file" data-font-file="import" accept=".zip,application/zip,.json,application/json" aria-label="导入字体包"></label></div>
       </details>
       <section class="sd-card qm-font-preview-editor"><div class="qm-font-field-head"><span>预览文案</span><label class="sd-icon-btn qm-font-icon qm-font-size-pick" title="预览字号">${icon('font-preview-size')}<select data-font-preview-size aria-label="预览字号">${previewSize.values.includes(previewSize.value) ? '' : `<option value="${previewSize.value}" selected disabled>当前 ${previewSize.value}px</option>`}${options(previewSize.values, previewSize.value, value => `${value}px`)}</select></label></div><input data-font-preview type="text" maxlength="500" value="${escape(state.previewText || FONT_LIBRARY_PREVIEW_TEXT)}" aria-label="预览文案">${renderProgress(view.progress)}</section>
       <div class="sd-reader-lib-bar qm-font-toolbar"><input type="search" class="sd-reader-search" data-font-search value="${escape(view.query || '')}" placeholder="搜索字体 / 标签" aria-label="搜索字体">${iconButton('manage', 'font-manage', view.managing ? '退出多选' : '多选', `aria-expanded="${!!view.managing}"`, `sd-reader-batch-mode${view.managing ? ' active' : ''}`)}<label class="sd-icon-btn qm-font-icon qm-font-sort-pick" title="按名称或添加时间排序；置顶顺序不变">${icon('fa-arrow-down-wide-short')}<select data-font-sort-order aria-label="字体排序">${options(Object.keys(sortLabels), sortValue(state), value => sortLabels[value])}</select></label></div>
@@ -258,7 +258,7 @@ export function createFontLibraryView({ root, getState, onAction, onVisibleFonts
         }
         if (!managing || !selected.size) { const editor = q('[data-font-bulk-editor]'); if (editor) editor.hidden = true; bulk = false; if (tagTarget === 'bulk') closeTags(); }
     }
-    function renderCards(current = state()) { if (disposed) return; const host = q('[data-font-cards]'); if (!host) return; closeTags(); const library = q('.qm-font-library'); if (library) library.style.paddingBottom = ''; page = selectFontLibraryPage(current, viewState()).page; host.innerHTML = renderFontLibraryCards(current, viewState()); setBusy(busy); selection(current); samples(true, current); }
+    function renderCards(current = state()) { if (disposed) return; const host = q('[data-font-cards]'); if (!host) return; closeTags(); page = selectFontLibraryPage(current, viewState()).page; host.innerHTML = renderFontLibraryCards(current, viewState()); setBusy(busy); selection(current); samples(true, current); }
     // A page turn replaces only the cards; bring the first card back into view
     // instead of leaving the reader stranded at the previous page's bottom.
     function scrollToCards() {
@@ -294,12 +294,10 @@ export function createFontLibraryView({ root, getState, onAction, onVisibleFonts
             card.setAttribute('data-font-revealed', 'true');
             if (body && card.getBoundingClientRect && body.getBoundingClientRect) {
                 const rect = card.getBoundingClientRect(), bounds = body.getBoundingClientRect(), height = body.clientHeight || bounds.height;
-                const top = Math.max(0, body.scrollTop + rect.top - bounds.top - (body.clientTop || 0) - Math.max(0, (height - rect.height) / 2));
-                // Give a last-page card enough trailing room to center within this panel only.
-                const library = q('.qm-font-library');
-                const contentBottom = library?.getBoundingClientRect ? body.scrollTop + library.getBoundingClientRect().bottom - bounds.top - (body.clientTop || 0) : body.scrollHeight;
-                if (library) library.style.paddingBottom = `${Math.ceil(Math.max(0, top + height - contentBottom))}px`;
-                body.scrollTop = top;
+                const centered = Math.max(0, body.scrollTop + rect.top - bounds.top - (body.clientTop || 0) - Math.max(0, (height - rect.height) / 2));
+                // 靠近列表底部的卡片居中不了就停在能滚到的最底，不在列表下面垫空白。
+                const bottom = Math.max(0, (Number(body.scrollHeight) || 0) - height);
+                body.scrollTop = Number(body.scrollHeight) > 0 ? Math.min(centered, bottom) : centered;
             }
         }
         return true;
@@ -307,15 +305,15 @@ export function createFontLibraryView({ root, getState, onAction, onVisibleFonts
     function revealFont(id) { return locateFont(id, { reveal: true }); }
     async function dispatch(type, payload = {}, { refresh = true, exclusive = true } = {}) {
         if (disposed || (exclusive && busy)) return; if (exclusive) setBusy(true); message('');
-        try { const result = await onAction({ type, ...payload }); if (!disposed && refresh) { if (type === 'add-web' || type === 'edit-web') clearWebDraft(payload); if (type === 'add-local') localUploads = []; if (type === 'update-fonts' && 'name' in payload && payload.ids?.[0] === renameId) { renameId = ''; renameDraft = ''; renameTags = ''; } if (type === 'set-sort-order') page = 0; if (result?.revealFontId) revealFont(result.revealFontId); else if (type !== 'set-font-pinned' || !locateFont(payload.id)) render(); } }
+        try { const result = await onAction({ type, ...payload }); if (!disposed && refresh) { if (type === 'add-web' || type === 'edit-web') clearWebDraft(payload); if (type === 'add-local') localUploads = []; if (type === 'add-local' && Array.isArray(result?.localFailures) && result.localFailures.length) message(`有 ${result.localFailures.length} 款没有加入：${result.localFailures.join('；')}`, { error: true }); if (type === 'update-fonts' && 'name' in payload && payload.ids?.[0] === renameId) { renameId = ''; renameDraft = ''; renameTags = ''; } if (type === 'set-sort-order') page = 0; if (result?.revealFontId) revealFont(result.revealFontId); else if (type !== 'set-font-pinned' || !payload.pinned || !locateFont(payload.id)) render(); } }
         catch (error) { if (!disposed) { if (type === 'set-enabled') { const enabled = q('[data-font-enabled]'); if (enabled) enabled.checked = getState().enabled !== false; } if (type === 'set-sort-order') { const order = q('[data-font-sort-order]'); if (order) order.value = sortValue(getState()); } message(error?.userMessage || '操作未完成，请检查输入或稍后重试。', { error: true }); } }
         finally { if (exclusive) { busy = false; if (!disposed) setBusy(false); } }
     }
     // C-15: files already in the library (same bytes, e.g. added on another
     // device) are matched silently by the host; only the rest need a name.
     function openLocalDialog(files, unmatched) {
-        localUploads = (unmatched || files.map((_file, index) => ({ index }))).map(({ index, name, tags }) => { const file = files[index]; return { file, fileName: file.name, name: name || String(file.name || '').replace(/\.(?:woff2?|ttf|otf)$/i, '').slice(0, 160), tags: Array.isArray(tags) ? tags.join(', ') : '' }; });
-        closePopovers(); render(); if (localUploads.length) q('[data-font-local-name="0"]')?.focus();
+        localUploads = (unmatched || files.map((_file, index) => ({ index }))).map(({ index, name, tags, problem }) => { const file = files[index]; return { file, fileName: file.name, ...(typeof problem === 'string' && problem ? { problem } : {}), name: name || String(file.name || '').replace(/\.(?:woff2?|ttf|otf|ttc|otc)$/i, '').slice(0, 160), tags: Array.isArray(tags) ? tags.join(', ') : '' }; });
+        closePopovers(); render(); if (localUploads.length) (q('[data-font-local-name]') || q('[data-font-action="local-remove"]'))?.focus();
     }
     async function pickLocal(files) {
         if (typeof matchLocal !== 'function') return openLocalDialog(files);
@@ -374,7 +372,7 @@ export function createFontLibraryView({ root, getState, onAction, onVisibleFonts
         const navigation = target.closest?.('[data-font-action]'); if (navigation?.closest?.('.qm-font-add>summary') || target.closest?.('.qm-font-add-actions')) event.preventDefault?.(); if (navigation?.dataset.fontAction === 'back') return onBack?.();
         if (busy) return;
         if (target.matches?.('[data-font-local-layer]')) return cancelLocal();
-        if (localUploads.length && !target.closest?.('[data-font-local-dialog]') && !['local-confirm', 'local-cancel'].includes(navigation?.dataset.fontAction)) return;
+        if (localUploads.length && !target.closest?.('[data-font-local-dialog]') && !['local-confirm', 'local-cancel', 'local-remove'].includes(navigation?.dataset.fontAction)) return;
         closeTagsOutside(target);
         collapseOutside(target);
         const selectedCard = target.closest?.('.qm-font-card'); if (managing && selectedCard) { toggleCard(selectedCard); return; }
@@ -396,7 +394,8 @@ export function createFontLibraryView({ root, getState, onAction, onVisibleFonts
         if (action === 'tags') return toggleTagPanel(button.dataset.fontTagTarget);
         if (action === 'tag-toggle') return toggleTag(button.dataset.fontTagTarget, button.dataset.fontTag);
         if (action === 'local-cancel') return cancelLocal();
-        if (action === 'local-confirm' && localUploads.length) return dispatch('add-local', { files: localUploads.map(item => item.file), metadata: localUploads.map(item => ({ name: item.name, tags: parseTags(item.tags) })) });
+        if (action === 'local-remove') { const index = Number(button.dataset.fontLocalIndex); if (busy || !localUploads[index]) return; if (localUploads.length === 1) return cancelLocal(); localUploads.splice(index, 1); render(); q(`[data-font-action="local-remove"][data-font-local-index="${Math.min(index, localUploads.length - 1)}"]`)?.focus({ preventScroll: true }); return; }
+        if (action === 'local-confirm' && localUploads.some(item => !item.problem)) { const ready = localUploads.filter(item => !item.problem); return dispatch('add-local', { files: ready.map(item => item.file), metadata: ready.map(item => ({ name: item.name, tags: parseTags(item.tags) })) }); }
         if (action === 'weight') { const pop = qa('[data-font-weight-pop]').find(node => node.dataset.fontWeightPop === button.dataset.fontId); if (pop) { const opening = pop.hidden; closePopovers(); pop.hidden = !opening; button.setAttribute('aria-expanded', String(opening)); if (opening) pop.querySelector('input,button')?.focus(); } return; }
         closePopovers();
         if (action === 'more' || action === 'apply') return toggleTool(button.dataset.fontId, action);

@@ -22,7 +22,7 @@ export const FONT_SOURCE_LIMITS = Object.freeze({
 });
 
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-const FORMATS = new Set(['woff', 'woff2', 'truetype', 'opentype']);
+const FORMATS = new Set(['woff', 'woff2', 'truetype', 'opentype', 'collection']);
 const textEncoder = new TextEncoder();
 const fail = (message) => { throw new Error(message); };
 const object = (value) => value && typeof value === 'object' && !Array.isArray(value);
@@ -418,7 +418,13 @@ export function validateLocalFontHeader(value, byteLength) {
             const offset = 12 + i * 16;
             if (view.getUint32(offset + 8) + view.getUint32(offset + 12) > byteLength) fail('字体文件表超出边界');
         }
-    } else fail('仅支持 WOFF、WOFF2、TTF 和 OTF 字体文件');
+    } else if (signature === 'ttcf') {
+        // 字体集（TTC／OTC）：浏览器用其中第一款。
+        format = 'collection';
+        const count = view.getUint32(8);
+        if (!count || count > 256 || 12 + count * 4 > bytes.length) fail('字体文件表不完整');
+        for (let i = 0; i < count; i += 1) if (view.getUint32(12 + i * 4) + 12 > byteLength) fail('字体文件表超出边界');
+    } else fail('仅支持 WOFF、WOFF2、TTF、OTF 和 TTC 字体文件');
     return { format, byteLength };
 }
 
@@ -473,10 +479,10 @@ function localFontDescriptors(bytes, format) {
 // browser's own sanitizer (OTS) will accept the file. A single real decode here
 // rejects a file that would otherwise import cleanly and then fail at paint time
 // with an opaque DOMException. Skipped when no FontFace is injected (pure tests).
-export const FONT_DECODE_HINT = '浏览器无法解码此字体文件（可能字体表结构异常或文件过大），请尝试转换为 woff2 或换来源';
-export function describeFontDecodeError(error) {
-    const raw = (error?.message || error?.name || '').toString().slice(0, 160);
-    return raw ? `${FONT_DECODE_HINT}（${raw}）` : FONT_DECODE_HINT;
+// 浏览器只给一句「Invalid font data」，具体哪张表坏了它不说，所以不附原文。
+export const FONT_DECODE_HINT = '浏览器解码不了这个字体，自动修复后仍不行（多半是字体里的字符映射或字宽数据损坏）；可以用字体工具重新导出为 TTF 或 WOFF2 再试';
+export function describeFontDecodeError() {
+    return FONT_DECODE_HINT;
 }
 async function assertFontDecodes(bytes, FontFaceClass) {
     if (typeof FontFaceClass !== 'function') return;
@@ -518,7 +524,108 @@ export function repairLocalFontBytes(value) {
         view.setUint32(entry + 4, sum);
         repaired.push('vhea');
     }
+    repairHeaderFields(bytes, view, count, repaired);
     return { bytes, repaired };
+}
+
+// 单个版本号或标记字段写错时，Chrome 的字体检查会拒掉整款字体（2026-12-19 用改坏的字体实测：head 魔数、loca 格式、
+// hhea／name／post／OS/2 版本）。这些字段只有一种合理写法，就地改正、改过的表重算校验和；本来就对的不动。
+function repairHeaderFields(bytes, view, count, repaired) {
+    const tables = new Map();
+    for (let index = 0; index < count; index += 1) {
+        const entry = 12 + index * 16, tag = String.fromCharCode(...bytes.subarray(entry, entry + 4));
+        const offset = view.getUint32(entry + 8), length = view.getUint32(entry + 12);
+        if (offset + length <= bytes.byteLength) tables.set(tag, { entry, offset, length });
+    }
+    const touched = new Set();
+    const fix = (tag, at, size, value) => {
+        const table = tables.get(tag);
+        if (!table || at + size > table.length) return;
+        const current = size === 4 ? view.getUint32(table.offset + at) : view.getUint16(table.offset + at);
+        if (current === value) return;
+        if (size === 4) view.setUint32(table.offset + at, value); else view.setUint16(table.offset + at, value);
+        if (!touched.has(tag)) repaired.push(tag);
+        touched.add(tag);
+    };
+    const head = tables.get('head'), maxp = tables.get('maxp'), loca = tables.get('loca');
+    if (head?.length >= 54) {
+        fix('head', 12, 4, 0x5f0f3cf5);
+        const format = view.getInt16(head.offset + 50);
+        if (format !== 0 && format !== 1 && maxp?.length >= 6 && loca) {
+            const glyphs = view.getUint16(maxp.offset + 4) + 1;
+            if (loca.length === glyphs * 2) fix('head', 50, 2, 0); else if (loca.length === glyphs * 4) fix('head', 50, 2, 1);
+        }
+    }
+    const hhea = tables.get('hhea');
+    if (hhea?.length >= 36) fix('hhea', 0, 4, 0x00010000);
+    const name = tables.get('name');
+    if (name?.length >= 6 && view.getUint16(name.offset) > 1) fix('name', 0, 2, 0);
+    const post = tables.get('post');
+    if (post?.length >= 32 && ![0x00010000, 0x00020000, 0x00025000, 0x00030000].includes(view.getUint32(post.offset))) fix('post', 0, 4, 0x00030000);
+    const os2 = tables.get('OS/2');
+    if (os2?.length >= 78) {
+        // 各版本的最短长度：0 版 78、1 版 86、2–4 版 96、5 版 100。版本号超出或比表长要求的多时，改成这张表装得下的最高版本。
+        const minimum = [78, 86, 96, 96, 96, 100], version = view.getUint16(os2.offset);
+        const fits = os2.length >= 100 ? 5 : os2.length >= 96 ? 4 : os2.length >= 86 ? 1 : 0;
+        if (version > 5 || minimum[version] > os2.length) fix('OS/2', 0, 2, fits);
+    }
+    for (const tag of touched) {
+        const table = tables.get(tag);
+        view.setUint32(table.entry + 4, tableChecksum(bytes, table.offset, table.length));
+    }
+}
+function tableChecksum(bytes, offset, length) {
+    let sum = 0;
+    for (let at = offset; at < offset + length; at += 4) {
+        let word = 0;
+        for (let k = 0; k < 4; k += 1) word = word * 256 + (at + k < offset + length ? bytes[at + k] : 0);
+        sum = (sum + word) >>> 0;
+    }
+    return sum;
+}
+
+// 改正字段后仍解码不了时再退一步：重新打包这款字体，去掉浏览器显示用不上、却常常写坏的表
+// （竖排字宽 vhea／vmtx、旧式字距 kern、各类设备度量与签名），post 改成不带字形名的 3.0 版。
+// 横排正文照常显示；竖排时字宽改用默认值。只处理未压缩的单款 TTF／OTF；没有可去的表时返回 null。
+const DROPPABLE_TABLES = new Set(['vhea', 'vmtx', 'VORG', 'kern', 'hdmx', 'VDMX', 'LTSH', 'gasp', 'PCLT', 'DSIG']);
+export function rebuildLocalFontBytes(value) {
+    const bytes = fontBytes(value);
+    if (bytes.byteLength < 12) return null;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), signature = view.getUint32(0);
+    if (signature !== 0x00010000 && signature !== 0x4f54544f && signature !== 0x74727565) return null;
+    const count = view.getUint16(4);
+    if (12 + count * 16 > bytes.byteLength) return null;
+    const kept = [];
+    let changed = false;
+    for (let index = 0; index < count; index += 1) {
+        const entry = 12 + index * 16, tag = String.fromCharCode(...bytes.subarray(entry, entry + 4));
+        const offset = view.getUint32(entry + 8), length = view.getUint32(entry + 12);
+        if (offset + length > bytes.byteLength) return null;
+        if (DROPPABLE_TABLES.has(tag)) { changed = true; continue; }
+        let data = bytes.subarray(offset, offset + length);
+        if (tag === 'post' && length >= 32 && view.getUint32(offset) !== 0x00030000) {
+            data = Uint8Array.from(data.subarray(0, 32)); new DataView(data.buffer).setUint32(0, 0x00030000); changed = true;
+        }
+        kept.push({ tag, data });
+    }
+    if (!changed) return null;
+    kept.sort((a, b) => (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0));
+    const headerBytes = 12 + kept.length * 16;
+    const total = kept.reduce((size, table) => size + Math.ceil(table.data.byteLength / 4) * 4, headerBytes);
+    const out = new Uint8Array(total), outView = new DataView(out.buffer);
+    let power = 1, log = 0;
+    while (power * 2 <= kept.length) { power *= 2; log += 1; }
+    outView.setUint32(0, signature); outView.setUint16(4, kept.length); outView.setUint16(6, power * 16); outView.setUint16(8, log); outView.setUint16(10, kept.length * 16 - power * 16);
+    let at = headerBytes;
+    kept.forEach((table, index) => {
+        const entry = 12 + index * 16;
+        for (let k = 0; k < 4; k += 1) out[entry + k] = table.tag.charCodeAt(k);
+        out.set(table.data, at);
+        outView.setUint32(entry + 4, tableChecksum(out, at, table.data.byteLength));
+        outView.setUint32(entry + 8, at); outView.setUint32(entry + 12, table.data.byteLength);
+        at += Math.ceil(table.data.byteLength / 4) * 4;
+    });
+    return out;
 }
 
 /** Same repair for a font already stored before it existed. Reads only the
@@ -549,12 +656,18 @@ export async function repairLocalFontBlob(blob, { Blob: BlobClass = globalThis.B
 
 export async function createLocalFontRecord(file, { name, FontFace: FontFaceClass } = {}) {
     if (!file || typeof file.arrayBuffer !== 'function' || !Number.isFinite(file.size)) fail('请选择有效的字体文件');
-    const { bytes } = repairLocalFontBytes(new Uint8Array(await file.arrayBuffer()));
+    let { bytes } = repairLocalFontBytes(new Uint8Array(await file.arrayBuffer()));
     const { format } = validateLocalFontBytes(bytes);
-    await assertFontDecodes(bytes, FontFaceClass);
+    try { await assertFontDecodes(bytes, FontFaceClass); }
+    catch (error) {
+        const rebuilt = rebuildLocalFontBytes(bytes);
+        if (!rebuilt) throw error;
+        await assertFontDecodes(rebuilt, FontFaceClass);
+        bytes = rebuilt;
+    }
     const { known, ...descriptors } = localFontDescriptors(bytes, format);
     const fileName = boundedText(file.name || '本地字体', 240, '文件名');
-    return { record: { name: boundedText(name, 160, '字体名称') || fileName.replace(/\.(woff2?|ttf|otf)$/iu, '').slice(0, 160),
+    return { record: { name: boundedText(name, 160, '字体名称') || fileName.replace(/\.(woff2?|ttf|otf|ttc|otc)$/iu, '').slice(0, 160),
         source: { kind: 'local', fileName, format, variantKnown: known }, faces: [{ urls: [], ...descriptors }] }, bytes };
 }
 

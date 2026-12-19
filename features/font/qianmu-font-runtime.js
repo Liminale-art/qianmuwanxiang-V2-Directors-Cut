@@ -163,7 +163,7 @@ export function createFontRuntime({ document = globalThis.document, readLocal = 
   // opaque `NetworkError: A network error occurred.` DOMException. Surfaced raw,
   // it reads as a connectivity problem for a purely local file. Translate it to
   // an actionable Chinese hint and keep the original text as a title detail.
-  const FONT_DECODE_HINT = '浏览器无法解码此字体文件（可能字体表结构异常或文件过大），请尝试转换为 woff2 或换来源';
+  const FONT_DECODE_HINT = '浏览器解码不了这个字体（多半是字体里的数据损坏）；可以用字体工具重新导出为 TTF 或 WOFF2，或换一个来源';
   function fontFailure(error, fallback) {
     const name = error?.name || '', raw = (error?.message || '').toString();
     if (name === 'NetworkError' || /network error|failed to decode|could not be loaded|ots|parsing error/i.test(raw)) {

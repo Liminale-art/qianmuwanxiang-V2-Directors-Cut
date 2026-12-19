@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     FONT_SOURCE_LIMITS, normalizeFontUrl, parseFontStylesheet, resolveWebFontSource,
-    validateLocalFontBytes, createLocalFontRecord, repairLocalFontBytes, repairLocalFontBlob, validateFontRecord, exportFontPack, importFontPack,
+    validateLocalFontBytes, createLocalFontRecord, repairLocalFontBytes, repairLocalFontBlob, rebuildLocalFontBytes, validateFontRecord, exportFontPack, importFontPack,
 } from '../features/font/qianmu-font-sources.js';
 
 const css = (src = './font.woff2', extra = '') => `@font-face {font-family: "春日字体"; src: local('Old'),url('${src}') format('woff2'); ${extra}}`;
@@ -255,17 +255,17 @@ test('all four local font formats are accepted, bytes remain separate from recor
     }
 });
 
-test('an injected FontFace decode probe rejects a header-valid file the browser sanitizer refuses, keeping the raw reason in the message', async () => {
+test('an injected FontFace decode probe rejects a header-valid file the browser sanitizer refuses, with one plain hint', async () => {
     const bytes = makeFont('truetype');
     // No FontFace injected: pure validation path stays decode-free and accepts.
     const plain = await createLocalFontRecord(file(bytes));
     assert.equal(plain.record.source.format, 'truetype');
-    // Constructor throws (malformed per the browser) → Chinese hint + raw tail.
+    // Constructor throws (malformed per the browser) → the plain hint (the browser's own text says nothing about which table).
     class ThrowingFace { constructor() { throw new DOMException('A network error occurred.', 'NetworkError'); } }
-    await assert.rejects(() => createLocalFontRecord(file(bytes), { FontFace: ThrowingFace }), /无法解码此字体文件.*A network error occurred/su);
+    await assert.rejects(() => createLocalFontRecord(file(bytes), { FontFace: ThrowingFace }), /浏览器解码不了这个字体，自动修复后仍不行/u);
     // load() rejects (OTS decode failure) → same hint.
     class RejectingFace { load() { return Promise.reject(new Error('OTS parsing error: invalid sfntVersion')); } }
-    await assert.rejects(() => createLocalFontRecord(file(bytes), { FontFace: RejectingFace }), /无法解码此字体文件.*OTS parsing error/su);
+    await assert.rejects(() => createLocalFontRecord(file(bytes), { FontFace: RejectingFace }), /浏览器解码不了这个字体，自动修复后仍不行/u);
     // A FontFace that decodes cleanly is accepted unchanged.
     let loaded = false;
     class GoodFace { load() { loaded = true; return Promise.resolve(this); } }
@@ -453,4 +453,81 @@ test('an already-stored mis-versioned font Blob is repaired at read time; health
     assert.equal(await repairLocalFontBlob(null), null);
     const odd = { size: 5, slice() { throw new Error('boom'); } };
     assert.equal(await repairLocalFontBlob(odd), odd);
+});
+
+// 2026-12-19 在真实 Chrome 里把一款正常字体逐项改坏：下面这些字段写错会让浏览器整款拒收，导入时就地改正。
+function sfnt(tables) {
+    const tags = Object.keys(tables).sort(), header = 12 + tags.length * 16;
+    const size = tags.reduce((n, tag) => n + Math.ceil(tables[tag].length / 4) * 4, header);
+    const bytes = new Uint8Array(size), view = new DataView(bytes.buffer);
+    view.setUint32(0, 0x00010000); view.setUint16(4, tags.length);
+    let at = header;
+    tags.forEach((tag, index) => {
+        const entry = 12 + index * 16; bytes.set(new TextEncoder().encode(tag), entry);
+        bytes.set(tables[tag], at); view.setUint32(entry + 8, at); view.setUint32(entry + 12, tables[tag].length);
+        at += Math.ceil(tables[tag].length / 4) * 4;
+    });
+    return bytes;
+}
+const table = (length, fill) => { const bytes = new Uint8Array(length); fill?.(new DataView(bytes.buffer)); return bytes; };
+const tableAt = (bytes, tag) => { const view = new DataView(bytes.buffer, bytes.byteOffset); for (let i = 0; i < view.getUint16(4); i++) { const e = 12 + i * 16; if (String.fromCharCode(...bytes.subarray(e, e + 4)) === tag) return { entry: e, offset: view.getUint32(e + 8), length: view.getUint32(e + 12) }; } return null; };
+const goodTables = () => ({
+    head: table(54, v => { v.setUint32(0, 0x00010000); v.setUint32(12, 0x5f0f3cf5); v.setInt16(50, 0); }),
+    hhea: table(36, v => v.setUint32(0, 0x00010000)), maxp: table(6, v => { v.setUint32(0, 0x00005000); v.setUint16(4, 3); }),
+    loca: table(8), name: table(6), post: table(32, v => v.setUint32(0, 0x00030000)), 'OS/2': table(96, v => v.setUint16(0, 4)),
+});
+
+test('broken version and flag fields that make Chrome refuse the whole font are corrected in place with fresh checksums', () => {
+    const tables = goodTables();
+    new DataView(tables.head.buffer).setUint32(12, 0x12345678); new DataView(tables.head.buffer).setInt16(50, 5);
+    new DataView(tables.hhea.buffer).setUint32(0, 0x00050000); new DataView(tables.name.buffer).setUint16(0, 7);
+    new DataView(tables.post.buffer).setUint32(0, 0x00040000); new DataView(tables['OS/2'].buffer).setUint16(0, 9);
+    const { bytes, repaired } = repairLocalFontBytes(sfnt(tables)), view = new DataView(bytes.buffer);
+    assert.deepEqual([...repaired].sort(), ['OS/2', 'head', 'hhea', 'name', 'post']);
+    const head = tableAt(bytes, 'head');
+    assert.equal(view.getUint32(head.offset + 12), 0x5f0f3cf5);
+    assert.equal(view.getInt16(head.offset + 50), 0, 'loca of (3 + 1) × 2 bytes means the short format');
+    assert.equal(view.getUint32(tableAt(bytes, 'hhea').offset), 0x00010000);
+    assert.equal(view.getUint16(tableAt(bytes, 'name').offset), 0);
+    assert.equal(view.getUint32(tableAt(bytes, 'post').offset), 0x00030000);
+    assert.equal(view.getUint16(tableAt(bytes, 'OS/2').offset), 4, 'the highest version a 96-byte OS/2 can hold');
+    for (const tag of ['head', 'hhea', 'name', 'post', 'OS/2']) { const t = tableAt(bytes, tag); assert.equal(view.getUint32(t.entry + 4), tableSum(bytes, t.offset, t.length), tag); }
+});
+
+test('a healthy font keeps every byte', () => {
+    const bytes = sfnt(goodTables()), before = bytes.slice();
+    assert.deepEqual(repairLocalFontBytes(bytes).repaired, []); assert.deepEqual(bytes, before);
+});
+
+test('when the browser still refuses, the font is repacked without vertical metrics, old kerning and device tables, and that copy is kept', async () => {
+    const tables = { ...goodTables(), vhea: table(36), vmtx: table(12), kern: table(8), DSIG: table(8), glyf: table(10, v => v.setUint32(0, 0xabcdef01)) };
+    new DataView(tables.post.buffer).setUint32(0, 0x00020000);
+    const original = sfnt({ ...tables, post: Uint8Array.from([...tables.post, ...new Uint8Array(20)]) });
+    const rebuilt = rebuildLocalFontBytes(original);
+    const tags = Array.from({ length: new DataView(rebuilt.buffer).getUint16(4) }, (_, i) => String.fromCharCode(...rebuilt.subarray(12 + i * 16, 16 + i * 16)));
+    assert.deepEqual(tags, ['OS/2', 'glyf', 'head', 'hhea', 'loca', 'maxp', 'name', 'post']);
+    const post = tableAt(rebuilt, 'post'), glyf = tableAt(rebuilt, 'glyf'), view = new DataView(rebuilt.buffer);
+    assert.equal(post.length, 32); assert.equal(view.getUint32(post.offset), 0x00030000);
+    assert.equal(view.getUint32(glyf.offset), 0xabcdef01, 'glyph data is copied unchanged');
+    for (const tag of tags) { const t = tableAt(rebuilt, tag); assert.equal(t.offset % 4, 0); assert.equal(view.getUint32(t.entry + 4), tableSum(rebuilt, t.offset, t.length)); }
+    assert.equal(rebuildLocalFontBytes(sfnt(goodTables())), null, 'nothing to drop: no rebuild');
+    assert.equal(rebuildLocalFontBytes(makeFont('woff2')), null);
+
+    const seen = [];
+    class PickyFace { constructor(_f, source) { this.vertical = tableAt(new Uint8Array(source), 'vhea'); seen.push(Boolean(this.vertical)); } load() { return this.vertical ? Promise.reject(new Error('Invalid font data')) : Promise.resolve(this); } }
+    const created = await createLocalFontRecord(file(original, '竖排坏了.ttf'), { FontFace: PickyFace });
+    assert.deepEqual(seen, [true, false], 'the original is tried first, the repacked copy second');
+    assert.equal(tableAt(created.bytes, 'vhea'), null);
+    class NeverFace { load() { return Promise.reject(new Error('Invalid font data')); } }
+    await assert.rejects(() => createLocalFontRecord(file(original), { FontFace: NeverFace }), /自动修复后仍不行/u);
+});
+
+test('TrueType collections are accepted as one font', async () => {
+    const bytes = new Uint8Array(12 + 4 + 12), view = new DataView(bytes.buffer);
+    bytes.set(new TextEncoder().encode('ttcf')); view.setUint32(4, 0x00010000); view.setUint32(8, 1); view.setUint32(12, 16); view.setUint32(16, 0x00010000);
+    const created = await createLocalFontRecord(file(bytes, '雅黑.ttc'));
+    assert.equal(created.record.source.format, 'collection'); assert.equal(created.record.name, '雅黑');
+    assert.equal(validateFontRecord(created.record).source.format, 'collection');
+    const broken = bytes.slice(); new DataView(broken.buffer).setUint32(12, 9999);
+    assert.throws(() => validateLocalFontBytes(broken), /超出边界/);
 });

@@ -511,34 +511,31 @@ test('successful add result reveals its own font after commit without another se
     f = fixture(before, () => { f.setState({ ...before, entries: [...before.entries, entry('new')] }); return { revealFontId: 'new' }; }); f.node('[data-font-web-source]', { value: 'https://example.test/new.woff2' }); await f.click('add-web'); assert.deepEqual(f.visible.at(-1).ids, ['new']); assert.equal(f.view.captureSession().page, 1); assert.equal(f.calls.length, 1); f.view.destroy();
 });
 
-test('revealing a last-page font centers it inside the library and gives only the necessary trailing scroll room', async () => {
+test('revealing a last-page font scrolls as far as the list allows and never pads blank room under the list', async () => {
     const f = fixture(), library = f.node('.qm-font-library'); let scroll = 170;
-    const body = f.node('.sd-body', { clientHeight: 600, clientTop: 2, getBoundingClientRect: () => ({ top: 100, height: 604 }) });
-    Object.defineProperty(body, 'scrollHeight', { get: () => 1200 + (parseFloat(library.style.paddingBottom) || 0) });
+    const body = f.node('.sd-body', { clientHeight: 600, clientTop: 2, scrollHeight: 1200, getBoundingClientRect: () => ({ top: 100, height: 604 }) });
     Object.defineProperty(body, 'scrollTop', { get: () => scroll, set: value => { scroll = Math.max(0, Math.min(value, body.scrollHeight - body.clientHeight)); } });
     const card = f.node('.qm-font-card', { dataset: { fontId: 'one' }, getBoundingClientRect: () => ({ top: 102 + 1060 - scroll, height: 100 }) }); f.allQueries.set('.qm-font-card', [card]);
-    assert.equal(f.view.revealFont('one'), true); assert.equal(card['data-font-revealed'], 'true'); assert.equal(body.scrollTop, 810); assert.equal(library.style.paddingBottom, '210px');
-    assert.equal(card.getBoundingClientRect().top + 50, body.getBoundingClientRect().top + body.clientTop + body.clientHeight / 2); assert.equal(f.calls.length, 0);
-    f.node('[data-font-cards]'); await f.emit('input', f.node('[data-font-search]', { value: 'one' })); assert.equal(library.style.paddingBottom, ''); f.view.destroy();
+    assert.equal(f.view.revealFont('one'), true); assert.equal(card['data-font-revealed'], 'true');
+    assert.equal(body.scrollTop, 600, 'stops at the bottom of the list instead of centering');
+    assert.ok(!library.style.paddingBottom, 'no trailing blank room'); assert.equal(f.calls.length, 0); f.view.destroy();
 });
 
-test('reveal centers a normal card without padding and keeps a taller-than-viewport card readable from its top', () => {
+test('reveal centers a card that has room above and below, and keeps a taller-than-viewport card readable from its top', () => {
     for (const [cardHeight, expectedTop] of [[100, 400], [420, 500]]) {
         const f = fixture(), library = f.node('.qm-font-library'), body = f.node('.sd-body', { scrollTop: 40, clientHeight: 300, scrollHeight: 1200, getBoundingClientRect: () => ({ top: 20, height: 300 }) });
         const card = f.node('.qm-font-card', { dataset: { fontId: 'one' }, getBoundingClientRect: () => ({ top: 20 + 500 - body.scrollTop, height: cardHeight }) }); f.allQueries.set('.qm-font-card', [card]);
-        f.view.revealFont('one'); assert.equal(body.scrollTop, expectedTop); assert.equal(library.style.paddingBottom, '0px'); f.view.destroy();
+        f.view.revealFont('one'); assert.equal(body.scrollTop, expectedTop); assert.ok(!library.style.paddingBottom); f.view.destroy();
     }
 });
 
-test('a short library can still center its new card when the original content does not fill the viewport', () => {
+test('a short library that fits the panel does not scroll or grow when revealing a card', () => {
     const f = fixture(); let scroll = 0;
     const library = f.node('.qm-font-library', { getBoundingClientRect: () => ({ bottom: 20 + 550 - scroll }) });
-    const body = f.node('.sd-body', { clientHeight: 600, getBoundingClientRect: () => ({ top: 20, height: 600 }) });
-    Object.defineProperty(body, 'scrollHeight', { get: () => Math.max(600, 550 + (parseFloat(library.style.paddingBottom) || 0)) });
+    const body = f.node('.sd-body', { clientHeight: 600, scrollHeight: 600, getBoundingClientRect: () => ({ top: 20, height: 600 }) });
     Object.defineProperty(body, 'scrollTop', { get: () => scroll, set: value => { scroll = Math.max(0, Math.min(value, body.scrollHeight - body.clientHeight)); } });
     const card = f.node('.qm-font-card', { dataset: { fontId: 'one' }, getBoundingClientRect: () => ({ top: 20 + 430 - scroll, height: 100 }) }); f.allQueries.set('.qm-font-card', [card]);
-    f.view.revealFont('one'); assert.equal(body.scrollTop, 180); assert.equal(library.style.paddingBottom, '230px');
-    assert.equal(card.getBoundingClientRect().top + 50, 320); f.view.destroy();
+    f.view.revealFont('one'); assert.equal(body.scrollTop, 0); assert.ok(!library.style.paddingBottom); f.view.destroy();
 });
 test('runtime readiness updates just the matching sample family without recursion or changing its variant', () => {
     const f = fixture(state({ entries: [entry('one'), entry('two')] })), count = f.visible.length, weight = f.samples[0].style['font-weight'], size = f.samples[0].style['font-size'];
@@ -648,12 +645,12 @@ test('sort control is beside management and pin status stays recognizable withou
     const expanded = renderFontLibraryCards(state({ pinnedIds: ['one'] }), { expandedId: 'one' }); assert.match(expanded, /qm-font-pin-mark"[^>]* hidden>/); assert.match(expanded, /data-font-action="pin"[^>]*aria-pressed="true"/);
     const fixed = renderFontLibraryCards(state({ entries: [entry('one', { weights: ['400'], styles: ['normal'] })], pinnedIds: ['one'] })); assert.match(fixed, /qm-font-pin-mark" aria-label="已置顶" title="已置顶">/); assert.doesNotMatch(fixed, /data-font-action="pin"/);
 });
-test('sorted reveal locates its actual page and pin toggles locate the moved font without losing multi-selection', async () => {
+test('sorted reveal locates its actual page, pinning locates the moved font, unpinning stays put, without losing multi-selection', async () => {
     let input = state({ entries: Array.from({ length: 12 }, (_, index) => entry(String(index))), pinnedIds: ['11'], sortOrder: 'desc' }), f;
     f = fixture(input, payload => { if (payload.type === 'set-font-pinned') { input = { ...input, pinnedIds: payload.pinned ? [...input.pinnedIds, payload.id] : input.pinnedIds.filter(id => id !== payload.id) }; f.setState(input); } });
     assert.equal(f.view.revealFont('0'), true); assert.equal(f.view.captureSession().page, 1); assert.deepEqual(f.visible.at(-1).ids, ['1', '0']);
     await f.click('manage'); await f.clickCard('0'); await f.click('pin', { fontId: '0' }); assert.deepEqual(f.calls[0], { type: 'set-font-pinned', id: '0', pinned: true }); assert.equal(f.view.captureSession().page, 0); assert.deepEqual(f.visible.at(-1).ids.slice(0, 2), ['11', '0']);
-    await f.click('export-selected'); assert.deepEqual(f.calls[1], { type: 'export', ids: ['0'] }); await f.click('pin', { fontId: '0' }); assert.equal(f.calls[2].pinned, false); assert.equal(f.view.captureSession().page, 1); await f.click('export-selected'); assert.deepEqual(f.calls[3], { type: 'export', ids: ['0'] }); f.view.destroy();
+    await f.click('export-selected'); assert.deepEqual(f.calls[1], { type: 'export', ids: ['0'] }); await f.click('pin', { fontId: '0' }); assert.equal(f.calls[2].pinned, false); assert.equal(f.view.captureSession().page, 0, 'unpinning stays where the user is: no locate, no highlight'); await f.click('export-selected'); assert.deepEqual(f.calls[3], { type: 'export', ids: ['0'] }); f.view.destroy();
 });
 test('sort success returns to its first page while keeping cross-page selection and failure restores persisted order', async () => {
     let input = state({ entries: Array.from({ length: 12 }, (_, index) => entry(String(index))), pinnedIds: ['5'] }), f;
@@ -879,7 +876,7 @@ test('entry, font controller, view and styles use the same refreshed UI cache st
     // 1.59.503 (节点 C-15e): 跨端重复导入自动匹配只改 library.js/view；css/runtime/account-sync/state/sources/package 不动仍是旧址。
     const stamp = '1.59.503', lib = '1.59.507', css = '1.59.500', scope = '1.59.499', fix = '1.59.498', read = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
     const manifest = JSON.parse(await read('manifest.json'));
-    assert.equal(manifest.js, `bundle/index.js?v=1.59.696-toast-15`); assert.equal(manifest.css, `style.css?v=1.59.696-toast-15`);
+    assert.equal(manifest.js, `bundle/index.js?v=1.59.697-toast-15`); assert.equal(manifest.css, `style.css?v=1.59.697-toast-15`);
     assert.ok((await read('index.js')).includes(`'./features/font/qianmu-font-library.js?v=${lib}'`));
     assert.ok((await read('features/font/qianmu-font-library.js')).includes(`'./qianmu-font-library-view.js?v=${stamp}'`));
     const controller = await read('features/font/qianmu-font-library.js');
@@ -913,4 +910,24 @@ test('C-15: local files already in the library are auto-matched; only new ones o
     const failed = fixture(state(), () => {}, {}, { matchLocal: async () => { throw new Error('offline'); } });
     await failed.emit('change', failed.node('[data-font-file]', { files: [files[0]], dataset: { fontFile: 'local' } }));
     assert.match(failed.root.innerHTML, /data-font-local-name="0" value="known"/, 'a matching failure falls back to the normal dialog'); failed.view.destroy();
+});
+
+test('the upload dialog marks the file that cannot be read, lets any row be removed, and sends only the readable ones', async () => {
+    const files = [{ name: 'bad.ttf' }, { name: 'one.ttf' }, { name: 'two.otf' }];
+    const f = fixture(state(), () => ({ localFailures: ['two.otf：字体已损坏'] }), {}, { matchLocal: async () => ({ matchResult: { matched: [], unmatched: [{ index: 0, problem: '字体文件不完整' }, { index: 1 }, { index: 2 }] } }) });
+    await f.emit('change', f.node('[data-font-file]', { files, dataset: { fontFile: 'local' } }));
+    assert.match(f.root.innerHTML, /class="qm-font-local-file is-failed"[^]*?bad\.ttf[^]*?role="alert">字体文件不完整</);
+    assert.doesNotMatch(f.root.innerHTML, /data-font-local-name="0"/, 'a failed row has no name field');
+    assert.equal((f.root.innerHTML.match(/data-font-action="local-remove"/g) || []).length, 3);
+    await f.click('local-remove', { fontLocalIndex: '1' });
+    assert.doesNotMatch(f.root.innerHTML, /one\.ttf/); assert.match(f.root.innerHTML, /data-font-local-dialog/);
+    await f.click('local-confirm'); assert.deepEqual(f.calls.at(-1), { type: 'add-local', files: [files[2]], metadata: [{ name: 'two', tags: [] }] });
+    assert.match(JSON.stringify(f.notices.at(-1)), /有 1 款没有加入：two\.otf：字体已损坏/u);
+    f.view.destroy();
+    const only = fixture(state(), () => {}, {}, { matchLocal: async () => ({ matchResult: { matched: [], unmatched: [{ index: 0, problem: '坏' }, { index: 1 }] } }) });
+    await only.emit('change', only.node('[data-font-file]', { files: files.slice(0, 2), dataset: { fontFile: 'local' } }));
+    await only.click('local-remove', { fontLocalIndex: '1' });
+    assert.match(only.root.innerHTML, /data-font-action="local-confirm" disabled/, 'nothing readable left: confirm is off');
+    await only.click('local-remove', { fontLocalIndex: '0' });
+    assert.doesNotMatch(only.root.innerHTML, /data-font-local-dialog/, 'removing the last row closes the dialog'); assert.equal(only.calls.length, 0); only.view.destroy();
 });

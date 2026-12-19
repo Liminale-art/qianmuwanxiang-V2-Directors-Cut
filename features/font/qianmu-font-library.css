@@ -127,6 +127,12 @@
 .qm-font-window .qm-font-local-file { display:flex; flex-direction:column; gap:8px; min-width:0; }
 .qm-font-window .qm-font-local-file+.qm-font-local-file { border-top:1px solid var(--sd-hairline); padding-top:12px; margin-top:12px; }
 .qm-font-window .qm-font-local-file>p { margin:0; color:var(--sd-muted); overflow-wrap:anywhere; }
+.qm-font-window .qm-font-local-file-head { display:flex; align-items:flex-start; gap:8px; min-width:0; }
+.qm-font-window .qm-font-local-file-head>p { flex:1; min-width:0; margin:0; color:var(--sd-muted); overflow-wrap:anywhere; }
+#story-director-floor-nav.qm-font-library-open .qm-font-window .qm-font-local-remove { flex:none; display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; min-width:0; margin:-3px -4px 0 0; padding:0; border:0; border-radius:50%; color:var(--sd-muted); background:transparent; cursor:pointer; }
+#story-director-floor-nav.qm-font-library-open .qm-font-window .qm-font-local-remove:is(:hover,:focus-visible) { color:var(--sd-text); background:var(--sd-hairline); }
+.qm-font-window .qm-font-local-problem { margin:0; font-size:12px; line-height:1.55; color:var(--sd-danger,#c0392b); overflow-wrap:anywhere; }
+.qm-font-window .qm-font-local-file.is-failed .qm-font-local-file-head>p { text-decoration:line-through; }
 .qm-font-window .qm-font-local-file>:is(label,.qm-font-local-tag-field) { display:flex; flex-direction:column; gap:6px; margin:0; min-width:0; }
 #story-director-floor-nav.qm-font-library-open .qm-font-window .qm-font-local-dialog input { width:100%; min-width:0; min-height:36px; padding:7px 10px; margin:0; border:1px solid var(--sd-border); border-radius:var(--qm-button-radius,9px); color:var(--sd-text); background:var(--sd-input-bg); box-shadow:none; font-size:12px !important; }
 .qm-font-window .qm-font-local-dialog>footer { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; flex:none; }

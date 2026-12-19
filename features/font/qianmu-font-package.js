@@ -79,7 +79,8 @@ async function validateOriginal(reader, expectedFormat) {
     if (header.length >= 16) {
         const view = new DataView(header.buffer), magic = view.getUint32(0);
         const directoryLength = magic === 0x774f4646 ? 44 + view.getUint16(12) * 20
-            : [0x00010000, 0x4f54544f, 0x74727565].includes(magic) ? 12 + view.getUint16(4) * 16 : 0;
+            : [0x00010000, 0x4f54544f, 0x74727565].includes(magic) ? 12 + view.getUint16(4) * 16
+                : magic === 0x74746366 ? 12 + Math.min(256, view.getUint32(8)) * 4 : 0;
         if (directoryLength > header.length) header = await reader.readUint8Array(0, Math.min(reader.size, directoryLength));
     }
     if (validateLocalFontHeader(header, reader.size).format !== expectedFormat) fail('本地字体文件与资料不匹配');

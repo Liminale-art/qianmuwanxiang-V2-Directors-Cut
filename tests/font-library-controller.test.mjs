@@ -279,6 +279,18 @@ test('local multi-file metadata follows file order and retains original filename
   f.stop();
 });
 
+test('one unreadable file in a local batch names itself and does not hold back the others; only an all-bad batch fails', async () => {
+  const f = setup(), good = fontFile(), broken = { name: '坏掉的.ttf', size: 1, arrayBuffer: async () => new ArrayBuffer(1) };
+  const result = await f.library.action('add-local', { files: [broken, good.file], metadata: [{ name: '坏', tags: [] }, { name: '好', tags: [] }] });
+  assert.deepEqual(f.owner.fontLibrary.fonts.map(font => font.name), ['好']);
+  assert.equal(result.revealFontId, f.owner.fontLibrary.fonts[0].id);
+  assert.equal(result.localFailures.length, 1); assert.match(result.localFailures[0], /^坏掉的\.ttf：/u);
+  const saves = f.saves.length, other = { ...broken, name: '也坏了.otf' };
+  await assert.rejects(f.library.action('add-local', { files: [broken, other] }), error => /^坏掉的\.ttf：.*\n也坏了\.otf：/su.test(error.message));
+  assert.equal(f.saves.length, saves); assert.equal(f.owner.fontLibrary.fonts.length, 1);
+  f.stop();
+});
+
 test('invalid metadata anywhere in a local batch prevents every original-file write and settings save', async () => {
   let reads = 0, puts = 0;
   const f = setup({ localReader: async file => { reads++; return createLocalFontRecord(file); },
@@ -1070,7 +1082,9 @@ test('C-15: a same-file-name but different-content local font only pre-fills the
   f.binaries.clear(); const before = structuredClone(f.owner.fontLibrary);
   const result = await f.library.action('match-local', { files: [changed.file, { name: 'broken.ttf', size: 1, arrayBuffer: async () => new ArrayBuffer(1) }] });
   assert.deepEqual(result.matchResult.matched, []);
-  assert.deepEqual(result.matchResult.unmatched, [{ index: 0, name: '旧版', tags: ['标题'] }, { index: 1 }], 'unreadable files fall through to the normal flow');
+  assert.deepEqual(result.matchResult.unmatched.map(({ problem, ...item }) => item), [{ index: 0, name: '旧版', tags: ['标题'] }, { index: 1 }], 'unreadable files fall through to the normal flow');
+  assert.equal(result.matchResult.unmatched[0].problem, undefined);
+  assert.match(result.matchResult.unmatched[1].problem, /字体文件不完整/, 'the dialog can say which file cannot be added and why');
   assert.equal(f.binaries.size, 0); assert.deepEqual(f.owner.fontLibrary, before);
   f.stop();
 });
