@@ -4,11 +4,11 @@ import { renderPromptCardBody, effectiveGuides, withPromptValue, promptValue, pr
   promptFile, readPromptFile, normalizePromptPresets, PROMPT_CARD_TABS } from './features/creative/qianmu-prompt-card.js';
 import { renderCreativeSocialCard, bindCreativeSocialEvents, resetCreativeSocialState } from './features/creative/qianmu-creative-social.js?v=1.59.460';
 import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity } from './features/creative/qianmu-creative-contract.js?v=1.59.484';
-import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.693';
+import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.694';
 import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOptions, recentInterludeHint } from './features/creative/qianmu-creative-runtime.js?v=1.59.484';
 import { readGagaMemoryContext } from './features/narrative/qianmu-memory-context.js?v=1.59.448';
 import {resolveImageAccountNamespace} from './features/account/qianmu-account-identity.js';
-import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.693';
+import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.694';
 import {createYimuCompanionBridge, offerLinkUpdate, runLink, formatReadLabel} from './qianmu-yimu-companion.js';
 import './features/heart-opening/qianmu-heart-opening.js';
 import {captureForeignAccountOriginals,persistStoryboardGatewayImage,storyboardImageExtension} from './features/storyboard/qianmu-storyboard-result-inbox.js';
@@ -23,7 +23,7 @@ import {attachSettingsPersistence} from './qianmu-settings-persistence.js?v=1.59
 import {createSettingsSidecars} from './qianmu-settings-sidecars.js?v=1.59.529';
 import {createReaderChatSync} from './features/reader/qianmu-reader-chat-sync.js?v=1.59.531';
 import {createTtsFavoritesSync} from './features/tts/qianmu-tts-favorites-sync.js?v=1.59.531';
-import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.693';
+import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.694';
 import {createReaderNotesSync} from './features/reader/qianmu-reader-notes-sync.js';
 import {scheduleQianmuIdlePreload} from './qianmu-idle-preload.js?v=1.59.484';
 globalThis.qianmuPerf ||= createPerfProbe();
@@ -35,15 +35,15 @@ import {readBuiltinFont} from './features/font/qianmu-font-builtins.js';
 import {scanTtsFloor,followTextOrder} from './features/tts/qianmu-tts-floor-ui.js?v=1.59.484';
 import {clearRichProseRuns,proseLayoutTargets,prepareRichProseRuns,clearProseBreakMarks,changedProseRoots,syncDropCap,markProseBreaks,markDropCaps,clearDropCapInk} from './features/prose/qianmu-prose-rich-compat.js?v=1.59.414';
 import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from './features/quick-wheel/qianmu-hive-commands.js?v=1.59.477';
-import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.693';
-import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.693';
-import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.693';
-import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.693';
-import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.693';
-import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.693';
-import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.693';
+import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.694';
+import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.694';
+import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.694';
+import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.694';
+import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.694';
+import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.694';
+import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.694';
 import { modelCacheText } from './features/model/qianmu-model-response.js?v=1.59.452';
-import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.693';
+import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.694';
 import {renderQianmuStMenuEntry} from './qianmu-st-menu-entry.js?v=1.59.484';
 import {QIANMU_DETACHED_OWNED_SELECTOR,isQianmuOwnedDockDescriptor} from './features/quick-wheel/qianmu-hive-ownership.js';
 import {completeStoryboardParagraphs} from './features/storyboard/qianmu-storyboard-complete-context.js';
@@ -73,20 +73,21 @@ import { createDirectorNavigation } from './features/director/qianmu-director-na
 import { createDirectorHostState } from './features/director/qianmu-director-host-state.js';
 import { createDirectorAutoRefresh } from './features/director/qianmu-director-auto-refresh.js';
 import { captureDirectorSaveSnapshot, confirmDirectorSave } from './features/director/qianmu-director-save-confirmation.js';
-import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair, ledgerUserPatch, normalizeLedger, storyRows } from './features/director/qianmu-director-ledger.js?v=1.59.693';
-import { ledgerWindow, renderLedgerGroups } from './features/director/qianmu-director-window.js?v=1.59.693';
-import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.693';
-import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.693';
+import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair, ledgerUserPatch, normalizeLedger, storyRows, currentLedger, ledgerAnchor } from './features/director/qianmu-director-ledger.js?v=1.59.694';
+import { currentLongLine, longLineDue, parseLongLine, recordLongLine, longLineMarkStale, longLineVolumeText, longLinePromptSegment, longLineMessages, renderLongLineRow, personLongLine, LONGLINE_EVERY } from './features/director/qianmu-director-longline.js?v=1.59.694';
+import { ledgerWindow, renderLedgerGroups } from './features/director/qianmu-director-window.js?v=1.59.694';
+import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.694';
+import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.694';
 import { createChatWriteGuard } from './features/chat/qianmu-chat-write-guard.js?v=1.59.477';
 import { forgetChatSettings, renameChatSettings } from './features/chat/qianmu-chat-scoped-settings.js?v=1.59.527';
 import { createChatSaveFollowup } from './features/chat/qianmu-chat-save-followup.js?v=1.59.521';
-import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.693';
+import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.694';
 import { createApiQuick } from './features/api-quick/qianmu-api-quick.js';
 import { sceneTurns, canContinue, buildContinueMessages, flattenContinueMessages, renderTheaterTurns, lengthLine, normalizeWordCount, THEATER_TURN_INPUT_LIMIT } from './features/theater/qianmu-theater-continue.js';
 import { ensureToastLiquid } from './qianmu-toast-liquid.js';
-import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.693';
-import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.693';
-import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.693';
+import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.694';
+import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.694';
+import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.694';
 // Refresh only pure world labels; stateful helpers (notably uid) retain their shared module identity.
 import { heatTier, geoRelationLabel } from './qianmu-storyboard-utils.js?v=1.59.456';
 import { stCurrentPresetName, stCurrentPresetEntries, stPresetNames, stPresetEntries, stWorldBookEntries, stWorldBookNames, groupPresetNames } from './qianmu-st-context-sources.js?v=1.59.450';
@@ -117,7 +118,7 @@ import { createConfigUndoAction } from './features/config/qianmu-config-undo-act
 import { preserveCapturedPlanArchives, preserveCapturedSnapshotArchives } from './qianmu-plan-archive-write.js';
 import {migrateGallerySnapshots} from './features/gallery/qianmu-gallery-snapshot-migration.js';
 import {createGalleryShotReader} from './features/gallery/qianmu-gallery-shot-reader.js';
-import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.693';
+import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.694';
 import { createStorageCleanupSession } from './features/storage/qianmu-storage-cleanup-session.js';
 import { readQianmuLatestRelease, showQianmuUpdateGuide } from './qianmu-release-version.js';
 import { storyboardTagContent, storyboardTagText, validateStoryboardTagContent, createStoryboardTagIndex, searchStoryboardTags } from './features/storyboard/qianmu-tags.js';
@@ -228,8 +229,8 @@ import {
   ttsProviderHasCredentials,
   ttsProviderSupports,
 } from './features/tts/qianmu-tts-providers.js';
-import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.693';
-import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.693';
+import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.694';
+import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.694';
 import * as blobStore from './qianmu-blobstore.js';
 import {
   clearTemporaryQianmuNotes,
@@ -362,7 +363,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.693';
+const VERSION = '1.59.694';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -2759,9 +2760,11 @@ function mergeGeopolitics(store, plan, makeId = uid) {
 }
 
 // 正文注入（推演重构第 2 步）：只剩两段。「眼下的故事」一行每轮不变，利于缓存；「此刻浮现」由调度每轮从幕后账本挑，放在后面。
-// 长线做好之前，眼下的故事取最近一次推演的当前主线（命运之脉的 current_arc）。
+// 眼下的故事取长线；还没有长线（或长线落点已对不上）时取最近一次推演的当前主线（命运之脉的 current_arc）。
 let directorInjectionShown = '';
 function directorVolumeLine(store) {
+  const volume = longLineVolumeText(currentLongLine(store?.longLine, ctx().chat));
+  if (volume) return `【眼下的故事】${snip(volume, 160)}`;
   // 删楼回退到推演时的聊天长度之前，那次推演的主线已对应不上现状，先不带，等下次推演。
   const len = Array.isArray(ctx().chat) ? ctx().chat.length : 0;
   if (Number(store?.planAtLen) > 0 && len < Number(store.planAtLen)) return '';
@@ -3044,7 +3047,7 @@ async function buildPrompt(run = {}) {
   });
   const pace = intentParams(store.directorIntent);
   run.creativeOptions = Object.freeze({ ...creativeOptions, ledgerIds: ledgerAffairs(run.ledger.base).filter(isOpenAffair).map(view => view.id),
-    stepsPerRun: pace.stepsPerRun, ripePerRun: pace.ripePerRun });
+    stepsPerRun: pace.stepsPerRun, ripePerRun: pace.ripePerRun, limits: settings.ledgerLimits });
   run.memoryStatus = { status: memory.status, diagnostics: memory.diagnostics };
   run.sourceFingerprint = directorSourceFingerprint();
   if (run.sourceFingerprint !== sourceAtStart) throw new Error('正文或记忆在准备期间已变化，请重新推演。未提交。');
@@ -3053,6 +3056,8 @@ async function buildPrompt(run = {}) {
   const intentText = intentPromptSegment(store.directorIntent);
   if (intentText) segments.push(intentText);
   segments.push('【编剧方案】\n' + (store.blueprint || DEFAULT_BLUEPRINT));
+  const longLineText = longLinePromptSegment(currentLongLine(store.longLine, ctx().chat));
+  if (longLineText) segments.push(longLineText);
   if (store.plan && !sameFloorReroll) {
     segments.push('【上次推演参考】\n' + JSON.stringify(projectCreativeContinuity(store.plan)) + '\n以上仍为候选参考，是否已发生以正文、有效记忆及明确授权为准。');
   } else if (sameFloorReroll) {
@@ -3094,6 +3099,53 @@ async function callExternalApi(messages, onDelta = null, cfg = null, controller 
   const { callExternalModel } = await import('./features/model/qianmu-model-external.js?v=1.59.452');
   return callExternalModel(messages, onDelta, cfg, controller || (abortController = new AbortController()),
     { settings, normalizeUrl, normalizeQianmuChatApiRoot, createQianmuChatCompletionResponseFormat });
+}
+// 长线（推演重构第 4 步下半）：单独一次请求，取材与推演相同（角色与世界资料、记忆、近期正文），另带导演意图、剧本、账本与上一版长线。
+let directorLongLineRun = null;
+const directorLongLineEvery = () => Number.isInteger(settings.longLineEvery) ? Math.max(0, Math.min(50, settings.longLineEvery)) : LONGLINE_EVERY;
+async function generateDirectorLongLine(reason = 'manual', { quiet = false } = {}) {
+  if (!settings.enabled || directorLongLineRun) return;
+  if (!validateApiSettings()) { if (!quiet) apiToast(); return; }
+  const host = directorHostRuntime().read();
+  if (host.known && !host.idle) { if (!quiet) toast('正文正在生成或保存，请稍后重整长线。', 'info'); return; }
+  const store = getChatStore(), chat = ctx().chat, key = getChatKey(), controller = new AbortController(), run = { controller };
+  directorLongLineRun = run;
+  const alive = () => directorLongLineRun === run && ctx().chat === chat && getChatKey() === key && getChatStore() === store;
+  const startedAt = Date.now();
+  const log = pushLog({ id: uid('log'), kind: 'longline', status: 'loading', time: new Date().toLocaleString(), duration: '', request: '', response: '', error: '' });
+  rerenderIfOpen();
+  try {
+    const anchor = ledgerAnchor(chat);
+    const charName = await resolveMacro(getCharacterName()), personaName = await resolveMacro(getPersonaName());
+    const history = directorHistorySelection(), memory = directorMemorySnapshot(history), worldText = await buildWorldContextText();
+    const reference = ['【世界设定与人物资料】\n角色/群聊：' + charName + '\n用户：' + personaName + '\n' + worldText,
+      memory.text ? '【已保存的故事记忆】\n' + memory.text : '', history.text ? '【近期正文】\n' + history.text : ''].filter(Boolean).join('\n\n');
+    const { ledger } = currentLedger(store.ledger, chat);
+    const messages = longLineMessages({ reference, intent: intentPromptSegment(store.directorIntent), blueprint: store.blueprint || DEFAULT_BLUEPRINT,
+      ledger, previous: currentLongLine(store.longLine, chat) });
+    log.request = messages.map(message => `[${message.role}]\n${message.content}`).join('\n\n');
+    const raw = settings.providerMode === 'sillytavern'
+      ? await callSillyTavernModel(messages[1].content, messages[0].content, null, { directorRequest: true, controller })
+      : await callExternalApi(messages, null, { stream: false }, controller);
+    log.response = String(raw || '');
+    if (!alive()) throw Object.assign(new Error('聊天已切换，长线未写入。'), { name: 'AbortError' });
+    const parsed = parseLongLine(raw, { ledgerIds: ledgerAffairs(ledger).map(view => view.id), personaNames: [personaName, ctx().name1] });
+    if (parsed.problem) throw new Error(parsed.problem);
+    store.longLine = recordLongLine(store.longLine, chat, parsed.value, { anchor, at: new Date().toISOString(), reason });
+    await saveMetadata();
+    await applyDirectorInjection();
+    log.status = 'success';
+    if (!quiet) toast('长线已重整。', 'success');
+  } catch (error) {
+    log.status = error?.name === 'AbortError' ? 'cancelled' : 'error';
+    log.error = error?.message || String(error);
+    if (log.status === 'error') toast(`长线未重整：${log.error}`, 'warning');
+  } finally {
+    log.duration = `${((Date.now() - startedAt) / 1000).toFixed(1)}s`;
+    if (directorLongLineRun === run) directorLongLineRun = null;
+    saveSettings();
+    rerenderIfOpen();
+  }
 }
 function getGenerateRaw() {
   const context = ctx();
@@ -3345,7 +3397,7 @@ async function generateDirectorPlan(showSuccessToast = true, silentFailure = fal
     log.memory = run.memoryStatus;
     log.creativeOptions = Object.fromEntries(['parallelSceneEnabled', 'interludeEnabled', 'interludeType', 'phoneViewType', 'phoneConversationKind', 'fourthWallForm', 'worldChatterEnabled', 'geopoliticsEnabled']
       .map(field => [field, run.creativeOptions[field]]));
-    log.ledgerNames = { characterNames: run.creativeOptions.characterNames, personaNames: run.creativeOptions.personaNames };
+    log.ledgerNames = { characterNames: run.creativeOptions.characterNames, personaNames: run.creativeOptions.personaNames, limits: run.creativeOptions.limits };
     if (['partial', 'unverified', 'unsupported'].includes(log.memory?.status)) {
       toast(log.memory.status === 'unsupported' ? '当前记忆版本尚未适配，本次仅使用其他已选资料。' : '部分记忆无法核对，本次只采用可用资料；详情已记入日志。', 'warning');
     }
@@ -3459,6 +3511,7 @@ async function generateDirectorPlan(showSuccessToast = true, silentFailure = fal
     log.duration = `${((Date.now() - startedAt) / 1000).toFixed(1)}s`;
     saveSettings();
     if (showSuccessToast) toast('推演完成，保存已确认。', 'success');
+    if (longLineDue(store.longLine, store.ledger, ctx().chat, directorLongLineEvery())) void generateDirectorLongLine('auto', { quiet: true });
     const storyboard = storyboardState();
     if (storyboard.enabled && storyboard.directorBridge?.worldSideShotsEnabled && !run.leaveGuard.hasPendingNavigation(run.leaveTicket)) {
       void storyboardQueueNewWorldPlan(newPlan,{store,chatKey:key,namespace}).catch(()=>console.warn('[千幕] 造物之眼排程未就绪，本次推演结果保留。'));
@@ -3548,7 +3601,7 @@ function stopGeneration() {
   }
   cancelRequested = true;
   (directorRun?.controller || abortController)?.abort();
-  const loading = directorRun?.log || (settings.logHistory || []).find((x) => x.status === 'loading' && x.kind !== 'theater');
+  const loading = directorRun?.log || (settings.logHistory || []).find((x) => x.status === 'loading' && !['theater', 'longline'].includes(x.kind));
   if (loading) {
     loading.status = 'cancelled';
     loading.error = '已取消生成';
@@ -7586,7 +7639,10 @@ function renderHeroActions(hasPlan) {
   const clearBtn = hasPlan
     ? '<button type="button" class="sd-icon-btn sd-clear-plan" title="清空当前推演" aria-label="清空当前推演"><i class="fa-solid fa-broom"></i></button>'
     : '';
-  return `<div class="sd-hero-actions">${renderInjectBadge()}${clearBtn}</div>`;
+  const longLineBtn = normalizeLedger(getChatStore().ledger).runs.length
+    ? `<button type="button" class="sd-icon-btn sd-longline-refresh${directorLongLineRun ? ' is-busy' : ''}" title="重整长线" aria-label="重整长线" ${directorLongLineRun ? 'disabled' : ''}><i class="fa-solid fa-route"></i></button>`
+    : '';
+  return `<div class="sd-hero-actions">${renderInjectBadge()}${longLineBtn}${clearBtn}</div>`;
 }
 
 function renderGenerateRow() {
@@ -7611,6 +7667,7 @@ function renderDashboardTab() {
   return `
     <section class="sd-card sd-hero">
       <div class="sd-hero-top sd-director-notice-row"><h3>命运之脉</h3>${renderHeroActions(!p._streamPreview || p._generation?.status !== 'loading')}${renderDirectorSectionNotice(p, 'story_status')}</div>
+      ${renderLongLineRow(currentLongLine(getChatStore().longLine, ctx().chat), htmlEscape)}
       ${st.cycle ? `<div class="sd-fate-time">${htmlEscape(st.cycle)}</div>` : ''}
       ${directions.length ? `<div class="sd-director-directions">${directions.map(item => `<article class="sd-director-direction"><p>${htmlEscape(item.content || item.title || '')}</p></article>`).join('')}</div>` : `<p class="sd-director-narrative">${htmlEscape(st.summary || st.title || st.current_arc || '')}</p>`}
       ${renderGenerateRow()}
@@ -8513,7 +8570,8 @@ function renderLedgerSection(title, groups, kind, accKey, field, p) {
   const names = kind === 'character' ? groups.map(group => group.owner.join('、')).join(' · ') : '';
   const readOnly = Boolean(p._streamPreview), entries = new Map(), plan = getChatStore().plan;
   for (const source of ['npc_updates', 'relation_undercurrents']) (plan?.[source] || []).forEach((item, index) => { if (item?.ledgerId) entries.set(item.ledgerId, [source, index]); });
-  const body = renderLedgerGroups(groups, kind, { esc: htmlEscape, busy: readOnly || Boolean(directorRun),
+  const longLine = currentLongLine(getChatStore().longLine, ctx().chat);
+  const body = renderLedgerGroups(groups, kind, { esc: htmlEscape, busy: readOnly || Boolean(directorRun), longLine: group => personLongLine(longLine, group.owner),
     entry: item => entries.has(item.id) && !readOnly ? renderDirectorWorldEntryLink(...entries.get(item.id)) : '',
     paragraph: (item, group) => renderDirectorParagraph({ key: 'scene', label: '动向', text: item.steps.at(-1).text },
       { cardId: `ledger-${item.id}`, subject: group.owner.join('、'), order: 0, readOnly }) });
@@ -8529,6 +8587,7 @@ async function saveDirectorIntent(change) {
   const store = getChatStore(), result = updateIntent(store.directorIntent, change);
   if (!result.changed) return false;
   store.directorIntent = result.intent;
+  if (result.writing && normalizeLedger(store.ledger).runs.length) store.longLine = longLineMarkStale(store.longLine);
   await saveMetadata();
   await applyDirectorInjection();
   return true;
@@ -9013,6 +9072,14 @@ function renderDirectorSettingsTab() {
         <label class="sd-floor-refresh"><span>每</span><input class="text_pole sd-auto-every" type="number" min="2" max="50" value="${htmlEscape(settings.autoRefreshEvery || 10)}"><span>层</span></label>
       </div>
     </section>
+    <section class="sd-card sd-ledger-settings-card">
+      <h3>幕后账本</h3>
+      <div class="sd-refresh-row sd-settings-refresh-row">
+        <label class="sd-floor-refresh"><span>CHAR 每人</span><input class="text_pole sd-ledger-limit" data-limit="char" type="number" min="1" max="8" value="${htmlEscape(settings.ledgerLimits?.char ?? 4)}"><span>件</span></label>
+        <label class="sd-floor-refresh"><span>其他人每人</span><input class="text_pole sd-ledger-limit" data-limit="other" type="number" min="1" max="8" value="${htmlEscape(settings.ledgerLimits?.other ?? 2)}"><span>件</span></label>
+        <label class="sd-floor-refresh"><span>长线每</span><input class="text_pole sd-longline-every" type="number" min="0" max="50" value="${htmlEscape(directorLongLineEvery())}"><span>次推演</span></label>
+      </div>
+    </section>
     <section class="sd-card sd-injection-card">
       <h3>暗线注入正文</h3>
       <div class="sd-refresh-row sd-settings-refresh-row">
@@ -9064,7 +9131,7 @@ function refreshPromptCard(root = document.getElementById('story-director-modal'
 }
 
 const LOG_STATUS_LABELS = Object.freeze({ success: '成功', error: '失败', blocked: '已拦截', cancelled: '已取消', loading: '生成中', none: '状态未知' });
-const LOG_KIND_LABELS = { director: '推演', theater: '小剧场', 'chat-protection': '聊天保护' };
+const LOG_KIND_LABELS = { director: '推演', longline: '长线', theater: '小剧场', 'chat-protection': '聊天保护' };
 
 // 日志详情平铺展示，无二级折叠
 function renderLogEntry(log, index, expanded = settings.logOpenState?.[String(log.id || index)] === true) {
@@ -23770,6 +23837,7 @@ function bindDirectorReadingEvents(root) {
   bindCreativeSocialEvents(root.querySelector('.sd-window') || root);
   bindDirectorSelectionEvents(root);
   bindLedgerWindowEvents(root);
+  root.querySelectorAll('.sd-longline-refresh').forEach(button => button.addEventListener('click', () => void generateDirectorLongLine('manual')));
   root.querySelectorAll('.sd-generate-main').forEach((el) => el.addEventListener('click', () => {
     if (busy) stopGeneration();
     else generateDirectorPlan();
@@ -24215,6 +24283,17 @@ function bindActiveTabEvents(root) {
     saveMetadata();
     saveSettings();
     toast(settings.autoRefresh ? `自动推演已开启。` : '自动推演已关闭。', 'info');
+  });
+  root.querySelectorAll('.sd-ledger-limit').forEach(input => input.addEventListener('change', () => {
+    const value = Math.max(1, Math.min(8, Math.round(Number(input.value) || (input.dataset.limit === 'char' ? 4 : 2))));
+    settings.ledgerLimits = { char: settings.ledgerLimits?.char ?? 4, other: settings.ledgerLimits?.other ?? 2, [input.dataset.limit]: value };
+    input.value = value;
+    saveSettings();
+  }));
+  root.querySelector('.sd-longline-every')?.addEventListener('change', (e) => {
+    settings.longLineEvery = Math.max(0, Math.min(50, Math.round(Number(e.target.value) || 0)));
+    e.target.value = settings.longLineEvery;
+    saveSettings();
   });
   root.querySelector('.sd-auto-every')?.addEventListener('change', (e) => {
     settings.autoRefreshEvery = Math.max(2, Math.min(50, Number(e.target.value || 10)));

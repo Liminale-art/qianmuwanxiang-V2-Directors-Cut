@@ -63,7 +63,8 @@ export function normalizeLedger(raw) {
 
 const isRunPatch = patch => patch.user !== true;
 
-function holds(run, rows) {
+// 一个落点（{length, hash}）在当前正文行里还对不对得上；长线也用它。
+export function ledgerAnchorHolds(run, rows) {
   return run.length <= rows.length && (run.length === 0 ? run.hash === '' : messageHash(rows[run.length - 1]) === run.hash);
 }
 
@@ -82,7 +83,7 @@ function dropRuns(ledger, ids) {
 // 给过的那一拍只留已经落成回复的（层数在正文以内）、且那件事还在的；核对记号属于已撤回的推演时当作没核对过。
 export function currentLedger(raw, chat) {
   const ledger = normalizeLedger(raw), rows = storyRows(chat), stale = new Set();
-  for (let i = ledger.runs.length - 1; i >= 0 && !holds(ledger.runs[i], rows); i--) stale.add(ledger.runs[i].id);
+  for (let i = ledger.runs.length - 1; i >= 0 && !ledgerAnchorHolds(ledger.runs[i], rows); i--) stale.add(ledger.runs[i].id);
   dropRuns(ledger, stale);
   const affairs = new Set(ledger.affairs.map(affair => affair.id)), runs = new Set(ledger.runs.map(run => run.id));
   ledger.beats = ledger.beats.filter(beat => affairs.has(beat.affair) && beat.floor < rows.length)

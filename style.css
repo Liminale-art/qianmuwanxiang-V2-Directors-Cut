@@ -13772,6 +13772,13 @@ html body :is(#story-director-modal, #sd-reader-portal, #qianmu-notes-panel-laye
 #story-director-modal .sd-intent-choice > span { flex: 0 0 4.5em; }
 #story-director-modal .sd-intent-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 #story-director-modal .sd-intent-guard { justify-self: start; }
+/* 长线：审片页命运之脉卡上的一行；世界页一个人展开后最上面的一句。 */
+#story-director-modal .sd-longline { display: grid; gap: 2px; margin: 4px 0 10px; padding-left: 10px; border-left: 2px solid color-mix(in srgb, var(--sd-accent) 55%, transparent); }
+#story-director-modal .sd-longline > b { font-size: var(--qm-type-action-title); line-height: 1.4; }
+#story-director-modal .sd-longline > p { margin: 0; line-height: 1.6; overflow-wrap: anywhere; }
+#story-director-modal .sd-longline > .sd-longline-threshold { color: var(--sd-muted); font-size: var(--qm-type-caption); }
+#story-director-modal .sd-longline-refresh.is-busy i { animation: fa-spin 1.2s linear infinite; }
+#story-director-modal .sd-ledger-longline { margin: 0 0 6px; color: var(--sd-muted); line-height: 1.6; overflow-wrap: anywhere; }
 /* 窗：一人一行，原地展开后每件事一行；点开是来龙去脉与给过正文的那几拍。 */
 #story-director-modal .sd-ledger-lead { margin: 0; color: var(--sd-muted); font-size: var(--qm-type-caption); line-height: 1.5; overflow-wrap: anywhere; }
 #story-director-modal .sd-ledger-affair { display: block; padding: 9px 0; border-top: 1px solid var(--sd-border); }

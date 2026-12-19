@@ -17,6 +17,7 @@ import { directorHostFixture } from './helpers/director-host-fixture.mjs';
 import { createDirectorNavigation } from '../features/director/qianmu-director-navigation.js';
 import * as ledger from '../features/director/qianmu-director-ledger.js';
 import * as intent from '../features/director/qianmu-director-intent.js';
+import * as longline from '../features/director/qianmu-director-longline.js';
 import { scheduleBeat } from '../features/director/qianmu-director-beat.js';
 
 const entry = await fs.readFile(new URL('../index.js', import.meta.url), 'utf8');
@@ -86,6 +87,7 @@ function fixture({ settings: overrides = {}, responses = [], duringWorldRead, me
     outputSchemaText: createCreativeSchema(), contextBudget: 100000, maxOutputTokens: 6000,
     contextOptions: { contextDepth: 5, includeChatHistory: true }, logHistory: [], ...overrides };
   const c = {
+    directorLongLineEvery: () => 0, generateDirectorLongLine: async () => {}, directorLongLineRun: null, 
     settings, DEFAULT_SYSTEM_PROMPT: CREATIVE_SYSTEM_PROMPT, DEFAULT_BLUEPRINT: CREATIVE_BLUEPRINT, JSON_SCHEMA_TEXT: createCreativeSchema(),
     contextScanCache: { presetScannedAt: 1, worldScannedAt: 1, worldBooks: {} },
     ctx: () => context, getChatStore: () => store, getChatKey: () => 'chat-one',
@@ -100,7 +102,7 @@ function fixture({ settings: overrides = {}, responses = [], duringWorldRead, me
     estimateTokens: value => Math.ceil(String(value).length / 4), hashText, isPlainObject, mergeDefaults, uniqueClean,
     creativeSectionGuidance, effectiveGuides, createCreativeSchema, normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity, recentInterludeHint,
     selectCreativeOptions: (value, options) => { selectionCount++; return selectCreativeOptions(value, { ...options, random: () => { randomCount++; return random(); } }); },
-    ...ledger, ...intent,
+    ...ledger, ...intent, ...longline,
     busy: false, cancelRequested: false, abortController: null, directorRun: null, directorLiveLog: null, activeTab: 'dashboard', MODAL_ID: 'panel',
     directorLeaveGuard: null, directorHostState: directorHostFixture().state, directorAutoRefresh: null, directorNavigation: null, createDirectorNavigation,
     directorUnconfirmedSaves: new WeakMap(), captureCurrentChatSource, createDirectorLeaveGuard, captureDirectorSaveSnapshot,
@@ -1002,4 +1004,42 @@ test('the director intent reaches the real request before the script, and its pa
   assert.match(text, /【这个故事】[\s\S]*基调：INTENT_TONE[\s\S]*不要的走向：INTENT_AVOID[\s\S]*【编剧方案】/);
   assert.doesNotMatch(text, /慢热|浮现频率/);
   assert.equal(ledger.ledgerAffairs(e.store.ledger).filter(view => view.state === '待浮现').length, 1, '慢热：一轮只新标一件待浮现');
+});
+
+test('the first saved run brings a separate long-line request; its result anchors, reaches the next run and the prose line, and rolls back with deleted floors', async () => {
+  const longLineSource = between('// 长线（推演重构第 4 步下半）', '\nfunction getGenerateRaw(');
+  const volumeSource = between('function directorVolumeLine(store) {', '\n}\n') + '\n}';
+  const reply = JSON.stringify({ volume: { name: 'LL_NAME', heading: 'LL_HEADING：旧账要在月底前算清。', threads: [{ text: '抽屉里的账单', affairs: ['a1', 'a99'] }], threshold: '掌柜开口问账。' },
+    people: [{ name: '阿岚', line: 'LL_PERSON：想离开这条街。' }, { name: '访客', line: '不该有的 USER 长线' }] });
+  const e = fixture({ settings: BASIC, responses: [JSON.stringify(fullPlan(BASIC)), reply, JSON.stringify(fullPlan(BASIC))] });
+  e.store.plan = null;
+  e.store.directorIntent = { wish: 'INTENT_WISH：让旧账慢慢浮出来' };
+  vm.runInContext(longLineSource + '\n' + volumeSource, e.c);
+  e.c.snip ??= (value, max) => String(value).slice(0, max);
+  const settled = async () => { for (let i = 0; i < 50 && e.settings.logHistory.some(log => log.kind === 'longline' && log.status === 'loading'); i++) await new Promise(resolve => setTimeout(resolve, 0)); };
+
+  await e.c.generateDirectorPlan();
+  await settled();
+  assert.equal(e.requests.length, 2, 'no long line yet: the saved run starts one long-line request');
+  const [system, user] = e.requests[1].messages;
+  assert.match(system.content, /^## Code of Being\n\n/);
+  assert.match(user.content, /HISTORY_SOURCE[\s\S]*【这个故事】\n[\s\S]*INTENT_WISH[\s\S]*【编剧方案】\nCUSTOM_BLUEPRINT[\s\S]*【幕后账本】\n还在进行的事：\n- a1 阿岚[\s\S]*【长线】\n整理这个故事的长线/);
+  const log = e.settings.logHistory.at(-1);
+  assert.deepEqual([log.kind, log.status], ['longline', 'success']);
+  const entry = longline.currentLongLine(e.store.longLine, e.context.chat);
+  assert.deepEqual(plain(entry.volume.threads), [{ text: '抽屉里的账单', affairs: ['a1'] }]);
+  assert.deepEqual(entry.people.map(item => item.name), ['阿岚']);
+  assert.equal(entry.length, 2);
+  assert.equal(e.c.directorVolumeLine(e.store), '【眼下的故事】LL_NAME：LL_HEADING：旧账要在月底前算清。');
+  assert.equal(e.toasts.some(([text]) => /长线已重整/.test(text)), false, 'the automatic one is quiet');
+
+  e.context.chat.push({ name: '阿岚', is_user: false, mes: '阿岚把账单折好放进抽屉。' }, { name: '访客', is_user: true, mes: '我去了趟码头。' });
+  await e.c.generateDirectorPlan();
+  await settled();
+  assert.equal(e.requests.length, 3, 'a fresh long line is not redone after one more run');
+  assert.match(e.requests[2].messages[1].content, /【编剧方案】[\s\S]*【长线】\n[^\n]*以正文为准[^\n]*\n眼下的故事：LL_NAME：LL_HEADING[\s\S]*- 阿岚：LL_PERSON/);
+
+  e.context.chat.splice(1);
+  assert.equal(longline.currentLongLine(e.store.longLine, e.context.chat), null, 'deleting floors before its point withdraws the long line');
+  assert.doesNotMatch(e.c.directorVolumeLine(e.store), /LL_NAME/);
 });

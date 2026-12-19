@@ -7,6 +7,7 @@ import { selectCreativeOptions, recentInterludeHint } from '../features/creative
 import { hashText } from '../qianmu-storyboard-utils.js';
 import * as ledger from '../features/director/qianmu-director-ledger.js';
 import * as intent from '../features/director/qianmu-director-intent.js';
+import * as longline from '../features/director/qianmu-director-longline.js';
 
 const entry = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const between = (start, end) => {
@@ -33,7 +34,7 @@ function fixture() {
         worldBooks: { world: [{ id: 'w1', content: '城市世界' }] } };
     const state = { memoryFingerprint: 'memory-a', memoryStatus: 'ready', presetNames: ['writing'], bookNames: ['world'],
         char: '林队', persona: '读者', charDescription: '刑警', personaDescription: '记者', onWorld: null, onPreset: null };
-    const c = { ...ledger, ...intent, settings, contextScanCache: scan, hashText, projectCreativeContinuity, selectCreativeOptions, recentInterludeHint, directorUnconfirmedSaves: new WeakMap(),
+    const c = { ...ledger, ...intent, ...longline, settings, contextScanCache: scan, hashText, projectCreativeContinuity, selectCreativeOptions, recentInterludeHint, directorUnconfirmedSaves: new WeakMap(),
         ctx: () => context, getChatStore: () => store, getChatKey: () => 'chat',
         getCharacterName: () => state.char, getPersonaName: () => state.persona,
         getCharacterDescription: () => state.charDescription, getPersonaDescription: () => state.personaDescription,

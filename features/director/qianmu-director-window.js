@@ -2,7 +2,7 @@
 // 点一个人原地展开，每件事一行；点开看来龙去脉与给过正文的那几拍；行尾「⋯」改一句、搁置／继续、否掉／恢复。
 // 落定、沉没与否掉的收进那个人底下的「已过去」。揭晓前不看开着时，还没浮现的事只显示一句占位和状态。
 // 这里只把账本排成要显示的样子并拼出 HTML，不读写 ST、不存盘；改动由 index.js 调 ledgerUserPatch 存。
-import { currentLedger, foldAffair, isOpenAffair, ledgerOwnerKey, ledgerStateLabel } from './qianmu-director-ledger.js?v=1.59.693';
+import { currentLedger, foldAffair, isOpenAffair, ledgerOwnerKey, ledgerStateLabel } from './qianmu-director-ledger.js?v=1.59.694';
 
 const canonical = value => String(value || '').trim().normalize('NFKC').replace(/\s+/gu, '').toLocaleLowerCase();
 export const LEDGER_HIDDEN_TITLE = '一件还没浮现的事';
@@ -46,7 +46,7 @@ export function renderLedgerGroups(groups, kind, helpers) {
 }
 
 function renderLedgerPerson(group, kind, index, helpers) {
-  const { esc } = helpers, name = group.owner.join(' · ');
+  const { esc } = helpers, name = group.owner.join(' · '), longLine = helpers.longLine?.(group) || '';
   const lead = group.open[0];
   const leadTitle = lead ? (lead.hidden ? LEDGER_HIDDEN_TITLE : lead.title) : '';
   const leadHtml = leadTitle ? `<p class="sd-ledger-lead">${esc(leadTitle)}</p>` : '';
@@ -59,7 +59,7 @@ function renderLedgerPerson(group, kind, index, helpers) {
     </details>` : '';
   return `<details class="sd-item-card sd-item-fold sd-item-${kind === 'character' ? 'character' : 'npc'} sd-ledger-person" data-acc="ledger-person-${esc(group.key)}">
     <summary><div class="sd-item-summary-main">${heading}</div></summary>
-    <div class="sd-item-detail">${group.open.map(item => renderLedgerAffair(item, group, helpers)).join('')}${past}</div>
+    <div class="sd-item-detail">${longLine ? `<p class="sd-ledger-longline">${esc(longLine)}</p>` : ''}${group.open.map(item => renderLedgerAffair(item, group, helpers)).join('')}${past}</div>
   </details>`;
 }
 

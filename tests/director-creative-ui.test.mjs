@@ -8,6 +8,7 @@ import { renderCreativeSocialCard } from '../features/creative/qianmu-creative-s
 import { normalizeLedger, emptyLedger, prepareLedgerRun, applyLedgerDelta, ledgerSections } from '../features/director/qianmu-director-ledger.js';
 import { ledgerWindow, renderLedgerGroups } from '../features/director/qianmu-director-window.js';
 import { normalizeIntent } from '../features/director/qianmu-director-intent.js';
+import { currentLongLine, renderLongLineRow, personLongLine } from '../features/director/qianmu-director-longline.js';
 
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const styles = await readFile(new URL('../style.css', import.meta.url), 'utf8');
@@ -23,7 +24,7 @@ function section(name) {
 function fixture(plan, settings = {}, store = {}, chat = []) {
   const links = [];
   const c = vm.createContext({
-    getChatStore: () => ({ plan, ...store }), ctx: () => ({ chat }), normalizeLedger, ledgerWindow, renderLedgerGroups, normalizeIntent,
+    getChatStore: () => ({ plan, ...store }), ctx: () => ({ chat }), normalizeLedger, ledgerWindow, renderLedgerGroups, normalizeIntent, currentLongLine, renderLongLineRow, personLongLine, directorLongLineEvery: () => 0, generateDirectorLongLine: async () => {}, directorLongLineRun: null, 
     directorCastNames: name => [name], getCharacterName: () => '林岚', directorRun: null,
     settings, directorLiveLog: null, directorPreviewPlan, directorSectionEnabled, directorSectionStatus, directorQualitySummary, renderDirectorLive, renderCreativeSocialCard, currentPlan: () => plan, htmlEscape: escape, snip: value => String(value), chatterExpanded: true,
     getContextItemId: item => item.title || item.name || 'one', injectSelection: new Map(),

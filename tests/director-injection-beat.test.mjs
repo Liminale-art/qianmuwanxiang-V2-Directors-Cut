@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import * as ledger from '../features/director/qianmu-director-ledger.js';
 import * as intent from '../features/director/qianmu-director-intent.js';
+import * as longline from '../features/director/qianmu-director-longline.js';
 import { scheduleBeat } from '../features/director/qianmu-director-beat.js';
 
 // 正文注入走真实的 index.js 入口：生成之外只预算不记账，拦截器按生成类型挑定这一拍并记进账本。
@@ -35,7 +36,7 @@ function fixture({ setter = true } = {}) {
     settings: { enabled: true, injectEnabled: true }, initialized: true, MODULE_NAME: 'qianmu',
     getChatStore: () => store, ctx: () => context, snip: (value, n) => String(value || '').slice(0, n),
     resolveMacro: async value => value, getCharacterName: () => '林岚', getPersonaName: () => '阿远',
-    scheduleBeat, ...intent, directorUnconfirmedSaves: new WeakMap(), console,
+    scheduleBeat, ...intent, ...longline, directorUnconfirmedSaves: new WeakMap(), console,
   });
   vm.runInContext(`${pendingSource}\n${injectSource}\n${interceptorSource}\nthis.shown = () => directorInjectionShown;`, c);
   return { c, store, context, applied };

@@ -11,6 +11,7 @@ import { captureDirectorSaveSnapshot } from '../features/director/qianmu-directo
 import { directorHostFixture } from './helpers/director-host-fixture.mjs';
 import { createDirectorNavigation } from '../features/director/qianmu-director-navigation.js';
 import * as ledger from '../features/director/qianmu-director-ledger.js';
+import * as longline from '../features/director/qianmu-director-longline.js';
 const entry=await fs.readFile(new URL('../index.js',import.meta.url),'utf8');
 const source=entry.slice(entry.indexOf('function makeStreamLogUpdater('),entry.indexOf('// MIGRATED to qianmu-storyboard-utils.js (commit 19)'));
 const normalizeSource=entry.slice(entry.indexOf('function normalizePlan('),entry.indexOf('// directorItemText -'));
@@ -58,7 +59,7 @@ function fixture({ saveHook, confirmHook, captureHook, hostOverrides }={}){
   const gate=deferred(),sent=deferred();
   let closes=0;
   const host=directorHostFixture({closeCurrentChat:async()=>{closes++;return true;},...hostOverrides});
-  const c={...ledger,worldCompletions:[],busy:false,cancelRequested:false,abortController:null,directorRun:null,directorLiveLog:null,activeTab:'dashboard',MODAL_ID:'panel',
+  const c={...ledger,...longline,directorLongLineEvery: () => 0, generateDirectorLongLine: async () => {}, directorLongLineRun: null, worldCompletions:[],busy:false,cancelRequested:false,abortController:null,directorRun:null,directorLiveLog:null,activeTab:'dashboard',MODAL_ID:'panel',
     settings:{enabled:true,providerMode:'external',streamEnabled:true,logHistory:[]},document:{getElementById:()=>null,querySelectorAll:selector=>selector==='.sd-generate-main'?[button]:[],addEventListener:(type,fn)=>listeners.set(type,fn),removeEventListener:(type,fn)=>{if(listeners.get(type)===fn)listeners.delete(type);}},AbortController,Date,console,
     directorLeaveGuard:null,directorHostState:host.state,directorAutoRefresh:null,directorNavigation:null,createDirectorNavigation,directorUnconfirmedSaves:new WeakMap(),captureCurrentChatSource,
     createDirectorLeaveGuard:options=>{const owner=createDirectorLeaveGuard(options);return {...owner,finish:async(...args)=>{releases++;return await owner.finish(...args);}};},
