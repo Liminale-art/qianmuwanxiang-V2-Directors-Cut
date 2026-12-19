@@ -1,7 +1,7 @@
 // 调度（推演重构第 2 步）：每次正文生成前，从幕后账本里挑这一拍能露的一点点。
 // 只看程序能核对的：状态是可露、硬条件满足、冷却与频率有余量；对不对味由推演在标可露时判断过。
 // 纯函数：不读写 ST、不调模型、不碰界面。给出的那一拍记回账本的 beats，由调用方存。
-import { currentLedger, normalizeLedger, foldAffair, storyRows } from './qianmu-director-ledger.js?v=1.59.690';
+import { currentLedger, normalizeLedger, foldAffair, storyRows } from './qianmu-director-ledger.js?v=1.59.691';
 
 // 露出频率（导演意图做好前固定「适中」）：约每几层至多一拍。层＝ST 的楼层，用户与角色各算一层。
 export const BEAT_INTERVALS = Object.freeze({ 少: 6, 适中: 4, 多: 3 });
@@ -67,7 +67,7 @@ export function scheduleBeat(raw, chat, options = {}) {
     const ownerLast = view => Math.min(...view.owner.map(name => prior
       .filter(beat => views.get(beat.affair)?.owner.some(other => canonical(other) === canonical(name)))
       .reduce((max, beat) => Math.max(max, beat.floor), -1)));
-    const candidates = [...views.values()].filter(view => view.state === '可露' && view.ways.length
+    const candidates = [...views.values()].filter(view => view.state === '可露' && !view.vetoed && view.ways.length
       && (lastBeatOf(view.id) < 0 || floor - lastBeatOf(view.id) >= cooldown)
       && view.gates.present.every(present)
       && view.gates.after.every(id => ['露过', '了结'].includes(views.get(id)?.state)))

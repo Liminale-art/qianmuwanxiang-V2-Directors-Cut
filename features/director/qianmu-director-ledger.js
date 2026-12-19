@@ -3,6 +3,8 @@
 // 每次推演记下它当时的正文落点（层数＋最后一层的指纹）。删楼、重新生成或换 swipe 让落点对不上时，
 // 那次推演写的改动整批撤回；同一落点再推一次，替换上一次而不累积。
 // 调度每轮给正文的那一拍（beat）也记在这里：记着给的是哪一层；那一层不在了或被重新生成，就不算。
+// 用户在世界页的修改（改一句、搁置、否掉）也是改动，标着 user，不属于哪一次推演，撤回推演时不跟着撤；
+// 但一件事只剩用户改动、开出它的推演已撤回时，整件事一起不算。
 // 纯函数：不读写 ST、不调模型、不碰界面。
 export const LEDGER_STATES = Object.freeze(['萌生', '进行', '搁置', '可露', '露过', '了结', '作废']);
 export const LEDGER_OPEN_STATES = Object.freeze(['萌生', '进行', '搁置', '可露', '露过']);
@@ -11,6 +13,9 @@ export const LEDGER_LIMITS = Object.freeze({ char: 4, other: 2, min: 1, max: 8 }
 export const LEDGER_STEPS_PER_RUN = 3;
 export const LEDGER_INITIAL_MIN = 3;
 const OPENING_STATES = new Set(['萌生', '进行', '可露']);
+// 界面上显示的状态词集中在这里，措辞定了只改这一处（推演提示词与正文注入另随同一批改）。
+export const LEDGER_STATE_LABELS = Object.freeze({ 萌生: '萌生', 进行: '进行', 搁置: '搁置', 可露: '可露', 露过: '露过', 了结: '了结', 作废: '作废', 否掉: '否掉' });
+export const ledgerStateLabel = view => LEDGER_STATE_LABELS[view?.vetoed ? '否掉' : view?.state] || String(view?.state || '');
 const PROMPT_STEP_TAIL = 4;
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -47,13 +52,15 @@ export function normalizeLedger(raw) {
   const known = new Set(runs.map(run => run.id));
   const affairs = (Array.isArray(raw.affairs) ? raw.affairs : []).filter(isObject).map(affair => ({
     ...affair, owner: list(affair.owner),
-    patches: (Array.isArray(affair.patches) ? affair.patches : []).filter(patch => isObject(patch) && known.has(patch.run)),
-  })).filter(affair => str(affair.id) && affair.owner.length && affair.patches.length);
+    patches: (Array.isArray(affair.patches) ? affair.patches : []).filter(patch => isObject(patch) && (patch.user === true || known.has(patch.run))),
+  })).filter(affair => str(affair.id) && affair.owner.length && affair.patches.some(isRunPatch));
   const beats = (Array.isArray(raw.beats) ? raw.beats : []).filter(beat => isObject(beat) && str(beat.affair) && str(beat.way)
     && Number.isInteger(beat.floor) && beat.floor >= 0)
     .map(({ check, ...beat }) => isObject(check) && str(check.run) ? { ...beat, check: { run: check.run, used: check.used === true } } : beat);
   return { version: 1, runSeq: Math.max(0, Number(raw.runSeq) || 0), affairSeq: Math.max(0, Number(raw.affairSeq) || 0), runs, affairs, beats };
 }
+
+const isRunPatch = patch => patch.user !== true;
 
 function holds(run, rows) {
   return run.length <= rows.length && (run.length === 0 ? run.hash === '' : messageHash(rows[run.length - 1]) === run.hash);
@@ -63,8 +70,8 @@ function dropRuns(ledger, ids) {
   if (!ids.size) return ledger;
   ledger.runs = ledger.runs.filter(run => !ids.has(run.id));
   ledger.affairs = ledger.affairs
-    .map(affair => ({ ...affair, patches: affair.patches.filter(patch => !ids.has(patch.run)) }))
-    .filter(affair => affair.patches.length);
+    .map(affair => ({ ...affair, patches: affair.patches.filter(patch => patch.user === true || !ids.has(patch.run)) }))
+    .filter(affair => affair.patches.some(isRunPatch));
   ledger.beats = ledger.beats.map(({ check, ...beat }) => check && !ids.has(check.run) ? { ...beat, check } : beat);
   return ledger;
 }
@@ -96,11 +103,22 @@ export function prepareLedgerRun(raw, chat) {
 export function foldAffair(affair) {
   const view = { id: affair.id, owner: [...affair.owner], origin: affair.origin || affair.patches[0]?.run || '',
     title: '', horizon: '近', state: '萌生', steps: [], known: [], ripeWhen: '', ways: [], gates: { present: [], after: [] },
-    priority: 2, touched: '', floor: -1 };
+    priority: 2, touched: '', floor: -1, held: false, vetoed: false, edited: false, shown: false };
+  let heldFrom = '';
   for (const patch of affair.patches) {
+    if (patch.user === true) {
+      // 用户搁置：记下搁置前的状态，「继续」时回到它（原本就是推演标的搁置则回到进行）。
+      if (patch.title) { view.title = patch.title; view.edited = true; }
+      if (patch.hold === true && !view.held) { view.held = true; heldFrom = view.state; view.state = '搁置'; }
+      else if (patch.hold === false && view.held) { view.held = false; view.state = heldFrom === '搁置' ? '进行' : heldFrom; }
+      if (patch.state) view.state = patch.state;
+      if (typeof patch.vetoed === 'boolean') view.vetoed = patch.vetoed;
+      continue;
+    }
     if (patch.title) view.title = patch.title;
     if (patch.horizon) view.horizon = patch.horizon;
-    if (patch.state) view.state = patch.state;
+    if (patch.state) { if (view.held) heldFrom = patch.state; else view.state = patch.state; }
+    if (patch.state === '露过' || patch.state === '了结') view.shown = true;
     if (patch.known) view.known = [...patch.known];
     if (patch.ripeWhen !== undefined) view.ripeWhen = patch.ripeWhen;
     if (patch.ways) view.ways = [...patch.ways];
@@ -113,10 +131,41 @@ export function foldAffair(affair) {
 }
 
 export const ledgerAffairs = ledger => normalizeLedger(ledger).affairs.map(foldAffair);
-export const isOpenAffair = view => LEDGER_OPEN_STATES.includes(view.state);
+export const isOpenAffair = view => LEDGER_OPEN_STATES.includes(view.state) && !view.vetoed;
+
+/**
+ * 用户在世界页改一件事：{ title } 改一句、{ hold: true|false } 搁置／继续、{ vetoed: true|false } 否掉／恢复。
+ * context：{ floor, at }。返回 { ledger, changed, problem }；没变化或不能改时 changed 为 false，账本原样。
+ */
+export function ledgerUserPatch(raw, id, change = {}, context = {}) {
+  const ledger = clone(normalizeLedger(raw)), affair = ledger.affairs.find(item => item.id === str(id));
+  const fail = problem => ({ ledger, changed: false, problem });
+  if (!affair) return fail('这件事已经不在了');
+  const view = foldAffair(affair), patch = { user: true, floor: Number.isInteger(context.floor) ? context.floor : view.floor, ...(str(context.at) ? { at: str(context.at) } : {}) };
+  if (change.title !== undefined) {
+    const title = str(change.title);
+    if (!substantive(title)) return fail('这一句不能为空');
+    if (title === view.title) return fail('');
+    patch.title = title;
+  }
+  if (change.hold === true) {
+    if (!isOpenAffair(view) || view.state === '搁置') return fail('');
+    patch.hold = true;
+  } else if (change.hold === false) {
+    if (view.vetoed || view.state !== '搁置') return fail('');
+    if (view.held) patch.hold = false; else patch.state = '进行';
+  }
+  if (typeof change.vetoed === 'boolean') {
+    if (change.vetoed === view.vetoed || (change.vetoed && !LEDGER_OPEN_STATES.includes(view.state))) return fail('');
+    patch.vetoed = change.vetoed;
+  }
+  if (Object.keys(patch).every(key => ['user', 'floor', 'at'].includes(key))) return fail('');
+  affair.patches.push(patch);
+  return { ledger, changed: true, problem: '' };
+}
 
 // 上限按「谁的事」计：单人的事算在这个人名下；两三人之间的事按这一组人计，用「其他人」的上限。
-const ownerKey = owner => owner.map(canonical).sort().join('+');
+export const ledgerOwnerKey = owner => owner.map(canonical).sort().join('+');
 function limitFor(owner, characterNames, limits) {
   if (owner.length !== 1) return limits.other;
   return characterNames.has(canonical(owner[0])) ? limits.char : limits.other;
@@ -181,9 +230,9 @@ export function applyLedgerDelta(base, ops, context = {}) {
   const findExisting = item => {
     const id = str(item.id);
     if (id && byId.has(id)) return byId.get(id);
-    const owner = ownerKey(list(item.owner)), title = canonical(item.title);
+    const owner = ledgerOwnerKey(list(item.owner)), title = canonical(item.title);
     if (!owner || !title) return null;
-    return ledger.affairs.find(affair => liveIds.has(affair.id) && ownerKey(affair.owner) === owner && canonical(views.get(affair.id).title) === title) || null;
+    return ledger.affairs.find(affair => liveIds.has(affair.id) && ledgerOwnerKey(affair.owner) === owner && canonical(views.get(affair.id).title) === title) || null;
   };
   const patchFrom = (item, view) => {
     const patch = { run: run.id, floor };
@@ -204,7 +253,8 @@ export function applyLedgerDelta(base, ops, context = {}) {
     const affair = findExisting(item);
     if (!affair) { opens.push(item); continue; }
     const view = views.get(affair.id);
-    if (!isOpenAffair(view)) { report.rejected.push({ title: view.title, reason: '这件事已经了结或作废' }); continue; }
+    if (!isOpenAffair(view)) { report.rejected.push({ title: view.title, reason: view.vetoed ? '用户否掉了这件事' : '这件事已经了结或作废' }); continue; }
+    if (view.held) { report.rejected.push({ title: view.title, reason: '用户搁置了这件事' }); continue; }
     const patch = patchFrom(item, view);
     if (patch.state === '可露' && !(patch.ways || view.ways).length) {
       delete patch.state;
@@ -216,11 +266,13 @@ export function applyLedgerDelta(base, ops, context = {}) {
     report.updated.push(affair.id);
   }
   const counts = new Map();
-  for (const view of views.values()) if (isOpenAffair(view)) counts.set(ownerKey(view.owner), (counts.get(ownerKey(view.owner)) || 0) + 1);
+  for (const view of views.values()) if (isOpenAffair(view)) counts.set(ledgerOwnerKey(view.owner), (counts.get(ledgerOwnerKey(view.owner)) || 0) + 1);
+  const vetoed = new Set([...views.values()].filter(view => view.vetoed).map(view => `${ledgerOwnerKey(view.owner)}|${canonical(view.title)}`));
   for (const item of opens) {
     const problem = ledgerItemProblem({ ...item, id: '' }, optionIds);
     if (problem) { report.rejected.push({ title: str(item.title), reason: problem }); continue; }
-    const owner = uniq(list(item.owner)), key = ownerKey(owner), limit = limitFor(owner, characters, limits);
+    const owner = uniq(list(item.owner)), key = ledgerOwnerKey(owner), limit = limitFor(owner, characters, limits);
+    if (vetoed.has(`${key}|${canonical(item.title)}`)) { report.rejected.push({ title: str(item.title), reason: '用户否掉过这件事' }); continue; }
     if ((counts.get(key) || 0) >= limit) {
       report.rejected.push({ title: str(item.title), reason: `${owner.join('、')} 手上的事已到上限 ${limit} 件` });
       continue;
@@ -250,7 +302,7 @@ export function ledgerCounts(views, options = {}) {
   const limits = normalizeLedgerLimits(options.limits), { characters } = nameSets(options), counts = new Map();
   for (const view of views) {
     if (!isOpenAffair(view)) continue;
-    const key = ownerKey(view.owner), entry = counts.get(key) || { owner: view.owner, open: 0, limit: limitFor(view.owner, characters, limits) };
+    const key = ledgerOwnerKey(view.owner), entry = counts.get(key) || { owner: view.owner, open: 0, limit: limitFor(view.owner, characters, limits) };
     entry.open++; counts.set(key, entry);
   }
   return [...counts.values()];
@@ -258,10 +310,12 @@ export function ledgerCounts(views, options = {}) {
 
 // 推演请求里的账本段：只发还在进行的事，每件带最近几步。
 export function ledgerPromptSegment(raw, options = {}) {
-  const ledger = normalizeLedger(raw), views = ledger.affairs.map(foldAffair).filter(isOpenAffair);
+  const ledger = normalizeLedger(raw), all = ledger.affairs.map(foldAffair), views = all.filter(isOpenAffair);
   const limits = normalizeLedgerLimits(options.limits), steps = Number(options.stepsPerRun) || LEDGER_STEPS_PER_RUN;
+  const vetoedTitles = all.filter(view => view.vetoed).map(view => `- ${view.owner.join('、')}：${view.title}`);
+  const vetoed = vetoedTitles.length ? `\n用户否掉了下面这些事，不要再开出来，也不要换个说法再开：\n${vetoedTitles.join('\n')}` : '';
   if (!views.length) {
-    return `【幕后账本】\n账本还是空的。从角色卡、正文与有效记忆里，把此刻已经在进行的事开出来：至少 ${LEDGER_INITIAL_MIN} 件，其中至少 1 件属于 CHAR，并有配角各自的事或配角之间的事。每件事上限：CHAR 每人 ${limits.char} 件，其他人每人 ${limits.other} 件，两三人之间的事每组 ${limits.other} 件。`;
+    return `【幕后账本】\n账本还是空的。从角色卡、正文与有效记忆里，把此刻已经在进行的事开出来：至少 ${LEDGER_INITIAL_MIN} 件，其中至少 1 件属于 CHAR，并有配角各自的事或配角之间的事。每件事上限：CHAR 每人 ${limits.char} 件，其他人每人 ${limits.other} 件，两三人之间的事每组 ${limits.other} 件。${vetoed}`;
   }
   const last = ledger.runs.at(-1);
   const affairs = views.map(view => ({
@@ -269,11 +323,14 @@ export function ledgerPromptSegment(raw, options = {}) {
     steps: view.steps.slice(-PROMPT_STEP_TAIL).map(step => ({ date: step.date, floor: step.floor, text: step.text })),
     ...(view.steps.length > PROMPT_STEP_TAIL ? { earlier_steps: view.steps.length - PROMPT_STEP_TAIL } : {}),
     known: view.known, ripe_when: view.ripeWhen, ways: view.ways, gates: view.gates,
+    ...(view.held ? { user_held: true } : {}), ...(view.edited ? { user_edited: true } : {}),
   }));
+  const userMarks = views.some(view => view.held || view.edited)
+    ? '\nuser_held 为 true 的是用户搁置的事，这一轮不要交回它的改动；user_edited 为 true 的标题是用户改过的，以它为准。' : '';
   const counts = ledgerCounts(views, options).map(entry => `${entry.owner.join('、')} ${entry.open}/${entry.limit}`).join('；');
   const given = ledger.beats.filter(beat => !beat.check).map(beat => `- ${beat.affair} 第 ${beat.floor} 层：${beat.way}`);
   const beats = given.length ? `\n上次推演以来，这几件事的表现交给过正文（可以不用）。对照正文：写出来了，就把那件事标为露过；没写出来的照旧。\n${given.join('\n')}` : '';
-  return `【幕后账本】\n以下是此前推演记下、仍在进行的事（了结与作废的不再列出）。这是幕后记录，不等于正文已发生；与正文或用户修正冲突时以正文为准。沿用已有 id，只交回本轮有变化的事。\n上次推演停在第 ${Math.max(0, (last?.length || 1) - 1)} 层，此后的正文与记忆是本轮对账的依据。本轮至多 ${steps} 件事各走一步。\n每件事上限：CHAR 每人 ${limits.char} 件，其他人每人 ${limits.other} 件，两三人之间的事每组 ${limits.other} 件；满了先了结或作废一件才能新开。目前：${counts}。${beats}\n${JSON.stringify(affairs)}`;
+  return `【幕后账本】\n以下是此前推演记下、仍在进行的事（了结与作废的不再列出）。这是幕后记录，不等于正文已发生；与正文或用户修正冲突时以正文为准。沿用已有 id，只交回本轮有变化的事。\n上次推演停在第 ${Math.max(0, (last?.length || 1) - 1)} 层，此后的正文与记忆是本轮对账的依据。本轮至多 ${steps} 件事各走一步。\n每件事上限：CHAR 每人 ${limits.char} 件，其他人每人 ${limits.other} 件，两三人之间的事每组 ${limits.other} 件；满了先了结或作废一件才能新开。目前：${counts}。${userMarks}${vetoed}${beats}\n${JSON.stringify(affairs)}`;
 }
 
 // 世界页现有的三栏（此间一人／各自人间／关系暗涌）在窗改版前照旧显示：从账本里还在进行的事投影出来。

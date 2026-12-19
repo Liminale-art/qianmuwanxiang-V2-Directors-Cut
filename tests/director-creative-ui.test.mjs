@@ -5,6 +5,8 @@ import vm from 'node:vm';
 import { QIANMU_HIVE_COMMANDS } from '../features/quick-wheel/qianmu-hive-commands.js';
 import { directorPreviewPlan, directorSectionEnabled, directorSectionStatus, directorQualitySummary, renderDirectorLive } from '../features/director/qianmu-director-live.js';
 import { renderCreativeSocialCard } from '../features/creative/qianmu-creative-social.js';
+import { normalizeLedger, emptyLedger, prepareLedgerRun, applyLedgerDelta, ledgerSections } from '../features/director/qianmu-director-ledger.js';
+import { ledgerWindow, renderLedgerGroups } from '../features/director/qianmu-director-window.js';
 
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const styles = await readFile(new URL('../style.css', import.meta.url), 'utf8');
@@ -17,9 +19,11 @@ function section(name) {
   const tail = source.slice(match.index), next = tail.slice(1).search(/^(?:async )?function /m);
   return next < 0 ? tail : tail.slice(0, next + 1);
 }
-function fixture(plan, settings = {}) {
+function fixture(plan, settings = {}, store = {}, chat = []) {
   const links = [];
   const c = vm.createContext({
+    getChatStore: () => ({ plan, ...store }), ctx: () => ({ chat }), normalizeLedger, ledgerWindow, renderLedgerGroups,
+    directorCastNames: name => [name], getCharacterName: () => '林岚', directorRun: null,
     settings, directorLiveLog: null, directorPreviewPlan, directorSectionEnabled, directorSectionStatus, directorQualitySummary, renderDirectorLive, renderCreativeSocialCard, currentPlan: () => plan, htmlEscape: escape, snip: value => String(value), chatterExpanded: true,
     getContextItemId: item => item.title || item.name || 'one', injectSelection: new Map(),
     renderHistorySection: () => '<div>history</div>', renderHeroActions: () => '', renderGenerateRow: () => '',
@@ -28,7 +32,7 @@ function fixture(plan, settings = {}) {
   });
   vm.runInContext(['directorLedgerPreview', 'directorDisplayPlan', 'renderDirectorSectionNotice', 'renderDashboardTab', 'renderDirectorExtraCard', 'renderChainReactionsCard', 'renderTasksNodesTab',
     'renderCastWorldFront', 'renderWorldChatterCard', 'renderRelationUndercurrentsCard', 'renderPlanSectionFold', 'renderNoPlan', 'renderItemList', 'directorItemParagraphs', 'directorSelectionOrder', 'renderDirectorParagraph', 'renderItemCard', 'renderItemChips', 'collectDirectorSelectedText',
-    'renderDirectorSettingsTab'].map(section).join('\n'), c);
+    'renderDirectorSettingsTab', 'directorLedgerWindowView', 'renderLedgerSection'].map(section).join('\n'), c);
   return { c, links };
 }
 
@@ -308,7 +312,7 @@ test('newcomer state updates every button and clearing current plan never delete
   const history = [{ id: 'saved', plan: { title: 'still available' } }], store = { plan: { title: 'current' }, history };
   let confirms = 0, saves = 0, injected = 0;
   const c = vm.createContext({ settings: { newcomerMode: false }, busy: false,
-    bindCreativeSocialEvents() {}, bindDirectorSelectionEvents() {}, saveSettings() {}, toast() {},
+    bindCreativeSocialEvents() {}, bindDirectorSelectionEvents() {}, bindLedgerWindowEvents() {}, saveSettings() {}, toast() {},
     getChatStore: () => store, saveMetadata: async () => saves++, applyDirectorInjection: async () => injected++, renderModal() {},
     resetDirectorNarrativeBridge() {}, resetCreativeSocialState() {}, injectSelection: new Map([['old', 'selected']]),
     confirmDialog: async () => { confirms++; return false; },
@@ -467,4 +471,26 @@ test('stream refresh binds only reading actions and preserves the world shell in
   assert.doesNotMatch(actions, /unmountReaderPortal|document\.addEventListener|window\.addEventListener|bindCoreadTabEvents/);
   assert.match(section('bindActiveTabEvents'), /bindDirectorReadingEvents\(root\)/);
   assert.equal((source.match(/root\.querySelectorAll\('\.sd-generate-main'\)/g) || []).length, 1);
+});
+
+test('the world page reads people and their affairs from the live ledger, not from the saved plan snapshot', () => {
+  const msg = (name, mes, is_user = false) => ({ name, is_user, is_system: false, mes });
+  const chat = [msg('阿远', '你好', true), msg('林岚', '嗯'), msg('阿远', '走吧', true), msg('林岚', '好')];
+  const first = prepareLedgerRun(emptyLedger(), chat.slice(0, 2));
+  let ledger = applyLedgerDelta(first.base, [
+    { owner: '林岚', title: '瞒着订下生日那家店', step: '她给餐厅打了电话。' },
+    { owner: '老周', title: '修好旧收音机', step: '少了一枚电子管。' },
+  ], { characterNames: ['林岚'], anchor: first.anchor }).ledger;
+  const second = prepareLedgerRun(ledger, chat);
+  ledger = applyLedgerDelta(second.base, [{ owner: '老周', title: '去旧货市场', step: '他一早出门。' }], { characterNames: ['林岚'], anchor: second.anchor }).ledger;
+  const plan = { story_status: { title: '现场' }, ...ledgerSections(ledger, { characterNames: ['林岚'] }) };
+  const html = fixture(plan, {}, { ledger }, chat).c.renderCastWorldFront();
+  assert.match(html, /此间一人 · 林岚/);
+  assert.match(html, /sd-ledger-person/);
+  assert.match(html, /去旧货市场/);
+  assert.match(html, /data-ledger-act="veto"/);
+  const rolledBack = fixture(plan, {}, { ledger }, chat.slice(0, 2)).c.renderCastWorldFront();
+  assert.match(rolledBack, /修好旧收音机/);
+  assert.doesNotMatch(rolledBack, /去旧货市场/, '删楼撤回的推演不再显示，即使方案里还留着那一版');
+  assert.doesNotMatch(rolledBack, /sd-item-card sd-item-fold sd-item-npc" data-acc="item-/, '有账本时不再走旧栏目');
 });

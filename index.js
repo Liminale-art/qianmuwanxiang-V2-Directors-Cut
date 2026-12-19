@@ -4,11 +4,11 @@ import { renderPromptCardBody, effectiveGuides, withPromptValue, promptValue, pr
   promptFile, readPromptFile, normalizePromptPresets, PROMPT_CARD_TABS } from './features/creative/qianmu-prompt-card.js';
 import { renderCreativeSocialCard, bindCreativeSocialEvents, resetCreativeSocialState } from './features/creative/qianmu-creative-social.js?v=1.59.460';
 import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity } from './features/creative/qianmu-creative-contract.js?v=1.59.484';
-import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.690';
+import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.691';
 import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOptions, recentInterludeHint } from './features/creative/qianmu-creative-runtime.js?v=1.59.484';
 import { readGagaMemoryContext } from './features/narrative/qianmu-memory-context.js?v=1.59.448';
 import {resolveImageAccountNamespace} from './features/account/qianmu-account-identity.js';
-import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.690';
+import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.691';
 import {createYimuCompanionBridge, offerLinkUpdate, runLink, formatReadLabel} from './qianmu-yimu-companion.js';
 import './features/heart-opening/qianmu-heart-opening.js';
 import {captureForeignAccountOriginals,persistStoryboardGatewayImage,storyboardImageExtension} from './features/storyboard/qianmu-storyboard-result-inbox.js';
@@ -23,7 +23,7 @@ import {attachSettingsPersistence} from './qianmu-settings-persistence.js?v=1.59
 import {createSettingsSidecars} from './qianmu-settings-sidecars.js?v=1.59.529';
 import {createReaderChatSync} from './features/reader/qianmu-reader-chat-sync.js?v=1.59.531';
 import {createTtsFavoritesSync} from './features/tts/qianmu-tts-favorites-sync.js?v=1.59.531';
-import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.690';
+import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.691';
 import {createReaderNotesSync} from './features/reader/qianmu-reader-notes-sync.js';
 import {scheduleQianmuIdlePreload} from './qianmu-idle-preload.js?v=1.59.484';
 globalThis.qianmuPerf ||= createPerfProbe();
@@ -35,15 +35,15 @@ import {readBuiltinFont} from './features/font/qianmu-font-builtins.js';
 import {scanTtsFloor,followTextOrder} from './features/tts/qianmu-tts-floor-ui.js?v=1.59.484';
 import {clearRichProseRuns,proseLayoutTargets,prepareRichProseRuns,clearProseBreakMarks,changedProseRoots,syncDropCap,markProseBreaks,markDropCaps,clearDropCapInk} from './features/prose/qianmu-prose-rich-compat.js?v=1.59.414';
 import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from './features/quick-wheel/qianmu-hive-commands.js?v=1.59.477';
-import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.690';
-import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.690';
-import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.690';
-import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.690';
-import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.690';
-import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.690';
-import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.690';
+import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.691';
+import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.691';
+import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.691';
+import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.691';
+import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.691';
+import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.691';
+import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.691';
 import { modelCacheText } from './features/model/qianmu-model-response.js?v=1.59.452';
-import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.690';
+import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.691';
 import {renderQianmuStMenuEntry} from './qianmu-st-menu-entry.js?v=1.59.484';
 import {QIANMU_DETACHED_OWNED_SELECTOR,isQianmuOwnedDockDescriptor} from './features/quick-wheel/qianmu-hive-ownership.js';
 import {completeStoryboardParagraphs} from './features/storyboard/qianmu-storyboard-complete-context.js';
@@ -73,18 +73,19 @@ import { createDirectorNavigation } from './features/director/qianmu-director-na
 import { createDirectorHostState } from './features/director/qianmu-director-host-state.js';
 import { createDirectorAutoRefresh } from './features/director/qianmu-director-auto-refresh.js';
 import { captureDirectorSaveSnapshot, confirmDirectorSave } from './features/director/qianmu-director-save-confirmation.js';
-import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair } from './features/director/qianmu-director-ledger.js?v=1.59.690';
-import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.690';
+import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair, ledgerUserPatch, normalizeLedger, storyRows } from './features/director/qianmu-director-ledger.js?v=1.59.691';
+import { ledgerWindow, renderLedgerGroups } from './features/director/qianmu-director-window.js?v=1.59.691';
+import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.691';
 import { createChatWriteGuard } from './features/chat/qianmu-chat-write-guard.js?v=1.59.477';
 import { forgetChatSettings, renameChatSettings } from './features/chat/qianmu-chat-scoped-settings.js?v=1.59.527';
 import { createChatSaveFollowup } from './features/chat/qianmu-chat-save-followup.js?v=1.59.521';
-import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.690';
+import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.691';
 import { createApiQuick } from './features/api-quick/qianmu-api-quick.js';
 import { sceneTurns, canContinue, buildContinueMessages, flattenContinueMessages, renderTheaterTurns, lengthLine, normalizeWordCount, THEATER_TURN_INPUT_LIMIT } from './features/theater/qianmu-theater-continue.js';
 import { ensureToastLiquid } from './qianmu-toast-liquid.js';
-import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.690';
-import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.690';
-import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.690';
+import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.691';
+import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.691';
+import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.691';
 // Refresh only pure world labels; stateful helpers (notably uid) retain their shared module identity.
 import { heatTier, geoRelationLabel } from './qianmu-storyboard-utils.js?v=1.59.456';
 import { stCurrentPresetName, stCurrentPresetEntries, stPresetNames, stPresetEntries, stWorldBookEntries, stWorldBookNames, groupPresetNames } from './qianmu-st-context-sources.js?v=1.59.450';
@@ -115,7 +116,7 @@ import { createConfigUndoAction } from './features/config/qianmu-config-undo-act
 import { preserveCapturedPlanArchives, preserveCapturedSnapshotArchives } from './qianmu-plan-archive-write.js';
 import {migrateGallerySnapshots} from './features/gallery/qianmu-gallery-snapshot-migration.js';
 import {createGalleryShotReader} from './features/gallery/qianmu-gallery-shot-reader.js';
-import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.690';
+import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.691';
 import { createStorageCleanupSession } from './features/storage/qianmu-storage-cleanup-session.js';
 import { readQianmuLatestRelease, showQianmuUpdateGuide } from './qianmu-release-version.js';
 import { storyboardTagContent, storyboardTagText, validateStoryboardTagContent, createStoryboardTagIndex, searchStoryboardTags } from './features/storyboard/qianmu-tags.js';
@@ -226,8 +227,8 @@ import {
   ttsProviderHasCredentials,
   ttsProviderSupports,
 } from './features/tts/qianmu-tts-providers.js';
-import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.690';
-import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.690';
+import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.691';
+import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.691';
 import * as blobStore from './qianmu-blobstore.js';
 import {
   clearTemporaryQianmuNotes,
@@ -360,7 +361,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.690';
+const VERSION = '1.59.691';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -6966,7 +6967,8 @@ function currentPlan() {
 function directorLedgerPreview(plan) {
   if (!plan?._streamPreview || !Array.isArray(plan.affairs)) return plan;
   const names = directorLiveLog?.ledgerNames || {}, run = prepareLedgerRun(getChatStore().ledger, ctx().chat);
-  return { ...plan, ...ledgerSections(applyLedgerDelta(run.base, plan.affairs, { ...names, anchor: run.anchor }).ledger, names) };
+  const { ledger } = applyLedgerDelta(run.base, plan.affairs, { ...names, anchor: run.anchor });
+  return { ...plan, ...ledgerSections(ledger, names), _ledger: ledger };
 }
 function directorDisplayPlan() {
   // During a live run, an old saved plan must not masquerade as newly
@@ -8488,7 +8490,67 @@ function renderCastWorldFront() {
   if (!p) return renderNoPlan();
   const legacyWorld = Array.isArray(p.world_updates) && p.world_updates.length
     ? renderPlanSectionFold('世界回声', p.world_updates, 'world', 'castfold-world', p._streamPreview) : '';
+  const ledgerView = directorLedgerWindowView(p);
+  if (ledgerView) return `${renderWorldChatterCard(p)}${renderLedgerSection('此间一人', ledgerView.character, 'character', 'castfold-character', 'character_dynamics', p)}${renderLedgerSection('各自人间', ledgerView.npc, 'npc', 'castfold-npc', 'npc_updates', p)}${renderLedgerSection('关系暗涌', ledgerView.relation, 'relation', 'castfold-relus', 'relation_undercurrents', p)}${legacyWorld}`;
   return `${renderWorldChatterCard(p)}${renderPlanSectionFold('此间一人', p.character_dynamics || [], 'character', 'castfold-character', p._streamPreview)}${renderPlanSectionFold('各自人间', p.npc_updates || [], 'npc', 'castfold-npc', p._streamPreview)}${renderRelationUndercurrentsCard(p)}${legacyWorld}`;
+}
+
+// 窗（推演重构第 3 步）：有幕后账本就从账本按人分组显示；账本之前的旧方案照旧按原栏目只读显示。
+function directorLedgerWindowView(p) {
+  const store = getChatStore(), raw = p._streamPreview ? p._ledger : store.ledger;
+  const fromLedger = item => Boolean(item?.ledgerId);
+  if (!normalizeLedger(raw).runs.length && !['character_dynamics', 'npc_updates', 'relation_undercurrents'].some(field => (p[field] || []).some(fromLedger))) return null;
+  return ledgerWindow(raw, ctx().chat, { characterNames: directorCastNames(getCharacterName()), spoilerGuard: store.directorIntent?.spoilerGuard === true });
+}
+function renderLedgerSection(title, groups, kind, accKey, field, p) {
+  const notice = renderDirectorSectionNotice(p, field);
+  if (!groups.length && !notice) return '';
+  const names = kind === 'character' ? groups.map(group => group.owner.join('、')).join(' · ') : '';
+  const readOnly = Boolean(p._streamPreview), entries = new Map(), plan = getChatStore().plan;
+  for (const source of ['npc_updates', 'relation_undercurrents']) (plan?.[source] || []).forEach((item, index) => { if (item?.ledgerId) entries.set(item.ledgerId, [source, index]); });
+  const body = renderLedgerGroups(groups, kind, { esc: htmlEscape, busy: readOnly || Boolean(directorRun),
+    entry: item => entries.has(item.id) && !readOnly ? renderDirectorWorldEntryLink(...entries.get(item.id)) : '',
+    paragraph: (item, group) => renderDirectorParagraph({ key: 'scene', label: '动向', text: item.steps.at(-1).text },
+      { cardId: `ledger-${item.id}`, subject: group.owner.join('、'), order: 0, readOnly }) });
+  return `<section class="sd-card sd-plan-section sd-ledger-section">
+    <details class="sd-plain-fold" data-acc="${htmlEscape(accKey)}" open>
+      <summary class="sd-director-notice-row"><b>${htmlEscape(names ? `${title} · ${names}` : title)}</b>${notice}</summary>
+      <div class="sd-fold-body">${body}</div>
+    </details>
+  </section>`;
+}
+async function editLedgerAffair(id, change) {
+  if (directorRun) return toast('推演进行中，稍后再改。', 'info');
+  const store = getChatStore();
+  const result = ledgerUserPatch(store.ledger, id, change, { floor: Math.max(0, storyRows(ctx().chat).length - 1), at: new Date().toISOString() });
+  if (result.problem) return toast(result.problem, 'warning');
+  if (!result.changed) return;
+  store.ledger = result.ledger;
+  await saveMetadata();
+  await applyDirectorInjection();
+  renderModal();
+}
+function bindLedgerWindowEvents(root) {
+  root.querySelectorAll('.sd-ledger-more').forEach(button => button.addEventListener('click', event => {
+    event.preventDefault(); event.stopPropagation();
+    const tools = button.closest('[data-affair]')?.querySelector(':scope > .sd-ledger-tools');
+    if (!tools) return;
+    tools.hidden = !tools.hidden;
+    button.setAttribute('aria-expanded', String(!tools.hidden));
+  }));
+  root.querySelectorAll('.sd-ledger-act').forEach(button => button.addEventListener('click', event => {
+    event.preventDefault(); event.stopPropagation();
+    const affair = button.closest('[data-affair]'), id = affair?.dataset.affair, act = button.dataset.ledgerAct;
+    if (!id) return;
+    if (act !== 'edit') return void editLedgerAffair(id, { hold: { hold: true, resume: false }[act], vetoed: { veto: true, restore: false }[act] });
+    const tools = button.closest('.sd-ledger-tools'), title = affair.querySelector('.sd-ledger-affair-title')?.textContent || '';
+    tools.innerHTML = `<input type="text" class="text_pole sd-ledger-edit" aria-label="改一句" value="${htmlEscape(title)}"><button type="button" class="sd-btn sd-ledger-edit-save">保存</button><button type="button" class="sd-btn sd-ledger-edit-cancel">取消</button>`;
+    const input = tools.querySelector('input'), save = () => void editLedgerAffair(id, { title: input.value });
+    input.focus(); input.select();
+    input.addEventListener('keydown', key => { if (key.key === 'Enter' && !key.isComposing) { key.preventDefault(); save(); } else if (key.key === 'Escape') { key.preventDefault(); renderModal(); } });
+    tools.querySelector('.sd-ledger-edit-save').addEventListener('click', save);
+    tools.querySelector('.sd-ledger-edit-cancel').addEventListener('click', () => renderModal());
+  }));
 }
 
 function bindWorldFlipEvents(root) {
@@ -23680,6 +23742,7 @@ function bindPanelScrollStability(root) {
 function bindDirectorReadingEvents(root) {
   bindCreativeSocialEvents(root.querySelector('.sd-window') || root);
   bindDirectorSelectionEvents(root);
+  bindLedgerWindowEvents(root);
   root.querySelectorAll('.sd-generate-main').forEach((el) => el.addEventListener('click', () => {
     if (busy) stopGeneration();
     else generateDirectorPlan();

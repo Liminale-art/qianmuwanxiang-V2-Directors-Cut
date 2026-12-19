@@ -13762,6 +13762,32 @@ html body :is(#story-director-modal, #sd-reader-portal, #qianmu-notes-panel-laye
   color: var(--sd-muted);
 }
 #story-director-modal .sd-plan-section .sd-npc-emotion { flex: 0 0 auto; width: max-content; max-width: 100%; min-width: 0; font-size: var(--qm-type-body); }
+/* 窗：一人一行，原地展开后每件事一行；点开是来龙去脉与给过正文的那几拍。 */
+#story-director-modal .sd-ledger-lead { margin: 0; color: var(--sd-muted); font-size: var(--qm-type-caption); line-height: 1.5; overflow-wrap: anywhere; }
+#story-director-modal .sd-ledger-affair { display: block; padding: 9px 0; border-top: 1px solid var(--sd-border); }
+#story-director-modal .sd-ledger-affair > summary { display: block; list-style: none; cursor: pointer; }
+#story-director-modal .sd-ledger-affair > summary::-webkit-details-marker { display: none; }
+#story-director-modal .sd-ledger-affair-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#story-director-modal .sd-ledger-affair-title { flex: 1 1 auto; min-width: 0; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+#story-director-modal .sd-ledger-affair:is(.is-past, .is-hidden) .sd-ledger-affair-title { color: var(--sd-muted); font-weight: 400; }
+#story-director-modal .sd-ledger-state { flex: 0 0 auto; padding: 1px 6px; border: 1px solid var(--sd-border); border-radius: 3px; color: var(--sd-muted); font-size: var(--qm-type-caption); line-height: 1.5; }
+#story-director-modal .sd-ledger-state[data-state="可露"] { color: var(--sd-accent); border-color: color-mix(in srgb, var(--sd-accent) 50%, transparent); }
+#story-director-modal .sd-ledger-affair-head > .sd-icon-btn { flex: 0 0 auto; width: 24px; min-width: 24px; height: 24px; min-height: 24px; padding: 3px !important; margin: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
+#story-director-modal .sd-ledger-latest { margin: 4px 0 0; color: var(--sd-muted); line-height: 1.6; overflow-wrap: anywhere; }
+#story-director-modal .sd-ledger-affair[open] > summary .sd-ledger-latest { display: none; }
+#story-director-modal .sd-ledger-latest time { margin-left: 8px; font-size: var(--qm-type-caption); }
+#story-director-modal .sd-ledger-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 7px; }
+#story-director-modal .sd-ledger-tools[hidden] { display: none; }
+#story-director-modal .sd-ledger-edit { flex: 1 1 200px; min-width: 0; margin: 0; }
+#story-director-modal .sd-ledger-history ol { margin: 8px 0 0; padding: 0 0 0 10px; list-style: none; border-left: 1px solid var(--sd-border); }
+#story-director-modal .sd-ledger-history li { margin: 0 0 8px; }
+#story-director-modal .sd-ledger-when { display: block; color: var(--sd-muted); font-size: var(--qm-type-caption); line-height: 1.5; }
+#story-director-modal .sd-ledger-step { margin: 0; line-height: 1.6; overflow-wrap: anywhere; }
+#story-director-modal .sd-ledger-sub { margin: 10px 0 0; color: var(--sd-muted); font-size: var(--qm-type-caption); }
+#story-director-modal .sd-ledger-used { margin-left: 8px; color: var(--sd-muted); font-size: var(--qm-type-caption); }
+#story-director-modal .sd-ledger-used[data-used="true"] { color: var(--sd-accent); }
+#story-director-modal .sd-ledger-past { margin-top: 6px; }
+#story-director-modal .sd-ledger-past > summary { padding: 6px 0; color: var(--sd-muted); font-size: var(--qm-type-caption); cursor: pointer; }
 /* A selected card's order stays at the top right but owns real space, so a
    wrapped title cannot run underneath its digits. */
 #story-director-modal .sd-plan-section .sd-item-character > summary > .sd-selection-order-card:not(:empty) {
