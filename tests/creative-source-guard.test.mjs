@@ -16,7 +16,7 @@ const between = (start, end) => {
     return entry.slice(begin, finish);
 };
 const fingerprintSource = between('function directorSourceFingerprint()', 'async function buildPrompt(');
-const rerollSource = between('function directorPendingSave(', 'let directorMemoryHostModule');
+const rerollSource = between('function directorPendingSave(', '// 推演与长线读的故事记忆');
 const itemIdentitySource = between('function getContextItemId(', 'function getContextSelectionReviewStore(');
 const promptSource = between('async function buildPrompt(', 'function buildGeopoliticsArchiveSegment(') + between('function directorCastNames(', 'async function buildPrompt(');
 
@@ -32,15 +32,14 @@ function fixture() {
         parallelSceneEnabled: true, interludeEnabled: true, newcomerMode: false, providerMode: 'external' };
     const scan = { presetScannedAt: 'today', worldScannedAt: 'today', presets: { writing: [{ id: 'p1', content: '写作来源' }] },
         worldBooks: { world: [{ id: 'w1', content: '城市世界' }] } };
-    const state = { memoryFingerprint: 'memory-a', memoryStatus: 'ready', presetNames: ['writing'], bookNames: ['world'],
+    const state = { memoryStatus: 'ready', presetNames: ['writing'], bookNames: ['world'],
         char: '林队', persona: '读者', charDescription: '刑警', personaDescription: '记者', onWorld: null, onPreset: null };
     const c = { ...ledger, ...intent, ...longline, settings, contextScanCache: scan, hashText, projectCreativeContinuity, selectCreativeOptions, recentInterludeHint, directorUnconfirmedSaves: new WeakMap(),
         ctx: () => context, getChatStore: () => store, getChatKey: () => 'chat',
         getCharacterName: () => state.char, getPersonaName: () => state.persona,
         getCharacterDescription: () => state.charDescription, getPersonaDescription: () => state.personaDescription,
         getSelectedPresetNames: () => state.presetNames, getSelectedWorldBookNames: () => state.bookNames,
-        directorMemorySnapshot: () => ({ snapshot: { fingerprint: state.memoryFingerprint }, text: '完整的有效记忆', status: state.memoryStatus, diagnostics: [] }),
-        directorMemoryRead: async () => c.directorMemorySnapshot(),
+        directorMemoryRead: async () => ({ text: '完整的有效记忆', status: state.memoryStatus, diagnostics: [] }),
         directorHistorySelection: () => ({ text: context.chat.map(item => item.mes).join('\n'), recentStartIndex: 0 }),
         refreshPresets: async () => {}, refreshWorldBooks: async () => {}, prepareDirectorMemoryHost: async () => {}, resolveMacro: async value => value,
         buildWorldContextText: async () => { await state.onWorld?.(); return '世界资料'; },
@@ -57,7 +56,6 @@ const changes = {
     '正文原句': e => { e.context.chat[0].mes += '改写'; },
     '当前剧本': e => { e.store.blueprint += '改写'; },
     '千幕身份': e => { e.settings.systemPrompt += '改写'; },
-    '当前成品记忆': e => { e.state.memoryFingerprint = 'memory-b'; },
     '已选预设名': e => { e.state.presetNames = []; },
     '预设勾选': e => { e.settings.selectedPresetItems.writing.p1 = false; },
     '预设原文': e => { e.scan.presets.writing[0].content += '改写'; },
@@ -79,7 +77,7 @@ for (const [name, change] of Object.entries(changes)) {
         assert.notEqual(e.c.directorSourceFingerprint(), before);
     });
 }
-for (const name of ['正文原句', '当前成品记忆', '预设勾选', '预设原文', '载入主线历史', '世界格局修订']) {
+for (const name of ['正文原句', '预设勾选', '预设原文', '载入主线历史', '世界格局修订']) {
     test(`actual async preparation rejects ${name} changes rather than mixing two snapshots`, async () => {
         const e = fixture(); e.state.onPreset = () => changes[name](e);
         await assert.rejects(e.c.buildPrompt({}), /准备期间已变化/);
@@ -113,24 +111,4 @@ for (const field of ['model', 'chat_completion_source']) test(`actual host-model
     const before = e.c.directorSourceFingerprint();
     e.context.chatCompletionSettings[field] += '-changed';
     assert.notEqual(e.c.directorSourceFingerprint(), before);
-});
-test('host APIs and extension disable flags are read live, not inferred from residual settings', () => {
-    const source = between('function directorMemoryPluginAvailable()', 'function directorSourceFingerprint()');
-    const context = { extensionSettings: { gagaDogSummary: { workshopEnabled: true }, disabledExtensions: [] }, chatMetadata: {}, chat: [] };
-    const c = { directorMemoryHostModule: null, ctx: () => context, getChatKey: () => 'chat',
-        directorHistorySelection: () => ({ text: '当前正文', recentStartIndex: 2 }), readGagaMemoryContext: options => options };
-    vm.createContext(c); vm.runInContext(source, c);
-    assert.equal(c.directorMemorySnapshot().pluginAvailable, false);
-    c.directorMemoryHostModule = { extensionNames: ['third-party/gaga-dog-summary'] };
-    assert.equal(c.directorMemorySnapshot().pluginAvailable, true);
-    context.extensionSettings.disabledExtensions.push('third-party/gaga-dog-summary');
-    assert.equal(c.directorMemorySnapshot().pluginAvailable, false);
-    context.extensionSettings.disabledExtensions = [];
-    c.directorMemoryHostModule.extensionNames = [];
-    assert.equal(c.directorMemorySnapshot().pluginAvailable, false);
-    let installed = { name: 'third-party/gaga-dog-summary', enabled: true };
-    c.directorMemoryHostModule = { findExtension: () => installed };
-    assert.equal(c.directorMemorySnapshot().pluginAvailable, true);
-    installed.enabled = false; assert.equal(c.directorMemorySnapshot().pluginAvailable, false);
-    installed = null; assert.equal(c.directorMemorySnapshot().pluginAvailable, false);
 });

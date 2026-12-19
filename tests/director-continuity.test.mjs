@@ -19,7 +19,7 @@ assert.deepEqual(Object.fromEntries(['quests', 'chain_reactions'].map(field => [
   quests: 5, chain_reactions: 3,
 }, '核心栏目供给量必须沿用定稿，不因旧协议清理降低');
 for (const field of ['character_dynamics', 'npc_updates', 'relation_undercurrents']) assert.ok(!Object.hasOwn(CREATIVE_COUNTS, field), `${field} 由幕后账本投影，不再是每轮配额`);
-const historySource = source.slice(source.indexOf('function directorHistorySelection('), source.indexOf('let directorMemoryHostModule'));
+const historySource = source.slice(source.indexOf('function directorHistorySelection('), source.indexOf('// 推演与长线读的故事记忆'));
 assert.match(historySource, /\[楼层['"]\s*\+\s*\(recentStartIndex \+ offset\)/, '推演近期对话必须携带可核验楼层号');
 const schema = createCreativeSchema({ interludeType: 'forum' });
 assert.doesNotMatch(schema, /"(?:director_comment|world_updates|threads)"\s*:/, '旧点评和旧重复栏目不再成为新输出配额');

@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {createExternalMemoryRegistry, filterExternalCandidates, normalizeExternalEntries, validateExternalAdapter} from '../yimu/external-memory-contract.mjs';
 
 test('external memory requires an explicit read-only adapter and ignores unknown prompt tags', () => {
-    assert.throws(() => validateExternalAdapter({id: 'gaga'}), /只读入口/);
-    const adapter = {id: 'gaga', label: '合成记忆', version: '1', read: () => []};
-    const entries = normalizeExternalEntries({xml: '<gaga_memory>不应被解析</gaga_memory>', entries: [
+    assert.throws(() => validateExternalAdapter({id: 'other'}), /只读入口/);
+    const adapter = {id: 'other', label: '合成记忆', version: '1', read: () => []};
+    const entries = normalizeExternalEntries({xml: '<other_memory>不应被解析</other_memory>', entries: [
         {id: 'a', text: '  甲在雨夜回到旧屋。  ', tags: ['夜', '叙事']},
         {id: 'a', text: '甲在雨夜回到旧屋。'},
         {id: 'empty', text: ''},
@@ -41,7 +41,7 @@ test('external normalization bounds large data, deduplicates exact records and n
 });
 
 test('candidate filtering uses explicit scope and knowledge boundaries while missing metadata remains eligible', () => {
-    const adapter = {id: 'gaga', label: '合成来源', read: () => []};
+    const adapter = {id: 'other', label: '合成来源', read: () => []};
     const entries = normalizeExternalEntries([
         {id: 'same', text: '同一故事事实', scope: 'chat', storyId: 'story-a', timeline: 't1', knownTo: ['甲']},
         {id: 'other-story', text: '另一故事', scope: 'chat', storyId: 'story-b'},
@@ -49,13 +49,13 @@ test('candidate filtering uses explicit scope and knowledge boundaries while mis
         {id: 'private', text: '只对乙可知', scope: 'chat', knownTo: ['乙']},
         {id: 'blocked', text: '用户暂不注入', scope: 'chat', injectionBlocked: true},
     ], adapter);
-    const result = filterExternalCandidates(entries, {scope: 'chat', storyId: 'story-a', timeline: 't1', knownTo: ['甲'], adapterIds: ['gaga']});
-    assert.deepEqual(result.map(entry => entry.id), ['gaga:same', 'gaga:unknown']);
-    assert.deepEqual(filterExternalCandidates(entries, {scope: 'chat', blockedIds: ['gaga:unknown']}).map(entry => entry.id), ['gaga:same', 'gaga:other-story', 'gaga:private']);
+    const result = filterExternalCandidates(entries, {scope: 'chat', storyId: 'story-a', timeline: 't1', knownTo: ['甲'], adapterIds: ['other']});
+    assert.deepEqual(result.map(entry => entry.id), ['other:same', 'other:unknown']);
+    assert.deepEqual(filterExternalCandidates(entries, {scope: 'chat', blockedIds: ['other:unknown']}).map(entry => entry.id), ['other:same', 'other:other-story', 'other:private']);
 });
 
 test('registered external entries inherit the current chat identity and reject another chat even with identical prose', async () => {
-    const adapter = { id: 'gaga', label: '合成来源', read: async () => [
+    const adapter = { id: 'other', label: '合成来源', read: async () => [
         { id: 'same-prose', text: '同样的雨夜，角色回到旧屋。', scope: 'chat' },
     ] };
     const registry = createExternalMemoryRegistry([adapter]);
@@ -67,12 +67,12 @@ test('registered external entries inherit the current chat identity and reject a
     const otherKey = JSON.stringify([other.avatar, other.file, other.integrity]);
     assert.equal(currentResult.entries[0].chatKey, currentKey);
     assert.equal(otherResult.entries[0].chatKey, otherKey);
-    assert.deepEqual(filterExternalCandidates(currentResult.entries, { scope: 'chat', chatKey: currentKey }).map(entry => entry.id), ['gaga:same-prose']);
+    assert.deepEqual(filterExternalCandidates(currentResult.entries, { scope: 'chat', chatKey: currentKey }).map(entry => entry.id), ['other:same-prose']);
     assert.deepEqual(filterExternalCandidates(currentResult.entries, { scope: 'chat', chatKey: otherKey }), []);
 });
 
 test('mixed external candidates with identical prose are filtered by chat identity before they can be ranked', () => {
-    const adapter = { id: 'gaga', label: '合成来源', read: () => [] };
+    const adapter = { id: 'other', label: '合成来源', read: () => [] };
     const current = JSON.stringify(['秦铎.png', 'main', 'source-main']);
     const other = JSON.stringify(['秦铎.png', 'branch', 'source-branch']);
     const entries = normalizeExternalEntries([
@@ -81,12 +81,12 @@ test('mixed external candidates with identical prose are filtered by chat identi
     ], adapter, {chatKey: current});
     entries[1].chatKey = other;
     const filtered = filterExternalCandidates(entries, {scope: 'chat', chatKey: current});
-    assert.deepEqual(filtered.map(entry => entry.id), ['gaga:main']);
+    assert.deepEqual(filtered.map(entry => entry.id), ['other:main']);
     assert.equal(filtered[0].text, '同一封信在港口被重新提起。', 'text equality must not defeat the structural boundary');
 });
 
 test('chat-scoped external candidates without an identity are not eligible when a chat identity is known', () => {
-    const adapter = { id: 'gaga', label: '合成来源', read: () => [] };
+    const adapter = { id: 'other', label: '合成来源', read: () => [] };
     const entries = normalizeExternalEntries([{ id: 'same-prose', text: '同样的雨夜，角色回到旧屋。' }], adapter);
     assert.deepEqual(filterExternalCandidates(entries, { scope: 'chat', chatKey: 'current-chat' }), []);
 });

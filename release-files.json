@@ -54,7 +54,6 @@
     "features/creative/qianmu-creative-runtime.js",
     "features/creative/qianmu-creative-social.js",
     "features/creative/qianmu-creative-social.css",
-    "features/narrative/qianmu-memory-context.js",
     "features/gallery/qianmu-image-info-view.js",
     "features/gallery/qianmu-image-zoom.js",
     "features/storyboard/qianmu-storyboard-inline-reading.js",

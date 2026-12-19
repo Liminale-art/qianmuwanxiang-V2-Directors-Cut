@@ -4,7 +4,7 @@ import { buildRetrievalCandidates, filterLocalRetrievalCandidates, retrievalCont
 import { normalizeExternalEntries } from '../yimu/external-memory-contract.mjs';
 
 const local = (id, patch = {}) => ({ id, revision: 1, start: 1, end: 2, text: `${id} 的正文`, ...patch });
-const adapter = { id: 'gaga', label: 'Gaga', version: '1', read: async () => [] };
+const adapter = { id: 'other', label: '外部记忆', version: '1', read: async () => [] };
 
 test('local retrieval structure keeps only prior, usable candidates and never mutates input', () => {
     const values = [
@@ -33,9 +33,9 @@ test('retrieval snapshot merges only explicitly filtered read-only external entr
         context: { scope: 'chat', storyId: 'main', beforeFloor: 3 },
         at: 123,
     });
-    assert.deepEqual(result.candidates.map(item => item.id), ['same', 'gaga:same']);
+    assert.deepEqual(result.candidates.map(item => item.id), ['same', 'other:same']);
     assert.equal(result.localCount, 1); assert.equal(result.externalCount, 1); assert.equal(result.count, 2); assert.equal(result.at, 123);
-    assert.equal(result.candidates[1].sourceLabel, 'Gaga（只读）');
+    assert.equal(result.candidates[1].sourceLabel, '外部记忆（只读）');
 });
 
 test('retrieval context derives only optional story metadata and explicit invalid ids', () => {

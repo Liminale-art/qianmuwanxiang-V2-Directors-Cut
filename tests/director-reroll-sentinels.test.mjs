@@ -81,7 +81,7 @@ function fixture({ responses = [], providerMode = 'external', persisted } = {}) 
     ledger: ledger.applyLedgerDelta(ledger.emptyLedger(), old.affairs, { characterNames: ['阿岚'], personaNames: ['访客'], anchor: ledger.ledgerAnchor(PROSE) }).ledger,
   };
   const context = { name1: '访客', chatId: 'chat-one', characterId: 0, characters: [{ chat: 'chat-one', avatar: 'fixture.png' }],
-    getRequestHeaders: () => ({}), saveMetadata: async () => {}, extensionSettings: { gagaDogSummary: {} }, chatMetadata: { fixture: initial }, chat: structuredClone(PROSE) };
+    getRequestHeaders: () => ({}), saveMetadata: async () => {}, extensionSettings: {}, chatMetadata: { fixture: initial }, chat: structuredClone(PROSE) };
   const settings = { enabled: true, providerMode, streamEnabled: true, parallelSceneEnabled: false, interludeEnabled: true,
     geopoliticsEnabled: true, systemPrompt: creative.CREATIVE_SYSTEM_PROMPT, outputSchemaText: contract.createCreativeSchema(),
     contextOptions: { contextDepth: 5, includeChatHistory: true }, contextBudget: 100000,
@@ -95,8 +95,7 @@ function fixture({ responses = [], providerMode = 'external', persisted } = {}) 
     getCharacterName: () => '阿岚', getPersonaName: () => '访客', getCharacterDescription: () => 'CHAR_SOURCE', getPersonaDescription: () => 'PERSONA_SOURCE',
     getSelectedWorldBookNames: () => [], getSelectedPresetNames: () => [], cleanContextText: String, resolveMacro: async value => value,
     buildWorldContextText: async () => 'WORLD_SOURCE CHAR_SOURCE PERSONA_SOURCE 手机', buildPresetContextText: async () => 'PRESET_SOURCE',
-    memoryHostFixture: { findExtension: () => ({ enabled: true }) },
-    readGagaMemoryContext: () => ({ text: 'MEMORY_SOURCE', status: 'ready', diagnostics: [], snapshot: { fingerprint: 'memory-one' } }),
+    yimuCompanionBridge: { consumeStory: async () => ({ active: true, text: 'MEMORY_SOURCE', consumedSliceIds: [] }) },
     selectCreativeOptions: (s, options) => runtime.selectCreativeOptions(s, { ...options, random: () => 2.5 / 7 }),
     estimateTokens: text => Math.ceil(text.length / 4), uid: prefix => `${prefix}-${++id}`,
     busy: false, cancelRequested: false, abortController: null, directorRun: null, directorLiveLog: null,
@@ -123,7 +122,6 @@ function fixture({ responses = [], providerMode = 'external', persisted } = {}) 
   });
   c.callSillyTavernModel = (user, system, onDelta, config) => c.callExternalApi([{ role: 'system', content: system }, { role: 'user', content: user }], onDelta, config, config.controller);
   vm.runInContext(parts.join('\n'), c);
-  vm.runInContext('directorMemoryHostModule = memoryHostFixture;', c);
   c.getChatStore(); // Run the actual additive loader before snapshot comparisons.
   return { c, settings, context, requests, stages, get store() { return c.getChatStore(); }, get saves() { return saves; }, get injects() { return injects; } };
 }

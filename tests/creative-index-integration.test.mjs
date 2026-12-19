@@ -73,13 +73,13 @@ function fullPlan(options = {}) {
   return plan;
 }
 
-function fixture({ settings: overrides = {}, responses = [], duringWorldRead, memoryResult = {}, worldText = 'WORLD_SOURCE：旧码头仍在维修，有手机。', random = () => 2.5 / 7 } = {}) {
+function fixture({ settings: overrides = {}, responses = [], memoryResult = {}, worldText = 'WORLD_SOURCE：旧码头仍在维修，有手机。', random = () => 2.5 / 7 } = {}) {
   let saveCount = 0, injectCount = 0, selectionCount = 0, randomCount = 0, id = 0;
-  let memoryText = memoryResult.text ?? 'MEMORY_SOURCE：旧码头的欠款尚未结清。', memoryFingerprint = 'memory-v1';
+  let memoryText = memoryResult.text ?? 'MEMORY_SOURCE：旧码头的欠款尚未结清。';
   const requests = [], toasts = [];
   const store = { blueprint: 'CUSTOM_BLUEPRINT：保留缓慢的日常节奏。', plan: { original: true }, history: [] };
   const context = { name1: '访客', chatId: 'chat-one', characterId: 0, characters: [{ chat: 'chat-one', avatar: 'fixture.png' }],
-    chatMetadata: { story_director_liminale: store }, extensionSettings: { gagaDogSummary: {} }, getRequestHeaders: () => ({}), saveMetadata: async () => {}, chat: [
+    chatMetadata: { story_director_liminale: store }, extensionSettings: {}, getRequestHeaders: () => ({}), saveMetadata: async () => {}, chat: [
     { name: '阿岚', is_user: false, mes: 'HISTORY_SOURCE：阿岚拿起手机，读到了老周的短信。' },
     { name: '访客', is_user: true, mes: 'USER_SOURCE：我询问那份旧账。' },
   ] };
@@ -94,10 +94,9 @@ function fixture({ settings: overrides = {}, responses = [], duringWorldRead, me
     getCharacterName: () => '阿岚', getPersonaName: () => '访客', getCharacterDescription: () => '人物资料', getPersonaDescription: () => '',
     getSelectedWorldBookNames: () => [], getSelectedPresetNames: () => [], cleanContextText: String, resolveMacro: async value => value,
     refreshPresets: async () => assert.fail('cached presets should not refresh'), refreshWorldBooks: async () => assert.fail('cached world books should not refresh'),
-    buildWorldContextText: async () => { duringWorldRead?.({ changeMemory: () => { memoryFingerprint = 'memory-v2'; } }); return worldText; },
+    buildWorldContextText: async () => worldText,
     buildPresetContextText: async () => 'PRESET_SOURCE：短句与含蓄对话。',
-    memoryHostFixture: { findExtension: () => ({ enabled: true }) },
-    readGagaMemoryContext: options => { assert.equal(options.pluginAvailable, true); return { text: memoryText, status: memoryResult.status || 'ready', diagnostics: [], snapshot: { production: 'layered', summaryMode: 'mixed', fingerprint: memoryFingerprint } }; },
+    yimuCompanionBridge: { consumeStory: async () => (memoryText ? { active: true, text: memoryText, consumedSliceIds: [] } : { active: false, text: '', consumedSliceIds: [] }) },
     htmlEscape: value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]),
     estimateTokens: value => Math.ceil(String(value).length / 4), hashText, isPlainObject, mergeDefaults, uniqueClean,
     creativeSectionGuidance, effectiveGuides, createCreativeSchema, normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity, recentInterludeHint,
@@ -131,9 +130,8 @@ function fixture({ settings: overrides = {}, responses = [], duringWorldRead, me
     [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }], onDelta, config, config?.controller);
   vm.createContext(c);
   vm.runInContext([promptSource, normalizeSource, qualitySource, geoSource, generationSource].join('\n'), c);
-  vm.runInContext('directorMemoryHostModule = memoryHostFixture;', c);
   return { c, store, context, settings, requests, toasts, get selectionCount() { return selectionCount; }, get randomCount() { return randomCount; }, get saves() { return saveCount; }, get injects() { return injectCount; },
-    changeMemory() { memoryText = 'CHANGED_MEMORY'; memoryFingerprint = 'memory-v2'; } };
+    changeMemory() { memoryText = 'CHANGED_MEMORY'; } };
 }
 
 test('director remains independent of image admission when storyboard is off despite retained automatic preferences', async () => {
@@ -341,7 +339,7 @@ test('failed requests preserve the actual memory in logs without implying the sa
 });
 
 test('empty and partial memory retain actual request-time diagnostics after inspection UI removal', async () => {
-  for (const [status, text] of [['disabled', ''], ['empty', ''], ['partial', 'ONLY_VALID_PART']]) {
+  for (const [status, text] of [['none', ''], ['ready', 'ONLY_VALID_PART']]) {
     const e = fixture({ settings: BASIC, memoryResult: { status, text }, responses: [JSON.stringify(fullPlan(BASIC))] });
     await e.c.generateDirectorPlan();
     const log = e.settings.logHistory[0];
@@ -368,15 +366,6 @@ test('a later API preflight failure preserves the original request log without c
   assert.equal(e.settings.logHistory[1].request, '');
   assert.equal(e.settings.logHistory[1].memory, undefined);
   assert.equal(e.requests.length, 1);
-});
-
-test('actual preparation stops on changed memory before request and does not discard old results', async () => {
-  const e = fixture({ duringWorldRead: ({ changeMemory }) => changeMemory() });
-  await e.c.generateDirectorPlan();
-  assert.equal(e.requests.length, 0);
-  assert.equal(e.store.plan.original, true);
-  assert.equal(e.saves, 0); assert.equal(e.injects, 0);
-  assert.match(e.settings.logHistory[0].error, /准备期间已变化/);
 });
 
 test('actual source budget failure is preflight only and never silently truncates inputs', async () => {
@@ -1044,7 +1033,7 @@ test('the first saved run brings a separate long-line request; its result anchor
   assert.doesNotMatch(e.c.directorVolumeLine(e.store), /LL_NAME/);
 });
 
-test('director and long line read Yimu memory first; Yimu summary signals start an automatic run or an early long line only for this chat', async () => {
+test('director and long line read Yimu memory; Yimu summary signals start an automatic run or an early long line only for this chat', async () => {
   const longLineSource = between('// 长线（推演重构第 4 步下半）', '\nfunction getGenerateRaw(');
   const reply = JSON.stringify({ volume: { name: 'LL', heading: 'LL_HEADING：旧账要算清。' }, people: [] });
   const e = fixture({ settings: BASIC, responses: [JSON.stringify(fullPlan(BASIC)), reply, JSON.stringify(fullPlan(BASIC)), reply] });
@@ -1063,7 +1052,6 @@ test('director and long line read Yimu memory first; Yimu summary signals start 
   await settled();
   const directorText = e.requests[0].messages[1].content;
   assert.match(directorText, /【已保存的故事记忆】\nYIMU_MEMORY/);
-  assert.doesNotMatch(directorText, /MEMORY_SOURCE/, 'the read-only adapter is the fallback, not added on top');
   assert.equal(e.settings.logHistory.find(log => log.kind !== 'longline').memory.source, 'yimu');
   assert.deepEqual(plain(reads[0]), { query: reads[0].query, excludeFrom: 1 }, 'slices overlapping the raw floors Qianmu sends are left out');
   assert.match(e.requests[1].messages[1].content, /YIMU_MEMORY/, 'the long line reads the same memory');
@@ -1080,7 +1068,7 @@ test('director and long line read Yimu memory first; Yimu summary signals start 
   e.context.chat.push({ name: '阿岚', is_user: false, mes: '阿岚把账单折好。' }, { name: '访客', is_user: true, mes: '我去了码头。' });
   yimuText = '';
   await e.c.generateDirectorPlan();
-  assert.match(e.requests[2].messages[1].content, /MEMORY_SOURCE/, 'Yimu without memory falls back to the adapter');
+  assert.doesNotMatch(e.requests[2].messages[1].content, /【已保存的故事记忆】/, 'Yimu without memory: no memory section, only recent prose and the ledger');
   e.c.directorSummarySignal({ kind: 'stage', end: 3, manual: false, redo: true, story });
   await settled();
   assert.equal(e.requests.length, 3, 'a redone stage is not new');

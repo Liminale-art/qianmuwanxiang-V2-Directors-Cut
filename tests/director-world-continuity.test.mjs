@@ -80,7 +80,7 @@ function fixture({ responses = [], providerMode = 'external', persisted, chat, s
   const initial = persisted || { ...baseWorld(), blueprint: 'SELECTED_BLUEPRINT', plan: plan('OLD_CANDIDATE', { world: false }), planAtLen: 1, lastPlanIdx: 0,
     history: [{ id: 'old-history', plan: plan('HISTORY_ONLY', { world: false }) }] };
   const context = { name1: '访客', chatId: 'chat-one', characterId: 0, characters: [{ chat: 'chat-one', avatar: 'fixture.png' }],
-    getRequestHeaders: () => ({}), saveMetadata: async () => {}, extensionSettings: { gagaDogSummary: {} }, chatMetadata: { fixture: initial }, chat: chat || [
+    getRequestHeaders: () => ({}), saveMetadata: async () => {}, extensionSettings: {}, chatMetadata: { fixture: initial }, chat: chat || [
     { name: '阿岚', is_user: false, mes: 'PROSE_SOURCE：阿岚拿起手机。' },
     { name: '访客', is_user: true, mes: 'USER_SOURCE：我问起尚未交还的信。' },
   ] };
@@ -95,7 +95,7 @@ function fixture({ responses = [], providerMode = 'external', persisted, chat, s
     getCharacterName: () => '阿岚', getPersonaName: () => '访客', getCharacterDescription: () => 'CHAR_SOURCE', getPersonaDescription: () => 'PERSONA_SOURCE',
     getSelectedWorldBookNames: () => [], getSelectedPresetNames: () => [], cleanContextText: String, resolveMacro: async value => value,
     buildWorldContextText: async () => 'WORLD_SOURCE CHAR_SOURCE PERSONA_SOURCE 手机', buildPresetContextText: async () => 'PRESET_SOURCE',
-    memoryHostFixture: { findExtension: () => ({ enabled: true }) }, readGagaMemoryContext: () => ({ text: 'MEMORY_SOURCE', status: 'ready', diagnostics: [], snapshot: { fingerprint: 'memory-one' } }),
+    yimuCompanionBridge: { consumeStory: async () => ({ active: true, text: 'MEMORY_SOURCE', consumedSliceIds: [] }) },
     estimateTokens: text => Math.ceil(text.length / 4), uid: prefix => `${prefix}-${++id}`,
     busy: false, cancelRequested: false, abortController: null, directorRun: null, directorLiveLog: null,
     directorLeaveGuard: null, directorHostState: directorHostFixture().state, directorAutoRefresh: null, directorNavigation: null, createDirectorNavigation,
@@ -121,7 +121,7 @@ function fixture({ responses = [], providerMode = 'external', persisted, chat, s
     },
   });
   c.callSillyTavernModel = (user, system, onDelta, config) => c.callExternalApi([{ role: 'system', content: system }, { role: 'user', content: user }], onDelta, config, config.controller);
-  vm.runInContext(parts.join('\n'), c); vm.runInContext('directorMemoryHostModule = memoryHostFixture;', c);
+  vm.runInContext(parts.join('\n'), c);
   c.getChatStore();
   const click = async (selector, id) => {
     let handler;
