@@ -162,6 +162,18 @@ export function modelCacheUsage(usage) {
   const hit = cached || 0;
   return { input, cached: hit, written: written || 0, ratio: input ? Math.min(1, hit / input) : null };
 }
+// 渠道报的用量（各协议字段不同）统一成「输入、输出、其中思考」三个数，供日志显示实际耗费；没报的项为 null，全没报返回 null。
+// 输出含思考：OpenAI 系的 completion_tokens 本来就含；Gemini 原生把思考单列（thoughtsTokenCount），这里加回去。
+export function modelUsageFacts(usage) {
+  if (!usage || typeof usage !== 'object') return null;
+  const number = value => (typeof value === 'number' || typeof value === 'string') && value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : null;
+  const pick = (...values) => { for (const value of values) { const found = number(value); if (found !== null) return found; } return null; };
+  const reasoning = pick(usage.completion_tokens_details?.reasoning_tokens, usage.output_tokens_details?.reasoning_tokens, usage.thoughtsTokenCount, usage.reasoning_tokens);
+  const candidates = number(usage.candidatesTokenCount);
+  const output = pick(usage.completion_tokens, usage.output_tokens) ?? (candidates === null ? null : candidates + (number(usage.thoughtsTokenCount) || 0));
+  const input = modelCacheUsage(usage)?.input ?? pick(usage.prompt_tokens, usage.promptTokenCount, usage.input_tokens);
+  return input === null && output === null && reasoning === null ? null : { input, output, reasoning };
+}
 // 一句话读数，只用箭头不用字：↓ 为命中（从缓存读到的），↑ 为新写入缓存的，如「↓ 73%（7.3k / 10k） ↑ 800」；没有可报的内容时为空串。
 export function modelCacheText(usage) {
   const cache = modelCacheUsage(usage);

@@ -27,7 +27,7 @@ const deferredValue = () => {
     return {promise, resolve, reject};
 };
 
-async function fixture(t, {legacyDefaults = true, nativeHide = false} = {}) {
+async function fixture(t, {legacyDefaults = true, nativeHide = false, hostChat = false} = {}) {
     const parent = await fs.realpath(os.tmpdir());
     const root = await fs.mkdtemp(path.join(parent, 'yimu-integration-test-'));
     const account = path.join(root, 'account');
@@ -75,7 +75,20 @@ async function fixture(t, {legacyDefaults = true, nativeHide = false} = {}) {
     };
     // 原生隐藏走 ST 的 saveChat：只有专门验证隐藏的用例才接上，其余用例保持聊天不被改动。
     if (nativeHide) context.saveChat = async () => { await writeChat(context.chat); };
-    const host = createHost({getContext: () => context});
+    // 跟随 ST 的聊天补全连接：ST 给出官方请求参数工厂时，忆幕照它取连接设置、自己发请求（不走 generateRaw）。
+    // 合成工厂多塞一条消息，验证忆幕只发自己的两条；合成渠道连同思考与用量一起回。
+    const hostRequests = [];
+    if (hostChat) context.ChatCompletionService = {async presetToGeneratePayload(settings, preset, overrides) {
+        return {...overrides, chat_completion_source: settings.chat_completion_source, max_tokens: settings.openai_max_tokens, messages: [...overrides.messages, {role: 'system', content: '工厂自带的内容'}]};
+    }};
+    const hostFetch = async (url, options) => {
+        assert.equal(url, '/api/backends/chat-completions/generate');
+        const body = JSON.parse(options.body); hostRequests.push(body);
+        const content = await model(body.messages.at(-1).content);
+        return new Response(JSON.stringify({choices: [{message: {content, reasoning_content: '合成思考'}, finish_reason: 'stop'}],
+            usage: {prompt_tokens: 321, completion_tokens: 54, completion_tokens_details: {reasoning_tokens: 12}}}), {headers: {'content-type': 'application/json'}});
+    };
+    const host = createHost({getContext: () => context, ...(hostChat ? {fetcher: hostFetch} : {})});
     let nextId = 0;
     const notices = [];
     const journal = createJournal({storage: null});
@@ -107,7 +120,7 @@ async function fixture(t, {legacyDefaults = true, nativeHide = false} = {}) {
         const prompt = payload.messages.find(message => message.content.includes('<yimu_memory>'))?.content || '';
         return {coreChat, prompt, payload, originalPayload};
     };
-    return {root, account, chats, request, writeChat, store, api, faults, context, host, controller, tasks, flush, enable, inject, seen, journal,
+    return {root, account, chats, request, writeChat, store, api, faults, context, host, controller, tasks, flush, enable, inject, seen, journal, hostRequests,
         prompts, notices, model: value => { model = value; }, generated: () => generated};
 }
 
@@ -625,6 +638,7 @@ test('every summary batch leaves one journal entry: what was sent, what came bac
     assert.ok(Number.isFinite(batches[0].durationMs));
     assert.equal(batches[0].chat, binding.file);
     assert.match(batches[0].request, /完整覆盖第1至2层/, '发出去的全文留在日志里');
+    assert.match(batches[0].request, /^\[system\]\n【忆幕身份锚定[\s\S]*\n\n\[user\]\n/, '发送记整条请求：系统消息在前，用户消息在后');
     assert.ok(batches[0].requestTokens > 0 && batches[0].responseTokens > 0, '发送与返回各有 token 估算');
     // 生成不再进日志：日志只记整理。
     await f.inject(); await f.controller.event('GENERATION_ENDED', []);
@@ -636,6 +650,22 @@ test('every summary batch leaves one journal entry: what was sent, what came bac
     assert.ok(failed, '失败的批次有记录'); assert.match(failed.error, /合成模型故障/); assert.deepEqual([failed.range.start, failed.range.end], [5, 5]);
     assert.ok(!f.journal.list().some(item => item.status === 'loading'), '没有任何条目停在进行中');
     assert.ok(!JSON.stringify(f.journal.list()).includes('synthetic-only'), '日志不含请求头里的凭据');
+});
+
+test('following ST\'s chat completion connection, Yimu sends its own two messages and the journal shows them with the reported reasoning and usage', async t => {
+    const f = await fixture(t, {hostChat: true}); await manualReady(f);
+    await manualRange(f, 1, 2);
+    assert.equal(f.generated(), 0, '不走 generateRaw（它会触发 ST 的全局提示词与请求参数钩子）');
+    assert.equal(f.hostRequests.length, 1);
+    const [sent] = f.hostRequests;
+    assert.deepEqual(sent.messages.map(message => message.role), ['system', 'user'], '工厂自带的消息不发');
+    assert.equal(sent.stream, false); assert.equal(sent.max_tokens, 1024, '长度、采样照 ST 的设置');
+    const [entry] = f.journal.list().filter(item => item.kind === 'summary');
+    assert.equal(entry.status, 'success');
+    assert.equal(entry.request, sent.messages.map(message => `[${message.role}]\n${message.content}`).join('\n\n'), '日志的发送就是实际发出的那两条');
+    assert.equal(entry.reasoning, '合成思考');
+    assert.deepEqual(entry.usage, {input: 321, output: 54, reasoning: 12});
+    assert.equal(f.controller.state.document.entries.filter(item => item.status === 'active').length, 1);
 });
 
 test('clearing the current chat empties Yimu\'s memory, keeps the chat text, and gives back the floors Yimu had hidden', async t => {

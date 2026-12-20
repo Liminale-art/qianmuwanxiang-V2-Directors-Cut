@@ -1,5 +1,5 @@
 // 忆幕日志：只存在本机浏览器里，不进账户、不进聊天、不含密钥。
-// 只记整理：每次切片总结与阶段总结发出去的全文、模型返回的全文、耗时与结果（与千幕的日志同一个形式）。
+// 只记整理：每次切片总结与阶段总结发出去的整条请求、模型返回的全文（连同渠道给的思考与用量）、耗时与结果（与千幕的日志同一个形式）。
 // 只留最近 5 条，新的顶掉旧的；写不下时丢最旧的。日志坏了或存不下，绝不影响整理与生成本身。
 const KEY = 'yimu:journal:v1';
 export const JOURNAL_LIMIT = 5;          // 最多保留多少条
@@ -28,6 +28,7 @@ export function createJournal({ storage = globalThis.localStorage ?? null, key =
     };
     const publish = () => { for (const listener of listeners) try { listener(); } catch { /* 界面出错不影响记录 */ } };
     const tidy = entry => ({ ...entry, ...(entry.raw !== undefined ? { raw: clip(entry.raw, JOURNAL_RAW_LIMIT) } : {}), ...(entry.request !== undefined ? { request: clip(entry.request, JOURNAL_RAW_LIMIT) } : {}),
+        ...(entry.reasoning !== undefined ? { reasoning: clip(entry.reasoning, JOURNAL_RAW_LIMIT) } : {}),
         ...(entry.error !== undefined ? { error: clip(String(entry.error ?? ''), 600) } : {}) });
     return {
         /** 新的在前。返回的是副本，调用方改它不会改到日志。 */

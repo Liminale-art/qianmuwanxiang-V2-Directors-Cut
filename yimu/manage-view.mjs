@@ -131,7 +131,7 @@ export function mountManageView({ document = globalThis.document, journal = null
     const cap = text => el('div', 'ym-log-cap', text);
     const term = (text, className = 'ym-term') => el('pre', className, text);
     // 与千幕的日志同一个形式：一行是「日期 · 输出用时」，右侧标「切片」或「阶段」；
-    // 展开后两块终端样式的全文——发送、返回，小标题后跟 token 标签。
+    // 展开后是终端样式的全文——发送、（渠道传回时）思考、返回，小标题后跟 token 标签。
     const tag = text => el('span', 'ym-log-tag', text);
     function logEntry(item) {
         const node = el('details', 'ym-log-entry'); node.dataset.logId = item.id; node.open = open.has(item.id);
@@ -146,18 +146,26 @@ export function mountManageView({ document = globalThis.document, journal = null
         if (item.trigger) detail.append(el('p', 'ym-muted ym-log-trigger', item.trigger.by === 'tokens'
             ? `自动触发：未总结正文约 ${item.trigger.tokens} token，达到 ${item.trigger.tokensAt}（楼层 ${item.trigger.floors}／${item.trigger.floorsAt}）`
             : `自动触发：未总结 ${item.trigger.floors} 层，达到 ${item.trigger.floorsAt} 层（正文约 ${item.trigger.tokens}／${item.trigger.tokensAt} token）`));
-        const sent = cap('发送'); if (item.request) sent.append(tag(`约 ${Number.isFinite(item.requestTokens) ? item.requestTokens : '—'} token`));
-        const back = cap(item.status === 'loading' ? '返回（接收中）' : '返回'); if (item.raw) back.append(tag(`约 ${Number.isFinite(item.responseTokens) ? item.responseTokens : '—'} token`));
+        // 「约」是本地估算；渠道报了用量时另标「实际」（输出含思考）。
+        const usage = item.usage || {}, count = value => Number(value).toLocaleString('en-US'), known = value => Number.isFinite(value);
+        const sent = cap('发送'); if (item.request) sent.append(tag(`约 ${known(item.requestTokens) ? item.requestTokens : '—'} token`));
+        if (known(usage.input)) sent.append(tag(`实际 ${count(usage.input)} token`));
+        const back = cap(item.status === 'loading' ? '返回（接收中）' : '返回'); if (item.raw) back.append(tag(`约 ${known(item.responseTokens) ? item.responseTokens : '—'} token`));
+        if (known(usage.output) || known(usage.reasoning)) back.append(tag([known(usage.output) ? `实际 ${count(usage.output)} token` : '', known(usage.reasoning) ? `含思考 ${count(usage.reasoning)}` : ''].filter(Boolean).join('，')));
         // 没有返回时说明是哪种情况，不笼统写「暂无」。
         const none = item.status === 'loading' ? '等待返回' : item.status === 'success' ? '暂无' : '没有收到返回';
-        detail.append(sent, term(item.request || '暂无'), back, term(item.raw || none));
+        detail.append(sent, term(item.request || '暂无'));
+        // 渠道把思考一并传回时，排在正文前面：从发出到收完，依次看全。
+        if (item.reasoning) { const thought = cap('思考'); if (known(item.reasoningTokens)) thought.append(tag(`约 ${item.reasoningTokens} token`)); detail.append(thought, term(item.reasoning)); }
+        detail.append(back, term(item.raw || none));
         node.append(summary, detail);
         return node;
     }
     function renderLog() {
         const items = journal ? journal.list() : [];
         // 内容没变就不重建（否则展开着的条目会跟着闪、被收起）。
-        const signature = JSON.stringify(items.map(item => [item.id, item.status, item.durationMs ?? null, item.raw ? item.raw.length : 0, item.request ? item.request.length : 0, item.error || '']));
+        const signature = JSON.stringify(items.map(item => [item.id, item.status, item.durationMs ?? null, item.raw ? item.raw.length : 0, item.request ? item.request.length : 0,
+            item.reasoning ? item.reasoning.length : 0, item.usage || null, item.error || '']));
         if (signature === logSignature) return;
         logSignature = signature;
         if (!items.length) { logList.replaceChildren(el('p', 'ym-muted', '暂无日志')); clearLog.hidden = true; return; }

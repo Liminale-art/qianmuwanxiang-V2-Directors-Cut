@@ -2,6 +2,7 @@
 import { DEFAULTS, shownFloor, fingerprintMessages } from './contract.mjs';
 import { buildBudgetedMessages, captureCore, payloadSupport, summaryRequestBudget, SUMMARY_SYSTEM } from './budget.mjs';
 import { createApiSettings } from './api-settings.mjs';
+import { ownFetch } from './own-fetch.mjs';
 import { createFloorCounter } from './floor-count.mjs';
 
 export const MEMORY_PROMPT_KEY = 'yimu-memory';
@@ -107,7 +108,7 @@ function routeOf(ctx) {
 export function createHost({
     getContext = () => globalThis.SillyTavern?.getContext?.(),
     onError = () => {},
-    fetcher = (...args) => globalThis.fetch(...args),
+    fetcher = ownFetch,
     document = globalThis.document,
 } = {}) {
     let generation = 0;
@@ -406,33 +407,38 @@ export function createHost({
         return result;
     }
 
-    async function generate(prompt, { profileId = '', model = '', connection, signal, systemPrompt = SUMMARY_SYSTEM, maxTokens, onChunk } = {}) {
+    // onRequest 收到这次实际发出的消息，onReply 收到渠道给的思考与用量：只给日志用，各条连接路线都报。
+    async function generate(prompt, { profileId = '', model = '', connection, signal, systemPrompt = SUMMARY_SYSTEM, maxTokens, onChunk, onRequest, onReply } = {}) {
         aborted(signal);
         if (typeof prompt !== 'string' || !prompt.trim()) throw new Error('没有可整理的聊天原文');
         const ctx = context();
         const selected = connection || connectionApi.effectiveConnection({ profileId, model });
         connectionApi.assertCurrent(selected);
-        if (selected.mode === 'external' || selected.mode === 'qianmu') return connectionApi.generate(prompt, { connection: selected, signal, systemPrompt, maxTokens, onChunk });
+        if (selected.mode === 'external' || selected.mode === 'qianmu') return connectionApi.generate(prompt, { connection: selected, signal, systemPrompt, maxTokens, onChunk, onRequest, onReply });
         if (selected.mode === 'st' && selected.contextTokens > 0 && summaryRequestBudget(prompt, systemPrompt)
             + selected.maxTokens > selected.contextTokens) throw new Error('整理内容超出此连接的上下文容量，请缩小整理范围或选择容量足够的连接');
         if (selected.mode === 'profile' && !selected.profileId) throw new Error('请选择 ST 连接预设');
         profileId = selected.profileId; model = selected.model; maxTokens ??= 2048;
+        const messages = [{ role: 'system', content: String(systemPrompt) }, { role: 'user', content: prompt }];
         let result;
         if (profileId) {
             const service = ctx.ConnectionManagerRequestService;
             if (typeof service?.sendRequest !== 'function') throw new Error('当前 ST 不支持独立的忆幕连接');
             if (!Number.isSafeInteger(maxTokens) || maxTokens < 1) throw new Error('忆幕输出长度无效');
-            result = await service.sendRequest(profileId, [
-                { role: 'system', content: String(systemPrompt) },
-                { role: 'user', content: prompt },
-            ], maxTokens, { stream: false, signal, extractData: true, includePreset: false },
-            text(model) ? { model: text(model) } : {});
+            onRequest?.(clone(messages));
+            result = await service.sendRequest(profileId, clone(messages), maxTokens, { stream: false, signal, extractData: true, includePreset: false },
+                text(model) ? { model: text(model) } : {});
+            onReply?.({ reasoning: typeof result?.reasoning === 'string' ? result.reasoning : '' });
         } else {
             if (text(model)) throw new Error('单独选择忆幕模型时，请同时选择连接');
-            if (typeof ctx.generateRaw !== 'function') throw new Error('当前 ST 不支持后台整理接口');
-            // ST owns cancellation for generateRaw. Never call global stopGeneration:
-            // cancellation/disable discards a late answer without stopping normal chat.
-            result = await ctx.generateRaw({ prompt, systemPrompt: String(systemPrompt), trimNames: false });
+            if (connectionApi.hostAvailable()) result = await connectionApi.hostGenerate(prompt, { signal, systemPrompt, onRequest, onReply });
+            else {
+                if (typeof ctx.generateRaw !== 'function') throw new Error('当前 ST 不支持后台整理接口');
+                // 文本补全连接只有 generateRaw 一条路。ST owns its cancellation. Never call global stopGeneration:
+                // cancellation/disable discards a late answer without stopping normal chat.
+                onRequest?.(clone(messages));
+                result = await ctx.generateRaw({ prompt, systemPrompt: String(systemPrompt), trimNames: false });
+            }
         }
         aborted(signal);
         connectionApi.assertCurrent(selected);

@@ -1,4 +1,5 @@
 import { readModelResponse } from './qianmu-model-response.js?v=1.59.452';
+import { ownFetch } from './qianmu-own-fetch.js';
 
 // The official factory supplies source-specific settings; it does not send the request.
 // Sending here retains raw content and end metadata that generateRaw strips away.
@@ -8,7 +9,7 @@ export function hostChatModelAvailable(context) {
 }
 
 export async function callHostChatModel({ context, messages, stream = false, maxTokens, temperature, signal,
-  guard = () => true, fetchImpl = globalThis.fetch, onDelta, onReasoning, onResponse } = {}) {
+  guard = () => true, fetchImpl = ownFetch, onDelta, onReasoning, onResponse } = {}) {
   const check = async () => {
     if (signal?.aborted) throw Object.assign(new Error('已取消生成'), { name: 'AbortError' });
     if (await guard() === false) throw new Error('生成所属的聊天或账户已变化');

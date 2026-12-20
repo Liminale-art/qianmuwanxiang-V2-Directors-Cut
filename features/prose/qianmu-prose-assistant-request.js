@@ -1,6 +1,7 @@
 import {readModelResponse} from '../model/qianmu-model-response.js?v=1.59.452';
 import {normalizeQianmuChatApiRoot} from '../../qianmu-llm-output.js?v=1.59.202';
 import {assertPortableConnectionUrl} from '../../qianmu-portable-connection.js';
+import {ownFetch} from '../model/qianmu-own-fetch.js';
 
 const failure=(code,message)=>Object.assign(new Error(message),{code});
 const fail=message=>{throw failure('prose_assistant_connection',message);};
@@ -36,7 +37,7 @@ function messagesFrom(value){
 
 // Create on explicit send: credentials stay in this short-lived closure, never in
 // a conversation, review object or error. The formal prompt compiler is injected.
-export function createProseAssistantRequest({selection,profiles,profileStream=false,compileMessages,getRequestHeaders,fetchImpl=globalThis.fetch,timeoutMs=120000}={}){
+export function createProseAssistantRequest({selection,profiles,profileStream=false,compileMessages,getRequestHeaders,fetchImpl=ownFetch,timeoutMs=120000}={}){
   const cfg=connection(selection,profiles,profileStream),transport=selection.transport??'st-proxy';
   if(typeof compileMessages!=='function'||typeof fetchImpl!=='function'||!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>600000||transport==='st-proxy'&&typeof getRequestHeaders!=='function')fail('场外特助请求环境尚未就绪');
   const review=Object.freeze({mode:selection.mode,profileId:selection.mode==='profile'?selection.profileId:null,transport,model:cfg.model,stream:cfg.stream});

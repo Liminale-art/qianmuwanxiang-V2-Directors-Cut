@@ -14,6 +14,7 @@ import { isNewerYimuVersion } from './release-version.mjs';
 import { buildRetrievalCandidates, retrievalContext } from './retrieval-contract.mjs';
 import { discoverVectorCandidates, discoverRerankCandidates } from './vector-contract.mjs';
 import { completedSlices } from './stream-slices.mjs';
+import { modelUsageFacts } from './model-response.mjs';
 import { variableDue, variableRequest, variableState, variableBy, variableTaskPrompt, parseVariableLines, takeVariables, VARIABLE_TAG } from './variable-core.mjs';
 import { recollectAsk, parseRecollect, recollectInjection, recollectEvery, recollectDue, recollectTask, recollectCaps, recollectPeople } from './recollect-core.mjs';
 // 存录与补记都带上「最多保留片段」与主角名字：超出时按非主角、难忘程度低的先删（规则在 recollect-contract.mjs）。
@@ -156,6 +157,13 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
     const promptText = prompt => typeof prompt === 'string' ? prompt : JSON.stringify(prompt, null, 2);
     const openLog = ({ prompt, ...entry }) => { const request = prompt === undefined ? undefined : promptText(prompt);
         liveLog = note(() => journal.add({ status: 'loading', ...entry, ...(request !== undefined ? { request, requestTokens: estimateTokens(request) } : {}) })); return { id: liveLog, started: Date.now() }; };
+    // 「发送」换成这次实际发出的整条请求（各条消息依次排开），「返回」另记渠道给的思考与用量：都由发请求的那一层报上来。
+    const requestText = messages => messages.map(message => `[${message.role}]\n${message.content}`).join('\n\n');
+    const logHooks = log => log?.id ? {
+        onRequest: messages => note(() => { const request = requestText(messages); journal.update(log.id, { request, requestTokens: estimateTokens(request) }, { persist: false }); }),
+        onReply: ({ reasoning, usage } = {}) => note(() => { const thought = typeof reasoning === 'string' ? reasoning : '';
+            journal.update(log.id, { reasoning: thought, reasoningTokens: thought ? estimateTokens(thought) : 0, usage: modelUsageFacts(usage) }, { persist: false }); }),
+    } : {};
     const closeLog = (log, patch) => { if (log?.id) note(() => journal.update(log.id, { durationMs: Date.now() - log.started, ...patch })); if (liveLog === log?.id) liveLog = null; };
     // 失败的那一次也要留下「收到了什么」：流式途中已记下的保持不动，否则用失败带出来的内容（半截正文、只有思考的回复）。
     const failedReply = (log, error) => {
@@ -594,7 +602,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 batchLog = openLog({ kind: 'summary', chat: chatLabel(binding), range: { start: batch.start, end: batch.end },
                     manual: Boolean(manualPlan), batch: manualPlan ? `${manualIndex + 1}/${manualPlan.batches.length}` : '', redo: Boolean(batch.redo || batch.replaces?.length), prompt,
                     ...(progress0 ? { trigger: { by: settings.triggerFloors > 0 && progress0.floors >= settings.triggerFloors ? 'floors' : 'tokens', floors: progress0.floors, tokens: progress0.tokens, floorsAt: settings.triggerFloors, tokensAt: settings.trigger } } : {}) });
-                const response = await generateWithRetries(prompt, { ...run.options, signal: controller.signal, onChunk: streamChunk(binding) },
+                const response = await generateWithRetries(prompt, { ...run.options, ...logHooks(batchLog), signal: controller.signal, onChunk: streamChunk(binding) },
                     { binding, label: '切片总结', start: batch.start, end: batch.end, retryState });
                 if (batchLog?.id) note(() => journal.update(batchLog.id, { raw: response, responseTokens: estimateTokens(response), durationMs: Date.now() - batchLog.started }));
                 if (isCurrent(binding)) { state.streamPreview = ''; state.streamSlices = []; emit(); }
@@ -785,7 +793,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 const stageRequest = stagePrompt(group.parents, settings);
                 stageLog = openLog({ kind: 'stage', chat: chatLabel(binding), range: { start: startFloor, end: endFloor }, manual: Boolean(force), parents: group.parents.length, prompt: stageRequest });
                 const response = await generateWithRetries(stageRequest,
-                    { ...run.options, signal: controller.signal, onChunk: streamChunk(binding) },
+                    { ...run.options, ...logHooks(stageLog), signal: controller.signal, onChunk: streamChunk(binding) },
                     { binding, label: '阶段总结', start: startFloor, end: endFloor, retryState });
                 if (stageLog?.id) note(() => journal.update(stageLog.id, { raw: response, responseTokens: estimateTokens(response), durationMs: Date.now() - stageLog.started }));
                 if (isCurrent(binding)) { state.streamPreview = ''; state.streamSlices = []; emit(); }
@@ -858,7 +866,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             const start = work.slices[0]?.source.start ?? Math.min(...work.traces.map(item => item.floor)), end = work.slices.at(-1)?.source.end ?? Math.max(...work.traces.map(item => item.floor));
             if (isCurrent(binding)) { state.status = '正在凝成存照'; emit(); }
             log = openLog({ kind: 'diary', chat: chatLabel(binding), range: { start, end }, manual: force, prompt });
-            const response = await generateWithRetries(prompt, { ...run.options, signal: controller.signal }, { binding, label: '凝成存照', start, end, retryState });
+            const response = await generateWithRetries(prompt, { ...run.options, ...logHooks(log), signal: controller.signal }, { binding, label: '凝成存照', start, end, retryState });
             if (log?.id) note(() => journal.update(log.id, { raw: response, responseTokens: estimateTokens(response), durationMs: Date.now() - log.started }));
             if (controller.signal.aborted || disposed || localStops.has(key)) return false;
             const result = parseDiary(response, work);
@@ -920,7 +928,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                     }
                     if (isCurrent(binding)) { state.status = `正在补全第 ${shownFloor(batch.start)}—${shownFloor(batch.end)} 层的印象与年表`; emit(); }
                     log = openLog({ kind: 'diary', chat: chatLabel(binding), range: { start: batch.start, end: batch.end }, manual: true, prompt });
-                    const response = await generateWithRetries(prompt, { ...run.options, signal: controller.signal }, { binding, label: '补全', start: batch.start, end: batch.end, retryState });
+                    const response = await generateWithRetries(prompt, { ...run.options, ...logHooks(log), signal: controller.signal }, { binding, label: '补全', start: batch.start, end: batch.end, retryState });
                     if (log?.id) note(() => journal.update(log.id, { raw: response, responseTokens: estimateTokens(response), durationMs: Date.now() - log.started }));
                     if (stopped()) break;
                     const slices = fresh.document.entries.filter(entry => entry.kind === 'summary' && entry.status === 'active' && !entry.origin && entry.source);
@@ -1005,7 +1013,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         if (!run.fitsPrompt(prompt)) throw new Error('这一层超过此连接的可用输入容量');
         const log = openLog({ kind: 'state', chat: chatLabel(binding), range: { start: floor, end: floor }, prompt });
         let response = '';
-        try { response = await host.generate(prompt, { ...run.options }); }
+        try { response = await host.generate(prompt, { ...run.options, ...logHooks(log) }); }
         catch (error) { closeLog(log, { status: 'error', error: error?.message || '未知错误', ...failedReply(log, error) }); throw error; }
         if (log?.id) note(() => journal.update(log.id, { raw: response, responseTokens: estimateTokens(response) }));
         if (disposed || !isCurrent(binding)) { closeLog(log, { status: 'cancelled' }); return; }
@@ -1066,7 +1074,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         if (!run.fitsPrompt(prompt)) throw new Error('这几层超过此连接的可用输入容量');
         const log = openLog({ kind: 'state', chat: chatLabel(binding), range, prompt });
         let response = '';
-        try { response = await host.generate(prompt, { ...run.options }); }
+        try { response = await host.generate(prompt, { ...run.options, ...logHooks(log) }); }
         catch (error) { closeLog(log, { status: 'error', error: error?.message || '未知错误', ...failedReply(log, error) }); throw error; }
         if (log?.id) note(() => journal.update(log.id, { raw: response, responseTokens: estimateTokens(response) }));
         if (disposed || !isCurrent(binding)) { closeLog(log, { status: 'cancelled' }); return; }

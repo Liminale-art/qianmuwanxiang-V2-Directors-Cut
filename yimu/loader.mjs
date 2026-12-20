@@ -3,6 +3,9 @@
 // 没装千幕、千幕是发行包（不带 yimu/）、或千幕那份不比这里新，就用这里自己的。
 // 服务端没跟上时，前端照旧在设置页提示「有可用更新」，由配套安装器补齐。
 // 样式表也从选中的那一份取（manifest 不再列 css，免得两份样式叠在一起）。
+// 忆幕自己的模型请求用载入这一刻的 fetch（见 own-fetch.mjs）：趁后面的扩展还没载入，先记下（千幕已记过就不再记）。
+const FETCH = Symbol.for('qianmu-yimu.fetch');
+if (typeof globalThis[FETCH] !== 'function' && typeof globalThis.fetch === 'function') Object.defineProperty(globalThis, FETCH, { value: globalThis.fetch });
 const QIANMU_DIRS = ['qianmuwanxiang-V2-Directors-Cut'];
 const here = new URL('./', import.meta.url);
 const parse = value => /^\d+\.\d+\.\d+$/.test(String(value || '')) ? String(value).split('.').map(Number) : null;

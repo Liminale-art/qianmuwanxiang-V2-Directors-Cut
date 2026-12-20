@@ -4,6 +4,7 @@ import { normalizeVector, rankVectorCandidates } from './vector-contract.mjs';
 import { resolveApiRoot, sendWithAuthFallback, sendWithStreamUsage, stProxyBody, proxyPayloadError, describeHttpFailure, redactSecrets, parseModelList, probeConnection,
     chatPayload, probePayload } from './model-compat.mjs';
 import { readModelResponse, modelCacheText } from './model-response.mjs';
+import { ownFetch } from './own-fetch.mjs';
 
 const DEFAULTS = Object.freeze({ mode: 'inherit', apiUrl: '', apiKey: '', model: '', models: [], profileId: '', profileModel: '', profileConfigured: false, qianmuPresetId: '',
     temperature: 1, maxTokens: 32000, contextTokens: 1000000, stream: false, presets: [], selectedPreset: '', revision: 0 });
@@ -164,7 +165,7 @@ function summaryFailure(error, config) {
     return errorText(error, config);
 }
 
-export function createApiSettings({ getContext = () => globalThis.SillyTavern?.getContext?.(), fetchImpl = (...args) => globalThis.fetch(...args),
+export function createApiSettings({ getContext = () => globalThis.SillyTavern?.getContext?.(), fetchImpl = ownFetch,
     createId = () => globalThis.crypto.randomUUID(), statusTimeoutMs = 20000, retrievalTimeoutMs = undefined } = {}) {
     const fixedCandidateTimeout = Number.isFinite(retrievalTimeoutMs) ? Math.max(1, Math.trunc(retrievalTimeoutMs)) : null;
     const listeners = new Set(); let saving = Promise.resolve();
@@ -360,7 +361,7 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
         } catch (error) { aborted(signal); throw new Error(errorText(error, config)); }
     }
     let lastCache = ''; // 最近一次整理请求的缓存命中读数（渠道没报则为空）
-    async function generate(prompt, { connection, signal, systemPrompt = '', maxTokens, onChunk } = {}) {
+    async function generate(prompt, { connection, signal, systemPrompt = '', maxTokens, onChunk, onRequest, onReply } = {}) {
         await saving.catch(() => {}); let config = read();
         connection ||= config.mode === 'qianmu' ? effectiveConnection() : { revision: config.revision };
         assertCurrent(connection);
@@ -376,14 +377,51 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
         if (!Number.isSafeInteger(outputTokens) || outputTokens < 1) fail('整理输出长度无效');
         const messages = [{ role: 'system', content: String(systemPrompt) }, { role: 'user', content: prompt }];
         if (summaryRequestBudget(prompt, systemPrompt) + outputTokens > config.contextTokens) fail('整理内容超出此连接的上下文容量，请缩小整理范围或提高上下文 Token 数');
-        try {
+        onRequest?.(clone(messages));
+        return settle(async () => {
             const response = await request('/api/backends/chat-completions/generate', config,
                 chatPayload({ model: config.model, messages, temperature: config.temperature, maxTokens: outputTokens, stream: config.stream }), signal);
             let shown = '';
             const onDelta = full => { const delta = full.slice(shown.length); shown = full; if (delta) onChunk?.(delta, full); };
-            const reply = await readModelResponse(response, { stream: config.stream, signal, onDelta }), result = reply.text;
+            return readModelResponse(response, { stream: config.stream, signal, onDelta });
+        }, { signal, onReply, config, current: () => assertCurrent(connection || { revision: config.revision }) });
+    }
+    // 跟随 ST 当前的聊天补全连接：照 ST 官方的请求参数工厂取连接与采样设置（不动 ST 的设置），由忆幕自己发出。
+    // 不用 generateRaw：它会触发 ST 的全局提示词与请求参数钩子，别的扩展在那里把整理请求当成正文改写（加提示词、改思考档位），
+    // 回复也会被套上 ST 正则的「AI 输出」规则。
+    function hostAvailable() {
+        const ctx = getContext();
+        return ctx?.mainApi === 'openai' && typeof ctx.ChatCompletionService?.presetToGeneratePayload === 'function'
+            && typeof ctx.getChatCompletionModel === 'function' && !!ctx.chatCompletionSettings;
+    }
+    async function hostGenerate(prompt, { signal, systemPrompt = '', onRequest, onReply } = {}) {
+        const ctx = context(), model = ctx.getChatCompletionModel();
+        const messages = [{ role: 'system', content: String(systemPrompt) }, { role: 'user', content: prompt }];
+        onRequest?.(clone(messages));
+        return settle(async () => {
+            const payload = await ctx.ChatCompletionService.presetToGeneratePayload(clone(ctx.chatCompletionSettings), {}, { model, messages: clone(messages), stream: false });
+            aborted(signal);
+            if (!payload || !Array.isArray(payload.messages) || !payload.model || !payload.chat_completion_source) fail('ST 未提供完整的连接设置，未发送整理请求');
+            // 只借连接与采样设置；ST 对 o1 把 system 改成 user 这一处官方转换照留，其余一律用忆幕这两条消息。
+            const converted = payload.messages;
+            payload.messages = clone(messages).map((message, index) => {
+                const item = converted[index];
+                if (/^(openai\/)?o1/.test(model) && converted.length === messages.length && message.role === 'system' && item?.role === 'user' && item.content === message.content) message.role = 'user';
+                return message;
+            });
+            payload.stream = false;
+            const response = await fetchImpl('/api/backends/chat-completions/generate', { method: 'POST', cache: 'no-store', signal,
+                headers: { ...ctx.getRequestHeaders?.(), 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            return readModelResponse(response, { stream: false, signal });
+        }, { signal, onReply, config: {}, current: () => {} });
+    }
+    // 读完回复后的共同判定与失败说法（自定义连接与跟随 ST 两条路共用）。
+    async function settle(read, { signal, onReply, config, current }) {
+        try {
+            const reply = await read(), result = reply.text;
             lastCache = modelCacheText(reply.usage);
-            aborted(signal); assertCurrent(connection || { revision: config.revision });
+            onReply?.({ reasoning: reply.reasoning, usage: reply.usage });
+            aborted(signal); current();
             if (!result.trim()) {
                 // 只有思考、没有正文：把收到的思考留给日志，原因写明白，不笼统说「没有收到」。
                 const empty = new Error(reply.reasoning ? '模型只返回了思考、没有正文，未保存；请提高最大输出或关闭思考' : '忆幕没有收到可用的整理结果');
@@ -395,6 +433,7 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
             aborted(signal);
             // 失败时把已经收到的内容带出去（被截断的半截正文、只有思考的回复），日志里才看得到「收到了什么」。
             const failure = new Error(summaryFailure(error, config)), partial = error?.modelResponse;
+            if (partial) onReply?.({ reasoning: partial.reasoning, usage: partial.usage });
             const received = error?.received || partial?.text || (partial?.reasoning ? `（模型的思考，不是正文）\n${partial.reasoning}` : '');
             if (received) failure.received = String(received);
             throw failure;
@@ -627,7 +666,7 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
             throw new Error(errorText(error, config));
         } finally { scope.dispose(); }
     }
-    return { read, update, effectiveConnection, assertCurrent, generate, lastCache: () => lastCache, clearVectorCache: () => { const size = vectorCache.size; vectorCache.clear(); return size; }, fetchModels, testConnection, savePreset, loadPreset, deletePreset, qianmuProfiles,
+    return { read, update, effectiveConnection, assertCurrent, generate, hostAvailable, hostGenerate, lastCache: () => lastCache, clearVectorCache: () => { const size = vectorCache.size; vectorCache.clear(); return size; }, fetchModels, testConnection, savePreset, loadPreset, deletePreset, qianmuProfiles,
         vectorRead, updateVector, saveVectorPreset, loadVectorPreset, deleteVectorPreset, vectorCandidates, vectorScores,
         fetchVectorModels, testVectorConnection,
         rerankRead, updateRerank, saveRerankPreset, loadRerankPreset, deleteRerankPreset, rerankCandidates,

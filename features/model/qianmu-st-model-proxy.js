@@ -6,12 +6,13 @@ import { resolveApiRoot, stProxyBody, chatPayload, probePayload, sendWithAuthFal
   parseModelList, probeConnection, redactSecrets } from './qianmu-model-compat.js?v=1.59.484';
 import { createModelResponseAccumulator, readModelResponse } from './qianmu-model-response.js?v=1.59.452';
 import { qianmuChatCompletionText } from '../../qianmu-llm-output.js?v=1.59.202';
+import { ownFetch } from './qianmu-own-fetch.js';
 
 const GENERATE = '/api/backends/chat-completions/generate';
 const STATUS = '/api/backends/chat-completions/status';
 const isJson = response => /json/i.test(response.headers?.get?.('content-type') || '');
 
-export function createStModelProxy({ fetchImpl = (...args) => fetch(...args), headers = () => ({}) } = {}) {
+export function createStModelProxy({ fetchImpl = ownFetch, headers = () => ({}) } = {}) {
   // 返回 Response。ST 把上游失败包成 200 + {error}（流式失败时同样回 JSON），在此抛出交鉴权回退判断（Unauthorized 换裸 Key 重试一次）。
   async function post(path, apiUrl, apiKey, payload, signal, label) {
     const root = resolveApiRoot(apiUrl);
