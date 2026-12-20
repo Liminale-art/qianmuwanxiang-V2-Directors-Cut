@@ -283,7 +283,8 @@ const quoteRule = css.slice(css.indexOf('/* 引用（引号内文字）单独的
 assert.match(quoteRule, /\.mes_text:not\(\[data-sd-prose-mixed="1"\]\):not\(:has\([^{]*\) q:not\(\.mes_text :is\(/, '整条正文时只给不在卡片里的引号');
 assert.match(quoteRule, /\.sd-prose-run\[data-sd-prose-run="1"\] q:not\(\.mes_text :is\(/, '混排时只给正文块里的引号');
 for (const part of ['pre', 'code', 'table', 'details', '.np-min-card', '[data-sd-prose-exempt]', '[style]', '[class]:not(.sd-prose-run)']) assert.equal(quoteRule.split(part).length - 1 >= 2, true, part);
-assert.equal(quoteRule.split('blockquote)[style]:not(.sd-prose-run)').length - 1, 4, '千幕自己的正文块带了行内样式（展开宽度）也不算带样式的面板');
+// 引用字号 2 处、引用收边 2 处、引号里标出的字 4 处
+assert.equal(quoteRule.split('blockquote)[style]:not(.sd-prose-run)').length - 1, 8, '千幕自己的正文块带了行内样式（展开宽度）也不算带样式的面板');
 assert.doesNotMatch(quoteRule, /blockquote\)\[style\],/);
 assert.match(quoteRule, /\{ font-size: var\(--sd-prose-quote-font-size, var\(--sd-prose-font-size\)\) !important; -webkit-text-stroke: var\(--sd-prose-quote-stroke-width, var\(--sd-prose-stroke-width, 0\)\) currentColor !important; \}/);
 assert.doesNotMatch(css, /\.mes_text q \{ font-size: var\(--sd-prose-quote-font-size/, '不再有作用到楼层里全部引号的规则');
@@ -304,8 +305,10 @@ const lightRule = css.slice(css.indexOf('/* 字重往细走'), css.indexOf('@med
 assert.match(lightRule, /html body\.sd-prose-layout\.sd-prose-light :is\(#chat > \.mes:not\(\[data-sd-prose-light="0"\]\)/, '变细只在设了负值（body 类）时生效');
 assert.match(lightRule, /#chat > \.mes\[data-sd-prose-light="1"\]/, '拖动预览按楼层标记变细');
 assert.doesNotMatch(css, /--sd-prose-font-weight|--sd-prose-quote-font-weight/, '排版不改 font-weight');
-assert.match(lightRule, /\.sd-prose-run\[data-sd-prose-run="1"\] \{ filter: url\(#sd-prose-thin\) !important; \}/, '正文块挂收边滤镜');
-assert.match(lightRule, /q\) \{ filter: url\(#sd-prose-quote-thin\) !important; \}/, '引用比正文细时引用上再挂一层');
+assert.match(lightRule, /\.sd-prose-run\[data-sd-prose-run="1"\]:not\(:has\(input, select, textarea, button:not\(\.sd-tts-inline\), details, \[tabindex\]\)\) \{ filter: url\(#sd-prose-thin\) !important; \}/, '没有交互控件的正文块整块挂收边滤镜');
+assert.match(lightRule, /\.sd-prose-run\[data-sd-prose-run="1"\] \[data-sd-prose-ink\] \{ filter: url\(#sd-prose-thin\) !important; \}/, '有控件时滤镜挂在标出的字上');
+assert.match(lightRule, /q\):not\(\[data-sd-prose-ink\]\):not\(:has\(input, select, textarea, button:not\(\.sd-tts-inline\), details, \[tabindex\]\)\) \{ filter: url\(#sd-prose-quote-thin\) !important; \}/, '引用比正文细时引用上再挂一层（含控件的引用不挂）');
+assert.match(lightRule, /q\)\[data-sd-prose-ink\], q:not\([^{]*q\) \[data-sd-prose-ink\]\) \{ filter: url\(#sd-prose-thin\) url\(#sd-prose-quote-thin\) !important; \}/, '引号里标出的字两层一起挂');
 assert.match(source, /syncProseThinFilters\(document, plan\);[\s\S]{0,300}?document\.body\?\.classList\.toggle\('sd-prose-light', light\.body\);/, '应用排版时先写好滤镜再挂类');
 const fontRuntime = await readFile(new URL('../features/font/qianmu-font-runtime.js', import.meta.url), 'utf8');
 assert.doesNotMatch(fontRuntime, /--sd-prose-font-weight|--sd-prose-quote-font-weight/, '字库选的字重原样生效，不被排版改');

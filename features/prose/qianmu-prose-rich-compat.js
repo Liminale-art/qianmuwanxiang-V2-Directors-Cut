@@ -332,6 +332,66 @@ export function markDropCaps(rows) {
   }
 }
 
+// 字重往细走的收边滤镜（qianmu-prose-thin.js）平时挂在整个正文块上。可带滤镜的元素会成为里面 position:fixed 元素的定位容器与层叠容器：
+// 正则作者的注释气泡、折叠块常在点开后把控件或它旁边的元素 fixed 铺满屏幕当遮罩（点空白关闭），或 fixed 在注释点旁。
+// 整块挂了滤镜，遮罩就只剩正文块那么大、还被后面的楼层盖住，点开、关上时浏览器还会把聊天滚回正文块顶上。
+// 所以正文块里有交互控件时，样式表不给正文块挂滤镜（与这里同一份控件名单），改由这里把控件以外的字标出来单独挂：
+// 控件所在的那一圈（控件的父元素，作者的 :checked ~ ／ + 都落在兄弟上；折叠块只算它自己）原样不动、不收边；
+// 从那一圈往上到正文块之间的各层，其余子元素整个标上 data-sd-prose-ink="1"，裸露的字包进 span[data-sd-prose-ink="text"]。
+// 千幕自己插在字里的有声小喇叭不算控件。
+export const PROSE_INK_CONTROLS = 'input, select, textarea, button:not(.sd-tts-inline), details, [tabindex]';
+const INK_PASS = new Set(['style', 'script', 'template', 'noscript', 'br', 'wbr', 'hr', 'img', 'picture', 'video', 'audio', 'canvas', 'iframe', 'svg']);
+
+function inkScopes(block) {
+  return Array.from(block.querySelectorAll(PROSE_INK_CONTROLS), (control) => {
+    const parent = control.parentElement;
+    return tagName(control) === 'details' || !parent || parent === block ? control : parent;
+  });
+}
+
+function unmarkInk(element) {
+  if (element.dataset.sdProseInk === 'text') element.replaceWith(...Array.from(element.childNodes));
+  else delete element.dataset.sdProseInk;
+}
+
+function clearInkWithin(root) {
+  root.querySelectorAll('[data-sd-prose-ink]').forEach(unmarkInk);
+}
+
+function markInk(node, scopes) {
+  for (const child of Array.from(node.childNodes)) {
+    if (child.nodeType === 3) {
+      if (!child.data.trim()) continue;
+      const span = child.ownerDocument.createElement('span');
+      span.dataset.sdProseInk = 'text';
+      child.replaceWith(span);
+      span.append(child);
+      continue;
+    }
+    if (child.nodeType !== 1 || child.dataset.sdProseInk === 'text') continue;
+    if (scopes.includes(child) || INK_PASS.has(tagName(child)) || isProseSpacer(child)) {
+      if (child.dataset.sdProseInk) delete child.dataset.sdProseInk;
+      clearInkWithin(child);
+    } else if (scopes.some((scope) => child.contains(scope))) {
+      if (child.dataset.sdProseInk) delete child.dataset.sdProseInk;
+      markInk(child, scopes);
+    } else {
+      if (child.dataset.sdProseInk !== '1') child.dataset.sdProseInk = '1';
+      clearInkWithin(child);
+    }
+  }
+}
+
+// on：正文或引用正在收边。已标好的不重写（正文块不变时这一遍不改页面）；块里没了控件、或不再收边，标记全部撤掉。
+export function syncProseInk(message, on) {
+  if (!message) return;
+  const blocks = on ? proseLayoutTargets(message).filter((block) => block.querySelector(PROSE_INK_CONTROLS)) : [];
+  message.querySelectorAll('[data-sd-prose-ink]').forEach((element) => {
+    if (!blocks.some((block) => block.contains(element))) unmarkInk(element);
+  });
+  for (const block of blocks) markInk(block, inkScopes(block));
+}
+
 // 聊天以外按楼层样子显示正文的容器（正文收藏的阅读页）：跟楼层吃同一套排版。开关取自 body 上已生效的
 // 排版类名——样式表也只认这几个类，所以两边总是一致。排版关着时什么都不标（新渲染的容器本来就没有标记）。
 export function layoutProseRoot(message) {
@@ -339,14 +399,17 @@ export function layoutProseRoot(message) {
   if (!classes?.contains('sd-prose-layout')) return;
   prepareRichProseRuns([message], () => {});
   markProseBreaks(message, classes.contains('sd-prose-split-breaks'));
+  syncProseInk(message, classes.contains('sd-prose-light') || classes.contains('sd-prose-quote-light'));
   markDropCaps([{ message, on: classes.contains('sd-prose-drop-cap') }]);
 }
 
-// 打码（features/chat/qianmu-chat-redact.js）只把字包进／拆出 span.qm-rd，段落结构不变，不必重排。
-const isRedactNode = (node) => node.nodeType === 3 || (node.nodeType === 1 && node.classList?.contains('qm-rd'));
-function redactionOnly(added, removed) {
+// 打码（features/chat/qianmu-chat-redact.js）只把字包进／拆出 span.qm-rd，收边只把字包进／拆出 span[data-sd-prose-ink="text"]：
+// 段落结构不变，不必重排。往收边的 span 里挪字的那一条记录只有文字，靠记录落在它身上认出来。
+const isWrapNode = (node) => node.nodeType === 3 || (node.nodeType === 1 && (node.classList?.contains('qm-rd') || node.dataset?.sdProseInk === 'text'));
+function wrapOnly(mutation, added, removed) {
   const nodes = [...added, ...removed];
-  return nodes.length > 0 && nodes.every(isRedactNode) && nodes.some((node) => node.nodeType === 1);
+  if (!nodes.length || !nodes.every(isWrapNode)) return false;
+  return nodes.some((node) => node.nodeType === 1) || mutation.target?.dataset?.sdProseInk === 'text';
 }
 
 export function changedProseRoots(mutations, layout) {
@@ -355,7 +418,7 @@ export function changedProseRoots(mutations, layout) {
     const added = Array.from(mutation.addedNodes), removed = Array.from(mutation.removedNodes);
     if (!removed.length && added.length && added.every((node) => node.nodeType === 1
       && (node.dataset?.sdProseGap === '1' || node.dataset?.sdProseIndent === '1'))) continue;
-    if (redactionOnly(added, removed)) continue;
+    if (wrapOnly(mutation, added, removed)) continue;
     const owner = mutation.target?.closest?.('.mes_text');
     if (owner) {
       if (mutation.target === owner || layout.splitBreaks || layout.dropCap || layout.contentWidth > 80
