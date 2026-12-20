@@ -18,7 +18,7 @@ import { variableDue, variableRequest, variableState, variableBy, variableTaskPr
 import { recollectAsk, parseRecollect, recollectInjection, recollectEvery, recollectDue, recollectTask, recollectCaps, recollectPeople } from './recollect-core.mjs';
 // 存录与补记都带上「最多保留片段」与主角名字：超出时按非主角、难忘程度低的先删（规则在 recollect-contract.mjs）。
 const keeping = (settings, names) => ({ keep: settings.recollectKeep, main: [names?.char, names?.user].map(name => String(name || '').trim()).filter(Boolean) });
-import { diaryWork, diaryPrompt, parseDiary, thoughtDue, thoughtRequest, takeThought, heartInjection, chronicleAsk, parseChronicle, impressionDue, impressionRequest, impressionNotes, takeImpressions, IMPRESSION_TAG, fillPrompt, realDay, HEART_TAG } from './heart-core.mjs';
+import { diaryWork, diaryPrompt, parseDiary, thoughtDue, thoughtRequest, takeThought, heartInjection, chronicleAsk, parseChronicle, impressionDue, impressionRequest, impressionNotes, takeImpressions, IMPRESSION_TAG, fillPrompt, realDay, HEART_TAG, replySource, settleHeart, sourceState } from './heart-core.mjs';
 
 const uniqueId = () => globalThis.crypto?.randomUUID?.() || `ym_${Date.now()}_${Math.random().toString(36).slice(2)}`;
 const equalBinding = (a, b) => !!a && !!b && bindingKey(a) === bindingKey(b);
@@ -353,14 +353,18 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                     try { await change(snapshot.binding, { id: id(), type: 'invalidate', entries: inspection.invalid }); }
                     catch (error) { state.error = error.message; }
                 }
-                // 回复被删掉了（删楼、重新生成前删掉最后一层）：那些回复里写下的心迹与存照一并撤回，不留下没有出处的心里话。
-                const gone = live.messages.length + 1, heart = state.document?.heart;
-                if (!generating && heart && (heart.thoughts?.some(item => item.floor >= gone) || heart.impressions?.some(item => !item.own && (item.born >= gone || item.rev?.floor >= gone)))) {
-                    try { adopt(snapshot.binding, { ...data, document: (await change(snapshot.binding, { id: id(), type: 'heartRevert', fromFloor: gone, at: Date.now() })).document }); }
+                // 回复被删掉了（删楼、删一页滑动、重新生成前删掉最后一层）：那些回复里写下的心迹与存照一并撤回，挪了位置的认回新楼层。
+                // 只在 ST 真的发出删楼之后做，并且聊天已经读进来：ST 重载同一个聊天时有一瞬间聊天是空的，
+                // 先前按「楼层超出眼下楼数」判断，赶上那一瞬间就会把全部心迹与存照当成删掉（12-19 查实）。
+                const gone = live.messages.length + 1, heart = state.document?.heart, settleNow = deletedFloors && !generating && live.messages.length > 0;
+                if (settleNow) deletedFloors = false;
+                const settled = settleNow && heart ? settleHeart(heart, live.messages) : null;
+                if (settled && (settled.moves.length || settled.drops.length || heart.thoughtFloor > settled.rewind || heart.impressionFloor > settled.rewind)) {
+                    try { adopt(snapshot.binding, { ...data, document: (await change(snapshot.binding, { id: id(), type: 'heartSettle', moves: settled.moves, drops: settled.drops, rewind: settled.rewind, at: Date.now() })).document }); }
                     catch (error) { console.warn('[忆幕] 删掉的楼层里的心迹没有撤回：', error?.message || error); }
                 }
-                // 变量同样：删掉的回复里写下的变化撤回。
-                if (!generating && (state.document?.variables?.records || []).some(record => record.by !== 'user' && record.from >= gone)) {
+                // 变量同样：删掉的回复里写下的变化撤回（同样只认真的删楼）。
+                if (settleNow && (state.document?.variables?.records || []).some(record => record.by !== 'user' && record.from >= gone)) {
                     try { adopt(snapshot.binding, { ...data, document: (await change(snapshot.binding, { id: id(), type: 'varRevert', fromFloor: gone, at: Date.now() })).document }); }
                     catch (error) { console.warn('[忆幕] 删掉的楼层里的变量没有撤回：', error?.message || error); }
                 }
@@ -950,6 +954,8 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
     // 只认最终留下的回复：同一层重新生成，新的顶掉旧的；模型这次没写也记一笔，不必每轮都问。
     // 心间存照同样：这一轮要过时，摘走那几段，按「把握」直接存进存照（不再等三个日子）。
     let thoughtAsk = null;
+    // ST 发出过删楼（删一层或删一页滑动）、还没对过出处：下一次读到聊天时对一遍。
+    let deletedFloors = false;
     async function finishThought() {
         const ask = thoughtAsk; thoughtAsk = null;
         host.stopHeartVeil?.();
@@ -965,14 +971,16 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         let changes = [];
         if (ask.variables) ({ changes, cleaned: text } = takeVariables(text));
         if (text !== reply.text) await host.rewriteReply(ask.binding, reply.floor, text);
+        // 出处：这一层此刻（去掉心迹那几段之后）的样子，日后据此认出正文改过、换了滑动页、楼层被删。
+        const src = reply.message ? replySource({ ...reply.message, mes: text, ...(Array.isArray(reply.message.swipes) ? { swipes: reply.message.swipes.map((page, index) => index === (reply.message.swipe_id ?? 0) ? text : page) } : {}) }, reply.floor) : undefined;
         // 变量：这一层写了变化，或这一层上一次（重新生成前）写过，才存一笔；同一层只认最后留下的回复。
         if (ask.variables && (changes.length || (state.document?.variables?.records || []).some(record => record.by !== 'user' && record.from === reply.floor))) {
             try { await change(ask.binding, { id: id(), type: 'varSet', floor: reply.floor, replaceFloor: reply.floor, changes, at: Date.now() }); }
             catch (error) { console.warn('[忆幕] 这一层的变量没有存下：', error?.message || error); }
         }
-        if (ask.thought) await change(ask.binding, { id: id(), type: 'heartThought', floor: reply.floor, at: Date.now(), ...(item ? { item } : {}) });
+        if (ask.thought) await change(ask.binding, { id: id(), type: 'heartThought', floor: reply.floor, at: Date.now(), ...(item ? { item } : {}), ...(src ? { src } : {}) });
         // replaceFloor：同一层重新生成时，先撤回这一层上一次写下的存照，再记这一次的。
-        if (ask.impressions) await change(ask.binding, { id: id(), type: 'heartDiary', at: Date.now(), impressions, events: [], used: [], impressionFloor: reply.floor, replaceFloor: reply.floor });
+        if (ask.impressions) await change(ask.binding, { id: id(), type: 'heartDiary', at: Date.now(), impressions, events: [], used: [], impressionFloor: reply.floor, replaceFloor: reply.floor, ...(src ? { src } : {}) });
         // 忆幕来记变量：等上面这几笔都写完再去记，免得同时写撞在一起。
         if (ask.variablesByYimu) queueVariables(ask.binding, reply.floor);
     }
@@ -1268,6 +1276,18 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         }
         if (type === 'heartRemove') {
             await change(binding, { id: id(), type: 'heartRemove', kind: payload.kind, itemId: payload.itemId, at: Date.now() });
+            return true;
+        }
+        if (type === 'heartAccept') {
+            // 正文改过、换了滑动页的那一条，用户点了保留：出处改成眼下这一层这一页的样子；那一层已经不在的，从此不跟出处走。
+            const kind = payload.kind === 'impression' ? 'impression' : payload.kind === 'thought' ? 'thought' : '';
+            const item = kind ? (state.document?.heart?.[`${kind}s`] || []).find(entry => entry.id === payload.itemId) : null;
+            if (!item?.src || !snapshot.messages.length) return false;
+            const found = sourceState(snapshot.messages, item.src);
+            if (found.state === 'unknown' || found.state === 'ok') return false;
+            await change(binding, found.state === 'gone'
+                ? { id: id(), type: 'heartSettle', moves: [], drops: [], forget: [{ kind, itemId: item.id }], at: Date.now() }
+                : { id: id(), type: 'heartSettle', moves: [{ kind, itemId: item.id, src: replySource(snapshot.messages[found.floor - 1], found.floor) }], drops: [], at: Date.now() });
             return true;
         }
         if (type === 'heartClear') {
@@ -1647,6 +1667,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 catch (error) { if (isCurrent(current)) { state.error = error.message; emit(); } }
             }
         }
+        if (name === 'MESSAGE_DELETED' || name === 'MESSAGE_SWIPE_DELETED') deletedFloors = true;
         if (name.startsWith('CHAT_') || name.startsWith('MESSAGE_')) {
             if (name === 'CHAT_CHANGED' || name === 'CHAT_LOADED' || name === 'CHAT_DELETED') {
                 generation++; host.clear(); prepared = null;

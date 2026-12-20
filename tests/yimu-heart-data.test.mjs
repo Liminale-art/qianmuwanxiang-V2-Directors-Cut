@@ -448,3 +448,38 @@ test('whole chain: 角色记忆 rides on the slice summary, is stored through th
     const asked = await f.round('normal', '她又给我夹了一筷子。');
     assert.ok(asked.includes('<yimu_recall>') && asked.includes('【阿澈 · 被勾起 · 念·羞】她把辣椒一根根挑进我碗里，我没说话。'), '正文里又出现辣椒：那段被勾起');
 });
+
+// 2026-12-19：用户的心迹与存照整片不见。查实：ST 重载同一个聊天时有一瞬间聊天是空的，忆幕赶上那一刻刷新，就按「楼层超出楼数」整片撤回。
+test('whole chain: an empty chat during a reload takes nothing back; an edited reply is marked and can be kept; only a real delete takes entries back', async t => {
+    const f = await fixture(t);
+    f.model(async () => JSON.stringify({ slices: [] }));
+    await f.controller.refresh();
+    await f.controller.action('enable', {enabled: true, range: {start: 1, end: 7, total: 7}});
+    await f.controller.action('settings', {values: {thoughts: true, thoughtCooldown: 1}}); await f.flush();
+    await f.round('normal', `她笑了一下。\n\n<${HEART_TAG} 对象="小满">她比看上去更怕冷场。</${HEART_TAG}>\n<忆幕之存照 对象="小满" 把握="明迹">她嘴上说不饿。</忆幕之存照>`);
+    let doc = await f.read();
+    assert.equal(doc.heart.thoughts.length, 1); assert.equal(doc.heart.impressions.length, 1);
+    const floor = f.context.chat.length;
+    assert.deepEqual([doc.heart.thoughts[0].src.floor, doc.heart.thoughts[0].src.swipe, doc.heart.impressions[0].src.floor], [floor, 0, floor], '主模型写下的记着出处');
+    // 重载那一瞬间：聊天是空的，同一个聊天。
+    const saved = f.context.chat; f.context.chat = [];
+    await f.controller.refresh({quiet: true}); await f.flush();
+    f.context.chat = saved;
+    await f.controller.event('MESSAGE_EDITED', [1]); await new Promise(resolve => setTimeout(resolve, 150)); await f.flush();
+    doc = await f.read();
+    assert.deepEqual([doc.heart.thoughts.length, doc.heart.impressions.length], [1, 1], '重载时的空聊天不当成删楼');
+    // 改了那一层的字：不删，标出来；点保留后对上。
+    f.context.chat[floor - 1] = {...f.context.chat[floor - 1], mes: '她笑了。'};
+    await f.controller.refresh({quiet: true}); await f.flush();
+    let page = heartData(f.controller.state);
+    assert.deepEqual([page.thoughts[0].stale, page.impressions[0].stale], ['edited', 'edited']);
+    assert.equal(await f.controller.action('heartAccept', {kind: 'thought', itemId: page.thoughts[0].id}), true);
+    page = heartData(f.controller.state);
+    assert.deepEqual([page.thoughts[0].stale, page.impressions[0].stale], [undefined, 'edited'], '保留的那条对上了，另一条还等着');
+    doc = await f.read(); assert.equal(doc.heart.thoughts.length, 1);
+    // 真删楼：ST 发出删楼之后才撤回。
+    f.context.chat.splice(floor - 1); await f.controller.event('MESSAGE_DELETED', [floor - 1]);
+    for (let waited = 0; waited < 3000 && (await f.read()).heart.thoughts.length; waited += 50) { await new Promise(resolve => setTimeout(resolve, 50)); await f.flush(); }
+    doc = await f.read();
+    assert.deepEqual([doc.heart.thoughts.length, doc.heart.impressions.length], [0, 0], '删掉的那一层写下的撤回');
+});

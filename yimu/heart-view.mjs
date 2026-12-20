@@ -5,6 +5,7 @@
 import { HEART_THEMES } from './heart-themes.mjs';
 import { gradeOf, SURE_WORDS, citedTraces } from './heart-contract.mjs';
 import { fillPlan, FILL_BATCH_FLOORS } from './core.mjs';
+import { heartItemState } from './heart-core.mjs';
 
 const THEME_KEY = 'yimu:heart-theme:v1', FILL_PER_KEY = 'yimu:heart-fill-per:v1';
 // 素笺的明暗：暗场（默认）或纸上，在心迹页右上角换，记在本机；心脏开场也跟着它。
@@ -39,10 +40,14 @@ const dayOf = item => item.date || realDay(item.at);
  *  impressions：存照（最近有动静的在前）。days 是它的依据：引过印象的就是那几条印象（basis: 'notes'），否则是记下它的那几天；
  *  loose：印象——还没被哪条存照引作依据的痕迹，以及还没成存照的旧印象（新的在前）；
  *  story：故事里的日子（记下时给了才有），与系统日期并列显示。
- *  thoughts：心迹（新的在前）；events：关系年表（按楼层倒着排，最新的在前）。 */
+ *  thoughts：心迹（新的在前）；events：关系年表（按楼层倒着排，最新的在前）。
+ *  stale：主模型写下它的那一层此刻对不上了——edited 正文改过、swiped 停在了另一页滑动、gone 那一层不在了；等用户确认，不自动删。
+ *  存照引作依据的印象（basis 'notes'）每条带着痕迹的标识、写的是谁与故事日期：[日子, 内容, 标识, 谁, 故事日期]，可以就地改、删。 */
 export function heartData(state = {}, floors = null, { fillPer = FILL_BATCH_FLOORS } = {}) {
     const document = state.document || {}, heart = document.heart || {};
     const observations = Array.isArray(document.observations) ? document.observations : [];
+    const messages = Array.isArray(state.snapshot?.messages) ? state.snapshot.messages : [];
+    const stale = item => { const value = heartItemState(messages, item); return value === 'edited' || value === 'swiped' || value === 'gone' ? { stale: value } : {}; };
     const graded = (heart.impressions || []).map(item => ({ item, sure: gradeOf(item) })), cited = citedTraces(heart), traceById = new Map(observations.map(item => [item.id, item]));
     const loose = [
         ...observations.filter(item => !item.used && !cited.has(item.id)).map(item => ({ kind: 'trace', id: item.id, about: item.about, text: item.text, day: dayOf(item), floor: item.floor, at: item.at, ...(item.date ? { story: item.date } : {}) })),
@@ -60,11 +65,11 @@ export function heartData(state = {}, floors = null, { fillPer = FILL_BATCH_FLOO
         impressions: graded.filter(({ sure }) => sure >= 1).sort((a, b) => b.item.updatedAt - a.item.updatedAt).map(({ item, sure }) => {
             const notes = (item.traces || []).map(ref => traceById.get(ref)).filter(Boolean);
             return { id: item.id, about: item.about, say: item.text, sure, word: SURE_WORDS[sure], ...(item.own ? { own: true } : {}),
-                basis: notes.length ? 'notes' : 'days', days: notes.length ? notes.map(note => [dayOf(note), note.text]) : item.days.map(day => [day.day, day.text]),
-                stamps: item.days.map(day => day.at), ...(item.was ? { was: item.was } : {}), ...(item.date ? { story: item.date } : {}), at: item.updatedAt };
+                basis: notes.length ? 'notes' : 'days', days: notes.length ? notes.map(note => [dayOf(note), note.text, note.id, note.about, note.date || '']) : item.days.map(day => [day.day, day.text]),
+                stamps: item.days.map(day => day.at), ...(item.was ? { was: item.was } : {}), ...(item.date ? { story: item.date } : {}), ...stale(item), at: item.updatedAt };
         }),
         loose,
-        thoughts: [...(heart.thoughts || [])].reverse().map(item => ({ id: item.id, group: item.group, about: THOUGHT_LABELS[item.group](item.about), who: item.about, say: item.text, when: realDay(item.at), ...(item.date ? { story: item.date } : {}), floor: item.floor, at: item.at })),
+        thoughts: [...(heart.thoughts || [])].reverse().map(item => ({ id: item.id, group: item.group, about: THOUGHT_LABELS[item.group](item.about), who: item.about, say: item.text, when: realDay(item.at), ...(item.date ? { story: item.date } : {}), ...stale(item), floor: item.floor, at: item.at })),
         // 存的时候按楼层从早到晚排好（同层按记下的先后），这里整体倒过来。
         events: [...(heart.events || [])].reverse().map(item => ({ id: item.id, title: item.title, text: item.text, date: item.date || '', when: realDay(item.at), floor: item.floor, at: item.at })),
     };
@@ -186,6 +191,15 @@ export function mountHeartView({ document = globalThis.document, storage = globa
             Promise.resolve().then(() => onAction('heartRemove', { kind, itemId: id }))
                 .catch(error => { console.warn('[忆幕] 心迹条目没有删掉', error); return false; })
                 .then(done => { if (done === false) onNotice('没有删掉，请再试一次', 'error'); if (opened && renders === drawn) feed(); });
+        }
+        else if (type === 'accept') {
+            // 出处对不上的那一条点了保留
+            const { kind, id } = event.data;
+            if (!['impression', 'thought'].includes(kind) || typeof id !== 'string' || !id) return;
+            const drawn = renders;
+            Promise.resolve().then(() => onAction('heartAccept', { kind, itemId: id }))
+                .catch(error => { console.warn('[忆幕] 心迹条目没有保留成', error); return false; })
+                .then(done => { if (done === false) onNotice('没有保留成，请再试一次', 'error'); if (opened && renders === drawn) feed(); });
         }
         else if (type === 'clear' || type === 'clearLoose') {
             const drawn = renders;

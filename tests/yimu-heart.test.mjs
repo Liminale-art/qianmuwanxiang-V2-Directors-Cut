@@ -322,15 +322,61 @@ test('「待凝定的印象」: each item gets a pen next to its ×, the title g
     assert.deepEqual(title.children.map(node => node.className), ['ym-bind'], '这一栏没有条目了就不出清空');
 });
 
-test('the date bar opens on today even when the latest record is days old, and offers 日／周／月', async () => {
+// 一个最小的假页面：记下 document 上的点击监听（捕获阶段那几个），好在测试里点「更多」、月历和保留。
+async function sharedPage() {
     const source = await readFile(new URL('../yimu/heart/shared.js', import.meta.url), 'utf8');
-    const host = { addEventListener() {}, innerHTML: '' };
-    const fakeDocument = { getElementById: id => id === 'ym-date' ? host : id === 'ym-floors' ? null : { addEventListener() {}, innerHTML: '' }, addEventListener() {}, createElement: () => ({}) };
-    const page = {};
-    new Function('document', 'parent', 'addEventListener', 'window', source)(fakeDocument, { postMessage() {} }, () => {}, page);
-    const old = Date.now() - 3 * 86400000, today = new Date();
-    page.yimuRender({ thoughts: [{ id: 't1', at: old }] });
-    assert.ok(host.innerHTML.includes(`${today.getFullYear()}年${today.getMonth() + 1}月${today.getDate()}日`), '停在今天，不跳到最新有记录的那天');
-    assert.match(host.innerHTML, /data-mode="day"[^>]*>日<\/button><button type="button" data-mode="week"[^>]*>周<\/button><button type="button" data-mode="month"[^>]*>月<\/button>/);
+    const host = { addEventListener() {}, innerHTML: '' }, clicks = [], posted = [];
+    const fakeDocument = { getElementById: id => id === 'ym-date' ? host : id === 'ym-floors' ? null : { addEventListener() {}, innerHTML: '' }, addEventListener: (type, fn) => { if (type === 'click') clicks.push(fn); }, createElement: () => ({}) };
+    const page = { painted: [] };
+    page.yimuPaint = D => page.painted.push(D);
+    new Function('document', 'parent', 'addEventListener', 'window', source)(fakeDocument, { postMessage: message => posted.push(message) }, () => {}, page);
+    const click = (selector, dataset = {}, extra = {}) => {
+        const target = { dataset, disabled: false, id: extra.id || '', closest: query => query.split(',').map(part => part.trim()).some(part => part === selector || part === '#ym-date button' && extra.inDate) ? target : null };
+        const event = { target, preventDefault() {}, stopPropagation() {} };
+        for (const fn of clicks) fn(event);
+    };
+    return { page, host, click, posted };
+}
+
+test('the date bar opens on today; 存照 and 心迹 offer 月／季／年／全 (month first), 年表 its own 季／年／全 (quarter first); a day is still picked from the calendar', async () => {
+    const { page, host, click } = await sharedPage();
+    const old = Date.now() - 40 * 86400000, today = new Date();
+    page.yimuRender({ thoughts: [{ id: 't1', at: old }], events: [{ id: 'e1', at: old, title: '初见', text: '…' }] });
+    assert.ok(host.innerHTML.includes(`>${today.getFullYear()}年${today.getMonth() + 1}月<`), '停在今天所在的月份');
+    assert.match(host.innerHTML, /data-mode="month" aria-pressed="true">月<\/button><button type="button" data-mode="quarter"[^>]*>季<\/button><button type="button" data-mode="year"[^>]*>年<\/button><button type="button" data-mode="all"[^>]*>全<\/button>/);
+    assert.doesNotMatch(host.innerHTML, /data-mode="(day|week)"/);
     assert.match(host.innerHTML, /data-go="\d+" aria-label="往前" >/, '往前能翻到那天');
+    page.yimuLane('chron');
+    assert.ok(host.innerHTML.includes(`${today.getFullYear()}年 第${['一', '二', '三', '四'][Math.floor(today.getMonth() / 3)]}季`), '年表默认按季');
+    assert.match(host.innerHTML, /<span class="ym-date-mode"><button type="button" data-mode="quarter" aria-pressed="true">季<\/button><button type="button" data-mode="year"[^>]*>年<\/button><button type="button" data-mode="all"[^>]*>全<\/button><\/span>/);
+    click('#ym-date button', { mode: 'all' }, { inDate: true });
+    assert.match(host.innerHTML, /id="ym-date-label"[^>]*>全部</); assert.match(host.innerHTML, /aria-label="往前" disabled/);
+    assert.equal(page.painted.at(-1).events.length, 1, '全部：年表里的都在');
+    const day = new Date(old); day.setHours(0, 0, 0, 0);
+    click('#ym-date button', { day: String(day.getTime()) }, { inDate: true });
+    assert.ok(host.innerHTML.includes(`${day.getFullYear()}年${day.getMonth() + 1}月${day.getDate()}日 周`), '月历里点一天就看那一天');
+    assert.doesNotMatch(host.innerHTML, /aria-pressed="true"/, '看单日时季年全都不亮');
+    page.yimuLane('notes');
+    assert.ok(host.innerHTML.includes(`>${today.getFullYear()}年${today.getMonth() + 1}月<`), '两条日期各管各的');
+    assert.equal(page.painted.at(-1).events.length, 1, '年表照它自己那一条筛');
+});
+
+test('long spans show 20 at a time; 更多 adds the next 20 and what is shown stays; changing the span starts over', async () => {
+    const { page, click } = await sharedPage();
+    const now = Date.now(), thoughts = Array.from({ length: 45 }, (_, index) => ({ id: `t${index}`, at: now - index * 1000 }));
+    page.yimuRender({ thoughts });
+    click('#ym-date button', { mode: 'all' }, { inDate: true });
+    let D = page.painted.at(-1);
+    assert.equal(D.thoughts.length, 20); assert.equal(D.totals.thoughts, 45);
+    click('.ym-more', { more: 'thoughts' });
+    D = page.painted.at(-1); assert.equal(D.thoughts.length, 40); assert.deepEqual(D.thoughts.slice(0, 20).map(item => item.id), thoughts.slice(0, 20).map(item => item.id));
+    page.yimuRender({ thoughts }); assert.equal(page.painted.at(-1).thoughts.length, 40, '数据刷新不收回已显出来的');
+    click('#ym-date button', { mode: 'year' }, { inDate: true });
+    assert.equal(page.painted.at(-1).thoughts.length, 20, '换日期范围从头算');
+});
+
+test('the keep tick on an entry whose source changed asks the panel to keep it', async () => {
+    const { click, posted } = await sharedPage();
+    click('.ym-accept', { acceptKind: 'thought', acceptId: 't1' });
+    assert.deepEqual(posted.at(-1), { yimuHeart: 'accept', kind: 'thought', id: 't1' });
 });

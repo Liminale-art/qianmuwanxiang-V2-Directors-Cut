@@ -22,6 +22,22 @@ const traceIds = (value, label) => { need(Array.isArray(value) && value.length <
  *  不必再等三个日子（用户 2026-11-25）；两者都没有的旧印象仍按日子数。 */
 export const gradeOf = item => item?.own === true ? 3 : Math.max(sureOf(item?.days?.length || 0), Number.isSafeInteger(item?.sure) ? item.sure : 0);
 
+/** 正文指纹（FNV-1a，32 位，8 位十六进制）：只用来看出那一层的字改没改过，不防伪。 */
+export function sourceHash(text) {
+    let hash = 0x811c9dc5;
+    for (const char of String(text ?? '')) { const code = char.codePointAt(0); hash ^= code & 0xff; hash = Math.imul(hash, 0x01000193); if (code > 0xff) { hash ^= code >>> 8; hash = Math.imul(hash, 0x01000193); } }
+    return (hash >>> 0).toString(16).padStart(8, '0');
+}
+/** 主模型写下这一条时那一层回复的样子：第几层、第几页滑动、那一页的发送时间（ST 的 send_date，改字不变，删楼后用它认回挪了位置的楼层）、正文指纹。 */
+export function validateSource(value) {
+    need(value && typeof value === 'object' && !Array.isArray(value), '心迹的出处无效');
+    need(Number.isSafeInteger(value.swipe) && value.swipe >= 0 && value.swipe <= 9999, '心迹出处的滑动页无效');
+    need(typeof value.hash === 'string' && /^[0-9a-f]{8}$/.test(value.hash), '心迹出处的指纹无效');
+    const result = { floor: floorOf(value.floor), swipe: value.swipe, hash: value.hash };
+    if (value.date !== undefined && value.date !== '') { need(typeof value.date === 'string' && value.date.length <= 40, '心迹出处的时间无效'); result.date = value.date; }
+    return result;
+}
+
 function validateDay(value) {
     need(value && typeof value === 'object' && !Array.isArray(value), '印象的依据无效');
     return { day: str(value.day, 60, '印象的日子'), text: str(value.text, 300, '印象的依据'), at: stamp(value.at) };
@@ -39,11 +55,13 @@ function validateImpression(value) {
     if (value.sure !== undefined) { need([1, 2, 3].includes(value.sure), '印象的把握程度无效'); result.sure = value.sure; }
     // 主模型在某一层的回复里写下的（born）或改写过的（rev 留着改写前的样子）：那一层被重新生成或删掉时据此撤回。
     if (value.born !== undefined) result.born = floorOf(value.born);
+    if (value.src !== undefined) result.src = validateSource(value.src);
     if (value.rev !== undefined) {
         need(value.rev && typeof value.rev === 'object' && Array.isArray(value.rev.days) && value.rev.days.length >= 1 && value.rev.days.length <= HEART_LIMITS.days, '印象的改写记录无效');
         result.rev = { floor: floorOf(value.rev.floor), text: str(value.rev.text, 400, '改写前的印象'), days: value.rev.days.map(validateDay),
             ...(value.rev.sure !== undefined ? { sure: value.rev.sure } : {}), ...(value.rev.was ? { was: str(value.rev.was, 400, '原先的印象') } : {}),
-            ...(value.rev.traces ? { traces: traceIds(value.rev.traces, '改写前的依据') } : {}), ...(value.rev.date ? { date: storyDate(value.rev.date, '改写前的故事日期') } : {}) };
+            ...(value.rev.traces ? { traces: traceIds(value.rev.traces, '改写前的依据') } : {}), ...(value.rev.date ? { date: storyDate(value.rev.date, '改写前的故事日期') } : {}),
+            ...(value.rev.src ? { src: validateSource(value.rev.src) } : {}) };
         if (result.rev.sure !== undefined) need([1, 2, 3].includes(result.rev.sure), '印象的把握程度无效');
     }
     return result;
@@ -53,6 +71,8 @@ function validateThought(value) {
     need(THOUGHT_GROUPS.includes(value.group), '心迹的对象类别无效');
     const result = { id: idOf(value.id), group: value.group, about: str(value.about, 120, '心迹的对象'), text: str(value.text, 2000, '心迹'), floor: floorOf(value.floor), at: stamp(value.at) };
     if (value.date !== undefined && value.date !== '') result.date = storyDate(value.date, '心迹的故事日期');
+    if (value.src !== undefined) { result.src = validateSource(value.src); need(result.src.floor === result.floor, '心迹的出处与楼层对不上'); }
+    if (value.own === true) result.own = true; // 用户自己补记的：删楼时不跟着撤回
     return result;
 }
 function validateEvent(value) {
@@ -72,21 +92,27 @@ export function validateHeart(value) {
 }
 export const emptyHeart = () => ({ impressions: [], thoughts: [], events: [], eventFloor: 0, thoughtFloor: 0 });
 export const heartOf = document => document?.heart ? clone(document.heart) : emptyHeart();
-export const HEART_OPERATIONS = Object.freeze(['heartDiary', 'heartThought', 'heartRemove', 'heartImport', 'heartEdit', 'heartAdd', 'heartClear', 'heartRevert']);
-/** 撤回主模型在某层（only）或某层之后写下的存照：新写的删掉，改写过的恢复成改写前。用户改过的（own）不动。 */
-function revertFrom(heart, floor, { only = false } = {}) {
+export const HEART_OPERATIONS = Object.freeze(['heartDiary', 'heartThought', 'heartRemove', 'heartImport', 'heartEdit', 'heartAdd', 'heartClear', 'heartRevert', 'heartSettle']);
+/** 把一条存照上主模型最近那一笔撤掉：改写过的恢复成改写前，新写的返回 null（整条删掉）。 */
+function takeBack(item) {
+    if (!item.rev) return null;
+    const { rev, ...rest } = item, restored = { ...rest, text: rev.text, days: rev.days };
+    if (rev.sure !== undefined) restored.sure = rev.sure; else delete restored.sure;
+    if (rev.was) restored.was = rev.was; else delete restored.was;
+    if (rev.traces) restored.traces = rev.traces; else delete restored.traces;
+    if (rev.date) restored.date = rev.date; else delete restored.date;
+    if (rev.src) restored.src = rev.src; else delete restored.src;
+    return restored;
+}
+/** 撤回主模型在某层（only）或某层之后写下的存照：新写的删掉，改写过的恢复成改写前。用户改过的（own）不动。
+ *  swipe：同一层换一页重新生成时，只撤回同一页上一次写下的（别的滑动页写下的留着，跟着滑页走）；改写一律只认最后一次生成。 */
+function revertFrom(heart, floor, { only = false, swipe } = {}) {
     const hit = value => Number.isSafeInteger(value) && (only ? value === floor : value >= floor);
+    const samePage = item => swipe === undefined || !item.src || item.src.swipe === swipe;
     heart.impressions = heart.impressions.flatMap(item => {
         if (item.own) return [item];
-        if (hit(item.born)) return [];
-        if (item.rev && hit(item.rev.floor)) {
-            const { rev, ...rest } = item, restored = { ...rest, text: rev.text, days: rev.days };
-            if (rev.sure !== undefined) restored.sure = rev.sure; else delete restored.sure;
-            if (rev.was) restored.was = rev.was; else delete restored.was;
-            if (rev.traces) restored.traces = rev.traces; else delete restored.traces;
-            if (rev.date) restored.date = rev.date; else delete restored.date;
-            return [restored];
-        }
+        if (hit(item.born)) return samePage(item) ? [] : [item];
+        if (item.rev && hit(item.rev.floor)) return [takeBack(item)];
         return [item];
     });
 }
@@ -99,7 +125,8 @@ export function applyHeartOperation(doc, op, opId) {
         need(Array.isArray(op.impressions) && op.impressions.length <= HEART_LIMITS.batch && Array.isArray(op.events) && op.events.length <= HEART_LIMITS.batch, '凝成存照的结果无效');
         const traces = new Map((doc.observations || []).map(item => [item.id, item])), used = new Set();
         // 同一层重新生成（重 roll、滑动）：先撤回这一层上一次写下与改写的，再记这一次的——只认最后留下的回复。
-        if (op.replaceFloor !== undefined) revertFrom(heart, floorOf(op.replaceFloor), { only: true });
+        const src = op.src !== undefined ? validateSource(op.src) : undefined;
+        if (op.replaceFloor !== undefined) revertFrom(heart, floorOf(op.replaceFloor), { only: true, ...(src ? { swipe: src.swipe } : {}) });
         const born = op.replaceFloor !== undefined ? op.replaceFloor : undefined;
         op.impressions.forEach((item, index) => {
             need(item && typeof item === 'object' && (Array.isArray(item.traces) && item.traces.length <= 60 || item.direct), '印象的依据无效');
@@ -114,7 +141,7 @@ export function applyHeartOperation(doc, op, opId) {
             if (!existing && !fresh.length) return;
             if (existing && item.direct && born !== undefined && existing.born !== born && existing.rev?.floor !== born) {
                 existing.rev = { floor: born, text: existing.text, days: clone(existing.days), ...(existing.sure !== undefined ? { sure: existing.sure } : {}), ...(existing.was ? { was: existing.was } : {}),
-                ...(existing.traces ? { traces: [...existing.traces] } : {}), ...(existing.date ? { date: existing.date } : {}) };
+                ...(existing.traces ? { traces: [...existing.traces] } : {}), ...(existing.date ? { date: existing.date } : {}), ...(existing.src ? { src: clone(existing.src) } : {}) };
             }
             const target = existing || { id: `${opId}_i${index}`.slice(0, 100), about: str(item.about, 120, '印象的对象'), text: '', days: [], at, updatedAt: at,
                 ...(item.direct && born !== undefined ? { born } : {}) };
@@ -129,6 +156,7 @@ export function applyHeartOperation(doc, op, opId) {
                 if (cites.length) target.traces = [...new Set([...(target.traces || []), ...cites])].slice(-60);
             }
             if (item.date !== undefined && item.date !== '') target.date = storyDate(item.date, '存照的故事日期');
+            if (item.direct && src && !existing?.own) target.src = src;
             const days = new Map(target.days.map(day => [day.day, day]));
             for (const day of fresh) if (!days.has(day.day)) days.set(day.day, day);
             // 只留最近的十二个日子作依据；笃定只要六个，够用。
@@ -148,10 +176,11 @@ export function applyHeartOperation(doc, op, opId) {
         if (op.impressionFloor !== undefined) heart.impressionFloor = floorOf(op.impressionFloor);
     } else if (op.type === 'heartThought') {
         // 一则心迹。同一楼层重新生成时，新的顶掉旧的；模型这次没写（item 为空）也记下问过，不必每轮都问。
-        const floor = floorOf(op.floor);
-        heart.thoughts = heart.thoughts.filter(entry => entry.floor !== floor);
+        // 带着出处（src）时只顶掉同一页滑动上一次写下的：换一页重新生成，别的页写下的留着，滑回去还在。
+        const floor = floorOf(op.floor), src = op.src !== undefined ? validateSource(op.src) : undefined;
+        heart.thoughts = heart.thoughts.filter(entry => entry.floor !== floor || entry.own || src && entry.src && entry.src.swipe !== src.swipe);
         if (op.item) {
-            heart.thoughts.push(validateThought({ ...op.item, id: `${opId}_t`.slice(0, 100), floor, at }));
+            heart.thoughts.push(validateThought({ ...op.item, id: `${opId}_t`.slice(0, 100), floor, at, ...(src ? { src: { ...src, floor } } : {}) }));
             heart.thoughts.sort((a, b) => a.floor - b.floor || a.at - b.at);
         }
         heart.thoughtFloor = Math.max(heart.thoughtFloor, floor);
@@ -179,6 +208,32 @@ export function applyHeartOperation(doc, op, opId) {
         // 故事日期：给了空的就去掉。
         if (op.date !== undefined) { if (op.date === '') delete trace.date; else trace.date = str(op.date, 60, '故事日期'); }
         return;
+    } else if (op.type === 'heartSettle') {
+        // 对一遍出处之后的结果：moves 给条目换上新的出处（删楼后楼层挪了、用户确认「保留」），drops 撤回出处已经不在的（删掉的楼层）。
+        // rewind：问过的进度不超过眼下的楼层数（删了楼，下一次照常再问）。
+        const moves = Array.isArray(op.moves) ? op.moves : [], drops = Array.isArray(op.drops) ? op.drops : [];
+        need(moves.length + drops.length + (Array.isArray(op.forget) ? op.forget.length : 0) <= 2 * HEART_LIMITS.thoughts + 2 * HEART_LIMITS.impressions, '对出处的结果过多');
+        const keyOf = kind => { const key = { thought: 'thoughts', impression: 'impressions' }[kind]; need(key, '出处只记在心迹与存照上'); return key; };
+        for (const move of moves) {
+            const entry = heart[keyOf(move?.kind)].find(item => item.id === move.itemId), src = validateSource(move.src);
+            if (!entry) continue; // 期间被删掉了：跳过，不让整次作废
+            if (move.kind === 'thought') { entry.floor = src.floor; entry.src = src; continue; }
+            const old = entry.src?.floor;
+            if (entry.rev && entry.rev.floor === old) entry.rev.floor = src.floor; else if (entry.born !== undefined && entry.born === old) entry.born = src.floor;
+            entry.src = src;
+        }
+        // forget：用户对「原文已不在」的那条点了保留，从此不再跟出处走。
+        for (const forget of Array.isArray(op.forget) ? op.forget : []) { const entry = heart[keyOf(forget?.kind)].find(item => item.id === forget.itemId); if (entry) delete entry.src; }
+        const dropped = new Map(drops.map(drop => [`${keyOf(drop?.kind)}:${drop.itemId}`, drop.whole === true]));
+        heart.thoughts = heart.thoughts.filter(item => !dropped.has(`thoughts:${item.id}`));
+        // whole：这条存照最早写下的那一层也不在了，改写前的样子也不留。
+        heart.impressions = heart.impressions.flatMap(item => !dropped.has(`impressions:${item.id}`) || item.own ? [item] : dropped.get(`impressions:${item.id}`) ? [] : [takeBack(item)].filter(Boolean));
+        heart.thoughts.sort((a, b) => a.floor - b.floor || a.at - b.at);
+        if (op.rewind !== undefined) {
+            need(Number.isSafeInteger(op.rewind) && op.rewind >= 0, '心迹的进度无效');
+            heart.thoughtFloor = Math.min(heart.thoughtFloor, op.rewind);
+            if (heart.impressionFloor) heart.impressionFloor = Math.min(heart.impressionFloor, op.rewind);
+        }
     } else if (op.type === 'heartRevert') {
         // 某一层起的回复被删掉了：那些回复里写下的心迹与存照一并撤回，问过的进度退回到删掉之前。
         const from = floorOf(op.fromFloor);
@@ -226,7 +281,7 @@ export function applyHeartOperation(doc, op, opId) {
                 days: [{ day: str(item.day, 60, '存照的日子'), text: text.slice(0, 300), at }], at, updatedAt: at, own: true, ...(item.date ? { date: storyDate(item.date, '故事日期') } : {}) });
         } else if (op.kind === 'thought') {
             need(THOUGHT_GROUPS.includes(item.group), '心迹的对象类别无效');
-            heart.thoughts.push({ id: `${opId}_a`.slice(0, 100), group: item.group, about: str(item.about, 120, '心迹写的是谁'), text: str(item.text, 2000, '心迹'), floor: floorOf(item.floor), at, ...(item.date ? { date: storyDate(item.date, '故事日期') } : {}) });
+            heart.thoughts.push({ id: `${opId}_a`.slice(0, 100), group: item.group, about: str(item.about, 120, '心迹写的是谁'), text: str(item.text, 2000, '心迹'), floor: floorOf(item.floor), at, own: true, ...(item.date ? { date: storyDate(item.date, '故事日期') } : {}) });
             heart.thoughts.sort((a, b) => a.floor - b.floor || a.at - b.at);
         } else if (op.kind === 'event') {
             heart.events.push({ id: `${opId}_a`.slice(0, 100), title: str(item.title, 60, '年表标题'), text: str(item.text, 600, '年表内容'), floor: floorOf(item.floor), at,

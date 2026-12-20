@@ -1,5 +1,8 @@
-// 各套主题共用的部分：把数据里的文字转义、退出与换主题、删除单条、日期筛选（日／周，前后翻，月历）。
-// 主题页面只需提供 window.yimuPaint(D, raw)：D 是按所选日期筛过、已转义的数据，可以反复调用。
+// 各套主题共用的部分：把数据里的文字转义、退出与换主题、删除单条、日期筛选（月／季／年／全，月历里点某天看那一天，前后翻）、分批显示。
+// 主题页面只需提供 window.yimuPaint(D, raw)：D 是按所选日期筛过、已转义、按批截好的数据，可以反复调用。
+// 日期分两条：存照与心迹一条（默认按月），年表一条（默认按季）；主题用 yimuLane('notes'|'chron') 说眼下看的是哪一边，日期条跟着换。
+// 分批：每类先显 20 条，列表末尾放 more(类别) 给出的「更多」，点一下再显 20 条；显出来的不再收回，换日期范围才从头算。
+// 不做滚到底自动加载：列表下面还有别的（印象一栏、显影里接着的幕间与年表），滚过去就自动加载会把它们一直往下推。
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const safe = value => Array.isArray(value) ? value.map(safe) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, safe(v)])) : typeof value === 'string' ? esc(value) : value;
 const tell = type => parent.postMessage({ yimuHeart: type }, '*');
@@ -89,43 +92,75 @@ document.addEventListener('click', event => {
 }, true);
 
 // 日期按「记下的那一刻」（系统时间）算。默认停在今天，今天没有记录也停在今天（用户 2026-11-30：先前停在最新有记录的那天，像两天混在一起）。
-const DAY = 86400000, WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
+const DAY = 86400000, WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'], QUARTERS = ['一', '二', '三', '四'], BATCH = 20;
 const dayStart = ms => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const weekStart = ms => { const d = new Date(dayStart(ms)); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); }; // 周一起
 const addDays = (ms, n) => { const d = new Date(ms); d.setDate(d.getDate() + n); return d.getTime(); };
 const monthStart = ms => { const d = new Date(dayStart(ms)); d.setDate(1); return d.getTime(); };
 const addMonths = (ms, n) => { const d = new Date(ms); d.setMonth(d.getMonth() + n); return d.getTime(); };
-const YM = { raw: { impressions: [], loose: [], thoughts: [], events: [] }, mode: 'day', anchor: 0, month: 0, open: false, pick: false,
+const quarterStart = ms => { const d = new Date(monthStart(ms)); d.setMonth(d.getMonth() - d.getMonth() % 3); return d.getTime(); };
+const yearStart = ms => { const d = new Date(monthStart(ms)); d.setMonth(0); return d.getTime(); };
+// 每条日期各管各的：mode 看多大一段（day 只从月历里点出来），anchor 落在哪一天，month 月历翻到哪个月。
+const LANES = { notes: { modes: [['month', '月'], ['quarter', '季'], ['year', '年'], ['all', '全']] }, chron: { modes: [['quarter', '季'], ['year', '年'], ['all', '全']] } };
+const YM = { raw: { impressions: [], loose: [], thoughts: [], events: [] }, lane: 'notes', lanes: { notes: { mode: 'month', anchor: 0, month: 0 }, chron: { mode: 'quarter', anchor: 0, month: 0 } }, open: false, pick: false,
+    limit: { impressions: BATCH, thoughts: BATCH, events: BATCH }, rest: { impressions: 0, thoughts: 0, events: 0 },
     busy: new Set(), busyAll: false, busyLoose: false }; // busy：处理中的单条（「类别:标识」）；busyAll／busyLoose：整页／待凝定一栏在清空
-const stamps = raw => [...raw.loose.map(item => item.at), ...raw.thoughts.map(item => item.at), ...raw.impressions.flatMap(item => [item.at, ...(item.stamps || [])])].filter(Number.isFinite);
+for (const key of ['mode', 'anchor', 'month']) Object.defineProperty(YM, key, { get: () => YM.lanes[YM.lane][key], set: value => { YM.lanes[YM.lane][key] = value; } });
+const LANE_LISTS = { notes: ['impressions', 'thoughts'], chron: ['events'] };
+const resetLimits = (lane = YM.lane) => { for (const kind of LANE_LISTS[lane]) YM.limit[kind] = BATCH; };
+const stamps = (raw, lane = YM.lane) => (lane === 'chron' ? raw.events.map(item => item.at)
+    : [...raw.loose.map(item => item.at), ...raw.thoughts.map(item => item.at), ...raw.impressions.flatMap(item => [item.at, ...(item.stamps || [])])]).filter(Number.isFinite);
 const recordDays = () => [...new Set(stamps(YM.raw).map(dayStart))].sort((a, b) => a - b);
-const span = () => {
-    if (YM.mode === 'month') { const from = monthStart(YM.anchor); return [from, addMonths(from, 1)]; }
-    const from = YM.mode === 'week' ? weekStart(YM.anchor) : dayStart(YM.anchor); return [from, addDays(from, YM.mode === 'week' ? 7 : 1)];
+const span = (lane = YM.lane) => {
+    const { mode, anchor } = YM.lanes[lane];
+    if (mode === 'all') return [-Infinity, Infinity];
+    if (mode === 'year') { const from = yearStart(anchor); return [from, addMonths(from, 12)]; }
+    if (mode === 'quarter') { const from = quarterStart(anchor); return [from, addMonths(from, 3)]; }
+    if (mode === 'month') { const from = monthStart(anchor); return [from, addMonths(from, 1)]; }
+    const from = mode === 'week' ? weekStart(anchor) : dayStart(anchor); return [from, addDays(from, mode === 'week' ? 7 : 1)];
 };
-const within = at => { const [from, to] = span(); return at >= from && at < to; };
+const within = (at, lane = YM.lane) => { const [from, to] = span(lane); return at >= from && at < to; };
 const md = ms => { const d = new Date(ms); return `${d.getMonth() + 1}月${d.getDate()}日`; };
 // 带上年份：按周看时，跨年才在后一头再写一次年份。
 const ymd = ms => `${new Date(ms).getFullYear()}年${md(ms)}`;
-const spanLabel = () => { const [from, to] = span(), last = addDays(to, -1); return YM.mode === 'month' ? `${new Date(from).getFullYear()}年${new Date(from).getMonth() + 1}月` : YM.mode === 'week' ? `${ymd(from)} – ${new Date(last).getFullYear() === new Date(from).getFullYear() ? md(last) : ymd(last)}` : `${ymd(from)} 周${WEEKDAYS[new Date(from).getDay()]}`; };
+const spanLabel = (lane = YM.lane) => {
+    const { mode } = YM.lanes[lane], [from, to] = span(lane);
+    if (mode === 'all') return '全部';
+    const year = new Date(from).getFullYear(), last = addDays(to, -1);
+    if (mode === 'year') return `${year}年`;
+    if (mode === 'quarter') return `${year}年 第${QUARTERS[Math.floor(new Date(from).getMonth() / 3)]}季`;
+    return mode === 'month' ? `${year}年${new Date(from).getMonth() + 1}月` : mode === 'week' ? `${ymd(from)} – ${new Date(last).getFullYear() === year ? md(last) : ymd(last)}` : `${ymd(from)} 周${WEEKDAYS[new Date(from).getDay()]}`;
+};
+// 按日期筛过、再按批截好。rest：每类还没显出来的条数（主题的「更多」据此出现）；totals：筛过后一共几条（主题编号用）。
 function picked(raw) {
-    return { ...raw, impressions: raw.impressions.filter(item => within(item.at) || (item.stamps || []).some(within)), loose: raw.loose.filter(item => within(item.at)),
-        thoughts: raw.thoughts.filter(item => within(item.at)), events: raw.events.map(item => ({ ...item, now: within(item.at) })), period: spanLabel() };
+    const notes = at => within(at, 'notes');
+    const lists = { impressions: raw.impressions.filter(item => notes(item.at) || (item.stamps || []).some(notes)), thoughts: raw.thoughts.filter(item => notes(item.at)), events: raw.events.filter(item => within(item.at, 'chron')) };
+    const totals = {};
+    for (const [kind, list] of Object.entries(lists)) { totals[kind] = list.length; YM.rest[kind] = Math.max(0, list.length - YM.limit[kind]); lists[kind] = list.slice(0, YM.limit[kind]); }
+    return { ...raw, ...lists, loose: raw.loose.filter(item => notes(item.at)), totals, period: spanLabel('notes'), chronPeriod: spanLabel('chron') };
 }
+/** 列表末尾的「更多」：还有没显出来的才有。 */
+const more = kind => YM.rest[kind] > 0 ? `<button type="button" class="ym-more" data-more="${kind}">更多 · 还有 ${YM.rest[kind]} 条</button>` : '';
+/** 出处对不上的那一条：小字说明哪里对不上，旁边一个「保留」的小勾；删用条目自己的小叉。 */
+const STALE_WORDS = { edited: '正文改过', swiped: '出自另一页', gone: '原文已不在' };
+const staleNote = (kind, item) => item?.stale && STALE_WORDS[item.stale] ? `<span class="ym-stale-note" data-stale="${item.stale}">${STALE_WORDS[item.stale]}<button type="button" class="ym-accept" data-accept-kind="${kind}" data-accept-id="${item.id}" aria-label="保留">✓</button></span>` : '';
+const staleClass = item => item?.stale && STALE_WORDS[item.stale] ? ' ym-stale' : '';
+/** 主题说眼下看的是哪一边（存照与心迹 notes，年表 chron）：日期条换成那一边的。 */
+window.yimuLane = lane => { if (!LANES[lane] || lane === YM.lane) return; YM.lane = lane; YM.open = false; YM.pick = false; drawDate(); };
 function drawDate() {
     const host = document.getElementById('ym-date');
     if (!host) return;
-    const days = recordDays(), [from, to] = span(), before = days.filter(day => day < from).at(-1), after = days.find(day => day >= to);
+    const days = recordDays(), [from, to] = span(), all = YM.mode === 'all', before = all ? undefined : days.filter(day => day < from).at(-1), after = all ? undefined : days.find(day => day >= to);
     const first = new Date(YM.month); first.setDate(1); first.setHours(0, 0, 0, 0);
     const lead = (first.getDay() + 6) % 7, count = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate(), has = new Set(days), today = dayStart(Date.now());
     const months = new Set(days.map(day => { const d = new Date(day); return `${d.getFullYear()}-${d.getMonth()}`; }));
     const cells = Array.from({ length: lead }, () => '<i></i>').concat(Array.from({ length: count }, (_, index) => {
         const at = new Date(first.getFullYear(), first.getMonth(), index + 1).getTime();
-        return `<button type="button" data-day="${at}" class="${[has.has(at) ? 'has' : '', at >= from && at < to ? 'on' : '', at === today ? 'today' : ''].join(' ').trim()}">${index + 1}</button>`;
+        return `<button type="button" data-day="${at}" class="${[has.has(at) ? 'has' : '', YM.mode === 'day' && at >= from && at < to ? 'on' : '', at === today ? 'today' : ''].join(' ').trim()}">${index + 1}</button>`;
     }));
     // 排法（用户 2026-11-30）：右上是前后翻与日期，右下是日／周／月；左下是楼层计数，与日周月同一行、同一字号；左上是补记、补全。
     host.innerHTML = `<span class="ym-date-nav"><button type="button" data-go="${before ?? ''}" aria-label="往前" ${before === undefined ? 'disabled' : ''}>‹</button><button type="button" id="ym-date-label" aria-haspopup="dialog" aria-expanded="${YM.open}">${spanLabel()}</button><button type="button" data-go="${after ?? ''}" aria-label="往后" ${after === undefined ? 'disabled' : ''}>›</button></span>
-      <span class="ym-date-mode">${[['day', '日'], ['week', '周'], ['month', '月']].map(([mode, name]) => `<button type="button" data-mode="${mode}" aria-pressed="${YM.mode === mode}">${name}</button>`).join('')}</span>
+      <span class="ym-date-mode">${LANES[YM.lane].modes.map(([mode, name]) => `<button type="button" data-mode="${mode}" aria-pressed="${YM.mode === mode}">${name}</button>`).join('')}</span>
       <div class="ym-cal" role="dialog" aria-label="选日期" ${YM.open ? '' : 'hidden'}>${YM.pick
         ? `<div class="ym-cal-head"><button type="button" data-year="-1" aria-label="上一年">‹</button><button type="button" data-pick="0" class="ym-cal-title">${first.getFullYear()} 年</button><button type="button" data-year="1" aria-label="下一年">›</button></div>
       <div class="ym-cal-months">${Array.from({ length: 12 }, (_, month) => `<button type="button" data-pick-month="${month}" class="${[months.has(`${first.getFullYear()}-${month}`) ? 'has' : '', month === first.getMonth() ? 'on' : ''].join(' ').trim()}">${month + 1} 月</button>`).join('')}</div>`
@@ -146,7 +181,16 @@ function drawFloors() {
     const line = document.createElement('span'); line.append('本卷同叙 ', count(floors.chat), ' 节・共织故事 ', count(total), ' 章');
     node.replaceChildren(line);
 }
-function repaint() { drawDate(); clearSync(); window.yimuPaint?.(safe(picked(YM.raw)), YM.raw); decorate(); busyPaint(); roam(); }
+// 重画时已经显出来的条目（主题给它加了 .in）直接带着 .in 画出来，不再淡入一遍：「更多」接着往下显、数据刷新时，屏幕上的字不闪。
+// 条目要带 data-ym-key（主题用 key(类别, 标识) 给出）。
+const key = (kind, id) => id ? ` data-ym-key="${kind}:${id}"` : '';
+function repaint() {
+    const shown = new Set(typeof document.querySelectorAll === 'function' ? [...document.querySelectorAll('[data-ym-key].in')].map(node => node.dataset.ymKey) : []);
+    drawDate(); clearSync(); window.yimuPaint?.(safe(picked(YM.raw)), YM.raw);
+    if (shown.size) for (const node of document.querySelectorAll('[data-ym-key]')) if (shown.has(node.dataset.ymKey)) node.classList.add('in');
+    decorate(); busyPaint(); roam();
+}
+function showMore(kind) { if (kind in YM.limit && YM.rest[kind] > 0) { YM.limit[kind] += BATCH; repaint(); } }
 
 // —— 「待凝定的印象」换位置 ——
 // 每一条淡出到看不见的那一刻换到另一处（尽量不压着别的条），再淡入。只在会飘的主题里（.drift）；
@@ -261,6 +305,14 @@ function openFill() {
 }
 let bindBusy = false;
 document.addEventListener('click', event => {
+    const moreButton = event.target.closest?.('.ym-more');
+    if (moreButton) { event.preventDefault(); event.stopPropagation(); showMore(moreButton.dataset.more); return; }
+    const accept = event.target.closest?.('.ym-accept');
+    if (accept) {
+        event.preventDefault(); event.stopPropagation(); if (accept.disabled) return;
+        accept.disabled = true; YM.busy.add(busyKey(accept.dataset.acceptKind, accept.dataset.acceptId)); busyNow();
+        parent.postMessage({ yimuHeart: 'accept', kind: accept.dataset.acceptKind, id: accept.dataset.acceptId }, '*'); return;
+    }
     const bind = event.target.closest?.('.ym-bind');
     if (bind) { event.preventDefault(); event.stopPropagation(); if (bindBusy || bind.disabled) return; bindBusy = true; decorate(); parent.postMessage({ yimuHeart: 'bind' }, '*'); return; }
     const wipe = event.target.closest?.('.ym-clear-loose');
@@ -295,6 +347,9 @@ function sheetFields(kind, item) {
 function sheetItem(kind, id) {
     const loose = (kind === 'trace' || kind === 'impression') && YM.raw.loose.find(entry => entry.kind === kind && entry.id === id);
     if (loose) return { item: { about: loose.about, say: loose.text, story: loose.story || '' }, name: '印象' };
+    // 存照下面引作依据的印象：[日子, 内容, 标识, 谁, 故事日期]
+    const cited = kind === 'trace' && YM.raw.impressions.flatMap(entry => entry.basis === 'notes' ? entry.days || [] : []).find(day => day[2] === id);
+    if (cited) return { item: { about: cited[3] || '', say: cited[1], story: cited[4] || '' }, name: '印象' };
     const item = ({ impression: YM.raw.impressions, thought: YM.raw.thoughts, event: YM.raw.events }[kind] || []).find(entry => entry.id === id);
     return item ? { item, name: SHEET_KINDS.find(([key]) => key === kind)[1] } : null;
 }
@@ -340,24 +395,24 @@ document.addEventListener('click', event => {
     if (target.dataset.year) { const d = new Date(YM.month); d.setDate(1); d.setFullYear(d.getFullYear() + Number(target.dataset.year)); YM.month = d.getTime(); drawDate(); return; }
     if (target.dataset.pickMonth) { const d = new Date(YM.month); d.setDate(1); d.setMonth(Number(target.dataset.pickMonth)); YM.month = d.getTime(); YM.pick = false; drawDate(); return; }
     if (target.dataset.month) { const d = new Date(YM.month); d.setDate(1); d.setMonth(d.getMonth() + Number(target.dataset.month)); YM.month = d.getTime(); drawDate(); return; }
-    if (target.dataset.mode) YM.mode = target.dataset.mode;
+    if (target.dataset.mode) { YM.mode = target.dataset.mode; if (YM.mode !== 'all' && !YM.anchor) YM.anchor = dayStart(Date.now()); }
     else if (target.dataset.go) YM.anchor = Number(target.dataset.go);
-    else if (target.dataset.day) { YM.anchor = Number(target.dataset.day); YM.open = false; if (YM.mode === 'month') YM.mode = 'day'; } // 按月看时点某一天：看那一天
+    else if (target.dataset.day) { YM.anchor = Number(target.dataset.day); YM.open = false; YM.mode = 'day'; } // 月历里点某一天：看那一天
     else return;
-    YM.month = YM.anchor; repaint();
+    YM.month = YM.anchor; resetLimits(); window.scrollTo?.({ top: 0 }); repaint();
 });
 window.yimuRender = raw => {
     bindBusy = false; busyReset(); // 新数据到了：合订、删、存、清空都已经有了结果；没做成的条目重画后照常可点
     const data = raw && typeof raw === 'object' ? raw : {};
     YM.raw = { ...data, impressions: data.impressions || [], loose: data.loose || [], thoughts: data.thoughts || [], events: data.events || [] };
-    if (!YM.anchor) { YM.anchor = dayStart(Date.now()); YM.month = YM.anchor; }
+    for (const lane of Object.values(YM.lanes)) if (!lane.anchor) { lane.anchor = dayStart(Date.now()); lane.month = lane.anchor; }
     repaint();
 };
 // 从心脏开场接过来时：停在最近写下心迹（kind 为 impressions 时是最近有动静的存照）的那一天
 window.yimuFocusLatest = (kind = 'thoughts') => {
     const at = Math.max(...(YM.raw[kind] || []).map(item => item.at).filter(Number.isFinite));
     if (!Number.isFinite(at)) return;
-    YM.mode = 'day'; YM.anchor = dayStart(at); YM.month = YM.anchor; YM.open = false; repaint();
+    const lane = YM.lanes.notes; lane.mode = 'day'; lane.anchor = dayStart(at); lane.month = lane.anchor; YM.open = false; resetLimits('notes'); repaint();
 };
 // 告诉外面可以交数据了（不等字体文件下完）
 tell('ready');

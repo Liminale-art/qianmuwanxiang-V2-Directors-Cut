@@ -44,7 +44,10 @@ h2 + .lead { padding: 0 22px 34px; margin: 0; font-size: 12px; color: var(--dim)
 .expo { position: relative; margin-top: 20px; font-size: clamp(26px, 8.4vw, 44px); line-height: 1.3; min-height: 2.6em; }
 .expo .layer { position: absolute; left: 0; top: 0; width: 100%; transition: transform .9s cubic-bezier(.2,.8,.2,1), opacity .9s, filter .9s, font-size .9s; will-change: transform; }
 .expo .layer .proof { display: none; font-size: 15px; line-height: 1.7; color: var(--bone); }
-.expo .layer .proof i { font-style: normal; display: block; font-size: 11px; letter-spacing: .2em; color: var(--red); font-family: var(--label); }
+.expo .layer .proof { position: relative; padding-right: 52px; }
+.expo .layer .proof .ym-acts { top: 0; right: 0; }
+/* 日子与这一条写在同一行，日子不折行 */
+.expo .layer .proof i { font-style: normal; display: inline-block; margin-right: .8em; white-space: nowrap; font-size: 11px; letter-spacing: .2em; color: var(--red); font-family: var(--label); }
 .plate.open .expo .layer { filter: none !important; opacity: 1 !important; }
 .plate.open .expo .layer .same { display: none; }
 .plate.open .expo .layer .proof { display: block; }
@@ -88,8 +91,9 @@ h2 + .lead { padding: 0 22px 34px; margin: 0; font-size: 12px; color: var(--dim)
 .cell .on { font-size: 11px; letter-spacing: .24em; color: var(--dim); font-family: var(--label); }
 .cell h3 { margin: 6px 0 6px; font-weight: normal; font-size: 22px; letter-spacing: .06em; }
 .cell p { margin: 0; font-size: 14px; line-height: 1.8; color: var(--dim); }
-.cell.now::after { content: ''; position: absolute; left: -8px; top: 12px; width: 70px; height: 46px; border: 1.5px solid var(--red); border-radius: 50%; transform: rotate(-8deg); opacity: .85; pointer-events: none; }
-.cell.now h3 { color: var(--bone); } .cell.now .on { color: var(--red); }
+.cell h3 { color: var(--bone); } .cell .on { color: var(--red); }
+.act .ym-stale-note { position: absolute; left: 34px; top: 14px; z-index: 4; }
+.act.ym-stale { padding-left: 0; }
 .fin { padding: 90px 22px 140px; text-align: center; font-size: 12px; letter-spacing: .6em; color: var(--dim); }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 .ymbar { position: fixed; left: 0; right: 0; top: 0; height: calc(42px + var(--ym-safe-top, 0px)); box-sizing: border-box; z-index: 30; display: flex; justify-content: space-between; align-items: center; padding: var(--ym-safe-top, 0px) 14px 0;
@@ -135,7 +139,7 @@ body { padding-top: calc(42px + var(--ym-safe-top, 0px)); }
 
   <section id="chron">
     <h2>年 表</h2>
-    <p class="lead sans">一格一格，最新的在上。红圈里的，是这段日子新添的。</p>
+    <p class="lead sans">一格一格，最新的在上。</p>
     <div class="sheet" id="sheet"></div>
     <p class="fin">幕 落</p>
   </section>
@@ -155,6 +159,8 @@ function pull() {
   let current = 0;
   sections.forEach((section, index) => { if (section.getBoundingClientRect().top < h * .5) current = index; });
   links.forEach((link, index) => link.classList.toggle('on', index === current));
+  // 滚到年表时日期条换成年表的那一条
+  window.yimuLane?.(links[current]?.dataset.to === 'chron' ? 'chron' : 'notes');
 }
 addEventListener('scroll', pull, { passive: true });
 addEventListener('resize', pull);
@@ -162,13 +168,13 @@ addEventListener('resize', pull);
 window.yimuPaint = D => {
   plateHost.innerHTML = '';
   for (const [index, item] of D.impressions.entries()) {
-    const node = document.createElement('article'); node.className = 'plate'; node.dataset.sure = item.sure; node.style.setProperty('--sure', `${Math.min(100, item.days.length / 6 * 100)}%`);
+    const node = document.createElement('article'); node.className = `plate${staleClass(item)}`; node.dataset.sure = item.sure; node.dataset.ymKey = `impression:${item.id}`; node.style.setProperty('--sure', `${Math.min(100, item.days.length / 6 * 100)}%`);
     const blur = [0, 5.5, 2.4, 0][item.sure], spread = [0, 13, 6, 1.2][item.sure];
-    const layers = item.days.map(([day, text], i) => {
+    const layers = item.days.map(([day, text, trace], i) => {
       const angle = i * 2.4 + index, dx = Math.cos(angle) * spread, dy = Math.sin(angle * 1.7) * spread * .7;
-      return `<div class="layer" style="transform:translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px);opacity:${(item.sure === 3 ? .9 : .5 / Math.sqrt(item.days.length) + .16).toFixed(2)};filter:blur(${(blur * (i ? 1 : .35)).toFixed(1)}px)" data-closed="translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)"><span class="same">${item.say}</span><span class="proof"><i>${day}</i>${text}</span></div>`;
+      return `<div class="layer" style="transform:translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px);opacity:${(item.sure === 3 ? .9 : .5 / Math.sqrt(item.days.length) + .16).toFixed(2)};filter:blur(${(blur * (i ? 1 : .35)).toFixed(1)}px)" data-closed="translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)"><span class="same">${item.say}</span><span class="proof"><i>${day}</i>${text}${trace ? rm('trace', trace) : ''}</span></div>`;
     }).join('');
-    node.innerHTML = `${rm('impression', item.id)}<div class="meta sans"><span>${item.about}${item.story ? ` · ${item.story}` : ''}</span><b>${item.word} · ${item.days.length} 次曝光</b></div><div class="expo">${layers}</div><div class="bar"></div>${item.was ? `<div class="was">以前以为：<s>${item.was}</s></div>` : ''}<div class="hint sans">点开 · 看每一次</div>`;
+    node.innerHTML = `${rm('impression', item.id)}<div class="meta sans"><span>${item.about}${item.story ? ` · ${item.story}` : ''}</span><b>${item.word} · ${item.days.length} 次曝光</b></div>${staleNote('impression', item)}<div class="expo">${layers}</div><div class="bar"></div>${item.was ? `<div class="was">以前以为：<s>${item.was}</s></div>` : ''}<div class="hint sans">点开 · 看每一次</div>`;
     node.addEventListener('click', () => {
       const open = node.classList.toggle('open'), expo = node.querySelector('.expo');
       node.querySelectorAll('.layer').forEach((layer, i) => { layer.style.transform = open ? `translate(${i % 2 ? 18 : 0}px, ${i * 62}px)` : layer.dataset.closed; });
@@ -178,25 +184,27 @@ window.yimuPaint = D => {
     plateHost.append(node);
   }
   if (!D.impressions.length) plateHost.innerHTML = '<p class="empty">这段日子，底片上还没有叠清楚的东西。</p>';
+  else plateHost.insertAdjacentHTML('beforeend', more('impressions'));
   const loose = D.loose.map(item => item.text + rmq(item.kind, item.id));
   document.getElementById('reel').innerHTML = [...loose, ...loose].map((text, i) => `<span class="ym-loose" style="font-size:${[13, 24, 16, 30, 12, 20][i % 6]}px;animation-delay:-${(i * 1.3).toFixed(1)}s;animation-duration:${6 + i % 4}s">${text}</span>`).join('');
   document.querySelector('.strip').hidden = document.querySelector('.strip-label').hidden = !loose.length;
 
   stage.innerHTML = '';
   D.thoughts.forEach((act, i) => {
-    const order = D.thoughts.length - i, node = document.createElement('article'); node.className = 'act';
+    const order = D.totals.thoughts - i, node = document.createElement('article'); node.className = `act${staleClass(act)}`; node.dataset.ymKey = `thought:${act.id}`;
     node.innerHTML = `${rm('thought', act.id)}<span class="no sans">第 ${numerals[order - 1] || order} 幕 · <b>${act.about}</b> · ${act.when}${act.story ? ` · ${act.story}` : ''}</span><span class="ghostno">${String(order).padStart(2, '0')}</span>
-      <div class="inner"><p class="say">${act.say}</p></div>
+      ${staleNote('thought', act)}<div class="inner"><p class="say">${act.say}</p></div>
       <div class="curtain l"></div><div class="curtain r"></div>
       <svg class="pulse" viewBox="0 0 60 600" preserveAspectRatio="none"><line x1="30" y1="0" x2="30" y2="600"/><path d="M30 0 V250 L22 262 L40 276 L12 296 L48 312 L26 326 L30 338 V600"/></svg>`;
     stage.append(node);
   });
   if (!D.thoughts.length) stage.innerHTML = '<p class="empty">这段日子，幕还没有拉开过。</p>';
+  else stage.insertAdjacentHTML('beforeend', more('thoughts'));
   acts = [...document.querySelectorAll('.act')];
 
-  sheet.style.counterReset = `cell ${D.events.length + 1}`; // 倒着排：最上面那格编号最大
-  sheet.innerHTML = D.events.length ? D.events.map(item => `<article class="cell${item.now ? ' now' : ''}">${rm('event', item.id)}<span class="on">${item.when}${item.date ? ` · ${item.date}` : ''}</span><h3>${item.title}</h3><p>${item.text}</p></article>`).join('')
-    : '<p class="empty">还没有值得标一个日子的事。</p>';
+  sheet.style.counterReset = `cell ${D.totals.events + 1}`; // 倒着排：最上面那格编号最大
+  sheet.innerHTML = D.events.length ? D.events.map(item => `<article class="cell" data-ym-key="event:${item.id}">${rm('event', item.id)}<span class="on">${item.when}${item.date ? ` · ${item.date}` : ''}</span><h3>${item.title}</h3><p>${item.text}</p></article>`).join('') + more('events')
+    : '<p class="empty">这段日子还没有值得标一个日子的事。</p>';
   pull();
 };
 </script>

@@ -53,9 +53,12 @@ section[hidden] { display: none; }
 .proof { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .6s cubic-bezier(.2,.7,.2,1); }
 .proof > div { overflow: hidden; }
 .slip.open .proof { grid-template-rows: 1fr; }
-.proof li { list-style: none; font-size: 14px; line-height: 1.7; color: var(--faint); padding-left: 5.2em; text-indent: -5.2em; }
+.proof li { position: relative; list-style: none; font-size: 14px; line-height: 1.7; color: var(--faint); }
+.proof li[data-ym-trace] { padding-right: 52px; }
 .proof ul { margin: 10px 0 0; padding: 0; }
-.proof li b { font-weight: normal; font-family: var(--hand); font-size: 11px; display: inline-block; width: 5.2em; text-indent: 0; color: var(--ink); }
+/* 日子不折行：长的故事日期也写在一行，正文接在后面 */
+.proof li b { font-weight: normal; font-family: var(--hand); font-size: 11px; display: inline-block; min-width: 5.2em; margin-right: .6em; white-space: nowrap; color: var(--ink); }
+.slip .proof li .ym-acts { top: 0; }
 .proof .was { text-decoration: line-through; text-decoration-color: var(--red); }
 .drift { position: relative; min-height: 190px; margin-top: 34px; border-top: 1px solid var(--line); }
 .drift h4 { font-family: var(--hand); font-weight: normal; font-size: 11px; letter-spacing: .3em; color: var(--faint); margin: 14px 0 0; }
@@ -113,10 +116,9 @@ body { padding-top: calc(42px + var(--ym-safe-top, 0px)); }
 .mark { position: relative; padding: 0 0 40px; opacity: 0; transform: translateY(22px); transition: opacity .9s, transform .9s cubic-bezier(.2,.7,.2,1); }
 .mark.in { opacity: 1; transform: none; }
 .mark::before { content: ''; position: absolute; left: -26px; top: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--paper); border: 1px solid var(--red); }
-.mark.now::before { background: var(--red); box-shadow: 0 0 0 4px color-mix(in srgb, var(--red) 18%, transparent); }
 .mark .on { font-size: 11px; letter-spacing: .3em; color: var(--faint); }
 .mark h3 { margin: 6px 0 6px; font-weight: normal; font-size: 22px; line-height: 1.4; }
-.mark.now h3 { background: linear-gradient(transparent 62%, color-mix(in srgb, var(--red) 28%, transparent) 62%); display: inline; }
+.mark h3 { background: linear-gradient(transparent 62%, color-mix(in srgb, var(--red) 28%, transparent) 62%); display: inline; }
 .mark p { margin: 6px 0 0; font-size: 15px; line-height: 1.85; color: var(--faint); }
 /*@@HEART_SHARED_CSS@@*/
 /* 删除单条：纸上很淡的一笔，待确认时转朱。 */
@@ -160,6 +162,7 @@ let about = 'all';
 function showView(name) {
   tabs.forEach(t => t.setAttribute('aria-selected', String(t.dataset.view === name))); body.dataset.view = name;
   for (const [key, node] of Object.entries(views)) node.hidden = key !== name;
+  window.yimuLane?.(name === 'chron' ? 'chron' : 'notes');
   window.scrollTo({ top: 0 });
 }
 tabs.forEach(tab => tab.addEventListener('click', () => { showView(tab.dataset.view); if (tab.dataset.view === 'heart') setTimeout(layoutThread, 30); }));
@@ -299,22 +302,23 @@ function applyAbout() {
 chips.forEach(chip => chip.addEventListener('click', () => { about = chip.dataset.about; applyAbout(); }));
 
 window.yimuPaint = D => {
-  views.diary.innerHTML = (D.impressions.length ? D.impressions.map((it, i) => `<article class="slip">${rm('impression', it.id)}<span class="no">${String(i + 1).padStart(2, '0')}</span><span class="who">${it.about}${it.story ? ` · ${it.story}` : ''}</span>
-      <p class="say">${it.say}</p><span class="sure" data-level="${it.sure}">${it.word}</span><span class="days">${Array.from({ length: 6 }, (_, n) => `<i class="${n < it.days.length ? 'on' : ''}"></i>`).join('')}</span>
+  views.diary.innerHTML = (D.impressions.length ? D.impressions.map((it, i) => `<article class="slip${staleClass(it)}"${key('impression', it.id)}>${rm('impression', it.id)}<span class="no">${String(i + 1).padStart(2, '0')}</span><span class="who">${it.about}${it.story ? ` · ${it.story}` : ''}</span>
+      <p class="say">${it.say}</p>${staleNote('impression', it)}<span class="sure" data-level="${it.sure}">${it.word}</span><span class="days">${Array.from({ length: 6 }, (_, n) => `<i class="${n < it.days.length ? 'on' : ''}"></i>`).join('')}</span>
       <button class="why">依据 · ${it.was ? '改过一次口' : it.days.length + (it.basis === 'notes' ? ' 条印象' : ' 个不同的日子')}</button>
-      <div class="proof"><div><ul>${it.was ? `<li><b>以前以为</b><span class="was">${it.was}</span></li>` : ''}${it.days.map(([day, text]) => `<li><b>${day}</b>${text}</li>`).join('')}</ul></div></div></article>`).join('')
+      <div class="proof"><div><ul>${it.was ? `<li><b>以前以为</b><span class="was">${it.was}</span></li>` : ''}${it.days.map(([day, text, trace]) => `<li${trace ? ' data-ym-trace' : ''}><b>${day}</b>${text}${trace ? rm('trace', trace) : ''}</li>`).join('')}</ul></div></div></article>`).join('') + more('impressions')
     : '<p class="empty">这段日子还没有存照。</p>')
     + (D.loose.length ? `<div class="drift"><h4>印 象</h4>${D.loose.slice(0, 7).map((it, i) => `<span style="--x:${[2, 30, 10, 20, 36, 26, 6][i]}%;font-size:${[21, 12, 15, 18, 11, 13, 16][i]}px;animation-delay:-${i * 2}s;animation-duration:${[13, 9, 11, 15, 8, 12, 10][i]}s" class="ym-loose">${it.text}${rmq(it.kind, it.id)}</span>`).join('')}</div>` : '');
   views.diary.querySelectorAll('.slip .why').forEach(b => b.addEventListener('click', () => b.closest('.slip').classList.toggle('open')));
 
-  heart.querySelectorAll('.knot, .empty').forEach(node => node.remove());
+  heart.querySelectorAll('.knot, .empty, .ym-more').forEach(node => node.remove());
   const end = heart.querySelector('.end');
-  end.insertAdjacentHTML('beforebegin', D.thoughts.length ? D.thoughts.map(it => `<article class="knot" data-about="${it.group}">${rm('thought', it.id)}<span class="about">${it.about}</span><span class="when">${it.when}${it.story ? ` · ${it.story}` : ''}</span>
-      <p class="first">${it.say}</p></article>`).join('') : '<p class="empty">这段日子还没有写下心迹。</p>');
-  end.hidden = !D.thoughts.length;
+  end.insertAdjacentHTML('beforebegin', D.thoughts.length ? D.thoughts.map(it => `<article class="knot${staleClass(it)}" data-about="${it.group}"${key('thought', it.id)}>${rm('thought', it.id)}<span class="about">${it.about}</span><span class="when">${it.when}${it.story ? ` · ${it.story}` : ''}</span>
+      <p class="first">${it.say}</p>${staleNote('thought', it)}</article>`).join('') + more('thoughts') : '<p class="empty">这段日子还没有写下心迹。</p>');
+  // 「最早的一段」只在全部显出来之后才写
+  end.hidden = !D.thoughts.length || D.totals.thoughts > D.thoughts.length;
 
-  views.chron.innerHTML = D.events.length ? D.events.map(it => `<article class="mark${it.now ? ' now' : ''}">${rm('event', it.id)}<span class="on">${it.when}${it.date ? ` · ${it.date}` : ''}</span><br><h3>${it.title}</h3><p>${it.text}</p></article>`).join('')
-    : '<p class="empty">还没有值得标一个日子的事。</p>';
+  views.chron.innerHTML = D.events.length ? D.events.map(it => `<article class="mark"${key('event', it.id)}>${rm('event', it.id)}<span class="on">${it.when}${it.date ? ` · ${it.date}` : ''}</span><br><h3>${it.title}</h3><p>${it.text}</p></article>`).join('') + more('events')
+    : '<p class="empty">这段日子还没有值得标一个日子的事。</p>';
   document.getElementById('ym-replay').hidden = !D.opening;
   if (D.mode === 'paper' || D.mode === 'dark') showMode(D.mode);
   // 备着给开场量位置时，重画出来的存照也已经在最终的位置上

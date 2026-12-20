@@ -9,7 +9,7 @@
 #ym-date button[disabled] { opacity: .28; cursor: default; }
 #ym-date-label { color: var(--ymd-ink); border-bottom: 1px solid var(--ymd-accent); }
 .ym-date-mode { order: 5; margin-left: auto; display: flex; gap: 2px; }
-.ym-date-mode button[aria-pressed="true"] { color: var(--ymd-paper); background: var(--ymd-accent); }
+#ym-date .ym-date-mode button[aria-pressed="true"] { color: var(--ymd-paper); background: var(--ymd-accent); }
 .ym-cal { position: absolute; right: 22px; top: 100%; z-index: 20; width: min(300px, calc(100vw - 44px)); padding: 12px; background: var(--ymd-paper); border: 1px solid var(--ymd-accent); box-shadow: 0 14px 44px rgba(0, 0, 0, .28); }
 .ym-cal[hidden] { display: none; }
 .ym-cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; color: var(--ymd-ink); }
@@ -101,3 +101,16 @@ body[data-standalone] .ym-bind { display: none !important; }
 .ym-rm[data-busy]::after { content: ''; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -4.5px 0 0 -4.5px; border: 1px solid var(--ymd-accent); border-right-color: transparent; border-radius: 50%; animation: ym-busy .9s linear infinite; }
 @keyframes ym-busy { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .ym-rm[data-busy]::after { content: '…'; width: auto; height: auto; margin: 0; border: 0; transform: translate(-50%, -50%); animation: none; color: var(--ymd-accent); } }
+/* 分批：列表末尾的「更多」，点一下再显一批。 */
+.ym-more { all: unset; display: block; box-sizing: border-box; width: 100%; margin: 6px 0 28px; padding: 10px 0; text-align: center; cursor: pointer; font-size: 12px; letter-spacing: .3em; color: var(--ymd-mute); border-top: 1px dotted var(--ymd-line); }
+.ym-more:hover, .ym-more:focus-visible { color: var(--ymd-accent); }
+.ym-more:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
+body[data-standalone] .ym-more { display: none !important; }
+/* 出处对不上（正文改过、出自另一页、原文已不在）：左边一道琥珀色，和记忆切片「正文发生变化」同一个意思；小字后面一个保留的小勾。 */
+.ym-stale { box-shadow: inset 3px 0 0 var(--ymd-warn, #c98a1b); padding-left: 12px; }
+.ym-stale-note { display: inline-flex; align-items: center; gap: 4px; margin: 6px 0 0; font-size: 11px; letter-spacing: .2em; color: var(--ymd-warn, #c98a1b); font-family: inherit; }
+.ym-accept { all: unset; cursor: pointer; padding: 2px 6px; font-size: 12px; line-height: 1; color: var(--ymd-warn, #c98a1b); border: 1px solid currentColor; border-radius: 2px; }
+.ym-accept:hover, .ym-accept:focus-visible { background: var(--ymd-warn, #c98a1b); color: var(--ymd-paper); }
+.ym-accept[disabled] { opacity: .4; cursor: default; }
+body[data-standalone] :is(.ym-stale-note, .ym-accept) { display: none !important; }
+body[data-standalone] .ym-stale { box-shadow: none; padding-left: 0; }

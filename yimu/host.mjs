@@ -298,7 +298,8 @@ export function createHost({
         try { ctx = context(); if (binding && !sameBinding(bindingOf(ctx), binding)) return null; } catch { return null; }
         const index = Array.isArray(ctx.chat) ? ctx.chat.length - 1 : -1, message = ctx.chat?.[index];
         if (!message || message.is_user || message.is_system || typeof message.mes !== 'string') return null;
-        return { floor: index + 1, text: message.mes };
+        // message：这一层的复制（出处要用它的滑动页与发送时间）
+        return { floor: index + 1, text: message.mes, message: structuredClone(message) };
     }
     /** 把去掉心迹那一段的正文写回这条回复（连同当前这一版滑动），重画这一层并保存聊天。 */
     async function rewriteReply(binding, floor, value) {

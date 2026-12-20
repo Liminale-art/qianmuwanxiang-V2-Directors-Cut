@@ -1,7 +1,7 @@
 // 心迹页的前端逻辑：日记整理（痕迹归成印象、从记忆里拾出年表节点）的请求与解析，
 // 主模型顺带写的那则心迹的要求与摘取，以及开了注入时带进请求的那一小段。数据规则在 heart-contract.mjs。
 import { composePrompt, heartNotePrompt, heartChroniclePrompt, heartDiaryPrompt } from './prompt-settings.mjs';
-import { heartOf, gradeOf, SURE_WORDS, HEART_LIMITS, citedTraces } from './heart-contract.mjs';
+import { heartOf, gradeOf, SURE_WORDS, HEART_LIMITS, citedTraces, sourceHash } from './heart-contract.mjs';
 import { recallCooldownOf, sceneDate, storyDateText } from './contract.mjs';
 
 export const HEART_TAG = '忆幕之心迹';
@@ -218,10 +218,59 @@ export function takeImpressions(message, names, document, { day = '', notes = []
     return { items: items.filter(item => item.direct.day), cleaned };
 }
 
+// —— 出处：主模型写下的心迹与存照记着出自哪一层、哪一页滑动（那一页的发送时间）、当时正文的指纹 ——
+// 改字不改发送时间，所以删掉前面的楼层后能认回挪了位置的那一层；指纹对不上就是正文改过，交给用户确认，不自动删。
+const pageCount = message => Array.isArray(message?.swipes) && message.swipes.length ? message.swipes.length : 1;
+const pageNow = message => Number.isSafeInteger(message?.swipe_id) && message.swipe_id >= 0 ? message.swipe_id : 0;
+const pageDate = (message, page) => String(message?.swipe_info?.[page]?.send_date || (pageNow(message) === page ? message?.send_date : '') || '');
+/** 一层回复此刻的出处（写下或确认时用）。 */
+export function replySource(message, floor) {
+    const swipe = pageNow(message), date = pageDate(message, swipe);
+    return { floor, swipe, hash: sourceHash(message?.mes), ...(date ? { date: date.slice(0, 40) } : {}) };
+}
+function pageOf(message, src) {
+    if (!message || message.is_user || message.is_system && !message.mes) return -1;
+    const count = pageCount(message);
+    if (!src.date) return src.swipe < count ? src.swipe : -1;
+    if (src.swipe < count && pageDate(message, src.swipe) === src.date) return src.swipe;
+    for (let page = 0; page < count; page++) if (pageDate(message, page) === src.date) return page;
+    return -1;
+}
+/** 一条心迹／存照的出处此刻怎样：ok 原样；edited 那一页的字改过；swiped 眼下停在这一层的另一页；gone 找不到那一层了；unknown 聊天还没读进来（重载、切换的那一瞬间），什么都不判断。 */
+export function sourceState(messages, src) {
+    if (!src || !Array.isArray(messages) || !messages.length) return { state: 'unknown' };
+    let floor = src.floor, page = pageOf(messages[floor - 1], src);
+    if (page < 0 && src.date) for (let index = messages.length - 1; index >= 0; index--) { const found = pageOf(messages[index], src); if (found >= 0) { floor = index + 1; page = found; break; } }
+    if (page < 0) return { state: src.date || src.floor > messages.length ? 'gone' : 'unknown' };
+    const message = messages[floor - 1];
+    return { state: page !== pageNow(message) ? 'swiped' : sourceHash(message.mes) === src.hash ? 'ok' : 'edited', floor, swipe: page };
+}
+/** 心迹页、注入都用的：这条记的是不是眼下故事里的话。用户自己补记、改定的（own）和没记出处的旧条目都算是。 */
+export function heartItemState(messages, item) { return item?.own || !item?.src ? 'ok' : sourceState(messages, item.src).state; }
+/** 删了楼之后对一遍：挪了位置的换上新楼层，出处不在了的撤回。没记出处的旧条目照旧按「楼层超出眼下的楼数」撤回。
+ *  只在 ST 真的发出删楼（或删一页滑动）之后、聊天已经读进来时调用；重载那一瞬间的空聊天不算删楼。 */
+export function settleHeart(heart, messages) {
+    const moves = [], drops = [], total = Array.isArray(messages) ? messages.length : 0;
+    if (!heart || !total) return { moves, drops, rewind: total };
+    const check = (kind, item, floor) => {
+        if (item.own) return;
+        if (!item.src) { if (floor > total) drops.push({ kind, itemId: item.id, ...(kind === 'impression' && item.born > total ? { whole: true } : {}) }); return; }
+        const found = sourceState(messages, item.src);
+        if (found.state === 'gone') drops.push({ kind, itemId: item.id });
+        else if (found.state !== 'unknown' && (found.floor !== item.src.floor || found.swipe !== item.src.swipe)) moves.push({ kind, itemId: item.id, src: { ...item.src, floor: found.floor, swipe: found.swipe } });
+    };
+    for (const item of heart.thoughts || []) check('thought', item, item.floor);
+    for (const item of heart.impressions || []) if (item.born !== undefined || item.rev) check('impression', item, Math.max(item.born || 0, item.rev?.floor || 0));
+    return { moves, drops, rewind: total };
+}
+
 /** 开了注入时带进请求的一小段：出场的人的印象最多三条，心迹最多一则（受「刚提过」冷却约束）。 */
 export function heartInjection(document, settings, snapshot, { type = '', recalledAt = null } = {}) {
     if (settings.diaryInject !== true && settings.thoughtInject !== true) return { text: '', ids: [] };
     const heart = heartOf(document), end = snapshot.messages.length - (type === 'swipe' ? 1 : 0);
+    // 出自另一页滑动、或那一层已经不在的，不是眼下故事里的话，不带进去；正文改过的照常带（多半只是小改）。
+    const current = item => !['swiped', 'gone'].includes(heartItemState(snapshot.messages, item));
+    heart.impressions = heart.impressions.filter(current); heart.thoughts = heart.thoughts.filter(current);
     const spoken = plain(snapshot.messages.slice(Math.max(0, end - Math.max(1, settings.recent || 3)), end).map(message => message.mes || '').join('\n'));
     const user = plain(snapshot.userName), present = name => { const key = plain(name).replace(/[《》]/g, ''); return key.length >= 1 && (key === user || key.length >= 2 && spoken.includes(key)); };
     const impressions = settings.diaryInject !== true ? [] : heart.impressions.map(item => ({ item, sure: gradeOf(item) }))
