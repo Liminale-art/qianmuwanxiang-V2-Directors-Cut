@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
+import {proseThinPlan} from '../features/prose/qianmu-prose-thin.js';
 const source=await readFile(new URL('../index.js',import.meta.url),'utf8');
 // 排版默认值在 qianmu-default-settings.js，滑杆定义仍在 index.js
 const defaultsSource=await readFile(new URL('../qianmu-default-settings.js',import.meta.url),'utf8');
@@ -89,24 +90,30 @@ test('the actual floor navigator uses this single binding path, with no old per-
   const open=section('openFloorNavigator');assert.match(open,/bindFloorProseNumberControls\(root\)/);assert.doesNotMatch(open,/setProseNumber|control\.addEventListener\('input'/);
 });
 
-test('weight -100..100 maps to stroke above zero, lighter font-weight below zero, and nothing at zero',()=>{
+test('weight -100..100: stroke above zero, the thinning filter below zero, nothing at zero; quote stays independent',()=>{
   const helpers=source.slice(source.indexOf('function proseLayoutMobileContentWidth'),source.indexOf('let proseLayoutPreviewNodes'));
-  const context=vm.createContext({});vm.runInContext(helpers+';globalThis.run=(l)=>Object.fromEntries(proseLayoutCssValues(l,\'500\'));globalThis.flags=proseLightFlags;',context);
-  const base={fontSize:18,quoteFontSize:18,letterSpacing:0,lineHeight:1.8,paragraphGap:.45,indent:2,contentWidth:80,horizontalOffset:0};
-  const v=(fontWeight,quoteFontWeight)=>context.run({...base,fontWeight,quoteFontWeight});
-  for(const name of ['--sd-prose-font-weight','--sd-prose-quote-font-weight','--sd-prose-stroke-width','--sd-prose-quote-stroke-width'])assert.equal(name in v(0,0),false,name);
+  const context=vm.createContext({proseThinPlan});vm.runInContext(helpers+';globalThis.run=(l,dpr)=>Object.fromEntries(proseLayoutCssValues(l,proseThinPlan(l,dpr)));globalThis.flags=(l)=>proseThinFlags(proseThinPlan(l,2));',context);
+  const base={fontSize:16,quoteFontSize:16,letterSpacing:0,lineHeight:1.8,paragraphGap:.45,indent:2,contentWidth:80,horizontalOffset:0};
+  const v=(fontWeight,quoteFontWeight,dpr=2)=>context.run({...base,fontWeight,quoteFontWeight},dpr);
+  for(const name of ['--sd-prose-stroke-width','--sd-prose-quote-stroke-width'])assert.equal(name in v(0,0),false,name);
+  assert.doesNotMatch(Object.keys(v(-100,-100)).join(' '),/font-weight/,'变细不再写 font-weight');
   assert.equal(v(1,0)['--sd-prose-stroke-width'],'0.00030em');assert.equal(v(100,0)['--sd-prose-stroke-width'],'0.03000em');
-  assert.equal(v(-1,0)['--sd-prose-font-weight'],'397');assert.equal(v(-100,0)['--sd-prose-font-weight'],'100');assert.equal('--sd-prose-stroke-width' in v(-50,0),false);
-  const q=v(60,-50);assert.equal(q['--sd-prose-quote-font-weight'],'250');assert.equal(q['--sd-prose-quote-stroke-width'],'0px','引用变细不接正文描边');
+  assert.equal('--sd-prose-stroke-width' in v(-50,0),false,'变细不描边');
   // 引用与正文各管各的：0 就是不改，不跟正文加粗也不跟正文变细。
   assert.equal(v(60,0)['--sd-prose-quote-stroke-width'],'0px','正文加粗、引用为 0：引用不描边');
+  assert.equal(v(60,-50)['--sd-prose-quote-stroke-width'],'0px','引用变细不接正文描边');
   assert.equal(v(60,20)['--sd-prose-quote-stroke-width'],'0.00600em');
-  assert.equal(v(-80,0)['--sd-prose-quote-font-weight'],'500','正文变细、引用为 0：写回引用本来的字重');
-  const thinBold=v(-80,40);assert.equal(thinBold['--sd-prose-quote-font-weight'],'500');assert.equal(thinBold['--sd-prose-quote-stroke-width'],'0.01200em','正文变细、引用加粗：本来的字重上再描边');
-  assert.equal(v(-80,-30)['--sd-prose-quote-font-weight'],'310');
-  assert.equal('--sd-prose-quote-font-weight' in v(0,40),false);assert.equal('--sd-prose-quote-font-weight' in v(60,40),false);
-  assert.deepEqual({...context.flags({fontWeight:-10,quoteFontWeight:0})},{body:true,quote:true},'正文变细时引用的字重规则也要生效，才能写回本来的字重');
-  assert.deepEqual({...context.flags({fontWeight:-10,quoteFontWeight:20})},{body:true,quote:true});
+  // 正文收边会连带引用：引用收得少就用描边补回，补多少跟少收的量成正比；设备像素比 1 时少补一些。
+  assert.equal(v(-100,0)['--sd-prose-quote-stroke-width'],'0.285px');
+  assert.equal(v(-50,0)['--sd-prose-quote-stroke-width'],'0.142px');
+  assert.equal(v(-100,-50)['--sd-prose-quote-stroke-width'],'0.142px');
+  assert.equal(v(-100,0,1)['--sd-prose-quote-stroke-width'],'0.48px');
+  assert.equal(v(-80,40)['--sd-prose-quote-stroke-width'],'calc(0.01200em + 0.228px)','正文变细、引用加粗：加粗的描边上再补回');
+  assert.equal('--sd-prose-quote-stroke-width' in v(-30,-80),false,'引用收得比正文多：不补描边');
+  assert.equal('--sd-prose-quote-stroke-width' in v(-40,-40),false);
+  assert.deepEqual({...context.flags({fontWeight:-10,quoteFontWeight:0})},{body:true,quote:false},'正文变细、引用为 0：引用不另挂滤镜');
+  assert.deepEqual({...context.flags({fontWeight:-10,quoteFontWeight:-40})},{body:true,quote:true},'引用比正文细：引用上再收差额');
+  assert.deepEqual({...context.flags({fontWeight:-40,quoteFontWeight:-40})},{body:true,quote:false});
   assert.deepEqual({...context.flags({fontWeight:30,quoteFontWeight:-1})},{body:false,quote:true});
   assert.deepEqual({...context.flags({fontWeight:30,quoteFontWeight:0})},{body:false,quote:false});
 });

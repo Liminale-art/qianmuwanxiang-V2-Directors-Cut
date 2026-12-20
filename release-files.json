@@ -262,6 +262,7 @@
     "features/quick-wheel/qianmu-hive-commands.js",
     "qianmu-input-boundary.js",
     "features/prose/qianmu-prose-hive.js",
+    "features/prose/qianmu-prose-thin.js",
     "features/quick-wheel/qianmu-quick-edge.js",
     "qianmu-touch-range.js",
     "features/prose/qianmu-prose-assistant-window.js",
