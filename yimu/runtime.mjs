@@ -15,7 +15,7 @@ import { buildRetrievalCandidates, retrievalContext } from './retrieval-contract
 import { discoverVectorCandidates, discoverRerankCandidates } from './vector-contract.mjs';
 import { completedSlices } from './stream-slices.mjs';
 import { modelUsageFacts } from './model-response.mjs';
-import { variableDue, variableRequest, variableState, variableBy, variableTaskPrompt, parseVariableLines, takeVariables, VARIABLE_TAG } from './variable-core.mjs';
+import { variableDue, variableRequest, variableState, variableBy, variableTaskPrompt, parseVariableLines, takeVariables, settleVariables, VARIABLE_TAG } from './variable-core.mjs';
 import { recollectAsk, parseRecollect, recollectInjection, recollectEvery, recollectDue, recollectTask, recollectCaps, recollectPeople } from './recollect-core.mjs';
 // 存录与补记都带上「最多保留片段」与主角名字：超出时按非主角、难忘程度低的先删（规则在 recollect-contract.mjs）。
 const keeping = (settings, names) => ({ keep: settings.recollectKeep, main: [names?.char, names?.user].map(name => String(name || '').trim()).filter(Boolean) });
@@ -364,16 +364,17 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 // 回复被删掉了（删楼、删一页滑动、重新生成前删掉最后一层）：那些回复里写下的心迹与存照一并撤回，挪了位置的认回新楼层。
                 // 只在 ST 真的发出删楼之后做，并且聊天已经读进来：ST 重载同一个聊天时有一瞬间聊天是空的，
                 // 先前按「楼层超出眼下楼数」判断，赶上那一瞬间就会把全部心迹与存照当成删掉（12-19 查实）。
-                const gone = live.messages.length + 1, heart = state.document?.heart, settleNow = deletedFloors && !generating && live.messages.length > 0;
+                const heart = state.document?.heart, settleNow = deletedFloors && !generating && live.messages.length > 0;
                 if (settleNow) deletedFloors = false;
                 const settled = settleNow && heart ? settleHeart(heart, live.messages) : null;
                 if (settled && (settled.moves.length || settled.drops.length || heart.thoughtFloor > settled.rewind || heart.impressionFloor > settled.rewind)) {
                     try { adopt(snapshot.binding, { ...data, document: (await change(snapshot.binding, { id: id(), type: 'heartSettle', moves: settled.moves, drops: settled.drops, rewind: settled.rewind, at: Date.now() })).document }); }
                     catch (error) { console.warn('[忆幕] 删掉的楼层里的心迹没有撤回：', error?.message || error); }
                 }
-                // 变量同样：删掉的回复里写下的变化撤回（同样只认真的删楼）。
-                if (settleNow && (state.document?.variables?.records || []).some(record => record.by !== 'user' && record.from >= gone)) {
-                    try { adopt(snapshot.binding, { ...data, document: (await change(snapshot.binding, { id: id(), type: 'varRevert', fromFloor: gone, at: Date.now() })).document }); }
+                // 变量同样：删掉的回复里写下的变化撤回，删了前面楼层挪了位置的认回新楼层（同样只认真的删楼）。
+                const variablesSettled = settleNow ? settleVariables(state.document?.variables, live.messages) : null;
+                if (variablesSettled) {
+                    try { adopt(snapshot.binding, { ...data, document: (await change(snapshot.binding, { id: id(), type: 'varSettle', ...variablesSettled, at: Date.now() })).document }); }
                     catch (error) { console.warn('[忆幕] 删掉的楼层里的变量没有撤回：', error?.message || error); }
                 }
                 if (!data.sourceAvailable) { host.clear(); offered = false; state.error = '当前聊天原件尚未通过核对；请保存聊天后重新打开忆幕。'; }
@@ -983,7 +984,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         const src = reply.message ? replySource({ ...reply.message, mes: text, ...(Array.isArray(reply.message.swipes) ? { swipes: reply.message.swipes.map((page, index) => index === (reply.message.swipe_id ?? 0) ? text : page) } : {}) }, reply.floor) : undefined;
         // 变量：这一层写了变化，或这一层上一次（重新生成前）写过，才存一笔；同一层只认最后留下的回复。
         if (ask.variables && (changes.length || (state.document?.variables?.records || []).some(record => record.by !== 'user' && record.from === reply.floor))) {
-            try { await change(ask.binding, { id: id(), type: 'varSet', floor: reply.floor, replaceFloor: reply.floor, changes, at: Date.now() }); }
+            try { await change(ask.binding, { id: id(), type: 'varSet', floor: reply.floor, replaceFloor: reply.floor, changes, at: Date.now(), ...(src ? { src } : {}) }); }
             catch (error) { console.warn('[忆幕] 这一层的变量没有存下：', error?.message || error); }
         }
         if (ask.thought) await change(ask.binding, { id: id(), type: 'heartThought', floor: reply.floor, at: Date.now(), ...(item ? { item } : {}), ...(src ? { src } : {}) });
@@ -1020,7 +1021,9 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         const changes = parseVariableLines(response);
         // 这一层写了变化，或这一层上一次（重新生成前）记过，才存一笔。
         if (changes.length || (state.document?.variables?.records || []).some(record => record.by !== 'user' && record.from === floor)) {
-            const operation = { id: id(), type: 'varSet', floor, replaceFloor: floor, changes, at: Date.now() };
+            // 出处：忆幕读的那一层此刻的样子，删了前面的楼层后据此认回。
+            const message = snapshot.messages[floor - 1];
+            const operation = { id: id(), type: 'varSet', floor, replaceFloor: floor, changes, at: Date.now(), ...(message && !message.is_user ? { src: replySource(message, floor) } : {}) };
             // 同一时刻别处也在写（整理、心迹）时可能撞上：等一下再用同一编号写一次（已写进去的会被认出来，不会记两遍）。
             try { await change(binding, operation); }
             catch { await new Promise(resolve => setTimeout(resolve, 400)); if (disposed || !isCurrent(binding)) return; await change(binding, operation); }

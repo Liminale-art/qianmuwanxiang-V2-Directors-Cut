@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, applyOperation, validateDocument, DEFAULTS, validateSettings } from '../yimu/contract.mjs';
 import { carryVariables, mergeVariables, variableLive, TEMP_FLOORS } from '../yimu/variable-contract.mjs';
-import { variableDue, variableRequest, variableLines, takeVariables, VARIABLE_TAG, VARIABLE_ALL } from '../yimu/variable-core.mjs';
+import { variableDue, variableRequest, variableLines, takeVariables, settleVariables, VARIABLE_TAG, VARIABLE_ALL } from '../yimu/variable-core.mjs';
+import { replySource } from '../yimu/heart-core.mjs';
 import { variableGroups } from '../yimu/variable-view.mjs';
 
 const binding = { avatar: 'Var.png', file: 'Var-chat', integrity: 'var_identity' };
@@ -30,10 +31,60 @@ test('a change pushes the old value into history; a re-roll of that floor takes 
     // 第 7 层重新生成后什么都没写：第 7 层的那次撤回，回到第 3 层的值。
     doc = set(doc, 7, []);
     assert.equal(value(doc, '林夏', '鞋').value, '白色帆布鞋');
-    // 删掉第 3 层起的回复：第 3 层才有的两项整条去掉。
-    doc = apply(doc, { type: 'varRevert', fromFloor: 3 });
+    // 删掉第 3 层起的回复（没记出处的旧值按楼数）：第 3 层才有的两项整条去掉。
+    doc = apply(doc, { type: 'varSettle', sources: [], fromFloor: 3 });
     assert.equal(doc.variables, undefined);
     assert.doesNotThrow(() => validateDocument(doc));
+});
+
+// 12-21：删掉中间的楼层后，后面各层写下的值楼号不跟着前移，而按「楼层超出楼数」撤回会错撤最后一层、漏撤删掉的那一层。
+// 改为模型写下的每个值记着出处（同心迹），删楼后认回挪了位置的楼层，只撤回删掉的那一层写下的。
+const page = (mes, date, user = false) => ({ mes, is_user: user, send_date: date, swipe_id: 0 });
+test('values remember their reply: deleting a middle floor moves later values down and takes back only what the deleted floor wrote', () => {
+    const chat = [page('出门吧', 'u1', true), page('她换了鞋。', 'a1'), page('然后呢', 'u2', true), page('她把钥匙放进抽屉。', 'a2'), page('走吧', 'u3', true), page('她又换回了拖鞋。', 'a3')];
+    const write = (doc, floor, changes) => apply(doc, { type: 'varSet', floor, replaceFloor: floor, changes, src: replySource(chat[floor - 1], floor) });
+    let doc = write(fresh(), 2, [{ entity: '林夏', key: '鞋', op: 'set', value: '白色帆布鞋' }]);
+    doc = write(doc, 4, [{ entity: '钥匙', key: '位置', op: 'set', value: '玄关抽屉' }]);
+    doc = write(doc, 6, [{ entity: '林夏', key: '鞋', op: 'set', value: '拖鞋' }]);
+    assert.deepEqual(value(doc, '林夏', '鞋').history.map(item => [item.value, item.src.floor]), [['白色帆布鞋', 2]], '历史里的旧值也记着出处');
+    assert.throws(() => apply(doc, { type: 'varSet', floor: 5, changes: [], src: replySource(chat[5], 6) }), /出处与楼层不符/);
+    // 删掉第 3、4 层（中间的一问一答）：第 4 层写的钥匙撤回；第 6 层挪成第 4 层，拖鞋照旧，不被当成删掉的。
+    const shifted = [...chat.slice(0, 2), ...chat.slice(4)];
+    assert.equal(settleVariables(doc.variables, []), null, '聊天还没读进来：什么都不判断');
+    const settled = settleVariables(doc.variables, shifted);
+    assert.deepEqual(settled.sources.map(item => [item.was.floor, item.now?.floor ?? null]).sort(), [[4, null], [6, 4]]);
+    assert.equal(settled.fromFloor, undefined, '都记着出处：不按楼数撤');
+    doc = apply(doc, { type: 'varSettle', ...settled });
+    assert.equal(value(doc, '钥匙', '位置'), undefined);
+    assert.deepEqual([value(doc, '林夏', '鞋').value, value(doc, '林夏', '鞋').from, value(doc, '林夏', '鞋').src.floor], ['拖鞋', 4, 4]);
+    assert.equal(settleVariables(doc.variables, shifted), null, '对过一遍之后再对：没有要改的');
+    // 再删掉写下拖鞋的那一层：退回第 2 层的帆布鞋，出处一并退回。
+    doc = apply(doc, { type: 'varSettle', ...settleVariables(doc.variables, shifted.slice(0, 3)) });
+    assert.deepEqual([value(doc, '林夏', '鞋').value, value(doc, '林夏', '鞋').src.floor, value(doc, '林夏', '鞋').history.length], ['白色帆布鞋', 2, 0]);
+    // 删掉写下帆布鞋的那一层：退回到历史里更早的值时，被删的那一层写的旧值不留在历史里。
+    doc = write(doc, 2, [{ entity: '林夏', key: '鞋', op: 'set', value: '白色帆布鞋' }]);
+    doc = apply(doc, { type: 'varEdit', itemId: value(doc, '林夏', '鞋').id, entity: '林夏', key: '鞋', value: '光脚', floor: 3 });
+    doc = apply(doc, { type: 'varSettle', ...settleVariables(doc.variables, [chat[0]]) });
+    assert.deepEqual([value(doc, '林夏', '鞋').value, value(doc, '林夏', '鞋').by, value(doc, '林夏', '鞋').history.length], ['光脚', 'user', 0], '用户改的不动，它下面被删那一层写的旧值去掉');
+    assert.doesNotThrow(() => validateDocument(doc));
+});
+
+test('a value written before provenance falls back to the floor count; one written on a deleted swipe page is taken back', () => {
+    let doc = set(fresh(), 6, [{ entity: '阿青', key: '去向', op: 'set', value: '北境' }]);
+    const short = [page('一', 'u1', true), page('二', 'a1')];
+    assert.deepEqual(settleVariables(doc.variables, short), { sources: [], fromFloor: 3 });
+    doc = apply(doc, { type: 'varSettle', ...settleVariables(doc.variables, short) });
+    assert.equal(doc.variables, undefined);
+    // 同一层两页：在第二页上写下的，删掉第二页就撤回；删掉第一页时第二页挪成第一页，跟着改页号。
+    const swiped = { mes: '第二页', is_user: false, send_date: 'b', swipe_id: 1, swipes: ['第一页', '第二页'], swipe_info: [{ send_date: 'a' }, { send_date: 'b' }] };
+    doc = apply(fresh(), { type: 'varSet', floor: 2, replaceFloor: 2, changes: [{ entity: '猫', key: '位置', op: 'set', value: '窗台' }], src: replySource(swiped, 2) });
+    const firstGone = { ...swiped, swipe_id: 0, swipes: ['第二页'], swipe_info: [{ send_date: 'b' }] };
+    const moved = settleVariables(doc.variables, [short[0], firstGone]);
+    assert.deepEqual(moved.sources.map(item => [item.was.swipe, item.now.swipe]), [[1, 0]]);
+    assert.equal(value(apply(structuredClone(doc), { type: 'varSettle', ...moved }), '猫', '位置').src.swipe, 0);
+    const secondGone = { mes: '第一页', is_user: false, send_date: 'a', swipe_id: 0, swipes: ['第一页'], swipe_info: [{ send_date: 'a' }] };
+    doc = apply(doc, { type: 'varSettle', ...settleVariables(doc.variables, [short[0], secondGone]) });
+    assert.equal(doc.variables, undefined);
 });
 
 test('quantities shift the first number in place; clearing, temp states, locks and user edits behave as written', () => {
@@ -51,7 +102,7 @@ test('quantities shift the first number in place; clearing, temp states, locks a
     doc = set(doc, 8, [{ entity: '止痛药', key: '数量', op: 'set', value: '没了' }]);
     assert.equal(value(doc, '止痛药', '数量').value, '剩 2 片');
     doc = apply(doc, { type: 'varEdit', itemId: pill.id, entity: '止痛药', key: '数量', value: '剩 5 片', floor: 9 });
-    doc = apply(doc, { type: 'varRevert', fromFloor: 9 });
+    doc = apply(doc, { type: 'varSettle', sources: [], fromFloor: 9 });
     assert.deepEqual([value(doc, '止痛药', '数量').value, value(doc, '止痛药', '数量').by], ['剩 5 片', 'user']);
     assert.throws(() => apply(doc, { type: 'varEdit', itemId: pill.id, entity: '硬币', key: '数量', value: '1' }), /同名/);
     doc = apply(doc, { type: 'varRemove', itemId: pill.id });

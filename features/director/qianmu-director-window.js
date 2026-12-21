@@ -2,7 +2,7 @@
 // 点一个人原地展开，每件事一行；点开看来龙去脉与给过正文的那几拍；行尾「⋯」改一句、搁置／继续、否掉／恢复。
 // 落定、沉没与否掉的收进那个人底下的「已过去」。揭晓前不看开着时，还没浮现的事只显示一句占位和状态。
 // 这里只把账本排成要显示的样子并拼出 HTML，不读写 ST、不存盘；改动由 index.js 调 ledgerUserPatch 存。
-import { currentLedger, foldAffair, isOpenAffair, ledgerOwnerKey, ledgerStateLabel } from './qianmu-director-ledger.js?v=1.59.701';
+import { currentLedger, foldAffair, isOpenAffair, ledgerOwnerKey, ledgerStateLabel } from './qianmu-director-ledger.js?v=1.59.702';
 
 const canonical = value => String(value || '').trim().normalize('NFKC').replace(/\s+/gu, '').toLocaleLowerCase();
 export const LEDGER_HIDDEN_TITLE = '一件还没浮现的事';

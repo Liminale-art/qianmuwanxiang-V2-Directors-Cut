@@ -228,7 +228,7 @@ async function fixture(t) {
         const coreChat = clone(context.chat).filter(message => !message.is_system).slice(0, type === 'swipe' ? -1 : undefined).map((message, index) => ({...message, index}));
         await controller.intercept(coreChat, 65536, () => {}, type);
         const asked = prompts.get(HEART_PROMPT_KEY) || '';
-        if (type === 'swipe') context.chat[context.chat.length - 1] = {...context.chat.at(-1), mes: reply}; else context.chat.push({name: '阿澈', is_user: false, mes: reply});
+        if (type === 'swipe') context.chat[context.chat.length - 1] = {...context.chat.at(-1), mes: reply}; else context.chat.push({name: '阿澈', is_user: false, mes: reply, send_date: `2026-11-02T10:${String(context.chat.length).padStart(2, '0')}:00.000Z`});
         await controller.event('GENERATION_ENDED', []);
         // 回复落定后总会排一次刷新；有心迹要摘时，它排在摘取与保存之后。等到它出现再往下走。
         for (let waited = 0; !tasks.length && waited < 3000; waited += 5) await new Promise(resolve => setTimeout(resolve, 5));
@@ -398,6 +398,28 @@ test('whole chain: 变量记录 asks the main model every round, lifts the block
     f.context.chat.splice(floor - 1); await f.controller.event('MESSAGE_DELETED', [floor - 1]);
     for (let waited = 0; waited < 3000 && (await f.read()).variables; waited += 50) { await new Promise(resolve => setTimeout(resolve, 50)); await f.flush(); }
     assert.equal((await f.read()).variables, undefined);
+});
+
+// 12-21：删掉中间的楼层后变量记录错位——后面各层写下的值楼号不跟着前移，删楼后按楼数撤回会错撤最后一层。
+test('whole chain: deleting a middle floor keeps later variables on their reply and takes back only what the deleted floor wrote', async t => {
+    const f = await fixture(t);
+    await f.controller.refresh();
+    await f.controller.action('enable', {enabled: true, range: {start: 1, end: 7, total: 7}}); await f.flush();
+    await f.controller.action('settings', {values: {variables: true, variableBy: 'main', diary: false}}); await f.flush();
+    await f.round('normal', '她把钥匙放进抽屉。\n<忆幕之变量>\n钥匙｜位置 = 玄关抽屉\n</忆幕之变量>');
+    const keyFloor = f.context.chat.length;
+    f.context.chat.push({name: '小满', is_user: true, mes: '换双鞋吧。', send_date: '2026-11-02T11:00:00.000Z'});
+    await f.round('normal', '她换了鞋。\n<忆幕之变量>\n小满｜鞋 = 白色帆布鞋\n</忆幕之变量>');
+    const shoeFloor = f.context.chat.length;
+    let doc = await f.read();
+    assert.deepEqual(doc.variables.records.map(item => [item.key, item.from, item.src.floor]), [['位置', keyFloor, keyFloor], ['鞋', shoeFloor, shoeFloor]], '主模型写下的记着出处');
+    // 删掉写下钥匙的那一层（中间一层）：钥匙撤回；鞋挪前一层，还在。
+    f.context.chat.splice(keyFloor - 1, 1); await f.context.saveChat(); await f.controller.event('MESSAGE_DELETED', [keyFloor - 1]);
+    for (let waited = 0; waited < 3000 && (await f.read()).variables.records.length > 1; waited += 50) { await new Promise(resolve => setTimeout(resolve, 50)); await f.flush(); }
+    doc = await f.read();
+    assert.deepEqual(doc.variables.records.map(item => [item.key, item.value, item.from, item.src.floor]), [['鞋', '白色帆布鞋', shoeFloor - 1, shoeFloor - 1]]);
+    const asked = await f.round('normal', '好。');
+    assert.ok(asked.includes('小满｜鞋：白色帆布鞋') && !asked.includes('钥匙'), '下一轮带的是对过之后的状态');
 });
 
 test('whole chain: by default 忆幕 records the variables — the main model only gets the state, 忆幕 reads the landed floor afterwards; the editable prompt drives both requests', async t => {

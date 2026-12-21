@@ -5,6 +5,7 @@
 // 「记什么、怎么记」是用户可编辑的提示词（总结提示词「形迹亲历」·变量记录）；下面写死的只是格式。
 import { variableLive, carryVariables, VARIABLE_LIMITS } from './variable-contract.mjs';
 import { variablePrompt, composePrompt } from './prompt-settings.mjs';
+import { sourceState } from './heart-core.mjs';
 
 export const VARIABLE_TAG = '忆幕之变量';
 /** 记着的项不多时整份带上；多了只带最近几层提到的对象（以及角色与用户自己）。 */
@@ -90,4 +91,24 @@ export function takeVariables(message) {
         return '';
     }).replace(/\s+$/, '');
     return { changes, cleaned };
+}
+
+/** 删了楼之后对一遍变量（同心迹的 settleHeart）：出处找不到了的值撤回，挪了位置的认回新楼层；没记出处的旧值照旧按
+ *  「楼层超出眼下的楼数」撤回。只在 ST 真的发出删楼（或删一页滑动）之后、聊天已经读进来时调用。不用改时返回 null。 */
+export function settleVariables(variables, messages) {
+    const total = Array.isArray(messages) ? messages.length : 0;
+    if (!total || !variables?.records?.length) return null;
+    const seen = new Set(), sources = [];
+    let legacy = false;
+    for (const record of variables.records) for (const value of [...record.history, record]) {
+        if (value.by === 'user') continue;
+        if (!value.src) { if (value.from > total) legacy = true; continue; }
+        const key = JSON.stringify([value.src.floor, value.src.swipe, value.src.hash, value.src.date || '']);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const found = sourceState(messages, value.src);
+        if (found.state === 'gone') sources.push({ was: value.src });
+        else if (found.state !== 'unknown' && (found.floor !== value.src.floor || found.swipe !== value.src.swipe)) sources.push({ was: value.src, now: { ...value.src, floor: found.floor, swipe: found.swipe } });
+    }
+    return sources.length || legacy ? { sources, ...(legacy ? { fromFloor: total + 1 } : {}) } : null;
 }
