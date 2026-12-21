@@ -112,6 +112,10 @@ export function createQianmuAppearanceSession({ readSettings, styleUrl, document
             return prior.off;
         }
         prior?.off();
+        // A new panel is styled once with its classic class tokens and its markup's default states before
+        // register() writes the skin (the scroll capture alone forces that pass); without suppression its
+        // colours, borders and tab weights then animate from those values for a moment on every open.
+        if (ready && readAppearancePreferences(readSettings()).family !== 'classic') suppressTransitions();
         const release = runtime.register(root, { role, tone, edgeIndex,
             scrollTargets: () => [root, ...root.querySelectorAll(SCROLL_TARGETS)],
         });

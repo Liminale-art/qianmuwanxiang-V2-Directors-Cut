@@ -429,3 +429,23 @@ test('C-28: with the classic family, mounting a root does not run a full appeara
     assert.equal(html.getAttribute('data-qm-theme-switching'), '');
     f.session.reset();
 });
+
+// A new panel is styled once with classic tokens before register() writes the loaded skin, so its colours
+// and tab weights would animate on every open; a fresh root under a loaded skin holds the flag for two frames.
+test('a new root under a loaded skin suppresses transitions for two frames; a remount does not', async () => {
+    const html = element(), frames = []; let frameId = 0;
+    const view = { requestAnimationFrame: fn => { frames.push([++frameId, fn]); return frameId; }, cancelAnimationFrame: id => { const i = frames.findIndex(([f]) => f === id); if (i >= 0) frames.splice(i, 1); } };
+    const runFrames = () => { while (frames.length) frames.shift()[1](); };
+    const document = { documentElement: html, defaultView: view, createElement: () => element(), head: { appendChild() {} } };
+    const f = fixture(document), first = element(), second = element();
+    f.set({ theme: 'light', appearance: { ...preference, family: 'editorial' } });
+    const loading = f.session.mount(first) && f.session.sync(); f.loads[0].resolve(true); await loading;
+    runFrames(); assert.equal(html.getAttribute('data-qm-theme-switching'), null);
+    f.session.mount(first);
+    assert.equal(html.getAttribute('data-qm-theme-switching'), null, 'same-signature remount: nothing to repaint');
+    f.session.mount(second);
+    assert.equal(second.getAttribute('data-qm-theme'), 'editorial');
+    assert.equal(html.getAttribute('data-qm-theme-switching'), '', 'new root: flag set before its first themed paint');
+    runFrames(); assert.equal(html.getAttribute('data-qm-theme-switching'), null, 'cleared after two frames');
+    f.session.reset();
+});

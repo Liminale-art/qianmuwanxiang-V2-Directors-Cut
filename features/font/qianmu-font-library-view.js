@@ -1,6 +1,9 @@
 import { qianmuIconMarkup } from '../../qianmu-icon-renderer.js?v=1.59.478';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 export const FONT_LIBRARY_PAGE_SIZE = 10;
+// 宽屏（与千幕移动端断点 760px 相对）每页排两列、每列一页的量；窄屏仍是单列一页 10 款。
+export const FONT_LIBRARY_WIDE_QUERY = '(min-width: 761px)';
+const pageSize = view => FONT_LIBRARY_PAGE_SIZE * (view?.columns === 2 ? 2 : 1);
 export const FONT_LIBRARY_PREVIEW_TEXT = '一念起幕，万象成诗。 AaBbCc123456';
 const array = value => Array.isArray(value) ? value : [];
 const strings = value => [...new Set(array(value).filter(item => typeof item === 'string' && item))];
@@ -118,18 +121,21 @@ function matchingEntries(state, view) {
 }
 export function selectFontLibraryPage(state = {}, view = {}) {
     const filtered = matchingEntries(state, view);
-    const pages = Math.max(1, Math.ceil(filtered.length / FONT_LIBRARY_PAGE_SIZE)), page = Math.max(0, Math.min(pages - 1, Math.floor(Number(view.page) || 0)));
-    return { entries: filtered.slice(page * FONT_LIBRARY_PAGE_SIZE, (page + 1) * FONT_LIBRARY_PAGE_SIZE), total: filtered.length, page, pages };
+    const size = pageSize(view), pages = Math.max(1, Math.ceil(filtered.length / size)), page = Math.max(0, Math.min(pages - 1, Math.floor(Number(view.page) || 0)));
+    return { entries: filtered.slice(page * size, (page + 1) * size), total: filtered.length, page, pages };
 }
 export function renderFontLibraryCards(state = {}, view = {}) {
-    const page = selectFontLibraryPage(state, view), selected = new Set(array(view.selected));
+    const page = selectFontLibraryPage(state, view), selected = new Set(array(view.selected)), split = view.columns === 2;
     const cards = page.entries.map(entry => {
         const value = initialChoice(state, entry, view.variants?.[entry.id]), id = escape(entry.id);
         const pinned = array(state.pinnedIds).includes(entry.id), renameVisible = !view.managing && view.renameId === entry.id && view.expandedId === entry.id;
         const editor = `<div class="qm-font-rename-pop" data-font-rename-pop="${id}"${renameVisible ? '' : ' hidden'}><div class="qm-font-rename-row"><input data-font-rename="${id}" aria-label="字体名称" maxlength="160" value="${escape(view.renameId === entry.id ? view.renameDraft : entry.name)}">${iconButton('rename-save', 'fa-check', '保存字体修改', `data-font-id="${id}"`)}${iconButton('rename-cancel', 'fa-xmark', '取消编辑字体', `data-font-id="${id}"`)}</div>${tagEditor(`rename-${entry.id}`, `<input data-font-rename-tags="${id}" type="text" maxlength="2623" placeholder="如：宋体,黑体，多个标签用逗号分隔" value="${escape(view.renameId === entry.id ? view.renameTags ?? array(entry.tags).join(', ') : array(entry.tags).join(', '))}" aria-label="字体标签">`)}</div>`;
         return `<article class="sd-card qm-font-card${view.managing ? ` is-selecting${selected.has(entry.id) ? ' is-selected' : ''}` : ''}" data-font-id="${id}"${view.managing ? ` role="button" tabindex="0" aria-label="选择 ${escape(entry.name)}" aria-pressed="${selected.has(entry.id)}"` : ''}><div class="qm-font-card-head"><div class="qm-font-name"><strong title="${escape(entry.name)}">${escape(entry.name)}</strong>${pinned ? pinMarker(entry, value, view) : ''}</div><div class="qm-font-card-tools"${view.managing ? ' hidden' : ''}>${cardTools(state, entry, value, view)}</div></div>${editor}<p class="qm-font-sample qm-font-preview" data-font-sample="${id}">${escape(state.previewText || FONT_LIBRARY_PREVIEW_TEXT)}</p><span class="qm-font-load-state" data-font-load-state="${id}" aria-live="polite">${escape(entry.status || '')}</span></article>`;
-    }).join('');
-    return `<div class="qm-font-list">${cards || '<p class="sd-muted qm-font-empty">没有符合条件的字体</p>'}</div><div class="qm-font-pagination">${iconButton('previous', 'fa-chevron-left', page.page ? '上一页字体' : '跳到末页', page.pages > 1 ? '' : 'disabled')}<span>${page.page + 1} / ${page.pages} · ${page.total} 款</span><div class="qm-font-page-end">${iconButton('top', 'fa-arrow-up', '回到顶部')}${iconButton('next', 'fa-chevron-right', page.page + 1 < page.pages ? '下一页字体' : '回到首页', page.pages > 1 ? '' : 'disabled')}</div></div>`;
+    });
+    // 两列按列排：左列读完再接右列，翻页顺序不变；不满一页时两列对半分。
+    const half = Math.ceil(cards.length / 2);
+    const list = !cards.length ? '<p class="sd-muted qm-font-empty">没有符合条件的字体</p>' : split ? `<div class="qm-font-column">${cards.slice(0, half).join('')}</div><div class="qm-font-column">${cards.slice(half).join('')}</div>` : cards.join('');
+    return `<div class="qm-font-list${split && cards.length ? ' qm-font-list-split' : ''}">${list}</div><div class="qm-font-pagination">${iconButton('previous', 'fa-chevron-left', page.page ? '上一页字体' : '跳到末页', page.pages > 1 ? '' : 'disabled')}<span>${page.page + 1} / ${page.pages} · ${page.total} 款</span><div class="qm-font-page-end">${iconButton('top', 'fa-arrow-up', '回到顶部')}${iconButton('next', 'fa-chevron-right', page.page + 1 < page.pages ? '下一页字体' : '回到首页', page.pages > 1 ? '' : 'disabled')}</div></div>`;
 }
 export function renderFontLibrary(state = {}, view = {}) {
     const selected = array(view.selected).length, previewSize = fontLibraryPreviewSize(state, view);
@@ -157,9 +163,11 @@ export function createFontLibraryView({ root, getState, onAction, onVisibleFonts
         addOpen = typeof initialSession?.addOpen === 'boolean' ? initialSession.addOpen : !!initialSession?.editWebId || !array(getState().entries).length,
         renameId = String(initialSession?.renameId || ''), renameDraft = String(initialSession?.renameDraft || ''), renameTags = typeof initialSession?.renameTags === 'string' ? initialSession.renameTags : undefined, expandedId = String(initialSession?.renameId || ''), applyId = '', bulk = false, localUploads = [], tagTarget = '', progress = null;
     const selected = new Set(), variants = Object.create(null), loadingStates = new Map();
+    const wide = root.ownerDocument?.defaultView?.matchMedia?.(FONT_LIBRARY_WIDE_QUERY) || null;
+    let columns = wide?.matches ? 2 : 1;
     for (const entry of array(getState().entries)) { if (initialSession?.variants?.[entry.id]) variants[entry.id] = choice(entry, initialSession.variants[entry.id]); if (renameId === entry.id && renameTags === undefined) renameTags = array(entry.tags).join(', '); }
     const state = () => ({ ...getState(), ...(previewDraft === undefined ? {} : { previewText: previewDraft }) });
-    const viewState = () => ({ page, query, selected: [...selected], variants, managing, webName, webSource, webTags, editWebId, editWebSourceMissing, addOpen, localUploads, renameId, renameDraft, renameTags, expandedId, applyId, previewSizeOverride, progress });
+    const viewState = () => ({ page, query, columns, selected: [...selected], variants, managing, webName, webSource, webTags, editWebId, editWebSourceMissing, addOpen, localUploads, renameId, renameDraft, renameTags, expandedId, applyId, previewSizeOverride, progress });
     const q = selector => root.querySelector(selector), qa = selector => [...root.querySelectorAll(selector)];
     const tagInput = key => key === 'web' ? q('[data-font-web-tags]') : key === 'bulk' ? q('[data-font-bulk-value]') : key.startsWith('rename-') ? qa('[data-font-rename-tags]').find(node => node.dataset.fontRenameTags === key.slice(7)) : /^local-\d+$/.test(key) ? q(`[data-font-local-tags="${Number(key.slice(6))}"]`) : null;
     const tagPanel = key => qa('[data-font-tag-options]').find(node => node.dataset.fontTagOptions === key);
@@ -288,7 +296,7 @@ export function createFontLibraryView({ root, getState, onAction, onVisibleFonts
     function locateFont(id, { reveal = false } = {}) {
         if (disposed) return false;
         const current = state(), index = matchingEntries(current, { query: reveal ? '' : query }).findIndex(entry => entry.id === id); if (index < 0) return false;
-        if (reveal) { query = ''; selected.clear(); } page = Math.floor(index / FONT_LIBRARY_PAGE_SIZE); render(current);
+        if (reveal) { query = ''; selected.clear(); } page = Math.floor(index / pageSize({ columns })); render(current);
         const card = qa('.qm-font-card').find(node => node.dataset.fontId === id), body = q('.sd-body');
         if (card) {
             card.setAttribute('data-font-revealed', 'true');
@@ -303,9 +311,12 @@ export function createFontLibraryView({ root, getState, onAction, onVisibleFonts
         return true;
     }
     function revealFont(id) { return locateFont(id, { reveal: true }); }
-    async function dispatch(type, payload = {}, { refresh = true, exclusive = true } = {}) {
+    async function dispatch(type, payload = {}, { refresh = true, exclusive = true, leave = false } = {}) {
         if (disposed || (exclusive && busy)) return; if (exclusive) setBusy(true); message('');
-        try { const result = await onAction({ type, ...payload }); if (!disposed && refresh) { if (type === 'add-web' || type === 'edit-web') clearWebDraft(payload); if (type === 'add-local') localUploads = []; if (type === 'add-local' && Array.isArray(result?.localFailures) && result.localFailures.length) message(`有 ${result.localFailures.length} 款没有加入：${result.localFailures.join('；')}`, { error: true }); if (type === 'update-fonts' && 'name' in payload && payload.ids?.[0] === renameId) { renameId = ''; renameDraft = ''; renameTags = ''; } if (type === 'set-sort-order') page = 0; if (result?.revealFontId) revealFont(result.revealFontId); else if (type !== 'set-font-pinned' || !payload.pinned || !locateFont(payload.id)) render(); } }
+        try { const result = await onAction({ type, ...payload });
+            // 多选里的导出、批量标签、移除做完就退出多选；宿主没回结果（如移除确认被取消）时保留选择。
+            if (!disposed && leave && result !== undefined) { managing = false; selected.clear(); if (!refresh) selection(); }
+            if (!disposed && refresh) { if (type === 'add-web' || type === 'edit-web') clearWebDraft(payload); if (type === 'add-local') localUploads = []; if (type === 'add-local' && Array.isArray(result?.localFailures) && result.localFailures.length) message(`有 ${result.localFailures.length} 款没有加入：${result.localFailures.join('；')}`, { error: true }); if (type === 'update-fonts' && 'name' in payload && payload.ids?.[0] === renameId) { renameId = ''; renameDraft = ''; renameTags = ''; } if (type === 'set-sort-order') page = 0; if (result?.revealFontId) revealFont(result.revealFontId); else if (type !== 'set-font-pinned' || !payload.pinned || !locateFont(payload.id)) render(); } }
         catch (error) { if (!disposed) { if (type === 'set-enabled') { const enabled = q('[data-font-enabled]'); if (enabled) enabled.checked = getState().enabled !== false; } if (type === 'set-sort-order') { const order = q('[data-font-sort-order]'); if (order) order.value = sortValue(getState()); } message(error?.userMessage || '操作未完成，请检查输入或稍后重试。', { error: true }); } }
         finally { if (exclusive) { busy = false; if (!disposed) setBusy(false); } }
     }
@@ -416,10 +427,10 @@ export function createFontLibraryView({ root, getState, onAction, onVisibleFonts
         if (action === 'add-web') { captureWeb(); if (!canSubmitWeb({ webSource, editWebId, editWebSourceMissing })) { updateWebSubmit(); return; } return dispatch(editWebId ? 'edit-web' : 'add-web', { ...(editWebId ? { id: editWebId } : {}), name: webName, source: webSource, tags: parseTags(webTags) }); }
         if (action === 'delete-one') { const id = button.dataset.fontId; if (array(state().entries).some(entry => entry.id === id)) return dispatch('delete-font', { id }); return; }
         if (!selected.size) return;
-        if (action === 'export-selected') return dispatch('export', { ids: [...selected] }, { refresh: false });
+        if (action === 'export-selected') return dispatch('export', { ids: [...selected] }, { refresh: false, leave: true });
         if (action === 'bulk-tags') { bulk = true; const editor = q('[data-font-bulk-editor]'), input = q('[data-font-bulk-value]'); if (editor) editor.hidden = false; if (input) { input.value = ''; input.focus(); } return; }
-        if (action === 'bulk-save' && bulk) return dispatch('update-fonts', { ids: [...selected], tags: parseTags(q('[data-font-bulk-value]')?.value || '') });
-        if (action === 'delete') return dispatch('delete-fonts', { ids: [...selected] });
+        if (action === 'bulk-save' && bulk) return dispatch('update-fonts', { ids: [...selected], tags: parseTags(q('[data-font-bulk-value]')?.value || '') }, { leave: true });
+        if (action === 'delete') return dispatch('delete-fonts', { ids: [...selected] }, { leave: true });
     }
     function input(event) {
         const target = event.target; if (!root.contains(target) || disposed) return;
@@ -458,9 +469,16 @@ export function createFontLibraryView({ root, getState, onAction, onVisibleFonts
         isolateField(event);
     }
     root.addEventListener('click', click); root.addEventListener('input', input); root.addEventListener('change', change); root.addEventListener('keydown', keydown);
-    for (const event of ['keyup', 'keypress', 'focusin']) root.addEventListener(event, isolateField); render();
+    for (const event of ['keyup', 'keypress', 'focusin']) root.addEventListener(event, isolateField);
+    // 窗口跨过宽窄断点时换列数，停在原来那页第一款所在的页。
+    function resize() {
+        if (disposed) return;
+        const next = wide.matches ? 2 : 1; if (next === columns) return;
+        const first = page * pageSize({ columns }); columns = next; page = Math.floor(first / pageSize({ columns })); renderCards();
+    }
+    wide?.addEventListener?.('change', resize); render();
     return { render, captureSession, clearWebDraft, revealFont, setStatus: message, setProgress,
         setFontStatus(id, text, detail = '') { if (disposed) return; loadingStates.set(String(id), { text: String(text || ''), title: String(detail || '') }); for (const node of qa('[data-font-load-state]')) if (node.dataset.fontLoadState === String(id)) { node.textContent = String(text || ''); if (detail) node.title = String(detail); else node.removeAttribute('title'); } for (const node of qa('[data-font-sample]')) if (node.dataset.fontSample === String(id)) node.style.setProperty('font-family', fontFamily(String(id)) || '', 'important'); },
-        destroy() { if (disposed) return; disposed = true; localUploads = []; root.removeEventListener('click', click); root.removeEventListener('input', input); root.removeEventListener('change', change); root.removeEventListener('keydown', keydown); for (const event of ['keyup', 'keypress', 'focusin']) root.removeEventListener(event, isolateField); }
+        destroy() { if (disposed) return; disposed = true; localUploads = []; wide?.removeEventListener?.('change', resize); root.removeEventListener('click', click); root.removeEventListener('input', input); root.removeEventListener('change', change); root.removeEventListener('keydown', keydown); for (const event of ['keyup', 'keypress', 'focusin']) root.removeEventListener(event, isolateField); }
     };
 }

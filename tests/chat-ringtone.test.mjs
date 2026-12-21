@@ -679,7 +679,7 @@ test('toolkit panel caps at the Qianmu window size and tapping a toast keeps it 
   assert.ok(/\.sd-floor-panel > \.sd-floor-view \{[^}]*overflow-y: auto[^}]*scrollbar-width: none/.test(css), '超出部分页内滚动');
   const entry = await readFile(new URL('index.js', root), 'utf8');
   const open = entry.slice(entry.indexOf('function openFloorNavigator('), entry.indexOf('root.__qianmuOutsideHandler = outside'));
-  assert.ok(open.includes("target?.closest?.('#toast-container')"), '点提示框不关闭工具包');
+  assert.ok(open.includes("target?.closest?.('#toast-container, dialog.popup')"), '点提示框、答工具包弹出的确认框都不关闭工具包');
 });
 
 test('ring player reports idle → loading → playing → idle once per change', async () => {

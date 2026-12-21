@@ -366,7 +366,7 @@ export function createFontLibrary({ getOwner, save, resolveNamespace, isCurrent,
           const packed = await buildFontArchive(fonts, { readLocal: id => store.get(id), folders: state.folders, previewText: state.previewText, guard, yieldTask, onProgress: value => { latest = value; progress('export', value); } }); guard();
           download(packed, `qianmu-fonts-${Date.now()}.zip`);
           guard(); progress('export', { ...latest, stage: 'complete' });
-          if (current(token) && (!originView || originView === viewIdentity)) view?.setStatus('字体包已导出'); return;
+          if (current(token) && (!originView || originView === viewIdentity)) view?.setStatus('字体包已导出'); return { exported: fonts.length };
         } finally { progress('export', null); }
       } else {
         if (type === 'delete-fonts' && !await confirm('移除字体', '移除选中的字体及本机原件？正在使用的字体将恢复原生字体。')) return;

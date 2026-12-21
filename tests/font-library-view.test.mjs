@@ -581,6 +581,62 @@ test('management mode gates selection, exits clear it, and bulk tags preserve ex
     assert.deepEqual(f.calls, [{ type: 'update-fonts', ids: ['two'], tags: ['清楚', '中文', '阅读'] }, { type: 'export', ids: ['two'] }, { type: 'delete-fonts', ids: ['two'] }]);
     await f.click('manage'); await f.click('delete'); assert.equal(f.calls.length, 3); f.view.destroy();
 });
+test('a finished export, bulk tag save or removal leaves multi-select; a removal the host declines keeps it', async () => {
+    for (const [action, call] of [['export-selected', { type: 'export', ids: ['two'] }], ['bulk-save', { type: 'update-fonts', ids: ['two'], tags: ['正文'] }], ['delete', { type: 'delete-fonts', ids: ['two'] }]]) {
+        const f = fixture(state({ entries: [entry('one'), entry('two')] }), () => ({}));
+        await f.click('manage'); await f.clickCard('two');
+        if (action === 'bulk-save') { f.node('[data-font-bulk-value]'); await f.click('bulk-tags'); f.queries.get('[data-font-bulk-value]').value = '正文'; }
+        await f.click(action);
+        assert.deepEqual(f.calls, [call], action);
+        assert.equal(f.queries.get('.qm-font-bulk-actions').hidden, true, `${action}: bulk bar folds away`);
+        assert.equal(f.queries.get('[data-font-selection-count]').textContent, '已选 0', `${action}: selection cleared`);
+        await f.click('export-selected'); assert.equal(f.calls.length, 1, `${action}: nothing left selected to act on`);
+        f.view.destroy();
+    }
+    let answer;
+    const f = fixture(state({ entries: [entry('one'), entry('two')] }), () => answer);
+    await f.click('manage'); await f.clickCard('two'); await f.click('delete');
+    assert.equal(f.queries.get('.qm-font-bulk-actions').hidden, false, 'cancelled confirmation: still selecting');
+    assert.equal(f.queries.get('[data-font-selection-count]').textContent, '已选 1');
+    answer = { exported: 1 }; await f.click('export-selected');
+    assert.deepEqual(f.calls.at(-1), { type: 'export', ids: ['two'] }); assert.equal(f.queries.get('.qm-font-bulk-actions').hidden, true); f.view.destroy();
+});
+test('wide windows page twenty fonts in two columns of ten, filled column by column; narrow ones keep ten in one', async () => {
+    const input = state({ entries: Array.from({ length: 25 }, (_, index) => entry(String(index).padStart(2, '0'))) });
+    assert.equal(selectFontLibraryPage(input, { columns: 2 }).entries.length, 20); assert.equal(selectFontLibraryPage(input, { columns: 2 }).pages, 2);
+    assert.equal(selectFontLibraryPage(input).entries.length, 10); assert.equal(selectFontLibraryPage(input).pages, 3);
+    const columns = html => [...html.matchAll(/<div class="qm-font-column">([\s\S]*?)<\/div>(?=<div class="qm-font-column">|<\/div><div class="qm-font-pagination">)/g)].map(match => [...match[1].matchAll(/<article[^>]*data-font-id="(\d+)"/g)].map(card => card[1]));
+    const full = renderFontLibraryCards(input, { columns: 2 });
+    assert.match(full, /^<div class="qm-font-list qm-font-list-split"><div class="qm-font-column">/);
+    assert.deepEqual(columns(full), [Array.from({ length: 10 }, (_, index) => String(index).padStart(2, '0')), Array.from({ length: 10 }, (_, index) => String(index + 10))]);
+    assert.deepEqual(columns(renderFontLibraryCards(input, { columns: 2, page: 1 })).map(list => list.length), [3, 2], 'a short page is split evenly');
+    assert.doesNotMatch(renderFontLibraryCards(input), /qm-font-column|qm-font-list-split/);
+    assert.match(renderFontLibraryCards(state({ entries: [] }), { columns: 2 }), /^<div class="qm-font-list"><p class="sd-muted qm-font-empty">/);
+    const css = await readFile(new URL('../features/font/qianmu-font-library.css', import.meta.url), 'utf8');
+    assert.match(css, /\.qm-font-list\.qm-font-list-split \{ display:grid; grid-template-columns:repeat\(2,minmax\(0,1fr\)\); align-items:start;/);
+});
+test('the view follows the wide-window query: two columns, re-paged in place when it flips, listener dropped on destroy', async () => {
+    const listeners = new Set(), media = { matches: true, addEventListener: (type, fn) => type === 'change' && listeners.add(fn), removeEventListener: (type, fn) => listeners.delete(fn) };
+    const queries = [];
+    const host = fixtureWithWindow(media, queries);
+    assert.deepEqual(queries, ['(min-width: 761px)']); assert.equal(listeners.size, 1);
+    assert.match(host.root.innerHTML, /qm-font-list-split/); assert.equal(host.view.captureSession().page, 1);
+    assert.equal((host.root.innerHTML.match(/<article/g) || []).length, 20);
+    media.matches = false; for (const fn of listeners) fn();
+    assert.equal(host.view.captureSession().page, 2, 'font 20 was first on the wide page; it is on narrow page 3');
+    assert.match(host.cards(), /data-font-id="20"/); assert.doesNotMatch(host.cards(), /qm-font-column/);
+    media.matches = true; for (const fn of listeners) fn();
+    assert.equal(host.view.captureSession().page, 1); assert.match(host.cards(), /qm-font-list-split/);
+    host.view.destroy(); assert.equal(listeners.size, 0);
+    function fixtureWithWindow(mediaList, seen) {
+        let html = '', cards = '';
+        const cardHost = { set innerHTML(value) { cards = value; }, get innerHTML() { return cards; } };
+        const root = { ownerDocument: { defaultView: { matchMedia: query => { seen.push(query); return mediaList; } } }, get innerHTML() { return html; }, set innerHTML(value) { html = value; cards = value.match(/<div data-font-cards>([\s\S]*)<\/div>\s*<\/div><\/main>/)?.[1] || ''; },
+            contains: () => true, setAttribute() {}, querySelector: selector => selector === '[data-font-cards]' ? cardHost : null, querySelectorAll: () => [], addEventListener() {}, removeEventListener() {} };
+        const view = createFontLibraryView({ root, getState: () => state({ entries: Array.from({ length: 45 }, (_, index) => entry(String(index))) }), initialSession: { page: 1 }, onAction: async () => {} });
+        return { root, view, cards: () => cards };
+    }
+});
 test('page select is bounded to ten and management collapse clears all selections', async () => {
     const f = fixture(state({ entries: Array.from({ length: 11 }, (_, index) => entry(String(index))) })); await f.click('manage'); await f.click('select-page'); await f.click('export-selected');
     assert.deepEqual(f.calls[0], { type: 'export', ids: Array.from({ length: 10 }, (_, index) => String(index)) }); await f.click('manage'); await f.click('delete'); assert.equal(f.calls.length, 1); f.view.destroy();
@@ -874,9 +930,10 @@ test('field actions have matching frames and disabled opacity; reveal fades out 
 test('entry, font controller, view and styles use the same refreshed UI cache stamp', async () => {
     // 1.59.500 (节点 C-11): 字体卡「应用/更多」双控件改了 library.js/view 与 css；runtime/account-sync/state/sources/package 不动。
     // 1.59.503 (节点 C-15e): 跨端重复导入自动匹配只改 library.js/view；css/runtime/account-sync/state/sources/package 不动仍是旧址。
-    const stamp = '1.59.503', lib = '1.59.507', css = '1.59.500', scope = '1.59.499', fix = '1.59.498', read = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+    // 1.59.704: 宽屏两列加了 css 规则，css 换新戳（样式表不经打包，靠戳让旧缓存失效）。
+    const stamp = '1.59.503', lib = '1.59.507', css = '1.59.704', scope = '1.59.499', fix = '1.59.498', read = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
     const manifest = JSON.parse(await read('manifest.json'));
-    assert.equal(manifest.js, `bundle/index.js?v=1.59.703-toast-15`); assert.equal(manifest.css, `style.css?v=1.59.703-toast-15`);
+    assert.equal(manifest.js, `bundle/index.js?v=1.59.704-toast-15`); assert.equal(manifest.css, `style.css?v=1.59.704-toast-15`);
     assert.ok((await read('index.js')).includes(`'./features/font/qianmu-font-library.js?v=${lib}'`));
     assert.ok((await read('features/font/qianmu-font-library.js')).includes(`'./qianmu-font-library-view.js?v=${stamp}'`));
     const controller = await read('features/font/qianmu-font-library.js');

@@ -1,6 +1,6 @@
 @import url('./features/text-collection/qianmu-text-collection-floor.css');
-@import url('./features/creative/qianmu-creative-social.css?v=1.59.703');
-@import url('./features/font/qianmu-font-library.css?v=1.59.500');
+@import url('./features/creative/qianmu-creative-social.css?v=1.59.704');
+@import url('./features/font/qianmu-font-library.css?v=1.59.704');
 
 /* ============================================================
    千幕 (Qianmu)
@@ -2161,9 +2161,14 @@ html body.sd-minimal-reading #send_textarea:focus {
   color: var(--sd-text) !important;
 }
 /* 主题/强调色切换期间临时关闭千幕自绘界面的颜色过渡，避免一次切换触发约 50 处过渡动画造成的延迟感。
-   仅作用于带 [data-qm-theme] 的千幕根及其子树，ST 原生界面不受影响；属性由外观会话在 sync 时置两帧。 */
-html[data-qm-theme-switching] [data-qm-theme],
-html[data-qm-theme-switching] [data-qm-theme] * {
+   仅作用于带 [data-qm-theme] 的千幕根及其子树，ST 原生界面不受影响；属性由外观会话在 sync 和新面板挂上时置两帧。
+   :is() 里那个不存在的三重 id 只为抬高优先级：胶囊开关等规则用双 id 加 !important 写了自己的过渡，低了压不住。 */
+html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm-switching),
+html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm-switching)::before,
+html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm-switching)::after,
+html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm-switching) *,
+html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm-switching) *::before,
+html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm-switching) *::after {
   transition: none !important;
 }
 #story-director-modal[data-qm-theme="glass"] .sd-header h2,

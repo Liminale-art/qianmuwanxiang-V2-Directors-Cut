@@ -485,6 +485,8 @@ export function createTextCollectionPanel({parent, collection, isCurrent, copyTe
         const requestedOpening = ++opening;
         route = 'list'; notice = '';
         if (!visible) {
+            // 开关在弹出前就摆到位：showModal 会先按未勾选算一遍样式，之后再勾上就会看到滑块滑过去。
+            enabledInput.checked = enabled?.read?.() !== false;
             returnFocus = doc.activeElement; visible = true; parent.append(dialog);
             dialog.showModal();
             unsubscribe = collection.subscribe(value => {
