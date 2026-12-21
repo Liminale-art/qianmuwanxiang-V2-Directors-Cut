@@ -2,6 +2,7 @@
 // no host draft, account, storage, network or generation operation belongs here.
 import { htmlEscape } from '../../qianmu-storyboard-utils.js?v=1.59.456';
 import { qianmuIconMarkup } from '../../qianmu-icon-renderer.js?v=1.59.478';
+import { pastimeFrameDocument } from './qianmu-creative-pastime.js?v=1.59.703';
 
 const SESSION_LIMIT = 48;
 const sessions = new Map();
@@ -25,6 +26,8 @@ function normalizedItem(value) {
     type: 'fourth_wall', form: 'scene', title: text(item.title), character: text(item.character), content: text(item.content),
   };
   if (item.type === 'vignette') return { type: 'vignette', title: text(item.title), character: text(item.character), content: text(item.content) };
+  // 自建的空白卡板：模型交回的 HTML 原样放进内嵌页；没有标签的按纯文本成段显示。
+  if (item.type === 'custom') return { type: 'custom', name: text(item.name), html: text(item.html), content: text(item.html) ? '' : text(item.text) };
   if (item.type === 'forum') return {
     type: 'forum', title: text(item.title),
     posts: list(item.posts).slice(0, 50).map(record).filter(post => text(post.author) && text(post.content)).map(post => ({
@@ -163,24 +166,41 @@ function fourthWallBody(item) {
   </div>`;
 }
 
-/** Render the complete Qianmu card. All model content is escaped, never HTML/URLs. */
+// sandbox 留空：不给脚本、表单、弹窗与顶层跳转，也不与 ST 同源；外链图片与字体照常取。
+function customBody(item) {
+  if (item.html) return `<div class="sd-pastime-frame-wrap"><iframe class="sd-pastime-frame" sandbox="" referrerpolicy="no-referrer" loading="lazy" title="${htmlEscape(item.name || '幕间拾趣')}" srcdoc="${htmlEscape(pastimeFrameDocument(item.html))}"></iframe></div>`;
+  if (!item.content) return '<p class="sd-muted sd-social-empty">尚未生成</p>';
+  return `<div class="sd-director-extra-content sd-pastime-prose">${item.content.replace(/\r\n?/g, '\n').split(/\n[\t ]*\n+/)
+    .map(paragraph => `<p>${htmlEscape(paragraph).replace(/\n/g, '<br>')}</p>`).join('')}</div>`;
+}
+
+/** Render the complete Qianmu card. Built-in forms escape all model content; a custom card's HTML only runs inside a sandboxed frame. */
 export function renderCreativeSocialCard(value, { notice = '' } = {}) {
   const item = normalizedItem(value), key = identity(item);
   const state = item.type === 'forum' || item.type === 'phone' ? session(key) : null;
   const body = item.type === 'forum' ? forumBody(item, key, state)
     : item.type === 'phone' ? item.view_type ? phoneFeedBody(item, key, state) : phoneBody(item, key)
       : item.type === 'fourth_wall' || item.type === 'vignette' ? fourthWallBody(item)
+      : item.type === 'custom' ? customBody(item)
       : item.type === 'legacy' ? `<div class="sd-social-legacy">${item.title ? `<h4>${htmlEscape(item.title)}</h4>` : ''}<p>${htmlEscape(item.content)}</p></div>`
         : notice ? '' : '<p class="sd-muted sd-social-empty">尚未生成</p>';
   return `<section class="sd-card sd-director-extra-card sd-director-extra-interlude sd-creative-social" data-qm-social="${key}">
-    <div class="sd-section-title sd-director-notice-row"><h3>幕间拾趣</h3>${notice ? `<span class="sd-muted sd-director-section-notice" data-director-section-status="interlude">${htmlEscape(notice)}</span>` : ''}</div>${body}</section>`;
+    <div class="sd-section-title sd-director-notice-row"><h3>幕间拾趣</h3>${item.type === 'custom' && item.html ? `<button type="button" class="sd-icon-btn sd-pastime-full" data-qm-social-full title="全屏" aria-label="全屏"><i class="fa-solid fa-expand"></i></button>` : ''}${notice ? `<span class="sd-muted sd-director-section-notice" data-director-section-status="interlude">${htmlEscape(notice)}</span>` : ''}</div>${body}</section>`;
 }
 
 /** Bind once per current root; repeated renders cannot accumulate listeners. */
-export function bindCreativeSocialEvents(root) {
+export function bindCreativeSocialEvents(root, { openFull } = {}) {
   if (!root?.addEventListener) return () => {};
   bindings.get(root)?.();
   const onClick = event => {
+    const full = event.target?.closest?.('button[data-qm-social-full]');
+    if (full && root.contains(full)) {
+      // 全屏：把这张卡的内嵌页文档交给页面铺满显示（由调用方挂到 body 上）。
+      const frame = full.closest('.sd-creative-social')?.querySelector('iframe.sd-pastime-frame');
+      event.stopPropagation?.();
+      if (frame) openFull?.({ srcdoc: frame.getAttribute('srcdoc') || '', title: frame.getAttribute('title') || '' });
+      return;
+    }
     const button = event.target?.closest?.('button[data-qm-social-action]');
     if (!button || !root.contains(button) || button.disabled) return;
     const card = button.closest('.sd-creative-social'), key = card?.dataset.qmSocial;

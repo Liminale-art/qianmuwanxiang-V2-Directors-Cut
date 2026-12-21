@@ -226,3 +226,21 @@ test('phone feed shortfalls use the actual feed quota without manufacturing post
     assert.equal(JSON.stringify(partial), before);
   }
 });
+
+test('a blank card in the live preview waits for its closing marker; its CSS never disturbs the JSON cards', () => {
+  const quest = { subject: '陈青', description: '把信送到渡口。' };
+  const json = JSON.stringify({ quests: [quest] });
+  const css = '<style>.a { content: "quests" } .b{ content: "quests" }</style>';
+  const creativeOptions = { interludeEnabled: true, interludeType: 'custom', customItem: { id: 'p1', name: '菜单' } };
+  const log = response => ({ status: 'loading', response, creativeOptions });
+  const open = directorPreviewPlan(log(`${json}\n<qianmu-card>${css}<p>汤`));
+  assert.deepEqual(open.quests, [quest]);
+  assert.equal(open.interlude, undefined, 'an unclosed card is not shown yet');
+  const closed = directorPreviewPlan(log(`${json}\n<qianmu-card>${css}<p>汤</p></qianmu-card>`));
+  assert.deepEqual(closed.interlude, { type: 'custom', item: 'p1', name: '菜单', html: `${css}<p>汤</p>` });
+  assert.deepEqual(directorPreviewPlan(log(`<qianmu-card><p>先写卡</p></qianmu-card>`)).interlude.html, '<p>先写卡</p>', 'a card alone is enough to preview');
+  assert.equal(directorPreviewPlan(log(`<qianmu-card><p>先写卡`)), null);
+  assert.match(renderDirectorLive(log(`${json}\n<qianmu-card>${css}`)), /把信送到渡口/);
+  // 没抽到自定义卡时照旧：整段回复按 JSON 读
+  assert.deepEqual(directorPreviewPlan({ status: 'loading', response: json }).quests, [quest]);
+});

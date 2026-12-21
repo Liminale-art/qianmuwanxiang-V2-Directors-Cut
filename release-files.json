@@ -53,6 +53,7 @@
     "features/creative/qianmu-creative-contract.js",
     "features/creative/qianmu-creative-runtime.js",
     "features/creative/qianmu-creative-social.js",
+    "features/creative/qianmu-creative-pastime.js",
     "features/creative/qianmu-creative-social.css",
     "features/gallery/qianmu-image-info-view.js",
     "features/gallery/qianmu-image-zoom.js",

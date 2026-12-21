@@ -1,6 +1,7 @@
 // Creative defaults and one-request state. No storage, network or model calls.
 import { hashText } from '../../qianmu-storyboard-utils.js?v=1.59.456';
 import { validateCreativePlan } from './qianmu-creative-contract.js?v=1.59.484';
+import { normalizePastimeConfig, pastimeCustomDrawable } from './qianmu-creative-pastime.js?v=1.59.703';
 
 // Exact bundled defaults from prior releases, not phrase-based DIY detection.
 // Exact defaults through v1.59.463 are included so this release can migrate prior
@@ -53,6 +54,8 @@ export function recentInterludeHint(card) {
   if (card.type === 'fourth_wall') return JSON.stringify({ type: 'fourth_wall', form: short(card.form, 16), character: short(card.character, 60) });
   // 人间小传：和第四面墙一样只给形式与写的是谁（用来换一个人写），标题与正文都不带
   if (card.type === 'vignette') return JSON.stringify({ type: 'vignette', character: short(card.character, 60) });
+  // 自定义卡：只给是哪一张，HTML 与正文都不带
+  if (card.type === 'custom') return JSON.stringify({ type: 'custom', name: short(card.name, 24) });
   const first = card.type === 'forum' || (card.type === 'phone' && ['moments', 'microblog'].includes(card.view_type))
     ? card.posts?.[0]?.content : card.type === 'phone' ? card.messages?.[0]?.content : card.content;
   const hint = { type: short(card.type, 16), title: short(card.title, 80), first_excerpt: short(first, 180) };
@@ -66,27 +69,34 @@ export function selectCreativeOptions(settings = {}, { chat = [], personaNames =
   for (const message of chat) if (message?.is_user) excluded.add(normalize(message.name));
   // A host's group-chat label is not evidence of an in-world phone.
   const hasPhone = /手机|短信|微信|移动终端|smartphone|cell\s*phone|text\s*message/i.test(sourceText);
-  const interludeEnabled = settings.interludeEnabled !== false;
   // Draw once from applicable leaf forms: phone subtypes are not progressively
   // diluted by nested lotteries, and the model cannot always pick its easiest form.
   // No fixed rotation, persisted bag, prior candidate text, or extra request.
-  const pool = [{ interludeType: 'forum' }];
+  // 幕后 → 提示词 → 幕间拾趣：关掉的内置条目不进池；开着、写了内容要求的自定义条目各占一格，没有准入条件。
+  // 池子空了（全关，或开着的这一次都不满足准入）就不出拾趣。
+  const config = normalizePastimeConfig(settings.promptOverrides?.pastime), off = new Set(config.off);
+  const pool = [{ item: 'forum', interludeType: 'forum' }];
   if (hasPhone) pool.push(
-    { interludeType: 'phone', phoneViewType: 'chat', phoneConversationKind: 'direct' },
-    { interludeType: 'phone', phoneViewType: 'chat', phoneConversationKind: 'group' },
-    { interludeType: 'phone', phoneViewType: 'moments' },
-    { interludeType: 'phone', phoneViewType: 'microblog' },
+    { item: 'phone_chat', interludeType: 'phone', phoneViewType: 'chat', phoneConversationKind: 'direct' },
+    { item: 'phone_chat', interludeType: 'phone', phoneViewType: 'chat', phoneConversationKind: 'group' },
+    { item: 'moments', interludeType: 'phone', phoneViewType: 'moments' },
+    { item: 'microblog', interludeType: 'phone', phoneViewType: 'microblog' },
   );
   // Settings alone do not establish anyone's actual appearance in the mainline.
   if (String(narrativeText || '').trim()) pool.push(
-    { interludeType: 'fourth_wall', fourthWallForm: 'diary' },
-    { interludeType: 'vignette' },   // 人间小传：要写的人须在正文里出场过，没有正文时不抽
+    { item: 'fourth_wall', interludeType: 'fourth_wall', fourthWallForm: 'diary' },
+    { item: 'vignette', interludeType: 'vignette' },   // 人间小传：要写的人须在正文里出场过，没有正文时不抽
   );
-  const selected = !interludeEnabled ? {} : pool[pool.length === 1 ? 0 : Math.min(pool.length - 1, Math.max(0, Math.floor(random() * pool.length)))];
-  const { interludeType = null, phoneViewType = null, phoneConversationKind = null, fourthWallForm = null } = selected;
+  const leaves = [...pool.filter(leaf => !off.has(leaf.item)),
+    ...config.custom.filter(pastimeCustomDrawable).map(({ id, name, requirement, format }) => ({ interludeType: 'custom', customItem: Object.freeze({ id, name, requirement, format }) }))];
+  const selected = settings.interludeEnabled === false || !leaves.length ? null
+    : leaves[leaves.length === 1 ? 0 : Math.min(leaves.length - 1, Math.max(0, Math.floor(random() * leaves.length)))];
+  const interludeEnabled = Boolean(selected);
+  const { interludeType = null, phoneViewType = null, phoneConversationKind = null, fourthWallForm = null, customItem = null } = selected || {};
   return Object.freeze({
     worldChatterEnabled: Boolean(settings.worldChatterEnabled), geopoliticsEnabled: Boolean(settings.geopoliticsEnabled),
     parallelSceneEnabled: settings.parallelSceneEnabled !== false, interludeEnabled, interludeType, phoneViewType, phoneConversationKind, fourthWallForm,
+    ...(customItem ? { customItem } : {}),
     newcomerMode: settings.newcomerMode === true,
     recentInterludeHint: interludeEnabled ? recentInterludeHint(previousInterlude) : '',
     personaNames: [...excluded], characterName,

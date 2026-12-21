@@ -1,7 +1,7 @@
 // 调度（推演重构第 2 步）：每次正文生成前，从幕后账本里挑此刻能浮现的一点点。
 // 只看程序能核对的：状态是待浮现、硬条件满足、冷却与频率有余量；对不对味由推演在标待浮现时判断过。
 // 纯函数：不读写 ST、不调模型、不碰界面。给出的那一拍记回账本的 beats，由调用方存。
-import { currentLedger, normalizeLedger, foldAffair, storyRows } from './qianmu-director-ledger.js?v=1.59.702';
+import { currentLedger, normalizeLedger, foldAffair, storyRows } from './qianmu-director-ledger.js?v=1.59.703';
 
 // 露出频率（导演意图做好前固定「适中」）：约每几层至多一拍。层＝ST 的楼层，用户与角色各算一层。
 export const BEAT_INTERVALS = Object.freeze({ 少: 6, 适中: 4, 多: 3 });

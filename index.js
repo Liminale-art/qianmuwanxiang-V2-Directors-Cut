@@ -1,13 +1,14 @@
 // 千幕 (Qianmu) - SillyTavern third-party UI extension
 import { CREATIVE_SYSTEM_PROMPT, CREATIVE_BLUEPRINT, creativeSectionGuidance } from './features/creative/qianmu-creative-prompts.js?v=1.59.484';
 import { renderPromptCardBody, effectiveGuides, withPromptValue, promptValue, promptChanged, promptSnapshot, applyPromptSnapshot,
-  promptFile, readPromptFile, normalizePromptPresets, PROMPT_CARD_TABS } from './features/creative/qianmu-prompt-card.js';
+  promptFile, readPromptFile, normalizePromptPresets, normalizePromptOverrides, PROMPT_CARD_TABS } from './features/creative/qianmu-prompt-card.js';
 import { renderCreativeSocialCard, bindCreativeSocialEvents, resetCreativeSocialState } from './features/creative/qianmu-creative-social.js?v=1.59.460';
 import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity } from './features/creative/qianmu-creative-contract.js?v=1.59.484';
-import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.702';
+import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.703';
 import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOptions, recentInterludeHint } from './features/creative/qianmu-creative-runtime.js?v=1.59.484';
+import { splitPastimeReply, pastimeCustomCard, pastimeCardFromJson, pastimeFinalNote, pastimePoolEmpty, addPastimeItem, updatePastimeConfig } from './features/creative/qianmu-creative-pastime.js?v=1.59.703';
 import {resolveImageAccountNamespace} from './features/account/qianmu-account-identity.js';
-import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.702';
+import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.703';
 import {createYimuCompanionBridge, offerLinkUpdate, runLink, formatReadLabel} from './qianmu-yimu-companion.js';
 import './features/heart-opening/qianmu-heart-opening.js';
 import {captureForeignAccountOriginals,persistStoryboardGatewayImage,storyboardImageExtension} from './features/storyboard/qianmu-storyboard-result-inbox.js';
@@ -23,7 +24,7 @@ import {attachSettingsPersistence} from './qianmu-settings-persistence.js?v=1.59
 import {createSettingsSidecars} from './qianmu-settings-sidecars.js?v=1.59.529';
 import {createReaderChatSync} from './features/reader/qianmu-reader-chat-sync.js?v=1.59.531';
 import {createTtsFavoritesSync} from './features/tts/qianmu-tts-favorites-sync.js?v=1.59.531';
-import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.702';
+import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.703';
 import {createReaderNotesSync} from './features/reader/qianmu-reader-notes-sync.js';
 import {scheduleQianmuIdlePreload} from './qianmu-idle-preload.js?v=1.59.484';
 globalThis.qianmuPerf ||= createPerfProbe();
@@ -35,15 +36,15 @@ import {readBuiltinFont} from './features/font/qianmu-font-builtins.js';
 import {scanTtsFloor,followTextOrder} from './features/tts/qianmu-tts-floor-ui.js?v=1.59.484';
 import {clearRichProseRuns,proseLayoutTargets,prepareRichProseRuns,clearProseBreakMarks,changedProseRoots,syncDropCap,markProseBreaks,markDropCaps,clearDropCapInk,syncProseInk} from './features/prose/qianmu-prose-rich-compat.js?v=1.59.414';
 import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from './features/quick-wheel/qianmu-hive-commands.js?v=1.59.477';
-import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.702';
-import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.702';
-import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.702';
-import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.702';
-import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.702';
-import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.702';
-import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.702';
+import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.703';
+import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.703';
+import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.703';
+import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.703';
+import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.703';
+import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.703';
+import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.703';
 import { modelCacheText } from './features/model/qianmu-model-response.js?v=1.59.452';
-import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.702';
+import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.703';
 import {renderQianmuStMenuEntry} from './qianmu-st-menu-entry.js?v=1.59.484';
 import {QIANMU_DETACHED_OWNED_SELECTOR,isQianmuOwnedDockDescriptor} from './features/quick-wheel/qianmu-hive-ownership.js';
 import {watchDockCompanions} from './features/quick-wheel/qianmu-quick-dock-companion.js';
@@ -74,21 +75,21 @@ import { createDirectorNavigation } from './features/director/qianmu-director-na
 import { createDirectorHostState } from './features/director/qianmu-director-host-state.js';
 import { createDirectorAutoRefresh } from './features/director/qianmu-director-auto-refresh.js';
 import { captureDirectorSaveSnapshot, confirmDirectorSave } from './features/director/qianmu-director-save-confirmation.js';
-import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair, ledgerUserPatch, normalizeLedger, storyRows, currentLedger, ledgerAnchor } from './features/director/qianmu-director-ledger.js?v=1.59.702';
-import { currentLongLine, longLineDue, longLineStageDue, parseLongLine, recordLongLine, longLineMarkStale, longLineVolumeText, longLinePromptSegment, longLineMessages, renderLongLineRow, personLongLine, LONGLINE_EVERY } from './features/director/qianmu-director-longline.js?v=1.59.702';
-import { ledgerWindow, renderLedgerGroups } from './features/director/qianmu-director-window.js?v=1.59.702';
-import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.702';
-import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.702';
+import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair, ledgerUserPatch, normalizeLedger, storyRows, currentLedger, ledgerAnchor } from './features/director/qianmu-director-ledger.js?v=1.59.703';
+import { currentLongLine, longLineDue, longLineStageDue, parseLongLine, recordLongLine, longLineMarkStale, longLineVolumeText, longLinePromptSegment, longLineMessages, renderLongLineRow, personLongLine, LONGLINE_EVERY } from './features/director/qianmu-director-longline.js?v=1.59.703';
+import { ledgerWindow, renderLedgerGroups } from './features/director/qianmu-director-window.js?v=1.59.703';
+import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.703';
+import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.703';
 import { createChatWriteGuard } from './features/chat/qianmu-chat-write-guard.js?v=1.59.477';
 import { forgetChatSettings, renameChatSettings } from './features/chat/qianmu-chat-scoped-settings.js?v=1.59.527';
 import { createChatSaveFollowup } from './features/chat/qianmu-chat-save-followup.js?v=1.59.521';
-import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.702';
+import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.703';
 import { createApiQuick } from './features/api-quick/qianmu-api-quick.js';
 import { sceneTurns, canContinue, buildContinueMessages, flattenContinueMessages, renderTheaterTurns, lengthLine, normalizeWordCount, THEATER_TURN_INPUT_LIMIT } from './features/theater/qianmu-theater-continue.js';
 import { ensureToastLiquid } from './qianmu-toast-liquid.js';
-import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.702';
-import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.702';
-import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.702';
+import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.703';
+import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.703';
+import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.703';
 // Refresh only pure world labels; stateful helpers (notably uid) retain their shared module identity.
 import { heatTier, geoRelationLabel } from './qianmu-storyboard-utils.js?v=1.59.456';
 import { stCurrentPresetName, stCurrentPresetEntries, stPresetNames, stPresetEntries, stWorldBookEntries, stWorldBookNames, groupPresetNames } from './qianmu-st-context-sources.js?v=1.59.450';
@@ -119,7 +120,7 @@ import { createConfigUndoAction } from './features/config/qianmu-config-undo-act
 import { preserveCapturedPlanArchives, preserveCapturedSnapshotArchives } from './qianmu-plan-archive-write.js';
 import {migrateGallerySnapshots} from './features/gallery/qianmu-gallery-snapshot-migration.js';
 import {createGalleryShotReader} from './features/gallery/qianmu-gallery-shot-reader.js';
-import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.702';
+import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.703';
 import { createStorageCleanupSession } from './features/storage/qianmu-storage-cleanup-session.js';
 import { readQianmuLatestRelease, showQianmuUpdateGuide } from './qianmu-release-version.js';
 import { storyboardTagContent, storyboardTagText, validateStoryboardTagContent, createStoryboardTagIndex, searchStoryboardTags } from './features/storyboard/qianmu-tags.js';
@@ -230,8 +231,8 @@ import {
   ttsProviderHasCredentials,
   ttsProviderSupports,
 } from './features/tts/qianmu-tts-providers.js';
-import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.702';
-import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.702';
+import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.703';
+import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.703';
 import * as blobStore from './qianmu-blobstore.js';
 import {
   clearTemporaryQianmuNotes,
@@ -365,7 +366,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.702';
+const VERSION = '1.59.703';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -3063,7 +3064,7 @@ async function buildPrompt(run = {}) {
     segments.push('[User-defined format preferences]\n' + settings.outputSchemaText + '\nPreserve these presentation preferences while retaining the required fields in the output contract below so that the interface can read the result.');
   }
   segments.push(createCreativeSchema(run.creativeOptions));
-  segments.push('[Final output]\nReturn the complete result as JSON. Follow Laws of the Ensemble and the enabled sections for quantities and substantive content. Leave disabled sections empty; keep candidate developments and side stories within their respective boundaries.');
+  segments.push('[Final output]\nReturn the complete result as JSON. Follow Laws of the Ensemble and the enabled sections for quantities and substantive content. Leave disabled sections empty; keep candidate developments and side stories within their respective boundaries.' + pastimeFinalNote(run.creativeOptions));
   const prompt = segments.join('\n\n');
   if (budget > 0 && estimateTokens(prompt + '\n' + (settings.systemPrompt || DEFAULT_SYSTEM_PROMPT)) > budget) throw new Error('完整创作资料超过当前上下文预算，请调整选取范围或预算后重试。未裁切、未提交。');
   return prompt;
@@ -3410,6 +3411,8 @@ async function generateDirectorPlan(showSuccessToast = true, silentFailure = fal
     log.memory = run.memoryStatus;
     log.creativeOptions = Object.fromEntries(['parallelSceneEnabled', 'interludeEnabled', 'interludeType', 'phoneViewType', 'phoneConversationKind', 'fourthWallForm', 'worldChatterEnabled', 'geopoliticsEnabled']
       .map(field => [field, run.creativeOptions[field]]));
+    // 抽到自建的空白卡板：日志只记是哪一张（内容要求与格式在请求原文里）。
+    if (run.creativeOptions.customItem) log.creativeOptions.customItem = { id: run.creativeOptions.customItem.id, name: run.creativeOptions.customItem.name };
     log.ledgerNames = { characterNames: run.creativeOptions.characterNames, personaNames: run.creativeOptions.personaNames, limits: run.creativeOptions.limits };
     log.request = JSON.stringify(messages, null, 2);
     saveSettings();
@@ -3422,7 +3425,11 @@ async function generateDirectorPlan(showSuccessToast = true, silentFailure = fal
     await guard();
     if (cancelRequested) throw new Error('USER_CANCELLED');
     log.response = String(raw || '');
-    const newPlan = normalizePlan(parseDirectorFinal(raw), run.creativeOptions);
+    // 自建的空白卡板在 JSON 之后、外层标记里交回 HTML：先拆出来，剩下的才按 JSON 解析（卡里的 CSS 括号不搅乱 JSON）。
+    const customCard = run.creativeOptions.interludeType === 'custom';
+    const reply = splitPastimeReply(raw, { custom: customCard, json: true });
+    const parsed = parseDirectorFinal(reply.json), newPlan = normalizePlan(parsed, run.creativeOptions);
+    if (customCard) newPlan.interlude = pastimeCustomCard(run.creativeOptions.customItem, reply.card || pastimeCardFromJson(parsed?.interlude));
     const initialRemoved = directorDedupePlan(newPlan, run.creativeOptions);
     const remaining = recordDirectorQuality(log, newPlan, run.creativeOptions);
     if (directorHasQualityNeeds(remaining)) {
@@ -3782,6 +3789,11 @@ async function commitEditorValue(target, val) {
     const key = target === 'sd-system-prompt' ? 'systemPrompt' : target === 'sd-output-schema' ? 'outputSchema' : target.slice('sd-prompt-ta-'.length).replace(/-/g, '_');
     applyPromptSettings(withPromptValue(settings, key, val, promptCardDefaults()));
     if (key === 'systemPrompt') await applyDirectorInjection();
+    refreshPromptCard();
+  } else if (/^sd-pastime-(req|fmt)-/.test(target)) {
+    // 幕间拾趣自建条目的内容要求／格式：与卡内失焦保存同一口径
+    const [, kind, id] = /^sd-pastime-(req|fmt)-(.+)$/.exec(target);
+    applyPastimeConfig(updatePastimeConfig(settings.promptOverrides?.pastime, { custom: id, [kind === 'fmt' ? 'format' : 'requirement']: val }));
     refreshPromptCard();
   } else if (target === 'sd-theater-instruction') {
     getTheater().instruction = val || '';
@@ -7704,7 +7716,7 @@ function renderDashboardTab() {
       ${renderGenerateRow()}
     </section>
     ${directorSectionEnabled(p, 'parallel_scene', settings) ? renderDirectorExtraCard(p.parallel_scene, 'parallel', p) : ''}
-    ${directorSectionEnabled(p, 'interlude', settings) ? renderDirectorExtraCard(p.interlude, 'interlude', p) : ''}
+    ${directorSectionEnabled(p, 'interlude', settings) && (p.interlude || !pastimePoolEmpty(settings.promptOverrides?.pastime)) ? renderDirectorExtraCard(p.interlude, 'interlude', p) : ''}
     ${renderHistorySection()}`;
 }
 
@@ -9152,6 +9164,10 @@ function applyPromptSettings(patch) {
   if ('systemPrompt' in patch) settings.systemPromptHash = settings.systemPrompt === DEFAULT_SYSTEM_PROMPT ? hashText(DEFAULT_SYSTEM_PROMPT) : '';
   if ('outputSchemaText' in patch) settings.outputSchemaHash = settings.outputSchemaText === JSON_SCHEMA_TEXT ? hashText(JSON_SCHEMA_TEXT) : '';
   saveSettings();
+}
+// 幕间拾趣的条目开关与自建条目：存在提示词覆盖里（随预设与导入导出走）。
+function applyPastimeConfig(pastime) {
+  applyPromptSettings({ promptOverrides: { ...normalizePromptOverrides(settings.promptOverrides), pastime } });
 }
 // 只重画卡片主体，不重画整页（不收起卡片、不打断别处的编辑）。
 function refreshPromptCard(root = document.getElementById('story-director-modal')) {
@@ -23865,7 +23881,7 @@ function bindPanelScrollStability(root) {
 }
 
 function bindDirectorReadingEvents(root) {
-  bindCreativeSocialEvents(root.querySelector('.sd-window') || root);
+  bindCreativeSocialEvents(root.querySelector('.sd-window') || root, { openFull: openPastimeFullscreen });
   bindDirectorSelectionEvents(root);
   bindLedgerWindowEvents(root);
   root.querySelectorAll('.sd-longline-refresh').forEach(button => button.addEventListener('click', () => void generateDirectorLongLine('manual')));
@@ -23955,6 +23971,22 @@ function bindPromptCardEvents(root) {
       if (ta) openTextEditor({ target: expand.dataset.target, title: expand.dataset.title || '编辑', value: ta.value, placeholder: ta.placeholder || '' });
       return;
     }
+    if (e.target.closest('.sd-pastime-add')) {
+      const id = uid('pastime');
+      applyPastimeConfig(addPastimeItem(settings.promptOverrides?.pastime, id));
+      refreshPromptCard(root);
+      const added = [...card.querySelectorAll('.sd-pastime-custom')].find((node) => node.dataset.custom === id);
+      if (added) { added.open = true; added.querySelector('.sd-pastime-name')?.focus(); }
+      return;
+    }
+    const remove = e.target.closest('.sd-pastime-del');
+    if (remove) {
+      e.preventDefault();
+      const id = remove.dataset.custom, name = normalizePromptOverrides(settings.promptOverrides).pastime.custom.find((item) => item.id === id)?.name || '';
+      if (!await confirmDialog('删除条目', `删除「${name}」？`)) return;
+      applyPastimeConfig(updatePastimeConfig(settings.promptOverrides?.pastime, { custom: id, remove: true }));
+      refreshPromptCard(root); return;
+    }
     const reset = e.target.closest('.sd-prompt-reset');
     if (reset) {
       e.preventDefault();
@@ -24016,6 +24048,30 @@ function bindPromptCardEvents(root) {
       applyPromptSettings(applyPromptSnapshot(preset ? preset.prompts : {}, defaults));
       settings.creativePromptPresetSel = preset ? id : ''; saveSettings();
       await applyDirectorInjection(); refreshPromptCard(root); return;
+    }
+    // 幕间拾趣：条目开关、自建条目的名称／内容要求／格式，改了即存，就地更新页签小点。
+    const pastime = e.target.closest('.sd-pastime-switch, .sd-pastime-name, .sd-pastime-text');
+    if (pastime) {
+      const id = pastime.dataset.custom, current = settings.promptOverrides?.pastime;
+      applyPastimeConfig(updatePastimeConfig(current, pastime.classList.contains('sd-pastime-switch')
+        ? (id ? { custom: id, on: pastime.checked } : { item: pastime.dataset.item, on: pastime.checked })
+        : pastime.classList.contains('sd-pastime-name') ? { custom: id, name: pastime.value } : { custom: id, [pastime.dataset.field]: pastime.value }));
+      if (pastime.classList.contains('sd-pastime-name')) {
+        const saved = normalizePromptOverrides(settings.promptOverrides).pastime.custom.find((item) => item.id === id);
+        const entry = pastime.closest('.sd-pastime-custom');
+        if (saved && entry) {
+          pastime.value = saved.name; entry.querySelector('.sd-prompt-entry-title').textContent = saved.name;
+          entry.querySelector('.sd-pastime-switch')?.setAttribute('aria-label', `${saved.name}进随机池`);
+          // 放大编辑器的标题「名称 · 内容要求／格式」跟着改名
+          entry.querySelectorAll('.sd-expand-editor').forEach((b) => { b.dataset.title = saved.name + b.dataset.title.slice(b.dataset.title.lastIndexOf(' · ')); });
+        }
+      }
+      const tab = card.querySelector('.sd-prompt-tab[data-tab="interlude"]'), item = PROMPT_CARD_TABS.find((entry) => entry.id === 'interlude');
+      if (tab && item) {
+        const n = item.keys.filter((k) => promptChanged(k, settings, defaults)).length + (() => { const c = normalizePromptOverrides(settings.promptOverrides).pastime; return c.off.length + c.custom.length; })();
+        tab.querySelector('.sd-prompt-tab-dot')?.remove(); if (n) tab.insertAdjacentHTML('beforeend', `<span class="sd-prompt-tab-dot" title="改过 ${n} 条"></span>`);
+      }
+      return;
     }
     // 改完离开输入框（change 在失焦时触发）即存；清空或改回原文即回到内置默认。
     const ta = e.target.closest('.sd-prompt-text');
@@ -33703,6 +33759,38 @@ function openTheaterFullscreen(scene) {
   applyQianmuIcons(portal);
   portal.querySelector('.sd-theater-fs-back')?.addEventListener('click', unmountTheaterFullscreen);
   appearanceSession.mountPortal(portal,{role:'reader'});
+  portal.querySelector('.sd-theater-fs-close')?.addEventListener('click', unmountTheaterFullscreen);
+  setTimeout(() => document.addEventListener('keydown', theaterFullscreenEsc, true), 0);
+}
+
+// 幕间拾趣自建卡的全屏：同一套 portal，内嵌页照旧 sandbox 留空（不给脚本、不同源）。
+function openPastimeFullscreen({ srcdoc = '', title = '' } = {}) {
+  if (!srcdoc) return;
+  unmountTheaterFullscreen();
+  const modal = document.getElementById(MODAL_ID);
+  const portal = document.createElement('div');
+  portal.id = 'sd-theater-portal';
+  portal.className = 'sd-reader-portal sd-theater-portal sd-pastime-portal';
+  if (modal) {
+    const cs = getComputedStyle(modal);
+    for (const v of READER_PORTAL_VARS) { const val = cs.getPropertyValue(v); if (val) portal.style.setProperty(v, val.trim()); }
+  }
+  const portalBg = READER_PORTAL_BG[THEME_KEYS.includes(settings.theme) ? settings.theme : 'light'] || READER_PORTAL_BG.light;
+  portal.style.background = portalBg;
+  portal.style.setProperty('--sd-portal-bg', portalBg);
+  portal.innerHTML = `
+    <div class="sd-reader-stage sd-theater-fs-stage">
+      <div class="sd-reader-topbar sd-theater-fs-bar">
+        <button type="button" class="sd-theater-fs-back" title="退出全屏" aria-label="退出全屏"><i class="fa-solid fa-arrow-left"></i></button>
+        <span class="sd-reader-chtitle">${htmlEscape(title || '幕间拾趣')}</span>
+        <button type="button" class="sd-theater-fs-close" title="关闭" aria-label="关闭"><i class="fa-solid fa-compress"></i></button>
+      </div>
+      <div class="sd-theater-fs-body sd-scroll"><iframe class="sd-theater-fs-frame" sandbox="" referrerpolicy="no-referrer" title="${htmlEscape(title || '幕间拾趣')}" srcdoc="${htmlEscape(srcdoc)}"></iframe></div>
+    </div>`;
+  document.body.appendChild(portal);
+  applyQianmuIcons(portal);
+  appearanceSession.mountPortal(portal, { role: 'reader' });
+  portal.querySelector('.sd-theater-fs-back')?.addEventListener('click', unmountTheaterFullscreen);
   portal.querySelector('.sd-theater-fs-close')?.addEventListener('click', unmountTheaterFullscreen);
   setTimeout(() => document.addEventListener('keydown', theaterFullscreenEsc, true), 0);
 }

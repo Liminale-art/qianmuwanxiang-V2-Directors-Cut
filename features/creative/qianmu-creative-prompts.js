@@ -1,5 +1,6 @@
 // Approved creative text. Editorial and implementation notes are deliberately excluded.
-import { LEDGER_INITIAL_MIN, LEDGER_STEPS_PER_RUN } from '../director/qianmu-director-ledger.js?v=1.59.702';
+import { LEDGER_INITIAL_MIN, LEDGER_STEPS_PER_RUN } from '../director/qianmu-director-ledger.js?v=1.59.703';
+import { customCardGuide } from './qianmu-creative-pastime.js?v=1.59.703';
 export const CREATIVE_COUNTS = Object.freeze({
   story_status: Object.freeze({ min: 2, max: 2 }),
   quests: Object.freeze({ min: 5 }),
@@ -230,6 +231,7 @@ const CORE_GUIDES = Object.freeze(['story_status', 'affairs', 'quests', 'chain_r
  * interlude type once per run; this pure helper never samples or starts work.
  * New parallel/interlude sections default on. Existing optional world sections
  * remain opt-in, so an omitted option cannot change a user's previous setting.
+ * 抽到自定义条目（interludeType 'custom'）时用它自己的内容要求与格式，不给内置的幕间拾趣总则（那一段要求纯文本）。
  */
 export function creativeSectionGuidance(options = {}, guides = CREATIVE_GUIDES) {
   const keys = [...CORE_GUIDES];
@@ -237,10 +239,11 @@ export function creativeSectionGuidance(options = {}, guides = CREATIVE_GUIDES) 
   if (options.geopoliticsEnabled === true) keys.push('geopolitics');
   if (options.parallelSceneEnabled !== false) keys.push('parallel_scene');
   if (options.interludeEnabled !== false) {
-    if (!['forum', 'phone', 'fourth_wall', 'vignette'].includes(options.interludeType)) {
+    if (!['forum', 'phone', 'fourth_wall', 'vignette', 'custom'].includes(options.interludeType)) {
       throw Object.assign(new Error('幕间拾趣缺少本轮已选定的形式'), { code: 'creative_interlude_type_required' });
     }
-    keys.push('interlude', options.interludeType);   // vignette 的指引就是它自己这一段
+    if (options.interludeType === 'custom') keys.push('custom');
+    else keys.push('interlude', options.interludeType);   // vignette 的指引就是它自己这一段
     if (options.interludeType === 'phone') keys.push(['moments', 'microblog'].includes(options.phoneViewType) ? options.phoneViewType : 'phone_chat');
     if (options.interludeType === 'fourth_wall') {
       if (options.fourthWallForm !== 'diary') throw Object.assign(new Error('第四面墙缺少本轮已选定的形式'), { code: 'creative_fourth_wall_form_required' });
@@ -249,7 +252,9 @@ export function creativeSectionGuidance(options = {}, guides = CREATIVE_GUIDES) 
   }
   if (options.newcomerMode === true) keys.push('newcomer');
   // guides：幕后「提示词」卡里用户改过的栏目指引（同目录 qianmu-prompt-card.js 的 effectiveGuides），缺的用内置原文。
-  let guide = keys.map(key => `### ${CREATIVE_SECTION_LABELS[key]}\n\n${guides?.[key] || CREATIVE_GUIDES[key]}`).join('\n\n');
+  let guide = keys.map(key => key === 'custom'
+    ? `### ${CREATIVE_SECTION_LABELS.interlude}：${options.customItem?.name || ''}\n\n${customCardGuide(options.customItem)}`
+    : `### ${CREATIVE_SECTION_LABELS[key]}\n\n${guides?.[key] || CREATIVE_GUIDES[key]}`).join('\n\n');
   if (options.interludeEnabled !== false && options.interludeType === 'phone' && !['moments', 'microblog'].includes(options.phoneViewType) && ['direct', 'group'].includes(options.phoneConversationKind)) {
     guide += `\n\n本轮手机会话形式固定为 ${options.phoneConversationKind}（${options.phoneConversationKind === 'direct' ? '双人私聊' : '群聊'}），不改成另一形式。`;
   }

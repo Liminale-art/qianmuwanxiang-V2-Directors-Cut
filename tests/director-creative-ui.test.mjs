@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import { QIANMU_HIVE_COMMANDS } from '../features/quick-wheel/qianmu-hive-commands.js';
 import { directorPreviewPlan, directorSectionEnabled, directorSectionStatus, directorQualitySummary, renderDirectorLive } from '../features/director/qianmu-director-live.js';
 import { renderCreativeSocialCard } from '../features/creative/qianmu-creative-social.js';
+import { pastimePoolEmpty } from '../features/creative/qianmu-creative-pastime.js';
 import { normalizeLedger, emptyLedger, prepareLedgerRun, applyLedgerDelta, ledgerSections } from '../features/director/qianmu-director-ledger.js';
 import { ledgerWindow, renderLedgerGroups } from '../features/director/qianmu-director-window.js';
 import { normalizeIntent } from '../features/director/qianmu-director-intent.js';
@@ -26,7 +27,7 @@ function fixture(plan, settings = {}, store = {}, chat = []) {
   const c = vm.createContext({
     getChatStore: () => ({ plan, ...store }), ctx: () => ({ chat }), normalizeLedger, ledgerWindow, renderLedgerGroups, normalizeIntent, currentLongLine, renderLongLineRow, personLongLine, directorLongLineEvery: () => 0, generateDirectorLongLine: async () => {}, directorLongLineRun: null, 
     directorCastNames: name => [name], getCharacterName: () => '林岚', directorRun: null,
-    settings, directorLiveLog: null, directorPreviewPlan, directorSectionEnabled, directorSectionStatus, directorQualitySummary, renderDirectorLive, renderCreativeSocialCard, currentPlan: () => plan, htmlEscape: escape, snip: value => String(value), chatterExpanded: true,
+    settings, directorLiveLog: null, directorPreviewPlan, directorSectionEnabled, directorSectionStatus, directorQualitySummary, renderDirectorLive, renderCreativeSocialCard, pastimePoolEmpty, currentPlan: () => plan, htmlEscape: escape, snip: value => String(value), chatterExpanded: true,
     getContextItemId: item => item.title || item.name || 'one', injectSelection: new Map(),
     renderHistorySection: () => '<div>history</div>', renderHeroActions: () => '', renderGenerateRow: () => '',
     renderDirectorWorldEntryLink: (field, index) => { links.push({ field, index }); return '<span class="sd-world-media-entry"></span>'; },
@@ -45,6 +46,16 @@ test('live generation does not render a stale saved plan before the first closed
   assert.equal(c.directorDisplayPlan(), null);
   c.directorLiveLog = { status: 'loading', response: '{"quests":[{"title":"新卡"}]}' };
   assert.equal(c.directorDisplayPlan().quests[0].title, '新卡');
+});
+
+test('with every 幕间拾趣 entry switched off the review leaves no empty card; a saved blank card shows in its frame', () => {
+  const off = { promptOverrides: { pastime: { off: ['forum', 'phone_chat', 'moments', 'microblog', 'fourth_wall', 'vignette'] } } };
+  assert.doesNotMatch(fixture({ story_status: { title: '现场' }, interlude: null }, off).c.renderDashboardTab(), /幕间拾趣/);
+  assert.match(fixture({ story_status: { title: '现场' }, interlude: null }).c.renderDashboardTab(), /幕间拾趣/, 'built-in pool open: the empty card stays as before');
+  const saved = { story_status: { title: '现场' }, interlude: { type: 'custom', item: 'p1', name: '菜单', html: '<p>汤</p>' } };
+  const html = fixture(saved, off).c.renderDashboardTab();
+  assert.match(html, /<iframe class="sd-pastime-frame" sandbox=""/);
+  assert.match(html, /sd-pastime-full/);
 });
 
 test('review shows separate read-only extras, escapes their content and respects both switches without mutating history', () => {
@@ -314,7 +325,7 @@ test('newcomer state updates every button and clearing current plan never delete
   const history = [{ id: 'saved', plan: { title: 'still available' } }], store = { plan: { title: 'current' }, history };
   let confirms = 0, saves = 0, injected = 0;
   const c = vm.createContext({ settings: { newcomerMode: false }, busy: false,
-    bindCreativeSocialEvents() {}, bindDirectorSelectionEvents() {}, bindLedgerWindowEvents() {}, saveSettings() {}, toast() {},
+    bindCreativeSocialEvents() {}, openPastimeFullscreen() {}, bindDirectorSelectionEvents() {}, bindLedgerWindowEvents() {}, saveSettings() {}, toast() {},
     getChatStore: () => store, saveMetadata: async () => saves++, applyDirectorInjection: async () => injected++, renderModal() {},
     resetDirectorNarrativeBridge() {}, resetCreativeSocialState() {}, injectSelection: new Map([['old', 'selected']]),
     confirmDialog: async () => { confirms++; return false; },

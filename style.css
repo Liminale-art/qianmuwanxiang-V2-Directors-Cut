@@ -1,5 +1,5 @@
 @import url('./features/text-collection/qianmu-text-collection-floor.css');
-@import url('./features/creative/qianmu-creative-social.css?v=1.59.458');
+@import url('./features/creative/qianmu-creative-social.css?v=1.59.703');
 @import url('./features/font/qianmu-font-library.css?v=1.59.500');
 
 /* ============================================================
@@ -4536,6 +4536,11 @@ html[data-qm-theme-switching] [data-qm-theme] * {
 #story-director-modal .sd-prompt-entry.is-changed .sd-prompt-entry-mark { display: inline-block; }
 #story-director-modal .sd-prompt-entry[open] > summary { margin-bottom: 8px; }
 #story-director-modal .sd-prompt-entry > .sd-textarea { width: 100% !important; margin: 0; min-height: 160px; }
+#story-director-modal .sd-pastime-switch { flex: none; margin: 0; }
+#story-director-modal .sd-pastime-custom > .sd-pastime-name { width: 100%; margin: 0 0 8px; }
+#story-director-modal .sd-pastime-field-head { display: flex; align-items: center; justify-content: space-between; margin: 8px 0 4px; color: var(--sd-muted); font-size: .85em; }
+#story-director-modal .sd-pastime-custom > .sd-textarea { width: 100% !important; margin: 0; min-height: 120px; }
+#story-director-modal .sd-prompt-entries > .sd-button-row { margin-top: 2px; }
 #story-director-modal .sd-card-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 #story-director-modal .sd-card-title-row > h3,
 #story-director-modal .sd-card-title-row > p { margin: 0 !important; }

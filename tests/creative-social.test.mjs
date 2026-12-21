@@ -169,7 +169,7 @@ function fakeRoot(key) {
     querySelectorAll: () => [viewport], contains: node => node === card || node === button || node === viewport };
   const label = { textContent: '' }, attrs = {};
   const button = { disabled: false, dataset: { qmSocialAction: 'like', socialIndex: '0' },
-    closest: selector => selector === '.sd-creative-social' ? card : button,
+    closest: selector => selector === '.sd-creative-social' ? card : selector === 'button[data-qm-social-action]' ? button : null,
     setAttribute: (name, value) => { attrs[name] = value; }, querySelector: selector => selector === '.sd-social-action-label' ? label : null };
   return { root, button, label, attrs, listeners, scrollListeners, viewport,
     click: () => { for (const listener of listeners) listener({ target: button }); },
@@ -248,4 +248,35 @@ test('session state is bounded and an evicted result returns unselected', () => 
 test('module contains no persistent or external side-effect API', async () => {
   const source = await readFile(new URL('../features/creative/qianmu-creative-social.js', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /\b(?:fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|indexedDB|injectToInput|saveSettings)\b/);
+});
+
+test('a blank card shows its HTML only inside a script-less, cross-origin frame, with a fullscreen button', () => {
+  const html = '<style>p{color:red}</style><p title="a&b">汤 "热" <script>parent.alert(1)</script></p>';
+  const card = renderCreativeSocialCard({ type: 'custom', item: 'p1', name: '菜<单>', html });
+  const frame = /<iframe class="sd-pastime-frame"([^>]*)><\/iframe>/.exec(card)?.[1] || '';
+  assert.match(frame, / sandbox="" /, 'empty sandbox: no scripts, not same-origin');
+  assert.match(frame, /title="菜&lt;单&gt;"/);
+  const srcdoc = /srcdoc="([^"]*)"/.exec(frame)[1];
+  assert.doesNotMatch(srcdoc, /[<>"]/, 'the whole document is escaped into the attribute');
+  const back = srcdoc.replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
+  assert.ok(back.includes(html), 'the card arrives in the frame unchanged');
+  assert.doesNotMatch(card.replace(/srcdoc="[^"]*"/, ''), /<script|<style>p/, 'nothing of the card reaches the host page');
+  assert.match(card, /<button type="button" class="sd-icon-btn sd-pastime-full" data-qm-social-full title="全屏"/);
+  const text = renderCreativeSocialCard({ type: 'custom', item: 'p1', name: '菜单', text: '第一段\n第二行\n\n<b>第二段</b>' });
+  assert.match(text, /<p>第一段<br>第二行<\/p><p>&lt;b&gt;第二段&lt;\/b&gt;<\/p>/);
+  assert.doesNotMatch(text, /iframe|sd-pastime-full/);
+});
+
+test('the fullscreen button hands the frame document to the host and stops there', () => {
+  const card = renderCreativeSocialCard({ type: 'custom', item: 'p1', name: '菜单', html: '<p>汤</p>' });
+  const srcdoc = /srcdoc="([^"]*)"/.exec(card)[1];
+  const frame = { getAttribute: name => ({ srcdoc, title: '菜单' })[name] };
+  const button = { closest: selector => selector === 'button[data-qm-social-full]' ? button : selector === '.sd-creative-social' ? { querySelector: () => frame } : null };
+  const listeners = [], root = { contains: () => true, addEventListener: (type, fn) => type === 'click' && listeners.push(fn), removeEventListener() {}, querySelectorAll: () => [] };
+  const opened = [];
+  bindCreativeSocialEvents(root, { openFull: value => opened.push(value) });
+  let stopped = false;
+  listeners[0]({ target: { closest: selector => button.closest(selector) }, stopPropagation: () => { stopped = true; } });
+  assert.deepEqual(opened, [{ srcdoc, title: '菜单' }]);
+  assert.equal(stopped, true);
 });

@@ -4,8 +4,11 @@ import { readFile } from 'node:fs/promises';
 import { CREATIVE_GUIDES, creativeSectionGuidance } from '../features/creative/qianmu-creative-prompts.js';
 import {
   PROMPT_CARD_TABS, normalizePromptOverrides, effectiveGuides, promptValue, promptChanged,
-  withPromptValue, promptSnapshot, applyPromptSnapshot, promptFile, readPromptFile, renderPromptCardBody, promptTextareaClass,
+  withPromptValue, promptSnapshot, applyPromptSnapshot, promptFile, readPromptFile, renderPromptCardBody, promptTextareaClass, pastimeTextareaClass,
 } from '../features/creative/qianmu-prompt-card.js';
+import { addPastimeItem, updatePastimeConfig } from '../features/creative/qianmu-creative-pastime.js';
+
+const noPastime = { off: [], custom: [] };
 
 const defaults = { systemPrompt: '默认剧组之律', outputSchema: '{"默认":true}' };
 const esc = (v) => String(v ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
@@ -58,8 +61,8 @@ test('a preset or an exported file holds only what differs; applying one resets 
   assert.deepEqual(snap, { guides: { forum: '论坛新写法' }, systemPrompt: '新的律' });
   const back = readPromptFile(JSON.parse(JSON.stringify(promptFile(snap))));
   const applied = applyPromptSnapshot(back, defaults);
-  assert.deepEqual(applied, { promptOverrides: { guides: { forum: '论坛新写法' } }, systemPrompt: '新的律', outputSchemaText: '{"默认":true}' });
-  assert.deepEqual(applyPromptSnapshot({}, defaults), { promptOverrides: { guides: {} }, systemPrompt: '默认剧组之律', outputSchemaText: '{"默认":true}' }, '内置默认');
+  assert.deepEqual(applied, { promptOverrides: { guides: { forum: '论坛新写法' }, pastime: noPastime }, systemPrompt: '新的律', outputSchemaText: '{"默认":true}' });
+  assert.deepEqual(applyPromptSnapshot({}, defaults), { promptOverrides: { guides: {}, pastime: noPastime }, systemPrompt: '默认剧组之律', outputSchemaText: '{"默认":true}' }, '内置默认');
   assert.equal(readPromptFile({ type: 'something-else', prompts: {} }), null);
   assert.equal(readPromptFile(null), null);
 });
@@ -89,4 +92,40 @@ test('the card renders the preset row, four tabs with a dot where something chan
   assert.match(laws, /sd-restore-system"[^>]*>恢复上次/);assert.doesNotMatch(laws, /sd-restore-system"[^>]* disabled/);
   assert.match(laws, /sd-prompt-preset-del"[^>]* disabled/);
   assert.equal(promptTextareaClass('fourth_wall_diary'), 'sd-prompt-ta-fourth-wall-diary');
+});
+
+test('幕间拾趣 switches and blank cards travel with presets and files; a preset without them turns everything back on', () => {
+  let pastime = updatePastimeConfig({}, { item: 'microblog', on: false });
+  pastime = updatePastimeConfig(addPastimeItem(pastime, 'p1'), { custom: 'p1', name: '菜单', requirement: '写今晚的菜单', format: '<table>' });
+  const settings = { promptOverrides: { guides: {}, pastime } };
+  const snap = promptSnapshot(settings, defaults);
+  assert.deepEqual(snap.pastime, pastime);
+  const back = readPromptFile(JSON.parse(JSON.stringify(promptFile(snap))));
+  assert.deepEqual(applyPromptSnapshot(back, defaults).promptOverrides.pastime, pastime);
+  assert.equal(Object.hasOwn(promptSnapshot({}, defaults), 'pastime'), false, 'untouched: not written into the preset');
+  assert.deepEqual(applyPromptSnapshot({ guides: {} }, defaults).promptOverrides.pastime, noPastime);
+  assert.equal(Object.hasOwn(readPromptFile(promptFile({ guides: {} })), 'pastime'), false);
+  // 只改了拾趣也要能存：改动数记在幕间拾趣页签上
+  const html = renderPromptCardBody({ settings, defaults, tab: 'core', presets: [], selected: '' }, esc);
+  assert.match(html, /data-tab="interlude" aria-pressed="false">幕间拾趣<span class="sd-prompt-tab-dot" title="改过 2 条">/);
+});
+
+test('the 幕间拾趣 tab puts a switch on each built-in entry and lists blank cards with name, requirement, format and delete', () => {
+  let pastime = updatePastimeConfig(addPastimeItem({}, 'p1'), { custom: 'p1', name: '菜<单>', requirement: '写"菜单"', on: false });
+  pastime = updatePastimeConfig(pastime, { item: 'fourth_wall', on: false });
+  const html = renderPromptCardBody({ settings: { promptOverrides: { pastime } }, defaults, tab: 'interlude', presets: [], selected: '' }, esc);
+  const switches = [...html.matchAll(/class="sd-pastime-switch" data-item="(\w+)"[^>]*?( checked)?>/g)].map(m => [m[1], !!m[2]]);
+  assert.deepEqual(switches, [['forum', true], ['phone_chat', true], ['moments', true], ['microblog', true], ['fourth_wall', false], ['vignette', true]]);
+  for (const key of ['interlude', 'phone', 'fourth_wall_diary']) {
+    const summary = html.slice(html.indexOf(`data-key="${key}">`), html.indexOf('</summary>', html.indexOf(`data-key="${key}">`)));
+    assert.doesNotMatch(summary, /sd-pastime-switch/, `${key} is a shared guide, not a pool entry`);
+  }
+  const custom = html.slice(html.indexOf('sd-pastime-custom'));
+  assert.match(custom, /<summary><input type="checkbox" class="sd-pastime-switch" data-custom="p1" aria-label="菜&lt;单>进随机池"><span class="sd-prompt-entry-title">菜&lt;单><\/span>/);
+  assert.match(custom, /sd-pastime-del" data-custom="p1"/);
+  assert.match(custom, /class="text_pole sd-pastime-name" data-custom="p1" maxlength="24" value="菜&lt;单>"/);
+  assert.match(custom, new RegExp(`sd-pastime-text ${pastimeTextareaClass('p1', 'requirement')}" data-custom="p1" data-field="requirement"[^>]*>写&quot;菜单&quot;</textarea>`));
+  assert.match(custom, new RegExp(`data-target="${pastimeTextareaClass('p1', 'format')}"`));
+  assert.match(custom, /<button type="button" class="sd-btn sd-pastime-add"><i class="fa-solid fa-plus"><\/i>空白卡板<\/button>/);
+  assert.doesNotMatch(renderPromptCardBody({ settings: {}, defaults, tab: 'core', presets: [], selected: '' }, esc), /sd-pastime/);
 });

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
+import { splitPastimeReply, pastimeCustomCard, pastimeCardFromJson } from '../features/creative/qianmu-creative-pastime.js';
 import { parseDirectorFinal, renderDirectorLive, paintModelLog, renderModelDiagnostics, modelFailureText, directorPreviewPlan, directorQualitySummary } from '../features/director/qianmu-director-live.js';
 import { normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems } from '../features/creative/qianmu-creative-contract.js';
 import { isPlainObject, mergeDefaults } from '../qianmu-storyboard-utils.js';
@@ -68,7 +69,7 @@ function fixture({ saveHook, confirmHook, captureHook, hostOverrides }={}){
     validateApiSettings:()=>true,toast:(...args)=>notices.push(args),apiToast:()=>{},uid:()=>String(Math.random()),getChatStore:()=>store,getChatKey:()=>context.chatId||'one',ctx:()=>context,
     featureRuntime:{load:async()=>({resolveImageAccountNamespace:async()=>account})},applyQianmuIcons:()=>{},theaterBusy:false,buildPrompt:async run=>{run.creativeOptions=creativeOptions;run.ledger=ledger.prepareLedgerRun(store.ledger,context.chat);run.sourceFingerprint='fixture-source';return 'fixture';},directorSourceFingerprint:()=>'fixture-source',DEFAULT_SYSTEM_PROMPT:'system',
     resolveImageAccountNamespace:async()=>account,storyboardState:()=>({enabled:true,directorBridge:{worldSideShotsEnabled:true}}),
-    pushLog:log=>{c.settings.logHistory.push(log);return log;},saveSettings:()=>{},clone:structuredClone,parseDirectorFinal,
+    pushLog:log=>{c.settings.logHistory.push(log);return log;},saveSettings:()=>{},clone:structuredClone,parseDirectorFinal,splitPastimeReply,pastimeCustomCard,pastimeCardFromJson,
     isPlainObject,mergeDefaults,normalizeCreativeSections,validateCreativePlan,pruneInvalidCreativeItems,directorPreviewPlan,directorQualitySummary,
     repairDirectorPlanQuality:async()=>{repairs++;return {repaired:false,needs:{},removed:[],raw:'',error:''};},
     saveMetadata:async()=>{saves++;saveStages.push('save');await saveHook?.({c,context,store});},applyDirectorInjection:async()=>{injects++;saveStages.push('inject');},clearDirectorInjection:()=>{},refreshDirectorProductionPackets:async()=>{},injectSelection:new Set(),resetCreativeSocialState:()=>{},

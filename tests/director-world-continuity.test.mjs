@@ -8,6 +8,7 @@ import * as creative from '../features/creative/qianmu-creative-prompts.js';
 import * as promptCard from '../features/creative/qianmu-prompt-card.js';
 import * as runtime from '../features/creative/qianmu-creative-runtime.js';
 import * as live from '../features/director/qianmu-director-live.js';
+import * as pastime from '../features/creative/qianmu-creative-pastime.js';
 import { migrateQianmuChatStoreV2 } from '../qianmu-data-migrations.js';
 import { captureCurrentChatSource } from '../qianmu-current-chat-source.js';
 import { createDirectorLeaveGuard } from '../features/director/qianmu-director-leave-guard.js';
@@ -87,7 +88,7 @@ function fixture({ responses = [], providerMode = 'external', persisted, chat, s
   const settings = { enabled: true, providerMode, streamEnabled: true, parallelSceneEnabled: false, interludeEnabled: false, geopoliticsEnabled: true,
     systemPrompt: creative.CREATIVE_SYSTEM_PROMPT, outputSchemaText: contract.createCreativeSchema(), contextOptions: { contextDepth: 8, includeChatHistory: true }, contextBudget: 100000, logHistory: [] };
   const c = vm.createContext({ ...ledger, ...intent, ...longline, directorLongLineEvery: () => 0, generateDirectorLongLine: async () => {}, directorLongLineRun: null,  scheduleBeat,
-    ...utils, ...contract, ...creative, ...promptCard, ...runtime, ...live,
+    ...utils, ...contract, ...creative, ...promptCard, ...runtime, ...live, ...pastime,
     settings, MODULE_NAME: 'fixture', BLUEPRINT_REVISION: 456, DEFAULT_BLUEPRINT: creative.CREATIVE_BLUEPRINT,
     DEFAULT_SYSTEM_PROMPT: creative.CREATIVE_SYSTEM_PROMPT, JSON_SCHEMA_TEXT: contract.createCreativeSchema(),
     ctx: () => context, getChatKey: () => chatKey, migrateQianmuChatStoreV2, acceptMigrationResult: (_scope, result) => result.value,

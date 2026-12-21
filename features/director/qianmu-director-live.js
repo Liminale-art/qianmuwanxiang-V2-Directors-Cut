@@ -1,4 +1,5 @@
 import { extractJson } from '../../qianmu-storyboard-utils.js?v=1.59.456';
+import { PASTIME_CARD_TAG, splitPastimeReply, pastimeCustomCard } from '../creative/qianmu-creative-pastime.js?v=1.59.703';
 
 const FIELDS = {
   story_status: ['命运之脉', ['title', 'summary', 'current_arc']],
@@ -93,12 +94,21 @@ export function completeDirectorCards(source) {
   return cards;
 }
 
+// 逐张读卡只看 JSON 那部分：自定义卡的 HTML（CSS 里的括号与引号）不进括号配对。
+const directorJsonText = log => log.creativeOptions?.interludeType === 'custom'
+  ? splitPastimeReply(log.response, { custom: true, json: true }).json : log.response;
+
 export function directorPreviewPlan(log) {
   if (!log || !(log.status === 'loading' || (['error', 'cancelled'].includes(log.status) && log.request))) return null;
-  const cards = completeDirectorCards(log.response);
+  // 抽到自建的空白卡板时，卡在 JSON 之后的外层标记里：JSON 部分照常逐张读；那张卡要等结尾标记到了才算收到。
+  const custom = log.creativeOptions?.interludeType === 'custom';
+  const reply = custom ? splitPastimeReply(log.response, { custom: true, json: true }) : null;
+  const cards = completeDirectorCards(directorJsonText(log));
+  const customCard = custom && new RegExp(`</${PASTIME_CARD_TAG}\\s*>`, 'iu').test(String(log.response || ''))
+    ? pastimeCustomCard(log.creativeOptions.customItem, reply.card) : null;
   // Do not manufacture an empty live plan. A stream has not produced a
   // renderable section until at least one complete top-level card closes.
-  if (!cards.length) return null;
+  if (!cards.length && !customCard) return null;
   const plan = { _streamPreview: true, _generation: {
     status: log.status, completion: { finishReason: log.completion?.finishReason, interrupted: log.completion?.interrupted }, quality: log.quality, creativeOptions: log.creativeOptions,
   } };
@@ -106,6 +116,7 @@ export function directorPreviewPlan(log) {
     if (OBJECT_FIELDS.has(card.field)) plan[card.field] = card.value;
     else (plan[card.field] ||= []).push(card.value);
   }
+  if (customCard) plan.interlude = customCard;
   return plan;
 }
 
@@ -149,7 +160,7 @@ export function directorQualitySummary(log) {
 export function renderDirectorLive(log, { fields = Object.keys(FIELDS), tasksOnly = false } = {}) {
   if (!log || log.status === 'success') return '';
   const plan = directorPreviewPlan(log);
-  const cards = completeDirectorCards(log.response).filter(card => fields.includes(card.field) && (!tasksOnly || ['quests','chain_reactions'].includes(card.field))
+  const cards = completeDirectorCards(directorJsonText(log)).filter(card => fields.includes(card.field) && (!tasksOnly || ['quests','chain_reactions'].includes(card.field))
     && (!log.creativeOptions || directorSectionEnabled(plan, card.field, log.creativeOptions)));
   const shown = new Set(cards.map(card => card.field));
   if (plan && log.status !== 'loading') for (const field of fields) {

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
+import { splitPastimeReply, pastimeCustomCard, pastimeCardFromJson, pastimeFinalNote } from '../features/creative/qianmu-creative-pastime.js';
 import { parseDirectorFinal, paintModelLog, renderDirectorLive, directorPreviewPlan, directorQualitySummary, modelFailureText, renderModelDiagnostics } from '../features/director/qianmu-director-live.js';
 import { callExternalModel } from '../features/model/qianmu-model-external.js';
 import { callHostChatModel } from '../features/model/qianmu-model-host.js';
@@ -115,7 +116,7 @@ function fixture({ settings: overrides = {}, responses = [], memoryResult = {}, 
     pushLog: log => { settings.logHistory.push(log); return log; }, saveSettings: () => {},
     saveMetadata: async () => { saveCount++; }, applyDirectorInjection: async () => { injectCount++; }, injectSelection: new Map(),
     resetCreativeSocialState: () => {}, clearDirectorInjection: () => {},
-    storyboardQueueNewWorldPlan: async () => assert.fail('disabled storyboard must not receive director work'), parseDirectorFinal, paintModelLog, renderDirectorLive, directorPreviewPlan, directorQualitySummary,
+    storyboardQueueNewWorldPlan: async () => assert.fail('disabled storyboard must not receive director work'), parseDirectorFinal, splitPastimeReply, pastimeCustomCard, pastimeCardFromJson, pastimeFinalNote, paintModelLog, renderDirectorLive, directorPreviewPlan, directorQualitySummary,
     FACTION_RELATION_KINDS: ['冲突', '同盟', '张力', '中立', '依附'], sanitizeEventStage, advanceEventStage,
     callExternalApi: async (messages, onDelta, config, controller) => {
       const request = { messages, onDelta, config, controller }; requests.push(request);
@@ -813,6 +814,38 @@ test('both real transports receive a frozen fourth-wall form and save it once wi
     assert.doesNotMatch(nextPrompt, /FOURTH_WALL_ONLY|OLD_SIDE_PAGE|HISTORY_SIDE_PAGE/);
     assert.match(nextPrompt, /上轮趣味防重复参照/);
   }
+});
+
+test('a blank card rides in the same director request: its guide and marker rule are sent, the card after the JSON is saved, and a missing one is a shortfall', async () => {
+  const CARD = '<style>.menu { color: #333 } p{margin:0}</style><div class="menu"><p>清汤 "热"</p></div>';
+  const pastime = { off: ['forum', 'phone_chat', 'moments', 'microblog', 'fourth_wall', 'vignette'],
+    custom: [{ id: 'p1', name: '菜单', requirement: 'CUSTOM_REQUIREMENT：写今晚铺子的菜单', format: '两列', on: true }] };
+  const base = fullPlan({ parallelSceneEnabled: false, interludeEnabled: false });
+  const replies = {
+    marker: `${JSON.stringify(base)}\n<qianmu-card>\n${CARD}\n</qianmu-card>`,
+    'no-marker': `${JSON.stringify(base)}\n\n${CARD}`,
+    'inside-json': JSON.stringify({ ...base, interlude: { type: 'custom', html: CARD } }),
+  };
+  for (const providerMode of ['external', 'sillytavern']) for (const [shape, raw] of Object.entries(replies)) {
+    const e = fixture({ settings: { providerMode, parallelSceneEnabled: false, promptOverrides: { guides: {}, pastime } }, responses: [raw] });
+    await e.c.generateDirectorPlan();
+    const log = e.settings.logHistory.at(-1), sent = e.requests[0].messages.map(message => message.content).join('\n');
+    assert.equal(e.requests.length, 1, 'no second request for the card'); assert.equal(e.randomCount, 0, 'the only leaf is fixed');
+    assert.equal(log.status, 'success', `${providerMode}:${shape} ${log.error || ''}`); assert.equal(e.saves, 1);
+    assert.deepEqual(plain(e.store.plan.interlude), { type: 'custom', item: 'p1', name: '菜单', html: CARD }, shape);
+    assert.deepEqual(plain(log.creativeOptions.customItem), { id: 'p1', name: '菜单' });
+    assert.equal(log.response, raw);
+    assert.ok(sent.includes('### 幕间拾趣：菜单\n\nCUSTOM_REQUIREMENT：写今晚铺子的菜单\n\n格式：\n两列'));
+    assert.match(sent, /leave it out of the JSON\. After the JSON object, write the card as HTML inside <qianmu-card>/);
+    assert.match(sent, /\[Final output\][^\n]*\n[^\n]*The one exception is this run's custom 幕间拾趣 card/);
+    assert.doesNotMatch(JSON.stringify(projectCreativeContinuity(e.store.plan)), /清汤|qianmu-card|custom/);
+  }
+  const e = fixture({ settings: { parallelSceneEnabled: false, promptOverrides: { guides: {}, pastime } }, responses: [JSON.stringify(base)] });
+  await e.c.generateDirectorPlan();
+  const log = e.settings.logHistory.at(-1);
+  assert.equal(log.status, 'error'); assert.equal(e.saves, 0); assert.equal(e.requests.length, 1);
+  assert.deepEqual(log.quality.issues.filter(issue => issue.field === 'interlude').map(issue => issue.reason), ['自定义拾趣没有交回内容']);
+  assert.equal(e.store.plan.original, true);
 });
 
 test('diary acceptance counts only Han characters in entry bodies, requires five complete distinct entries and never repairs shortfalls', async () => {

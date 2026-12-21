@@ -162,3 +162,8 @@
   #story-director-modal .sd-social-action { padding-inline: 6px; }
   #story-director-modal :is(.sd-fourth-wall-head, .sd-fourth-wall-reading) { padding: 13px; }
 }
+
+/* 自建的空白卡板：模型交回的 HTML 放在隔离的内嵌页里，与社交面板同高；全屏由卡角图标打开。 */
+#story-director-modal .sd-pastime-frame-wrap { overflow: hidden; border: 1px solid var(--sd-border); border-radius: 12px; }
+#story-director-modal .sd-pastime-frame { display: block; width: 100%; height: min(58vh, 520px); border: 0; background: #fff; }
+#story-director-modal .sd-creative-social .sd-pastime-full { margin-left: auto; }
