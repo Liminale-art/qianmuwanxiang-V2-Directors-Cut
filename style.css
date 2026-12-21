@@ -1,6 +1,6 @@
 @import url('./features/text-collection/qianmu-text-collection-floor.css');
-@import url('./features/creative/qianmu-creative-social.css?v=1.59.704');
-@import url('./features/font/qianmu-font-library.css?v=1.59.704');
+@import url('./features/creative/qianmu-creative-social.css?v=1.59.705');
+@import url('./features/font/qianmu-font-library.css?v=1.59.705');
 
 /* ============================================================
    千幕 (Qianmu)
@@ -5646,178 +5646,198 @@ html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm
 #story-director-modal .sd-coread-nav-gap { flex: 1 1 auto; }
 #story-director-modal.sd-coread-mode .sd-coread-main { flex: 1 1 auto; min-width: 0; padding: 22px 24px 26px; }
 
-#story-director-modal .sd-coread-home { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+/* ── 伴读首页（2026-12-21 按用户反馈重排）：块两两并排、一样高；首页窄于 620px 时一栏。卡片圆角跟着外观走 ── */
+#story-director-modal .sd-coread-homepage { container: coread-home / inline-size; }
+#story-director-modal .sd-coread-home { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
+@container coread-home (max-width: 619.98px) { #story-director-modal .sd-coread-home { grid-template-columns: minmax(0, 1fr); } }
 #story-director-modal .sd-coread-card {
   min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px;
-  padding: 14px 16px; border: 1px solid var(--sd-border); border-radius: 16px; background: var(--sd-card);
+  padding: 14px 16px; border: 1px solid var(--sd-border); border-radius: var(--qm-card-radius, 16px); background: var(--sd-card);
 }
-#story-director-modal .sd-coread-card > em, #story-director-modal .sd-coread-stat > em { font-style: normal; font-size: 12px; color: var(--sd-muted); letter-spacing: .04em; }
-#story-director-modal .sd-coread-card small, #story-director-modal .sd-coread-stat small { color: var(--sd-muted); font-size: 12px; }
-#story-director-modal .sd-coread-continue { grid-column: 1 / -1; flex-direction: row; gap: 16px; align-items: stretch; }
+#story-director-modal :is(.sd-coread-card > em, .sd-coread-card-head > em) { font-style: normal; font-size: 12px; color: var(--sd-muted); letter-spacing: .06em; }
+#story-director-modal .sd-coread-card small { color: var(--sd-muted); font-size: 12px; }
+#story-director-modal .sd-coread-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 24px; }
+#story-director-modal .sd-coread-card-note { font-size: 12px; color: var(--sd-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#story-director-modal .sd-coread-continue { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; gap: 16px; align-items: stretch; container: coread-continue / inline-size; }
 #story-director-modal .sd-coread-cover { flex: 0 0 92px; align-self: flex-start; border-radius: 9px; font-size: 12px; }
 #story-director-modal .sd-coread-continue-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 #story-director-modal .sd-coread-continue-main strong { font-size: 17px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 #story-director-modal .sd-coread-continue-main .sd-coread-open { margin-top: auto; align-self: flex-start; }
 #story-director-modal .sd-coread-empty { justify-content: center; align-items: center; min-height: 120px; }
-#story-director-modal .sd-coread-progress, #story-director-modal .sd-coread-bar {
-  display: block; height: 4px; border-radius: 999px; background: var(--sd-hairline); overflow: hidden;
+#story-director-modal .sd-coread-others { flex: 1 1 100%; display: flex; gap: 10px; overflow-x: auto; padding-top: 4px; scrollbar-width: none; }
+#story-director-modal .sd-coread-other { all: unset; flex: 0 0 56px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
+#story-director-modal .sd-coread-other .sd-reader-card-cover { border-radius: 6px; font-size: 9px; }
+#story-director-modal .sd-coread-other:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 2px; border-radius: 6px; }
+/* 卡宽时（用户 2026-12-21：别都挤在左边）：书名那一栏不再拉满，另外几本摆到右边、和封面的底边齐 */
+@container coread-continue (min-width: 680px) {
+  #story-director-modal .sd-coread-continue-main { flex: 1 1 0; max-width: 440px; }
+  #story-director-modal .sd-coread-others { flex: 0 0 auto; align-self: flex-end; margin-left: auto; padding-top: 0; gap: 14px; }
+  #story-director-modal .sd-coread-other { flex-basis: 66px; }
 }
-#story-director-modal .sd-coread-progress > span, #story-director-modal .sd-coread-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--sd-accent); }
-#story-director-modal .sd-coread-mini { display: flex; gap: 6px; margin-top: 4px; }
-#story-director-modal .sd-coread-mini span { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 0; border-radius: 10px; background: var(--sd-glass-weak); font-size: 11.5px; color: var(--sd-muted); }
-#story-director-modal .sd-coread-mini b { font-size: 17px; color: var(--sd-text); font-variant-numeric: tabular-nums; }
+#story-director-modal :is(.sd-coread-progress, .sd-coread-bar) { display: block; height: 4px; border-radius: 999px; background: var(--sd-hairline); overflow: hidden; }
+#story-director-modal :is(.sd-coread-progress, .sd-coread-bar) > span { display: block; height: 100%; border-radius: inherit; background: var(--sd-accent); }
 #story-director-modal .sd-coread-face {
   position: relative; flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; overflow: hidden;
   display: inline-flex; align-items: center; justify-content: center; background: var(--sd-glass); color: var(--sd-muted); font-size: 15px;
 }
 #story-director-modal .sd-coread-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
-#story-director-modal .sd-coread-pal-head { display: flex; align-items: center; gap: 12px; }
-#story-director-modal .sd-coread-pal-head > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-#story-director-modal .sd-coread-rank { display: flex; flex-direction: column; gap: 8px; }
-#story-director-modal .sd-coread-rank-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 8px; row-gap: 4px; font-size: 13px; }
-#story-director-modal .sd-coread-rank-row:not(:has(.sd-coread-face)) { grid-template-columns: minmax(0, 1fr) auto; }
-#story-director-modal .sd-coread-rank-row .sd-coread-face { width: 26px; height: 26px; font-size: 11px; grid-row: span 2; }
-#story-director-modal .sd-coread-rank-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#story-director-modal .sd-coread-rank-name i { color: var(--sd-accent); font-size: 11px; }
-#story-director-modal .sd-coread-rank-val { color: var(--sd-muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-#story-director-modal .sd-coread-rank-row .sd-coread-bar { grid-column: -3 / -1; height: 3px; }
-#story-director-modal .sd-coread-rank-row.is-top .sd-coread-rank-name { color: var(--sd-accent); font-weight: 600; }
 #story-director-modal .sd-coread-talk-line { margin: 0; display: flex; gap: 8px; font-size: 13px; line-height: 1.55; }
 #story-director-modal .sd-coread-talk-line b { flex: 0 0 auto; max-width: 6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sd-muted); font-weight: 500; }
 #story-director-modal .sd-coread-talk-line.is-pal b { color: var(--sd-accent); }
 #story-director-modal .sd-coread-talk-line span { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-#story-director-modal .sd-coread-calendar { grid-column: 1 / -1; }
-#story-director-modal .sd-coread-heat {
-  display: grid; grid-template-columns: repeat(var(--weeks), minmax(0, 1fr)); grid-template-rows: repeat(7, auto); gap: 3px;
-}
-#story-director-modal .sd-coread-heat i { grid-column: calc(var(--c) + 1); grid-row: calc(var(--r) + 1); aspect-ratio: 1; border-radius: 3px; background: var(--sd-hairline); }
-#story-director-modal .sd-coread-heat i[data-level="-1"] { background: transparent; }
-#story-director-modal .sd-coread-heat i[data-level="1"] { background: color-mix(in srgb, var(--sd-accent) 28%, transparent); }
-#story-director-modal .sd-coread-heat i[data-level="2"] { background: color-mix(in srgb, var(--sd-accent) 50%, transparent); }
-#story-director-modal .sd-coread-heat i[data-level="3"] { background: color-mix(in srgb, var(--sd-accent) 74%, transparent); }
-#story-director-modal .sd-coread-heat i[data-level="4"] { background: var(--sd-accent); }
-#story-director-modal .sd-coread-heat i[data-today] { outline: 1.5px solid var(--sd-accent); outline-offset: 1px; }
-#story-director-modal .sd-coread-heat i[data-day] { cursor: pointer; }
-#story-director-modal .sd-coread-heat i.on { outline: 2px solid var(--sd-text); outline-offset: 1px; }
-#story-director-modal .sd-coread-heat-day { margin: 2px 0 0; min-height: 1.4em; font-size: 12.5px; color: var(--sd-muted); font-variant-numeric: tabular-nums; }
-/* 首页整理：右上角一个笔形按钮；整理时每块上面一条工具，藏起来的块变淡 */
-#story-director-modal .sd-coread-home-head { grid-column: 1 / -1; display: flex; justify-content: flex-end; margin-bottom: -6px; }
-#story-director-modal .sd-coread-home-edit, #story-director-modal .sd-coread-card-tools button {
-  display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 28px; padding: 0 !important; margin: 0 !important;
-  border: 1px solid var(--sd-hairline) !important; border-radius: 9px !important; background: transparent !important; color: var(--sd-muted) !important; cursor: pointer; box-shadow: none !important; font-size: 12px;
-}
-#story-director-modal .sd-coread-home-edit:hover, #story-director-modal .sd-coread-card-tools button:hover:not(:disabled) { color: var(--sd-text) !important; background: var(--sd-glass) !important; }
-#story-director-modal .sd-coread-home-edit.active { color: var(--sd-accent) !important; border-color: var(--sd-accent) !important; }
-#story-director-modal .sd-coread-card-tools button:disabled { opacity: .3; cursor: default; }
+
+/* 整理：每块上面一条工具，藏起来的块变淡；整理首页的小钮在第一块的右上角（一块都没显示时单独一行靠右） */
 #story-director-modal .sd-coread-slot { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-#story-director-modal .sd-coread-slot-continue, #story-director-modal .sd-coread-slot-calendar { grid-column: 1 / -1; }
+#story-director-modal .sd-coread-slot.is-wide { grid-column: 1 / -1; }
+#story-director-modal .sd-coread-slot > .sd-coread-card { flex: 1 1 auto; }
 #story-director-modal .sd-coread-card-tools { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sd-muted); }
 #story-director-modal .sd-coread-card-tools span { flex: 1 1 auto; }
 #story-director-modal .sd-coread-slot.is-hidden > .sd-coread-card { opacity: .35; }
 #story-director-modal .sd-coread-placeholder { min-height: 64px; border-style: dashed; background: transparent; }
 #story-director-modal .sd-coread-home.is-editing .sd-coread-card { pointer-events: none; }
-#story-director-modal .sd-coread-statspage { display: flex; flex-direction: column; gap: 14px; }
-#story-director-modal .sd-coread-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-#story-director-modal .sd-coread-stat {
-  display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 14px;
-  border: 1px solid var(--sd-border); background: var(--sd-card); min-width: 0;
+#story-director-modal .sd-coread-home-head { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+#story-director-modal .sd-coread-slot.is-first { position: relative; }
+#story-director-modal .sd-coread-slot.is-first > .sd-coread-home-edit { position: absolute; top: 10px; right: 10px; z-index: 4; }
+#story-director-modal .sd-coread-home.is-editing .sd-coread-slot.is-first > .sd-coread-home-edit { top: 0; right: 0; }
+#story-director-modal .sd-coread-home.is-editing .sd-coread-slot.is-first > .sd-coread-card-tools { padding-right: 36px; }
+#story-director-modal .sd-coread-home-edit, #story-director-modal .sd-coread-card-tools button {
+  display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 28px; padding: 0 !important; margin: 0 !important;
+  border: 1px solid var(--sd-hairline) !important; border-radius: 9px !important; background: transparent !important; color: var(--sd-muted) !important; cursor: pointer; box-shadow: none !important; font-size: 12px;
 }
-#story-director-modal .sd-coread-stat strong { font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 640px) {
-  #story-director-modal.sd-coread-mode .sd-window { flex-direction: column-reverse; }
-  #story-director-modal .sd-coread-nav {
-    flex: 0 0 auto; flex-direction: row; gap: 2px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
-    border-right: 0; border-top: 1px solid var(--sd-hairline);
-  }
-  #story-director-modal .sd-coread-nav-tab { min-height: 48px; font-size: 11px; }
-  #story-director-modal .sd-coread-nav-tab i { font-size: 16px; }
-  #story-director-modal .sd-coread-nav-gap { display: none; }
-  #story-director-modal.sd-coread-mode .sd-coread-main { padding: 16px 14px 20px; }
-  #story-director-modal.sd-coread-mode .sd-reader-import-fab { bottom: 84px; right: 18px; }
-  #story-director-modal .sd-coread-home { grid-template-columns: minmax(0, 1fr); }
-  #story-director-modal .sd-coread-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #story-director-modal .sd-coread-day-cover:nth-child(2) { display: none; }
-}
-/* R7 首页：标题「幕伴」、宽块占满一行、在读的另几本、阅读目标圆环、月历、读过的书（书脊）、摘句、最近书友 */
-#story-director-modal .sd-coread-home-head { justify-content: space-between; align-items: center; margin-bottom: 0; }
-#story-director-modal .sd-coread-home-title { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: .12em; color: var(--sd-text); }
-#story-director-modal .sd-coread-slot { min-width: 0; }
-#story-director-modal .sd-coread-slot.is-wide { grid-column: 1 / -1; }
-/* 单格的块（阅读目标、摘句、留话、书友）落单时往前补空位；整理时按真实顺序排，不补。 */
-#story-director-modal .sd-coread-home:not(.is-editing) { grid-auto-flow: row dense; }
-#story-director-modal .sd-coread-day.has:not(:has(.sd-coread-day-books)) .sd-coread-day-n::after { content: ''; display: block; width: 4px; height: 4px; margin: 3px auto 0; border-radius: 50%; background: var(--sd-accent); }
-#story-director-modal .sd-coread-continue { flex-wrap: wrap; }
-#story-director-modal .sd-coread-others { flex: 1 1 100%; display: flex; gap: 10px; overflow-x: auto; padding-top: 4px; scrollbar-width: none; }
-#story-director-modal .sd-coread-other { all: unset; flex: 0 0 56px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
-#story-director-modal .sd-coread-other .sd-reader-card-cover { border-radius: 6px; font-size: 9px; }
-#story-director-modal .sd-coread-other:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 2px; border-radius: 6px; }
-#story-director-modal .sd-coread-goal-step button, #story-director-modal .sd-coread-month-head button, #story-director-modal .sd-coread-span button, #story-director-modal .sd-coread-to-rank {
+#story-director-modal .sd-coread-home-edit { width: 28px; border-color: transparent !important; }
+#story-director-modal .sd-coread-home-edit:not(.active) > * { transform: rotate(90deg); }
+#story-director-modal .sd-coread-home-edit:hover, #story-director-modal .sd-coread-card-tools button:hover:not(:disabled) { color: var(--sd-text) !important; background: var(--sd-glass) !important; }
+#story-director-modal .sd-coread-home-edit.active { color: var(--sd-accent) !important; border-color: var(--sd-accent) !important; }
+#story-director-modal .sd-coread-card-tools button:disabled { opacity: .3; cursor: default; }
+#story-director-modal :is(.sd-coread-slot-continue.is-first .sd-coread-continue-main, .sd-coread-slot-talk.is-first .sd-coread-talk > em, .sd-coread-slot-pals.is-first .sd-coread-pal-now,
+  .sd-coread-slot-shelfline.is-first .sd-coread-span, .sd-coread-slot-calendar.is-first :is(.sd-coread-month-head, .sd-coread-dayinfo-date)) { padding-right: 32px; }
+#story-director-modal .sd-coread-slot-today.is-first .sd-coread-dial-chip { right: 46px; }
+#story-director-modal :is(.sd-coread-goal-step, .sd-coread-month-head, .sd-coread-span) > button {
   display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 28px; padding: 0 10px !important; margin: 0 !important;
   border: 1px solid var(--sd-hairline) !important; border-radius: 9px !important; background: transparent !important; color: var(--sd-muted) !important; cursor: pointer; box-shadow: none !important; font-size: 12px;
 }
-#story-director-modal :is(.sd-coread-goal-step, .sd-coread-month-head) button:disabled { opacity: .3; cursor: default; }
-#story-director-modal .sd-coread-span button[aria-pressed="true"] { color: var(--sd-accent) !important; border-color: var(--sd-accent) !important; }
-#story-director-modal .sd-coread-month-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-#story-director-modal .sd-coread-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-#story-director-modal .sd-coread-wd { text-align: center; font-size: 11px; color: var(--sd-muted); }
-#story-director-modal .sd-coread-day {
-  all: unset; box-sizing: border-box; position: relative; min-width: 0; min-height: 46px; padding: 3px; border-radius: 8px; cursor: pointer;
-  display: flex; flex-direction: column; align-items: stretch; gap: 2px; background: var(--sd-glass-weak); color: var(--sd-muted);
-}
-#story-director-modal .sd-coread-day.has { color: var(--sd-text); }
-#story-director-modal .sd-coread-day.is-today { box-shadow: inset 0 0 0 1.5px var(--sd-accent); }
-#story-director-modal .sd-coread-day:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 1px; }
-#story-director-modal .sd-coread-day-n { font-size: 11px; font-variant-numeric: tabular-nums; }
-#story-director-modal .sd-coread-day-books { display: flex; gap: 2px; justify-content: center; }
-#story-director-modal .sd-coread-day-cover { position: relative; flex: 0 0 auto; width: 18px; aspect-ratio: 3 / 4; border-radius: 2px; overflow: hidden; }
-#story-director-modal .sd-coread-day-cover .sd-reader-cover-ph { padding: 0; font-size: 0; }
+#story-director-modal :is(.sd-coread-goal-step, .sd-coread-month-head) > button:disabled { opacity: .3; cursor: default; }
 #story-director-modal .sd-coread-span { display: flex; gap: 6px; }
+#story-director-modal .sd-coread-span > button[aria-pressed="true"] { color: var(--sd-accent) !important; border-color: var(--sd-accent) !important; }
 #story-director-modal .sd-coread-spine-empty { margin: 4px 0; font-size: 13px; color: var(--sd-muted); }
-#story-director-modal .sd-coread-to-rank { align-self: flex-start; }
-/* ── 伴读首页 2026-12-02（用户反馈）：表盘式阅读目标、书友（最近那位＋前十名的榜）、月历（挑年月、印记的样子、点格放大、当天小字）、立体书架 ── */
-#story-director-modal .sd-coread-home:not(.is-editing) { grid-auto-flow: row; }
-/* 当天／翻开那本书下面的小字：每本书一行（书名在左、时长在右、字数小一点），下面一排小标签 */
-#story-director-modal .sd-coread-dayinfo { display: flex; flex-direction: column; gap: 6px; min-height: 22px; margin-top: 4px; padding-top: 10px; border-top: 1px dashed var(--sd-hairline); font-size: 13px; }
+
+/* 阅读目标（照收音机样图）：一个大圆，圆心就在读数的正中，上下被卡片边截断；左边一段是色带、刻度与分钟，指针从左边横进来；连续几天在右上角。
+   卡片的高由所在那一行定（并排的留话更高时跟着高），表盘按卡片的高缩放（视框 340×200，圆心 212,100）。
+   读数（--cx）比卡片正中偏右一点，好让左边的表和右边那圈刻度离卡边一样远；卡片窄时往右让，左边的表不被截掉。 */
+/* 卡片保持 flex：块级的尺寸容器只靠 min-height 撑高时，Chrome 把 cqh 算成 0。 */
+#story-director-modal .sd-coread-card.sd-coread-today { --cx: max(50cqw + 22cqh, 110cqh); position: relative; min-height: 196px; padding: 0; overflow: hidden; container: coread-today / size; }
+#story-director-modal .sd-coread-dial { position: absolute; top: 0; left: calc(var(--cx) - 106cqh); width: 170cqh; height: 100cqh; pointer-events: none; }
+#story-director-modal .sd-coread-dial-track { fill: color-mix(in srgb, var(--sd-text) 6%, transparent); }
+#story-director-modal .sd-coread-dial-left { fill: color-mix(in srgb, var(--sd-accent) 24%, transparent); }
+#story-director-modal .sd-coread-dial-read { fill: var(--sd-accent); }
+#story-director-modal .sd-coread-dial-goal { stroke: var(--sd-text); stroke-width: 1.4; opacity: .5; }
+#story-director-modal .sd-coread-dial-ticks line { stroke: var(--sd-muted); stroke-width: 1; stroke-linecap: round; opacity: .55; }
+#story-director-modal .sd-coread-dial-ticks line.is-major { stroke-width: 1.6; opacity: .9; }
+#story-director-modal .sd-coread-dial-ticks line.is-void { opacity: .18; }
+#story-director-modal .sd-coread-dial-ticks line.is-over { opacity: .28; }
+#story-director-modal .sd-coread-dial-rim line { stroke: var(--sd-muted); stroke-width: 1; stroke-linecap: round; opacity: .2; }
+#story-director-modal .sd-coread-dial-rim line.is-major { stroke-width: 1.6; opacity: .34; }
+#story-director-modal .sd-coread-dial-labels text { fill: var(--sd-muted); font-size: 11px; text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; }
+#story-director-modal .sd-coread-dial-labels text.is-goal { fill: var(--sd-accent); font-weight: 700; }
+#story-director-modal .sd-coread-dial-labels text.is-over { fill-opacity: .55; }
+#story-director-modal .sd-coread-dial-pointer path { fill: var(--sd-text); }
+#story-director-modal .sd-coread-dial-pointer line { stroke: var(--sd-text); stroke-width: 1.2; stroke-linecap: round; }
+#story-director-modal .sd-coread-dial-pointer line.is-cursor { stroke-width: 2.2; }
+/* 读数按自身的宽排（不受 left 之后剩下的宽限制，否则窄卡上目标那一行会折下去），中心对着圆心 */
+#story-director-modal .sd-coread-dial-main { position: absolute; top: 50%; left: var(--cx); translate: -50% -50%; width: max-content; display: flex; flex-direction: column; align-items: center; gap: 7px; white-space: nowrap; text-align: center; }
+#story-director-modal .sd-coread-dial-chip { position: absolute; top: 12px; right: 14px; z-index: 1; display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--sd-hairline); font-size: 11.5px; color: var(--sd-text); font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--qm-surface, var(--sd-card)) 86%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+#story-director-modal .sd-coread-dial-chip i { width: 6px; height: 6px; border-radius: 50%; background: var(--sd-accent); box-shadow: 0 0 6px color-mix(in srgb, var(--sd-accent) 70%, transparent); }
+#story-director-modal .sd-coread-dial-label { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px !important; color: var(--sd-muted); letter-spacing: .08em; }
+#story-director-modal .sd-coread-dial-label span { font-size: 10.5px; letter-spacing: .16em; opacity: .75; }
+#story-director-modal .sd-coread-dial-num { padding: 1px 22px 3px; border-radius: 999px; background: color-mix(in srgb, var(--sd-text) 6%, transparent); font-size: 48px; line-height: 1.12; font-weight: 600; color: var(--sd-text); font-variant-numeric: tabular-nums; letter-spacing: .03em; }
+#story-director-modal .sd-coread-dial-num .is-pad { color: var(--sd-muted); opacity: .42; }
+#story-director-modal .sd-coread-today.is-reached .sd-coread-dial-num { background: color-mix(in srgb, var(--sd-accent) 16%, transparent); }
+#story-director-modal .sd-coread-dial-foot { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+#story-director-modal .sd-coread-goal-step { display: inline-flex; align-items: center; gap: 2px; }
+#story-director-modal .sd-coread-goal-step b { padding: 0 6px; font-size: 14px; font-weight: 600; color: var(--sd-accent); font-variant-numeric: tabular-nums; }
+#story-director-modal .sd-coread-goal-step > button { min-width: 24px; height: 24px; padding: 0 !important; border-color: transparent !important; font-size: 11px; }
+#story-director-modal .sd-coread-goal-step > button:hover:not(:disabled) { color: var(--sd-text) !important; border-color: var(--sd-hairline) !important; }
+
+/* 月历（用户 2026-12-21）：方格；今天的日期垫一枚强调色的圆，有印记的那天日期是强调色；选中的一格只描一圈细的强调色、不放大。
+   卡宽时那一天的明细在右边，窄时在下面；年月在点标题弹出的小窗里挑。 */
+#story-director-modal .sd-coread-calendar { grid-column: 1 / -1; overflow: visible; container: coread-cal / inline-size; }
+#story-director-modal .sd-coread-cal { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 12px; }
+#story-director-modal .sd-coread-cal-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; width: 100%; max-width: 420px; justify-self: center; }
+#story-director-modal .sd-coread-month-head { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#story-director-modal .sd-coread-month-head > button.sd-coread-month-title { gap: 6px; height: 30px; padding: 0 12px !important; border-color: transparent !important; color: var(--sd-text) !important; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#story-director-modal .sd-coread-month-head > button.sd-coread-month-title:is(:hover, .active) { border-color: var(--sd-hairline) !important; }
+#story-director-modal .sd-coread-month-title i { font-size: 9px; color: var(--sd-muted); transition: transform .25s ease; }
+#story-director-modal .sd-coread-month-title.active i { transform: rotate(180deg); }
+#story-director-modal .sd-coread-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+#story-director-modal .sd-coread-wd { text-align: center; font-size: 11px; color: var(--sd-muted); padding-bottom: 2px; }
+#story-director-modal .sd-coread-day {
+  all: unset; box-sizing: border-box; position: relative; min-width: 0; aspect-ratio: 1; padding: 4px; border-radius: 9px; cursor: pointer;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 2px;
+  background: color-mix(in srgb, var(--sd-text) 4%, transparent); color: var(--sd-muted); transition: background .2s ease, box-shadow .2s ease;
+}
+#story-director-modal .sd-coread-day:hover { background: color-mix(in srgb, var(--sd-text) 8%, transparent); }
+#story-director-modal .sd-coread-day.has { color: var(--sd-text); }
+#story-director-modal .sd-coread-day.on { background: color-mix(in srgb, var(--sd-accent) 8%, transparent); box-shadow: inset 0 0 0 1px var(--sd-accent); }
+#story-director-modal .sd-coread-day:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 1px; }
+#story-director-modal .sd-coread-day-n { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 18px; height: 18px; padding: 0 3px; border-radius: 999px; font-size: 11px; line-height: 1; font-variant-numeric: tabular-nums; }
+#story-director-modal .sd-coread-day.has-mark .sd-coread-day-n { color: var(--sd-accent); font-weight: 700; }
+#story-director-modal .sd-coread-day.is-today .sd-coread-day-n { background: var(--sd-accent); color: var(--sd-check-mark, #fff); font-weight: 600; }
+#story-director-modal .sd-coread-day.has:not(:has(.sd-coread-day-books))::after { content: ''; position: absolute; left: 50%; bottom: 24%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--sd-accent); opacity: .75; }
+#story-director-modal .sd-coread-day-books { align-self: center; display: flex; gap: 2px; justify-content: center; }
+#story-director-modal .sd-coread-day-cover { position: relative; flex: 0 0 auto; width: 18px; aspect-ratio: 3 / 4; border-radius: 2px; overflow: hidden; box-shadow: 0 1px 2px rgba(0, 0, 0, .14); }
+#story-director-modal .sd-coread-day-cover .sd-reader-cover-ph { padding: 0; font-size: 0; }
+/* 那一天／翻开那本书的明细：每本书一行（书名在左、时长在右、字数小一点），下面一排小标签；印记的标签是一枚小印 */
+#story-director-modal .sd-coread-dayinfo { display: flex; flex-direction: column; gap: 7px; min-width: 0; min-height: 22px; padding-top: 12px; border-top: 1px dashed var(--sd-hairline); font-size: 13px; }
 #story-director-modal .sd-coread-dayinfo[hidden] { display: none; }
+/* 月历旁边一栏：上面是那一天，下面一行这个月读了几天、多久、多少字 */
+#story-director-modal .sd-coread-cal-side { box-sizing: border-box; width: 100%; max-width: 420px; justify-self: center; display: flex; flex-direction: column; gap: 14px; min-width: 0; padding-top: 12px; border-top: 1px dashed var(--sd-hairline); }
+#story-director-modal .sd-coread-cal-side > .sd-coread-dayinfo { padding-top: 0; border-top: 0; }
+#story-director-modal .sd-coread-monthsum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding-top: 10px; border-top: 1px solid var(--sd-hairline); font-size: 12px; color: var(--sd-muted); font-variant-numeric: tabular-nums; }
+#story-director-modal .sd-coread-monthsum b { font-weight: 600; color: var(--sd-text); letter-spacing: .04em; }
+#story-director-modal .sd-coread-dayinfo-date { display: flex; align-items: baseline; gap: 10px; margin-bottom: 2px; }
+#story-director-modal .sd-coread-dayinfo-date b { font-size: 15px; font-weight: 600; color: var(--sd-text); font-variant-numeric: tabular-nums; }
+#story-director-modal .sd-coread-dayinfo-date span { font-size: 12px; color: var(--sd-muted); }
 #story-director-modal .sd-coread-dayrow { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 #story-director-modal .sd-coread-dayrow b { flex: 1 1 auto; min-width: 0; font-weight: 600; color: var(--sd-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #story-director-modal .sd-coread-dayrow span { flex: 0 0 auto; color: var(--sd-accent); font-variant-numeric: tabular-nums; }
 #story-director-modal .sd-coread-dayrow small { flex: 0 0 auto; min-width: 4.5em; text-align: right; font-size: 11.5px; font-variant-numeric: tabular-nums; }
 #story-director-modal .sd-coread-dayinfo-none { margin: 0; color: var(--sd-muted); font-size: 12.5px; }
-#story-director-modal .sd-coread-mtags { display: flex; flex-wrap: wrap; gap: 6px; }
-#story-director-modal .sd-coread-mtag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; line-height: 18px; color: var(--mc); background: color-mix(in srgb, var(--mc) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mc) 30%, transparent); }
-#story-director-modal .sd-coread-mtag::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
-#story-director-modal .sd-coread-mtag.is-plain { --mc: var(--sd-muted); }
-#story-director-modal .sd-coread-mtag.is-plain::before { display: none; }
+#story-director-modal .sd-coread-mtags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+#story-director-modal .sd-coread-mtag { display: inline-flex; align-items: center; padding: 0 7px; border-radius: 3px; font-size: 11.5px; line-height: 20px; letter-spacing: .12em; color: var(--sd-accent); background: color-mix(in srgb, var(--sd-accent) 7%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sd-accent) 55%, transparent); }
+#story-director-modal .sd-coread-mtag.is-plain { padding: 0 9px; border-radius: 999px; letter-spacing: 0; color: var(--sd-muted); background: color-mix(in srgb, var(--sd-text) 5%, transparent); box-shadow: inset 0 0 0 1px var(--sd-hairline); }
+@container coread-cal (min-width: 600px) {
+  #story-director-modal .sd-coread-cal { grid-template-columns: minmax(0, clamp(400px, 48%, 480px)) minmax(0, 1fr); column-gap: 26px; align-items: stretch; }
+  #story-director-modal .sd-coread-cal-main { max-width: none; justify-self: stretch; }
+  #story-director-modal .sd-coread-cal-side { max-width: none; justify-self: stretch; padding: 4px 0 4px 26px; border-top: 0; border-left: 1px solid var(--sd-hairline); }
+  #story-director-modal .sd-coread-monthsum { margin-top: auto; }
+}
+/* 年月小窗：浮在月历上面，点标题开合；挑了月份、点别处或按 Esc 收起 */
+#story-director-modal .sd-coread-slot:has(.sd-coread-monthpick) { position: relative; z-index: 6; }
+#story-director-modal .sd-coread-monthpick {
+  position: absolute; top: calc(100% + 6px); left: 50%; z-index: 20; translate: -50% 0; box-sizing: border-box; width: 248px;
+  display: flex; flex-direction: column; gap: 10px; padding: 12px; color: var(--sd-text);
+  border: 1px solid var(--sd-border); border-radius: var(--qm-card-radius, 14px); background: var(--qm-surface, var(--sd-sticky-bg)); box-shadow: 0 12px 32px rgba(0, 0, 0, .16);
+  animation: sd-coread-pop .18s ease;
+}
+@keyframes sd-coread-pop { from { opacity: 0; transform: translateY(-4px); } }
+#story-director-modal .sd-coread-monthpick-year { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#story-director-modal .sd-coread-monthpick-year strong { flex: 1 1 auto; text-align: center; font-size: 14px; font-variant-numeric: tabular-nums; }
+#story-director-modal :is(.sd-coread-monthpick-year, .sd-coread-monthpick-grid) button { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 8px; color: var(--sd-text); font-size: 13px; }
+#story-director-modal .sd-coread-monthpick-year button { width: 28px; height: 28px; color: var(--sd-muted); }
+#story-director-modal .sd-coread-monthpick-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+#story-director-modal .sd-coread-monthpick-grid button { height: 34px; font-variant-numeric: tabular-nums; }
+#story-director-modal :is(.sd-coread-monthpick-year, .sd-coread-monthpick-grid) button:hover:not(:disabled) { background: color-mix(in srgb, var(--sd-text) 7%, transparent); }
+#story-director-modal .sd-coread-monthpick-grid button.on { color: var(--sd-accent); box-shadow: inset 0 0 0 1px var(--sd-accent); font-weight: 600; }
+#story-director-modal :is(.sd-coread-monthpick-year, .sd-coread-monthpick-grid) button:disabled { opacity: .3; cursor: default; }
+#story-director-modal :is(.sd-coread-monthpick-year, .sd-coread-monthpick-grid) button:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 1px; }
 
-/* 阅读目标：表盘在左边贴着卡片边，右边数字 */
-#story-director-modal .sd-coread-card.sd-coread-today { position: relative; flex-direction: row; align-items: stretch; min-height: 176px; padding: 0; overflow: hidden; }
-#story-director-modal .sd-coread-dial { flex: 0 0 auto; width: 147px; height: 176px; align-self: center; overflow: hidden; }
-#story-director-modal .sd-coread-dial-ticks line { stroke: var(--sd-muted); stroke-width: 1.2; stroke-linecap: round; opacity: .45; }
-#story-director-modal .sd-coread-dial-ticks line.is-major { stroke-width: 1.8; opacity: .8; }
-#story-director-modal .sd-coread-dial-ticks line.is-over { opacity: .2; }
-#story-director-modal .sd-coread-dial-read { fill: var(--sd-accent); }
-#story-director-modal .sd-coread-dial-left { fill: color-mix(in srgb, var(--sd-accent) 28%, transparent); }
-#story-director-modal .sd-coread-dial-labels text { fill: var(--sd-muted); font-size: 10.5px; font-style: italic; text-anchor: middle; dominant-baseline: middle; font-variant-numeric: tabular-nums; }
-#story-director-modal .sd-coread-dial-needle { stroke: var(--sd-text); stroke-width: 2; stroke-linecap: round; }
-#story-director-modal .sd-coread-dial-tip { fill: var(--sd-text); }
-#story-director-modal .sd-coread-dial-main { position: relative; flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 6px; padding: 18px 18px 16px 6px; }
-#story-director-modal .sd-coread-dial-chip { position: absolute; top: 12px; right: 14px; display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--sd-hairline); font-size: 11.5px; color: var(--sd-text); font-variant-numeric: tabular-nums; }
-#story-director-modal .sd-coread-dial-chip i { width: 6px; height: 6px; border-radius: 50%; background: var(--sd-accent); box-shadow: 0 0 6px color-mix(in srgb, var(--sd-accent) 70%, transparent); }
-#story-director-modal .sd-coread-dial-label { display: flex; align-items: baseline; gap: 6px; font-size: 13px !important; color: var(--sd-muted); letter-spacing: .06em; }
-#story-director-modal .sd-coread-dial-label span { font-size: 10px; letter-spacing: .14em; opacity: .8; }
-#story-director-modal .sd-coread-dial-num { padding: 2px 20px 4px; border-radius: 999px; background: color-mix(in srgb, var(--sd-text) 7%, transparent); font-size: 46px; line-height: 1.12; font-weight: 600; color: var(--sd-text); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
-#story-director-modal .sd-coread-dial-num .is-pad { color: var(--sd-muted); opacity: .45; }
-#story-director-modal .sd-coread-today.is-reached .sd-coread-dial-num { background: color-mix(in srgb, var(--sd-accent) 16%, transparent); }
-#story-director-modal .sd-coread-dial-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-#story-director-modal .sd-coread-goal-step { display: inline-flex; align-items: center; gap: 2px; }
-#story-director-modal .sd-coread-goal-step b { padding: 0 6px; font-size: 14px; font-weight: 600; color: var(--sd-accent); font-variant-numeric: tabular-nums; }
-#story-director-modal .sd-coread-goal-step button { min-width: 24px; height: 24px; padding: 0 !important; border-color: transparent !important; font-size: 11px; }
-#story-director-modal .sd-coread-goal-step button:hover:not(:disabled) { color: var(--sd-text) !important; border-color: var(--sd-hairline) !important; }
-
-/* 书友：一行最近那位；底部中间一个小箭头展开前十名的榜 */
+/* 书友：最近那位一行；底部中间一个小箭头展开前十名的榜。展开时最近那一行收起来，领奖台就是卡片的头；收起再回来 */
 #story-director-modal .sd-coread-card.sd-coread-pals { gap: 0; padding-bottom: 4px; }
-#story-director-modal .sd-coread-pal-now { display: flex; align-items: center; gap: 14px; min-height: 56px; }
+#story-director-modal .sd-coread-pal-fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .42s cubic-bezier(.22, 1, .36, 1), opacity .3s ease; }
+#story-director-modal .sd-coread-pal-fold-in { min-height: 0; overflow: hidden; }
+#story-director-modal .sd-coread-pals.is-open .sd-coread-pal-fold { grid-template-rows: 0fr; opacity: 0; }
+#story-director-modal .sd-coread-pal-now { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 4px 0 4px 4px; }
 #story-director-modal .sd-coread-pal-now > .sd-coread-face { width: 56px; height: 56px; font-size: 20px; box-shadow: 0 0 0 2px var(--sd-card), 0 0 0 3px color-mix(in srgb, var(--sd-accent) 45%, transparent); }
 #story-director-modal .sd-coread-pal-info { flex: 1 1 auto; min-width: 0; height: 56px; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
 #story-director-modal .sd-coread-pal-info strong { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -5829,12 +5849,13 @@ html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm
 #story-director-modal .sd-coread-pals.is-open .sd-coread-board { grid-template-rows: 1fr; }
 #story-director-modal .sd-coread-board-inner { min-height: 0; overflow: hidden; }
 #story-director-modal .sd-coread-board-toggle { all: unset; align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 22px; margin-top: 2px; border-radius: 999px; color: var(--sd-muted); cursor: pointer; }
-#story-director-modal .sd-coread-board-toggle:hover { color: var(--sd-text); background: var(--sd-glass-weak); }
+#story-director-modal .sd-coread-board-toggle:hover { color: var(--sd-text); background: color-mix(in srgb, var(--sd-text) 6%, transparent); }
 #story-director-modal .sd-coread-board-toggle:focus-visible { outline: 2px solid var(--sd-accent); }
 #story-director-modal .sd-coread-board-toggle i { font-size: 11px; transition: transform .35s ease; }
 #story-director-modal .sd-coread-pals.is-open .sd-coread-board-toggle i { transform: rotate(180deg); }
 /* 领奖台：二、一、三；台子上写着名次 */
-#story-director-modal .sd-coread-podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 6px; max-width: 420px; margin: 18px auto 0; }
+#story-director-modal .sd-coread-podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 6px; max-width: 420px; margin: 18px auto 0; transition: margin-top .42s cubic-bezier(.22, 1, .36, 1); }
+#story-director-modal .sd-coread-pals.is-open .sd-coread-podium { margin-top: 8px; }
 #story-director-modal .sd-coread-podium-col { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; text-align: center; }
 #story-director-modal .sd-coread-podium-face { position: relative; margin-bottom: 4px; }
 #story-director-modal .sd-coread-podium-face .sd-coread-face { width: 48px; height: 48px; box-shadow: 0 0 0 2px var(--sd-card), 0 0 0 3.5px var(--pc, var(--sd-hairline)); }
@@ -5855,43 +5876,14 @@ html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm
 #story-director-modal .sd-coread-podium-col.is-3 .sd-coread-podium-step span { font-size: 24px; }
 #story-director-modal .sd-coread-podium-col.is-empty { visibility: hidden; }
 #story-director-modal .sd-coread-board-list { display: flex; flex-direction: column; gap: 6px; padding: 10px 0 6px; border-top: 1px solid var(--sd-hairline); }
-#story-director-modal .sd-coread-board-row { position: relative; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 14px 6px 66px; border-radius: 12px; background: var(--sd-glass-weak); overflow: hidden; }
+#story-director-modal .sd-coread-board-row { position: relative; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 14px 6px 66px; border-radius: 12px; background: color-mix(in srgb, var(--sd-text) 4%, transparent); overflow: hidden; }
 #story-director-modal .sd-coread-board-n { position: absolute; left: 6px; bottom: -9px; font-size: 42px; letter-spacing: -.04em; font-weight: 800; line-height: 1; color: color-mix(in srgb, var(--sd-text) 14%, transparent); font-variant-numeric: tabular-nums; pointer-events: none; }
 #story-director-modal .sd-coread-board-row .sd-coread-face { width: 34px; height: 34px; font-size: 13px; }
 #story-director-modal .sd-coread-board-row strong { flex: 1 1 auto; min-width: 0; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #story-director-modal .sd-coread-board-row small b { color: var(--sd-text); font-size: 14px; font-variant-numeric: tabular-nums; }
 
-/* 月历：点年月挑年份月份；印记不写字，各有各的样子；点一格放大，点别处收回 */
-#story-director-modal .sd-coread-calendar { overflow: visible; }
-#story-director-modal .sd-coread-month-head button.sd-coread-month-title { gap: 6px; height: 30px; padding: 0 12px !important; border-color: transparent !important; color: var(--sd-text) !important; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
-#story-director-modal .sd-coread-month-head button.sd-coread-month-title i { font-size: 9px; color: var(--sd-muted); transition: transform .25s ease; }
-#story-director-modal .sd-coread-month-head button.sd-coread-month-title:hover, #story-director-modal .sd-coread-month-head button.sd-coread-month-title.active { border-color: var(--sd-hairline) !important; }
-#story-director-modal .sd-coread-month-title.active i { transform: rotate(180deg); }
-#story-director-modal .sd-coread-monthpick { display: flex; flex-direction: column; gap: 10px; padding: 6px 0 4px; animation: sd-coread-fade .22s ease; }
-#story-director-modal .sd-coread-monthpick-year { display: flex; align-items: center; justify-content: center; gap: 18px; }
-#story-director-modal .sd-coread-monthpick-year strong { min-width: 5em; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
-#story-director-modal .sd-coread-monthpick-year button, #story-director-modal .sd-coread-monthpick-grid button { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 10px; color: var(--sd-text); font-size: 13px; }
-#story-director-modal .sd-coread-monthpick-year button { width: 30px; height: 30px; color: var(--sd-muted); }
-#story-director-modal .sd-coread-monthpick-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-#story-director-modal .sd-coread-monthpick-grid button { height: 40px; background: var(--sd-glass-weak); font-variant-numeric: tabular-nums; }
-#story-director-modal :is(.sd-coread-monthpick-year, .sd-coread-monthpick-grid) button:hover:not(:disabled) { background: var(--sd-glass); }
-#story-director-modal .sd-coread-monthpick-grid button.on { color: var(--sd-accent); box-shadow: inset 0 0 0 1.5px var(--sd-accent); font-weight: 600; }
-#story-director-modal :is(.sd-coread-monthpick-year, .sd-coread-monthpick-grid) button:disabled { opacity: .3; cursor: default; }
-#story-director-modal .sd-coread-month[hidden] { display: none; }
-@keyframes sd-coread-fade { from { opacity: 0; transform: translateY(-4px); } }
-#story-director-modal .sd-coread-day { transition: transform .32s cubic-bezier(.34, 1.56, .64, 1), box-shadow .25s ease, background .2s ease; }
-#story-director-modal .sd-coread-day.on { z-index: 3; transform: scale(1.22); background: var(--sd-card); box-shadow: 0 8px 22px rgba(0, 0, 0, .18), inset 0 0 0 1.5px var(--sd-text); }
-#story-director-modal .sd-coread-day.is-today.on { box-shadow: 0 8px 22px rgba(0, 0, 0, .18), inset 0 0 0 1.5px var(--sd-accent); }
-/* 印记的六种样子，颜色是 --mc */
-#story-director-modal .sd-coread-day.has-mark::after { content: ''; position: absolute; pointer-events: none; }
-#story-director-modal .sd-coread-day.mark-0::after { top: 0; right: 0; width: 13px; height: 13px; border-radius: 0 8px 0 0; background: linear-gradient(225deg, var(--mc) 50%, transparent 50%); }
-#story-director-modal .sd-coread-day.mark-1::after { inset: 3px; border-radius: 6px; border: 1.5px dashed color-mix(in srgb, var(--mc) 75%, transparent); }
-#story-director-modal .sd-coread-day.mark-2::after { left: 22%; right: 22%; bottom: 3px; height: 3px; border-radius: 3px; background: var(--mc); }
-#story-director-modal .sd-coread-day.mark-3::after { top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--mc); box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--mc) 22%, transparent); }
-#story-director-modal .sd-coread-day.mark-4 { background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--mc) 16%, transparent) 0 2px, transparent 2px 7px); }
-#story-director-modal .sd-coread-day.mark-5::after { inset: 2px; border-radius: 7px; box-shadow: inset 0 0 0 1px var(--mc), inset 0 0 0 3px var(--sd-card), inset 0 0 0 4px color-mix(in srgb, var(--mc) 55%, transparent); }
-
-/* 读过的书：立着的书，书脊朝外；点一本转过来露出封面（书脊、封面、书口三面），点别处合上。厚度 --t 跟字数走 */
+/* 读过的书：立着的书，书脊朝外；点一本转过来露出封面（书脊、封面、书口三面），点别处合上。厚度 --t 跟字数走。
+   指着时书往上浮一点；翻开的那本不再抬高（用户 2026-12-21）。 */
 #story-director-modal .sd-coread-spines { display: flex; align-items: flex-end; gap: 4px; overflow-x: auto; overflow-y: hidden; padding: 14px 6px 10px; perspective: 900px; perspective-origin: 50% 40%; scrollbar-width: thin; }
 #story-director-modal .sd-coread-spine { all: unset; --w: 104px; --hgt: 150px; position: relative; flex: 0 0 var(--t); height: var(--hgt); cursor: pointer; transition: flex-basis .55s cubic-bezier(.22, 1, .36, 1); }
 #story-director-modal .sd-coread-spine.is-open { flex-basis: calc(var(--w) * .94 + var(--t) * .55); }
@@ -5899,7 +5891,7 @@ html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm
 #story-director-modal .sd-coread-b3d { position: absolute; top: 0; left: calc(var(--t) / 2); width: var(--w); height: 100%; transform-style: preserve-3d;
   transform-origin: 0 50% calc(var(--t) / 2); transform: rotateY(90deg); transition: transform .55s cubic-bezier(.22, 1, .36, 1); }
 @media (hover: hover) { #story-director-modal .sd-coread-spine:not(.is-open):hover .sd-coread-b3d { transform: translateY(-6px) rotateY(90deg); } }
-#story-director-modal .sd-coread-spine.is-open .sd-coread-b3d { transform: translateY(-4px) rotateY(24deg); }
+#story-director-modal .sd-coread-spine.is-open .sd-coread-b3d { transform: rotateY(24deg); }
 #story-director-modal .sd-coread-b3d > span { position: absolute; top: 0; height: 100%; box-sizing: border-box; overflow: hidden; backface-visibility: hidden; }
 #story-director-modal .sd-coread-b3d-cover { left: 0; width: var(--w); transform: translateZ(var(--t)); border-radius: 1px 4px 4px 1px; box-shadow: inset 4px 0 6px -3px rgba(0, 0, 0, .35); }
 #story-director-modal .sd-coread-b3d-cover > * { border-radius: inherit; }
@@ -5907,9 +5899,18 @@ html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm
 #story-director-modal .sd-coread-b3d-spine { left: 0; width: var(--t); transform-origin: left center; transform: rotateY(-90deg);
   display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 10px 0 8px; border-radius: 2px;
   background: hsl(var(--h) 30% 40%); color: #fff; }
-/* 书脊：封面最左边那一截，模糊开；再压一层弧面的明暗 */
-#story-director-modal .sd-coread-b3d-spine > .sd-coread-b3d-strip { position: absolute !important; inset: -6px auto -6px -6px !important; width: calc(var(--w) + 12px) !important; height: calc(100% + 12px) !important; max-width: none !important; object-fit: cover; object-position: left center; filter: blur(5px) saturate(1.15); opacity: 0; z-index: 0; }
+/* 书脊：封面最左边那一截，模糊开（比原先轻一成）；上面一层纸的细纹与颗粒，再压一层弧面的明暗 */
+#story-director-modal .sd-coread-b3d-spine > .sd-coread-b3d-strip { position: absolute !important; inset: -6px auto -6px -6px !important; width: calc(var(--w) + 12px) !important; height: calc(100% + 12px) !important; max-width: none !important; object-fit: cover; object-position: left center; filter: blur(4.6px) saturate(1.15); opacity: 0; z-index: 0; }
 #story-director-modal .sd-coread-b3d-spine > .sd-coread-b3d-strip.sd-reader-cover-img-on { opacity: 1; }
+/* 颗粒是几层大小互质的小圆点错开铺（不用 SVG 滤镜），再加横竖两道纸纤维 */
+#story-director-modal .sd-coread-b3d-spine::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; mix-blend-mode: soft-light; opacity: .75;
+  background:
+    radial-gradient(circle at 30% 40%, rgba(255, 255, 255, .55) 0 .5px, transparent .9px) 0 0 / 5px 7px,
+    radial-gradient(circle at 70% 25%, rgba(0, 0, 0, .5) 0 .5px, transparent .9px) 0 0 / 7px 11px,
+    radial-gradient(circle at 45% 80%, rgba(255, 255, 255, .4) 0 .6px, transparent 1px) 0 0 / 11px 5px,
+    radial-gradient(circle at 15% 60%, rgba(0, 0, 0, .35) 0 .6px, transparent 1px) 0 0 / 13px 9px,
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, .16) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, .1) 0 1px, transparent 1px 7px); }
 #story-director-modal .sd-coread-b3d-spine::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
   background: linear-gradient(90deg, rgba(0, 0, 0, .28), rgba(255, 255, 255, .14) 30%, rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, .22)); }
 #story-director-modal .sd-coread-b3d-spine > :not(img) { position: relative; z-index: 2; }
@@ -5923,30 +5924,161 @@ html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm
 /* 立着的书下面一道浅影 */
 #story-director-modal .sd-coread-spine::after { content: ''; position: absolute; left: -2px; right: -2px; bottom: -6px; height: 8px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .22), transparent); filter: blur(1px); transition: opacity .4s; }
 #story-director-modal .sd-coread-spine.is-open::after { left: 6%; right: -4%; }
-@media (prefers-reduced-motion: reduce) { #story-director-modal :is(.sd-coread-spine, .sd-coread-b3d, .sd-coread-day, .sd-coread-board, .sd-coread-board-toggle i) { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  #story-director-modal :is(.sd-coread-spine, .sd-coread-b3d, .sd-coread-day, .sd-coread-board, .sd-coread-board-toggle i, .sd-coread-pal-fold, .sd-coread-podium, .sd-coread-rank-more i) { transition: none; }
+  #story-director-modal .sd-coread-monthpick { animation: none; }
+}
 @media (max-width: 640px) {
-  #story-director-modal .sd-coread-card.sd-coread-today { min-height: 160px; }
-  #story-director-modal .sd-coread-dial { width: 132px; height: 160px; }
+  #story-director-modal.sd-coread-mode .sd-window { flex-direction: column-reverse; }
+  #story-director-modal .sd-coread-nav {
+    flex: 0 0 auto; flex-direction: row; gap: 2px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    border-right: 0; border-top: 1px solid var(--sd-hairline);
+  }
+  #story-director-modal .sd-coread-nav-tab { min-height: 48px; font-size: 11px; }
+  #story-director-modal .sd-coread-nav-tab i { font-size: 16px; }
+  #story-director-modal .sd-coread-nav-gap { display: none; }
+  #story-director-modal.sd-coread-mode .sd-coread-main { padding: 16px 14px 20px; }
+  #story-director-modal.sd-coread-mode .sd-reader-import-fab { bottom: 84px; right: 18px; }
+  #story-director-modal .sd-coread-card.sd-coread-today { min-height: 180px; }
+  #story-director-modal .sd-coread-dial-main { gap: 5px; }
+  #story-director-modal .sd-coread-dial-chip { top: 9px; right: 10px; }
   #story-director-modal .sd-coread-dial-num { font-size: 40px; padding-inline: 16px; }
   #story-director-modal .sd-coread-pal-min b { font-size: 26px; }
-  #story-director-modal .sd-coread-day.on { transform: scale(1.4); }
-  #story-director-modal .sd-coread-dial-chip { position: static; order: 3; }
+  #story-director-modal .sd-coread-day { padding: 3px; border-radius: 7px; }
+  #story-director-modal .sd-coread-day-cover { width: 13px; }
+  #story-director-modal .sd-coread-day-cover:nth-child(2) { display: none; }
   #story-director-modal .sd-coread-board-row { padding-left: 56px; }
   #story-director-modal .sd-coread-board-n { font-size: 36px; }
 }
-/* R7 统计页：时段与星期竖条、速度、印记、今年 */
-#story-director-modal .sd-coread-cols { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; align-items: end; height: 96px; }
-#story-director-modal .sd-coread-cols > span { position: relative; height: 72px; display: flex; flex-direction: column; justify-content: flex-end; }
-#story-director-modal .sd-coread-cols i { display: block; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--sd-accent) 70%, transparent); }
-#story-director-modal .sd-coread-cols b { position: absolute; top: 100%; left: 0; margin-top: 4px; font-size: 10px; font-weight: 400; color: var(--sd-muted); font-variant-numeric: tabular-nums; }
-#story-director-modal .sd-coread-when { gap: 22px; }
-#story-director-modal :is(.sd-coread-speed, .sd-coread-year, .sd-coread-notes) > strong { font-size: 20px; font-variant-numeric: tabular-nums; }
-#story-director-modal .sd-coread-marks ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 14px; }
-#story-director-modal .sd-coread-marks li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; font-size: 13px; color: var(--sd-muted); opacity: .6; }
-#story-director-modal .sd-coread-marks li.is-got { opacity: 1; color: var(--sd-text); }
-#story-director-modal .sd-coread-marks li b { font-weight: 600; }
-#story-director-modal .sd-coread-marks li.is-got b { color: var(--sd-accent); }
-#story-director-modal .sd-coread-marks li small { grid-column: 2; font-size: 11px; }
+
+/* ── 伴读统计（用户 2026-12-21 重排）：宽时两栏，总数、阅读日历、什么时候读各占一行，其余两两并排、落单的占满一行 ── */
+#story-director-modal .sd-coread-statspage { container: coread-stats / inline-size; }
+#story-director-modal .sd-coread-stats-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+#story-director-modal .sd-coread-cell { min-width: 0; display: flex; flex-direction: column; }
+#story-director-modal .sd-coread-cell > .sd-coread-card { flex: 1 1 auto; }
+@container coread-stats (min-width: 620px) {
+  #story-director-modal .sd-coread-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #story-director-modal .sd-coread-cell.is-wide { grid-column: 1 / -1; }
+}
+/* 总数：一张卡里六格（宽时一行六格，再窄三格、两格），数字大、单位小，格与格之间一道细线 */
+#story-director-modal .sd-coread-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 16px; padding: 16px 0; }
+#story-director-modal .sd-coread-fig { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 0 18px; border-left: 1px solid var(--sd-hairline); }
+#story-director-modal .sd-coread-fig:nth-child(2n+1) { border-left-color: transparent; }
+@container coread-stats (min-width: 460px) {
+  #story-director-modal .sd-coread-totals { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #story-director-modal .sd-coread-fig:nth-child(2n+1) { border-left-color: var(--sd-hairline); }
+  #story-director-modal .sd-coread-fig:nth-child(3n+1) { border-left-color: transparent; }
+}
+@container coread-stats (min-width: 820px) {
+  #story-director-modal .sd-coread-totals { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  #story-director-modal .sd-coread-fig:nth-child(3n+1) { border-left-color: var(--sd-hairline); }
+  #story-director-modal .sd-coread-fig:first-child { border-left-color: transparent; }
+}
+#story-director-modal .sd-coread-fig > em { font-style: normal; font-size: 12px; color: var(--sd-muted); letter-spacing: .06em; }
+#story-director-modal :is(.sd-coread-fig > strong, .sd-coread-big) { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 2px; font-weight: 600; color: var(--sd-text); white-space: nowrap; }
+#story-director-modal :is(.sd-coread-fig > strong, .sd-coread-big) b { font-size: 24px; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+#story-director-modal :is(.sd-coread-fig > strong, .sd-coread-big) small { margin: 0 6px 0 2px; font-size: 12px; font-weight: 400; color: var(--sd-muted); }
+#story-director-modal .sd-coread-big b { font-size: 30px; }
+#story-director-modal .sd-coread-fig > small { font-size: 11.5px; font-variant-numeric: tabular-nums; }
+/* 阅读日历：格子定大小（12px、间隔 3px），右边对齐今天；卡片放不下的早些的周从左边截掉，可以横着拖出来 */
+#story-director-modal .sd-coread-heatcard { gap: 12px; }
+#story-director-modal .sd-coread-heat-wrap { --cell: 12px; --gap: 3px; display: flex; align-items: flex-start; gap: 6px; }
+#story-director-modal .sd-coread-heat-wd { flex: none; display: grid; grid-template-rows: 16px repeat(7, var(--cell)); row-gap: var(--gap); padding: 3px 0; font-size: 10px; line-height: var(--cell); color: var(--sd-muted); }
+#story-director-modal .sd-coread-heat-view { flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; direction: rtl; scrollbar-width: none; overscroll-behavior-x: contain; }
+#story-director-modal .sd-coread-heat-view::-webkit-scrollbar { display: none; }
+#story-director-modal .sd-coread-heat { direction: ltr; display: grid; grid-template-columns: repeat(var(--weeks), var(--cell)); grid-template-rows: 16px repeat(7, var(--cell)); gap: var(--gap); width: max-content; padding: 3px; }
+#story-director-modal .sd-coread-heat > b { grid-row: 1; grid-column: calc(var(--c) + 1); font-size: 10px; font-weight: 400; line-height: 16px; color: var(--sd-muted); white-space: nowrap; }
+#story-director-modal .sd-coread-heat > i { grid-column: calc(var(--c) + 1); grid-row: calc(var(--r) + 2); width: var(--cell); height: var(--cell); border-radius: 3px; }
+#story-director-modal :is(.sd-coread-heat, .sd-coread-heat-legend) i[data-level="0"] { background: color-mix(in srgb, var(--sd-text) 7%, transparent); }
+#story-director-modal :is(.sd-coread-heat, .sd-coread-heat-legend) i[data-level="1"] { background: color-mix(in srgb, var(--sd-accent) 30%, transparent); }
+#story-director-modal :is(.sd-coread-heat, .sd-coread-heat-legend) i[data-level="2"] { background: color-mix(in srgb, var(--sd-accent) 52%, transparent); }
+#story-director-modal :is(.sd-coread-heat, .sd-coread-heat-legend) i[data-level="3"] { background: color-mix(in srgb, var(--sd-accent) 76%, transparent); }
+#story-director-modal :is(.sd-coread-heat, .sd-coread-heat-legend) i[data-level="4"] { background: var(--sd-accent); }
+#story-director-modal .sd-coread-heat > i[data-day] { cursor: pointer; }
+#story-director-modal .sd-coread-heat > i[data-today] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sd-text) 45%, transparent); }
+#story-director-modal .sd-coread-heat > i.on { outline: 1.5px solid var(--sd-text); outline-offset: 1px; }
+#story-director-modal .sd-coread-heat > i:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 1px; }
+#story-director-modal .sd-coread-heat-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; }
+#story-director-modal .sd-coread-heat-day { margin: 0; min-height: 1.4em; font-size: 12.5px; color: var(--sd-text); font-variant-numeric: tabular-nums; }
+#story-director-modal .sd-coread-heat-legend { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; color: var(--sd-muted); }
+#story-director-modal .sd-coread-heat-legend i { width: 10px; height: 10px; border-radius: 2px; }
+#story-director-modal .sd-coread-heat-legend i:first-of-type { margin-left: 4px; }
+#story-director-modal .sd-coread-heat-legend i:last-of-type { margin-right: 4px; }
+/* 什么时候读：一天的二十四个钟点、一周七天，各一组竖条；宽时左右并排。选中的那一根满色，上面写着它（默认最多的那根） */
+#story-director-modal .sd-coread-when { gap: 12px; container: coread-when / inline-size; }
+#story-director-modal .sd-coread-when-panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+@container coread-when (min-width: 600px) {
+  #story-director-modal .sd-coread-when-panes { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); column-gap: 36px; }
+}
+#story-director-modal .sd-coread-chart { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+#story-director-modal .sd-coread-chart-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 12px; }
+#story-director-modal .sd-coread-chart-head b { font-weight: 500; color: var(--sd-muted); letter-spacing: .06em; }
+#story-director-modal .sd-coread-chart-out { color: var(--sd-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#story-director-modal .sd-coread-chart-bars { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); height: 112px; border-bottom: 1px solid var(--sd-border); outline: none; }
+#story-director-modal .sd-coread-chart-bars > span { position: relative; display: flex; align-items: flex-end; justify-content: center; padding: 0 1.5px; cursor: pointer; }
+/* 选中的那一根底下一道短线：没读的钟点（零高）选中了也看得出是哪一根 */
+#story-director-modal .sd-coread-chart-bars > span.on::after { content: ''; position: absolute; left: 50%; bottom: -4px; width: min(14px, 70%); height: 2px; border-radius: 2px; translate: -50% 0; background: var(--sd-accent); }
+#story-director-modal .sd-coread-chart-bars i { display: block; width: 100%; max-width: 26px; height: calc(var(--v) * 1%); border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--sd-accent) 38%, transparent); transition: background .15s ease; }
+#story-director-modal .sd-coread-chart-bars > span.on i { background: var(--sd-accent); }
+#story-director-modal .sd-coread-chart-bars:focus-visible { border-radius: 4px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--sd-accent) 45%, transparent); }
+#story-director-modal .sd-coread-chart.is-hours .sd-coread-chart-bars { background: linear-gradient(to right, var(--sd-hairline) 1px, transparent 1px) 0 0 / 25% 100% repeat-x; }
+#story-director-modal :is(.sd-coread-chart.is-months, .sd-coread-chart.is-years) .sd-coread-chart-bars { height: 84px; }
+#story-director-modal .sd-coread-chart-axis { position: relative; font-size: 10.5px; line-height: 14px; color: var(--sd-muted); font-variant-numeric: tabular-nums; }
+#story-director-modal .sd-coread-chart-axis.is-hours { height: 14px; }
+#story-director-modal .sd-coread-chart-axis.is-hours > * { position: absolute; top: 0; left: calc(var(--at) / 24 * 100%); translate: -50% 0; white-space: nowrap; }
+#story-director-modal .sd-coread-chart-axis.is-hours > span:first-child { translate: 0 0; }
+#story-director-modal .sd-coread-chart-axis.is-hours > span:nth-child(5) { translate: -100% 0; }
+#story-director-modal .sd-coread-chart-axis.is-hours > em { font-style: normal; letter-spacing: .1em; opacity: .7; }
+#story-director-modal .sd-coread-chart-axis.is-cols { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); text-align: center; }
+/* 速度：大字的每小时字数，下面最近读完的几本各用了几天 */
+#story-director-modal .sd-coread-lines { display: flex; flex-direction: column; margin-top: 8px; border-top: 1px solid var(--sd-hairline); }
+#story-director-modal .sd-coread-sub { font-style: normal; font-size: 11.5px; color: var(--sd-muted); padding: 10px 0 2px; letter-spacing: .06em; }
+#story-director-modal .sd-coread-line { display: flex; align-items: baseline; gap: 12px; min-width: 0; padding: 7px 0; font-size: 13px; }
+#story-director-modal .sd-coread-line + .sd-coread-line { border-top: 1px dashed var(--sd-hairline); }
+#story-director-modal .sd-coread-line > span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#story-director-modal .sd-coread-line > small { flex: none; font-variant-numeric: tabular-nums; }
+/* 年度：右上角换年份或全部 */
+#story-director-modal .sd-coread-seg { display: inline-flex; gap: 2px; max-width: 70%; padding: 2px; border-radius: 999px; background: color-mix(in srgb, var(--sd-text) 6%, transparent); overflow-x: auto; scrollbar-width: none; }
+#story-director-modal .sd-coread-seg button { all: unset; flex: none; padding: 2px 10px; border-radius: 999px; font-size: 12px; line-height: 18px; color: var(--sd-muted); cursor: pointer; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#story-director-modal .sd-coread-seg button[aria-pressed="true"] { color: var(--sd-text); background: var(--qm-raised, var(--sd-sticky-bg)); box-shadow: 0 1px 3px rgba(0, 0, 0, .1); }
+#story-director-modal .sd-coread-seg button:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: -2px; }
+#story-director-modal .sd-coread-year-panel { display: flex; flex-direction: column; gap: 4px; }
+#story-director-modal .sd-coread-year-panel[hidden] { display: none; }
+#story-director-modal .sd-coread-year-sub { margin-bottom: 10px; }
+/* 排行（书、书友、划线与笔记）：露出六行、最底下一行渐隐；展开成十二行高、可滚动 */
+#story-director-modal .sd-coread-rank { --row: 44px; display: flex; flex-direction: column; }
+#story-director-modal .sd-coread-rank.is-folded { max-height: calc(var(--row) * 6); overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--row) * .7), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - var(--row) * .7), transparent); }
+#story-director-modal .sd-coread-rank.is-folded.is-open { max-height: calc(var(--row) * 12); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; -webkit-mask-image: none; mask-image: none; }
+#story-director-modal .sd-coread-rank-row { box-sizing: border-box; flex: none; height: var(--row); display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr) 3px; align-items: center; column-gap: 10px; row-gap: 4px; padding: 5px 0 7px; font-size: 13px; }
+#story-director-modal .sd-coread-rank-row:has(> .sd-coread-face) { grid-template-columns: 20px 28px minmax(0, 1fr) auto; }
+#story-director-modal .sd-coread-rank-n { grid-row: 1 / -1; font-size: 12px; color: var(--sd-muted); text-align: center; font-variant-numeric: tabular-nums; }
+#story-director-modal .sd-coread-rank-row:nth-child(-n+3) .sd-coread-rank-n { color: var(--sd-accent); font-weight: 700; }
+#story-director-modal .sd-coread-rank-row > .sd-coread-face { grid-row: 1 / -1; width: 28px; height: 28px; font-size: 11px; }
+#story-director-modal .sd-coread-rank-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#story-director-modal .sd-coread-rank-name i { color: var(--sd-accent); font-size: 11px; }
+#story-director-modal .sd-coread-rank-val { color: var(--sd-muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#story-director-modal .sd-coread-rank-row > .sd-coread-bar { grid-column: -3 / -1; height: 3px; }
+#story-director-modal .sd-coread-rank-more { all: unset; align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 22px; margin-top: 2px; border-radius: 999px; color: var(--sd-muted); cursor: pointer; }
+#story-director-modal .sd-coread-rank-more:hover { color: var(--sd-text); background: color-mix(in srgb, var(--sd-text) 6%, transparent); }
+#story-director-modal .sd-coread-rank-more:focus-visible { outline: 2px solid var(--sd-accent); }
+#story-director-modal .sd-coread-rank-more i { font-size: 11px; transition: transform .3s ease; }
+#story-director-modal .sd-coread-rank-more[aria-expanded="true"] i { transform: rotate(180deg); }
+/* 印记：一方方小印。得了的是朱文（强调色的字与边，微微歪一点，墨色不匀），旁边写那天的日子；没得的只是一圈虚线 */
+#story-director-modal .sd-coread-seals { margin: 2px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px 16px; }
+#story-director-modal .sd-coread-seals li { display: flex; align-items: center; gap: 12px; min-width: 0; }
+#story-director-modal .sd-coread-seal { flex: none; box-sizing: border-box; width: 40px; height: 40px; display: grid; grid-template-rows: 1fr 1fr; justify-items: center; align-items: center; padding: 3px 0;
+  border: 1px dashed color-mix(in srgb, var(--sd-muted) 55%, transparent); border-radius: 3px; color: color-mix(in srgb, var(--sd-muted) 75%, transparent);
+  font-family: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", "SimSun", serif; font-size: 14px; line-height: 1; }
+#story-director-modal .sd-coread-seal b { font-weight: 600; }
+/* 墨色不匀：一角压得实、往对角淡下去，每一方实的那一角不同（--ix／--iy） */
+#story-director-modal .sd-coread-seals li.is-got .sd-coread-seal { border: 1.5px solid var(--sd-accent); color: var(--sd-accent); background: color-mix(in srgb, var(--sd-accent) 7%, transparent); transform: rotate(var(--tilt, 0deg));
+  -webkit-mask: radial-gradient(130% 130% at var(--ix, 20%) var(--iy, 15%), #000 50%, rgba(0, 0, 0, .62));
+  mask: radial-gradient(130% 130% at var(--ix, 20%) var(--iy, 15%), #000 50%, rgba(0, 0, 0, .62)); }
+#story-director-modal .sd-coread-seals li.is-got .sd-coread-seal b { font-weight: 700; }
+#story-director-modal .sd-coread-seal-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 12.5px; line-height: 1.45; color: var(--sd-muted); text-wrap: balance; }
+#story-director-modal .sd-coread-seals li.is-got .sd-coread-seal-text { color: var(--sd-text); }
+#story-director-modal .sd-coread-seal-text small { font-size: 11px; font-variant-numeric: tabular-nums; }
 
 /* ── 书架 ── */
 .sd-reader-lib { display: flex; flex-direction: column; gap: 14px; }
@@ -6175,8 +6307,8 @@ html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm
   content: ''; position: absolute; inset: 0; background: rgba(0,0,0,.42); border-radius: inherit; z-index: 2;
 }
 
-/* 列表视图：纯文字行 */
-.sd-reader-lib-list .sd-reader-grid { display: flex; flex-direction: column; gap: 0; }
+/* 列表视图：纯文字行；宽时左右两栏（用户 2026-12-21），窄屏一栏 */
+.sd-reader-lib-list .sd-reader-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(300px, calc((100% - 24px) / 2))), 1fr)); gap: 0 24px; align-items: stretch; }
 .sd-reader-row {
   display: flex; align-items: center; gap: 12px; cursor: pointer;
   padding: 12px 8px; border-bottom: 1px solid var(--sd-hairline);

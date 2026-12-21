@@ -185,6 +185,17 @@
 :is(#story-director-modal, [data-qm-theme])[data-qm-theme="glass"][data-qm-mode="light"] :is(.sd-card, .sd-accordion) {
   border-color: #ffffffdc !important;
 }
+/* 极简：伴读首页与统计的卡片也是半透明的磨砂玻璃（用户 2026-12-21），与上面的卡片同一套材质。
+   卡里浮出的年月小窗自带实底，不叠第二层模糊。 */
+#story-director-modal[data-qm-theme="glass"] .sd-coread-card {
+  background: var(--qm-skin-material);
+  border-color: color-mix(in srgb, var(--qm-ink) 12%, transparent);
+  box-shadow: var(--qm-skin-shadow);
+  backdrop-filter: var(--qm-skin-filter);
+  -webkit-backdrop-filter: var(--qm-skin-filter);
+}
+#story-director-modal[data-qm-theme="glass"][data-qm-mode="light"] .sd-coread-card { border-color: #ffffffdc; }
+#story-director-modal[data-qm-theme="glass"] .sd-coread-placeholder { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
 /* Nested settings share the enclosing material; do not stack expensive blur layers. */
 :is(#story-director-modal, [data-qm-theme])[data-qm-theme="glass"] .sd-card .sd-card {
   background: color-mix(in srgb, var(--qm-raised) 32%, transparent) !important;
@@ -807,9 +818,10 @@ dialog[data-qm-theme] { background: var(--qm-bg); color: var(--qm-ink); border-c
   background-position: var(--qm-spine) 6px !important;
   background-size: calc(100% - var(--qm-spine) - var(--qm-mouth)) calc(100% - 12px) !important;
 }
+/* 经典「幻梦」给同一个伪元素定了 aspect-ratio:1（转动的螺钿圆盘）；换成纸间后类名还在，不清掉的话版框会被压成正方形、只框住上半截。 */
 #story-director-modal[data-qm-theme="editorial"] .sd-window:has(> .sd-tabs-shell)::before {
   content: ''; display: block; position: absolute; inset: 6px var(--qm-mouth) 6px var(--qm-spine); z-index: 2; pointer-events: none;
-  width: auto; height: auto; margin: 0; border-radius: 0; background: none; opacity: 1; filter: none; transform: none;
+  width: auto; height: auto; aspect-ratio: auto; margin: 0; border-radius: 0; background: none; opacity: 1; filter: none; transform: none; will-change: auto;
   border: 2px solid var(--qm-ink); outline: 1px solid color-mix(in srgb, var(--qm-ink) 70%, transparent); outline-offset: -6px;
 }
 #story-director-modal[data-qm-theme="editorial"] .sd-window:has(> .sd-tabs-shell)::after {
