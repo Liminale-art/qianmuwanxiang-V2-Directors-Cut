@@ -44,6 +44,13 @@ assert.match(source, /sd-notes-search-row[\s\S]*sd-notes-search[\s\S]*sd-note-ne
 assert.match(source, /is-editor[\s\S]*sd-note-font-size-control[\s\S]*fa-font[\s\S]*sd-note-font-size[\s\S]*sd-note-new[\s\S]*sd-notes-list/, 'the icon-only font selector, new note, and list controls must share the editor header');
 assert.match(source, /NOTES_EDITOR_FONT_SIZES = Object\.freeze\(\[13, 14, 16, 18, 20, 24\]\)/, 'note font choices must start at the current thirteen-pixel size');
 assert.match(source, /editorFontSize: 13/, 'old note settings must inherit the smallest current editor size');
+assert.match(source, /editorView: 'edit'/, 'notes open for editing until the reader view is chosen');
+assert.match(source, /is-editor[\s\S]*noteViewToggleHtml\(reading\)[\s\S]*sd-note-font-size-control/, 'the read/edit toggle leads the editor header');
+assert.match(source, /function noteReadView\(note\)[^}]*editorView === 'read' && Boolean\(String\(note\?\.body \|\| ''\)\.trim\(\)\)/, 'an empty note always opens for editing');
+assert.match(source, /function setNoteEditorView[\s\S]*renderProseAssistantMarkdown\(preview, body\.value\)/, 'the read view renders the current text through the sanitized Markdown renderer');
+assert.match(source, /function toggleNoteEditorView[\s\S]*editorView = reading \? 'read' : 'edit';[\s\S]*saveSettings\(\)/, 'the chosen view persists');
+assert.match(source, /is-reading \.sd-note-preview'\);[\s\S]*renderProseAssistantMarkdown\(preview, fresh\.body\)/, 'a synced change repaints the read view');
+assert.match(styles, /#qianmu-notes-panel-layer \.sd-note-preview \{[^}]*overflow: auto;[^}]*font-size: var\(--sd-note-editor-font-size, 13px\);/, 'the read view scrolls and follows the note font size');
 assert.match(source, /\.sd-note-font-size'\)\?\.addEventListener\('change'[\s\S]*editorFontSize = requested[\s\S]*saveSettings\(\)/, 'changing the note font size must apply immediately and persist');
 assert.match(source, /function detachedNotesGeometry\(\)[\s\S]*getFloatSize\(\)/, 'detached notes must follow the configured hive size');
 assert.match(source, /closeNoteTools[\s\S]*sd-notes-stage[\s\S]*addEventListener\('click'/, 'clicking outside the more toggle closes row actions');

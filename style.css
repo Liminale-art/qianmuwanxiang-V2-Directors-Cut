@@ -1,6 +1,6 @@
 @import url('./features/text-collection/qianmu-text-collection-floor.css');
-@import url('./features/creative/qianmu-creative-social.css?v=1.59.706');
-@import url('./features/font/qianmu-font-library.css?v=1.59.706');
+@import url('./features/creative/qianmu-creative-social.css?v=1.59.707');
+@import url('./features/font/qianmu-font-library.css?v=1.59.707');
 
 /* ============================================================
    千幕 (Qianmu)
@@ -10820,6 +10820,28 @@ svg.qm-glyph-svg > g[data-qm-icon-fixed] { display: inline; }
 #qianmu-notes-panel-layer .sd-note-item-tools button.active { background: color-mix(in srgb, var(--sd-accent) 13%, var(--sd-notes-card)); color: var(--sd-accent); }
 #qianmu-notes-panel-layer .sd-note-editor { min-height: 0; flex: 1; display: flex; background: var(--sd-notes-surface); }
 #qianmu-notes-panel-layer .sd-note-body { width: 100%; height: 100%; min-height: 0; resize: none; padding: 14px; border: 0; border-radius: 0; outline: 0; background: var(--sd-notes-surface); color: var(--sd-text); font: inherit; font-size: var(--sd-note-editor-font-size, 13px); line-height: 1.68; }
+#qianmu-notes-panel-layer .sd-note-body[hidden],
+#qianmu-notes-panel-layer .sd-note-preview[hidden] { display: none; }
+#qianmu-notes-panel-layer .sd-note-preview { width: 100%; min-width: 0; min-height: 0; overflow: auto; padding: 14px; outline: 0; background: var(--sd-notes-surface); color: var(--sd-text); font-size: var(--sd-note-editor-font-size, 13px); line-height: 1.68; overflow-wrap: anywhere; user-select: text; }
+#qianmu-notes-panel-layer .sd-note-preview > :first-child { margin-top: 0; }
+#qianmu-notes-panel-layer .sd-note-preview > :last-child { margin-bottom: 0; }
+#qianmu-notes-panel-layer .sd-note-preview :is(p, ul, ol, blockquote, pre, table) { margin: 0 0 .7em; }
+#qianmu-notes-panel-layer .sd-note-preview :is(h1, h2, h3, h4, h5, h6) { margin: 1em 0 .45em; font-weight: 650; line-height: 1.35; }
+#qianmu-notes-panel-layer .sd-note-preview h1 { font-size: 1.4em; }
+#qianmu-notes-panel-layer .sd-note-preview h2 { font-size: 1.25em; }
+#qianmu-notes-panel-layer .sd-note-preview h3 { font-size: 1.12em; }
+#qianmu-notes-panel-layer .sd-note-preview :is(h4, h5, h6) { font-size: 1em; }
+#qianmu-notes-panel-layer .sd-note-preview :is(ul, ol) { padding-left: 1.4em; }
+#qianmu-notes-panel-layer .sd-note-preview li + li { margin-top: .15em; }
+#qianmu-notes-panel-layer .sd-note-preview blockquote { padding: .1em 0 .1em .8em; border-left: 3px solid color-mix(in srgb, var(--sd-accent) 70%, transparent); color: var(--sd-muted); }
+#qianmu-notes-panel-layer .sd-note-preview code { padding: .08em .35em; border: 0; border-radius: 5px; background: var(--sd-notes-card); color: var(--sd-text); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .92em; }
+#qianmu-notes-panel-layer .sd-note-preview pre { overflow: auto; padding: .7em .85em; border: 0; border-radius: 8px; background: var(--sd-notes-card); color: var(--sd-text); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 1em; }
+#qianmu-notes-panel-layer .sd-note-preview pre code { padding: 0; background: none; color: inherit; white-space: pre; }
+#qianmu-notes-panel-layer .sd-note-preview hr { height: 0; margin: 1em 0; border: 0; border-top: 1px solid var(--sd-hairline); }
+#qianmu-notes-panel-layer .sd-note-preview a { color: var(--sd-accent); text-decoration: underline; text-underline-offset: 2px; }
+#qianmu-notes-panel-layer .sd-note-preview table { display: block; max-width: 100%; overflow: auto; border-collapse: collapse; }
+#qianmu-notes-panel-layer .sd-note-preview :is(th, td) { padding: .3em .6em; border: 1px solid var(--sd-hairline); text-align: left; }
+#qianmu-notes-panel-layer .sd-note-preview th { background: var(--sd-notes-card); font-weight: 600; }
 #qianmu-notes-panel-layer .sd-notes-panel > header { cursor: move; touch-action: none; user-select: none; }
 #qianmu-notes-panel-layer .sd-notes-resize { position: absolute; z-index: 4; right: 0; bottom: 0; display: block; width: 32px; height: 32px; border-radius: 0 0 14px 0; background: transparent; cursor: nwse-resize; touch-action: none; pointer-events: auto; user-select: none; }
 #qianmu-notes-panel-layer .sd-notes-resize::after { content: ''; position: absolute; right: 3px; bottom: 3px; width: 21px; height: 21px; border-right: 2.5px solid var(--sd-accent); border-bottom: 2.5px solid var(--sd-accent); border-bottom-right-radius: 12px; opacity: .8; pointer-events: none; }

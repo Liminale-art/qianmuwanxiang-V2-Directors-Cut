@@ -92,7 +92,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
       highResolution: { requireExplicitConfirmation: true },
     },
   },  // 动态渠道只保存非敏感区域/费用偏好；凭据独立进入 ST 密钥库/浏览器凭据仓
-  notes: { detached: false, position: { x: null, y: null }, panelSize: { width: null, height: null }, editorFontSize: 13, appearance: { tone: 'dark', edgeIndex: 0 } }, // 便笺入口由蜂巢选择统一控制；取消只隐藏，不删除内容和位置
+  notes: { detached: false, position: { x: null, y: null }, panelSize: { width: null, height: null }, editorFontSize: 13, editorView: 'edit', appearance: { tone: 'dark', edgeIndex: 0 } }, // 便笺入口由蜂巢选择统一控制；取消只隐藏，不删除内容和位置
   // 专注时钟：全局轻量状态，与聊天、推演和伴读存储完全隔离。运行态保存绝对截止时间，后台挂起/刷新后按真实时间续算。
   focusClock: {
     phase: 'focus',               // focus | shortBreak | longBreak

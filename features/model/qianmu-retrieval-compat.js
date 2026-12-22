@@ -75,6 +75,7 @@ const fault = (kind, message, extra = {}) => Object.assign(new Error(message), {
 function httpFault(label, status, detail) {
   const say = detail ? `：${detail}` : '';
   if (status === 401 || status === 403) return fault('auth', `${label}鉴权失败（HTTP ${status}）${say || '，请核对 Key 与权限'}`, { status });
+  if (status === 402) return fault('rate', `${label}所在账户余额不足（HTTP 402）${say}`, { status });
   if (status === 404) return fault('missing', `${label}地址不存在（HTTP 404）${say}；请核对地址，这家服务也可能没有这类接口`, { status });
   if (status === 429) return fault('rate', `${label}被限流或额度不足（HTTP 429）${say}`, { status });
   if (status >= 500) return fault('server', `${label}服务出错（HTTP ${status}）${say}`, { status });
@@ -155,16 +156,20 @@ async function exchange({ url, body, authorization, fetchImpl, relay, state, tim
   }
 }
 
-// 鉴权被拒（401/403）只换裸 Key 再试一次；限流与服务出错按间隔重试两次，网络中断重试一次。
+// 鉴权被拒（401/403）只换裸 Key 再试一次，两次都被拒时报标准写法（Bearer）那次的原话；
+// 限流与服务出错按间隔重试两次，网络中断重试一次。
 async function send(options) {
   const keys = authList(options.apiKey);
   let networkRetried = false;
   for (let attempt = 0; ; attempt++) {
     let result;
     try {
+      let refused = null;
       for (let index = 0; index < keys.length; index++) {
         result = await exchange({ ...options, authorization: keys[index] });
-        if (!(result.status === 401 || result.status === 403) || index === keys.length - 1) break;
+        if (!(result.status === 401 || result.status === 403)) break;
+        refused ||= result;
+        if (index === keys.length - 1) result = refused;
       }
     } catch (error) {
       if (error?.kind === 'network' && !networkRetried && !options.signal?.aborted) {

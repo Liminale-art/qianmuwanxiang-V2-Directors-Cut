@@ -93,6 +93,23 @@ test('an auth rejection retries once with the bare key and reports the provider 
   assert.deepEqual(calls.map(call => call.auth), ['Bearer embed-secret', 'embed-secret']);
 });
 
+test('when both key forms are refused the Bearer reason is reported; a 402 says the balance ran out', async () => {
+  forgetRetrievalLimits();
+  const both = recorder((body, n) => n === 1 ? json({ message: 'account disabled' }, 403) : json({ message: 'Token is invalid.' }, 401));
+  await assert.rejects(embedTexts({ ...base, texts: ['测'], fetchImpl: both.fetchImpl }), error => error.message === '向量接口鉴权失败（HTTP 403）：account disabled');
+  forgetRetrievalLimits();
+  const bare = recorder((body, n) => n === 1 ? json({ message: 'Token is invalid.' }, 401) : vectorsFor(body));
+  assert.ok((await embedTexts({ ...base, texts: ['测'], fetchImpl: bare.fetchImpl }))[0], 'a provider that only takes the bare key still works');
+  forgetRetrievalLimits();
+  const broke = recorder(() => json({ code: 30001, message: 'Sorry, your account balance is insufficient', data: null }, 402));
+  await assert.rejects(rerankDocuments({ endpoint: 'https://embed.example/v1/rerank', apiKey: 'k', model: 'r', query: 'q', documents: ['d'], fetchImpl: broke.fetchImpl }), error => {
+    assert.equal(error.kind, 'rate');
+    assert.match(error.message, /^重排接口所在账户余额不足（HTTP 402）：Sorry, your account balance is insufficient$/);
+    return true;
+  });
+  assert.equal(broke.calls.length, 1, 'no retry for an empty balance');
+});
+
 test('rate limits are retried after a pause; a model error is not retried and keeps the provider text', async () => {
   forgetRetrievalLimits();
   const limited = recorder((body, n) => n === 1 ? json({ message: 'rate limited' }, 429, { 'retry-after': '0.05' }) : vectorsFor(body));
