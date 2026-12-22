@@ -109,7 +109,11 @@ export function mountRetrievalView({ document = globalThis.document, vectorApi =
         });
         const test = runButton('测试连接', 'link', async () => {
             if (!testConnection) return;
-            try { await testConnection(); onNotice('连接可用', 'success'); }
+            try {
+                const result = await testConnection();
+                const facts = [result?.dimensions ? `${result.dimensions} 维` : '', Number.isFinite(result?.ms) ? `${(result.ms / 1000).toFixed(1)} 秒` : ''].filter(Boolean);
+                onNotice(facts.length ? `连接可用（${facts.join('，')}）` : '连接可用', 'success');
+            }
             catch (error) { onNotice(error?.message || '连接不可用', 'error'); }
         });
         const fetch = runButton('拉取模型', 'refresh', async () => {

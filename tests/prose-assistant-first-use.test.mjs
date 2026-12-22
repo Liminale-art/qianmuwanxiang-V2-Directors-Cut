@@ -92,7 +92,7 @@ test('formal lazy entry starts empty, saves catalog and native history, then war
     assert.equal(settings.proseAssistant.selection.mode, 'custom'); assert.equal(models[0].custom_url, 'https://model.fixture.invalid/v1');
     assert.equal(settings.proseAssistant.referenceFloors, 3, 'offstage display zero must not overwrite the preferred in-chat range');
     assert.equal(models[0].stream, false); assert.equal(settings.proseAssistant.selection.connection.stream, false);
-    assert.equal(models[0].custom_include_headers, 'Authorization: Bearer fixture-first-key'); assert.equal(models[0].model, 'first-model');
+    assert.deepEqual(JSON.parse(models[0].custom_include_headers), { Authorization: 'Bearer fixture-first-key' }); assert.equal(models[0].model, 'first-model');
     const postedFiles=transport.calls.filter(call=>call.options.method==='POST').map(call=>{
         const upload=JSON.parse(call.options.body);return {name:upload.name,body:JSON.parse(Buffer.from(upload.data,'base64').toString('utf8'))};
     });

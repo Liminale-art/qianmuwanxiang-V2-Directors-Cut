@@ -4,11 +4,11 @@ import { renderPromptCardBody, effectiveGuides, withPromptValue, promptValue, pr
   promptFile, readPromptFile, normalizePromptPresets, normalizePromptOverrides, PROMPT_CARD_TABS } from './features/creative/qianmu-prompt-card.js';
 import { renderCreativeSocialCard, bindCreativeSocialEvents, resetCreativeSocialState } from './features/creative/qianmu-creative-social.js?v=1.59.460';
 import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity } from './features/creative/qianmu-creative-contract.js?v=1.59.484';
-import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.705';
+import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.706';
 import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOptions, recentInterludeHint } from './features/creative/qianmu-creative-runtime.js?v=1.59.484';
-import { splitPastimeReply, pastimeCustomCard, pastimeCardFromJson, pastimeFinalNote, pastimePoolEmpty, addPastimeItem, updatePastimeConfig } from './features/creative/qianmu-creative-pastime.js?v=1.59.705';
+import { splitPastimeReply, pastimeCustomCard, pastimeCardFromJson, pastimeFinalNote, pastimePoolEmpty, addPastimeItem, updatePastimeConfig } from './features/creative/qianmu-creative-pastime.js?v=1.59.706';
 import {resolveImageAccountNamespace} from './features/account/qianmu-account-identity.js';
-import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.705';
+import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.706';
 import {createYimuCompanionBridge, offerLinkUpdate, runLink, formatReadLabel} from './qianmu-yimu-companion.js';
 import './features/heart-opening/qianmu-heart-opening.js';
 import {captureForeignAccountOriginals,persistStoryboardGatewayImage,storyboardImageExtension} from './features/storyboard/qianmu-storyboard-result-inbox.js';
@@ -24,7 +24,7 @@ import {attachSettingsPersistence} from './qianmu-settings-persistence.js?v=1.59
 import {createSettingsSidecars} from './qianmu-settings-sidecars.js?v=1.59.529';
 import {createReaderChatSync} from './features/reader/qianmu-reader-chat-sync.js?v=1.59.531';
 import {createTtsFavoritesSync} from './features/tts/qianmu-tts-favorites-sync.js?v=1.59.531';
-import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.705';
+import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.706';
 import {createReaderNotesSync} from './features/reader/qianmu-reader-notes-sync.js';
 import {scheduleQianmuIdlePreload} from './qianmu-idle-preload.js?v=1.59.484';
 globalThis.qianmuPerf ||= createPerfProbe();
@@ -36,15 +36,15 @@ import {readBuiltinFont} from './features/font/qianmu-font-builtins.js';
 import {scanTtsFloor,followTextOrder} from './features/tts/qianmu-tts-floor-ui.js?v=1.59.484';
 import {clearRichProseRuns,proseLayoutTargets,prepareRichProseRuns,clearProseBreakMarks,changedProseRoots,syncDropCap,markProseBreaks,markDropCaps,clearDropCapInk,syncProseInk} from './features/prose/qianmu-prose-rich-compat.js?v=1.59.414';
 import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from './features/quick-wheel/qianmu-hive-commands.js?v=1.59.477';
-import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.705';
-import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.705';
-import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.705';
-import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.705';
-import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.705';
-import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.705';
-import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.705';
+import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.706';
+import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.706';
+import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.706';
+import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.706';
+import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.706';
+import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.706';
+import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.706';
 import { modelCacheText } from './features/model/qianmu-model-response.js?v=1.59.452';
-import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.705';
+import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.706';
 import {renderQianmuStMenuEntry} from './qianmu-st-menu-entry.js?v=1.59.484';
 import {QIANMU_DETACHED_OWNED_SELECTOR,isQianmuOwnedDockDescriptor} from './features/quick-wheel/qianmu-hive-ownership.js';
 import {watchDockCompanions} from './features/quick-wheel/qianmu-quick-dock-companion.js';
@@ -75,21 +75,21 @@ import { createDirectorNavigation } from './features/director/qianmu-director-na
 import { createDirectorHostState } from './features/director/qianmu-director-host-state.js';
 import { createDirectorAutoRefresh } from './features/director/qianmu-director-auto-refresh.js';
 import { captureDirectorSaveSnapshot, confirmDirectorSave } from './features/director/qianmu-director-save-confirmation.js';
-import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair, ledgerUserPatch, normalizeLedger, storyRows, currentLedger, ledgerAnchor } from './features/director/qianmu-director-ledger.js?v=1.59.705';
-import { currentLongLine, longLineDue, longLineStageDue, parseLongLine, recordLongLine, longLineMarkStale, longLineVolumeText, longLinePromptSegment, longLineMessages, renderLongLineRow, personLongLine, LONGLINE_EVERY } from './features/director/qianmu-director-longline.js?v=1.59.705';
-import { ledgerWindow, renderLedgerGroups } from './features/director/qianmu-director-window.js?v=1.59.705';
-import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.705';
-import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.705';
+import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair, ledgerUserPatch, normalizeLedger, storyRows, currentLedger, ledgerAnchor } from './features/director/qianmu-director-ledger.js?v=1.59.706';
+import { currentLongLine, longLineDue, longLineStageDue, parseLongLine, recordLongLine, longLineMarkStale, longLineVolumeText, longLinePromptSegment, longLineMessages, renderLongLineRow, personLongLine, LONGLINE_EVERY } from './features/director/qianmu-director-longline.js?v=1.59.706';
+import { ledgerWindow, renderLedgerGroups } from './features/director/qianmu-director-window.js?v=1.59.706';
+import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.706';
+import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.706';
 import { createChatWriteGuard } from './features/chat/qianmu-chat-write-guard.js?v=1.59.477';
 import { forgetChatSettings, renameChatSettings } from './features/chat/qianmu-chat-scoped-settings.js?v=1.59.527';
 import { createChatSaveFollowup } from './features/chat/qianmu-chat-save-followup.js?v=1.59.521';
-import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.705';
+import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.706';
 import { createApiQuick } from './features/api-quick/qianmu-api-quick.js';
 import { sceneTurns, canContinue, buildContinueMessages, flattenContinueMessages, renderTheaterTurns, lengthLine, normalizeWordCount, THEATER_TURN_INPUT_LIMIT } from './features/theater/qianmu-theater-continue.js';
 import { ensureToastLiquid } from './qianmu-toast-liquid.js';
-import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.705';
-import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.705';
-import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.705';
+import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.706';
+import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.706';
+import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.706';
 // Refresh only pure world labels; stateful helpers (notably uid) retain their shared module identity.
 import { heatTier, geoRelationLabel } from './qianmu-storyboard-utils.js?v=1.59.456';
 import { stCurrentPresetName, stCurrentPresetEntries, stPresetNames, stPresetEntries, stWorldBookEntries, stWorldBookNames, groupPresetNames } from './qianmu-st-context-sources.js?v=1.59.450';
@@ -120,7 +120,7 @@ import { createConfigUndoAction } from './features/config/qianmu-config-undo-act
 import { preserveCapturedPlanArchives, preserveCapturedSnapshotArchives } from './qianmu-plan-archive-write.js';
 import {migrateGallerySnapshots} from './features/gallery/qianmu-gallery-snapshot-migration.js';
 import {createGalleryShotReader} from './features/gallery/qianmu-gallery-shot-reader.js';
-import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.705';
+import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.706';
 import { createStorageCleanupSession } from './features/storage/qianmu-storage-cleanup-session.js';
 import { readQianmuLatestRelease, showQianmuUpdateGuide } from './qianmu-release-version.js';
 import { storyboardTagContent, storyboardTagText, validateStoryboardTagContent, createStoryboardTagIndex, searchStoryboardTags } from './features/storyboard/qianmu-tags.js';
@@ -231,8 +231,8 @@ import {
   ttsProviderHasCredentials,
   ttsProviderSupports,
 } from './features/tts/qianmu-tts-providers.js';
-import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.705';
-import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.705';
+import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.706';
+import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.706';
 import * as blobStore from './qianmu-blobstore.js';
 import {
   clearTemporaryQianmuNotes,
@@ -269,8 +269,9 @@ import {
   parseQianmuDialoguePayload,
 } from './qianmu-llm-output.js?v=1.59.202';
 import { createStModelProxy } from './features/model/qianmu-st-model-proxy.js?v=1.59.484';
-import './features/model/qianmu-own-fetch.js'; // at load: keeps the fetch from before later extensions wrap it
-import { resolveApiRoot, sendWithAuthFallback } from './features/model/qianmu-model-compat.js?v=1.59.484';
+import { ownFetch } from './features/model/qianmu-own-fetch.js'; // at load: keeps the fetch from before later extensions wrap it
+import { resolveApiRoot } from './features/model/qianmu-model-compat.js?v=1.59.484';
+import { embedTexts, rerankDocuments, createRetrievalRelay, rerankEndpoint } from './features/model/qianmu-retrieval-compat.js?v=1.59.706';
 import {
   normalizeOpenAIImageCompatibility,
   parseOpenAICompatibleHeaders,
@@ -366,7 +367,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.705';
+const VERSION = '1.59.706';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -3087,7 +3088,8 @@ function validateApiSettings() {
 async function callExternalApi(messages, onDelta = null, cfg = null, controller = null) {
   const { callExternalModel } = await import('./features/model/qianmu-model-external.js?v=1.59.452');
   return callExternalModel(messages, onDelta, cfg, controller || (abortController = new AbortController()),
-    { settings, normalizeUrl, normalizeQianmuChatApiRoot, createQianmuChatCompletionResponseFormat });
+    { settings, normalizeUrl, normalizeQianmuChatApiRoot, createQianmuChatCompletionResponseFormat,
+      diagnose: options => stModelProxy.testConnection(options) }, ownFetch);
 }
 // 长线（推演重构第 4 步下半）：单独一次请求，取材与推演相同（角色与世界资料、记忆、近期正文），另带导演意图、剧本、账本与上一版长线。
 let directorLongLineRun = null;
@@ -7847,7 +7849,7 @@ function optionalServiceLatestDisplay() {
 function optionalServiceDetail() {
   if (optionalServiceLatestDisplay().update) return `服务端 ${optionalServiceLabel('current')} → ${optionalServiceLatestDisplay().version}，可按安装说明更新`;
   if (optionalServiceState.status === 'ready') {
-    const labels = { 'doubao-tts': '豆包语音网关', 'storyboard-image': '分镜跨域网关', 'minimax-h3': 'MiniMax H3 动态网关' };
+    const labels = { 'doubao-tts': '豆包语音网关', 'storyboard-image': '分镜跨域网关', 'minimax-h3': 'MiniMax H3 动态网关', 'retrieval-relay': '向量重排中转' };
     return optionalServiceState.services.map((service) => labels[service] || service).join(' · ') || '服务已连接';
   }
   return optionalServiceState.message || '浏览器直连与本地数据不受影响';
@@ -25097,9 +25099,22 @@ const coreadFetchMemModels = (kind, btn) => coreadMemApiAction(kind, btn, async 
 function apiTestToast(result) {
   toast(result.scope === 'chat-probe' ? '连接成功（模型目录不可用，已用所选模型完成探测）' : '连接成功', 'success');
 }
-const coreadTestMemConn = (kind, btn) => coreadMemApiAction(kind, btn, async (_, conn) => {
-  try { apiTestToast(await stModelProxy.testConnection(conn)); }
-  catch (err) { toast(`连接失败：${err?.message || err}`, 'error'); }
+// 向量／重排真的发一次请求（与实际召回同一条路），报出维度与用时。
+const coreadTestMemConn = (kind, btn) => coreadMemApiAction(kind, btn, async (m, conn) => {
+  try {
+    if (kind === 'summary') { apiTestToast(await stModelProxy.testConnection(conn)); return; }
+    if (!conn.model) { toast('请先填写模型。', 'warning'); return; }
+    const options = coreadRetrievalOptions(kind, m), began = Date.now(), took = () => `${((Date.now() - began) / 1000).toFixed(1)} 秒`;
+    if (kind === 'vector') {
+      const [vector] = await embedTexts({ ...options, texts: ['连接测试'] });
+      if (!vector) throw new Error('向量接口的返回里没有向量');
+      toast(`连接成功（${vector.length} 维，${took()}）`, 'success');
+      return;
+    }
+    const rows = await rerankDocuments({ ...options, endpoint: rerankEndpoint(options.root, options.rawUrl), query: '连接测试', documents: ['连接测试'], topN: 1 });
+    if (!rows.length) throw new Error('重排接口的返回里没有排序结果');
+    toast(`连接成功（${took()}）`, 'success');
+  } catch (err) { toast(`连接失败：${err?.message || err}`, 'error'); }
 });
 
 // 保存当前向量/重排配置为预设。
@@ -26811,6 +26826,7 @@ function coreadRecordInjection(channel, all, query) {
 
 const coreadPipelineCircuits = new Map();
 function coreadRetryableError(error) {
+  if (error?.retried) return false;   // 检索兼容层已按限流、服务出错、网络中断各自重试过
   const status = Number(error?.status) || Number(/HTTP\s*(\d{3})/i.exec(String(error?.message || ''))?.[1]) || 0;
   if (status) return status === 408 || status === 429 || status >= 500;
   return /Failed to fetch|NetworkError|network request|fetch failed|timeout|timed out|ECONN|socket|temporar/i.test(String(error?.message || error || ''));
@@ -26891,28 +26907,21 @@ function coreadSliceFingerprint(s) {
   return reader.coreadSliceFingerprint(s);
 }
 
-// 直连 embeddings 接口取向量。texts=字符串数组，返回等长向量数组（失败抛错）。Bearer→非Bearer 回退。
-async function coreadEmbed(texts, m) {
-  const list = (texts || []).map((t) => String(t || '')).filter((t) => t.length);
-  if (!list.length) return [];
-  const rawUrl = String(m.vectorApiUrl || '').trim();
-  const key = m.vectorApiKey || '';
-  const model = m.vectorModel || '';
-  if (!rawUrl || !key || !model) throw new Error('向量接口未配置（URL/Key/模型）');
-  const ep = `${resolveApiRoot(rawUrl)}/embeddings`;   // 统一地址规则：裸域名补 /v1，/api/v3 等原路径保留，结尾 # 原样
-  const call = async (auth) => fetch(ep, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: auth },
-    body: JSON.stringify({ model, input: list }),
-  });
-  const res = await sendWithAuthFallback(key, call);
-  if (!res.ok) { const t = await res.text().catch(() => ''); const error = new Error(`embeddings HTTP ${res.status}${t ? ` · ${t.slice(0, 100)}` : ''}`); error.status = res.status; throw error; }
-  const data = await res.json();
-  const arr = Array.isArray(data?.data) ? data.data : [];
-  // 按 index 归位（有些接口乱序返回）
-  const out = new Array(list.length);
-  arr.forEach((d, i) => { const idx = Number.isInteger(d?.index) ? d.index : i; out[idx] = d?.embedding || null; });
-  return out;
+// 向量与重排的请求（分批、限长、超时、重试、改走千幕同源中转、错误说法）统一在 qianmu-retrieval-compat.js，与忆幕同一份。
+const COREAD_RETRIEVAL_TIMEOUT_MS = 20000;
+let coreadRelay = null;
+function coreadRetrievalOptions(kind, m) {
+  const rawUrl = String(m[`${kind}ApiUrl`] || '').trim(), root = resolveApiRoot(rawUrl);
+  coreadRelay ||= createRetrievalRelay({ fetchImpl: ownFetch, headers: () => ctx().getRequestHeaders?.() || {} });
+  return { rawUrl, root, apiKey: m[`${kind}ApiKey`] || '', model: m[`${kind}Model`] || '', fetchImpl: ownFetch, relay: coreadRelay,
+    timeoutMs: COREAD_RETRIEVAL_TIMEOUT_MS, secrets: [rawUrl, root], label: kind === 'vector' ? '向量接口' : '重排接口' };
+}
+
+// 取向量：返回与 texts 等长的数组（取不到的为 null），失败抛错（错误带 partial：已拿到的部分）。
+async function coreadEmbed(texts, m, options = {}) {
+  const list = (texts || []).map((t) => String(t || ''));
+  if (!String(m.vectorApiUrl || '').trim() || !m.vectorApiKey || !m.vectorModel) throw new Error('向量接口未配置（URL/Key/模型）');
+  return embedTexts({ ...coreadRetrievalOptions('vector', m), texts: list, ...options });
 }
 
 // 余弦相似度（两定长向量）。
@@ -26942,45 +26951,48 @@ async function coreadEnsureVectors(m, onlySlices = null) {
       : { bucket, dim: 0, model: m.vectorModel, vecs: {}, fps: {}, errors: {} };
   }
   const cache = coreadVecCache;
-  // 找需要（重）算的切片：无向量 或 指纹变了
+  // 找需要（重）算的切片：无向量 或 指纹变了。服务拒收过的那一条（同一版正文、十分钟内）先不再发，点这条的重试会清掉记录。
   const need = [];
   for (const s of slices) {
-    const fp = coreadSliceFingerprint(s);
+    const fp = coreadSliceFingerprint(s), refused = cache.errors[s.id];
+    if (refused?.refused && refused.fingerprint === fp && Date.now() - refused.at < 600000) continue;
     if (!cache.vecs[s.id] || cache.fps[s.id] !== fp) need.push({ s, fp });
   }
   if (need.length) {
     const failures = [];
-    for (const item of need) {
-      if (!current()) return null;
-      coreadVectorStates.set(item.s.id, { state: 'pending', attempt: 0, fingerprint: item.fp, updatedAt: Date.now() });
-      try {
-        // 每条切片独立重试/熔断：一条坏数据或单次网络波动不会阻断队列里的其它切片。
-        const [vector] = await coreadWithRetry(`vector:${item.s.id}`, () => current() ? coreadEmbed([`${item.s.summary || ''}\n${(item.s.keywords || []).join(' ')}`], m) : [], {
-          onRetry: (attempt, error) => {
-            if (!current()) return;
-            coreadVectorStates.set(item.s.id, { state: 'retrying', attempt, error: error?.message || String(error), fingerprint: item.fp, updatedAt: Date.now() });
-            rerenderMoreIfOpen?.();
-          },
-        });
-        if (!current()) return null;
-        // 请求返回前用户可能再次编辑；旧指纹结果不得覆盖新文本状态。
-        const live = coreadVectorItems().find((slice) => slice.id === item.s.id);
-        if (!vector || !live || coreadSliceFingerprint(live) !== item.fp) {
-          coreadVectorStates.set(item.s.id, { state: 'pending', attempt: 0, fingerprint: live ? coreadSliceFingerprint(live) : '', updatedAt: Date.now() });
-          continue;
-        }
-        cache.vecs[item.s.id] = vector; cache.fps[item.s.id] = item.fp;
-        delete cache.errors[item.s.id];
-        if (!cache.dim) cache.dim = vector.length;
-        coreadVectorStates.set(item.s.id, { state: 'synced', attempt: 0, fingerprint: item.fp, updatedAt: Date.now() });
-      } catch (error) {
-        if (!current()) return null;
-        delete cache.vecs[item.s.id]; delete cache.fps[item.s.id];
-        cache.errors[item.s.id] = { message: error?.message || String(error), at: Date.now(), fingerprint: item.fp };
-        coreadVectorStates.set(item.s.id, { state: 'error', attempt: 3, error: error?.message || String(error), fingerprint: item.fp, updatedAt: Date.now() });
-        failures.push({ slice: item.s, error });
+    for (const item of need) coreadVectorStates.set(item.s.id, { state: 'pending', attempt: 0, fingerprint: item.fp, updatedAt: Date.now() });
+    // 一次交给兼容层：它按服务的限制分批发（一批至多 32 条），每批到了就记下、刷新这几条的状态。
+    const settle = (item, vector) => {
+      // 请求返回前用户可能再次编辑；旧指纹结果不得覆盖新文本状态。
+      const live = coreadVectorItems().find((slice) => slice.id === item.s.id);
+      if (!vector || !live || coreadSliceFingerprint(live) !== item.fp) {
+        coreadVectorStates.set(item.s.id, { state: 'pending', attempt: 0, fingerprint: live ? coreadSliceFingerprint(live) : '', updatedAt: Date.now() });
+        return;
       }
-    }
+      cache.vecs[item.s.id] = vector; cache.fps[item.s.id] = item.fp;
+      delete cache.errors[item.s.id];
+      if (!cache.dim) cache.dim = vector.length;
+      coreadVectorStates.set(item.s.id, { state: 'synced', attempt: 0, fingerprint: item.fp, updatedAt: Date.now() });
+    };
+    // 单独一条被服务拒收只记在这一条上，其余照常取到；整次失败（鉴权、限流、超时、连不上……）才让这一轮的向量召回退回关键词。
+    let vectors, failure = null;
+    const refused = new Map();
+    try {
+      vectors = await coreadEmbed(need.map((item) => `${item.s.summary || ''}\n${(item.s.keywords || []).join(' ')}`), m, {
+        onBatch: (indices, batch) => { if (!current()) return; indices.forEach((index, k) => settle(need[index], batch[k])); rerenderMoreIfOpen?.(); },
+        onItemError: (index, error) => refused.set(index, error),
+      });
+    } catch (error) { failure = error; vectors = error?.partial || []; }
+    if (!current()) return null;
+    need.forEach((item, index) => {
+      if (vectors[index]) { settle(item, vectors[index]); return; }
+      const error = refused.get(index) || failure;
+      if (!error) { settle(item, null); return; }
+      delete cache.vecs[item.s.id]; delete cache.fps[item.s.id];
+      cache.errors[item.s.id] = { message: error?.message || String(error), at: Date.now(), fingerprint: item.fp, ...(refused.has(index) ? { refused: true } : {}) };
+      coreadVectorStates.set(item.s.id, { state: 'error', attempt: 0, error: error?.message || String(error), fingerprint: item.fp, updatedAt: Date.now() });
+      if (error === failure) failures.push({ slice: item.s, error });
+    });
     // 清理已删切片的残留向量
     const liveIds = new Set(coreadVectorItems().map((s) => s.id));
     for (const id of Object.keys(cache.vecs)) if (!liveIds.has(id)) { delete cache.vecs[id]; delete cache.fps[id]; }
@@ -27007,6 +27019,7 @@ async function coreadSyncSliceVector(sliceId, { announce = false } = {}) {
   try {
     const result = await coreadEnsureVectors(m, [slice]);
     if (!result || readerDialog !== owner) return { ok: false, skipped: true };
+    if (!result.vecs[sliceId] && result.errors?.[sliceId]) throw new Error(result.errors[sliceId].message);   // 这一条被服务拒收
     if (announce) toast('向量同步完成。', 'success');
     return { ok: true };
   } catch (error) {
@@ -27023,7 +27036,7 @@ async function coreadVectorRecall(queryText, m, pool) {
   if (!cache || readerDialog !== owner) return [];
   const q = String(queryText || '').trim();
   if (!q) return [];
-  const [qvec] = await coreadEmbed([q], m);
+  const [qvec] = await coreadEmbed([q], m, { clip: 'tail' });   // 查询取最近的那一段
   if (!qvec || readerDialog !== owner) return [];
   const slices = pool || readerDialog.slices || [];
   const scored = slices.map((s) => ({ slice: s, vscore: cache.vecs[s.id] ? coreadCosine(qvec, cache.vecs[s.id]) : 0 }))
@@ -27054,27 +27067,12 @@ function coreadRRF(bm25List, vecList, k = 60) {
 
 // 可选 rerank：调重排接口对候选二次打分，取前 topN。未配置→静默返回原候选；配置了但调用失败→抛错（供上层提示）。cands=[{slice}]。
 async function coreadRerank(queryText, cands, m) {
-  const rawUrl = String(m.rerankApiUrl || '').trim();
-  const key = m.rerankApiKey || '';
-  const model = m.rerankModel || '';
-  if (!rawUrl || !key || !model || !cands.length) return cands;   // 未配置=不视作错误，静默用融合结果
-  // 统一地址规则；用户填了 /reranking 端点则沿用该名
-  const ep = `${resolveApiRoot(rawUrl)}/${/\/reranking\/*$/i.test(rawUrl) ? 'reranking' : 'rerank'}`;
-  const docs = cands.map((h) => String(h.slice.summary || ''));
-  const call = async (auth) => fetch(ep, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: auth },
-    body: JSON.stringify({ model, query: String(queryText || ''), documents: docs, top_n: Math.min(cands.length, Math.max(1, m.rerankTopN || 4)) }),
-  });
-  const res = await sendWithAuthFallback(key, call);
-  if (!res.ok) { const t = await res.text().catch(() => ''); const error = new Error(`rerank HTTP ${res.status}${t ? ` · ${t.slice(0, 80)}` : ''}`); error.status = res.status; throw error; }
-  const data = await res.json();
-  const results = Array.isArray(data?.results) ? data.results : [];
-  if (!results.length) return cands;   // 空结果不算错，用融合
-  // results: [{index, relevance_score}] → 按 index 映回候选
-  return results
-    .filter((r) => Number.isInteger(r?.index) && cands[r.index])
-    .map((r) => ({ ...cands[r.index], rerank: r.relevance_score }));
+  if (!String(m.rerankApiUrl || '').trim() || !m.rerankApiKey || !m.rerankModel || !cands.length) return cands;   // 未配置=不视作错误，静默用融合结果
+  const options = coreadRetrievalOptions('rerank', m);
+  const rows = await rerankDocuments({ ...options, endpoint: rerankEndpoint(options.root, options.rawUrl), query: String(queryText || ''),
+    documents: cands.map((h) => String(h.slice.summary || '')), topN: Math.min(cands.length, Math.max(1, m.rerankTopN || 4)) });
+  if (!rows.length) return cands;   // 空结果不算错，用融合
+  return rows.map((r) => ({ ...cands[r.index], rerank: r.score }));
 }
 
 /* 检索编排：向量档关→纯 BM25（同步内核·零算力）；向量档开→BM25 + 向量 RRF 融合（→可选 rerank）。

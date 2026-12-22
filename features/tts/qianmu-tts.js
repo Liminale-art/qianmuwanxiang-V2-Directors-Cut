@@ -3,6 +3,8 @@
 // 经参考脚本 minimax_single_tts_v1_2 验证：ST 环境浏览器直连 MiniMax 不被 CORS 拦。
 // 故默认直连；保留选填 proxyBase 以兼容个别需自建反代的环境。
 
+import { ttsRequest, ttsFailureDetail } from './qianmu-tts-request.js?v=1.59.706';
+
 // 官方端点（以本地权威版 minimax相关说明 为准）
 export const MINIMAX_ENDPOINTS = Object.freeze({
   '国内 api.minimaxi.com': 'https://api.minimaxi.com/v1/t2a_v2',
@@ -71,9 +73,14 @@ const STATUS_MESSAGES = {
   2049: 'API Key 无效或额度不足',
 };
 
+// 友好说法后面带上错误码与服务给的原话；鉴权类错误提示国内与国际的 Key 不通用（最常见的原因）。
 function statusMessage(code, fallbackMsg) {
   if (code === 0) return '';
-  return STATUS_MESSAGES[code] || fallbackMsg || `MiniMax 返回错误码 ${code}`;
+  const said = String(fallbackMsg || '').trim().slice(0, 160);
+  const friendly = STATUS_MESSAGES[code];
+  const region = code === 1004 || code === 2049 ? '；国内（minimaxi.com）与国际（minimax.io）的 Key 不通用，请核对端点' : '';
+  if (!friendly) return said ? `MiniMax 错误码 ${code}：${said}` : `MiniMax 返回错误码 ${code}`;
+  return `${friendly}（${code}${said ? `：${said}` : ''}）${region}`;
 }
 
 // 解析最终调用地址：proxyBase 非空时，用它替换官方 origin（path 保持 /v1/t2a_v2）
@@ -183,25 +190,25 @@ export async function synthesize(opts = {}) {
     url += (url.includes('?') ? '&' : '?') + 'GroupId=' + encodeURIComponent(groupId);
   }
 
-  let res;
+  let data;
   try {
-    res = await fetch(url, {
+    data = await ttsRequest(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify(body),
-    });
+    }, async (res) => {
+      if (!res.ok) {
+        const detail = await ttsFailureDetail(res);
+        throw Object.assign(new Error(`MiniMax HTTP ${res.status}${detail ? `：${detail}` : ''}`), { status: res.status });
+      }
+      try { return await res.json(); }
+      catch (_) { throw Object.assign(new Error('返回非 JSON，无法解析'), { status: res.status }); }
+    }, { label: 'MiniMax', signal: opts.signal });
   } catch (e) {
+    if (e?.status || e?.code === 'TTS_TIMEOUT' || e?.name === 'AbortError') throw e;
     // 直连被 CORS/网络拦截时落到这里
     throw new Error('网络请求失败（可能是跨域或网络问题）：' + (e && e.message ? e.message : e));
   }
-
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status} ${res.statusText || ''}`.trim());
-  }
-
-  let data;
-  try { data = await res.json(); }
-  catch (_) { throw new Error('返回非 JSON，无法解析'); }
 
   const code = data && data.base_resp ? Number(data.base_resp.status_code) : -1;
   if (code !== 0) {

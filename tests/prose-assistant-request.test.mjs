@@ -30,13 +30,22 @@ test('direct mode snapshots only the selected configuration and never sends host
 test('ST proxy stays same-origin with explicit custom target, keeps streaming and does not use host active model',async()=>{
   const f=fixture('st-proxy');f.options.fetchImpl=async(url,init)=>{f.calls.push({url,init});return new Response('data: {"choices":[{"delta":{"content":"stream"},"finish_reason":"stop"}]}\n\n',{headers:{'content-type':'text/event-stream'}});};
   const adapter=create(f.options);assert.equal(await adapter.send(f.input),'stream');const {url,init}=f.calls[0],body=JSON.parse(init.body);
-  assert.equal(url,'/api/backends/chat-completions/generate');assert.equal(init.credentials,'same-origin');assert.equal(init.headers['X-CSRF-Token'],'fixture-csrf');assert.equal(body.custom_url,'https://example.invalid/v1');assert.equal(body.custom_include_headers,'Authorization: Bearer fixture-private');assert.equal(body.model,'chosen-model');assert.equal(body.stream,true);assert.equal(body.reverse_proxy,'');
+  assert.equal(url,'/api/backends/chat-completions/generate');assert.equal(init.credentials,'same-origin');assert.equal(init.headers['X-CSRF-Token'],'fixture-csrf');assert.equal(body.custom_url,'https://example.invalid/v1');assert.deepEqual(JSON.parse(body.custom_include_headers),{Authorization:'Bearer fixture-private'});assert.equal(body.model,'chosen-model');assert.equal(body.stream,true);assert.equal(body.reverse_proxy,'');
 });
-test('HTTP auth/network failures send once and expose neither upstream body nor connection credentials',async()=>{
+test('an auth rejection resends once with the bare key; network failures send once; neither exposes credentials or links',async()=>{
   for(const transport of ['st-proxy','direct'])for(const http of [true,false]){
-    let count=0;const f=fixture(transport,{fetchImpl:async()=>{count++;if(http)return new Response('fixture-private https://private/secret',{status:403});throw new Error('fixture-private private-url');}});
-    await assert.rejects(create(f.options).send(f.input),error=>{assert.match(error.message,/未切换连接或重试/);assert.doesNotMatch(JSON.stringify({message:error.message,...error}),/fixture-private|private-url|https:/);return true;});assert.equal(count,1);
+    const auths=[];const f=fixture(transport,{fetchImpl:async(url,init)=>{auths.push(transport==='direct'?init.headers.Authorization:JSON.parse(JSON.parse(init.body).custom_include_headers).Authorization);if(http)return new Response('fixture-private https://private/secret invalid token',{status:403});throw new Error('fixture-private private-url');}});
+    await assert.rejects(create(f.options).send(f.input),error=>{
+      assert.match(error.message,http?/^场外特助请求失败（HTTP 403）：\[已隐藏\] \[链接\] invalid token$/:/未切换连接或重试/);
+      assert.doesNotMatch(JSON.stringify({message:error.message,...error}),/fixture-private|private-url|https:/);return true;});
+    assert.deepEqual(auths,http?['Bearer fixture-private','fixture-private']:['Bearer fixture-private']);
   }
+});
+test('an upstream failure the ST proxy wraps as HTTP 200 + {error} is a failure with the provider reason, and an auth one tries the bare key',async()=>{
+  const bodies=[];const f=fixture('st-proxy',{profileStream:false,fetchImpl:async(url,init)=>{bodies.push(JSON.parse(init.body));
+    return bodies.length===1?Response.json({error:{message:'Unauthorized'}}):Response.json({error:{message:'Model does not exist'}});}});
+  await assert.rejects(create(f.options).send(f.input),error=>/^场外特助请求失败：Model does not exist$/.test(error.message));
+  assert.deepEqual(bodies.map(body=>JSON.parse(body.custom_include_headers).Authorization),['Bearer fixture-private','fixture-private']);
 });
 test('abort, timeout and late scope changes are guarded without resubmission',async()=>{
   const aborted=new AbortController();aborted.abort();const f=fixture();await assert.rejects(create(f.options).send({...f.input,signal:aborted.signal}),{code:'prose_assistant_cancelled'});assert.equal(f.calls.length,0);

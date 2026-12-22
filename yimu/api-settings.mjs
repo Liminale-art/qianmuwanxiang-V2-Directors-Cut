@@ -4,6 +4,7 @@ import { normalizeVector, rankVectorCandidates } from './vector-contract.mjs';
 import { resolveApiRoot, sendWithAuthFallback, sendWithStreamUsage, stProxyBody, proxyPayloadError, describeHttpFailure, redactSecrets, parseModelList, probeConnection,
     chatPayload, probePayload } from './model-compat.mjs';
 import { readModelResponse, modelCacheText } from './model-response.mjs';
+import { embedTexts, rerankDocuments, createRetrievalRelay, clipTail } from './retrieval-compat.mjs';
 import { ownFetch } from './own-fetch.mjs';
 
 const DEFAULTS = Object.freeze({ mode: 'inherit', apiUrl: '', apiKey: '', model: '', models: [], profileId: '', profileModel: '', profileConfigured: false, qianmuPresetId: '',
@@ -166,7 +167,9 @@ function summaryFailure(error, config) {
 }
 
 export function createApiSettings({ getContext = () => globalThis.SillyTavern?.getContext?.(), fetchImpl = ownFetch,
-    createId = () => globalThis.crypto.randomUUID(), statusTimeoutMs = 20000, retrievalTimeoutMs = undefined } = {}) {
+    createId = () => globalThis.crypto.randomUUID(), statusTimeoutMs = 20000, retrievalTimeoutMs = undefined, relay = undefined } = {}) {
+    // 直连向量／重排连不上（网络或跨域）时改经千幕同源服务中转；没装千幕或版本旧时中转报不可用，按直连的失败说。
+    relay ??= createRetrievalRelay({ fetchImpl, headers: () => getContext()?.getRequestHeaders?.() || {} });
     const fixedCandidateTimeout = Number.isFinite(retrievalTimeoutMs) ? Math.max(1, Math.trunc(retrievalTimeoutMs)) : null;
     const listeners = new Set(); let saving = Promise.resolve();
     const context = () => getContext() || fail('ST 尚未准备好连接设置');
@@ -480,193 +483,123 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
         return { ...current, ...Object.fromEntries(RERANK_FIELDS.map(key => [key, preset[key] ?? (key === 'topN' ? RERANK_DEFAULTS.topN : '')])), selectedPreset: id };
     });
     const deleteRerankPreset = id => commitRerank(current => ({ ...current, presets: current.presets.filter(item => item.id !== id), selectedPreset: current.selectedPreset === id ? '' : current.selectedPreset }));
-    const vectorEndpoint = config => {
-        return `${checkedRoot('向量', config.apiUrl)}/embeddings`;
+    // 向量与重排由浏览器直连服务商；分批（一次至多 32 条）、限长、超时、重试、改走千幕同源中转与错误说法都在 retrieval-compat。
+    // 每个请求的等待上限是「候选请求超时时间」；测试连接用状态请求的上限。
+    const candidateTimeout = () => fixedCandidateTimeout ?? retrievalTimeoutRead().ms;
+    const providerOptions = (kind, config, signal, timeoutMs) => {
+        const label = kind === 'vector' ? '向量' : '重排', root = checkedRoot(label, config.apiUrl);
+        return { root, apiKey: config.apiKey, model: config.model, fetchImpl, relay, timeoutMs, signal, label: `${label}接口`, secrets: [config.apiUrl, root] };
     };
-    const providerRequest = async (kind, config, { method = 'POST', body, signal } = {}) => {
-        const endpoint = kind === 'vector' ? vectorEndpoint(config) : rerankEndpoint(config);
-        const controller = new AbortController();
-        let timedOut = false;
-        const timer = setTimeout(() => { timedOut = true; controller.abort(new Error('连接请求超时，请检查地址与服务状态')); }, statusTimeoutMs);
-        const relay = () => controller.abort(signal?.reason instanceof Error ? signal.reason : new Error('忆幕任务已取消'));
-        if (signal?.aborted) relay(); else signal?.addEventListener('abort', relay, { once: true });
-        const call = authorization => fetchImpl(endpoint, { method, cache: 'no-store', signal: controller.signal,
-            headers: { 'Content-Type': 'application/json', ...(authorization ? { Authorization: authorization } : {}) },
-            ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-        try {
-            const response = await sendWithAuthFallback(config.apiKey, call);
-            aborted(signal);
-            if (!response.ok) fail(errorText(new Error(describeHttpFailure(response.status)), config));
-            return response;
-        } catch (error) {
-            aborted(signal);
-            if (timedOut) fail(errorText(new Error('连接请求超时，请检查地址与服务状态'), config));
-            throw new Error(errorText(error, config));
-        } finally {
-            clearTimeout(timer); signal?.removeEventListener('abort', relay);
-        }
-    };
+    // 模型列表经 ST 后端代为查询（与整理连接同一条路），不受服务商跨域设置影响。
     async function fetchProviderModels(kind, { signal } = {}) {
         const config = kind === 'vector' ? vectorRead() : rerankRead();
         if (!config.apiUrl) fail(kind === 'vector' ? '请填写向量 API URL' : '请填写重排 API URL');
-        const root = checkedRoot(kind === 'vector' ? '向量' : '重排', config.apiUrl);
-        const controller = new AbortController(); let timedOut = false;
-        const timer = setTimeout(() => { timedOut = true; controller.abort(new Error('连接请求超时，请检查地址与服务状态')); }, statusTimeoutMs);
-        const relay = () => controller.abort(signal?.reason instanceof Error ? signal.reason : new Error('忆幕任务已取消'));
-        if (signal?.aborted) relay(); else signal?.addEventListener('abort', relay, { once: true });
-        try {
-            const call = authorization => fetchImpl(`${root}/models`, { method: 'GET', cache: 'no-store', signal: controller.signal,
-                headers: { ...(authorization ? { Authorization: authorization } : {}) } });
-            const response = await sendWithAuthFallback(config.apiKey, call);
-            aborted(signal);
-            if (!response.ok) fail(errorText(new Error(`模型列表请求失败：${describeHttpFailure(response.status)}`), config));
-            const list = parseModelList(await response.json().catch(() => null));
-            if (!list.length) fail('连接未返回可用的模型列表');
-            return list;
-        } catch (error) {
-            aborted(signal);
-            if (timedOut) fail(errorText(new Error('连接请求超时，请检查地址与服务状态'), config));
-            throw new Error(errorText(error, config));
-        } finally { clearTimeout(timer); signal?.removeEventListener('abort', relay); }
+        checkedRoot(kind === 'vector' ? '向量' : '重排', config.apiUrl);
+        return models({ apiUrl: config.apiUrl, apiKey: config.apiKey }, signal);
     }
+    // 测试连接真的发一次向量／重排请求，报出维度与用时；失败时是服务商给的原因。
     async function testProviderConnection(kind, { signal } = {}) {
         const config = kind === 'vector' ? vectorRead() : rerankRead();
         if (!config.apiUrl) fail(kind === 'vector' ? '请填写向量 API URL' : '请填写重排 API URL');
         if (!config.model) fail(kind === 'vector' ? '请填写向量模型' : '请填写重排模型');
-        const body = kind === 'vector'
-            ? { model: config.model, input: ['忆幕连接测试'] }
-            : { model: config.model, query: '忆幕连接测试', documents: ['忆幕连接测试'], top_n: 1 };
-        await providerRequest(kind, config, { body, signal });
-        return { ok: true, provider: kind };
+        const options = providerOptions(kind, config, signal, statusTimeoutMs), began = Date.now();
+        try {
+            if (kind === 'vector') {
+                const [vector] = await embedTexts({ ...options, texts: ['忆幕连接测试'] });
+                if (!vector) fail('向量接口的返回里没有向量');
+                return { ok: true, provider: kind, dimensions: vector.length, ms: Date.now() - began };
+            }
+            const rows = await rerankDocuments({ ...options, endpoint: `${options.root}/rerank`, query: '忆幕连接测试', documents: ['忆幕连接测试'], topN: 1 });
+            if (!rows.length) fail('重排接口的返回里没有排序结果');
+            return { ok: true, provider: kind, ms: Date.now() - began };
+        } catch (error) { aborted(signal); throw new Error(errorText(error, config)); }
     }
     const fetchVectorModels = options => fetchProviderModels('vector', options);
     const fetchRerankModels = options => fetchProviderModels('rerank', options);
     const testVectorConnection = options => testProviderConnection('vector', options);
     const testRerankConnection = options => testProviderConnection('rerank', options);
+    // 切片的向量按「接口＋模型＋正文」记在内存里，整理时取候选与生成时排序共用；正在请求的同一段正文不重复请求。
+    // 查询总是跟着这一轮新出现的切片一起发（截最后 2000 字），已知的切片不再发。单独一条被服务拒收时只这一条没有相似度，十分钟内不再发它。
+    const vectorCache = new Map(), vectorPending = new Map(), vectorRefused = new Map();
+    const VECTOR_CACHE_MAX = 4000;
+    async function embedWithQuery(config, query, texts, signal) {
+        const keyOf = value => `${config.apiUrl}\n${config.model}\n${value}`;
+        const refusedRecently = value => Date.now() - (vectorRefused.get(keyOf(value)) || 0) < 600000;
+        const unknown = [...new Set(texts)].filter(value => !vectorCache.has(keyOf(value)) && !refusedRecently(value));
+        const waiting = [...new Set(unknown.filter(value => vectorPending.has(keyOf(value))).map(value => vectorPending.get(keyOf(value))))];
+        const fresh = unknown.filter(value => !vectorPending.has(keyOf(value)));
+        const job = embedTexts({ ...providerOptions('vector', config, signal, candidateTimeout()), texts: [clipTail(query), ...fresh],
+            onBatch: (indices, vectors) => indices.forEach((index, k) => { const vector = index && normalizeVector(vectors[k]); if (vector) vectorCache.set(keyOf(fresh[index - 1]), vector); }),
+            onItemError: (index, error) => { if (!index) throw error; vectorRefused.set(keyOf(fresh[index - 1]), Date.now()); if (vectorRefused.size > 500) vectorRefused.delete(vectorRefused.keys().next().value); } });
+        for (const value of fresh) vectorPending.set(keyOf(value), job);
+        let queryVector;
+        try { queryVector = normalizeVector((await job)[0]); }
+        finally { for (const value of fresh) if (vectorPending.get(keyOf(value)) === job) vectorPending.delete(keyOf(value)); }
+        await Promise.allSettled(waiting);
+        while (vectorCache.size > VECTOR_CACHE_MAX) vectorCache.delete(vectorCache.keys().next().value);
+        if (!queryVector) fail('向量接口未返回有效查询向量');
+        return { queryVector, vectorOf: value => vectorCache.get(keyOf(value)), forget: value => vectorCache.delete(keyOf(value)) };
+    }
     async function vectorCandidates({ query = '', candidates = [], limit = 6, signal } = {}) {
         const config = vectorRead();
         const safeQuery = text(query);
         const safeCandidates = (Array.isArray(candidates) ? candidates : []).filter(candidate => candidate?.id && text(candidate.text)).slice(0, 64).map(candidate => ({
-            id: String(candidate.id), text: text(candidate.text).slice(0, 20000), title: text(candidate.title), start: candidate.start, end: candidate.end,
+            id: String(candidate.id), text: text(candidate.text), title: text(candidate.title), start: candidate.start, end: candidate.end,
         }));
         if (!safeQuery || !safeCandidates.length) return [];
         if (!config.apiUrl || !config.model) return [];
-        const scope = requestScope(signal, '向量候选请求超时，已回退关键词召回');
         try {
-            const call = authorization => fetchImpl(vectorEndpoint(config), { method: 'POST', cache: 'no-store', signal: scope.signal,
-                headers: { 'Content-Type': 'application/json', ...(authorization ? { Authorization: authorization } : {}) },
-                body: JSON.stringify({ model: config.model, input: [safeQuery, ...safeCandidates.map(candidate => candidate.text)] }) });
-            const response = await sendWithAuthFallback(config.apiKey, call);
+            const { queryVector, vectorOf } = await embedWithQuery(config, safeQuery, safeCandidates.map(candidate => candidate.text), signal);
             aborted(signal);
-            if (!response.ok) fail(errorText(new Error(`向量接口请求失败：${describeHttpFailure(response.status)}`), config));
-            let json; try { json = await response.json(); } catch { fail('向量接口返回格式无效'); }
-            const data = Array.isArray(json?.data) ? json.data : [];
-            const vectors = new Array(safeCandidates.length + 1);
-            data.forEach((item, index) => { const target = Number.isSafeInteger(item?.index) ? item.index : index; vectors[target] = item?.embedding; });
-            const queryVector = normalizeVector(vectors[0]);
-            if (!queryVector) fail('向量接口未返回有效查询向量');
-            const ranked = rankVectorCandidates(safeCandidates.map((candidate, index) => ({ ...candidate, vector: vectors[index + 1] })), queryVector, { limit });
+            const ranked = rankVectorCandidates(safeCandidates.map(candidate => ({ ...candidate, vector: vectorOf(candidate.text) })), queryVector, { limit });
             if (!ranked.length) fail('向量接口未返回可比较的候选向量');
             return ranked;
         } catch (error) {
             aborted(signal);
-            if (scope.timedOut()) throw new Error('向量候选请求超时，已回退关键词召回');
-            throw new Error(errorText(error, config));
-        } finally { scope.dispose(); }
+            throw new Error(`${errorText(error, config)}，已回退关键词召回`);
+        }
     }
-    // 生成时排序用：只算相似度、不取前几名。切片的向量按「接口＋模型＋正文」记在内存里，
-    // 每轮只需为最近几条消息（查询）和新出现的切片请求一次；分批发送，单批不超过 64 条。
-    const vectorCache = new Map();
-    const VECTOR_CACHE_MAX = 4000;
+    // 生成时排序用：只算相似度、不取前几名。
     async function vectorScores({ query = '', candidates = [], signal } = {}) {
         const config = vectorRead(), scores = new Map();
-        const safeQuery = text(query).slice(0, 20000);
+        const safeQuery = text(query);
         const pool = (Array.isArray(candidates) ? candidates : []).filter(candidate => candidate?.id && text(candidate.text))
-            .map(candidate => ({ id: String(candidate.id), text: text(candidate.text).slice(0, 20000) }));
+            .map(candidate => ({ id: String(candidate.id), text: text(candidate.text) }));
         if (!safeQuery || !pool.length || !config.apiUrl || !config.model) return scores;
-        const keyOf = value => `${config.apiUrl}\n${config.model}\n${value}`;
-        const embed = async inputs => {
-            const scope = requestScope(signal, '向量请求超时，已回退关键词排序');
-            try {
-                const call = authorization => fetchImpl(vectorEndpoint(config), { method: 'POST', cache: 'no-store', signal: scope.signal,
-                    headers: { 'Content-Type': 'application/json', ...(authorization ? { Authorization: authorization } : {}) },
-                    body: JSON.stringify({ model: config.model, input: inputs }) });
-                const response = await sendWithAuthFallback(config.apiKey, call);
-                aborted(signal);
-                if (!response.ok) fail(errorText(new Error(`向量接口请求失败：${describeHttpFailure(response.status)}`), config));
-                let json; try { json = await response.json(); } catch { fail('向量接口返回格式无效'); }
-                const vectors = new Array(inputs.length);
-                (Array.isArray(json?.data) ? json.data : []).forEach((item, index) => { vectors[Number.isSafeInteger(item?.index) ? item.index : index] = normalizeVector(item?.embedding); });
-                return vectors;
-            } catch (error) {
-                aborted(signal);
-                if (scope.timedOut()) throw new Error('向量请求超时，已回退关键词排序');
-                throw new Error(errorText(error, config));
-            } finally { scope.dispose(); }
-        };
-        const missing = [...new Set(pool.map(candidate => candidate.text).filter(value => !vectorCache.has(keyOf(value))))];
-        let queryVector = null;
-        for (let at = 0; at < missing.length || !queryVector; at += 63) {
-            const batch = missing.slice(at, at + 63), vectors = await embed([...(queryVector ? [] : [safeQuery]), ...batch]);
-            if (!queryVector) { queryVector = vectors.shift(); if (!queryVector) fail('向量接口未返回有效查询向量'); }
-            batch.forEach((value, index) => { if (vectors[index]) vectorCache.set(keyOf(value), vectors[index]); });
-            if (!batch.length) break;
-        }
-        while (vectorCache.size > VECTOR_CACHE_MAX) vectorCache.delete(vectorCache.keys().next().value);
+        let found;
+        try { found = await embedWithQuery(config, safeQuery, pool.map(candidate => candidate.text), signal); }
+        catch (error) { aborted(signal); throw new Error(`${errorText(error, config)}，已回退关键词排序`); }
+        const { queryVector, vectorOf, forget } = found;
         for (const candidate of pool) {
-            const vector = vectorCache.get(keyOf(candidate.text));
+            const vector = vectorOf(candidate.text);
             if (vector && vector.length === queryVector.length) scores.set(candidate.id, vector.reduce((sum, value, index) => sum + value * queryVector[index], 0));
             // 维度与本轮查询对不上的旧向量（同一地址与模型名下换了维度）不留：否则它永远不会被重新请求，这条切片就一直没有相似度。
-            else if (vector) vectorCache.delete(keyOf(candidate.text));
+            else if (vector) forget(candidate.text);
         }
         return scores;
     }
-    const rerankEndpoint = config => {
-        return `${checkedRoot('重排', config.apiUrl)}/rerank`;
-    };
-    const requestScope = (signal, message) => {
-        const controller = new AbortController();
-        let timedOut = false;
-        const timer = setTimeout(() => { timedOut = true; controller.abort(new Error(message)); }, fixedCandidateTimeout ?? retrievalTimeoutRead().ms);
-        const relay = () => controller.abort(signal?.reason instanceof Error ? signal.reason : new Error('忆幕任务已取消'));
-        if (signal?.aborted) relay();
-        else signal?.addEventListener('abort', relay, { once: true });
-        return { signal: controller.signal, timedOut: () => timedOut, dispose() { clearTimeout(timer); signal?.removeEventListener('abort', relay); } };
-    };
     async function rerankCandidates({ query = '', candidates = [], limit = 6, signal } = {}) {
         const config = rerankRead();
         const safeQuery = text(query);
         const safeCandidates = (Array.isArray(candidates) ? candidates : []).filter(candidate => candidate?.id && text(candidate.text)).slice(0, 64).map(candidate => ({
-            id: String(candidate.id), text: text(candidate.text).slice(0, 20000), title: text(candidate.title), start: candidate.start, end: candidate.end,
+            id: String(candidate.id), text: text(candidate.text), title: text(candidate.title), start: candidate.start, end: candidate.end,
         }));
         if (!safeQuery || !safeCandidates.length) return [];
         if (!config.apiUrl || !config.model) return [];
         const topN = Math.max(1, Math.min(Number.isSafeInteger(limit) ? limit : config.topN, config.topN, 64));
-        const scope = requestScope(signal, '重排候选请求超时，已保留当前顺序');
         try {
-            const call = authorization => fetchImpl(rerankEndpoint(config), { method: 'POST', cache: 'no-store', signal: scope.signal,
-                headers: { 'Content-Type': 'application/json', ...(authorization ? { Authorization: authorization } : {}) },
-                body: JSON.stringify({ model: config.model, query: safeQuery.slice(0, 20000), documents: safeCandidates.map(candidate => candidate.text), top_n: topN }) });
-            const response = await sendWithAuthFallback(config.apiKey, call);
+            const options = providerOptions('rerank', config, signal, candidateTimeout());
+            const rows = await rerankDocuments({ ...options, endpoint: `${options.root}/rerank`, query: safeQuery, documents: safeCandidates.map(candidate => candidate.text), topN });
             aborted(signal);
-            if (!response.ok) fail(errorText(new Error(`重排接口请求失败：${describeHttpFailure(response.status)}`), config));
-            let json; try { json = await response.json(); } catch { fail('重排接口返回格式无效'); }
-            const rows = Array.isArray(json?.results) ? json.results : Array.isArray(json?.data) ? json.data : [];
-            const ranked = rows.map(row => {
-                const index = Number.isSafeInteger(row?.index) ? row.index : -1;
-                const score = Number(row?.relevance_score ?? row?.score);
-                const candidate = safeCandidates[index];
-                return candidate && Number.isFinite(score) ? { id: candidate.id, score } : null;
-            }).filter(Boolean);
+            const ranked = rows.map(row => ({ id: safeCandidates[row.index].id, score: row.score }));
             if (!ranked.length) fail('重排接口未返回有效候选');
             return ranked;
         } catch (error) {
             aborted(signal);
-            if (scope.timedOut()) throw new Error('重排候选请求超时，已保留当前顺序');
-            throw new Error(errorText(error, config));
-        } finally { scope.dispose(); }
+            throw new Error(`${errorText(error, config)}，已保留当前顺序`);
+        }
     }
-    return { read, update, effectiveConnection, assertCurrent, generate, hostAvailable, hostGenerate, lastCache: () => lastCache, clearVectorCache: () => { const size = vectorCache.size; vectorCache.clear(); return size; }, fetchModels, testConnection, savePreset, loadPreset, deletePreset, qianmuProfiles,
+    return { read, update, effectiveConnection, assertCurrent, generate, hostAvailable, hostGenerate, lastCache: () => lastCache, clearVectorCache: () => { const size = vectorCache.size; vectorCache.clear(); vectorRefused.clear(); return size; }, fetchModels, testConnection, savePreset, loadPreset, deletePreset, qianmuProfiles,
         vectorRead, updateVector, saveVectorPreset, loadVectorPreset, deleteVectorPreset, vectorCandidates, vectorScores,
         fetchVectorModels, testVectorConnection,
         rerankRead, updateRerank, saveRerankPreset, loadRerankPreset, deleteRerankPreset, rerankCandidates,

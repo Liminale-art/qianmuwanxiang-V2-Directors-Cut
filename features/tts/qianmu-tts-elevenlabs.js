@@ -1,4 +1,5 @@
 // 千幕 · ElevenLabs TTS 适配器
+import { ttsRequest, ttsFailureDetail } from './qianmu-tts-request.js?v=1.59.706';
 
 export const ELEVENLABS_ENDPOINT = 'https://api.elevenlabs.io/v1';
 
@@ -84,27 +85,25 @@ export async function synthesizeElevenLabs(opts = {}) {
   if (opts.applyTextNormalization) body.apply_text_normalization = opts.applyTextNormalization;
 
   const url = `${resolveBase(opts.endpoint, opts.proxyBase)}/text-to-speech/${encodeURIComponent(voiceId)}?output_format=${encodeURIComponent(format)}`;
-  let response;
   try {
-    response = await fetch(url, {
+    return await ttsRequest(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'xi-api-key': apiKey, Accept: mimeFor(format) },
       body: JSON.stringify(body),
-    });
+    }, async (response) => {
+      if (!response.ok) {
+        // detail 可能是 {status, message}，也可能是参数校验的数组 [{msg}]。
+        const detail = await ttsFailureDetail(response);
+        throw Object.assign(new Error(`ElevenLabs HTTP ${response.status}${detail ? `：${detail}` : ''}`), { reply: true, status: response.status });
+      }
+      const blob = await response.blob();
+      if (!blob.size) throw Object.assign(new Error('ElevenLabs 返回空音频'), { reply: true });
+      return { blob, mime: blob.type || mimeFor(format), extra: {}, traceId: response.headers?.get?.('request-id') || '' };
+    }, { label: 'ElevenLabs', signal: opts.signal });
   } catch (error) {
+    if (error?.reply || error?.code === 'TTS_TIMEOUT' || error?.name === 'AbortError') throw error;
     throw new Error(`ElevenLabs 网络请求失败（可能是跨域或网络问题）：${error?.message || error}`);
   }
-  if (!response.ok) {
-    let detail = '';
-    try {
-      const data = await response.json();
-      detail = data?.detail?.message || data?.detail || data?.message || '';
-    } catch (_) { detail = await response.text().catch(() => ''); }
-    throw new Error(`ElevenLabs HTTP ${response.status}${detail ? `：${String(detail).slice(0, 180)}` : ''}`);
-  }
-  const blob = await response.blob();
-  if (!blob.size) throw new Error('ElevenLabs 返回空音频');
-  return { blob, mime: blob.type || mimeFor(format), extra: {}, traceId: response.headers?.get?.('request-id') || '' };
 }
 
 export function elevenLabsCacheKey(opts = {}) {

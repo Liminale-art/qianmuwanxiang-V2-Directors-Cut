@@ -1,5 +1,6 @@
 // 千幕 · 豆包语音 V3 适配器
 // 使用官方 HTTP Chunked unidirectional 端点，并与 Siren-Voice 的浏览器直连实现保持一致。
+import { ttsRequest, ttsFailureDetail } from './qianmu-tts-request.js?v=1.59.706';
 
 export const DOUBAO_ENDPOINT = 'https://openspeech.bytedance.com/api/v3/tts/unidirectional';
 export const QIANMU_DOUBAO_PROXY_ENDPOINT = '/api/plugins/qianmu-tts/doubao/synthesize';
@@ -61,6 +62,10 @@ function resolveUrl(endpoint, proxyBase) {
   try { return proxy + new URL(source).pathname; }
   catch (_) { return source; }
 }
+
+// 豆包的跨域预检不放行新版 X-Api-Key（旧版 App-Key／Access-Key 放行），新版 Key 从浏览器直连到不了。
+// 某个端点直连在网络层失败、经后端服务成功过，本次打开页面里就直接走后端服务，不再每句先白等一次直连。
+const directBlocked = new Set();
 
 function stRequestHeaders() {
   const context = globalThis.SillyTavern?.getContext?.() || {};
@@ -179,46 +184,66 @@ async function synthesizeDoubaoResource(opts, credentials, model) {
   if (model === 'seed-icl-2.0') body.req_params.model = 'seed-tts-2.0-expressive';
   if (model === 'seed-icl-1.0') body.req_params.model = 'seed-tts-1.1';
 
-  let response;
-  let directError = null;
-  try {
-    response = await fetch(resolveUrl(opts.endpoint, ''), { method: 'POST', headers, body: JSON.stringify(body) });
-  } catch (error) { directError = error; }
-  // 官方端点允许时全程浏览器直连；只在 CORS/网络层根本没送达时，回退可选的千幕网关。
-  if (!response && !useLegacyCredentials) {
-    try {
-      response = await fetch(QIANMU_DOUBAO_PROXY_ENDPOINT, {
-        method: 'POST', headers: stRequestHeaders(), body: JSON.stringify({ apiKey, resourceId: model, request: body }),
-      });
-      if (response.status === 404) throw new Error('浏览器直连被当前网络拦截，且未安装可选的千幕语音网关');
-    } catch (proxyError) {
-      throw new Error(`豆包语音连接失败：${proxyError?.message || directError?.message || proxyError || directError}`);
+  // 读完整个回复才算这一句完成（流式分块可能很长），等待上限覆盖到读完。
+  const read = (gateway) => async (response) => {
+    if (gateway && response.status === 404) {
+      throw Object.assign(new Error('豆包新版 API Key 不能从浏览器直接发出（豆包不放行这个请求头），要装上千幕后端服务；或改用旧版 App ID + Access Key'), { reply: true });
+    }
+    if (!response.ok) {
+      const detail = await ttsFailureDetail(response);
+      throw Object.assign(new Error(`豆包${gateway ? '（经后端服务）' : ''} HTTP ${response.status}${detail ? `：${detail}` : ''}`), { reply: true, status: response.status });
+    }
+    const traceId = response.headers?.get?.('x-tt-logid') || '';
+    const contentType = response.headers?.get?.('content-type') || '';
+    if (/^audio\//i.test(contentType)) {
+      const blob = await response.blob();
+      return { blob, mime: blob.type || mimeFor(format), extra: {}, traceId, resolvedModel: model };
+    }
+    const raw = await response.text();
+    const chunks = [];
+    let errorMessage = '';
+    for (const event of parseJsonFrames(raw)) {
+      const code = Number(event.code ?? 0);
+      if (code !== 0 && code !== 20000000) errorMessage = `错误码 ${code}${event.message ? `：${event.message}` : ''}`;
+      if (event.data) chunks.push(base64Bytes(event.data));
+    }
+    if (!chunks.length) throw Object.assign(new Error(errorMessage || '豆包返回结果缺少音频数据'), { reply: true });
+    const mime = mimeFor(format);
+    return { blob: new Blob(chunks, { type: mime }), mime, extra: {}, traceId, resolvedModel: model };
+  };
+  const settled = (error) => error?.reply || error?.code === 'TTS_TIMEOUT' || error?.name === 'AbortError';
+  const call = { label: '豆包语音', signal: opts.signal };
+  const directUrl = resolveUrl(opts.endpoint, '');
+  const viaGateway = () => ttsRequest(QIANMU_DOUBAO_PROXY_ENDPOINT, {
+    method: 'POST', headers: stRequestHeaders(), body: JSON.stringify({ apiKey, resourceId: model, request: body }),
+  }, read(true), call);
+
+  if (!useLegacyCredentials && directBlocked.has(directUrl)) {
+    try { return await viaGateway(); }
+    catch (error) {
+      if (settled(error)) throw error;
+      throw new Error(`豆包语音连接失败：连不上千幕后端服务（${error?.message || error}）`);
     }
   }
-  if (!response) {
+  let directError;
+  try {
+    return await ttsRequest(directUrl, { method: 'POST', headers, body: JSON.stringify(body) }, read(false), call);
+  } catch (error) {
+    if (settled(error)) throw error;
+    directError = error;
+  }
+  // 官方端点允许时全程浏览器直连；只在 CORS/网络层根本没送达时，回退千幕后端服务。
+  if (useLegacyCredentials) {
     throw new Error(`豆包网络请求失败（可能是跨域或网络问题）：${directError?.message || directError}`);
   }
-  if (!response.ok) {
-    const detail = await response.text().catch(() => '');
-    throw new Error(`豆包 HTTP ${response.status}${detail ? `：${detail.slice(0, 180)}` : ''}`);
+  try {
+    const result = await viaGateway();
+    directBlocked.add(directUrl);
+    return result;
+  } catch (error) {
+    if (settled(error)) throw error;
+    throw new Error(`豆包语音连接失败：直连与千幕后端服务都没连上（${error?.message || directError?.message || error}）`);
   }
-  const contentType = response.headers?.get?.('content-type') || '';
-  if (/^audio\//i.test(contentType)) {
-    const blob = await response.blob();
-    return { blob, mime: blob.type || mimeFor(format), extra: {}, traceId: response.headers?.get?.('x-tt-logid') || '', resolvedModel: model };
-  }
-
-  const raw = await response.text();
-  const chunks = [];
-  let errorMessage = '';
-  for (const event of parseJsonFrames(raw)) {
-    const code = Number(event.code ?? 0);
-    if (code !== 0 && code !== 20000000) errorMessage = `错误码 ${code}${event.message ? `：${event.message}` : ''}`;
-    if (event.data) chunks.push(base64Bytes(event.data));
-  }
-  if (!chunks.length) throw new Error(errorMessage || '豆包返回结果缺少音频数据');
-  const mime = mimeFor(format);
-  return { blob: new Blob(chunks, { type: mime }), mime, extra: {}, traceId: response.headers?.get?.('x-tt-logid') || '', resolvedModel: model };
 }
 
 export async function synthesizeDoubao(opts = {}) {

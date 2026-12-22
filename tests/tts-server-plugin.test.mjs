@@ -24,6 +24,7 @@ function mockResponse() {
 assert.equal(info.id, 'qianmu-tts');
 assert.ok(routes.has('GET /health'));
 assert.ok(routes.has('POST /doubao/synthesize'));
+assert.ok(routes.has('POST /retrieval/relay'));
 assert.ok(routes.has('GET /image/capabilities'));
 assert.ok(routes.has('POST /image/check'));
 assert.ok(routes.has('POST /image/models'));
@@ -77,7 +78,7 @@ assert.equal(health.body.plugin, 'qianmu-tts');
 assert.equal(health.body.version, packageJson.version);
 assert.equal(health.body.schemaVersion, 1);
 assert.equal(health.body.delivery, 'optional');
-assert.deepEqual(health.body.services, ['doubao-tts', 'storyboard-image', 'minimax-h3']);
+assert.deepEqual(health.body.services, ['doubao-tts', 'storyboard-image', 'minimax-h3', 'retrieval-relay']);
 
 const videoCapabilities = mockResponse();
 await routes.get('GET /video/minimax/capabilities')({}, videoCapabilities);
@@ -204,6 +205,40 @@ try {
   } }, invalidInference);
   assert.equal(invalidInference.statusCode, 400);
   assert.match(String(invalidInference.body), /推理模型不在允许列表/);
+
+  // 向量／重排中转：只转发这两类接口，状态与原文原样带回（含 401 这类浏览器读不到的错误）。
+  let relayed;
+  globalThis.fetch = async (url, init) => {
+    relayed = { url: String(url), init };
+    return new Response(JSON.stringify({ error: { message: 'the API key is invalid' } }), { status: 401, headers: { 'content-type': 'application/json' } });
+  };
+  const relayReply = mockResponse();
+  const relayBody = JSON.stringify({ model: 'embed-fixture', input: ['你好'] });
+  await routes.get('POST /retrieval/relay')({ body: { url: 'https://embed.example/api/v3/embeddings', authorization: 'Bearer relay-key', body: relayBody } }, relayReply);
+  assert.equal(relayed.url, 'https://embed.example/api/v3/embeddings');
+  assert.equal(relayed.init.redirect, 'manual');
+  assert.equal(relayed.init.headers.Authorization, 'Bearer relay-key');
+  assert.equal(relayed.init.body, relayBody);
+  assert.equal(relayReply.statusCode, 401);
+  assert.equal(relayReply.headers['x-qianmu-relay'], 'upstream');
+  assert.match(Buffer.from(relayReply.body).toString(), /the API key is invalid/);
+  relayed = null;
+  for (const url of ['https://embed.example/v1/chat/completions', 'file:///etc/passwd', 'https://user:pw@embed.example/v1/embeddings', 'https://embed.example/v1/embeddings?x=1']) {
+    const refused = mockResponse();
+    await routes.get('POST /retrieval/relay')({ body: { url, body: relayBody } }, refused);
+    assert.equal(refused.statusCode, 400, url);
+    assert.equal(refused.headers['x-qianmu-relay'], 'refused');
+  }
+  const notJson = mockResponse();
+  await routes.get('POST /retrieval/relay')({ body: { url: 'https://embed.example/v1/rerank', body: 'not json' } }, notJson);
+  assert.equal(notJson.statusCode, 400);
+  assert.equal(relayed, null, 'refused requests never reach the network');
+  globalThis.fetch = async () => { throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } }); };
+  const unreachable = mockResponse();
+  await routes.get('POST /retrieval/relay')({ body: { url: 'https://embed.example/v1/embeddings', body: relayBody } }, unreachable);
+  assert.equal(unreachable.statusCode, 502);
+  assert.equal(unreachable.headers['x-qianmu-relay'], 'network');
+  assert.match(String(unreachable.body), /ENOTFOUND/);
 } finally {
   globalThis.fetch = originalFetch;
 }

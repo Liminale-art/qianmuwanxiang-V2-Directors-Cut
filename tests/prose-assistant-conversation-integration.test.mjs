@@ -61,7 +61,7 @@ async function fixture(t,{initialRows=[],offstage=false,messageViewport=false}={
  const request=async(url,options)=>{
   assert.equal(url,'/api/backends/chat-completions/generate');assert.equal(options.method,'POST');assert.equal(options.credentials,'same-origin');
   assert.equal(options.headers['X-CSRF-Token'],'synthetic');const body=JSON.parse(options.body);f.models.push(body);
-  assert.equal(body.custom_url,'https://assistant.fixture.invalid/v1');assert.equal(body.custom_include_headers,'Authorization: Bearer synthetic-key');
+  assert.equal(body.custom_url,'https://assistant.fixture.invalid/v1');assert.deepEqual(JSON.parse(body.custom_include_headers),{Authorization:'Bearer synthetic-key'});
   if(f.mode==='hold')return new Response(new ReadableStream({start(controller){
    f.appendReply=(text,finished=false)=>{controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({choices:[{delta:{content:text},...(finished?{finish_reason:'stop'}:{})}]})}\n\n`));if(finished)controller.close();};
    f.failReply=()=>controller.error(new Error('synthetic assistant stream failure'));

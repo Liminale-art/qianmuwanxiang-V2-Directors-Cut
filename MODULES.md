@@ -29,23 +29,24 @@
 | `.claude/` | 1 |
 | `assets/brush/` | 3 |
 | `assets/focus-sounds/` | 8 |
+| `assets/heart-opening/` | 19 |
 | `assets/logos/` | 5 |
 | `assets/redact/` | 42 |
 | `assets/ringtones/` | 49 |
 | `assets/tab-icons/` | 2 |
 | `bundle/` | 210 |
 | `evaluation/` | 2 |
-| `features/` | 641 |
+| `features/` | 652 |
 | `scripts/` | 160 |
 | `server/` | 66 |
-| `tests/` | 1089 |
+| `tests/` | 1103 |
 | `vendor/foliate-js-78914aef/` | 4 |
 | `vendor/gifenc-1.0.3/` | 3 |
 | `vendor/noble-hashes-2.4.0/` | 9 |
 | `vendor/opencc-data-1.4.2/` | 5 |
 | `vendor/zip-js-2.24.0/` | 3 |
 | `workflows/` | 6 |
-| `yimu/` | 74 |
+| `yimu/` | 78 |
 
 ## 文档
 

@@ -61,7 +61,8 @@ assert.doesNotMatch(stage, /readerDialog\.slices\s*=|owner\.slices\s*=|\.slices\
 assert.ok(stage.indexOf('coreadSaveDialog') < stage.indexOf('coreadForgetSliceRuntime'), '阶段存档成功后才清掉被顶替阶段的向量');
 
 const vector = source.slice(source.indexOf('async function coreadEnsureVectors'), source.indexOf('// 向量召回'));
-assert.match(vector, /coreadWithRetry\(`vector:\$\{item\.s\.id\}`/, '每条切片必须使用独立向量重试与熔断键');
+assert.match(vector, /onItemError: \(index, error\) => refused\.set\(index, error\)/, '单独一条被拒收只记在这一条上，不拖住其余切片');
+assert.match(vector, /if \(error === failure\) failures\.push/, '只有整次失败才让这一轮向量召回退回关键词');
 const edit = source.slice(source.indexOf('async function coreadSaveSliceEdit'), source.indexOf('// 删除单条切片'));
 assert.match(edit, /coreadSyncSliceVector\(sliceId/, '任意切片编辑入口都必须触发向量同步');
 

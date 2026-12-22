@@ -69,8 +69,8 @@ async function panelFixture(t) {
   assert.equal(url,'/api/backends/chat-completions/generate');assert.equal(options.method,'POST');assert.equal(options.credentials,'same-origin');
   assert.equal(options.headers['X-CSRF-Token'],'fixture-csrf');
   const body=JSON.parse(options.body);f.models.push({body,signal:options.signal});
-  assert.equal(body.custom_url,'https://assistant-model.fixture.invalid/v1');assert.equal(body.custom_include_headers,'Authorization: Bearer fixture-assistant-key');
-  if(f.mode==='error')return new Response('PRIVATE upstream detail',{status:401});
+  assert.equal(body.custom_url,'https://assistant-model.fixture.invalid/v1');assert.deepEqual(JSON.parse(body.custom_include_headers),{Authorization:'Bearer fixture-assistant-key'});
+  if(f.mode==='error')return new Response(JSON.stringify({error:{message:'upstream busy for fixture-assistant-key'}}),{status:500,headers:{'content-type':'application/json'}});
   if(f.mode==='hold')return new Response(new ReadableStream({start(controller){
    controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"半截回答"}}]}\n\n'));
    f.completeStream=()=>{controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"，已完成"},"finish_reason":"stop"}]}\n\n'));controller.close();};
@@ -153,7 +153,7 @@ test('actual panel keeps a newly typed draft through reply completion and ignore
 
 test('actual panel HTTP failure sends once, retains question and records no false completed answer',async t=>{
  const f=await panelFixture(t);f.mode='error';await f.send('连接失败后保留的问题');await f.idle();
- assert.equal(f.models.length,1);assert.equal(f.question().value,'连接失败后保留的问题');assert.match(f.status(),/HTTP 401/);assert.doesNotMatch(f.status(),/PRIVATE|fixture-assistant-key/);
+ assert.equal(f.models.length,1);assert.equal(f.question().value,'连接失败后保留的问题');assert.match(f.status(),/HTTP 500）：upstream busy for \[已隐藏\]/);assert.doesNotMatch(f.status(),/fixture-assistant-key/);
  assert.equal(f.remote().rows[0].status,'failed');assert.equal(f.remote().rows[0].assistant,'');
  await f.close();await f.open();assert.equal(f.models.length,1);assert.match(f.rows()[0].querySelector('small').textContent,/未完成/);
 });
@@ -233,7 +233,7 @@ test('failed and stopped older question edits keep original subsequent answers a
  const f=await panelFixture(t);await f.send('第一问');await f.idle();await f.send('后续问');await f.idle();const prior=f.remote();
  f.mode='error';f.action('edit-question').click();f.dom.get('编辑提问').value='修改过的问题';f.action('save-reply').click();
  await f.dom.wait(()=>f.models.length===3);await f.idle();await f.dom.wait(()=>f.dom.get('编辑提问')?.value==='修改过的问题');
- assert.deepEqual(f.remote(),prior);assert.equal(f.rows().length,2);assert.match(f.status(),/HTTP 401/);f.action('cancel-reply').click();
+ assert.deepEqual(f.remote(),prior);assert.equal(f.rows().length,2);assert.match(f.status(),/HTTP 500/);f.action('cancel-reply').click();
  f.mode='hold';f.action('edit-question').click();f.dom.get('编辑提问').value='再修订问题';f.action('save-reply').click();await f.dom.wait(()=>f.models.length===4&&f.rows()[0].querySelector('.qm-pa-reply').textContent==='半截回答');
  f.action('stop').click();await f.idle();assert.equal(f.rows().length,2);assert.equal(f.remote().rows[1].assistant,prior.rows[1].assistant);
  assert.deepEqual(f.remote().rows,prior.rows);assert.equal(f.models.length,4);

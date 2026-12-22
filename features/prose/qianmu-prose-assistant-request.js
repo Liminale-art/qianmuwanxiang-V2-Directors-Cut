@@ -1,7 +1,8 @@
 import {readModelResponse} from '../model/qianmu-model-response.js?v=1.59.452';
-import {normalizeQianmuChatApiRoot} from '../../qianmu-llm-output.js?v=1.59.202';
+import {resolveApiRoot,sendWithAuthFallback,stProxyBody,proxyPayloadError,redactSecrets} from '../model/qianmu-model-compat.js?v=1.59.484';
 import {assertPortableConnectionUrl} from '../../qianmu-portable-connection.js';
 import {ownFetch} from '../model/qianmu-own-fetch.js';
+import {providerMessage} from '../model/qianmu-retrieval-compat.js?v=1.59.706';
 
 const failure=(code,message)=>Object.assign(new Error(message),{code});
 const fail=message=>{throw failure('prose_assistant_connection',message);};
@@ -17,7 +18,8 @@ function connection(selection,profiles,profileStream=false){
   try{assertPortableConnectionUrl(row.apiUrl);if(new URL(row.apiUrl).search)fail('场外特助地址不支持查询参数，请使用独立Key输入框');}catch(_){fail('场外特助地址须为不含内嵌凭据、查询参数或片段的HTTP(S)地址');}
   const temperature=row.temperature??0.75,maxTokens=row.maxTokens??0,stream=selection.mode==='profile'?profileStream:row.stream??true;
   if(!Number.isFinite(temperature)||temperature<0||temperature>2||!Number.isSafeInteger(maxTokens)||maxTokens<0||maxTokens>1000000||typeof stream!=='boolean')fail('场外特助生成参数无效');
-  let apiUrl=normalizeQianmuChatApiRoot(row.apiUrl);if(new URL(apiUrl).pathname==='/')apiUrl+='/v1';
+  // 地址规则与千幕其余模型请求同一份：剥一个已知后缀、裸域名补 /v1、其余路径保留、结尾 # 原样使用。
+  let apiUrl;try{apiUrl=resolveApiRoot(row.apiUrl);}catch(_){fail('场外特助地址须为不含内嵌凭据、查询参数或片段的HTTP(S)地址');}
   return Object.freeze({apiUrl,apiKey:row.apiKey.trim(),model:row.model.trim(),temperature,maxTokens,stream});
 }
 // Explicit preference capture shares request validation but never sends a request.
@@ -43,27 +45,37 @@ export function createProseAssistantRequest({selection,profiles,profileStream=fa
   const review=Object.freeze({mode:selection.mode,profileId:selection.mode==='profile'?selection.profileId:null,transport,model:cfg.model,stream:cfg.stream});
   async function send({context,question,signal,guard,onText}={}){
     if(typeof guard!=='function'||typeof onText!=='function')fail('场外特助缺少来源校验或回复接收器');
-    const controller=new AbortController();let timedOut=false,status=0;
+    const controller=new AbortController();let timedOut=false,status=0,detail='';
     const abort=()=>controller.abort(),timer=setTimeout(()=>{timedOut=true;abort();},timeoutMs);
     const check=async()=>{if(controller.signal.aborted)throw failure('prose_assistant_cancelled','场外特助请求已停止');if(await guard()!==true)throw failure('prose_assistant_scope','场外特助来源已变化');if(controller.signal.aborted)throw failure('prose_assistant_cancelled','场外特助请求已停止');return true;};
     try{
       signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();await check();
       const messages=messagesFrom(await compileMessages({context,question}));await check();
-      const fetchOnce=async(url,options)=>{await check();const response=await fetchImpl(url,{...options,redirect:'error',cache:'no-store',credentials:transport==='st-proxy'?'same-origin':'omit'});status=response.status;return response;};
       const body={model:cfg.model,messages,temperature:cfg.temperature,stream:cfg.stream};if(cfg.maxTokens>0)body.max_tokens=cfg.maxTokens;
-      let endpoint=`${cfg.apiUrl}/chat/completions`,headers={Authorization:`Bearer ${cfg.apiKey}`,'Content-Type':'application/json'};
-      if(transport==='st-proxy'){
-        Object.assign(body,{chat_completion_source:'custom',custom_url:cfg.apiUrl,reverse_proxy:'',proxy_password:'',custom_include_headers:`Authorization: Bearer ${cfg.apiKey}`});
-        endpoint='/api/backends/chat-completions/generate';headers={...getRequestHeaders(),'Content-Type':'application/json'};
-      }
-      // Unlike the legacy external wrapper's forced /v1, preserve an explicitly
-      // supplied version/path. Both routes share this exact target and decoder.
-      const response=await fetchOnce(endpoint,{method:'POST',headers,body:JSON.stringify(body),signal:controller.signal});
+      // 两条路同一个目标与解析器。ST 转发时 Key 写成 JSON 头（YAML 会误读 Key 里的特殊字符）；
+      // 上游失败时 ST 常回 HTTP 200 + {error}，读出来当失败。鉴权被拒（401/403）只换裸 Key 再发一次，鉴权失败发生在生成之前、不计费。
+      const attempt=async authorization=>{
+        await check();
+        const proxied=transport==='st-proxy';
+        const response=await fetchImpl(proxied?'/api/backends/chat-completions/generate':`${cfg.apiUrl}/chat/completions`,{method:'POST',redirect:'error',cache:'no-store',credentials:proxied?'same-origin':'omit',signal:controller.signal,
+          headers:proxied?{...getRequestHeaders(),'Content-Type':'application/json'}:{...(authorization?{Authorization:authorization}:{}),'Content-Type':'application/json'},
+          body:JSON.stringify(proxied?stProxyBody(cfg.apiUrl,authorization,body):body)});
+        status=response.status;
+        if(!response.ok){detail=providerMessage(await response.text().catch(()=>''));throw Object.assign(new Error(detail),{status});}
+        if(/json/i.test(response.headers?.get?.('content-type')||'')){
+          const problem=proxyPayloadError(await response.clone().json().catch(()=>null));
+          if(problem){detail=problem;try{await response.body?.cancel();}catch(_){}throw Object.assign(new Error(problem),{status:0});}
+        }
+        detail='';return response;
+      };
+      const response=await sendWithAuthFallback(cfg.apiKey,attempt);
       const result=await readModelResponse(response,{stream:cfg.stream,signal:controller.signal,guard:check,onDelta:onText});return result.text;
     }catch(cause){
-      // Upstream error bodies/URLs/keys and raw transport are deliberately not retained.
-      const code=timedOut?'timeout':controller.signal.aborted?'cancelled':status>=400?'http':cause?.code==='MODEL_OUTPUT_INCOMPLETE'?'incomplete':String(cause?.code||'').startsWith('prose_assistant_')?'scope':'request';
-      const message={timeout:'场外特助请求超时，未自动重试',cancelled:'场外特助请求已停止',http:`场外特助请求失败（HTTP ${status}），未切换连接或重试`,incomplete:'场外特助回复未完整结束，半截内容未纳入历史',scope:'场外特助来源或消息配置已变化，未继续请求',request:'场外特助连接或响应异常，未切换连接或重试'}[code];
+      // 服务商给的原因带出来（去掉 Key、地址与链接，限长），连接资料不进错误对象。
+      const reason=detail||(cause?.code==='MODEL_REMOTE_ERROR'?String(cause.message||'').replace(/^模型服务返回错误：/,''):'');
+      const said=reason?`：${redactSecrets(reason,[cfg.apiKey,cfg.apiUrl]).replace(/https?:\/\/\S+/gi,'[链接]').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,200)}`:'';
+      const code=timedOut?'timeout':controller.signal.aborted?'cancelled':status>=400||detail?'http':cause?.code==='MODEL_OUTPUT_INCOMPLETE'?'incomplete':cause?.code==='MODEL_REMOTE_ERROR'?'http':String(cause?.code||'').startsWith('prose_assistant_')?'scope':'request';
+      const message={timeout:'场外特助请求超时，未自动重试',cancelled:'场外特助请求已停止',http:`场外特助请求失败${status>=400?`（HTTP ${status}）`:''}${said||'，未切换连接'}`,incomplete:'场外特助回复未完整结束，半截内容未纳入历史',scope:'场外特助来源或消息配置已变化，未继续请求',request:'场外特助连接或响应异常，未切换连接或重试'}[code];
       throw failure(`prose_assistant_${code}`,message);
     }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);controller.abort();}
   }

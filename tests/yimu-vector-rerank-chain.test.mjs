@@ -15,6 +15,7 @@ import {createApiSettings} from '../yimu/api-settings.mjs';
 import {createJournal} from '../yimu/journal.mjs';
 import {mountRetrievalView} from '../yimu/retrieval-view.mjs';
 import {seedLegacyDefaults} from './helpers/yimu-legacy-defaults.mjs';
+import {forgetRetrievalLimits} from '../yimu/retrieval-compat.mjs';
 
 const clone = value => structuredClone(value);
 const binding = {avatar: 'Chain.png', file: 'Synthetic-chain', integrity: 'chain_identity'};
@@ -45,6 +46,7 @@ const hang = signal => new Promise((_, reject) => {
 });
 
 async function fixture(t, {sliceFiller = 0, semanticWaitMs = 1200, retrievalTimeoutMs = null} = {}) {
+    forgetRetrievalLimits();
     const parent = await fs.realpath(os.tmpdir());
     const root = await fs.mkdtemp(path.join(parent, 'yimu-vector-chain-test-'));
     const account = path.join(root, 'account'), chats = path.join(account, 'chats');
@@ -310,6 +312,11 @@ for (const [label, reply] of BAD_EMBEDDINGS) {
         assert.deepEqual(failed.topics, keyword.topics, '带入的记忆与关键词排序完全一致');
         assert.equal(failed.used.semantic, false, '注入记录不谎称向量参与了排序');
         assert.ok(!JSON.stringify(f.controller.state).includes('vector-fixture-key'), '密钥不进入界面状态');
+        // 服务出错隔一会儿重试两次、连不上重试一次，都在后台；等这次请求的重试走完再让接口恢复，「下一轮」才是一次新的请求。
+        const tries = label.includes('HTTP 500') ? 3 : label === '连接失败' || label.includes('HTTP 401') ? 2 : 1;
+        for (let waited = 0; f.sent('/embeddings').length < tries && waited < 5000; waited += 10) await new Promise(resolve => setTimeout(resolve, 10));
+        assert.equal(f.sent('/embeddings').length, tries, '只有一时的失败才重试');
+        await new Promise(resolve => setTimeout(resolve, 20));
         f.net.embeddings = null;
         const recovered = await f.inject();
         assertQuiet(f, recovered, `${label}后恢复`);
@@ -578,7 +585,8 @@ for (const [label, reply] of BAD_RERANK) {
         f.net.rerank = reply;
         await f.extend(4);
         const result = await f.summarize();
-        assert.equal(f.sent('/rerank').length, 1, '确实向重排接口发过请求，且失败后不重试');
+        // 服务出错（5xx）隔一会儿重试两次、连不上重试一次，其余失败不重试。
+        assert.equal(f.sent('/rerank').length, label.includes('HTTP 500') ? 3 : label === '连接失败' ? 2 : 1, '确实向重排接口发过请求，只有一时的失败才重试');
         assert.equal(result.retrieval.rerank.status, 'error');
         assert.ok(result.retrieval.rerank.reason && !result.retrieval.rerank.reason.includes('rerank-fixture-key'));
         assert.equal(result.retrieval.vector.status, 'ready');
@@ -612,7 +620,7 @@ for (const [label, reply] of BAD_CANDIDATE_VECTORS) {
         f.net.embeddings = reply;
         await f.extend(4);
         const result = await f.summarize();
-        assert.equal(f.sent('/embeddings').length, 1, '确实向向量接口发过请求，且失败后不重试');
+        assert.equal(f.sent('/embeddings').length, label.includes('HTTP 500') ? 3 : label === '连接失败' ? 2 : 1, '确实向向量接口发过请求，只有一时的失败才重试');
         assert.equal(result.retrieval.vector.status, 'error');
         assert.ok(result.retrieval.vector.reason && !result.retrieval.vector.reason.includes('vector-fixture-key'));
         assert.deepEqual(result.shown, LEXICAL);
@@ -633,8 +641,8 @@ test('总结前：向量与重排各自超时后退回，总结不被拖住', as
     const began = Date.now();
     const result = await f.summarize();
     assert.ok(Date.now() - began < 3000);
-    assert.equal(result.retrieval.vector.status, 'error'); assert.match(result.retrieval.vector.reason, /超时，已回退关键词召回/);
-    assert.equal(result.retrieval.rerank.status, 'error'); assert.match(result.retrieval.rerank.reason, /超时，已保留当前顺序/);
+    assert.equal(result.retrieval.vector.status, 'error'); assert.match(result.retrieval.vector.reason, /向量接口在 \d+ 秒内没有返回，已回退关键词召回/);
+    assert.equal(result.retrieval.rerank.status, 'error'); assert.match(result.retrieval.rerank.reason, /重排接口在 \d+ 秒内没有返回，已保留当前顺序/);
     assert.ok(f.net.calls.every(call => call.signal.aborted), '超时的请求都已取消');
     assert.deepEqual(result.shown, LEXICAL);
     assert.equal(f.controller.state.error, '');

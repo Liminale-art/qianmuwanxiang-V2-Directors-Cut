@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apiRoot, createApiSettings } from '../yimu/api-settings.mjs';
 import { createHost } from '../yimu/host.mjs';
+import { forgetRetrievalLimits } from '../yimu/retrieval-compat.mjs';
 
 function fixture() {
+    forgetRetrievalLimits();
     const calls = [], saves = [], raw = [], profile = [];
     const ctx = { extensionSettings: { yimu: { showShortcut: true } }, mainApi: 'openai',
         chatCompletionSettings: { openai_max_context: 32768, openai_max_tokens: 1500 },
@@ -303,15 +305,19 @@ test('vector and rerank provider controls test explicit endpoints and discover m
     const f = fixture();
     await f.api.updateVector({ apiUrl: 'https://vector.example/v1/embeddings', apiKey: 'vector-secret', model: 'embed-fixture' });
     await f.api.updateRerank({ apiUrl: 'https://rank.example/v1/rerank', apiKey: 'rank-secret', model: 'rank-fixture' });
-    f.answer = (_path, options) => options.method === 'GET'
-        ? Response.json({ data: [{ id: 'one' }, { name: 'two' }, 'one'] })
-        : Response.json({ data: [{ index: 0, embedding: [1, 0] }] });
+    f.answer = path => path === '/api/backends/chat-completions/status' ? Response.json({ data: [{ id: 'one' }, { name: 'two' }, 'one'] })
+        : path.endsWith('/rerank') ? Response.json({ results: [{ index: 0, relevance_score: 0.7 }] })
+        : Response.json({ data: [{ index: 0, embedding: [1, 0, 0] }] });
     assert.deepEqual(await f.api.fetchVectorModels(), ['one', 'two']);
     assert.deepEqual(await f.api.fetchRerankModels(), ['one', 'two']);
-    assert.deepEqual(await f.api.testVectorConnection(), { ok: true, provider: 'vector' });
-    assert.deepEqual(await f.api.testRerankConnection(), { ok: true, provider: 'rerank' });
-    assert.equal(f.calls[0].path, 'https://vector.example/v1/models');
-    assert.equal(f.calls[1].path, 'https://rank.example/v1/models');
+    const vector = await f.api.testVectorConnection(), rerank = await f.api.testRerankConnection();
+    assert.deepEqual([vector.ok, vector.provider, vector.dimensions, typeof vector.ms], [true, 'vector', 3, 'number'], 'the test really embeds and reports the dimension');
+    assert.deepEqual([rerank.ok, rerank.provider, typeof rerank.ms], [true, 'rerank', 'number']);
+    // 模型列表经 ST 后端查询（服务商的跨域设置挡不住），地址与 Key 走自定义渠道。
+    assert.equal(f.calls[0].path, '/api/backends/chat-completions/status');
+    assert.equal(f.calls[0].body.custom_url, 'https://vector.example/v1');
+    assert.equal(JSON.parse(f.calls[0].body.custom_include_headers).Authorization, 'Bearer vector-secret');
+    assert.equal(f.calls[1].body.custom_url, 'https://rank.example/v1');
     assert.equal(f.calls[2].path, 'https://vector.example/v1/embeddings');
     assert.equal(f.calls[3].path, 'https://rank.example/v1/rerank');
     assert.equal(f.calls[2].options.method, 'POST');
@@ -351,8 +357,8 @@ test('vector and rerank requests have a bounded wait and return a factual fallba
         options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true });
     });
     const bounded = createApiSettings({ getContext: () => f.ctx, fetchImpl: hanging, retrievalTimeoutMs: 5 });
-    await assert.rejects(bounded.vectorCandidates({ query: '当前', candidates: [{ id: 'a', text: '记忆' }] }), /向量候选请求超时，已回退关键词召回/);
-    await assert.rejects(bounded.rerankCandidates({ query: '当前', candidates: [{ id: 'a', text: '记忆' }] }), /重排候选请求超时，已保留当前顺序/);
+    await assert.rejects(bounded.vectorCandidates({ query: '当前', candidates: [{ id: 'a', text: '记忆' }] }), /^Error: 向量接口在 \d+ 秒内没有返回，已回退关键词召回$/);
+    await assert.rejects(bounded.rerankCandidates({ query: '当前', candidates: [{ id: 'a', text: '记忆' }] }), /^Error: 重排接口在 \d+ 秒内没有返回，已保留当前顺序$/);
 });
 
 test('account API and vector writes serialize without dropping each other', async () => {
@@ -429,11 +435,12 @@ test('generation-time similarity scores every slice, remembers slice vectors and
     assert.deepEqual(f.calls.at(-1).body.input, ['下一句', '丙'], 'known slices are not sent again');
     assert.deepEqual([...second].map(([id, score]) => [id, Math.round(score * 100) / 100]), [['a', 0], ['b', 1], ['c', 0.8]]);
     assert.equal(f.calls.length - before, 2);
-    // 超过单批上限时分批发送，查询只随第一批。
+    // 超过单批上限（32 条，有的服务只收这么多）时分批发送，查询只随第一批。
     const many = Array.from({ length: 130 }, (_, index) => ({ id: `m${index}`, text: `片${index}` }));
     f.answer = (path, options) => Response.json({ data: JSON.parse(options.body).input.map((value, index) => ({ index, embedding: [1, 0] })) });
     const wide = await f.api.vectorScores({ query: '当前', candidates: many });
-    assert.equal(wide.size, 130); assert.deepEqual(f.calls.slice(-3).map(call => call.body.input.length), [64, 63, 4]);
+    assert.equal(wide.size, 130); assert.deepEqual(f.calls.slice(-5).map(call => call.body.input.length), [32, 32, 32, 32, 3]);
+    assert.equal(f.calls.slice(-5)[0].body.input[0], '当前');
     f.answer = () => new Response('nope', { status: 500 });
     await assert.rejects(f.api.vectorScores({ query: '又一句', candidates: [{ id: 'z', text: '新片' }] }), error => !error.message.includes('vector-secret'));
 });
@@ -453,4 +460,32 @@ test('a remembered slice vector whose dimension no longer matches the query is d
     assert.deepEqual(inputs(), ['当前', '甲', '乙']);
     assert.deepEqual([...next], [['a', 1], ['b', 0]]);
     assert.equal(f.api.clearVectorCache(), 2);
+});
+
+test('a vector call the browser cannot complete goes through the Qianmu same-origin relay with the ST request headers', async () => {
+    const f = fixture();
+    await f.api.updateVector({ apiUrl: 'https://vector.example/api/v3', apiKey: 'vector-secret', model: 'embed-fixture' });
+    f.answer = (path, options) => {
+        if (path !== '/api/plugins/qianmu-tts/retrieval/relay') throw new TypeError('Failed to fetch');
+        const relayed = JSON.parse(options.body);
+        if (relayed.authorization === 'Bearer vector-secret') return new Response(JSON.stringify({ error: { message: 'the API key format is incorrect' } }), { status: 401, headers: { 'x-qianmu-relay': 'upstream' } });
+        return new Response(JSON.stringify({ data: JSON.parse(relayed.body).input.map((value, index) => ({ index, embedding: [1, 0] })) }), { headers: { 'x-qianmu-relay': 'upstream' } });
+    };
+    const scores = await f.api.vectorScores({ query: '当前', candidates: [{ id: 'a', text: '甲' }] });
+    assert.equal(scores.get('a'), 1);
+    const relayCalls = f.calls.filter(call => call.path === '/api/plugins/qianmu-tts/retrieval/relay');
+    assert.deepEqual(relayCalls.map(call => [call.body.url, call.body.authorization]), [['https://vector.example/api/v3/embeddings', 'Bearer vector-secret'], ['https://vector.example/api/v3/embeddings', 'vector-secret']]);
+    assert.equal(relayCalls[0].options.headers['X-CSRF-Token'], 'fixture');
+});
+
+test('two rounds asking for the same new slices share one request', async () => {
+    const f = fixture();
+    await f.api.updateVector({ apiUrl: 'https://vector.example/v1', model: 'embed-fixture' });
+    let release; const gate = new Promise(resolve => { release = resolve; });
+    f.answer = async (path, options) => { await gate; return Response.json({ data: JSON.parse(options.body).input.map((value, index) => ({ index, embedding: [1, 0] })) }); };
+    const slices = [{ id: 'a', text: '甲' }, { id: 'b', text: '乙' }];
+    const first = f.api.vectorScores({ query: '当前', candidates: slices }), second = f.api.vectorScores({ query: '下一句', candidates: slices });
+    await new Promise(resolve => setTimeout(resolve, 5)); release();
+    assert.equal((await first).size, 2); assert.equal((await second).size, 2);
+    assert.deepEqual(f.calls.map(call => call.body.input), [['当前', '甲', '乙'], ['下一句']]);
 });

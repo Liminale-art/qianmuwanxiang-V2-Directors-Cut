@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 
 import { synthesizeDoubao } from '../features/tts/qianmu-tts-doubao.js';
 import { synthesizeElevenLabs } from '../features/tts/qianmu-tts-elevenlabs.js';
+import { synthesize as synthesizeMinimax } from '../features/tts/qianmu-tts.js';
+import { ttsRequest } from '../features/tts/qianmu-tts-request.js';
 
 const originalFetch = globalThis.fetch;
 
@@ -106,13 +108,34 @@ try {
   const fallbackUrls = [];
   globalThis.fetch = async (url) => {
     fallbackUrls.push(url);
-    if (fallbackUrls.length === 1) throw new TypeError('CORS blocked');
+    if (url.startsWith('https://')) throw new TypeError('CORS blocked');
     const chunk = JSON.stringify({ code: 0, data: Buffer.from('fallback-audio').toString('base64') });
     return new Response(chunk, { status: 200, headers: { 'content-type': 'application/json' } });
   };
   const fallback = await synthesizeDoubao({ authMode: 'apiKey', apiKey: 'api-only', text: '直连回退', voiceId: 'voice', model: 'seed-tts-2.0' });
   assert.deepEqual(fallbackUrls, ['https://openspeech.bytedance.com/api/v3/tts/unidirectional', '/api/plugins/qianmu-tts/doubao/synthesize']);
   assert.equal(await fallback.blob.text(), 'fallback-audio');
+  fallbackUrls.length = 0;
+  await synthesizeDoubao({ authMode: 'apiKey', apiKey: 'api-only', text: '第二句', voiceId: 'voice', model: 'seed-tts-2.0' });
+  assert.deepEqual(fallbackUrls, ['/api/plugins/qianmu-tts/doubao/synthesize'], '直连在网络层失败、后端服务成功过以后，同一端点直接走后端服务');
+
+  const gatewayMissing = [];
+  globalThis.fetch = async (url) => {
+    gatewayMissing.push(url);
+    if (gatewayMissing.length === 1) throw new TypeError('Failed to fetch');
+    return new Response('Not Found', { status: 404 });
+  };
+  await assert.rejects(
+    () => synthesizeDoubao({ authMode: 'apiKey', apiKey: 'api-only', endpoint: 'https://tts-other.example/api/v3/tts/unidirectional', text: '无后端', voiceId: 'voice' }),
+    /新版 API Key 不能从浏览器直接发出.*千幕后端服务.*App ID \+ Access Key/,
+  );
+  assert.equal(gatewayMissing[0], 'https://tts-other.example/api/v3/tts/unidirectional', '另一端点仍先试直连');
+
+  globalThis.fetch = async () => new Response(JSON.stringify({ header: { code: 45000010, message: 'invalid api key' } }), { status: 401 });
+  await assert.rejects(
+    () => synthesizeDoubao({ authMode: 'apiKey', apiKey: 'k', endpoint: 'https://tts-third.example/api/v3/tts/unidirectional', text: '鉴权', voiceId: 'voice' }),
+    /^Error: 豆包 HTTP 401：invalid api key$/,
+  );
 
   globalThis.fetch = async (url, init) => {
     request = { url, init };
@@ -161,6 +184,40 @@ try {
   assert.equal(v2Body.voice_settings.style, 0.2);
   assert.equal(v2Body.voice_settings.use_speaker_boost, false);
   assert.equal(v2Body.voice_settings.speed, 1);
+
+  globalThis.fetch = async () => new Response(JSON.stringify({ detail: [{ loc: ['body', 'text'], msg: 'field required' }] }), { status: 422 });
+  await assert.rejects(() => synthesizeElevenLabs({ apiKey: 'key', text: '你好', voiceId: 'voice' }), /^Error: ElevenLabs HTTP 422：field required$/);
+  globalThis.fetch = async () => new Response(JSON.stringify({ detail: { status: 'invalid_api_key', message: 'Invalid API key' } }), { status: 401 });
+  await assert.rejects(() => synthesizeElevenLabs({ apiKey: 'key', text: '你好', voiceId: 'voice' }), /^Error: ElevenLabs HTTP 401：Invalid API key$/);
+
+  globalThis.fetch = async () => new Response(JSON.stringify({ base_resp: { status_code: 1004, status_msg: 'login fail' } }), { status: 200 });
+  await assert.rejects(
+    () => synthesizeMinimax({ apiKey: 'key', text: '你好', voiceId: 'voice' }),
+    (error) => /（1004：login fail）/.test(error.message) && /国内（minimaxi\.com）与国际（minimax\.io）的 Key 不通用/.test(error.message),
+  );
+  globalThis.fetch = async () => new Response(JSON.stringify({ base_resp: { status_code: 99999, status_msg: 'odd' } }), { status: 200 });
+  await assert.rejects(() => synthesizeMinimax({ apiKey: 'key', text: '你好', voiceId: 'voice' }), /^Error: MiniMax 错误码 99999：odd$/);
+  globalThis.fetch = async () => new Response('<html><body>bad gateway</body></html>', { status: 502 });
+  await assert.rejects(() => synthesizeMinimax({ apiKey: 'key', text: '你好', voiceId: 'voice' }), /^Error: MiniMax HTTP 502：bad gateway$/);
+  globalThis.fetch = async () => { throw new TypeError('Failed to fetch'); };
+  await assert.rejects(() => synthesizeMinimax({ apiKey: 'key', text: '你好', voiceId: 'voice' }), /^Error: 网络请求失败（可能是跨域或网络问题）：Failed to fetch$/);
+
+  // 等待上限覆盖到读完回复：响应头到了、正文迟迟不来也算超时；调用方取消原样传出。
+  const stalled = (_url, init) => Promise.resolve({
+    ok: true, status: 200,
+    text: () => new Promise((_, reject) => {
+      const fail = () => reject(new DOMException('aborted', 'AbortError'));
+      if (init.signal.aborted) fail(); else init.signal.addEventListener('abort', fail);
+    }),
+  });
+  await assert.rejects(
+    () => ttsRequest('https://tts.example', {}, (res) => res.text(), { label: '测试语音', timeoutMs: 30, fetchImpl: stalled }),
+    (error) => error.code === 'TTS_TIMEOUT' && error.message === '测试语音在 0 秒内没有返回',
+  );
+  const cancel = new AbortController();
+  const pending = ttsRequest('https://tts.example', {}, (res) => res.text(), { timeoutMs: 5000, signal: cancel.signal, fetchImpl: stalled });
+  cancel.abort();
+  await assert.rejects(pending, (error) => error.name === 'AbortError' && error.code !== 'TTS_TIMEOUT');
 } finally {
   globalThis.fetch = originalFetch;
 }

@@ -35,3 +35,28 @@ test('storyboard direct calls retry a rejected Bearer key once with the bare key
 test('missing settings still fail before any request', async () => {
   await assert.rejects(callExternalModel([], null, { apiUrl: '', apiKey: 'k', model: 'm' }, null, deps, async () => { throw new Error('sent'); }), /INVALID_API_SETTINGS/);
 });
+
+test('a network failure is explained through the ST backend without resending the generation', async () => {
+  const unreachable = async () => { throw new TypeError('Failed to fetch'); };
+  const diagnosed = [];
+  const run = diagnose => callExternalModel([], null, { apiUrl: 'https://ark.example/api/v3', apiKey: 'k', model: 'm' }, new AbortController(),
+    { ...deps, diagnose: async (options) => { diagnosed.push(options.apiUrl); return diagnose(); } }, unreachable);
+  await assert.rejects(run(async () => { throw new Error('模型目录不可用：the API key in the request is missing or invalid'); }),
+    error => error.code === 'MODEL_UNREACHABLE' && error.message === '浏览器连不上模型接口，经 ST 后端查到：模型目录不可用：the API key in the request is missing or invalid');
+  await assert.rejects(run(async () => ['m']), error => error.code === 'MODEL_UNREACHABLE' && /经 ST 后端能连上这个地址/.test(error.message));
+  await assert.rejects(run(async () => { throw new Error('上游模型请求失败：Unauthorized'); }),
+    error => error.message === '浏览器连不上模型接口，经 ST 后端查到：上游模型请求失败：Unauthorized，请核对 Key 与权限');
+  await assert.rejects(run(async () => { throw new Error('HTTP 502 · {"error":{"message":"Connection refused: connect ECONNREFUSED","code":"ECONNREFUSED"}}'); }),
+    error => error.message === '浏览器连不上模型接口，经 ST 后端查到：HTTP 502：Connection refused: connect ECONNREFUSED');
+  // ST 后端本身也连不上：保留原来的报错。
+  await assert.rejects(run(async () => { throw new TypeError('Failed to fetch'); }), error => error instanceof TypeError && error.message === 'Failed to fetch');
+  assert.deepEqual(diagnosed, Array(5).fill('https://ark.example/api/v3'));
+  // 非网络层的本地错误、HTTP 错误都不查。
+  await assert.rejects(callExternalModel([], null, { apiUrl: 'https://x.example/v1', apiKey: 'k', model: 'm' }, new AbortController(),
+    { ...deps, diagnose: () => { throw new Error('should not run'); } }, async () => { throw new TypeError('Invalid header value'); }), /Invalid header value/);
+  const controller = new AbortController();
+  const cancelled = callExternalModel([], null, { apiUrl: 'https://x.example/v1', apiKey: 'k', model: 'm' }, controller,
+    { ...deps, diagnose: ({ signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))) }, unreachable);
+  setTimeout(() => controller.abort(), 10);
+  await assert.rejects(cancelled, error => error.name === 'AbortError');
+});

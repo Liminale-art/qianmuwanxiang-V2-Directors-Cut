@@ -1,5 +1,5 @@
 // 千幕 · SillyTavern Server Plugin
-// 为豆包 TTS 与分镜生图提供同源请求边界，密钥只在单次上游请求中使用。
+// 为豆包 TTS、分镜生图与向量／重排中转提供同源请求边界，密钥只在单次上游请求中使用。
 import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
@@ -57,7 +57,27 @@ const ALLOWED_SAMPLE_RATES = new Set([16000, 24000, 32000, 48000]);
 const ALLOWED_RESOURCE_IDS = new Set(['seed-tts-2.0', 'seed-icl-2.0', 'seed-icl-1.0']);
 const ALLOWED_INFERENCE_MODELS = new Set(['seed-tts-2.0-expressive', 'seed-tts-1.1']);
 const VIDEO_STREAM_TIMEOUT_MS = 15 * 60_000;
+const RETRIEVAL_RELAY_PATH = /\/(?:embeddings(?:\/multimodal)?|rerank(?:ing)?)$/i;
+const RETRIEVAL_RELAY_MAX_BODY = 4 * 1024 * 1024;
+const RETRIEVAL_RELAY_MAX_REPLY = 32 * 1024 * 1024;
+const RETRIEVAL_RELAY_TIMEOUT_MS = 60000;
 const imageTaskServices = new Set();
+
+// 读上游正文，超过上限就断开（不把整段读进内存）。
+export async function readCappedBody(response, max) {
+  const reader = response?.body?.getReader?.();
+  if (!reader) return Buffer.alloc(0);
+  const chunks = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > max) { await reader.cancel().catch(() => {}); throw new Error('上游返回过大'); }
+    chunks.push(Buffer.from(value));
+  }
+  return Buffer.concat(chunks);
+}
 
 async function pluginVersion() {
   try {
@@ -69,7 +89,7 @@ async function pluginVersion() {
 export const info = Object.freeze({
   id: 'qianmu-tts',
   name: '千幕同源服务',
-  description: '为千幕提供豆包语音、分镜图像与 MiniMax H3 的同源网关。',
+  description: '为千幕提供豆包语音、分镜图像、MiniMax H3 与向量重排中转的同源网关。',
 });
 
 function asString(value, max = 500) {
@@ -184,7 +204,7 @@ export async function init(router, options = {}) {
     version: await pluginVersion(),
     schemaVersion: 1,
     delivery: 'optional',
-    services: ['doubao-tts', 'storyboard-image', 'minimax-h3'],
+    services: ['doubao-tts', 'storyboard-image', 'minimax-h3', 'retrieval-relay'],
   }));
 
   router.get('/image/capabilities', async (_req, res) => prepareImageResponse(res).json(imageGatewayCapabilities(await pluginVersion())));
@@ -608,6 +628,42 @@ export async function init(router, options = {}) {
       const result = videoGatewayErrorPayload(error);
       console.warn('[千幕 H3 网关] 成片读取失败', result.body.code, result.body.upstreamStatus || '');
       return res.status(result.status).json(result.body);
+    }
+  });
+
+  // 向量与重排的同源中转：有的服务出错时不放行跨域，浏览器只看得到「连不上」，由这里代发一次、把状态与原文原样带回。
+  // 只转发到 embeddings／embeddings/multimodal／rerank／reranking，只带 JSON 正文与 Authorization，不跟随跳转。
+  router.post('/retrieval/relay', async (req, res) => {
+    const refuse = message => res.set('X-Qianmu-Relay', 'refused').status(400).send(message);
+    let target;
+    try { target = new URL(asString(req.body?.url, 2048)); } catch (_) { return refuse('地址格式无效'); }
+    if (!['http:', 'https:'].includes(target.protocol) || target.username || target.password || target.search || target.hash
+      || !RETRIEVAL_RELAY_PATH.test(target.pathname)) return refuse('只能转发向量或重排接口');
+    const body = typeof req.body?.body === 'string' ? req.body.body : '';
+    if (!body || body.length > RETRIEVAL_RELAY_MAX_BODY) return refuse('请求正文为空或过大');
+    try { JSON.parse(body); } catch (_) { return refuse('请求正文不是 JSON'); }
+    const authorization = typeof req.body?.authorization === 'string' ? req.body.authorization.trim() : '';
+    if (authorization.length > 8192 || /[\r\n\0]/.test(authorization)) return refuse('Key 含有换行或控制字符');
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), RETRIEVAL_RELAY_TIMEOUT_MS);
+    const stop = () => { if (!res.writableFinished) controller.abort(); };
+    res.once?.('close', stop);
+    try {
+      const upstream = await (options.relayFetchImpl || fetch)(target, { method: 'POST', redirect: 'manual', signal: controller.signal, body,
+        headers: { 'Content-Type': 'application/json', ...(authorization ? { Authorization: authorization } : {}) } });
+      const data = await readCappedBody(upstream, RETRIEVAL_RELAY_MAX_REPLY);
+      res.set('X-Qianmu-Relay', 'upstream');
+      res.set('Content-Type', upstream.headers.get('content-type') || 'application/octet-stream');
+      const retryAfter = upstream.headers.get('retry-after');
+      if (retryAfter) res.set('Retry-After', retryAfter);
+      return res.status(upstream.status).send(data);
+    } catch (error) {
+      const timedOut = error?.name === 'AbortError';
+      return res.set('X-Qianmu-Relay', timedOut ? 'timeout' : 'network').status(502)
+        .send(timedOut ? '服务端等待超时' : `服务端也连不上：${asString(error?.cause?.code || error?.message, 160)}`);
+    } finally {
+      clearTimeout(timer);
+      res.off?.('close', stop);
     }
   });
 
