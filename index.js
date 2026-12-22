@@ -4,11 +4,11 @@ import { renderPromptCardBody, effectiveGuides, withPromptValue, promptValue, pr
   promptFile, readPromptFile, normalizePromptPresets, normalizePromptOverrides, PROMPT_CARD_TABS } from './features/creative/qianmu-prompt-card.js';
 import { renderCreativeSocialCard, bindCreativeSocialEvents, resetCreativeSocialState } from './features/creative/qianmu-creative-social.js?v=1.59.460';
 import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity } from './features/creative/qianmu-creative-contract.js?v=1.59.484';
-import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.707';
+import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.708';
 import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOptions, recentInterludeHint } from './features/creative/qianmu-creative-runtime.js?v=1.59.484';
-import { splitPastimeReply, pastimeCustomCard, pastimeCardFromJson, pastimeFinalNote, pastimePoolEmpty, addPastimeItem, updatePastimeConfig } from './features/creative/qianmu-creative-pastime.js?v=1.59.707';
+import { splitPastimeReply, pastimeCustomCard, pastimeCardFromJson, pastimeFinalNote, pastimePoolEmpty, addPastimeItem, updatePastimeConfig } from './features/creative/qianmu-creative-pastime.js?v=1.59.708';
 import {resolveImageAccountNamespace} from './features/account/qianmu-account-identity.js';
-import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.707';
+import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.708';
 import {createYimuCompanionBridge, offerLinkUpdate, runLink, formatReadLabel} from './qianmu-yimu-companion.js';
 import './features/heart-opening/qianmu-heart-opening.js';
 import {captureForeignAccountOriginals,persistStoryboardGatewayImage,storyboardImageExtension} from './features/storyboard/qianmu-storyboard-result-inbox.js';
@@ -24,7 +24,7 @@ import {attachSettingsPersistence} from './qianmu-settings-persistence.js?v=1.59
 import {createSettingsSidecars} from './qianmu-settings-sidecars.js?v=1.59.529';
 import {createReaderChatSync} from './features/reader/qianmu-reader-chat-sync.js?v=1.59.531';
 import {createTtsFavoritesSync} from './features/tts/qianmu-tts-favorites-sync.js?v=1.59.531';
-import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.707';
+import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.708';
 import {createReaderNotesSync} from './features/reader/qianmu-reader-notes-sync.js';
 import {scheduleQianmuIdlePreload} from './qianmu-idle-preload.js?v=1.59.484';
 globalThis.qianmuPerf ||= createPerfProbe();
@@ -36,15 +36,15 @@ import {readBuiltinFont} from './features/font/qianmu-font-builtins.js';
 import {scanTtsFloor,followTextOrder} from './features/tts/qianmu-tts-floor-ui.js?v=1.59.484';
 import {clearRichProseRuns,proseLayoutTargets,prepareRichProseRuns,clearProseBreakMarks,changedProseRoots,syncDropCap,markProseBreaks,markDropCaps,clearDropCapInk,syncProseInk} from './features/prose/qianmu-prose-rich-compat.js?v=1.59.414';
 import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from './features/quick-wheel/qianmu-hive-commands.js?v=1.59.477';
-import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.707';
-import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.707';
-import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.707';
-import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.707';
-import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.707';
-import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.707';
-import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.707';
+import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.708';
+import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.708';
+import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.708';
+import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.708';
+import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.708';
+import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.708';
+import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.708';
 import { modelCacheText } from './features/model/qianmu-model-response.js?v=1.59.452';
-import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.707';
+import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.708';
 import {renderQianmuStMenuEntry} from './qianmu-st-menu-entry.js?v=1.59.484';
 import {QIANMU_DETACHED_OWNED_SELECTOR,isQianmuOwnedDockDescriptor} from './features/quick-wheel/qianmu-hive-ownership.js';
 import {watchDockCompanions} from './features/quick-wheel/qianmu-quick-dock-companion.js';
@@ -75,21 +75,21 @@ import { createDirectorNavigation } from './features/director/qianmu-director-na
 import { createDirectorHostState } from './features/director/qianmu-director-host-state.js';
 import { createDirectorAutoRefresh } from './features/director/qianmu-director-auto-refresh.js';
 import { captureDirectorSaveSnapshot, confirmDirectorSave } from './features/director/qianmu-director-save-confirmation.js';
-import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair, ledgerUserPatch, normalizeLedger, storyRows, currentLedger, ledgerAnchor } from './features/director/qianmu-director-ledger.js?v=1.59.707';
-import { currentLongLine, longLineDue, longLineStageDue, parseLongLine, recordLongLine, longLineMarkStale, longLineVolumeText, longLinePromptSegment, longLineMessages, renderLongLineRow, personLongLine, LONGLINE_EVERY } from './features/director/qianmu-director-longline.js?v=1.59.707';
-import { ledgerWindow, renderLedgerGroups } from './features/director/qianmu-director-window.js?v=1.59.707';
-import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.707';
-import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.707';
+import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair, ledgerUserPatch, normalizeLedger, storyRows, currentLedger, ledgerAnchor } from './features/director/qianmu-director-ledger.js?v=1.59.708';
+import { currentLongLine, longLineDue, longLineStageDue, parseLongLine, recordLongLine, longLineMarkStale, longLineVolumeText, longLinePromptSegment, longLineMessages, renderLongLineRow, personLongLine, LONGLINE_EVERY } from './features/director/qianmu-director-longline.js?v=1.59.708';
+import { ledgerWindow, renderLedgerGroups } from './features/director/qianmu-director-window.js?v=1.59.708';
+import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.708';
+import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.708';
 import { createChatWriteGuard } from './features/chat/qianmu-chat-write-guard.js?v=1.59.477';
 import { forgetChatSettings, renameChatSettings } from './features/chat/qianmu-chat-scoped-settings.js?v=1.59.527';
 import { createChatSaveFollowup } from './features/chat/qianmu-chat-save-followup.js?v=1.59.521';
-import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.707';
+import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.708';
 import { createApiQuick } from './features/api-quick/qianmu-api-quick.js';
 import { sceneTurns, canContinue, buildContinueMessages, flattenContinueMessages, renderTheaterTurns, lengthLine, normalizeWordCount, THEATER_TURN_INPUT_LIMIT } from './features/theater/qianmu-theater-continue.js';
 import { ensureToastLiquid } from './qianmu-toast-liquid.js';
-import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.707';
-import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.707';
-import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.707';
+import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.708';
+import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.708';
+import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.708';
 // Refresh only pure world labels; stateful helpers (notably uid) retain their shared module identity.
 import { heatTier, geoRelationLabel } from './qianmu-storyboard-utils.js?v=1.59.456';
 import { stCurrentPresetName, stCurrentPresetEntries, stPresetNames, stPresetEntries, stWorldBookEntries, stWorldBookNames, groupPresetNames } from './qianmu-st-context-sources.js?v=1.59.450';
@@ -120,7 +120,7 @@ import { createConfigUndoAction } from './features/config/qianmu-config-undo-act
 import { preserveCapturedPlanArchives, preserveCapturedSnapshotArchives } from './qianmu-plan-archive-write.js';
 import {migrateGallerySnapshots} from './features/gallery/qianmu-gallery-snapshot-migration.js';
 import {createGalleryShotReader} from './features/gallery/qianmu-gallery-shot-reader.js';
-import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.707';
+import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.708';
 import { createStorageCleanupSession } from './features/storage/qianmu-storage-cleanup-session.js';
 import { readQianmuLatestRelease, showQianmuUpdateGuide } from './qianmu-release-version.js';
 import { storyboardTagContent, storyboardTagText, validateStoryboardTagContent, createStoryboardTagIndex, searchStoryboardTags } from './features/storyboard/qianmu-tags.js';
@@ -231,8 +231,8 @@ import {
   ttsProviderHasCredentials,
   ttsProviderSupports,
 } from './features/tts/qianmu-tts-providers.js';
-import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.707';
-import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.707';
+import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.708';
+import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.708';
 import * as blobStore from './qianmu-blobstore.js';
 import {
   clearTemporaryQianmuNotes,
@@ -250,7 +250,6 @@ import { createNotesPanelSync, captureNotesRefresh, mergeNotesRefresh } from './
 import { readNotesDeviceState, saveNotesDeviceState } from './features/notes/qianmu-notes-device.js';
 import { bindProseAssistantWindow } from './features/prose/qianmu-prose-assistant-window.js';
 import { syncQianmuNotesTheme } from './features/notes/qianmu-notes-theme.js';
-import { renderProseAssistantMarkdown } from './features/prose/qianmu-prose-assistant-markdown.js';
 import { renderQianmuThemeMenu, bindQianmuThemeMenu } from './features/appearance/qianmu-theme-menu.js?v=1.59.476';
 import { QIANMU_HIVE_THEME_LOGO } from './features/quick-wheel/qianmu-hive-theme-logo.js';
 import { THEMES, THEME_KEYS, QUICK_HIVE_THEME_PALETTES, READER_PORTAL_BG } from './features/appearance/qianmu-classic-palettes.js';
@@ -272,7 +271,7 @@ import {
 import { createStModelProxy } from './features/model/qianmu-st-model-proxy.js?v=1.59.484';
 import { ownFetch } from './features/model/qianmu-own-fetch.js'; // at load: keeps the fetch from before later extensions wrap it
 import { resolveApiRoot } from './features/model/qianmu-model-compat.js?v=1.59.484';
-import { embedTexts, rerankDocuments, createRetrievalRelay, rerankEndpoint } from './features/model/qianmu-retrieval-compat.js?v=1.59.707';
+import { embedTexts, rerankDocuments, createRetrievalRelay, rerankEndpoint } from './features/model/qianmu-retrieval-compat.js?v=1.59.708';
 import {
   normalizeOpenAIImageCompatibility,
   parseOpenAICompatibleHeaders,
@@ -368,7 +367,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.707';
+const VERSION = '1.59.708';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -618,6 +617,10 @@ const featureRuntime = createFeatureRuntime({
   characterReference: {
     label: '角色参考图',
     load: () => import('./features/character/qianmu-character-reference.js?v=1.59.202'),
+  },
+  notesLiveEditor: {
+    label: '便笺编辑器', intent: '.sd-detached-notes-entry, .sd-note-select, .sd-note-new',
+    load: () => import('./features/notes/qianmu-notes-live-editor.js?v=1.59.708'),
   },
   readerCore: {
     label: '伴读解析器', intent: '.sd-coread-shortcut',
@@ -6242,7 +6245,7 @@ function setQianmuIconClass(icon, className) {
   refreshQianmuIcon(icon);
 }
 
-const NOTES_EDITOR_FONT_SIZES = Object.freeze([13, 14, 16, 18, 20, 24]);
+const NOTES_EDITOR_FONT_RANGE = Object.freeze({ min: 12, max: 32, fallback: 13 });
 
 function notesFeatureSettings() {
   if (!isPlainObject(settings.notes)) settings.notes = clone(DEFAULT_SETTINGS.notes);
@@ -6260,8 +6263,7 @@ function notesFeatureSettings() {
     settings.notes.panelSize[key] = Number.isFinite(value) && value > 0 ? Math.round(value) : null;
   }
   const requestedFontSize = Number(settings.notes.editorFontSize);
-  settings.notes.editorFontSize = NOTES_EDITOR_FONT_SIZES.includes(requestedFontSize) ? requestedFontSize : NOTES_EDITOR_FONT_SIZES[0];
-  settings.notes.editorView = settings.notes.editorView === 'read' ? 'read' : 'edit';
+  settings.notes.editorFontSize = Number.isInteger(requestedFontSize) && requestedFontSize >= NOTES_EDITOR_FONT_RANGE.min && requestedFontSize <= NOTES_EDITOR_FONT_RANGE.max ? requestedFontSize : NOTES_EDITOR_FONT_RANGE.fallback;
   settings.notes.appearance.tone = settings.notes.appearance.tone === 'light' ? 'light' : 'dark';
   settings.notes.appearance.edgeIndex = Math.max(0, Math.trunc(Number(settings.notes.appearance.edgeIndex) || 0));
   return settings.notes;
@@ -6311,7 +6313,7 @@ async function hydrateNotesRuntime(force = false) {
   notesLoading = listQianmuNotes().then((notes) => {
     if (epoch !== notesViewEpoch || readEpoch !== notesReadEpoch) return notesRuntime;
     const root = document.getElementById(NOTES_PANEL_LAYER_ID), editor = root?.querySelector('.sd-note-body');
-    const kept = notesRuntime.filter(note => notesSaveTimers.has(note.id) || note.id === notesActiveId && editor === document.activeElement);
+    const kept = notesRuntime.filter(note => notesSaveTimers.has(note.id) || note.id === notesActiveId && noteEditorFocused(editor));
     const keepIds = new Set(kept.map(note => note.id));
     const displayFields = ['id', 'title', 'body', 'pinned', 'updatedAt', 'syncConflictOf'];
     const previousDisplay = notesRuntime.map(note => displayFields.map(key => note[key])), previousActive = notesActiveId, previouslyLoaded = notesLoaded;
@@ -6321,10 +6323,10 @@ async function hydrateNotesRuntime(force = false) {
     notesLoaded = true; hydrateNotesRuntime.failed = false;
     if (!notesFind(notesActiveId)) notesActiveId = '';
     if (notesPanelOpen && editor && notesFind(notesActiveId)) {
-      if (editor !== document.activeElement) {
-        const fresh = notesFind(notesActiveId), preview = root.querySelector('.sd-note-editor.is-reading .sd-note-preview');
+      if (!noteEditorFocused(editor)) {
+        const fresh = notesFind(notesActiveId);
         editor.value = fresh.body;
-        if (preview) renderProseAssistantMarkdown(preview, fresh.body);
+        noteLiveEditorFor(editor)?.setValue(fresh.body);
       }
       notesSyncPanel?.paint();
     } else if (notesPanelOpen && (!previouslyLoaded || previousActive !== notesActiveId || previousDisplay.length !== notesRuntime.length || notesRuntime.some((note, index) => displayFields.some((key, field) => note[key] !== previousDisplay[index]?.[field])))) renderNotesPanelPortal();
@@ -6381,41 +6383,71 @@ function closeNotesPanel() {
   notesPanelOpen = false;
   notesSyncPanel?.hide();
   stopNotesPanelResizeTracking();
+  disposeNoteLiveEditor();
   document.getElementById(NOTES_PANEL_LAYER_ID)?.remove();
   renderFloatingNotes({ hives: false });
 }
 
-// 便笺按 Markdown 显示：阅读与编辑两种看法，记在设置里；空便笺总是编辑。渲染与消毒同场外特助（ST 自带 showdown + DOMPurify）。
-function noteReadView(note) {
-  return notesFeatureSettings().editorView === 'read' && Boolean(String(note?.body || '').trim());
+// 便笺编辑器：先出原生文本框，CodeMirror 载入后接管（边写边按 Markdown 显示，见 qianmu-notes-live-editor.js）。
+// 文本框仍是保存的入口：编辑器每次改动写回文本框并发 input，失焦时发 blur，原有的保存与刷新逻辑不变。
+let notesLiveEditor = null;   // { textarea, live }
+function noteLiveEditorFor(textarea) {
+  return notesLiveEditor && notesLiveEditor.textarea === textarea ? notesLiveEditor.live : null;
+}
+function noteEditorFocused(textarea) {
+  return Boolean(textarea) && (textarea === document.activeElement || Boolean(noteLiveEditorFor(textarea)?.hasFocus()));
+}
+function disposeNoteLiveEditor() {
+  const current = notesLiveEditor; notesLiveEditor = null;
+  current?.live.destroy();
+}
+async function mountNoteLiveEditor(editor) {
+  const textarea = editor.querySelector('.sd-note-body');
+  if (!textarea) return;
+  let module;
+  try { module = await featureRuntime.load('notesLiveEditor'); }
+  catch (error) { console.warn(`[${MODULE_NAME}] 便笺编辑器未载入，沿用纯文本框`, error); return; }
+  if (!textarea.isConnected || notesLiveEditor?.textarea === textarea) return;
+  const focused = textarea === document.activeElement;
+  const live = module.createNoteLiveEditor({ parent: editor, doc: textarea.value, maxLength: textarea.maxLength > 0 ? textarea.maxLength : 20000, label: '便笺内容',
+    selection: focused ? { anchor: textarea.selectionStart, head: textarea.selectionEnd } : null,
+    onChange: text => { textarea.value = text; textarea.dispatchEvent(new Event('input')); },
+    onBlur: () => textarea.dispatchEvent(new Event('blur')) });
+  disposeNoteLiveEditor();
+  notesLiveEditor = { textarea, live };
+  textarea.hidden = true;
+  editor.classList.add('is-live');
+  if (focused) live.focus();
 }
 
-function noteViewToggleHtml(reading) {
-  const label = reading ? '编辑' : '阅读';
-  return `<button type="button" class="sd-icon-btn sd-note-view" title="${label}" aria-label="${label}" aria-pressed="${reading}"><i class="fa-solid ${reading ? 'fa-pen' : 'fa-eye'}"></i></button>`;
-}
-
-function setNoteEditorView(root, reading, { focus = false } = {}) {
-  const editor = root.querySelector('.sd-note-editor'), body = editor?.querySelector('.sd-note-body'), preview = editor?.querySelector('.sd-note-preview');
-  if (!editor || !body || !preview) return;
-  editor.classList.toggle('is-reading', reading);
-  body.hidden = reading; preview.hidden = !reading;
-  if (reading) renderProseAssistantMarkdown(preview, body.value);
-  else preview.replaceChildren();
-  const toggle = root.querySelector('.sd-note-view'), label = reading ? '编辑' : '阅读';
-  if (toggle) {
-    toggle.title = label; toggle.setAttribute('aria-label', label); toggle.setAttribute('aria-pressed', String(reading));
-    setQianmuIconClass(toggle.querySelector('i'), `fa-solid ${reading ? 'fa-pen' : 'fa-eye'}`);
-  }
-  if (focus) (reading ? preview : body).focus({ preventScroll: true });
-}
-
-function toggleNoteEditorView(root) {
-  const reading = !root.querySelector('.sd-note-editor')?.classList.contains('is-reading');
-  if (reading && !String(root.querySelector('.sd-note-body')?.value || '').trim()) return;
-  notesFeatureSettings().editorView = reading ? 'read' : 'edit';
-  saveSettings();
-  setNoteEditorView(root, reading, { focus: true });
+// 字号滑杆：拖动时当场换字号，松手、步进钮、数字框回车或失焦才存。点弹层外面或 Esc 收起。
+function bindNoteFontSize(root) {
+  const toggle = root.querySelector('.sd-note-font-size-toggle'), pop = root.querySelector('.sd-note-font-pop');
+  if (!toggle || !pop) return;
+  const { min, max } = NOTES_EDITOR_FONT_RANGE, range = pop.querySelector('input[type="range"]'), number = pop.querySelector('input[type="number"]');
+  const apply = (value, save) => {
+    const size = Math.min(max, Math.max(min, Math.round(Number(value))));
+    if (!Number.isFinite(size)) return;
+    root.style.setProperty('--sd-note-editor-font-size', `${size}px`);
+    notesLiveEditor?.live.remeasure();
+    range.value = String(size); range.style.setProperty('--fill-pct', `${((size - min) / (max - min) * 100).toFixed(1)}%`);
+    if (document.activeElement !== number || save) number.value = String(size);
+    toggle.title = `字号：${size}px`;
+    if (save && notesFeatureSettings().editorFontSize !== size) { notesFeatureSettings().editorFontSize = size; saveSettings(); }
+  };
+  const close = () => { if (pop.hidden) return; pop.hidden = true; toggle.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', outside, true); };
+  const outside = event => { if (!pop.isConnected) return document.removeEventListener('pointerdown', outside, true); if (!pop.contains(event.target) && !toggle.contains(event.target)) close(); };
+  toggle.addEventListener('click', () => {
+    if (!pop.hidden) return close();
+    pop.hidden = false; toggle.setAttribute('aria-expanded', 'true');
+    document.addEventListener('pointerdown', outside, true);
+  });
+  pop.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); close(); toggle.focus(); } });
+  range.addEventListener('input', () => apply(range.value, false));
+  range.addEventListener('change', () => apply(range.value, true));
+  number.addEventListener('change', () => apply(number.value, true));
+  number.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); apply(number.value, true); } });
+  for (const step of pop.querySelectorAll('[data-note-font-step]')) step.addEventListener('click', () => apply(Number(range.value) + Number(step.dataset.noteFontStep), true));
 }
 
 function noteExcerpt(note) {
@@ -6434,7 +6466,9 @@ function renderNotesPanel() {
   const visible = notesRuntime.filter((note) => !query || `${note.title}\n${note.body}`.toLowerCase().includes(query));
   const active = notesFind(notesActiveId);
   const editorFontSize = notesFeatureSettings().editorFontSize;
-  const editorFontOptions = NOTES_EDITOR_FONT_SIZES.map((size) => `<option value="${size}" ${size === editorFontSize ? 'selected' : ''}>${size}px</option>`).join('');
+  // 字号：标题栏的字形钮弹出一条与聊天工具包「排版」同款的滑杆（拖动、步进钮、数字框）。
+  const { min: fontMin, max: fontMax } = NOTES_EDITOR_FONT_RANGE, fontFill = ((editorFontSize - fontMin) / (fontMax - fontMin) * 100).toFixed(1);
+  const fontPop = `<div class="sd-note-font-pop" hidden><label class="sd-prose-control"><span>字号</span><input type="range" class="qm-range" data-note-font min="${fontMin}" max="${fontMax}" step="1" value="${editorFontSize}" style="--fill-pct:${fontFill}%" aria-label="便笺字号"><span class="sd-num-stepper"><button type="button" class="sd-num-step" data-note-font-step="-1" tabindex="-1" aria-label="减小字号"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button><input type="number" data-note-font min="${fontMin}" max="${fontMax}" step="1" value="${editorFontSize}" inputmode="numeric" aria-label="便笺字号"><button type="button" class="sd-num-step" data-note-font-step="1" tabindex="-1" aria-label="增大字号"><i class="fa-solid fa-chevron-up" aria-hidden="true"></i></button></span><small>px</small></label></div>`;
   const list = visible.map((note) => `<article class="sd-note-list-item" data-note-id="${htmlEscape(note.id)}">
     <button type="button" class="sd-note-select"><span>${htmlEscape(noteExcerpt(note))}</span><time>${note.syncConflictOf ? '冲突副本 · ' : ''}${htmlEscape(noteUpdatedLabel(note))}</time></button>
     <div class="sd-note-list-actions">
@@ -6446,10 +6480,9 @@ function renderNotesPanel() {
   // 面板先出、数据后到：读取期间列表位置给一行状态，而不是空白。
   const waiting = notesLoaded ? '' : `<div class="sd-notes-waiting" role="status">${hydrateNotesRuntime.failed ? '便笺读取未完成，请稍后重新打开。' : '<span class="sd-notes-waiting-dot" aria-hidden="true"></span>正在读取便笺…'}</div>`;
   const resizeHandle = '<span class="sd-notes-resize" data-notes-resize tabindex="0" role="separator" aria-label="调整便笺窗口大小"></span>';
-  const reading = Boolean(active) && noteReadView(active);
   if (active) return `<div class="sd-notes-stage"><section class="sd-notes-panel is-editor" role="dialog" aria-modal="false" aria-label="编辑便笺">
-    <header><b>便笺</b><div>${noteViewToggleHtml(reading)}<label class="sd-icon-btn sd-note-font-size-control" title="字号：${editorFontSize}px"><i class="fa-solid fa-font" aria-hidden="true"></i><select class="sd-note-font-size" aria-label="便笺字号">${editorFontOptions}</select></label><button type="button" class="sd-icon-btn sd-note-new" title="新建便笺" aria-label="新建便笺"><i class="fa-solid fa-plus"></i></button><button type="button" class="sd-icon-btn sd-notes-list" title="便笺列表" aria-label="便笺列表"><i class="fa-solid fa-list"></i></button><button type="button" class="sd-icon-btn sd-notes-close" title="关闭" aria-label="关闭"><i class="fa-solid fa-xmark"></i></button></div></header>
-    <div class="sd-note-editor${reading ? ' is-reading' : ''}" data-note-id="${htmlEscape(active.id)}"><textarea class="sd-note-body" maxlength="20000" aria-label="便笺内容"${reading ? ' hidden' : ''}>${htmlEscape(active.body)}</textarea><div class="sd-note-preview" tabindex="0" aria-label="便笺内容"${reading ? '' : ' hidden'}></div></div>${resizeHandle}
+    <header><b>便笺</b><div><button type="button" class="sd-icon-btn sd-note-font-size-toggle" title="字号：${editorFontSize}px" aria-label="便笺字号" aria-expanded="false"><i class="fa-solid fa-font" aria-hidden="true"></i></button><button type="button" class="sd-icon-btn sd-note-new" title="新建便笺" aria-label="新建便笺"><i class="fa-solid fa-plus"></i></button><button type="button" class="sd-icon-btn sd-notes-list" title="便笺列表" aria-label="便笺列表"><i class="fa-solid fa-list"></i></button><button type="button" class="sd-icon-btn sd-notes-close" title="关闭" aria-label="关闭"><i class="fa-solid fa-xmark"></i></button></div></header>${fontPop}
+    <div class="sd-note-editor" data-note-id="${htmlEscape(active.id)}"><textarea class="sd-note-body" maxlength="20000" aria-label="便笺内容">${htmlEscape(active.body)}</textarea></div>${resizeHandle}
   </section></div>`;
   return `<div class="sd-notes-stage"><section class="sd-notes-panel" role="dialog" aria-modal="false" aria-label="便笺">
     <header><b>便笺</b><button type="button" class="sd-icon-btn sd-notes-close" title="关闭" aria-label="关闭"><i class="fa-solid fa-xmark"></i></button></header>
@@ -6534,6 +6567,7 @@ function renderNotesPanelPortal() {
   let layer = document.getElementById(NOTES_PANEL_LAYER_ID);
   if (!notesPanelOpen || !notesFeatureEnabled()) {
     stopNotesPanelResizeTracking();
+    disposeNoteLiveEditor();
     layer?.remove();
     return null;
   }
@@ -6551,6 +6585,7 @@ function renderNotesPanelPortal() {
   layer.style.setProperty('--sd-font', getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif');
   layer.style.setProperty('--sd-note-editor-font-size', `${notesFeatureSettings().editorFontSize}px`);
   stopNotesPanelResizeTracking();
+  disposeNoteLiveEditor();
   layer.innerHTML = renderNotesPanel();
   const isolateFromHostMenus = (event) => event.stopPropagation();
   layer.onpointerdown = isolateFromHostMenus;
@@ -6732,14 +6767,7 @@ function bindNotesPanelEvents(root) {
   });
   root.querySelector('.sd-notes-close')?.addEventListener('click', closeNotesPanel);
   root.querySelector('.sd-notes-list')?.addEventListener('click', () => { notesActiveId = ''; renderNotesPanelPortal(); });
-  root.querySelector('.sd-note-font-size')?.addEventListener('change', (event) => {
-    const requested = Number(event.target.value);
-    if (!NOTES_EDITOR_FONT_SIZES.includes(requested)) return;
-    notesFeatureSettings().editorFontSize = requested;
-    root.style.setProperty('--sd-note-editor-font-size', `${requested}px`);
-    event.target.closest('.sd-note-font-size-control')?.setAttribute('title', `字号：${requested}px`);
-    saveSettings();
-  });
+  bindNoteFontSize(root);
   root.querySelector('.sd-note-new')?.addEventListener('click', async event => {
     const button = event.currentTarget; button.disabled = true;
     const epoch = notesViewEpoch;
@@ -6811,11 +6839,9 @@ function bindNotesPanelEvents(root) {
   const editor = root.querySelector('.sd-note-editor');
   const note = notesFind(editor?.dataset.noteId);
   if (!note) return;
-  if (editor.classList.contains('is-reading')) renderProseAssistantMarkdown(editor.querySelector('.sd-note-preview'), note.body);
-  root.querySelector('.sd-note-view')?.addEventListener('click', () => toggleNoteEditorView(root));
-  editor.querySelector('.sd-note-preview')?.addEventListener('dblclick', (event) => { if (!event.target.closest?.('a')) toggleNoteEditorView(root); });
   editor.querySelector('.sd-note-body')?.addEventListener('input', (event) => { note.body = event.target.value; note.updatedAt = Date.now(); scheduleNoteSave(note); });
   editor.querySelector('.sd-note-body')?.addEventListener('blur', () => { if (!notesSaveTimers.size) void hydrateNotesRuntime(true); });
+  void mountNoteLiveEditor(editor);
 }
 
 function qianmuInstalledExtensionName() {

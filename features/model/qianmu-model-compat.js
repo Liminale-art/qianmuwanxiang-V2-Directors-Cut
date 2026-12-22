@@ -113,12 +113,29 @@ export function stProxyBody(root, authorization, payload = {}, { streamUsage = f
 
 // ST 代理对上游失败常回 HTTP 200：/status 回 {error:true}，非流式 /generate 回 {error:{message}}。
 // 必须读响应体判断，不能只看 response.ok。
-export function proxyPayloadError(json) {
+// root：请求的接口地址。/status 失败时 ST 不带原因；地址是内网 IP 时补一句可能是 ST 的内网地址过滤。
+export function proxyPayloadError(json, root = '') {
   if (!object(json) || !json.error) return '';
   const error = json.error;
-  if (typeof error === 'string') return error;
-  if (error === true) return String(json.message || '上游接口未通过检查');
-  return String(error.message || error.error || json.message || '上游模型请求失败');
+  if (typeof error === 'string') return stBlockedPrivateAddress(error) || error;
+  if (error === true) return String(json.message || '') || privateAddressHint(root) || '上游接口未通过检查';
+  const message = String(error.message || error.error || json.message || '上游模型请求失败');
+  return stBlockedPrivateAddress(message) || message;
+}
+
+// ST 1.20 起开放局域网访问或启用多用户时，ST 后端默认拦下发往内网地址的请求（只放行本机），回的是英文原话。
+const ALLOW_PRIVATE = '在 ST 的 config.yaml 里把它加进 privateAddressWhitelist.allowedRanges，重启 ST';
+export function stBlockedPrivateAddress(text) {
+  const match = /Blocked request to private IP address:\s*([0-9A-Fa-f:.]+?)\.?(?=\s|$|["'\\])/.exec(String(text ?? ''));
+  return match ? `ST 不放行发往内网地址 ${match[1]} 的请求：${ALLOW_PRIVATE}` : '';
+}
+function privateAddressHint(root) {
+  let host = '';
+  try { host = new URL(String(root || '')).hostname; } catch { return ''; }
+  const parts = /^(\d+)\.(\d+)\.\d+\.\d+$/.exec(host);
+  const [a, b] = parts ? [Number(parts[1]), Number(parts[2])] : [-1, -1];
+  const inner = a === 10 || a === 172 && b >= 16 && b <= 31 || a === 192 && b === 168 || a === 100 && b >= 64 && b <= 127 || a === 169 && b === 254;
+  return inner ? `ST 没能连上 ${host}；如果 ST 开着内网地址过滤（开放局域网访问或多用户时默认开），${ALLOW_PRIVATE}` : '';
 }
 
 export function describeHttpFailure(status) {

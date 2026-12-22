@@ -1,7 +1,7 @@
 // Account-scoped ST settings only. Never put connection secrets in a memory document or backup.
 import { summaryRequestBudget } from './budget.mjs';
 import { normalizeVector, rankVectorCandidates } from './vector-contract.mjs';
-import { resolveApiRoot, sendWithAuthFallback, sendWithStreamUsage, stProxyBody, proxyPayloadError, describeHttpFailure, redactSecrets, parseModelList, probeConnection,
+import { resolveApiRoot, sendWithAuthFallback, sendWithStreamUsage, stProxyBody, proxyPayloadError, stBlockedPrivateAddress, describeHttpFailure, redactSecrets, parseModelList, probeConnection,
     chatPayload, probePayload } from './model-compat.mjs';
 import { readModelResponse, modelCacheText } from './model-response.mjs';
 import { embedTexts, rerankDocuments, createRetrievalRelay, clipTail } from './retrieval-compat.mjs';
@@ -299,11 +299,11 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
                 body: JSON.stringify(stProxyBody(root, authorization, body, { streamUsage })) });
             aborted(signal);
             if (!response.ok) {
-                const detail = String(await response.text().catch(() => '')).trim().slice(0, 200);
-                throw Object.assign(new Error(detail ? `${describeHttpFailure(response.status)} · ${detail}` : describeHttpFailure(response.status)), { status: response.status });
+                const raw = String(await response.text().catch(() => '')).trim(), blocked = stBlockedPrivateAddress(raw), detail = raw.slice(0, 200);
+                throw Object.assign(new Error(blocked || (detail ? `${describeHttpFailure(response.status)} · ${detail}` : describeHttpFailure(response.status))), { status: response.status });
             }
             if (/json/i.test(response.headers?.get?.('content-type') || '')) {
-                const problem = proxyPayloadError(await response.clone().json().catch(() => null));
+                const problem = proxyPayloadError(await response.clone().json().catch(() => null), root);
                 if (problem) { try { await response.body?.cancel(); } catch {} fail(problem); }
             }
             return response;

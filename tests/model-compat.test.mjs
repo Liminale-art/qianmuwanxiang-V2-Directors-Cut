@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   resolveApiRoot, chatEndpoint, modelsEndpoint, authCandidates, authRejected, sendWithAuthFallback, chatPayload, probePayload,
-  stProxyBody, proxyPayloadError, describeHttpFailure, redactSecrets, parseModelList, probeConnection,
+  stProxyBody, proxyPayloadError, stBlockedPrivateAddress, describeHttpFailure, redactSecrets, parseModelList, probeConnection,
 } from '../features/model/qianmu-model-compat.js';
 
 test('API root matrix: bare hosts gain /v1, explicit vendor paths are preserved, known endpoint suffixes are folded once', () => {
@@ -107,6 +107,21 @@ test('ST proxy 200 envelopes are read as failures; HTTP failures map to actionab
   assert.match(describeHttpFailure(401), /Key/); assert.match(describeHttpFailure(404), /地址与模型名/);
   assert.match(describeHttpFailure(429), /限流/); assert.match(describeHttpFailure(503), /上游服务异常/);
   assert.match(describeHttpFailure(400), /HTTP 400/); assert.match(describeHttpFailure(418), /HTTP 418/);
+});
+
+test('ST refusing a private address (its filter is on by default from 1.20 when listening or multi-user) is said plainly', () => {
+  const said = 'request to http://10.255.255.1:8127/v1/chat/completions failed, reason: Blocked request to private IP address: 10.255.255.1. To allow it, add the address or its range to privateAddressWhitelist.allowedRanges in config.yaml.';
+  const expected = 'ST 不放行发往内网地址 10.255.255.1 的请求：在 ST 的 config.yaml 里把它加进 privateAddressWhitelist.allowedRanges，重启 ST';
+  assert.equal(stBlockedPrivateAddress(said), expected);
+  assert.equal(stBlockedPrivateAddress(JSON.stringify({ error: { message: said } })), expected, 'inside the raw JSON body');
+  assert.equal(stBlockedPrivateAddress('Blocked request to private IP address: fd00::1'), 'ST 不放行发往内网地址 fd00::1 的请求：在 ST 的 config.yaml 里把它加进 privateAddressWhitelist.allowedRanges，重启 ST');
+  assert.equal(stBlockedPrivateAddress('Service Unavailable'), '');
+  assert.equal(proxyPayloadError({ error: { message: said } }), expected);
+  // /status 不带原因：只在地址是内网 IP 时补一句
+  assert.match(proxyPayloadError({ error: true, data: { data: [] } }, 'http://192.168.1.20:5001/v1'), /^ST 没能连上 192\.168\.1\.20；如果 ST 开着内网地址过滤/);
+  assert.match(proxyPayloadError({ error: true }, 'http://172.20.0.3/v1'), /172\.20\.0\.3/);
+  for (const root of ['http://127.0.0.1:8124/v1', 'https://api.example.com/v1', 'http://172.32.0.1/v1', 'http://192.169.0.1/v1', ''])
+    assert.equal(proxyPayloadError({ error: true }, root), '上游接口未通过检查', root);
 });
 
 test('error text never carries keys, bearer tokens or sk- secrets', () => {

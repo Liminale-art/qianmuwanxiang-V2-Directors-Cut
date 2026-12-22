@@ -1,8 +1,8 @@
 import {readModelResponse} from '../model/qianmu-model-response.js?v=1.59.452';
-import {resolveApiRoot,sendWithAuthFallback,stProxyBody,proxyPayloadError,redactSecrets} from '../model/qianmu-model-compat.js?v=1.59.484';
+import {resolveApiRoot,sendWithAuthFallback,stProxyBody,proxyPayloadError,stBlockedPrivateAddress,redactSecrets} from '../model/qianmu-model-compat.js?v=1.59.484';
 import {assertPortableConnectionUrl} from '../../qianmu-portable-connection.js';
 import {ownFetch} from '../model/qianmu-own-fetch.js';
-import {providerMessage} from '../model/qianmu-retrieval-compat.js?v=1.59.707';
+import {providerMessage} from '../model/qianmu-retrieval-compat.js?v=1.59.708';
 
 const failure=(code,message)=>Object.assign(new Error(message),{code});
 const fail=message=>{throw failure('prose_assistant_connection',message);};
@@ -61,7 +61,7 @@ export function createProseAssistantRequest({selection,profiles,profileStream=fa
           headers:proxied?{...getRequestHeaders(),'Content-Type':'application/json'}:{...(authorization?{Authorization:authorization}:{}),'Content-Type':'application/json'},
           body:JSON.stringify(proxied?stProxyBody(cfg.apiUrl,authorization,body):body)});
         status=response.status;
-        if(!response.ok){detail=providerMessage(await response.text().catch(()=>''));throw Object.assign(new Error(detail),{status});}
+        if(!response.ok){const raw=await response.text().catch(()=>'');detail=(proxied&&stBlockedPrivateAddress(raw))||providerMessage(raw);throw Object.assign(new Error(detail),{status});}
         if(/json/i.test(response.headers?.get?.('content-type')||'')){
           const problem=proxyPayloadError(await response.clone().json().catch(()=>null));
           if(problem){detail=problem;try{await response.body?.cancel();}catch(_){}throw Object.assign(new Error(problem),{status:0});}

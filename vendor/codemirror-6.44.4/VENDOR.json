@@ -1,0 +1,64 @@
+{
+  "name": "codemirror",
+  "version": "6.44.4",
+  "upstream": "https://github.com/codemirror/dev",
+  "license": "MIT",
+  "scope": "One ESM file bundled by esbuild 0.28.2 (--bundle --format=esm --minify --legal-comments=none) from the npm packages below, exporting only what the notes editor uses: EditorState, Transaction; EditorView, keymap, Decoration, ViewPlugin, WidgetType; history, defaultKeymap, historyKeymap; syntaxTree, ensureSyntaxTree, syntaxHighlighting, HighlightStyle; markdownLanguage, insertNewlineContinueMarkupCommand, deleteMarkupBackward; tags. The packages are unmodified; the HTML/CSS/JavaScript parsers that @codemirror/lang-markdown can nest are tree-shaken out. Loaded only when a note is opened for editing; never fetched from a CDN. LICENSE holds the MIT notice of every bundled package.",
+  "entry": "// 千幕便笺编辑器所用的 CodeMirror 6 子集（esbuild 打成一个 ESM 文件）。\nexport { EditorState, Transaction } from '@codemirror/state';\nexport { EditorView, keymap, Decoration, ViewPlugin, WidgetType } from '@codemirror/view';\nexport { history, defaultKeymap, historyKeymap } from '@codemirror/commands';\nexport { syntaxTree, ensureSyntaxTree, syntaxHighlighting, HighlightStyle } from '@codemirror/language';\nexport { markdownLanguage, insertNewlineContinueMarkupCommand, deleteMarkupBackward } from '@codemirror/lang-markdown';\nexport { tags } from '@lezer/highlight';\n",
+  "packages": {
+    "@codemirror/commands": {
+      "version": "6.11.2",
+      "integrity": "sha512-NbH6Q9lmcXvf9s5/mMJIwL2Hjl2NEdsN/dDlezGnaFOQgNZ59dT7ndKUf21/PIjJacD/Ti2Ifi4TsBkO6WHvsg=="
+    },
+    "@codemirror/lang-markdown": {
+      "version": "6.5.3",
+      "integrity": "sha512-gNfFYi5jS6JkWD5kLW3cXB3g2uMYec9wzjYurMLDHeB0P2Ppc/Qe8UtDv7EBR5BzPQbkaW3/50+7qLtS//1Pqw=="
+    },
+    "@codemirror/language": {
+      "version": "6.13.1",
+      "integrity": "sha512-zfvU2r3TyylQLMj/te+5CnQ0rSqZi8B1oTCBbQkagcLW4Xc6imab6qN+pEJhsuNOLaJqiRyBXp9UhWA1DhVvDw=="
+    },
+    "@codemirror/state": {
+      "version": "6.7.6",
+      "integrity": "sha512-kAz+AncRtKuIknedxT1bq4XwXv4UowhbkHU1myPrtVb/jZtImWuV5BXzv5vK6i3kYACsdiZiQKFQQ5Mq7elW8w=="
+    },
+    "@codemirror/view": {
+      "version": "6.44.4",
+      "integrity": "sha512-maYm2JmzsFS2M48pVUJrWpUFb3DSt8NrmQXOhkov0poun+2ZWfVMm+46DhBmafTW1vK52pxXD7CMBZfhNMr8lA=="
+    },
+    "@lezer/common": {
+      "version": "1.5.7",
+      "integrity": "sha512-3+3PN+M/3xSjrlQz8/wBPOl+JYGJ+G37ZszHfnhphFwj41qPUPxsz4WEic3ZyVpL23rX1qefaGqz0lA7jGUqwg=="
+    },
+    "@lezer/highlight": {
+      "version": "1.2.5",
+      "integrity": "sha512-O1GMVKgtf5YspFaRzpmqkVgMtIk2HG9uMAbH6wdAIdNh3TVzCsch/+cRi+6l2//UGDKe6NB9BW3cvuR5ezMQ0w=="
+    },
+    "@lezer/markdown": {
+      "version": "1.8.3",
+      "integrity": "sha512-rI5BN6IpWmigtUPwvWvFck8/nptMhyYshEKCnyponMu8B+lBlt1d9rMbwHm4ejS+wd1fwd6P7hgAWZirfZ1lYg=="
+    },
+    "@marijn/find-cluster-break": {
+      "version": "1.0.4",
+      "integrity": "sha512-Wy0V7+SGUjnF9/TkiM1hKVDPj7jKXduPNboMVtHTA8dySMURWqfg/JZ9E2Sq8JgSJmkl7k7Qe9FLeMSrSraWmQ=="
+    },
+    "style-mod": {
+      "version": "4.1.5",
+      "integrity": "sha512-WQ2llCZa9sZSkJA+aOwpg5DkfbAXFKGh//t3MRTBeruFiSBC+GXUmbBzrw3bXyboCWAbtCW9InDfBsXrRD/rAg=="
+    },
+    "w3c-keyname": {
+      "version": "2.2.8",
+      "integrity": "sha512-dpojBhNsCNN7T82Tm7k26A6G9ML3NkhDsnw9n/eoxSRlVBB4CEtIQ/KTCLI2Fwf3ataSXRhYFkQi3SlnFwPvPQ=="
+    }
+  },
+  "files": {
+    "codemirror.min.js": {
+      "bytes": 320406,
+      "sha256": "6bab55221b31e7df0c70529ee2f5bdc8202eacf0f98cde090bd51255bd98f73b"
+    },
+    "LICENSE": {
+      "bytes": 12631,
+      "sha256": "12df747404cabe45188d8e04eacdece95a0a990ba45ecc6b7c04a914c494799c"
+    }
+  }
+}

@@ -28,6 +28,21 @@ test('the form becomes a native ST connection profile holding only what was fill
   assert.equal(edited.preset, '长文'); assert.equal(edited.proxy, 'p', 'fields the form does not edit are kept');
 });
 
+test('a custom profile saved by ST 1.20 with a whole-connection snapshot loses it once address, model or key is edited', () => {
+  const snapshot = { version: 1, settings: { custom_url: 'https://x.test/v1', custom_model: 'm1' }, provider: null, credential: { mode: 'legacy-custom', id: 'sec-1' } };
+  const saved = { id: 'p', mode: 'cc', name: '甲', api: 'custom', 'api-url': 'https://x.test/v1', model: 'm1', 'secret-id': 'sec-1', exclude: [], 'custom-connection': snapshot };
+  const same = { name: '甲 改名', source: 'custom', url: 'https://x.test/v1', model: 'm1', preset: '长文', secretId: 'sec-1' };
+  assert.deepEqual(buildProfile(saved, same)['custom-connection'], snapshot, 'renaming or changing the preset keeps it');
+  for (const change of [{ url: 'https://y.test/v1' }, { model: 'm2' }, { secretId: 'sec-2' }, { source: 'openai' }]) {
+    const edited = buildProfile({ ...saved, exclude: ['custom-connection', 'proxy'] }, { ...same, ...change });
+    assert.equal(Object.hasOwn(edited, 'custom-connection'), false, JSON.stringify(change));
+    assert.deepEqual(edited.exclude, ['proxy']);
+  }
+  const copied = copyProfile(saved, { ...same, model: 'm2' }, () => 'n');
+  assert.equal(Object.hasOwn(copied, 'custom-connection'), false);
+  assert.deepEqual(saved['custom-connection'], snapshot, 'the original is untouched');
+});
+
 test('the fold-out list puts the active connection first, then pinned, then recent use, then the rest by name', () => {
   const profiles = [{ id: 'a', name: '丙' }, { id: 'b', name: '乙' }, { id: 'c', name: '甲' }, { id: 'd', name: 'A' }, { id: 'e', name: '戊' }];
   const state = { pinned: ['c', 'gone', 'e'], recent: { a: 5, b: 9 } };

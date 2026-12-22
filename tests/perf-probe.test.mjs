@@ -99,7 +99,7 @@ test('notes panel re-renders skip the theme sync, and opening or closing leaves 
   const state = { theme: 'light' };
   const sandbox = { notesPanelOpen: true, notesFeatureEnabled: () => true, NOTES_PANEL_LAYER_ID: 'layer', document: { getElementById: () => layer, body: {} },
     settings: state, currentHiveThemeKey: () => state.theme, readAppearancePreferences: () => ({ family: 'classic' }), notesFeatureSettings: () => ({ appearance: { tone: 'dark' }, editorFontSize: 14 }),
-    appearanceSession: { status: 'idle' }, syncNotesTheme: () => { calls.sync++; }, getComputedStyle: () => ({ fontFamily: 'x' }), stopNotesPanelResizeTracking() {}, renderNotesPanel: () => '',
+    appearanceSession: { status: 'idle' }, syncNotesTheme: () => { calls.sync++; }, getComputedStyle: () => ({ fontFamily: 'x' }), stopNotesPanelResizeTracking() {}, disposeNoteLiveEditor() {}, renderNotesPanel: () => '',
     applyQianmuIcons() {}, bindNotesPanelEvents() {}, bindNotesPanelResize() {}, notesSyncControls: () => ({ mount() {} }), JSON };
   const { default: vm } = await import('node:vm');
   vm.runInNewContext(portal, sandbox);

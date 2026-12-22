@@ -58,6 +58,7 @@ function fixture(overrides = {}, { absentDocks = [] } = {}) {
         NOTES_FLOAT_LAYER_ID: 'notes-float', NOTES_PANEL_LAYER_ID: 'notes-panel', notesPanelOpen: false,
         notesSyncPanel: { hide: () => calls.push('hide-notes-sync') },
         stopNotesPanelResizeTracking: () => calls.push('stop-notes-resize'),
+        disposeNoteLiveEditor: () => {},
         proseFloorTools: { renderHive: () => calls.push('render-notes') },
         floorHive: { render: () => calls.push('render-floor'), detached: false },
         quickDetached: new Map(), notesEdge: null, bindEdgeEntry: () => null, viewBox: () => ({ left: 0, top: 0, width: 400, height: 800 }), clampEdgeTop: y => y,

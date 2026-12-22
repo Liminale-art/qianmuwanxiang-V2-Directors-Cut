@@ -43,6 +43,13 @@ export function buildProfile(existing, values, makeId = () => globalThis.crypto.
     set('preset', values.preset);
     set('secret-id', values.secretId);
     if (!Array.isArray(profile.exclude)) profile.exclude = [];
+    // ST 1.20 起自定义来源的连接另存一份整体快照（custom-connection），切换时只认它、不看地址／模型／密钥这几项。
+    // 在这里改了其中任何一项就去掉快照，ST 按这几项重新套用；什么都没改就原样留着。
+    if (existing && Object.hasOwn(profile, 'custom-connection')
+        && ['api', 'api-url', 'model', 'secret-id'].some(key => text(existing[key]) !== text(profile[key]))) {
+        delete profile['custom-connection'];
+        profile.exclude = profile.exclude.filter(key => key !== 'custom-connection');
+    }
     return profile;
 }
 
