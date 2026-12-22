@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULTS, createDocument, createDefaults, applyOperation, fingerprintMessages, validateSettings } from '../yimu/contract.mjs';
-import { buildPlan, capSlices, parseSummary, summaryPrompt } from '../yimu/core.mjs';
+import { buildPlan, capSlices, parseSummary, sliceLimit, summaryPrompt } from '../yimu/core.mjs';
 import { memoryWarmth, FRESH, SUNKEN, DECAY } from '../yimu/decay.mjs';
 
 const binding = { avatar: 'Backbone.png', file: 'Story', integrity: 'backbone-identity' };
@@ -92,13 +92,30 @@ test('the cap is a default setting, is told to the model, and is applied to a pa
     assert.throws(() => validateSettings({ summarySlices: 2001 }), /超出范围/);
     const messages = Array.from({ length: 12 }, (_, i) => ({ name: 'A', is_user: i % 2 === 0, mes: `第${i + 1}层正文`, send_date: String(i) }));
     const hashes = await fingerprintMessages(messages), batch = { start: 1, end: 12 };
-    assert.match(summaryPrompt(messages, batch, { ...DEFAULTS }), /本次最多返回 4 片/);
-    assert.doesNotMatch(summaryPrompt(messages, batch, { ...DEFAULTS, summarySlices: 0 }), /本次最多返回/);
+    // 12 层的一批：每 4 层至多一片，折算成 3 片（设置的 4 是封顶）；提示词不把上限说成目标。
+    assert.match(summaryPrompt(messages, batch, { ...DEFAULTS }), /本次通常 1 片；场景确实换了.*才另起一片，至多 3 片，不必凑满。/);
+    assert.doesNotMatch(summaryPrompt(messages, batch, { ...DEFAULTS, summarySlices: 0 }), /本次(通常|只返回)/);
+    assert.match(summaryPrompt(messages, { start: 1, end: 4 }, { ...DEFAULTS }), /本次只返回 1 片。/);
     // 六片各在不同地点（有依据的不同场景不会被碎片合并并掉），所以条数上限是唯一把它们并起来的规则。
     const response = JSON.stringify({ slices: Array.from({ length: 6 }, (_, i) => ({ start: i * 2 + 1, end: i * 2 + 2, title: `段${i + 1}`, text: '各在一处发生的一段经历。'.repeat(20),
         scenes: [{ world: '', timeline: '', date: '', period: '', place: `地点${i + 1}`, characters: ['甲'], nature: 'present', event: '', evidence: { floors: [i * 2 + 1] } }] })) });
     assert.equal(parseSummary(response, batch, hashes, { ...DEFAULTS, summarySlices: 0 }).length, 6);
     const capped = parseSummary(response, batch, hashes, { ...DEFAULTS });
-    assert.equal(capped.length, 4);
+    assert.equal(capped.length, 3, '12 层按层数折算成至多 3 片');
     assert.deepEqual([capped[0].source.start, capped.at(-1).source.end], [1, 12]);
+});
+
+test('the slice cap scales with the floors in the batch: one slice per four floors, the setting stays the ceiling', async () => {
+    assert.deepEqual([1, 4, 5, 6, 8, 9, 12, 13, 40].map(floors => sliceLimit({ summarySlices: 3 }, floors)), [1, 1, 2, 2, 2, 3, 3, 3, 3]);
+    assert.equal(sliceLimit({ summarySlices: 3 }), 3, '没给层数时就是设置的数');
+    assert.equal(sliceLimit({ summarySlices: 0 }, 6), 0); assert.equal(sliceLimit({}, 6), 0);
+    // 自动总结一轮常见的 6 层：模型照旧给 3 片，入库时并成 2 片，正文不丢。
+    const messages = Array.from({ length: 6 }, (_, i) => ({ name: 'A', is_user: i % 2 === 0, mes: `第${i + 1}层正文`, send_date: String(i) }));
+    const hashes = await fingerprintMessages(messages), batch = { start: 1, end: 6 };
+    const response = JSON.stringify({ slices: [[1, 2], [3, 4], [5, 6]].map(([start, end], i) => ({ start, end, title: `段${i + 1}`, text: '各在一处发生的一段经历。'.repeat(10),
+        scenes: [{ world: '', timeline: '', date: '', period: '', place: `地点${i + 1}`, characters: ['甲'], nature: 'present', event: '', evidence: { floors: [start] } }] })) });
+    const capped = parseSummary(response, batch, hashes, { ...DEFAULTS, summarySlices: 3 });
+    assert.equal(capped.length, 2);
+    assert.deepEqual([capped[0].source.start, capped.at(-1).source.end], [1, 6]);
+    assert.match(summaryPrompt(messages, batch, { ...DEFAULTS, summarySlices: 3 }), /至多 2 片/);
 });

@@ -343,12 +343,21 @@ export function coalesceFragments(entries, settings = {}) {
     }
     return out;
 }
+/** 一批楼层至多出几片：设置的「每次总结最多切片」是封顶，再按这一批的层数折算——每 SLICE_FLOORS 层至多一片。
+ *  自动总结一轮常常只整理六七层，照搬设置里的 3、4 片就成了两层一片。0 或未设置为不限。 */
+export const SLICE_FLOORS = 4;
+export function sliceLimit(settings = {}, floors = Infinity) {
+    const limit = settings.summarySlices;
+    if (!Number.isSafeInteger(limit) || limit < 1) return 0;
+    return Number.isSafeInteger(floors) && floors >= 1 ? Math.min(limit, Math.max(1, Math.ceil(floors / SLICE_FLOORS))) : limit;
+}
 /** 每次总结的切片数量上限（硬规则）。模型给多了就把相邻的并起来，直到不超过上限：
  *  不拒收、不重发请求、不截断正文。优先并同场景的、合起来最短的那一对；
- *  合并后会超过单条字数上限的那一对不并——字数上限优先于条数上限。0 为不限。 */
-export function capSlices(entries, settings = {}) {
-    const limit = settings.summarySlices, cap = settings.sliceChars ?? 2000;
-    if (!Array.isArray(entries) || !Number.isSafeInteger(limit) || limit < 1 || entries.length <= limit) return entries;
+ *  合并后会超过单条字数上限的那一对不并——字数上限优先于条数上限。0 为不限。
+ *  floors＝这一批的层数，传了就按层数折算。 */
+export function capSlices(entries, settings = {}, floors = Infinity) {
+    const limit = sliceLimit(settings, floors), cap = settings.sliceChars ?? 2000;
+    if (!Array.isArray(entries) || limit < 1 || entries.length <= limit) return entries;
     const out = [...entries];
     const joined = (a, b) => {
         const single = (a.scenes || []).length === 1 && (b.scenes || []).length === 1 && scenesCompatible(a.scenes[0], b.scenes[0]);
@@ -383,6 +392,11 @@ export function observationProtocol(names) {
     const char = String(names?.char || '').trim(), user = String(names?.user || '').trim() || '用户';
     return char ? OBSERVATION_PROTOCOL.replaceAll('{{char}}', char).replaceAll('{{user}}', user) : '';
 }
+// 上限不是目标：同一场景、同一件事写成一片；换了地点、隔了时间或一件事结算完才另起。
+const slicePromptLine = (settings, floors) => {
+    const limit = sliceLimit(settings, floors);
+    return !limit ? '' : limit === 1 ? '本次只返回 1 片。' : `本次通常 1 片；场景确实换了（换地点、隔了一段时间，或一件事已经结算）才另起一片，至多 ${limit} 片，不必凑满。`;
+};
 export function summaryPrompt(messages, batch, settings, { recallCandidates = [], previousContext = [], names = null, chronicle = null, impressions = null, recollect = null } = {}) {
     const source = messages.slice(batch.start - 1, batch.end).map((message, i) => ({
         floor: batch.start + i, speaker: String(message.name || ''), role: message.is_user ? 'user' : 'character', text: filterContextText(message.mes || '', settings.contextRules),
@@ -390,7 +404,7 @@ export function summaryPrompt(messages, batch, settings, { recallCandidates = []
     return composePrompt(settings, 'summary', {
         protocol: `输出一个JSON对象，不用Markdown：{"slices":[{"start":起始楼层整数,"end":结束楼层整数,"title":"不超过${MEMORY_TITLE_LIMIT}字的正文事件短名","text":"精炼、自足的记忆","scenes":[]}]}。title依据本片原文的主要事件起名，不超过${MEMORY_TITLE_LIMIT}个Unicode字符，不用楼层、时间或套话充当事件名，不新增正文没有的事实。
 slices必须依次完整覆盖第${batch.start}至${batch.end}层，不得越界、重叠或漏层；每片正文非空。每片正文及可见场景文字合计不得超过 ${settings.sliceChars ?? 2000} 字，按非空白Unicode字符计（标点、英文、数字各计一），不是输入token量；不得靠删除事实边界或截断原文规避。
-切片数量取决于场景与结算点，不取决于楼层数；不得一层一片。${Number.isSafeInteger(settings.summarySlices) && settings.summarySlices > 0 ? `本次最多返回 ${settings.summarySlices} 片。` : ''}
+切片数量取决于场景与结算点，不取决于楼层数；不得一层一片。${slicePromptLine(settings, batch.end - batch.start + 1)}
 ${SCENE_PROMPT}
 有据继承时 evidence 可另含 inheritedFrom:{id,revision}，只能引用本次提供的上文锚点，不得编造ID、版本或从当前排列推定日期。
 ${recallCandidates.length ? '本批确有明确旧细节缺口时，可额外返回recallRequests:[{"parentId":"目录中的id","question":"具体问题"}]，最多一个；无需要省略或[]。' : ''}${observationProtocol(names) ? `\n${observationProtocol(names)}` : ''}${observationProtocol(names) && impressions?.protocol ? `\n${impressions.protocol}` : ''}${chronicle?.protocol ? `\n${chronicle.protocol}` : ''}${recollect?.protocol ? `\n${recollect.protocol}` : ''}`,
@@ -413,7 +427,7 @@ export function parseSummary(response, batch, hashes, settings = {}, { coalesce 
             source: { start: slice.start, end: slice.end, hashes: hashes.slice(slice.start - 1, slice.end) } }, settings);
     });
     if (next !== batch.end + 1) throw new Error('整理结果未覆盖本次范围，未采用');
-    return coalesce ? capSlices(coalesceFragments(entries, settings), settings) : entries;
+    return coalesce ? capSlices(coalesceFragments(entries, settings), settings, batch.end - batch.start + 1) : entries;
 }
 
 export function renderMemoryPrompt(entries, { entryOrder = [] } = {}) {
