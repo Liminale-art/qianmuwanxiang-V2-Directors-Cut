@@ -1,5 +1,6 @@
 import { SERVICE_VERSION, DEFAULTS, shownFloor, bindingKey, effectiveSettings, fingerprintMessages, sourceMatches, parseObservations, sceneDate } from './contract.mjs';
-import { buildPlan, inspectSources, nextBatch, autoProgress, parseSummary, summaryPrompt, planManualRange, manualBatchFloors, initialRangePreview, estimateTokens, hiddenFloorsFor, autoBacklog, BACKLOG_ASK_FLOORS, fillPlan, sourceRows, observationProtocol } from './core.mjs';
+import { createVectorIndex } from './vector-index.mjs';
+import { semanticCandidates, buildPlan, inspectSources, nextBatch, autoProgress, parseSummary, summaryPrompt, planManualRange, manualBatchFloors, initialRangePreview, estimateTokens, hiddenFloorsFor, autoBacklog, BACKLOG_ASK_FLOORS, fillPlan, sourceRows, observationProtocol } from './core.mjs';
 import { nextStage, parseStage, stagePrompt, planStageRange } from './layers.mjs';
 import { stageSourceFromParents } from './stage-contract.mjs';
 import { recallCandidates } from './recall.mjs';
@@ -26,7 +27,7 @@ const equalBinding = (a, b) => !!a && !!b && bindingKey(a) === bindingKey(b);
 const clone = value => structuredClone(value);
 
 /** Browser-lifetime coordinator, not a background server or a second source database. */
-export function createController({ host, api, onChange = () => {}, onNotice = () => {}, countTokens = null, id = uniqueId, defer = fn => setTimeout(fn, 0), latestService = null, sourceRetryMs = 350, interceptWaitMs = 4000, semanticWaitMs = 1200, serviceFreshMs = 60000, roundStore = globalThis.localStorage ?? null, journal = null }) {
+export function createController({ host, api, onChange = () => {}, onNotice = () => {}, countTokens = null, id = uniqueId, defer = fn => setTimeout(fn, 0), latestService = null, sourceRetryMs = 350, interceptWaitMs = 4000, semanticWaitMs = null, vectorSyncDelayMs = 1500, serviceFreshMs = 60000, roundStore = globalThis.localStorage ?? null, journal = null }) {
     // ST 保存聊天时会整份替换聊天文件。服务端核对原文若恰好跨在这次保存上，就会报「来源不可用」——
     // 这只是撞上了保存，并非原文真的变了。稍等片刻重读一次即可分辨；确实不可用（聊天已迁走、
     // 创建未完成、原件缺失）时第二次仍是同样结果，照常按不可用处理。
@@ -36,7 +37,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         await new Promise(resolve => setTimeout(resolve, sourceRetryMs));
         return api.read(binding);
     }
-    const state = { loading: false, error: '', errorPage: '', status: '', streamPreview: '', streamSlices: [], snapshot: null, document: null, defaults: null, busy: false, profiles: [], lastUsed: null, lastSkip: null, retrieval: { mode: 'lexical', vector: { status: 'planned' }, rerank: { status: 'planned' }, candidates: [], lastRun: null }, failedWork: null, backlogAsk: null, sourceAvailable: false, invalidSourceIds: [], manage: { items: null, loading: false, error: '' },
+    const state = { vectorIndex: { status: 'idle', total: 0, indexed: 0 }, loading: false, error: '', errorPage: '', status: '', streamPreview: '', streamSlices: [], snapshot: null, document: null, defaults: null, busy: false, profiles: [], lastUsed: null, lastSkip: null, retrieval: { mode: 'lexical', vector: { status: 'planned' }, rerank: { status: 'planned' }, candidates: [], lastRun: null }, failedWork: null, backlogAsk: null, sourceAvailable: false, invalidSourceIds: [], manage: { items: null, loading: false, error: '' },
         service: { status: 'unknown', version: '', requiredVersion: SERVICE_VERSION } };
     let sequence = 0, serviceSequence = 0, disposed = false, generation = 0, generating = false, prepared = null, refreshing = null, skipSeq = 0, offered = false;
     const jobs = new Map(), localStops = new Set(), failedJobs = new Map(), failures = new Map();
@@ -137,7 +138,99 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         // 上一轮的提示不再挂到面板上，重新打开时从空白开始。
         if (record.used && Array.isArray(record.used.memoryIds)) state.lastUsed = { ...record.used, restoredAt: record.at };
     };
-    const emit = () => { if (!disposed) { rememberRound(); onChange(snapshotState()); } };
+    const emit = () => { if (!disposed) { rememberRound(); watchVectors(); onChange(snapshotState()); } };
+    // —— 切片向量跟着切片走 ——
+    // 向量存在账户里（按聊天一份）。切片落定或改动后过一小会儿自动把缺的补上；生成中不发，失败了隔一阵再试，不弹窗。
+    // 这里只管「有没有向量」；谁进请求仍由选记忆那一步决定。
+    const vectorIndex = typeof api.vectorsRead === 'function' && typeof api.vectorsWrite === 'function' && typeof host.connectionApi?.attachVectorStore === 'function'
+        ? createVectorIndex({ client: api }) : null;
+    if (vectorIndex) host.connectionApi.attachVectorStore(vectorIndex);
+    let vectorSeen = '', vectorTimer = null, vectorJob = null, vectorFailures = 0;
+    const vectorConfig = () => { try { return host.connectionApi?.vectorRead?.() || null; } catch { return null; } };
+    const vectorOn = () => Boolean(state.document?.enabled && !state.document.movedTo && effectiveSettings(state.document, state.defaults).vectorEnabled === true
+        && !host.connectionApi?.vectorChatOff?.(state.document.binding));
+    const vectorMark = () => {
+        const doc = state.document, config = vectorConfig();
+        return doc ? `${bindingKey(doc.binding)}\n${doc.revision}\n${vectorOn()}\n${config?.apiUrl || ''}\n${config?.model || ''}` : '';
+    };
+    const setVectorState = patch => { state.vectorIndex = { ...state.vectorIndex, ...patch }; };
+    const planVectors = delay => {
+        if (!vectorIndex || vectorSyncDelayMs === null || disposed) return;
+        clearTimeout(vectorTimer);
+        vectorTimer = setTimeout(() => { vectorTimer = null; syncVectors().catch(error => console.warn('[忆幕] 向量同步没有完成', error)); }, delay);
+        vectorTimer?.unref?.();
+    };
+    // 每次界面刷新都会走到这里：文档、全局设置、连接设置都没换过就不再算一遍。
+    let vectorDocSeen = null, vectorDefaultsSeen = null, vectorStale = true;
+    const stopVectorWatch = vectorIndex && typeof host.connectionApi.subscribe === 'function'
+        ? host.connectionApi.subscribe(() => { vectorStale = true; if (!disposed) watchVectors(); }) : () => {};
+    function watchVectors() {
+        if (!vectorIndex) return;
+        if (!vectorStale && state.document === vectorDocSeen && state.defaults === vectorDefaultsSeen) return;
+        vectorDocSeen = state.document; vectorDefaultsSeen = state.defaults; vectorStale = false;
+        const mark = vectorMark();
+        if (mark === vectorSeen) return;
+        vectorSeen = mark; vectorFailures = 0;
+        if (!mark) { state.vectorIndex = { status: 'idle', total: 0, indexed: 0 }; return; }
+        // 索引当场打开（读账户里存下的那份），这样同步之前就开始的一轮生成算出的向量也记得进去；补算稍后再做。
+        if (vectorSyncDelayMs !== null && vectorOn()) vectorIndex.open(state.document.binding).catch(error => console.warn('[忆幕] 向量索引没有打开', error));
+        planVectors(vectorSyncDelayMs ?? 0);
+    }
+    // manual：用户点的「同步」——不看自动的开关与退避，失败原样抛给界面。
+    async function syncVectors({ manual = false } = {}) {
+        if (!vectorIndex || disposed) return null;
+        const doc = state.document, binding = doc?.binding;
+        if (!doc) { if (manual) throw new Error('请先打开一个聊天'); return null; }
+        const config = vectorConfig(), ready = Boolean(config?.apiUrl && config?.model);
+        const count = semanticCandidates(doc).length;
+        if (!manual && !vectorOn()) { setVectorState({ status: 'off', syncing: false, error: '', total: count, indexed: 0 }); emit(); return null; }
+        if (!ready) { if (manual) throw new Error('请先填好向量 API URL 与模型'); setVectorState({ status: 'unconfigured', syncing: false, error: '', total: count, indexed: 0 }); emit(); return null; }
+        if (vectorJob) { if (!manual) return null; vectorJob.abort(); }
+        if (generating && !manual) { planVectors(3000); return null; }
+        const controller = new AbortController(); vectorJob = controller;
+        const candidates = semanticCandidates(doc), still = () => !disposed && vectorJob === controller && isCurrent(binding);
+        try {
+            await vectorIndex.open(binding);
+            if (!still()) return null;
+            const before = await host.connectionApi.vectorCoverage({ candidates });
+            if (!still()) return null;
+            setVectorState({ status: before.indexed >= before.total ? 'ready' : 'syncing', syncing: before.indexed < before.total, total: before.total, indexed: before.indexed, model: config.model, error: '', refused: 0 });
+            emit();
+            if (before.indexed >= before.total) { await vectorIndex.retain(candidates.map(candidate => candidate.text.trim())); await vectorIndex.flush(); return before; }
+            let last = 0;
+            const result = await host.connectionApi.vectorSync({ candidates, signal: controller.signal, onProgress: (indexed, total) => {
+                if (!still() || Date.now() - last < 400) return;
+                last = Date.now(); setVectorState({ indexed, total }); emit();
+            } });
+            if (!still()) return null;
+            await vectorIndex.retain(candidates.map(candidate => candidate.text.trim())); await vectorIndex.flush();
+            vectorFailures = 0;
+            setVectorState({ status: result.indexed >= result.total ? 'ready' : 'partial', syncing: false, total: result.total, indexed: result.indexed, refused: result.refused, model: result.model, error: vectorIndex.status().error ? `向量没存进账户：${vectorIndex.status().error}` : '', at: Date.now() });
+            emit();
+            return result;
+        } catch (error) {
+            if (!still()) return null;
+            const message = String(error?.message || error).slice(0, 200);
+            setVectorState({ status: 'error', syncing: false, error: message, at: Date.now() });
+            emit();
+            if (manual) throw error;
+            // 自动的：隔 30 秒、2 分钟、10 分钟各再试一次，之后等切片或设置有变化再说。
+            if (vectorFailures < 3) planVectors([30000, 120000, 600000][vectorFailures++]);
+            return null;
+        } finally { if (vectorJob === controller) vectorJob = null; }
+    }
+    async function clearVectors() {
+        if (!vectorIndex || !state.document) throw new Error('请先打开一个聊天');
+        vectorJob?.abort(); clearTimeout(vectorTimer); vectorTimer = null;
+        await vectorIndex.open(state.document.binding);
+        host.connectionApi.clearVectorCache?.();
+        const removed = await vectorIndex.clear();
+        const problem = vectorIndex.status().error;
+        if (problem) throw new Error(`账户里的向量没清掉：${problem}`);
+        setVectorState({ status: 'empty', syncing: false, indexed: 0, total: semanticCandidates(state.document).length, error: '', refused: 0, at: Date.now() });
+        emit();
+        return removed;
+    }
     const isCurrent = binding => equalBinding(state.snapshot?.binding, binding);
     // A streamed summary reports every chunk. Each report used to repaint the whole panel (every memory card
     // included); the preview text is kept current on every chunk, and the panel is told at most ~8 times a second.
@@ -1264,6 +1357,44 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             catchUp = true; deferFor(binding, () => start().catch(() => {}), actionGeneration);
             return true;
         }
+        if (type === 'vectorSync' || type === 'vectorRebuild') {
+            if (type === 'vectorRebuild') await clearVectors();
+            const result = await syncVectors({ manual: true });
+            if (result) notice(result.indexed >= result.total ? `向量已同步：${result.indexed}／${result.total}` : `向量同步了 ${result.indexed}／${result.total}${result.refused ? `，${result.refused} 条被接口拒收` : ''}`, result.indexed >= result.total ? 'success' : 'warning');
+            return true;
+        }
+        if (type === 'vectorClear') { await clearVectors(); notice('已清空这个聊天的向量', 'success'); return true; }
+        // 导出／导入：没有跨端条件时，把这个聊天的向量带到另一处。向量按正文认，所以要配着同一份记忆（忆幕备份）用；对不上的正文会重算。
+        if (type === 'vectorExport') {
+            if (!vectorIndex) throw new Error('当前忆幕服务端不支持保存向量');
+            await vectorIndex.open(binding); await vectorIndex.flush();
+            const data = await api.vectorsRead(binding, {});
+            if (!Object.keys(data.items || {}).length) throw new Error('这个聊天还没有向量可导出');
+            return { kind: 'yimu-vectors', version: 1, chat: binding.file, model: data.model, dims: data.dims, items: data.items };
+        }
+        if (type === 'vectorImport') {
+            if (!vectorIndex) throw new Error('当前忆幕服务端不支持保存向量');
+            const data = payload.data, keys = data && typeof data.items === 'object' && data.items && !Array.isArray(data.items) ? Object.keys(data.items) : [];
+            if (data?.kind !== 'yimu-vectors' || data.version !== 1 || typeof data.model !== 'string' || !Number.isSafeInteger(data.dims) || !keys.length) throw new Error('这不是忆幕导出的向量文件');
+            const model = vectorConfig()?.model || '';
+            if (model && model !== data.model) throw new Error(`这份向量是 ${data.model.slice(0, 80)} 算的，与当前的向量模型不同，不能混用`);
+            vectorJob?.abort(); clearTimeout(vectorTimer); vectorTimer = null;
+            await vectorIndex.open(binding); await vectorIndex.flush();
+            for (let at = 0; at < keys.length; at += 200) {
+                await api.vectorsWrite(binding, { model: data.model, dims: data.dims, ...(at ? {} : { reset: true }),
+                    put: Object.fromEntries(keys.slice(at, at + 200).map(key => [key, data.items[key]])) });
+            }
+            host.connectionApi.clearVectorCache?.();
+            await vectorIndex.reload();
+            vectorSeen = ''; vectorStale = true; emit();
+            notice(`已导入 ${keys.length} 条向量`, 'success');
+            return true;
+        }
+        if (type === 'vectorChat') {
+            await host.connectionApi.setVectorChatOff(binding, payload.off === true);
+            vectorSeen = ''; vectorStale = true; emit();
+            return true;
+        }
         // 清本机记录：上一轮注入记录、回暖记录、向量打分缓存。只在这台设备的浏览器里，账户与聊天都不动。
         if (type === 'clearLocal') {
             try { roundStore?.removeItem(roundKey(binding)); } catch { /* 本机存储不可用时没有东西可清 */ }
@@ -1540,11 +1671,11 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             const semanticScores = typeof host.vectorScores !== 'function' ? null : request => {
                 const pending = Promise.resolve().then(() => host.vectorScores(request)).catch(error => { semanticNote = String(error?.message || error).slice(0, 120); return null; });
                 let timer;
-                return Promise.race([pending, new Promise(resolve => { timer = setTimeout(() => { semanticNote ||= '没在限时内返回，本轮按关键词排序'; resolve(null); }, semanticWaitMs); })]).finally(() => clearTimeout(timer));
+                return Promise.race([pending, new Promise(resolve => { timer = setTimeout(() => { semanticNote ||= '没在限时内返回，本轮按关键词排序'; resolve(null); }, semanticWaitMs ?? host.connectionApi?.semanticWaitRead?.().ms ?? 3000); })]).finally(() => clearTimeout(timer));
             };
             // 不传 countTokens：ST 的分词器对 OpenAI 类连接要发网络请求，而这是每轮生成前都要跑的路径。
             // 记忆块大小用 estimateTokens 估算即可（只用于记忆调阅里显示「约多少 token」）。
-            const plan = await buildPlan(doc, defaults, snapshot, { type, semanticScores, recalledAt: recallAtMap(snapshot.binding) });
+            const plan = await buildPlan(doc, defaults, snapshot, { type, semanticScores: host.connectionApi?.vectorChatOff?.(doc.binding) ? null : semanticScores, recalledAt: recallAtMap(snapshot.binding) });
             if (ticket !== generation || disposed || !state.document?.enabled || localStops.has(bindingKey(doc.binding)) || state.document?.epoch !== doc.epoch) return;
             // 隐藏不在这里做：ST 已按当前聊天装配好本轮消息，此刻再改聊天会让两边对不上，本轮反而丢掉记忆。
             // 隐藏统一在总结完成后与刷新时应用（见 syncHidden），下一轮装配时自然生效。
@@ -1692,7 +1823,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
 
     return {
         get state() { return snapshotState(); }, refresh, action, start, startStage, intercept, event,
-        destroy() { disposed = true; sequence++; generation++; clearTimeout(refreshTimer); clearTimeout(settleTimer); clearTimeout(saveTimer); for (const job of jobs.values()) job.abort(); companionActions.destroy(); backupActions.destroy(); host.clear(); },
+        destroy() { disposed = true; sequence++; generation++; clearTimeout(vectorTimer); vectorJob?.abort(); stopVectorWatch(); vectorIndex?.flush(); clearTimeout(refreshTimer); clearTimeout(settleTimer); clearTimeout(saveTimer); for (const job of jobs.values()) job.abort(); companionActions.destroy(); backupActions.destroy(); host.clear(); },
         async settled() { await refreshing; },
     };
 }

@@ -7,6 +7,7 @@ import {validateExcerpt} from './recall-contract.mjs';
 import {bridgeSourceValid} from './story-contract.mjs';
 import {createStoryHandlers} from './story-store.mjs';
 import {createBackupHandlers} from './backup-store.mjs';
+import {createVectorHandlers} from './vector-store.mjs';
 import {validateGeneratedLength} from './scene-contract.mjs';
 import {carryHeart} from './heart-contract.mjs';
 import {carryVariables} from './variable-contract.mjs';
@@ -718,6 +719,8 @@ export function createYimuStore({hostCwd = process.cwd(), io = fs, lockTimeoutMs
             const marked = {...previous.value, movedTo: newBinding};
             contract.validateDocument(marked);
             await writeFile(ctx, chatStorageName(binding), marked, previous.fingerprint, contract.validateDocument, previous.legacyBytes);
+            // 向量跟着挪过去，省一次重算；挪不成不影响改名本身。
+            try { await vectors.vectorsFollow(ctx, chatStorageName(binding), chatStorageName(newBinding)); } catch { /* 向量可重算 */ }
             return {document};
         }));
     }
@@ -726,6 +729,7 @@ export function createYimuStore({hostCwd = process.cwd(), io = fs, lockTimeoutMs
         sourcePath, checkDirectory, checkRoot, writeFile, normalizeStoreBinding, chatStorageName, fail, digest});
     const backups = createBackupHandlers({io, context, prepare, exclusive, documentRead, readFile, read, requireSource, requireForeignSource,
         sourcePath, checkDirectory, checkRoot, checkStore, writeFile, normalizeStoreBinding, chatStorageName, fail, digest});
+    const vectors = createVectorHandlers({io, context, prepare, exclusive, readFile, writeFile, normalizeStoreBinding, chatStorageName, fail});
     // 账户内全部聊天的忆幕文件一览。只读各文件自己记的聊天身份与条目数，不读聊天原文；
     // 「原聊天还在不在」只看那个聊天文件是否存在。读不出来的文件如实列为异常，不猜。
     async function manageList(request) {
@@ -853,6 +857,7 @@ export function createYimuStore({hostCwd = process.cwd(), io = fs, lockTimeoutMs
             if (Number.isSafeInteger(body.expectedRevision) && current.value.revision !== body.expectedRevision) fail('manage', '这份记忆已有新的修改，请刷新列表后再删', 409);
             ctx.guard();
             await io.unlink(path.join(ctx.folder, name));
+            try { await vectors.vectorsDiscard(ctx, name); } catch { /* 留下的向量文件无害，下次同名聊天会按内容重用或换掉 */ }
             return {deleted: true, name};
         });
     }
@@ -887,5 +892,6 @@ export function createYimuStore({hostCwd = process.cwd(), io = fs, lockTimeoutMs
         }
     }
 
-    return Object.freeze({read, change, defaults, rename, recallSource, manageList, manageDelete, manageAssign, manageFollow, manageBranch, ...stories, ...backups});
+    return Object.freeze({read, change, defaults, rename, recallSource, manageList, manageDelete, manageAssign, manageFollow, manageBranch, ...stories, ...backups,
+        vectorsRead: vectors.vectorsRead, vectorsWrite: vectors.vectorsWrite});
 }

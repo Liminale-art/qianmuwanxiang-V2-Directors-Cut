@@ -109,6 +109,14 @@ function savedRetrievalTimeout(ctx) {
     return { ms, seconds: ms / 1000, revision };
 }
 
+// 生成前等向量的时长：到点没回来这一轮就按关键词排序。
+export const SEMANTIC_WAIT = Object.freeze({ min: 1, max: 10, fallback: 3 });
+function savedSemanticWait(ctx) {
+    const raw = ctx?.extensionSettings?.yimu?.semanticWaitMs;
+    const ms = Number.isSafeInteger(raw) && raw >= SEMANTIC_WAIT.min * 1000 && raw <= SEMANTIC_WAIT.max * 1000 ? raw : SEMANTIC_WAIT.fallback * 1000;
+    return { ms, seconds: ms / 1000 };
+}
+
 function validateRetrievalTimeout(value) {
     const seconds = value === '' || value === undefined || value === null ? DEFAULT_RETRIEVAL_TIMEOUT_MS / 1000 : Number(value);
     if (!Number.isSafeInteger(seconds) || seconds < MIN_RETRIEVAL_TIMEOUT_SECONDS || seconds > MAX_RETRIEVAL_TIMEOUT_SECONDS) {
@@ -237,6 +245,42 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
             try { await ctx.saveSettingsDebounced(); }
             catch { if (ctx.extensionSettings.yimu === owned) ctx.extensionSettings.yimu = before; fail('重排设置未保存，请重试'); }
             notify(); return rerankRead();
+        });
+        saving = pending; return pending;
+    };
+    // 向量是账户全局开的；个别聊天可以单独关掉。关掉的聊天记在 ST 的账户设置里（跟着账户走，换设备也在）。
+    const chatMark = binding => `${binding?.avatar ?? ''}\n${binding?.file ?? ''}`;
+    const vectorOffList = () => { const list = context().extensionSettings?.yimu?.vectorOffChats; return Array.isArray(list) ? list.filter(item => typeof item === 'string') : []; };
+    const vectorChatOff = binding => { try { return Boolean(binding) && vectorOffList().includes(chatMark(binding)); } catch { return false; } };
+    const setVectorChatOff = (binding, off) => {
+        const pending = saving.catch(() => {}).then(async () => {
+            const ctx = context();
+            if (!object(ctx.extensionSettings) || typeof ctx.saveSettingsDebounced !== 'function') fail('当前 ST 无法保存候选请求设置');
+            const before = ctx.extensionSettings.yimu, previous = object(before) ? before : {}, mark = chatMark(binding);
+            const list = vectorOffList().filter(item => item !== mark);
+            if (off) list.push(mark);
+            const owned = { ...previous, vectorOffChats: list.slice(-500) };
+            ctx.extensionSettings.yimu = owned;
+            try { await ctx.saveSettingsDebounced(); }
+            catch { if (ctx.extensionSettings.yimu === owned) ctx.extensionSettings.yimu = before; fail('这个聊天的向量开关没存成，请重试'); }
+            notify(); return off;
+        });
+        saving = pending; return pending;
+    };
+    const semanticWaitRead = () => savedSemanticWait(context());
+    const updateSemanticWait = value => {
+        const seconds = value === '' || value === undefined || value === null ? SEMANTIC_WAIT.fallback : Number(value);
+        if (!Number.isSafeInteger(seconds) || seconds < SEMANTIC_WAIT.min || seconds > SEMANTIC_WAIT.max) fail(`生成前等待向量的时间须在 ${SEMANTIC_WAIT.min}—${SEMANTIC_WAIT.max} 秒之间`);
+        const pending = saving.catch(() => {}).then(async () => {
+            const ctx = context();
+            if (!object(ctx.extensionSettings) || typeof ctx.saveSettingsDebounced !== 'function') fail('当前 ST 无法保存候选请求设置');
+            const before = ctx.extensionSettings.yimu, previous = object(before) ? before : {};
+            if (savedSemanticWait(ctx).ms === seconds * 1000) return semanticWaitRead();
+            const owned = { ...previous, semanticWaitMs: seconds * 1000 };
+            ctx.extensionSettings.yimu = owned;
+            try { await ctx.saveSettingsDebounced(); }
+            catch { if (ctx.extensionSettings.yimu === owned) ctx.extensionSettings.yimu = before; fail('候选请求设置未保存，请重试'); }
+            notify(); return semanticWaitRead();
         });
         saving = pending; return pending;
     };
@@ -519,27 +563,78 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
     const testVectorConnection = options => testProviderConnection('vector', options);
     const testRerankConnection = options => testProviderConnection('rerank', options);
     // 切片的向量按「接口＋模型＋正文」记在内存里，整理时取候选与生成时排序共用；正在请求的同一段正文不重复请求。
-    // 查询总是跟着这一轮新出现的切片一起发（截最后 2000 字），已知的切片不再发。单独一条被服务拒收时只这一条没有相似度，十分钟内不再发它。
+    // 接上账户里的向量索引（attachVectorStore）后，内存里没有的先去索引里找，新算出来的也记进索引：重开页面、换设备都不必重算。
+    // 带查询时查询排在最前、截最后 2000 字。单独一条被服务拒收时只这一条没有向量，十分钟内不再发它。
     const vectorCache = new Map(), vectorPending = new Map(), vectorRefused = new Map();
-    const VECTOR_CACHE_MAX = 4000;
-    async function embedWithQuery(config, query, texts, signal) {
-        const keyOf = value => `${config.apiUrl}\n${config.model}\n${value}`;
+    const VECTOR_CACHE_MAX = 4000, QUERY_WITH_MISSING = 32;
+    let vectorStore = null;
+    const keyFor = config => value => `${config.apiUrl}\n${config.model}\n${value}`;
+    async function recallStored(config, texts) {
+        const keyOf = keyFor(config), missing = [...new Set(texts)].filter(value => !vectorCache.has(keyOf(value)));
+        if (!vectorStore || !missing.length) return;
+        let found;
+        try { found = await vectorStore.lookup(config.model, missing); }
+        catch (error) { console.warn('[忆幕] 存下的向量没读出来，这些切片重新算', error); return; }
+        for (const [value, vector] of found) vectorCache.set(keyOf(value), Array.from(vector));
+    }
+    // query 为 null 时只算切片（同步用）；background 里的切片另起一次请求、不等它。
+    async function embedWithQuery(config, query, texts, signal, { timeoutMs = candidateTimeout(), onProgress } = {}) {
+        const keyOf = keyFor(config), asking = query !== null, lead = asking ? 1 : 0;
+        await recallStored(config, texts);
+        aborted(signal);
         const refusedRecently = value => Date.now() - (vectorRefused.get(keyOf(value)) || 0) < 600000;
         const unknown = [...new Set(texts)].filter(value => !vectorCache.has(keyOf(value)) && !refusedRecently(value));
         const waiting = [...new Set(unknown.filter(value => vectorPending.has(keyOf(value))).map(value => vectorPending.get(keyOf(value))))];
         const fresh = unknown.filter(value => !vectorPending.has(keyOf(value)));
-        const job = embedTexts({ ...providerOptions('vector', config, signal, candidateTimeout()), texts: [clipTail(query), ...fresh],
-            onBatch: (indices, vectors) => indices.forEach((index, k) => { const vector = index && normalizeVector(vectors[k]); if (vector) vectorCache.set(keyOf(fresh[index - 1]), vector); }),
-            onItemError: (index, error) => { if (!index) throw error; vectorRefused.set(keyOf(fresh[index - 1]), Date.now()); if (vectorRefused.size > 500) vectorRefused.delete(vectorRefused.keys().next().value); } });
-        for (const value of fresh) vectorPending.set(keyOf(value), job);
-        let queryVector;
-        try { queryVector = normalizeVector((await job)[0]); }
-        finally { for (const value of fresh) if (vectorPending.get(keyOf(value)) === job) vectorPending.delete(keyOf(value)); }
+        let queryVector = null;
+        if (asking || fresh.length) {
+            let done = 0;
+            const job = embedTexts({ ...providerOptions('vector', config, signal, timeoutMs), texts: [...(asking ? [clipTail(query)] : []), ...fresh],
+                onBatch: (indices, vectors) => indices.forEach((index, k) => {
+                    if (index < lead) return;
+                    const value = fresh[index - lead], vector = normalizeVector(vectors[k]);
+                    if (!vector) return;
+                    vectorCache.set(keyOf(value), vector); done++;
+                    vectorStore?.remember(config.model, value, vector).catch(error => console.warn('[忆幕] 新算的向量没记进索引', error));
+                    onProgress?.(done, fresh.length);
+                }),
+                onItemError: (index, error) => { if (index < lead) throw error; vectorRefused.set(keyOf(fresh[index - lead]), Date.now()); if (vectorRefused.size > 500) vectorRefused.delete(vectorRefused.keys().next().value); } });
+            for (const value of fresh) vectorPending.set(keyOf(value), job);
+            try { const vectors = await job; if (asking) queryVector = normalizeVector(vectors[0]); }
+            finally { for (const value of fresh) if (vectorPending.get(keyOf(value)) === job) vectorPending.delete(keyOf(value)); }
+        }
         await Promise.allSettled(waiting);
         while (vectorCache.size > VECTOR_CACHE_MAX) vectorCache.delete(vectorCache.keys().next().value);
-        if (!queryVector) fail('向量接口未返回有效查询向量');
-        return { queryVector, vectorOf: value => vectorCache.get(keyOf(value)), forget: value => vectorCache.delete(keyOf(value)) };
+        if (asking && !queryVector) fail('向量接口未返回有效查询向量');
+        return { queryVector, vectorOf: value => vectorCache.get(keyOf(value)), forget: value => vectorCache.delete(keyOf(value)),
+            refused: value => refusedRecently(value) };
     }
+    const semanticPool = candidates => (Array.isArray(candidates) ? candidates : []).filter(candidate => candidate?.id && text(candidate.text))
+        .map(candidate => ({ id: String(candidate.id), text: text(candidate.text) }));
+    // 把还没有向量的切片补算出来并记进索引，不带查询。返回这批切片里有向量的条数与被服务拒收的条数。
+    async function vectorSync({ candidates = [], signal, onProgress } = {}) {
+        const config = vectorRead(), texts = [...new Set(semanticPool(candidates).map(candidate => candidate.text))];
+        if (!config.apiUrl || !config.model) fail('请先填好向量 API URL 与模型');
+        if (!texts.length) return { total: 0, indexed: 0, refused: 0, model: config.model };
+        let found;
+        try {
+            await recallStored(config, texts);
+            const have = texts.filter(value => vectorCache.has(keyFor(config)(value))).length;
+            found = await embedWithQuery(config, null, texts, signal, { onProgress: (done, fresh) => onProgress?.(have + done, texts.length, fresh) });
+        } catch (error) { aborted(signal); throw new Error(errorText(error, config)); }
+        aborted(signal);
+        await vectorStore?.flush();
+        return { total: texts.length, indexed: texts.filter(value => found.vectorOf(value)).length, refused: texts.filter(value => !found.vectorOf(value) && found.refused(value)).length, model: config.model };
+    }
+    // 这批切片里已有向量的条数：只看内存与索引，不发请求。
+    async function vectorCoverage({ candidates = [] } = {}) {
+        const config = vectorRead(), texts = [...new Set(semanticPool(candidates).map(candidate => candidate.text))];
+        if (!config.apiUrl || !config.model || !texts.length) return { total: texts.length, indexed: 0, model: config.model || '' };
+        await recallStored(config, texts);
+        const keyOf = keyFor(config);
+        return { total: texts.length, indexed: texts.filter(value => vectorCache.has(keyOf(value))).length, model: config.model };
+    }
+    const clearVectorCache = () => { const size = vectorCache.size; vectorCache.clear(); vectorRefused.clear(); return size; };
     async function vectorCandidates({ query = '', candidates = [], limit = 6, signal } = {}) {
         const config = vectorRead();
         const safeQuery = text(query);
@@ -567,7 +662,16 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
             .map(candidate => ({ id: String(candidate.id), text: text(candidate.text) }));
         if (!safeQuery || !pool.length || !config.apiUrl || !config.model) return scores;
         let found;
-        try { found = await embedWithQuery(config, safeQuery, pool.map(candidate => candidate.text), signal); }
+        try {
+            // 生成前只等查询这一条：缺向量的切片不多（一批以内）就跟着查询一起发，多了另起一次在后台补，本轮先用已有的。
+            const texts = pool.map(candidate => candidate.text), keyOf = keyFor(config);
+            await recallStored(config, texts);
+            const missing = [...new Set(texts)].filter(value => !vectorCache.has(keyOf(value)));
+            if (missing.length > QUERY_WITH_MISSING) {
+                embedWithQuery(config, null, texts, undefined).then(() => vectorStore?.flush(), error => console.warn('[忆幕] 后台补向量没有完成', error));
+                found = await embedWithQuery(config, safeQuery, [], signal);
+            } else found = await embedWithQuery(config, safeQuery, texts, signal);
+        }
         catch (error) { aborted(signal); throw new Error(`${errorText(error, config)}，已回退关键词排序`); }
         const { queryVector, vectorOf, forget } = found;
         for (const candidate of pool) {
@@ -599,11 +703,11 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
             throw new Error(`${errorText(error, config)}，已保留当前顺序`);
         }
     }
-    return { read, update, effectiveConnection, assertCurrent, generate, hostAvailable, hostGenerate, lastCache: () => lastCache, clearVectorCache: () => { const size = vectorCache.size; vectorCache.clear(); vectorRefused.clear(); return size; }, fetchModels, testConnection, savePreset, loadPreset, deletePreset, qianmuProfiles,
+    return { read, update, effectiveConnection, assertCurrent, generate, hostAvailable, hostGenerate, lastCache: () => lastCache, clearVectorCache, attachVectorStore: store => { vectorStore = store || null; }, vectorSync, vectorCoverage, fetchModels, testConnection, savePreset, loadPreset, deletePreset, qianmuProfiles,
         vectorRead, updateVector, saveVectorPreset, loadVectorPreset, deleteVectorPreset, vectorCandidates, vectorScores,
         fetchVectorModels, testVectorConnection,
         rerankRead, updateRerank, saveRerankPreset, loadRerankPreset, deleteRerankPreset, rerankCandidates,
         fetchRerankModels, testRerankConnection,
-        retrievalTimeoutRead, updateRetrievalTimeout,
+        retrievalTimeoutRead, updateRetrievalTimeout, semanticWaitRead, updateSemanticWait, vectorChatOff, setVectorChatOff,
         subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); } };
 }

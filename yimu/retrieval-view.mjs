@@ -3,7 +3,8 @@ import { shownFloor } from './contract.mjs';
 
 // The retrieval page is deliberately a review surface, not a second memory store.
 // It exposes optional retrieval enhancements without creating a second memory store.
-export function mountRetrievalView({ document = globalThis.document, vectorApi = null, onToggleVector = null, onToggleRerank = null, onNotice = () => {} } = {}) {
+export function mountRetrievalView({ document = globalThis.document, vectorApi = null, onToggleVector = null, onToggleRerank = null, onVectorAction = null, onNotice = () => {},
+    saveFile = null } = {}) {
     if (!document?.createElement) throw new TypeError('忆幕检索页缺少文档容器');
     const el = (tag, className, text) => {
         const node = document.createElement(tag);
@@ -47,6 +48,67 @@ export function mountRetrievalView({ document = globalThis.document, vectorApi =
         row.append(name, badge, detail); statusCard.append(row); rows.set(id, { row, badge, detail });
     }
 
+    // 向量索引：这个聊天有多少条已经有向量，一眼看清；同步、重建、清空、导出导入都在这里，不必等下一轮生成。
+    const indexCard = el('section', 'ym-card ym-retrieval-index-card');
+    const indexHeading = el('div', 'ym-retrieval-card-heading');
+    const indexBadge = el('span', 'ym-retrieval-badge');
+    const chatToggle = input('这个聊天用向量', 'checkbox'); chatToggle.className = 'ym-switch';
+    const indexTitle = el('div', 'ym-retrieval-index-title'); indexTitle.append(el('h3', '', '向量索引'), indexBadge);
+    indexHeading.append(indexTitle, chatToggle);
+    const indexCount = el('div', 'ym-retrieval-index-count');
+    const indexBar = el('div', 'ym-retrieval-index-bar'), indexFill = el('span'); indexBar.append(indexFill);
+    const indexNote = el('div', 'ym-retrieval-index-note');
+    const indexActions = el('div', 'ym-retrieval-index-actions');
+    let indexBusy = false, lastState = {};
+    const act = async (type, payload) => {
+        if (!onVectorAction || indexBusy) return undefined;
+        indexBusy = true; render(lastState);
+        try { return await onVectorAction(type, payload); }
+        catch (error) { onNotice(error?.message || '向量操作没有完成', 'error'); return undefined; }
+        finally { indexBusy = false; render(lastState); }
+    };
+    const download = saveFile || ((name, textValue) => {
+        const url = globalThis.URL.createObjectURL(new globalThis.Blob([textValue], { type: 'application/json' })), anchor = el('a');
+        anchor.href = url; anchor.download = name; anchor.style.display = 'none';
+        document.body.append(anchor); anchor.click(); anchor.remove();
+        setTimeout(() => globalThis.URL.revokeObjectURL(url), 1000);
+    });
+    const importFile = input('导入向量文件', 'file'); importFile.accept = '.json,application/json'; importFile.hidden = true;
+    importFile.addEventListener('change', async () => {
+        const file = importFile.files?.[0]; if (!file) return;
+        let data;
+        try { data = JSON.parse(await file.text()); } catch { onNotice('这不是忆幕导出的向量文件', 'error'); return; }
+        finally { importFile.value = ''; }
+        await act('vectorImport', { data });
+    });
+    const syncButton = runButton('同步', 'refresh', () => act('vectorSync'));
+    const rebuildButton = runButton('重建', 'refresh', () => act('vectorRebuild'));
+    const clearButton = runButton('清空', 'trash', () => act('vectorClear'));
+    const exportButton = runButton('导出', 'download', async () => {
+        const data = await act('vectorExport');
+        if (!data?.items) return;
+        download(`忆幕向量-${String(data.chat || '聊天').replace(/[\\/:*?"<>|]/g, '_').slice(0, 60)}.json`, JSON.stringify(data));
+        onNotice(`已导出 ${Object.keys(data.items).length} 条向量`, 'success');
+    });
+    const importButton = runButton('导入', 'upload', () => { if (!importFile.disabled) importFile.click(); });
+    indexActions.append(syncButton, rebuildButton, clearButton, exportButton, importButton, importFile);
+    indexCard.append(indexHeading, indexCount, indexBar, indexNote, indexActions);
+    chatToggle.addEventListener('change', async () => {
+        const on = chatToggle.checked;
+        if (await act('vectorChat', { off: !on }) === undefined) chatToggle.checked = !on;
+    });
+    const INDEX_BADGE = { ready: ['已同步', 'ready'], partial: ['部分同步', 'planned'], syncing: ['同步中', 'planned'], empty: ['未同步', 'planned'], idle: ['未同步', 'planned'],
+        unconfigured: ['未配置', 'off'], off: ['未启用', 'off'], error: ['出错', 'error'] };
+
+    const waitInput = input('生成前等待向量（秒）', 'number');
+    waitInput.min = '1'; waitInput.max = '10'; waitInput.step = '1';
+    waitInput.addEventListener('change', async () => {
+        if (!vectorApi?.updateSemanticWait) return;
+        const value = waitInput.value.trim();
+        try { await vectorApi.updateSemanticWait(value === '' ? '' : Math.trunc(Number(value))); waitInput.removeAttribute('aria-invalid'); }
+        catch (error) { waitInput.setAttribute('aria-invalid', 'true'); waitInput.title = error.message; }
+    });
+
     const timeoutCard = el('section', 'ym-card ym-retrieval-vector-card ym-retrieval-timeout-card');
     const timeoutHeading = el('div', 'ym-retrieval-card-heading');
     timeoutHeading.append(el('h3', '', '候选请求超时'));
@@ -62,6 +124,11 @@ export function mountRetrievalView({ document = globalThis.document, vectorApi =
     });
     timeoutHeading.append(timeoutRow);
     timeoutCard.append(timeoutHeading);
+    const waitHeading = el('div', 'ym-retrieval-card-heading');
+    const waitRow = el('label', 'ym-retrieval-timeout-field');
+    waitRow.append(waitInput, el('span', 'ym-retrieval-unit', '秒'));
+    waitHeading.append(el('h3', '', '生成前等待向量'), waitRow);
+    timeoutCard.append(waitHeading);
 
     const providerCard = ({ kind, title, toggleLabel, read, update, savePreset, loadPreset, deletePreset, testConnection, fetchModels }) => {
         const card = el('section', 'ym-card ym-retrieval-vector-card ym-retrieval-provider');
@@ -194,7 +261,7 @@ export function mountRetrievalView({ document = globalThis.document, vectorApi =
     const candidatesList = el('div', 'ym-retrieval-candidate-list');
     const candidatesEmpty = el('p', 'ym-retrieval-empty', '暂无候选记录');
     candidatesCard.append(candidatesTitle, candidatesList, candidatesEmpty);
-    root.append(statusCard, vector.card, rerank.card, timeoutCard, candidatesCard);
+    root.append(indexCard, statusCard, vector.card, rerank.card, timeoutCard, candidatesCard);
 
     const statusText = (badge, tone, detailText, readyLabel = '可用') => {
         badge.textContent = tone === 'ready' ? readyLabel : tone === 'planned' ? '待接入' : tone === 'off' ? '未启用' : '不可用';
@@ -213,7 +280,27 @@ export function mountRetrievalView({ document = globalThis.document, vectorApi =
         return start === null ? '来源范围未知' : `第 ${shownFloor(start)}–${shownFloor(end ?? start)} 层`;
     };
     function render(state = {}) {
+        lastState = state;
         const retrieval = state.retrieval || {};
+        const index = state.vectorIndex || {}, hasChat = Boolean(state.document), vectorConfig = vectorApi?.vectorRead?.() || {};
+        const chatOff = hasChat && vectorApi?.vectorChatOff?.(state.document.binding) === true;
+        const [badgeText, badgeTone] = INDEX_BADGE[chatOff ? 'off' : index.status] || INDEX_BADGE.idle;
+        indexBadge.textContent = badgeText; indexBadge.dataset.tone = badgeTone;
+        const total = Number.isSafeInteger(index.total) ? index.total : 0, indexed = Math.min(total, Number.isSafeInteger(index.indexed) ? index.indexed : 0);
+        indexCount.textContent = hasChat ? `已向量化 ${indexed}／${total}` : '未打开聊天';
+        indexFill.style.width = `${total ? Math.round(indexed / total * 100) : 0}%`;
+        indexBar.hidden = !hasChat || !total;
+        const note = index.error || (index.refused ? `${index.refused} 条被接口拒收` : index.model || vectorConfig.model || '');
+        indexNote.textContent = note; indexNote.hidden = !note; indexNote.dataset.tone = index.error ? 'error' : '';
+        if (document.activeElement !== chatToggle) chatToggle.checked = hasChat && !chatOff;
+        const usable = hasChat && Boolean(onVectorAction) && !indexBusy, configured = Boolean(vectorConfig.apiUrl && vectorConfig.model);
+        chatToggle.disabled = !usable;
+        syncButton.disabled = rebuildButton.disabled = !usable || !configured || index.syncing === true;
+        clearButton.disabled = exportButton.disabled = !usable || !indexed;
+        importButton.disabled = importFile.disabled = !usable;
+        const waitConfig = vectorApi?.semanticWaitRead?.() || { seconds: 3 };
+        if (document.activeElement !== waitInput) waitInput.value = String(waitConfig.seconds ?? 3);
+        waitInput.disabled = !vectorApi?.updateSemanticWait; waitInput.removeAttribute('aria-invalid');
         const timeoutConfig = vectorApi?.retrievalTimeoutRead?.() || { seconds: 15 };
         if (document.activeElement !== timeoutInput) timeoutInput.value = String(timeoutConfig.seconds ?? 15);
         timeoutInput.disabled = !vectorApi?.updateRetrievalTimeout;

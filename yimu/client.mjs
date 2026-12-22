@@ -51,6 +51,8 @@ export function createApi({ fetcher = globalThis.fetch.bind(globalThis), headers
         change: (binding, operation) => request('change', { binding, operation }),
         defaults: operation => operation === undefined ? request('defaults') : request('defaults', { operation }),
         rename: (binding, newBinding) => request('rename', { binding, newBinding }),
+        vectorsRead: (binding, query = {}) => request('vectors/read', { binding, request: query }, transferTimeout),
+        vectorsWrite: (binding, body) => request('vectors/write', { binding, request: body }, transferTimeout),
         manageList: () => request('manage/list', {}, transferTimeout),
         manageAssign: (item, target, placement, id, { heart = false } = {}) => request('manage/assign', { name: item.name, target, placement, id, ...(heart ? { heart: true } : {}) }, transferTimeout),
         manageBranch: (target, sourceFile, { dry = false } = {}) => request('manage/branch', { target, sourceFile, ...(dry ? { dry: true } : {}) }, transferTimeout),

@@ -669,6 +669,12 @@ function bookLayerCandidates(document) {
         .sort((a, b) => b.companion.readTo - a.companion.readTo).slice(0, BOOK_LAYER_CANDIDATES).map(entry => ({ id: entry.id, text: entry.text }));
 }
 
+/** 参与相似度排序的全部条目（也就是要有向量的那些）：没删的切片、阶段与自定义记忆，加共读的书层。 */
+export function semanticCandidates(document) {
+    return document.entries.filter(entry => ['active', 'invalid'].includes(entry.status) && entry.kind !== 'excerpt' && typeof entry.text === 'string' && entry.text.trim())
+        .map(entry => ({ id: entry.id, text: entry.text })).concat(bookLayerCandidates(document));
+}
+
 export async function buildPlan(document, defaults, snapshot, { countTokens = null, type = '', semanticScores = null, queryText = '', recalledAt = null } = {}) {
     const empty = { prompt: '', coveredRanges: [], memoryIds: [], entries: [], tokens: 0, estimated: !countTokens };
     if (!document.enabled || document.movedTo) return empty;
@@ -680,8 +686,7 @@ export async function buildPlan(document, defaults, snapshot, { countTokens = nu
         const visibleEnd = snapshot.messages.length - (type === 'swipe' ? 1 : 0);
         const asked = typeof queryText === 'string' ? queryText.trim() : '';
         const query = asked || snapshot.messages.slice(Math.max(0, visibleEnd - settings.recent), visibleEnd).map(message => message.mes || '').join('\n');
-        const candidates = document.entries.filter(entry => ['active', 'invalid'].includes(entry.status) && entry.kind !== 'excerpt' && typeof entry.text === 'string' && entry.text.trim())
-            .map(entry => ({ id: entry.id, text: entry.text })).concat(bookLayerCandidates(document));
+        const candidates = semanticCandidates(document);
         try { semantic = await semanticScores({ query, candidates }); } catch { semantic = null; }
         if (!(semantic instanceof Map) || !semantic.size) semantic = null;
     }

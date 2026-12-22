@@ -12,7 +12,7 @@ function dom() {
     class Element {
         constructor(tag) {
             this.tagName = tag.toUpperCase(); this.children = []; this.parentNode = null;
-            this.attrs = {}; this.dataset = {}; this.events = new Map(); this.className = '';
+            this.attrs = {}; this.dataset = {}; this.events = new Map(); this.className = ''; this.style = {};
             this.disabled = false; this.hidden = false; this.value = ''; this.checked = false;
             this.open = false; this.id = ''; this._text = ''; this.ownerDocument = document;
         }
@@ -1161,7 +1161,9 @@ test('retrieval provider cards use companion field names, presets and compact st
     eye.click(); assert.equal(key.type, 'text'); assert.equal(eye.getAttribute('aria-label'), '隐藏 API Key'); assert.equal(eye.querySelector('.ym-icon').attrs['data-ym-icon'], 'eye-off');
     eye.click(); assert.equal(key.type, 'password'); assert.equal(eye.getAttribute('aria-label'), '显示 API Key'); assert.equal(eye.querySelector('.ym-icon').attrs['data-ym-icon'], 'eye');
     const statusCard = d.all().find(node => node.className.includes('ym-retrieval-status-card'));
-    assert.equal(statusCard?.parentNode?.children[0], statusCard);
+    // 检索页最上面是向量索引卡（2026-12-22），检查链路紧跟其后。只比位置，不把整棵节点交给断言去打印。
+    assert.equal(statusCard?.parentNode?.children[0]?.className.includes('ym-retrieval-index-card'), true);
+    assert.equal(statusCard?.parentNode?.children.indexOf(statusCard), 1);
     assert.equal(d.all().filter(node => node.className.includes('ym-retrieval-provider-status')).length, 0);
     assert.doesNotMatch(d.document.body.textContent, /先看候选从哪里来|可选增强|自动回退，不影响正常整理/);
     assert.doesNotMatch(d.document.body.textContent, /text-embedding-3-small|bge-reranker-v2-m3/);
@@ -1395,7 +1397,7 @@ test('the paired update notice is visible in settings without leaking a memory n
     view.render(state({document:{...state().document,entries:[entry({candidate:{text:'新稿'}})]},status:'两版记忆，请确认采用哪一版'}));
     d.get('设置').click();const notice=d.document.querySelector('.ym-status');assert.equal(notice.hidden,true);
     d.document.querySelector('.ym-version-tag').click();await d.flush();
-    assert.equal(notice.hidden,false);assert.equal(notice.textContent,'忆幕前端 v0.8.109 随千幕一起更新：在 ST 里更新千幕即可；服务端有变更时，设置页会提示用后端更新命令补齐。');assert.equal(requests.length,0);assert.deepEqual(actions,[]);
+    assert.equal(notice.hidden,false);assert.equal(notice.textContent,'忆幕前端 v0.8.110 随千幕一起更新：在 ST 里更新千幕即可；服务端有变更时，设置页会提示用后端更新命令补齐。');assert.equal(requests.length,0);assert.deepEqual(actions,[]);
     d.get('记忆').click();assert.equal(notice.hidden,true);d.get('设置').click();assert.equal(notice.hidden,false);
     view.render(state({document:{...state().document,entries:[entry({candidate:{text:'新稿'}})]},status:'两版记忆，请确认采用哪一版'}));
     assert.equal(notice.hidden,true);assert.doesNotMatch(notice.textContent,/两版/);
@@ -1528,7 +1530,7 @@ test('standalone manifest and styles stay within Yimu and include narrow-screen 
     const pkg = JSON.parse(await readFile(new URL('package.json', root), 'utf8'));
     const css = await readFile(new URL('style.css', root), 'utf8');
     assert.equal(manifest.generate_interceptor, 'yimuGenerationInterceptor');
-    assert.equal(manifest.js, `loader.mjs?v=${manifest.version}`); assert.equal(manifest.css, undefined, "样式表由入口按选中的那一份挂上"); assert.equal(manifest.version, '0.8.109'); assert.equal(pkg.version, '0.8.49');
+    assert.equal(manifest.js, `loader.mjs?v=${manifest.version}`); assert.equal(manifest.css, undefined, "样式表由入口按选中的那一份挂上"); assert.equal(manifest.version, '0.8.110'); assert.equal(pkg.version, '0.8.50');
     assert.match(css, /max-width: 480px/); assert.match(css, /100dvh/); assert.match(css, /overflow-wrap: anywhere/); assert.match(css, /prefers-reduced-motion/);
     assert.doesNotMatch(css, /(?:^|\n)(?:body|html|#chat|#send_form)\s*[{,]/);
     assert.match(css, /url\('\.\/logo\.svg'\)/);

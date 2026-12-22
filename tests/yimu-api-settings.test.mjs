@@ -435,12 +435,19 @@ test('generation-time similarity scores every slice, remembers slice vectors and
     assert.deepEqual(f.calls.at(-1).body.input, ['下一句', '丙'], 'known slices are not sent again');
     assert.deepEqual([...second].map(([id, score]) => [id, Math.round(score * 100) / 100]), [['a', 0], ['b', 1], ['c', 0.8]]);
     assert.equal(f.calls.length - before, 2);
-    // 超过单批上限（32 条，有的服务只收这么多）时分批发送，查询只随第一批。
+    // 缺向量的切片超过一批（32 条）时，查询单独发、不等它们；切片另起一次在后台分批补，补完后下一轮只发查询。
     const many = Array.from({ length: 130 }, (_, index) => ({ id: `m${index}`, text: `片${index}` }));
     f.answer = (path, options) => Response.json({ data: JSON.parse(options.body).input.map((value, index) => ({ index, embedding: [1, 0] })) });
+    const mark = f.calls.length;
     const wide = await f.api.vectorScores({ query: '当前', candidates: many });
-    assert.equal(wide.size, 130); assert.deepEqual(f.calls.slice(-5).map(call => call.body.input.length), [32, 32, 32, 32, 3]);
-    assert.equal(f.calls.slice(-5)[0].body.input[0], '当前');
+    assert.ok(wide.size < 130, '本轮不等后台补完');
+    for (let turn = 0; turn < 200 && f.calls.length - mark < 6; turn++) await new Promise(resolve => setTimeout(resolve, 5));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.deepEqual(f.calls.slice(mark).map(call => call.body.input.length).sort((x, y) => x - y), [1, 2, 32, 32, 32, 32]);
+    assert.deepEqual(f.calls.slice(mark).find(call => call.body.input.length === 1).body.input, ['当前']);
+    const settledAt = f.calls.length;
+    const full = await f.api.vectorScores({ query: '当前', candidates: many });
+    assert.equal(full.size, 130); assert.deepEqual(f.calls.slice(settledAt).map(call => call.body.input), [['当前']]);
     f.answer = () => new Response('nope', { status: 500 });
     await assert.rejects(f.api.vectorScores({ query: '又一句', candidates: [{ id: 'z', text: '新片' }] }), error => !error.message.includes('vector-secret'));
 });

@@ -16,8 +16,8 @@ export {recallBlockReason, excerptDependenciesValid} from './recall-contract.mjs
 // Shared contract file is copied to both sides. Keep VERSION as the legacy
 // service alias for existing data/tests; UI and packaging use the explicit
 // FRONTEND_VERSION/SERVICE_VERSION names below.
-export const FRONTEND_VERSION = '0.8.109';
-export const SERVICE_VERSION = '0.8.49';
+export const FRONTEND_VERSION = '0.8.110';
+export const SERVICE_VERSION = '0.8.50';
 export const VERSION = SERVICE_VERSION;
 // Floors are 1-based internally and in storage (floor N = messages[N - 1]); ST numbers
 // its messages from #0. Every floor number shown to the user goes through shownFloor so
@@ -28,7 +28,7 @@ export const floorValue = text => String(text ?? '').trim() === '' ? 0 : Number(
 export const SCHEMA = 8;
 export const DEFAULTS = Object.freeze({ recent: 5, trigger: 50000, triggerFloors: 10, batch: 6000, budget: 0, maxSlices: 12, recallCooldownEnabled: false, recallCooldown: 6, summarySlices: 4, preference: '', profileId: '', model: '',
     stageAuto: true, stageBasis: 'tokens', stageThreshold: 20000, stageRecent: 10, sliceChars: 2000, stageChars: 3000,
-    recall: false, companionShareCustom: false, vectorEnabled: false, rerankEnabled: false, prompts: DEFAULT_PROMPTS,
+    recall: false, companionShareCustom: false, vectorEnabled: true, rerankEnabled: false, prompts: DEFAULT_PROMPTS,
     // 心迹页：存照与关系年表默认开；心迹由主模型顺带写（默认关）；两处注入都默认关。字数（用户 2026-11-30）：存照 30、年表 90、心迹 150。
     // diaryAuto 已不用（存照由主模型直接写，印象挂在存照下当依据）；留着键名，旧资料里存过的值仍能通过校验。
     diary: true, diaryAuto: true, chronicle: true, diaryChars: 30, chronicleChars: 90, diaryInject: false, thoughts: false, thoughtChars: 150, thoughtCooldown: 10, thoughtInject: false,

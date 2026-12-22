@@ -469,8 +469,10 @@ test('vector similarity only reorders selection when the account enables it, and
     let doc = append(append(append(enable(), await entry('a', 1, 2)), await entry('c', 3, 4)), await entry('d', 5, 6));
     const snapshot = { messages, maxContext: 8192 }, asked = [];
     const semanticScores = async request => { asked.push(request); return new Map([['a', 0.1], ['c', 0.9], ['d', 0.2]]); };
-    const plain = await buildPlan(doc, createDefaults(), snapshot, { semanticScores });
-    assert.equal(asked.length, 0, 'the provider is not called unless this chat turned vectors on');
+    // 向量默认是开的（2026-12-22）：账户里关掉之后才不问。
+    const vectorOff = createDefaults(); vectorOff.values.vectorEnabled = false;
+    const plain = await buildPlan(doc, vectorOff, snapshot, { semanticScores });
+    assert.equal(asked.length, 0, 'the provider is not called once the account turned vectors off');
     assert.equal(plain.semantic, false);
     const ranked = await buildPlan(doc, vectorDefaults(), snapshot, { semanticScores });
     assert.equal(asked.length, 1); assert.equal(ranked.semantic, true);

@@ -232,6 +232,7 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
     });
     const backup = createBackupView({ document, pageMode: true, compact: true, onNotice, onAction: (type, payload) => onAction?.(type, payload) });
     const retrieval = mountRetrievalView({ document, vectorApi: connectionApi, onNotice,
+        onVectorAction: (type, payload) => onAction?.(type, payload),
         onToggleVector: enabled => dispatch('settings', { global: false, values: { vectorEnabled: enabled }, expectedRevision: state.document?.configRevision ?? 0 }),
         onToggleRerank: enabled => dispatch('settings', { global: false, values: { rerankEnabled: enabled }, expectedRevision: state.document?.configRevision ?? 0 }) });
     const unsubscribeRetrieval = connectionApi?.subscribe?.(() => retrieval.render(state)) || (() => {});

@@ -45,18 +45,21 @@ const hang = signal => new Promise((_, reject) => {
     if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop, {once: true});
 });
 
-async function fixture(t, {sliceFiller = 0, semanticWaitMs = 1200, retrievalTimeoutMs = null} = {}) {
+// sameAccount：另一台设备——同一个账户目录与聊天文件，浏览器这一侧（宿主、连接层、运行层、内存）全是新的。
+async function fixture(t, {sliceFiller = 0, semanticWaitMs = 1200, retrievalTimeoutMs = null, vectorSyncDelayMs = null, sameAccount = null} = {}) {
     forgetRetrievalLimits();
     const parent = await fs.realpath(os.tmpdir());
-    const root = await fs.mkdtemp(path.join(parent, 'yimu-vector-chain-test-'));
+    const root = sameAccount ? sameAccount.root : await fs.mkdtemp(path.join(parent, 'yimu-vector-chain-test-'));
     const account = path.join(root, 'account'), chats = path.join(account, 'chats');
     await fs.mkdir(path.join(chats, 'Chain'), {recursive: true});
     const request = {user: {profile: {handle: 'fixture'}, directories: {root: account, chats}}};
     const writeChat = async items => fs.writeFile(path.join(chats, 'Chain', `${binding.file}.jsonl`),
         [{chat_metadata: {integrity: binding.integrity}}, ...items].map(JSON.stringify).join('\n'), 'utf8');
+    if (!sameAccount) {
     await writeChat(baseMessages());
     // 「原文回查」已去掉（2026-11-24）：总结前照常发现候选并显示在检索页，但不再作为目录发给整理模型。
     await seedLegacyDefaults(account);
+    }
     const store = createYimuStore({hostCwd: root});
     const routes = new Map();
     registerYimuRoutes({get(route, fn) { routes.set(`GET ${route}`, fn); }, post(route, fn) { routes.set(`POST ${route}`, fn); }}, {store});
@@ -99,7 +102,7 @@ async function fixture(t, {sliceFiller = 0, semanticWaitMs = 1200, retrievalTime
     };
     const context = {
         groupId: null, characterId: 0, characters: [{name: 'Chain', avatar: binding.avatar}],
-        chatId: binding.file, chatMetadata: {integrity: binding.integrity}, chat: baseMessages(), maxContext: 65536,
+        chatId: binding.file, chatMetadata: {integrity: binding.integrity}, chat: sameAccount ? clone(sameAccount.context.chat) : baseMessages(), maxContext: 65536,
         mainApi: 'openai', name1: '用户',
         chatCompletionSettings: {chat_completion_source: 'custom', openai_max_context: 65536, openai_max_tokens: 1024, names_behavior: 0},
         getChatCompletionModel: () => 'fixture-model', getTokenCountAsync: async text => Math.ceil(text.length / 3),
@@ -118,9 +121,10 @@ async function fixture(t, {sliceFiller = 0, semanticWaitMs = 1200, retrievalTime
     const tasks = [], notices = [];
     let nextId = 0;
     const controller = createController({host, api, defer: fn => tasks.push(fn), id: () => `chain_${++nextId}`, journal: createJournal({storage: null}),
-        semanticWaitMs, onNotice: (message, tone) => notices.push({message, tone})});
+        semanticWaitMs, vectorSyncDelayMs, onNotice: (message, tone) => notices.push({message, tone})});
     t.after(async () => {
         controller.destroy();
+        if (sameAccount) return;
         const real = await fs.realpath(root);
         assert.equal(path.dirname(real), parent);
         assert.match(path.basename(real), /^yimu-vector-chain-test-/);
@@ -184,7 +188,7 @@ async function fixture(t, {sliceFiller = 0, semanticWaitMs = 1200, retrievalTime
         }
         return {retrieval: controller.state.retrieval, shown: topicsOf(controller.state.retrieval.candidates)};
     };
-    return {api, context, host, controller, net, sent, prompts, slot, notices, flush, entries, prepare, useVector, useRerank, extend, begin, finish, inject, summarize,
+    return {root, account, api, context, host, controller, net, sent, prompts, slot, notices, flush, entries, prepare, useVector, useRerank, extend, begin, finish, inject, summarize,
         chatSettings, writeChat, model: value => { model = value; }};
 }
 
@@ -199,7 +203,7 @@ const assertQuiet = (f, round, label) => {
 function pageDocument() {
     const document = {activeElement: null};
     class Node {
-        constructor(tag) { this.tagName = tag.toUpperCase(); this.children = []; this.parentNode = null; this.attrs = {}; this.dataset = {}; this.events = new Map(); this.className = ''; this._text = ''; }
+        constructor(tag) { this.tagName = tag.toUpperCase(); this.children = []; this.parentNode = null; this.attrs = {}; this.dataset = {}; this.events = new Map(); this.className = ''; this._text = ''; this.style = {}; }
         set textContent(value) { this._text = String(value); this.children = []; }
         get textContent() { return this._text + this.children.map(node => node.textContent).join(''); }
         set innerHTML(value) { this._markup = value; }
@@ -219,7 +223,9 @@ function pageDocument() {
 }
 function retrievalPage(f) {
     const page = pageDocument();
+    const saved = [];
     const view = mountRetrievalView({document: page.document, vectorApi: f.host.connectionApi,
+        onVectorAction: (type, payload) => f.controller.action(type, payload), saveFile: (name, text) => saved.push({name, text}), onNotice: (message, tone) => f.notices.push({message, tone}),
         onToggleVector: enabled => f.chatSettings({vectorEnabled: enabled}), onToggleRerank: enabled => f.chatSettings({rerankEnabled: enabled})});
     const nodes = () => page.all(view.element);
     const row = title => {
@@ -227,7 +233,9 @@ function retrievalPage(f) {
         return {badge: badge.textContent, detail: detail.textContent, hover: detail.title || ''};
     };
     const toggle = label => nodes().find(node => node.attrs['aria-label'] === label);
-    return {render: () => view.render(f.controller.state), row, toggle,
+    const byClass = name => nodes().find(node => node.className === name);
+    const button = label => nodes().find(node => node.tagName === 'BUTTON' && node.attrs['aria-label'] === label);
+    return {saved, byClass, button, render: () => view.render(f.controller.state), row, toggle,
         candidates: () => nodes().filter(node => node.className === 'ym-retrieval-candidate').map(node => topicOf(node.textContent))};
 }
 
@@ -243,10 +251,11 @@ test('生成前：接口填好＋当前聊天打开开关后，相似度参与�
     const keyword = await f.inject();
     assert.deepEqual(keyword.topics, ['果园', '矿井'], '关键词分不出先后时带的是最近两条');
     assert.equal(keyword.used.semantic, false);
-    // 只填接口、不开当前聊天的开关：不请求。
+    // 向量默认是开的（2026-12-22）：账户里关掉时，接口填好也不发请求；开回来就用上。
+    assert.equal(await f.chatSettings({vectorEnabled: false}), true); await f.flush();
     await f.host.connectionApi.updateVector({apiUrl: VECTOR_URL, apiKey: 'vector-fixture-key', model: 'synthetic-embedding'});
     assert.deepEqual((await f.inject()).topics, ['果园', '矿井']);
-    assert.equal(f.sent('/embeddings').length, 0, '开关默认关闭，接口填好也不发请求');
+    assert.equal(f.sent('/embeddings').length, 0, '开关关着，接口填好也不发请求');
 
     assert.equal(await f.chatSettings({vectorEnabled: true}), true); await f.flush();
     const ranked = await f.inject();
@@ -487,7 +496,7 @@ const LEXICAL = ['矿井', '果园'];
 test('总结前：向量补进关键词找不到的旧切片，重排改变候选顺序，检索页显示同一份候选', async t => {
     // 对照：两个开关都关。
     const off = await fixture(t, LONG);
-    await off.prepare(); await off.extend(4);
+    await off.prepare(); assert.equal(await off.chatSettings({vectorEnabled: false}), true); await off.flush(); await off.extend(4);
     const plain = await off.summarize();
     assert.deepEqual(plain.shown, LEXICAL);
     assert.equal(plain.retrieval.vector.status, 'disabled'); assert.equal(plain.retrieval.rerank.status, 'disabled');
@@ -699,8 +708,12 @@ test('检索页：界面开关经由同一个设置动作存为账户设置；�
     await f.prepare();
     await f.host.connectionApi.updateVector({apiUrl: VECTOR_URL, apiKey: 'vector-fixture-key', model: 'synthetic-embedding'});
     const page = retrievalPage(f); page.render();
-    assert.equal(page.toggle('启用向量').checked, false);
+    assert.equal(page.toggle('启用向量').checked, true, '向量默认是开的');
     assert.deepEqual(page.row('关键词召回'), {badge: '可召回', detail: '当前默认候选路径', hover: ''});
+    page.toggle('启用向量').checked = false;
+    await page.toggle('启用向量').emit('change'); await f.flush(); page.render();
+    assert.equal(f.controller.state.defaults.values.vectorEnabled, false);
+    assert.equal(page.toggle('启用向量').checked, false);
     page.toggle('启用向量').checked = true;
     await page.toggle('启用向量').emit('change'); await f.flush();
     // 设置都是账户全局的（2026-11-24）：开关存进全局默认，不留在当前聊天里。
@@ -714,4 +727,149 @@ test('检索页：界面开关经由同一个设置动作存为账户设置；�
     assert.equal(page.row('向量').badge, '可用');
     assert.equal(page.row('重排').badge, '未启用');
     assert.ok(page.candidates().includes('灯塔'));
+});
+
+// —— 向量索引：存在账户里、跟着切片走 ——
+const vectorFile = async f => {
+    const folder = path.join(f.account, '.yimu'), name = (await fs.readdir(folder)).find(item => /^vec-[a-f0-9]{64}\.json$/.test(item));
+    return name ? JSON.parse(await fs.readFile(path.join(folder, name), 'utf8')).value : null;
+};
+const indexReady = (f, status = 'ready') => until(() => f.controller.state.vectorIndex.status === status && !f.controller.state.vectorIndex.syncing, `向量索引到 ${status}`);
+
+test('向量索引：接口填好后切片的向量自动补齐并存进账户；生成前只发查询这一条', async t => {
+    const f = await fixture(t, {vectorSyncDelayMs: 0});
+    await f.prepare();
+    assert.equal(f.controller.state.vectorIndex.status, 'unconfigured', '没填接口时如实标为未配置，不发请求');
+    assert.equal(f.net.calls.length, 0);
+    await f.host.connectionApi.updateVector({apiUrl: VECTOR_URL, apiKey: 'vector-fixture-key', model: 'synthetic-embedding'});
+    await f.controller.refresh(); await f.flush();
+    await indexReady(f);
+    assert.deepEqual([f.controller.state.vectorIndex.indexed, f.controller.state.vectorIndex.total], [SUMMARIZED, SUMMARIZED]);
+    const [sync] = f.sent('/embeddings');
+    assert.deepEqual(sync.body.input.map(topicOf), TOPICS, '补算只发切片正文，不带查询');
+    const saved = await vectorFile(f);
+    assert.equal(saved.model, 'synthetic-embedding'); assert.equal(saved.dims, 2); assert.equal(Object.keys(saved.items).length, SUMMARIZED);
+
+    await f.chatSettings({maxSlices: 2});
+    f.net.similarity = {灯塔: 0.9, 雪山: 0.8};
+    const before = f.sent('/embeddings').length;
+    const round = await f.inject();
+    assert.equal(round.used.semantic, true);
+    const asked = f.sent('/embeddings').slice(before);
+    assert.equal(asked.length, 1); assert.equal(asked[0].body.input.length, 1, '切片都有向量了：这一轮只算查询');
+});
+
+test('向量索引：换一台设备打开同一个聊天，直接用账户里存下的向量，不重算切片', async t => {
+    const first = await fixture(t, {vectorSyncDelayMs: 0});
+    await first.prepare(); await first.chatSettings({maxSlices: 2});
+    await first.host.connectionApi.updateVector({apiUrl: VECTOR_URL, apiKey: 'vector-fixture-key', model: 'synthetic-embedding'});
+    await first.controller.refresh(); await first.flush();
+    await indexReady(first);
+    first.controller.destroy();
+
+    const second = await fixture(t, {vectorSyncDelayMs: 0, sameAccount: first});
+    await second.host.connectionApi.updateVector({apiUrl: VECTOR_URL, apiKey: 'vector-fixture-key', model: 'synthetic-embedding'});
+    await second.controller.refresh(); await second.flush();
+    await indexReady(second);
+    assert.deepEqual([second.controller.state.vectorIndex.indexed, second.controller.state.vectorIndex.total], [SUMMARIZED, SUMMARIZED]);
+    assert.equal(second.net.calls.length, 0, '第二台设备没有向向量接口发过任何请求');
+    // 存下的向量是第一台设备当时算的（各条 0.1）；查询与它们比得出相似度，这一轮真的用上了向量。
+    const round = await second.inject();
+    assert.equal(round.used.semantic, true, '重开后的第一轮就有向量参与排序');
+    assert.deepEqual(second.sent('/embeddings').map(call => call.body.input.length), [1]);
+});
+
+test('向量索引：新整理出的切片自动补上；清空、同步、重建各管各的；换模型整份重算；删记忆文件时向量一起删', async t => {
+    const f = await fixture(t, {vectorSyncDelayMs: 0});
+    await f.prepare();
+    await f.host.connectionApi.updateVector({apiUrl: VECTOR_URL, apiKey: 'vector-fixture-key', model: 'synthetic-embedding'});
+    await f.controller.refresh(); await f.flush();
+    await indexReady(f);
+    // 聊天往前走、又整理出一批：只为新切片发请求。
+    await f.extend(4);
+    const mark = f.sent('/embeddings').length;
+    await f.controller.start({force: true}); await f.flush();
+    await until(() => f.controller.state.vectorIndex.indexed === SUMMARIZED + BATCH && !f.controller.state.vectorIndex.syncing, '新切片补上向量');
+    const added = f.sent('/embeddings').slice(mark).flatMap(call => call.body.input).filter(value => String(value).includes('寻常日子的记录'));
+    assert.equal(new Set(added).size, BATCH); assert.equal(Object.keys((await vectorFile(f)).items).length, SUMMARIZED + BATCH);
+
+    assert.equal(await f.controller.action('vectorClear'), true);
+    assert.equal(Object.keys((await vectorFile(f)).items).length, 0, '清空连账户里那份一起清');
+    assert.equal(f.controller.state.vectorIndex.indexed, 0);
+    const cleared = f.sent('/embeddings').length;
+    assert.equal(await f.controller.action('vectorSync'), true);
+    assert.equal(Object.keys((await vectorFile(f)).items).length, SUMMARIZED + BATCH);
+    assert.ok(f.sent('/embeddings').length > cleared, '同步把清掉的重新算回来');
+    assert.ok(f.notices.some(item => item.message === `向量已同步：${SUMMARIZED + BATCH}／${SUMMARIZED + BATCH}`));
+
+    // 换模型：旧模型的向量不能混用，整份换掉。
+    await f.host.connectionApi.updateVector({model: 'synthetic-embedding-b'});
+    await f.controller.refresh(); await f.flush();
+    await until(() => f.controller.state.vectorIndex.model === 'synthetic-embedding-b' && f.controller.state.vectorIndex.status === 'ready' && !f.controller.state.vectorIndex.syncing, '换模型后重算');
+    const swapped = await vectorFile(f);
+    assert.equal(swapped.model, 'synthetic-embedding-b'); assert.equal(Object.keys(swapped.items).length, SUMMARIZED + BATCH);
+
+    // 接口坏了：手动同步把服务商的原话报出来，状态如实记下，已有的向量不动。
+    await f.controller.action('vectorClear');
+    f.net.embeddings = () => new Response(JSON.stringify({error: {message: 'quota exhausted'}}), {status: 429});
+    await assert.rejects(f.controller.action('vectorSync'), /quota exhausted/);
+    assert.equal(f.controller.state.vectorIndex.status, 'error'); assert.match(f.controller.state.vectorIndex.error, /quota exhausted/);
+    f.net.embeddings = null;
+    await f.controller.action('vectorSync');
+
+    const list = await f.api.manageList(), item = list.items.find(entry => entry.binding?.file === binding.file);
+    assert.ok(item);
+    f.controller.destroy();
+    assert.equal((await f.api.manageDelete(item)).deleted, true);
+    assert.equal(await vectorFile(f), null, '记忆文件删掉后不留孤零零的向量文件');
+});
+
+test('向量索引：个别聊天单独关掉后，这个聊天不补算、生成前也不问向量；开回来照常', async t => {
+    const f = await fixture(t, {vectorSyncDelayMs: 0});
+    await f.prepare(); await f.chatSettings({maxSlices: 2});
+    await f.controller.action('vectorChat', {off: true});
+    await f.host.connectionApi.updateVector({apiUrl: VECTOR_URL, apiKey: 'vector-fixture-key', model: 'synthetic-embedding'});
+    await f.controller.refresh(); await f.flush();
+    await indexReady(f, 'off');
+    const round = await f.inject();
+    assert.equal(round.used.semantic, false); assert.equal(f.net.calls.length, 0);
+    assert.equal(f.controller.state.defaults.values.vectorEnabled ?? true, true, '账户的总开关没动');
+    await f.controller.action('vectorChat', {off: false});
+    await indexReady(f);
+    assert.equal((await f.inject()).used.semantic, true);
+});
+
+test('检索页：向量索引卡如实显示条数与状态；同步、清空、导出、导入与单聊开关都走真实动作', async t => {
+    const f = await fixture(t, {vectorSyncDelayMs: 0});
+    await f.prepare();
+    const page = retrievalPage(f); page.render();
+    assert.equal(page.byClass('ym-retrieval-index-count').textContent, `已向量化 0／${SUMMARIZED}`, '没填接口时一条也没有');
+    assert.equal(page.button('同步').disabled, true, '没填接口时不能同步');
+    await f.host.connectionApi.updateVector({apiUrl: VECTOR_URL, apiKey: 'vector-fixture-key', model: 'synthetic-embedding'});
+    await f.controller.refresh(); await f.flush(); await indexReady(f); page.render();
+    assert.equal(page.byClass('ym-retrieval-index-count').textContent, `已向量化 ${SUMMARIZED}／${SUMMARIZED}`);
+    assert.equal(page.byClass('ym-retrieval-index-title').children[1].textContent, '已同步');
+    assert.equal(page.byClass('ym-retrieval-index-note').textContent, 'synthetic-embedding');
+
+    await page.button('导出').emit('click'); await until(() => page.saved.length === 1, '导出文件');
+    const exported = JSON.parse(page.saved[0].text);
+    assert.equal(exported.kind, 'yimu-vectors'); assert.equal(Object.keys(exported.items).length, SUMMARIZED); assert.match(page.saved[0].name, /^忆幕向量-Synthetic-chain\.json$/);
+
+    await page.button('清空').emit('click'); await until(() => f.controller.state.vectorIndex.indexed === 0, '清空'); page.render();
+    assert.equal(page.byClass('ym-retrieval-index-count').textContent, `已向量化 0／${SUMMARIZED}`);
+    assert.equal(page.button('导出').disabled, true);
+    // 导入：不发向量请求，条数回来；之后生成只算查询。
+    const calls = f.net.calls.length;
+    await f.controller.action('vectorImport', {data: exported});
+    await indexReady(f); page.render();
+    assert.equal(page.byClass('ym-retrieval-index-count').textContent, `已向量化 ${SUMMARIZED}／${SUMMARIZED}`);
+    assert.equal(f.net.calls.length, calls, '导入的向量直接可用，没有重算');
+    await assert.rejects(f.controller.action('vectorImport', {data: {...exported, model: 'other-model'}}), /不能混用/);
+    await assert.rejects(f.controller.action('vectorImport', {data: {kind: 'something'}}), /不是忆幕导出的向量文件/);
+
+    const chat = page.toggle('这个聊天用向量');
+    assert.equal(chat.checked, true);
+    chat.checked = false; await chat.emit('change'); await indexReady(f, 'off'); page.render();
+    assert.equal(page.byClass('ym-retrieval-index-title').children[1].textContent, '未启用');
+    assert.equal(page.toggle('启用向量').checked, true, '账户总开关不受单个聊天影响');
 });
