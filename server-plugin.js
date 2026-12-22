@@ -10,6 +10,7 @@ import { createImageRestoreService } from './server/qianmu-image-restore-service
 import { createSourceIdentityService } from './server/qianmu-source-identity-service.js';
 import { sourceIdentityError, sourceIdentityErrorPayload } from './features/chat/qianmu-source-identity-contract.js';
 import { createNotesSyncService } from './server/qianmu-notes-sync-service.js';
+import { outboundFetch, blockedPrivateAddress, stBlockedPrivateMessage } from './server/qianmu-outbound-fetch.js';
 import { notesSyncError, notesSyncErrorPayload } from './features/notes/qianmu-notes-sync-contract.js';
 import {installGalleryDiscoveryRoutes} from './server/qianmu-gallery-discovery-routes.js';
 import {installAssistantStorageRoutes} from './server/qianmu-assistant-storage-service.js';
@@ -633,6 +634,7 @@ export async function init(router, options = {}) {
 
   // 向量与重排的同源中转：有的服务出错时不放行跨域，浏览器只看得到「连不上」，由这里代发一次、把状态与原文原样带回。
   // 只转发到 embeddings／embeddings/multimodal／rerank／reranking，只带 JSON 正文与 Authorization，不跟随跳转。
+  // 经 ST 的出站路发出：开着请求代理就走代理，开着内网地址过滤就照它放行或拦下。
   router.post('/retrieval/relay', async (req, res) => {
     const refuse = message => res.set('X-Qianmu-Relay', 'refused').status(400).send(message);
     let target;
@@ -649,7 +651,7 @@ export async function init(router, options = {}) {
     const stop = () => { if (!res.writableFinished) controller.abort(); };
     res.once?.('close', stop);
     try {
-      const upstream = await (options.relayFetchImpl || fetch)(target, { method: 'POST', redirect: 'manual', signal: controller.signal, body,
+      const upstream = await (options.relayFetchImpl || options.outboundFetchImpl || outboundFetch)(target, { method: 'POST', redirect: 'manual', signal: controller.signal, body,
         headers: { 'Content-Type': 'application/json', ...(authorization ? { Authorization: authorization } : {}) } });
       const data = await readCappedBody(upstream, RETRIEVAL_RELAY_MAX_REPLY);
       res.set('X-Qianmu-Relay', 'upstream');
@@ -658,6 +660,8 @@ export async function init(router, options = {}) {
       if (retryAfter) res.set('Retry-After', retryAfter);
       return res.status(upstream.status).send(data);
     } catch (error) {
+      const blocked = blockedPrivateAddress(error);
+      if (blocked) return refuse(stBlockedPrivateMessage(blocked));
       const timedOut = error?.name === 'AbortError';
       return res.set('X-Qianmu-Relay', timedOut ? 'timeout' : 'network').status(502)
         .send(timedOut ? '服务端等待超时' : `服务端也连不上：${asString(error?.cause?.code || error?.message, 160)}`);
@@ -680,7 +684,7 @@ export async function init(router, options = {}) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     try {
-      const upstream = await fetch(DOUBAO_ENDPOINT, {
+      const upstream = await (options.outboundFetchImpl || outboundFetch)(DOUBAO_ENDPOINT, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -697,7 +701,8 @@ export async function init(router, options = {}) {
       res.set('Content-Type', upstream.headers.get('content-type') || 'text/plain; charset=utf-8');
       return res.status(upstream.status).send(data);
     } catch (error) {
-      const message = error?.name === 'AbortError' ? '豆包请求超时' : `豆包网络请求失败：${error?.message || error}`;
+      const blocked = blockedPrivateAddress(error);
+      const message = blocked ? stBlockedPrivateMessage(blocked) : error?.name === 'AbortError' ? '豆包请求超时' : `豆包网络请求失败：${error?.message || error}`;
       console.warn('[千幕豆包语音中转]', message);
       return res.status(502).send(message);
     } finally {

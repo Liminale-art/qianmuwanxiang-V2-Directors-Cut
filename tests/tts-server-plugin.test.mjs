@@ -4,10 +4,11 @@ import { readFile } from 'node:fs/promises';
 import { info, init, streamMiniMaxH3VideoResult } from '../server-plugin.js';
 
 const routes = new Map();
+// 豆包与向量重排中转经 ST 的出站路（http(s).globalAgent）发出；这里换成转给 globalThis.fetch，下面照旧按 fetch 打桩。
 await init({
   get(path, handler) { routes.set(`GET ${path}`, handler); },
   post(path, handler) { routes.set(`POST ${path}`, handler); },
-});
+}, { outboundFetchImpl: (url, init) => globalThis.fetch(url, init) });
 
 function mockResponse() {
   return {

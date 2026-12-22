@@ -1,5 +1,5 @@
 // 千幕 · ElevenLabs TTS 适配器
-import { ttsRequest, ttsFailureDetail } from './qianmu-tts-request.js?v=1.59.708';
+import { ttsRequest, ttsFailureDetail } from './qianmu-tts-request.js?v=1.59.709';
 
 export const ELEVENLABS_ENDPOINT = 'https://api.elevenlabs.io/v1';
 

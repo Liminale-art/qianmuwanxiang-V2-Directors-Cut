@@ -276,6 +276,14 @@ test('cancelled and unusable model answers never fabricate memory or stop normal
     delete f.ctx.ConnectionManagerRequestService; await assert.rejects(f.host.generate('原文', { profileId: 'p1' }), /不支持独立/);
 });
 
+test('a profile saved without its connection is explained in plain words; other profile failures pass through', async () => {
+    const f = fixture();
+    f.ctx.ConnectionManagerRequestService.sendRequest = async () => { throw new Error('API request failed: This profile excludes its Custom connection. Supply a complete custom_connection override.'); };
+    await assert.rejects(f.host.generate('原文', { profileId: 'p1' }), { message: '这个 ST 连接预设没存连接本身：在 ST 里重新存一次这个预设，或改用外部 API' });
+    f.ctx.ConnectionManagerRequestService.sendRequest = async () => { throw new Error('API request failed: 429'); };
+    await assert.rejects(f.host.generate('原文', { profileId: 'p1' }), { message: 'API request failed: 429' });
+});
+
 test('subscriptions await final admission, promote after existing listeners and fully detach', async () => {
     const f = fixture(), source = await f.host.snapshot(), target = core(source), seen = [];
     let session, release; const paused = new Promise(resolve => { release = resolve; });

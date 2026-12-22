@@ -362,6 +362,7 @@
     "features/account/qianmu-account-local-store.js",
     "features/notes/qianmu-notes-sync-runtime.js",
     "server/qianmu-notes-sync-service.js",
+    "server/qianmu-outbound-fetch.js",
     "server/qianmu-account-document-files.js",
     "vendor/noble-hashes-2.4.0/blake3.js",
     "vendor/noble-hashes-2.4.0/blake2.js",

@@ -426,8 +426,14 @@ export function createHost({
             if (typeof service?.sendRequest !== 'function') throw new Error('当前 ST 不支持独立的忆幕连接');
             if (!Number.isSafeInteger(maxTokens) || maxTokens < 1) throw new Error('忆幕输出长度无效');
             onRequest?.(clone(messages));
-            result = await service.sendRequest(profileId, clone(messages), maxTokens, { stream: false, signal, extractData: true, includePreset: false },
-                text(model) ? { model: text(model) } : {});
+            try {
+                result = await service.sendRequest(profileId, clone(messages), maxTokens, { stream: false, signal, extractData: true, includePreset: false },
+                    text(model) ? { model: text(model) } : {});
+            } catch (error) {
+                // ST 1.20：方案存的时候把连接本身排除在外，ST 拿不到地址与 Key。
+                if (/excludes its Custom connection/i.test(String(error?.message || ''))) throw new Error('这个 ST 连接预设没存连接本身：在 ST 里重新存一次这个预设，或改用外部 API', { cause: error });
+                throw error;
+            }
             onReply?.({ reasoning: typeof result?.reasoning === 'string' ? result.reasoning : '' });
         } else {
             if (text(model)) throw new Error('单独选择忆幕模型时，请同时选择连接');
