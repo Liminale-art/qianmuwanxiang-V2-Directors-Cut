@@ -1033,7 +1033,10 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
         if (entry.status === 'excluded') heading.append(el('small', 'ym-entry-mark ym-mark-excluded', '屏蔽'));
         const mark = memoryMark(entry);
         if (mark) { const tag = el('small', `ym-entry-mark ym-mark-${mark.id}`, mark.text); heading.append(tag); }
-        heading.title = `${sourceLabel(entry)}${title ? ` · ${title}` : ''}${mark ? ` · ${mark.text}` : ''}`;
+        // 向量状态点：索引数过之后，还没有向量的那几条标一个空心点（同步中是实心淡点）。有向量的不标，免得满屏都是点。
+        const index = state.vectorIndex, unindexed = ['ready', 'partial', 'syncing', 'empty', 'error'].includes(index?.status) && Array.isArray(index.missing) && index.missing.includes(entry.id);
+        if (unindexed) { const dot = el('small', `ym-entry-vector${index.syncing ? ' ym-vector-syncing' : ''}`); dot.title = index.syncing ? '向量同步中' : '还没有向量'; dot.setAttribute('aria-label', dot.title); heading.append(dot); }
+        heading.title = `${sourceLabel(entry)}${title ? ` · ${title}` : ''}${mark ? ` · ${mark.text}` : ''}${unindexed ? ' · 还没有向量' : ''}`;
         return heading;
     }
     function renderCard(entry, existing) {
@@ -1350,13 +1353,17 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
             return;
         }
         // 只留一条总 token；每条切片 300 字以内直接看，超了就截断并给一个跳到该条目的按钮。
-        if (Number.isFinite(use.tokens)) usedBody.append(el('p', 'ym-muted', `本次注入约 ${use.tokens} token${use.semantic ? ' · 向量参与排序' : ''}`));
+        if (Number.isFinite(use.tokens)) usedBody.append(el('p', 'ym-muted', `本次注入约 ${use.tokens} token${use.semantic ? ' · 向量参与排序' : ''}${use.rerank ? ' · 已重排' : ''}`));
         if (!use.semantic && use.semanticNote) usedBody.append(el('p', 'ym-muted', `向量未参与：${use.semanticNote}`));
+        if (!use.rerank && use.rerankNote) usedBody.append(el('p', 'ym-muted', `重排未参与：${use.rerankNote}`));
         const usedEntries = use.entries || (use.memoryIds || []).map(id => state.document?.entries.find(entry => entry.id === id)).filter(Boolean);
         for (const entry of usedEntries) {
             const item = el('div', 'ym-used-entry');
             const head = el('div', 'ym-used-head');
             head.append(el('strong', '', sourceLabel(entry)));
+            // 这一条这一轮的相似度与重排分数（有才显示）。
+            const hit = use.scores?.[entry.id];
+            if (hit) head.append(el('small', 'ym-used-score', [Number.isFinite(hit.semantic) ? `相似 ${hit.semantic.toFixed(2)}` : '', Number.isFinite(hit.rerank) ? `重排 ${hit.rerank.toFixed(2)}` : ''].filter(Boolean).join(' · ')));
             if (entry.id) head.append(iconButton('在记忆里查看此条', 'eye', () => {
                 search.value = ''; filter.value = 'all'; revealId = entry.id; syncFilter(); renderEntries(); applyFilter();
                 navigate('memory');

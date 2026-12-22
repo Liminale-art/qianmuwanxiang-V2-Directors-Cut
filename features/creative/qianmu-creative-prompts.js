@@ -1,6 +1,6 @@
 // Approved creative text. Editorial and implementation notes are deliberately excluded.
-import { LEDGER_INITIAL_MIN, LEDGER_STEPS_PER_RUN } from '../director/qianmu-director-ledger.js?v=1.59.711';
-import { customCardGuide } from './qianmu-creative-pastime.js?v=1.59.711';
+import { LEDGER_INITIAL_MIN, LEDGER_STEPS_PER_RUN } from '../director/qianmu-director-ledger.js?v=1.59.712';
+import { customCardGuide } from './qianmu-creative-pastime.js?v=1.59.712';
 export const CREATIVE_COUNTS = Object.freeze({
   story_status: Object.freeze({ min: 2, max: 2 }),
   quests: Object.freeze({ min: 5 }),

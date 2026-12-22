@@ -427,6 +427,9 @@
 .ym-entry-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ym-entry-mark { flex: 0 0 auto; padding: 0 5px; border: 1px solid currentColor; border-radius: 999px; font-size: var(--ym-type-caption); font-weight: 400; line-height: 1.45; white-space: nowrap; opacity: .78; }
 .ym-entry-mark.ym-mark-cool { color: var(--ym-accent); }
+.ym-entry-vector { flex: 0 0 auto; width: 7px; height: 7px; border: 1px solid var(--ym-muted); border-radius: 50%; opacity: .7; }
+.ym-entry-vector.ym-vector-syncing { border-color: #a1804b; background: #b5976066; }
+.ym-used-score { flex: 0 0 auto; margin-inline-start: auto; color: var(--ym-muted); font-size: var(--ym-type-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ym-entry-mark.ym-mark-fading { color: var(--ym-muted); }
 .ym-entry-mark.ym-mark-sunken { color: var(--ym-muted); border-style: dashed; opacity: .6; }
 .ym-entry-mark.ym-mark-excluded { color: var(--ym-danger, #b4585e); opacity: .9; }

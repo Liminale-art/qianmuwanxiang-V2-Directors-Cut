@@ -444,18 +444,54 @@ test('生成前：等向量期间记忆被修订（来源在途中变化）时�
     assertQuiet(f, next, '修订之后');
     assert.equal(next.used.semantic, true);
     assert.ok(next.prompt.includes('人工修订后的说法'));
-    assert.deepEqual(f.sent('/embeddings').at(-1).body.input.slice(1), ['雪山往事。人工修订后的说法。']);
+    assert.deepEqual(f.sent('/embeddings').at(-1).body.input.slice(1), ['【雪山】\n雪山往事。人工修订后的说法。'], '向量算的是带场景行的正文');
 });
 
-test('生成前选记忆目前不调用重排：重排开关与接口都就绪时也不向重排接口发请求', async t => {
-    // 现状记录：重排只在切片总结前的候选发现里生效。若以后主线决定生成前也用重排，这条用例要随之改写。
+test('生成前：开了重排后，向量与关键词两路的候选合起来交给重排，重排挑中的取代相似度最高的；注入仍按故事顺序', async t => {
     const f = await fixture(t);
     await f.prepare();
-    await f.useVector(); await f.useRerank();
+    await f.chatSettings({maxSlices: 2});
+    await f.useVector();
+    f.net.similarity = {灯塔: 0.9, 雪山: 0.8};
+    assert.deepEqual((await f.inject()).topics, ['灯塔', '雪山'], '只有向量时带的是相似度最高的两条');
+    assert.equal(f.sent('/rerank').length, 0, '重排没开就不请求');
+
+    await f.useRerank();
+    f.net.relevance = {书库: 0.9, 码头: 0.8};
     const round = await f.inject();
     assertQuiet(f, round, '向量与重排都开');
-    assert.equal(round.used.semantic, true);
-    assert.equal(f.sent('/rerank').length, 0);
+    assert.equal(round.used.semantic, true); assert.equal(round.used.rerank, true);
+    assert.deepEqual(round.topics, ['码头', '书库'], '重排挑中的两条进了请求');
+    assert.ok(round.prompt.indexOf('码头往事') < round.prompt.indexOf('书库往事'), '先后按故事里的顺序，不按重排分数');
+    const [call] = f.sent('/rerank');
+    assert.equal(call.url, `${RERANK_URL}/rerank`); assert.equal(call.body.model, 'synthetic-reranker');
+    assert.equal(call.body.documents.length, SUMMARIZED, '九条切片都有相似度，都进了候选池');
+    assert.equal(call.body.top_n, 6, '取回的条数就是重排卡上的「保留候选数」');
+    assert.ok(call.body.documents.every(value => /^【.+】\n/.test(value)), '交给重排的正文带着场景行');
+    assert.ok(call.body.query.includes('谁也没有先开口'));
+    const scored = Object.values(round.used.scores);
+    assert.equal(scored.length, 2, '只记真正带进请求的那几条');
+    assert.ok(scored.every(item => Number.isFinite(item.semantic) && Number.isFinite(item.rerank)), '这一轮每条入选记忆的相似度与重排分数都记下了');
+});
+
+test('生成前：重排迟迟不回时到点放弃并真的取消请求，本轮照向量的排序走，不留错误', async t => {
+    const f = await fixture(t, {semanticWaitMs: 60});
+    await f.prepare();
+    await f.chatSettings({maxSlices: 2});
+    await f.useVector(); await f.useRerank();
+    f.net.similarity = {灯塔: 0.9, 雪山: 0.8};
+    await f.inject(); // 先让切片都有向量，这一轮的等待只花在重排上
+    f.net.rerank = call => hang(call.signal);
+    const round = await f.inject();
+    assertQuiet(f, round, '重排超时');
+    assert.equal(round.used.rerank, false); assert.match(round.used.rerankNote, /没在限时内返回/);
+    assert.deepEqual(round.topics, ['灯塔', '雪山']);
+    assert.equal(f.sent('/rerank').at(-1).signal.aborted, true, '超时的重排请求被取消，不在后台白跑');
+    // 接口报错同样退回，原话记下。
+    f.net.rerank = () => new Response(JSON.stringify({error: {message: 'rerank quota exhausted'}}), {status: 400});
+    const failed = await f.inject();
+    assertQuiet(f, failed, '重排报错');
+    assert.equal(failed.used.rerank, false); assert.match(failed.used.rerankNote, /rerank quota exhausted/);
 });
 
 // ———————————————————————— 二、向量打分缓存 ————————————————————————

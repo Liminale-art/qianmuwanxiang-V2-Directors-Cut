@@ -1083,7 +1083,7 @@ test('retrieval page sits between memory and settings and reports planned vector
     assert.match(f.document.body.textContent, /检查链路/);
     assert.match(f.document.body.textContent, /向量/);
     assert.match(f.document.body.textContent, /关键词召回/);
-    assert.match(f.document.body.textContent, /待接入/);
+    assert.match(f.document.body.textContent, /向量索引/);
     assert.match(f.document.body.textContent, /暂无候选记录/);
     assert.deepEqual(f.calls, []);
     f.get('设置').click(); assert.deepEqual(visible(), ['settings']);
@@ -1106,9 +1106,7 @@ test('vector and rerank rows map runtime reasons to one short clause per status'
     const cases = [
         ['unavailable', '未配置向量接口，已回退关键词召回', '未配置重排接口，保留原顺序', '不可用'],
         ['error', '向量请求失败，已回退关键词召回', '重排请求失败，保留原顺序', '不可用'],
-        ['disabled', '当前聊天未启用', '当前聊天未启用', '未启用'],
         ['ready', '已接入候选发现', '已接入排序', '可用'],
-        ['planned', '等待本轮整理', '等待本轮整理', '待接入'],
     ];
     for (const [status, vectorText, rerankText, badge] of cases) {
         const f = fixture({ retrieval: { mode: 'lexical', vector: { status, reason: reasons.vector }, rerank: { status, reason: reasons.rerank }, candidates: [] } });
@@ -1121,6 +1119,18 @@ test('vector and rerank rows map runtime reasons to one short clause per status'
         assert.doesNotMatch(f.document.querySelector('.ym-retrieval-status-card').textContent, /尚未配置/);
         f.view.destroy();
     }
+});
+
+test('with no summary result to report, the vector and rerank rows state what is true right now', t => {
+    // 这个夹具没接连接设置：向量默认开着但接口没填，重排没开。
+    const idle = fixture({ retrieval: { mode: 'lexical', vector: { status: 'planned' }, rerank: { status: 'planned' }, candidates: [] } });
+    t.after(() => idle.view.destroy()); idle.view.open(); idle.get('检索').click();
+    const [, vector, rerank] = idle.document.querySelector('.ym-retrieval-status-card').querySelectorAll('.ym-retrieval-status-row');
+    assert.equal(vector.querySelector('.ym-retrieval-status-detail').textContent, '接口未填');
+    assert.equal(vector.querySelector('.ym-retrieval-badge').textContent, '不可用');
+    assert.equal(rerank.querySelector('.ym-retrieval-status-detail').textContent, '未启用');
+    assert.equal(rerank.querySelector('.ym-retrieval-badge').textContent, '未启用');
+    assert.doesNotMatch(idle.document.querySelector('.ym-retrieval-status-card').textContent, /等待本轮整理|待接入/);
 });
 
 test('retrieval timeout is shown as one shared account control and saves in seconds', async t => {
@@ -1397,7 +1407,7 @@ test('the paired update notice is visible in settings without leaking a memory n
     view.render(state({document:{...state().document,entries:[entry({candidate:{text:'新稿'}})]},status:'两版记忆，请确认采用哪一版'}));
     d.get('设置').click();const notice=d.document.querySelector('.ym-status');assert.equal(notice.hidden,true);
     d.document.querySelector('.ym-version-tag').click();await d.flush();
-    assert.equal(notice.hidden,false);assert.equal(notice.textContent,'忆幕前端 v0.8.110 随千幕一起更新：在 ST 里更新千幕即可；服务端有变更时，设置页会提示用后端更新命令补齐。');assert.equal(requests.length,0);assert.deepEqual(actions,[]);
+    assert.equal(notice.hidden,false);assert.equal(notice.textContent,'忆幕前端 v0.8.111 随千幕一起更新：在 ST 里更新千幕即可；服务端有变更时，设置页会提示用后端更新命令补齐。');assert.equal(requests.length,0);assert.deepEqual(actions,[]);
     d.get('记忆').click();assert.equal(notice.hidden,true);d.get('设置').click();assert.equal(notice.hidden,false);
     view.render(state({document:{...state().document,entries:[entry({candidate:{text:'新稿'}})]},status:'两版记忆，请确认采用哪一版'}));
     assert.equal(notice.hidden,true);assert.doesNotMatch(notice.textContent,/两版/);
@@ -1530,7 +1540,7 @@ test('standalone manifest and styles stay within Yimu and include narrow-screen 
     const pkg = JSON.parse(await readFile(new URL('package.json', root), 'utf8'));
     const css = await readFile(new URL('style.css', root), 'utf8');
     assert.equal(manifest.generate_interceptor, 'yimuGenerationInterceptor');
-    assert.equal(manifest.js, `loader.mjs?v=${manifest.version}`); assert.equal(manifest.css, undefined, "样式表由入口按选中的那一份挂上"); assert.equal(manifest.version, '0.8.110'); assert.equal(pkg.version, '0.8.50');
+    assert.equal(manifest.js, `loader.mjs?v=${manifest.version}`); assert.equal(manifest.css, undefined, "样式表由入口按选中的那一份挂上"); assert.equal(manifest.version, '0.8.111'); assert.equal(pkg.version, '0.8.50');
     assert.match(css, /max-width: 480px/); assert.match(css, /100dvh/); assert.match(css, /overflow-wrap: anywhere/); assert.match(css, /prefers-reduced-motion/);
     assert.doesNotMatch(css, /(?:^|\n)(?:body|html|#chat|#send_form)\s*[{,]/);
     assert.match(css, /url\('\.\/logo\.svg'\)/);

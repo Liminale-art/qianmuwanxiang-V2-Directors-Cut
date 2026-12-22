@@ -110,7 +110,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         if (!binding || !used && !skip || used?.restoredAt || skip?.restoredAt || roundSaved === (used || skip)) return;
         roundSaved = used || skip;
         const record = { at: Date.now(), recall: readRound(binding)?.recall || {},
-            used: used ? { memoryIds: (used.entries || []).map(entry => entry.id), tokens: used.tokens, estimated: true, status: used.status, semantic: used.semantic === true,
+            used: used ? { memoryIds: (used.entries || []).map(entry => entry.id), tokens: used.tokens, estimated: true, status: used.status, semantic: used.semantic === true, rerank: used.rerank === true, scores: used.scores || {},
             sourceReplacement: used.sourceReplacement, removedFloors: used.removedFloors, recentFloors: used.recentFloors, requestTokens: used.requestTokens, contextTokens: used.contextTokens, responseTokens: used.responseTokens } : null,
             skip: used ? null : { stage: skip.stage, reason: skip.reason, offered: skip.offered === true, ...(skip.message ? { message: skip.message } : {}) } };
         writeRound(binding, record);
@@ -194,7 +194,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             if (!still()) return null;
             const before = await host.connectionApi.vectorCoverage({ candidates });
             if (!still()) return null;
-            setVectorState({ status: before.indexed >= before.total ? 'ready' : 'syncing', syncing: before.indexed < before.total, total: before.total, indexed: before.indexed, model: config.model, error: '', refused: 0 });
+            setVectorState({ status: before.indexed >= before.total ? 'ready' : 'syncing', syncing: before.indexed < before.total, total: before.total, indexed: before.indexed, model: config.model, error: '', refused: 0, missing: before.missing });
             emit();
             if (before.indexed >= before.total) { await vectorIndex.retain(candidates.map(candidate => candidate.text.trim())); await vectorIndex.flush(); return before; }
             let last = 0;
@@ -205,6 +205,9 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             if (!still()) return null;
             await vectorIndex.retain(candidates.map(candidate => candidate.text.trim())); await vectorIndex.flush();
             vectorFailures = 0;
+            const after = await host.connectionApi.vectorCoverage({ candidates });
+            if (!still()) return null;
+            setVectorState({ missing: after.missing });
             setVectorState({ status: result.indexed >= result.total ? 'ready' : 'partial', syncing: false, total: result.total, indexed: result.indexed, refused: result.refused, model: result.model, error: vectorIndex.status().error ? `向量没存进账户：${vectorIndex.status().error}` : '', at: Date.now() });
             emit();
             return result;
@@ -227,7 +230,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         const removed = await vectorIndex.clear();
         const problem = vectorIndex.status().error;
         if (problem) throw new Error(`账户里的向量没清掉：${problem}`);
-        setVectorState({ status: 'empty', syncing: false, indexed: 0, total: semanticCandidates(state.document).length, error: '', refused: 0, at: Date.now() });
+        setVectorState({ status: 'empty', syncing: false, indexed: 0, total: semanticCandidates(state.document).length, missing: semanticCandidates(state.document).map(candidate => candidate.id), error: '', refused: 0, at: Date.now() });
         emit();
         return removed;
     }
@@ -1673,16 +1676,27 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 let timer;
                 return Promise.race([pending, new Promise(resolve => { timer = setTimeout(() => { semanticNote ||= '没在限时内返回，本轮按关键词排序'; resolve(null); }, semanticWaitMs ?? host.connectionApi?.semanticWaitRead?.().ms ?? 3000); })]).finally(() => clearTimeout(timer));
             };
+            // 重排同样限时：到点没回来就放弃这一次（请求真的取消，不在后台白跑），本轮照向量与关键词的排序走。
+            let rerankNote = '';
+            const rerankReady = () => { try { const config = host.connectionApi?.rerankRead?.(); return Boolean(config?.apiUrl && config?.model); } catch { return false; } };
+            const rerankScores = typeof host.rerankCandidates !== 'function' || !rerankReady() ? null : request => {
+                const stop = new AbortController();
+                const pending = Promise.resolve().then(() => host.rerankCandidates({ ...request, limit: 64, signal: stop.signal }))
+                    .then(rows => new Map((rows || []).filter(row => Number.isFinite(row?.score)).map(row => [row.id, row.score])))
+                    .catch(error => { rerankNote ||= String(error?.message || error).slice(0, 120); return null; });
+                let timer;
+                return Promise.race([pending, new Promise(resolve => { timer = setTimeout(() => { rerankNote = '没在限时内返回，本轮不重排'; stop.abort(); resolve(null); }, semanticWaitMs ?? host.connectionApi?.semanticWaitRead?.().ms ?? 3000); })]).finally(() => clearTimeout(timer));
+            };
             // 不传 countTokens：ST 的分词器对 OpenAI 类连接要发网络请求，而这是每轮生成前都要跑的路径。
             // 记忆块大小用 estimateTokens 估算即可（只用于记忆调阅里显示「约多少 token」）。
-            const plan = await buildPlan(doc, defaults, snapshot, { type, semanticScores: host.connectionApi?.vectorChatOff?.(doc.binding) ? null : semanticScores, recalledAt: recallAtMap(snapshot.binding) });
+            const plan = await buildPlan(doc, defaults, snapshot, { type, semanticScores: host.connectionApi?.vectorChatOff?.(doc.binding) ? null : semanticScores, rerankScores, recalledAt: recallAtMap(snapshot.binding) });
             if (ticket !== generation || disposed || !state.document?.enabled || localStops.has(bindingKey(doc.binding)) || state.document?.epoch !== doc.epoch) return;
             // 隐藏不在这里做：ST 已按当前聊天装配好本轮消息，此刻再改聊天会让两边对不上，本轮反而丢掉记忆。
             // 隐藏统一在总结完成后与刷新时应用（见 syncHidden），下一轮装配时自然生效。
             const result = host.prepare(coreChat, plan, snapshot, type);
             // prepare 会先清注入槽，所以心迹的那一段放在它之后。后台静默生成不带。
             if (type !== 'quiet') offerHeartRound(doc, defaults, snapshot, type, ticket);
-            if (result.prepared) { prepared = { session: result.session, generation: ticket, binding: clone(doc.binding), revision: doc.revision, defaultsRevision: defaults.revision, epoch: doc.epoch, semantic: plan.semantic === true, semanticNote: plan.semantic === true ? '' : semanticNote,
+            if (result.prepared) { prepared = { session: result.session, generation: ticket, binding: clone(doc.binding), revision: doc.revision, defaultsRevision: defaults.revision, epoch: doc.epoch, semantic: plan.semantic === true, semanticNote: plan.semantic === true ? '' : semanticNote, rerank: plan.rerank === true, rerankNote: plan.rerank === true ? '' : rerankNote, scores: plan.scores || {},
                 foreignIds: plan.entries.filter(entry => entry.origin).map(entry => entry.id) };
                 // 保底：把记忆写入持久注入槽，由 ST 烘焙进本轮 payload。若最终请求边界无法安全
                 // 改写（能力/路由受限等），这段记忆仍随原请求送达模型；成功改写时
@@ -1784,7 +1798,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 return;
             }
             if (result.applied) {
-                state.lastUsed = { entries: clone(result.entries), tokens: result.tokens, estimated: true, status: 'prepared', semantic: pending.semantic === true, ...(pending.semanticNote ? { semanticNote: pending.semanticNote } : {}),
+                state.lastUsed = { entries: clone(result.entries), tokens: result.tokens, estimated: true, status: 'prepared', semantic: pending.semantic === true, ...(pending.semanticNote ? { semanticNote: pending.semanticNote } : {}), rerank: pending.rerank === true, ...(pending.rerankNote ? { rerankNote: pending.rerankNote } : {}), scores: Object.fromEntries(result.entries.filter(entry => pending.scores?.[entry.id]).map(entry => [entry.id, pending.scores[entry.id]])),
                     sourceReplacement: result.removedFloors.length > 0, removedFloors: result.removedFloors, recentFloors: result.recentFloors,
                     requestTokens: result.requestTokens, contextTokens: result.contextTokens, responseTokens: result.responseTokens };
                 state.lastSkip = null;

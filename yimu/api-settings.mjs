@@ -628,11 +628,12 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
     }
     // 这批切片里已有向量的条数：只看内存与索引，不发请求。
     async function vectorCoverage({ candidates = [] } = {}) {
-        const config = vectorRead(), texts = [...new Set(semanticPool(candidates).map(candidate => candidate.text))];
-        if (!config.apiUrl || !config.model || !texts.length) return { total: texts.length, indexed: 0, model: config.model || '' };
+        const config = vectorRead(), pool = semanticPool(candidates), texts = [...new Set(pool.map(candidate => candidate.text))];
+        if (!config.apiUrl || !config.model || !texts.length) return { total: texts.length, indexed: 0, model: config.model || '', missing: pool.map(candidate => candidate.id) };
         await recallStored(config, texts);
         const keyOf = keyFor(config);
-        return { total: texts.length, indexed: texts.filter(value => vectorCache.has(keyOf(value))).length, model: config.model };
+        return { total: texts.length, indexed: texts.filter(value => vectorCache.has(keyOf(value))).length, model: config.model,
+            missing: pool.filter(candidate => !vectorCache.has(keyOf(candidate.text))).map(candidate => candidate.id) };
     }
     const clearVectorCache = () => { const size = vectorCache.size; vectorCache.clear(); vectorRefused.clear(); return size; };
     async function vectorCandidates({ query = '', candidates = [], limit = 6, signal } = {}) {

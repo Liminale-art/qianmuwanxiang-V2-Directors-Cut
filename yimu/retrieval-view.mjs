@@ -268,12 +268,11 @@ export function mountRetrievalView({ document = globalThis.document, vectorApi =
         badge.dataset.tone = tone;
         return detailText;
     };
-    // One short line per status; long runtime reasons stay out of the row text.
+    // 总结那一轮的候选发现结果：一行一句，服务商的原话留在悬停里。
     const DETAILS = {
-        vector: { ready: '已接入候选发现', skipped: '关键词候选已满，本批没取向量', unavailable: '未配置向量接口，已回退关键词召回', error: '向量请求失败，已回退关键词召回', off: '当前聊天未启用', planned: '等待本轮整理' },
-        rerank: { ready: '已接入排序', unavailable: '未配置重排接口，保留原顺序', error: '重排请求失败，保留原顺序', off: '当前聊天未启用', planned: '等待本轮整理' },
+        vector: { ready: '已接入候选发现', skipped: '关键词候选已满，本批没取向量', unavailable: '未配置向量接口，已回退关键词召回', error: '向量请求失败，已回退关键词召回' },
+        rerank: { ready: '已接入排序', unavailable: '未配置重排接口，保留原顺序', error: '重排请求失败，保留原顺序' },
     };
-    const toneOf = status => status === 'ready' || status === 'skipped' ? 'ready' :status === 'error' || status === 'unavailable' ? 'error' : status === 'disabled' ? 'off' : 'planned';
     const sourceText = candidate => {
         const start = Number.isSafeInteger(candidate?.start) ? candidate.start : null;
         const end = Number.isSafeInteger(candidate?.end) ? candidate.end : null;
@@ -314,11 +313,29 @@ export function mountRetrievalView({ document = globalThis.document, vectorApi =
 
         const lexical = rows.get('lexical');
         lexical.detail.textContent = statusText(lexical.badge, 'ready', '当前默认候选路径', '可召回');
+        // 向量、重排两行说的是眼下的实际状态：开没开、接口填没填、上一轮生成用没用上（没用上时是什么原因）。
+        const use = state.lastUsed || null, rerankConfig = vectorApi?.rerankRead?.() || {};
+        const vectorEnabled = Boolean(state.document?.settings?.vectorEnabled ?? state.defaults?.values?.vectorEnabled ?? true);
+        const rerankEnabled = Boolean(state.document?.settings?.rerankEnabled ?? state.defaults?.values?.rerankEnabled);
+        const live = (on, ready, used, note, error) => !hasChat ? ['off', '未打开聊天', ''] : !on ? ['off', '未启用', ''] : !ready ? ['error', '接口未填', '']
+            : error ? ['error', '出错', error] : used ? ['ready', '上一轮已参与', ''] : note ? ['planned', '上一轮未参与', note] : ['ready', '就绪', ''];
+        const facts = { vector: live(vectorEnabled && !chatOff, configured, use?.semantic === true, use?.semanticNote || '', index.status === 'error' ? index.error || '' : ''),
+            rerank: live(rerankEnabled, Boolean(rerankConfig.apiUrl && rerankConfig.model), use?.rerank === true, use?.rerankNote || '', '') };
         for (const id of ['vector', 'rerank']) {
-            const row = rows.get(id), status = retrieval[id]?.status, tone = toneOf(status);
-            row.detail.textContent = statusText(row.badge, tone, DETAILS[id][status] || DETAILS[id][tone]);
-            // The provider's own error stays reachable on hover.
-            row.detail.title = status === 'error' && typeof retrieval[id]?.reason === 'string' ? retrieval[id].reason : '';
+            const row = rows.get(id), summary = retrieval[id]?.status, usedNow = id === 'vector' ? use?.semantic === true || Boolean(use?.semanticNote) : use?.rerank === true || Boolean(use?.rerankNote);
+            // 总结时出的错最要紧，先说；其次是上一轮生成用没用上；再其次是总结那一轮的结果；都没有就说眼下的状态。
+            if (summary === 'error' || !usedNow && DETAILS[id][summary]) {
+                const bad = summary === 'error' || summary === 'unavailable';
+                row.badge.textContent = bad ? '不可用' : '可用'; row.badge.dataset.tone = bad ? 'error' : 'ready';
+                row.detail.textContent = DETAILS[id][summary];
+                row.detail.title = summary === 'error' && typeof retrieval[id]?.reason === 'string' ? retrieval[id].reason : '';
+                continue;
+            }
+            const [tone, label, reason] = facts[id];
+            row.badge.textContent = tone === 'ready' ? '可用' : tone === 'off' ? '未启用' : tone === 'planned' ? '待用' : '不可用';
+            row.badge.dataset.tone = tone;
+            row.detail.textContent = reason ? `${label}：${reason}` : label;
+            row.detail.title = reason;
         }
 
         const candidates = Array.isArray(retrieval.candidates) ? retrieval.candidates : [];

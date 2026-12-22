@@ -484,7 +484,7 @@ export function filterCompanionEntries(entries = [], document = {}, { includeCus
 }
 
 const SEMANTIC_GATE = 0.5;
-export function selectMemories(document, snapshot, settings, hashes, type = '', semantic = null, queryText = '', recalledAt = null) {
+export function selectMemories(document, snapshot, settings, hashes, type = '', semantic = null, queryText = '', recalledAt = null, rerank = null) {
     const visibleEnd = snapshot.messages.length - (type === 'swipe' ? 1 : 0);
     const cutoff = visibleEnd - settings.recent;
     // 整条都在保留区里的切片不注入（原文都在）。只要有一层在保留区之外，那一层的原文就是藏着的，切片必须带上；
@@ -534,7 +534,19 @@ export function selectMemories(document, snapshot, settings, hashes, type = '', 
     // 相似度归一化之后，除了最低的那条都大于 0：直接加进相关度，等于开了向量就人人够格。
     // 所以只有排在前一半的相似度才算数——向量帮着把真正相近的提上来，不把沾不上边的也放进来。
     const boost = entry => similar.length && Number.isFinite(semantic.get(entry.id)) ? (span > 0 ? (semantic.get(entry.id) - low) / span : 1) : 0;
-    const relevance = entry => lexical(entry) + (boost(entry) >= SEMANTIC_GATE ? boost(entry) * scale : 0);
+    const baseRelevance = entry => lexical(entry) + (boost(entry) >= SEMANTIC_GATE ? boost(entry) * scale : 0);
+    // 重排（可选）：关键词与向量两路各取一批合成候选池，交给重排模型挑出最相关的几条。
+    // 池子里被挑中的排到所有没进池的前面、彼此按重排分数排；进了池却没被挑中的，这一轮不算相关。
+    // 重排只决定谁入选：注入时仍按故事顺序排，遗忘门槛、冷却、阶段主干与人工内容的规则一概不变。
+    const reranked = rerank?.scores instanceof Map && rerank.pool instanceof Set && rerank.scores.size ? rerank : null;
+    const rerankValues = reranked ? [...reranked.scores.values()].filter(Number.isFinite) : [];
+    const rerankLow = Math.min(...rerankValues), rerankSpan = Math.max(...rerankValues) - rerankLow;
+    const rerankBase = reranked ? Math.max(0, ...usable.map(baseRelevance)) + 1 : 0;
+    const relevance = entry => {
+        if (!reranked || !reranked.pool.has(entry.id)) return baseRelevance(entry);
+        const score = reranked.scores.get(entry.id);
+        return Number.isFinite(score) ? rerankBase + (rerankSpan > 0 ? (score - rerankLow) / rerankSpan : 1) : 0;
+    };
     // 遗忘：按剧情进度衰减。淡去的需要更明确的相关，沉底的只有强线索才唤起；
     // 钉住的不参与衰减。这只是门槛，不改变谁排前面，也不改变谁有权替换原文。
     const floorNow = visibleEnd;
@@ -567,7 +579,7 @@ export function selectMemories(document, snapshot, settings, hashes, type = '', 
         const children = usable.filter(entry => stage.source.parents.some(ref => ref.id === entry.id));
         // 正文问到这个阶段里的具体细节时，用它的细切片顶替阶段摘要——并且是整组细切片一起带：
         // 只带相关的那一条，其余几条所覆盖的旧楼既已隐藏、又没有记忆，就成了空洞。
-        const detailNeeded = !stage.edited && children.some(child => relevance(child) > relevance(stage) && relevance(child) > 0);
+        const detailNeeded = !stage.edited && children.some(child => baseRelevance(child) > baseRelevance(stage) && relevance(child) > 0);
         if (!detailNeeded) chosenStages.push(stage);
         else for (const child of children) detailGroup.add(child.id);
     }
@@ -669,32 +681,69 @@ function bookLayerCandidates(document) {
         .sort((a, b) => b.companion.readTo - a.companion.readTo).slice(0, BOOK_LAYER_CANDIDATES).map(entry => ({ id: entry.id, text: entry.text }));
 }
 
+// 送去算向量、送去重排的那段文字：正文前面拼一行场景（时间、地点、在场的人）。
+// 正文里常用代称（「那个黑发男人」），场景行里有名字，查询提到名字时才对得上；没有场景的条目就是正文本身。
+export function retrievalText(entry) {
+    const scene = sceneProjection(entry.scenes)?.[0] || {};
+    const parts = [[scene.date, scene.period].filter(Boolean).join(' '), scene.place, (scene.characters || []).join('、')].filter(Boolean);
+    return parts.length ? `【${parts.join('｜')}】\n${entry.text}` : entry.text;
+}
 /** 参与相似度排序的全部条目（也就是要有向量的那些）：没删的切片、阶段与自定义记忆，加共读的书层。 */
 export function semanticCandidates(document) {
     return document.entries.filter(entry => ['active', 'invalid'].includes(entry.status) && entry.kind !== 'excerpt' && typeof entry.text === 'string' && entry.text.trim())
-        .map(entry => ({ id: entry.id, text: entry.text })).concat(bookLayerCandidates(document));
+        .map(entry => ({ id: entry.id, text: retrievalText(entry) })).concat(bookLayerCandidates(document));
+}
+// 交给重排的候选池：关键词得分最高的一批与向量相似度最高的一批合起来（去重）。只收细切片与自定义切片——
+// 阶段总结是常驻主干，不参与挑选。两路都没东西时返回空，这一轮就不重排。
+export const RERANK_POOL = Object.freeze({ lexical: 20, semantic: 20 });
+export function rerankPool(document, lexicalQuery, semantic = null) {
+    const entries = document.entries.filter(entry => ['active', 'invalid'].includes(entry.status) && ['summary', 'manual'].includes(entry.kind) && typeof entry.text === 'string' && entry.text.trim());
+    const query = narrativeTerms(lexicalQuery), terms = new Map(entries.map(entry => [entry.id, narrativeTerms(entry.text)])), frequency = new Map();
+    for (const values of terms.values()) for (const term of values) frequency.set(term, (frequency.get(term) || 0) + 1);
+    const lexical = entry => [...query].reduce((score, term) => score + (terms.get(entry.id).has(term) ? Math.log(1 + entries.length / (frequency.get(term) || 1)) : 0), 0);
+    const byWords = entries.map(entry => [entry, lexical(entry)]).filter(item => item[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, RERANK_POOL.lexical).map(item => item[0]);
+    const byMeaning = semantic instanceof Map ? entries.filter(entry => Number.isFinite(semantic.get(entry.id))).sort((a, b) => semantic.get(b.id) - semantic.get(a.id)).slice(0, RERANK_POOL.semantic) : [];
+    return [...new Set([...byWords, ...byMeaning])].map(entry => ({ id: entry.id, text: retrievalText(entry) }));
 }
 
-export async function buildPlan(document, defaults, snapshot, { countTokens = null, type = '', semanticScores = null, queryText = '', recalledAt = null } = {}) {
+// 向量与重排的查询只取最近几层：层数多了话题就杂，最相近的反而不是眼下在说的事。
+const RETRIEVAL_QUERY_FLOORS = 3;
+export async function buildPlan(document, defaults, snapshot, { countTokens = null, type = '', semanticScores = null, rerankScores = null, queryText = '', recalledAt = null } = {}) {
     const empty = { prompt: '', coveredRanges: [], memoryIds: [], entries: [], tokens: 0, estimated: !countTokens };
     if (!document.enabled || document.movedTo) return empty;
     const settings = effectiveSettings(document, defaults);
     const hashes = await fingerprintMessages(snapshot.messages);
-    // 当前聊天开了向量时，生成前用最近几条消息问一次相似度；拿不到（未配置、超时、出错）就按关键词排序。
+    const visibleEnd = snapshot.messages.length - (type === 'swipe' ? 1 : 0);
+    const asked = typeof queryText === 'string' ? queryText.trim() : '';
+    const lastFloors = count => snapshot.messages.slice(Math.max(0, visibleEnd - count), visibleEnd).map(message => message.mes || '').join('\n');
+    const query = asked || lastFloors(Math.min(settings.recent, RETRIEVAL_QUERY_FLOORS));
+    // 开了向量时，生成前用最近几条消息问一次相似度；拿不到（未配置、超时、出错）就按关键词排序。
     let semantic = null;
     if (settings.vectorEnabled === true && typeof semanticScores === 'function') {
-        const visibleEnd = snapshot.messages.length - (type === 'swipe' ? 1 : 0);
-        const asked = typeof queryText === 'string' ? queryText.trim() : '';
-        const query = asked || snapshot.messages.slice(Math.max(0, visibleEnd - settings.recent), visibleEnd).map(message => message.mes || '').join('\n');
-        const candidates = semanticCandidates(document);
-        try { semantic = await semanticScores({ query, candidates }); } catch { semantic = null; }
+        try { semantic = await semanticScores({ query, candidates: semanticCandidates(document) }); } catch { semantic = null; }
         if (!(semantic instanceof Map) || !semantic.size) semantic = null;
     }
+    // 开了重排时，两路候选合起来交给重排模型；拿不到就照上面的排序走。
+    let rerank = null;
+    if (settings.rerankEnabled === true && typeof rerankScores === 'function') {
+        const pool = rerankPool(document, asked || lastFloors(settings.recent), semantic);
+        if (pool.length > 1) {
+            let scores = null;
+            try { scores = await rerankScores({ query, candidates: pool }); } catch { scores = null; }
+            if (scores instanceof Map && scores.size) rerank = { scores, pool: new Set(pool.map(candidate => candidate.id)) };
+        }
+    }
     // recalledAt：每条记忆上次被带进请求时的楼层（本机记录），「刚提过」冷却与回暖都靠它。
-    const selected = selectMemories(document, snapshot, settings, hashes, type, semantic, queryText, recalledAt);
+    const selected = selectMemories(document, snapshot, settings, hashes, type, semantic, queryText, recalledAt, rerank);
     if (!selected.length) return empty;
+    // 这一轮每条入选记忆的相似度与重排分数（有才记），供「上一轮」查看。
+    const scores = {};
+    for (const entry of selected) {
+        const similarity = semantic?.get?.(entry.id), relevance = rerank?.scores.get(entry.id);
+        if (Number.isFinite(similarity) || Number.isFinite(relevance)) scores[entry.id] = { ...(Number.isFinite(similarity) ? { semantic: Math.round(similarity * 1000) / 1000 } : {}), ...(Number.isFinite(relevance) ? { rerank: Math.round(relevance * 1000) / 1000 } : {}) };
+    }
     const prompt = renderMemoryPrompt(selected, { entryOrder: document.entryOrder });
     // This is selection, not admission. Only the final-payload adapter may remove raw text.
-    return { prompt, coveredRanges: selected.filter(entry => entry.kind !== 'excerpt' && !entry.origin).flatMap(sourceRanges), memoryIds: selected.map(e => e.id), entries: structuredClone(selected), entryOrder: [...(document.entryOrder || [])], settings, semantic: Boolean(semantic),
+    return { prompt, coveredRanges: selected.filter(entry => entry.kind !== 'excerpt' && !entry.origin).flatMap(sourceRanges), memoryIds: selected.map(e => e.id), entries: structuredClone(selected), entryOrder: [...(document.entryOrder || [])], settings, semantic: Boolean(semantic), rerank: Boolean(rerank), scores,
         tokens: countTokens ? await countTokens(prompt) : estimateTokens(prompt), estimated: true };
 }

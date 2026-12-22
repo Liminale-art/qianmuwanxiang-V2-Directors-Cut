@@ -477,7 +477,8 @@ test('vector similarity only reorders selection when the account enables it, and
     const ranked = await buildPlan(doc, vectorDefaults(), snapshot, { semanticScores });
     assert.equal(asked.length, 1); assert.equal(ranked.semantic, true);
     assert.deepEqual(asked[0].candidates.map(item => item.id).sort(), ['a', 'c', 'd']);
-    assert.equal(asked[0].query, messages.slice(-DEFAULTS.recent).map(message => message.mes).join('\n'), 'the query is the recent raw text');
+    // 向量的查询只取最近三层（2026-12-22）：层数多了话题就杂；关键词仍看整个保留区。
+    assert.equal(asked[0].query, messages.slice(-3).map(message => message.mes).join('\n'), 'the query is the last three floors of raw text');
     assert.equal(ranked.entries[0].id, 'c', 'the most similar slice is admitted first');
     assert.deepEqual([...ranked.memoryIds].sort(), [...plain.memoryIds].sort(), 'similarity changes order, not which slices are eligible');
     for (const broken of [async () => { throw new Error('offline'); }, async () => null, async () => new Map()]) {
@@ -504,7 +505,7 @@ test('a caller query replaces the recent story window for relevance only; withou
     const semanticScores = async request => { requests.push(request.query); return new Map([['a', 0.5]]); };
     await buildPlan(doc, vectorDefaults(), snapshot, { semanticScores, queryText: '  lighthouse  ' });
     await buildPlan(doc, vectorDefaults(), snapshot, { semanticScores });
-    assert.deepEqual(requests, ['lighthouse', story.slice(-DEFAULTS.recent).map(message => message.mes).join('\n')]);
+    assert.deepEqual(requests, ['lighthouse', story.slice(-3).map(message => message.mes).join('\n')]);
 });
 
 test('word lists are remembered per text and callers that extend one work on their own copy', async () => {
@@ -658,4 +659,44 @@ test('fragment coalescing merges only short same-scene neighbours and leaves ful
         { start: 3, end: 3, text: '三层', title: '丙' },
     ] }), { start: 1, end: 3 }, hashes);
     assert.deepEqual(bare.map(item => [item.source.start, item.source.end]), [[1, 3]], 'slices without scene metadata still merge, as most model output omits scenes');
+});
+
+test('retrieval text carries the scene line so a name in the scene matches a pronoun in the prose', async () => {
+    const { retrievalText, semanticCandidates } = await import('../yimu/core.mjs');
+    assert.equal(retrievalText({ text: '那个黑发男人推门进来。', scenes: [{ date: '三月初七', period: '夜', place: '渡口客栈', characters: ['沈砚', '阿蘅'] }] }), '【三月初七 夜｜渡口客栈｜沈砚、阿蘅】\n那个黑发男人推门进来。');
+    assert.equal(retrievalText({ text: '没有场景的条目。', scenes: [] }), '没有场景的条目。');
+    assert.equal(retrievalText({ text: '只有地点。', scenes: [{ place: '码头' }] }), '【码头】\n只有地点。');
+    const doc = append(enable(), await entry('a', 1, 2));
+    assert.deepEqual(semanticCandidates(doc).map(item => item.id), ['a']);
+});
+
+test('rerank picks from a pool fed by both keyword and vector routes; unpicked pool members drop out, order stays narrative', async () => {
+    const { rerankPool } = await import('../yimu/core.mjs');
+    let doc = enable();
+    for (const [id, start, text] of [['a', 1, 'lighthouse keeper storm'], ['c', 3, 'orchard harvest cider'], ['d', 5, 'library ledger shelf']]) doc = append(doc, await entry(id, start, start + 1, text));
+    const story = structuredClone(messages); story[11].mes = 'orchard harvest again';
+    const snapshot = { messages: story, maxContext: 8192 };
+    // 关键词只找得到 c；向量把 a 也带进池子；d 两路都没有，不进池。
+    const pool = rerankPool(doc, 'orchard harvest again', new Map([['a', 0.9]]));
+    assert.deepEqual(pool.map(item => item.id).sort(), ['a', 'c']);
+    assert.deepEqual(rerankPool(doc, 'nothing matches', null), []);
+
+    const defaults = vectorDefaults(); defaults.values.rerankEnabled = true;
+    const asked = [];
+    const semanticScores = async () => new Map([['a', 0.9], ['c', 0.2], ['d', 0.1]]);
+    const rerankScores = async request => { asked.push(request); return new Map([['a', 0.95]]); };
+    const plan = await buildPlan(doc, defaults, snapshot, { semanticScores, rerankScores });
+    assert.equal(asked.length, 1); assert.deepEqual(asked[0].candidates.map(item => item.id).sort(), ['a', 'c', 'd'], '有相似度的都进池（池子上限内）');
+    assert.equal(plan.rerank, true); assert.deepEqual(plan.scores.a, { semantic: 0.9, rerank: 0.95 });
+    assert.ok(plan.memoryIds.includes('a'), 'the reranker\'s pick is in');
+    // 没开重排、或重排没给结果时，和不重排一模一样。
+    const off = vectorDefaults();
+    const plain = await buildPlan(doc, off, snapshot, { semanticScores, rerankScores });
+    assert.equal(asked.length, 1, 'not asked while the switch is off'); assert.equal(plain.rerank, false);
+    const failed = await buildPlan(doc, defaults, snapshot, { semanticScores, rerankScores: async () => { throw new Error('down'); } });
+    assert.equal(failed.rerank, false); assert.deepEqual(failed.memoryIds, plain.memoryIds);
+    // 注入顺序是故事顺序，不是重排分数的顺序。
+    const both = await buildPlan(doc, defaults, snapshot, { semanticScores, rerankScores: async () => new Map([['c', 0.1], ['a', 0.9]]) });
+    const at = id => both.prompt.indexOf(`"id":"${id}"`);
+    if (at('a') >= 0 && at('c') >= 0) assert.ok(at('a') < at('c'), 'earlier floors read first whatever the reranker scored');
 });
