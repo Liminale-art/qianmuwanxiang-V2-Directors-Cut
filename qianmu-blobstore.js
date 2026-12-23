@@ -878,6 +878,19 @@ export async function getReaderAsset(key) {
   return reqP(s.get(String(key)));
 }
 
+// 阅读主题的背景图：同在这个仓里，键以 reader-theme:: 开头，不属于哪本书（清孤儿时跳过）。
+const THEME_IMAGE_OWNER = 'reader-theme';
+export async function putReaderThemeImage(key, blob) {
+  if (!String(key).startsWith(`${THEME_IMAGE_OWNER}::`)) throw new TypeError('主题图片的键不对');
+  const s = await store(STORE_READER_ASSETS, 'readwrite');
+  await reqP(s.put({ blob }, String(key)));
+}
+export async function deleteReaderThemeImage(key) {
+  if (!String(key).startsWith(`${THEME_IMAGE_OWNER}::`)) return;
+  const s = await store(STORE_READER_ASSETS, 'readwrite');
+  await reqP(s.delete(String(key)));
+}
+
 export async function getReaderSource(bookId) {
   const s = await store(STORE_READER_SOURCES, 'readonly');
   return reqP(s.get(String(bookId)));
@@ -2117,7 +2130,7 @@ export async function auditOrphanedReaderBlobs({shelfBookIds = []} = {}) {
     auditOrphanedStore(STORE_COVERS, 'cover', (key) => String(key ?? ''), withShelf),
     auditOrphanedStore(STORE_IMAGES, 'image', readerImageBookId, books),
     auditOrphanedStore(STORE_READER_DOCS, 'doc', readerDocBookId, books),
-    auditOrphanedStore(STORE_READER_ASSETS, 'asset', readerDocBookId, books),
+    auditOrphanedStore(STORE_READER_ASSETS, 'asset', readerDocBookId, new Set([...books, THEME_IMAGE_OWNER])),
     auditOrphanedStore(STORE_READER_SOURCES, 'source', (key) => String(key ?? ''), books),
     auditOrphanedStore(STORE_READER_NOTES, 'notes', (key) => String(key ?? ''), withShelf),
   ]);

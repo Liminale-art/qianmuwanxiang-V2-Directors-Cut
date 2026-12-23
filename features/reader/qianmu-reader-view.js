@@ -210,6 +210,11 @@ export function createBookView(opts) {
     // 注号里的图（图片角标）不计字、不在映射表里，但要显示：一并交给图片加载
     for (const img of el.querySelectorAll('[data-qm-noteref] img[data-qm-img]')) map.images.push({ node: img, solo: false, ref: true });
     await inlineStyleImages(el);
+    // 章名只写成一段普通文字的书：第一段就是章名时认作标题，标题的对齐、字号与版头照样作用
+    if (!el.querySelector('h1, h2, h3')) {
+      const flat = value => String(value || '').replace(/\s+/g, ''), first = [...el.querySelectorAll('p')].find(p => flat(p.textContent)), title = flat(chapters[ch]?.title);
+      if (first && title && flat(first.textContent) === title) first.classList.add('qm-head');
+    }
     return { ch, el, map, styled: true };
   }
 
@@ -860,23 +865,31 @@ export function createBookView(opts) {
   function paint() {
     clearPaint();
     const groups = new Map();
+    const put = (group, r) => { if (!groups.has(group.key)) groups.set(group.key, { group, ranges: [] }); groups.get(group.key).ranges.push(r); };
     for (const unit of units) {
       unit.painted = [];
       const list = marksFor ? marksFor(unit.ch) : unit === cur ? marks : [];
       for (const mark of Array.isArray(list) ? list : []) {
+        if (mark.element) {   // 按元素认的规则（注号、章末注释）
+          if (hlApi) for (const node of unit.el.querySelectorAll(mark.element)) { const r = range(); r.selectNodeContents(node); put(highlightGroup(mark), r); }
+          continue;
+        }
         const r = markRange(unit, mark.from, mark.to);
         if (!r) continue;
         const group = highlightGroup(mark);
+        if (mark.rule) { if (hlApi) put(group, r); else if (group.style !== 'color') unit.painted.push({ rule: true, from: mark.from, to: mark.to, range: r, group }); continue; }
         unit.painted.push({ id: mark.id, pick: mark.pick, name: !!mark.name, from: mark.from, to: mark.to, range: r, group });
-        if (!groups.has(group.key)) groups.set(group.key, { group, ranges: [] });
-        groups.get(group.key).ranges.push(r);
+        put(group, r);
       }
     }
     if (hlApi) {
       const rules = [];
       for (const [key, { group, ranges }] of groups) {
         const name = `qm-hl-${id}-${key}`;
-        CSS.highlights.set(name, new Highlight(...ranges));
+        const highlight = new Highlight();
+        for (const r of ranges) highlight.add(r);
+        if (group.order) highlight.priority = group.order - 1000;
+        CSS.highlights.set(name, highlight);
         hlNames.push(name); rules.push({ name, group });
       }
       hlSheet.set(highlightCss(rules));
@@ -1060,7 +1073,7 @@ export function createBookView(opts) {
     markAt(x, y, { names = false } = {}) {
       let best = null;
       for (const unit of visibleUnits()) for (const item of unit.painted) {
-        if (Number.isInteger(item.pick) || item.name !== names) continue;
+        if (item.rule || Number.isInteger(item.pick) || item.name !== names) continue;
         for (const r of item.range.getClientRects()) {
           if (x >= r.left - 1 && x <= r.right + 1 && y >= r.top - 1 && y <= r.bottom + 1) {
             if (!best || item.to - item.from < best.item.to - best.item.from) best = { item, ch: unit.ch };

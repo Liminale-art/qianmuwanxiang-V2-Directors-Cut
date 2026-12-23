@@ -2,6 +2,8 @@
 // 选区、划线都按投影偏移记（view.selection()、view.markAt()），工具条在滚动时每帧按那段字的矩形重新定位，
 // 整段移出视图时藏起，滚回来再出现（方案 5.10）。document 上的 selectionchange 只挂一次，destroy 时摘掉。
 
+import { bindColorPicker } from '../appearance/qianmu-color-picker.js';
+
 /**
  * stageRoot：阅读层 portal；bodyEl：滚动容器；view()：当前书视图；deps：
  *   addHighlight(text, style, {ch, from, to}) → noteId（ch：选区所在单元，滚动时可能不是当前章）   deleteNote(id)   findNote(id)   notePlainText(note)
@@ -15,6 +17,8 @@ export function bindReaderTools(stageRoot, bodyEl, view, deps) {
   const lvMain = tools.querySelector('.sd-reader-hltools-main');
   const lvStyles = tools.querySelector('.sd-reader-hltools-styles');
   const lvExist = tools.querySelector('.sd-reader-hltools-exist');
+  const colorBtn = lvStyles.querySelector('.sd-reader-hlcolor'), colorBox = tools.querySelector('.sd-reader-hlpicker');
+  let picker = null;
   let pendingText = '';    // 新选区文本
   let pendingRange = null; // 新选区在它那个单元里的区间 {ch, from, to}，划线按它存位置
   let pendingMark = '';    // 已划线 noteId
@@ -26,6 +30,7 @@ export function bindReaderTools(stageRoot, bodyEl, view, deps) {
   const showLevel = (lv) => {
     level = lv;
     lvMain.hidden = lv !== 'main'; lvStyles.hidden = lv !== 'styles'; lvExist.hidden = lv !== 'exist';
+    if (colorBox) { colorBox.hidden = true; colorBtn?.setAttribute('aria-expanded', 'false'); }
   };
   const hideTools = () => { tools.hidden = true; anchorRange = null; };
   const clearSelection = () => view()?.clearSelection();
@@ -66,11 +71,13 @@ export function bindReaderTools(stageRoot, bodyEl, view, deps) {
     try { sel = view()?.selection() || null; }
     catch (error) { deps.warn('selection offset failed', error); }
     if (!sel) {
-      if (toolInteracting) return;
+      if (toolInteracting || colorBox?.contains?.(document.activeElement)) return;   // 点进色盘的输入框会让正文选区消失，工具条留着
       // 新选区被用户取消时立即收起；已划线菜单由正文点击逻辑独立管理。
       if (!pendingMark) { pendingText = ''; pendingRange = null; hideTools(); }
       return;
     }
+    // 还是刚才那段字（同一次选择会来好几个事件）：不把已经展开的样式级、色盘收回去
+    if (!tools.hidden && anchorRange?.kind === 'sel' && anchorRange.ch === sel.ch && anchorRange.from === sel.from && anchorRange.to === sel.to) return;
     pendingText = sel.text.trim(); pendingRange = { ch: sel.ch, from: sel.from, to: sel.to }; pendingMark = '';
     showTools({ kind: 'sel', ch: sel.ch, from: sel.from, to: sel.to }, 'main');
   };
@@ -114,11 +121,12 @@ export function bindReaderTools(stageRoot, bodyEl, view, deps) {
   };
   // 样式级：返回箭头 / 三样式 / 取色（荧光自动半透明）
   lvStyles.querySelector('[data-back]').onclick = () => showLevel('main');
-  lvStyles.querySelector('.sd-reader-hlcolor-input')?.addEventListener('input', (e) => {
-    const col = deps.sanitizeHexColor(e.target.value);
-    deps.setColor(col);
-    const sw = lvStyles.querySelector('.sd-reader-hlcolor span'); if (sw) sw.style.background = col || '#d8a657';
-  });
+  // 取色用千幕统一色盘，点色块展开在工具条下面；拖动时不写设置，松手才记
+  if (colorBtn && colorBox) {
+    const show = (hex) => { colorBtn.dataset.color = hex; colorBtn.querySelector('span').style.background = hex; };
+    const bindPicker = () => bindColorPicker(colorBox, { value: colorBtn.dataset.color, onInput: show, onChange: (hex) => { show(hex); deps.setColor(deps.sanitizeHexColor(hex)); } });
+    colorBtn.onclick = () => { picker ||= bindPicker(); colorBox.hidden = !colorBox.hidden; colorBtn.setAttribute('aria-expanded', String(!colorBox.hidden)); requestAnimationFrame(place); };
+  }
   lvStyles.querySelectorAll('button[data-style]').forEach((btn) => btn.addEventListener('click', () => {
     const text = pendingText, range = pendingRange; hideTools(); clearSelection();
     showLevel('main');   // 划线后自动返回上一级
@@ -159,6 +167,7 @@ export function bindReaderTools(stageRoot, bodyEl, view, deps) {
     hide() { pendingMark = ''; hideTools(); },
     level: () => level,
     destroy() {
+      picker?.dispose();
       if (selDebounce) clearTimeout(selDebounce);
       if (followFrame) cancelAnimationFrame(followFrame);
       document.removeEventListener('selectionchange', onSelChange);

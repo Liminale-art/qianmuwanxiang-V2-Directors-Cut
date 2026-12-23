@@ -2,7 +2,7 @@
 //
 // 设置里存什么（都在 settings.coread，保持轻）：
 //   readerPaper        当前主题 id：内置（follow／white／cream／green／mist／night）或自建主题的 id
-//   readerThemes       自建主题 [{ id, name, paper, ink, type:{排版项:值}, own:[排版项] }]，最多 12 套；paper／ink 为空＝跟随千幕的颜色
+//   readerThemes       自建主题 [{ id, name, paper, ink, type:{排版项:值}, own:[排版项], look? }]，最多 12 套（look：外观，见 -theme-look.js）；paper／ink 为空＝跟随千幕的颜色
 //   readerThemeTweaks  内置主题上的改动 { white:{ paper?, ink?, type?, own? } }；没改过的不记
 //   typeScope          排版生效范围 { def:'global'|'theme', items:{ 排版项:'global'|'theme' } }；items 只记与默认不同的
 //   各排版项的全局值    fontSizePx、lineHeight……直接放在 coread 上（键名见 TYPE_ITEMS）
@@ -10,6 +10,9 @@
 //
 // 一项排版值从哪里读、写到哪里：主题自己带着（own 里有）→ 一律在主题上；否则看生效范围（逐项的，没有就用默认）。
 // 「主题」时取主题上的值，主题上还没有就退回全局值；写入时写到主题上。
+
+import { normalizeThemeLook, patchThemeLook, themeLookVars, readableInk } from './qianmu-reader-theme-look.js';
+export { contrastRatio, readableInk, MIN_CONTRAST } from './qianmu-reader-theme-look.js';
 
 export const READER_PAPERS = Object.freeze([
   { id: 'follow', name: '跟随千幕' },
@@ -28,15 +31,15 @@ const plain = value => !!value && typeof value === 'object' && !Array.isArray(va
 
 /* ── 排版项 ── */
 
-// group：在「排版」页的哪一组（font 在「字体」页）。text：复制排版时用的名字（要唯一）。
+// auto：滑杆最左再多一格，那一格是「跟随书」（值就是 auto）。group：在「排版」页的哪一组（font 在「字体」页）。text：复制排版时用的名字（要唯一）。
 export const TYPE_ITEMS = Object.freeze([
   { id: 'fontSizePx', label: '字号', group: 'body', kind: 'range', min: 14, max: 30, step: 1, def: 19 },
   { id: 'lineHeight', label: '行距', group: 'body', kind: 'range', min: 1.2, max: 2.8, step: 0.1, def: 1.9 },
   { id: 'paraSpacing', label: '段距', group: 'body', kind: 'range', min: 0, max: 2.4, step: 0.1, def: 1 },
   { id: 'letterSpacing', label: '字距', group: 'body', kind: 'range', min: -0.05, max: 0.3, step: 0.01, def: 0 },
-  { id: 'indent', label: '缩进', group: 'body', kind: 'seg', def: 'book', opts: [['book', '跟随书'], [0, '无'], [1, '1字'], [2, '2字'], [3, '3字'], [4, '4字']] },
+  { id: 'indent', label: '缩进', group: 'body', kind: 'range', min: 0, max: 4, step: 0.5, def: 'book', auto: 'book', unit: '字' },
   { id: 'justify', label: '两端对齐', group: 'body', kind: 'bool', def: false },
-  { id: 'writingMode', label: '方向', group: 'body', kind: 'seg', def: 'book', opts: [['book', '跟随书'], ['horizontal', '横排'], ['vertical-rl', '竖排'], ['vertical-lr', '竖排左起']] },
+  { id: 'writingMode', label: '方向', bare: true, group: 'body', kind: 'seg', def: 'book', opts: [['book', '跟随书'], ['horizontal', '横排'], ['vertical-rl', '竖排'], ['vertical-lr', '竖排左起']] },
   { id: 'headAlign', label: '对齐', text: '标题对齐', group: 'head', kind: 'seg', def: 'book', opts: [['book', '跟随书'], ['start', '居左'], ['center', '居中']] },
   { id: 'headSize', label: '字号', text: '标题字号', group: 'head', kind: 'seg', def: 'book', opts: [['book', '跟随书'], [1.2, '小'], [1.5, '中'], [1.9, '大']] },
   { id: 'contentWidthRem', label: '页宽', group: 'page', kind: 'range', min: 28, max: 66, step: 1, def: 42 },
@@ -55,11 +58,17 @@ export function normalizeTypeValue(id, value) {
   if (item.kind === 'bool') return typeof value === 'boolean' ? value : item.def;
   if (item.kind === 'font') return typeof value === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(value) ? value : '';
   if (item.kind === 'seg') { const hit = item.opts.find(([v]) => String(v) === String(value)); return hit ? hit[0] : item.def; }
+  if (item.auto && value === item.auto) return item.auto;
   const n = Number(value);
   if (value === null || value === '' || typeof value === 'boolean' || !Number.isFinite(n)) return item.def;
+  if (item.auto && n < item.min) return item.auto;   // 滑杆拖到最左那一格
   const p = 10 ** decimals(item.step);
   return Math.round(Math.max(item.min, Math.min(item.max, n)) * p) / p;
 }
+/** 滑杆的两端与此刻的位置；有「跟随书」的多一格。 */
+export const typeRange = (item, value) => { const min = item.auto ? item.min - item.step : item.min; return { min, max: item.max, step: item.step, value: value === item.auto && item.auto ? min : value }; };
+/** 滑杆右边写的字。 */
+export const typeValueText = (item, value) => (item.auto && value === item.auto ? '跟随' : `${item.step < 1 && !item.unit ? Number(value).toFixed(decimals(item.step)) : value}${item.unit || ''}`);
 /** 只保留认得的项（主题上记着的那几项）。 */
 export function normalizeTypePartial(value) {
   const out = {};
@@ -67,32 +76,13 @@ export function normalizeTypePartial(value) {
   for (const item of TYPE_ITEMS) if (value[item.id] !== undefined) out[item.id] = normalizeTypeValue(item.id, value[item.id]);
   return out;
 }
+const withLook = (entry, value) => { const look = normalizeThemeLook(value); return look ? { ...entry, look } : entry; };
 const normalizeOwn = value => (Array.isArray(value) ? [...new Set(value.filter(id => ITEM.has(id)))] : []);
 export const TYPE_DEFAULTS = Object.freeze(Object.fromEntries(TYPE_ITEMS.map(item => [item.id, item.def])));
 
 /** 间距三档：同时定行距与段距；此刻的值正好是哪一档就亮哪一档，都不是就不亮。 */
 export const SPACING_PRESETS = Object.freeze({ compact: { lineHeight: 1.5, paraSpacing: 0.6 }, normal: { lineHeight: 1.9, paraSpacing: 1 }, loose: { lineHeight: 2.3, paraSpacing: 1.6 } });
 export const spacingPresetOf = t => Object.keys(SPACING_PRESETS).find(k => SPACING_PRESETS[k].lineHeight === t?.lineHeight && SPACING_PRESETS[k].paraSpacing === t?.paraSpacing) || '';
-
-/* ── 配色与对比度 ── */
-
-const channel = v => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
-const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-const luminance = h => { const [r, g, b] = rgb(h).map(channel); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-export function contrastRatio(a, b) {
-  const x = luminance(hex(a) || '#000000'), y = luminance(hex(b) || '#000000');
-  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
-}
-const mix = (a, b, t) => `#${rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v) * t).toString(16).padStart(2, '0')).join('')}`;
-export const MIN_CONTRAST = 4.5;
-/** 字色在这张纸上看不清时，往黑或白（哪边对比更高往哪边）一步步调，够了就停，色相尽量留着。 */
-export function readableInk(paper, ink, min = MIN_CONTRAST) {
-  const p = hex(paper), k = hex(ink) || '#000000';
-  if (!p || contrastRatio(p, k) >= min) return k;
-  const toward = contrastRatio(p, '#000000') >= contrastRatio(p, '#ffffff') ? '#000000' : '#ffffff';
-  for (let step = 1; step <= 10; step++) { const c = mix(k, toward, step / 10); if (contrastRatio(p, c) >= min) return c; }
-  return toward;
-}
 
 /* ── 主题 ── */
 
@@ -119,7 +109,7 @@ export function normalizeReaderThemes(list) {
     if (!id || !name || seen.has(id) || BUILTIN.has(id)) continue;
     seen.add(id);
     const body = plain(item.type) ? { ...colorsOf(item.paper, item.ink), type: normalizeTypePartial(item.type), own: normalizeOwn(item.own) } : legacyTheme(item);
-    out.push({ id, name, ...body });
+    out.push(withLook({ id, name, ...body }, item.look));
     if (out.length >= THEME_LIMIT) break;
   }
   return out;
@@ -136,6 +126,7 @@ export function normalizeThemeTweaks(value) {
     if (colors.paper) Object.assign(entry, colors);
     if (Object.keys(type).length) entry.type = type;
     if (own.length) entry.own = own;
+    const look = normalizeThemeLook(t.look); if (look) entry.look = look;
     if (Object.keys(entry).length) out[id] = entry;
   }
   return out;
@@ -146,7 +137,7 @@ export function readerThemeList(c) {
   const tweaks = normalizeThemeTweaks(c?.readerThemeTweaks);
   const builtins = READER_PAPERS.map(p => {
     const t = tweaks[p.id] || {};
-    return { id: p.id, name: p.name, builtin: true, tweaked: !!t.paper, ...(t.paper ? colorsOf(t.paper, t.ink) : colorsOf(p.paper, p.ink)), type: t.type || {}, own: t.own || [] };
+    return { id: p.id, name: p.name, builtin: true, tweaked: !!t.paper, ...(t.paper ? colorsOf(t.paper, t.ink) : colorsOf(p.paper, p.ink)), type: t.type || {}, own: t.own || [], look: t.look || null };
   });
   return [...builtins, ...normalizeReaderThemes(c?.readerThemes).map(t => ({ ...t, builtin: false }))];
 }
@@ -163,11 +154,14 @@ export function readerPaperOf(c, meta) {
   const t = currentTheme(c, meta);
   return t?.paper ? { id: t.id, paper: t.paper, ink: t.ink } : null;
 }
-/** 阅读层根节点 style 里要加的两个变量；跟随千幕时为空串。 */
-export function readerPaperVars(c, meta) {
+/** 当前主题的外观（没改过是 null）。 */
+export const readerLookOf = (c, meta) => currentTheme(c, meta)?.look || null;
+/** 阅读层根节点 style 里要加的变量 [[名, 值]]；跟随千幕且没改过外观时是空的。 */
+export function readerStageVars(c, meta) {
   const p = readerPaperOf(c, meta);
-  return p ? `--rd-paper:${p.paper};--rd-ink:${p.ink};` : '';
+  return [...(p ? [['--rd-paper', p.paper], ['--rd-ink', p.ink]] : []), ...themeLookVars(readerLookOf(c, meta), p?.ink)];
 }
+export const readerPaperVars = (c, meta) => readerStageVars(c, meta).map(([name, value]) => `${name}:${value};`).join('');
 
 /* ── 生效范围与取值 ── */
 
@@ -275,16 +269,48 @@ export function resetThemeColors(c, meta) {
   return true;
 }
 
+/** 改当前主题外观的一项；value 为空＝回到默认。 */
+export function setThemeLook(c, meta, key, value) {
+  const rec = themeRecord(c, currentThemeId(c, meta));
+  if (!rec) return false;
+  const look = patchThemeLook(rec.look, key, value);
+  if (look) rec.look = look; else delete rec.look;
+  tidyTweaks(c);
+  return true;
+}
+/** 内置主题整套改回原样：颜色、外观、主题上的排版，连同此刻从全局读的排版。 */
+export function resetBuiltinTheme(c, meta) {
+  const id = currentThemeId(c, meta);
+  if (!BUILTIN.has(id)) return false;
+  c.readerThemeTweaks = normalizeThemeTweaks(c.readerThemeTweaks);
+  delete c.readerThemeTweaks[id];
+  for (const item of TYPE_ITEMS) if (typeSource(c, meta, item.id) === 'global') c[item.id] = item.def;
+  return true;
+}
+/** 导出用的整套主题：排版写此刻看到的全部值；本机字体库的字体别处没有，不带。 */
+export function exportableTheme(c, meta) {
+  const type = resolveReaderType(c, meta);
+  for (const id of ['bodyFont', 'quoteFont']) if (!['serif', 'sans', 'kai'].includes(type[id])) type[id] = '';
+  return { ...currentTheme(c, meta), type, own: TYPE_ITEMS.map(item => item.id) };
+}
+/** 所有主题里还用着的背景图键（删主题、换图后据此清掉没人用的）。 */
+export const usedThemeImages = c => new Set(readerThemeList(c).map(t => t.look?.bg?.key).filter(Boolean));
+
 const newId = () => `rdt-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 /** 新建：照着当前主题复制一份（配色、带着的排版都一样）并换上。满 12 套时不建，返回 null。 */
 export function createReaderTheme(c, meta, name, id = newId()) {
-  const list = normalizeReaderThemes(c.readerThemes), t = currentTheme(c, meta);
-  if (list.length >= THEME_LIMIT || !t) return null;
-  const base = String(name || '').trim().slice(0, NAME_CHARS) || `${t.name}`.slice(0, NAME_CHARS - 2);
+  const t = currentTheme(c, meta);
+  return t ? addReaderTheme(c, { ...t, name: String(name || '').trim() || `${t.name}`.slice(0, NAME_CHARS - 2) }, id) : null;
+}
+/** 加一套主题并换上（新建、导入都走这里）；重名自动加数字，值都规整过。满了返回 null。 */
+export function addReaderTheme(c, theme, id = newId()) {
+  const list = normalizeReaderThemes(c.readerThemes);
+  if (list.length >= THEME_LIMIT || !plain(theme)) return null;
+  const base = String(theme.name || '').trim().slice(0, NAME_CHARS) || '未命名';
   let clean = base, n = 2;
   while (readerThemeList(c).some(x => x.name === clean)) clean = `${base.slice(0, NAME_CHARS - 3)} ${n++}`;
-  c.readerThemes = normalizeReaderThemes([...list, { id, name: clean, paper: t.paper, ink: t.ink, type: { ...t.type }, own: [...t.own] }]);
-  pickReaderTheme(c, meta, id);
+  c.readerThemes = normalizeReaderThemes([...list, { id, name: clean, paper: theme.paper, ink: theme.ink, type: plain(theme.type) ? { ...theme.type } : {}, own: Array.isArray(theme.own) ? [...theme.own] : [], look: theme.look }]);
+  pickReaderTheme(c, null, id);
   return id;
 }
 export function renameReaderTheme(c, id, name) {
@@ -300,37 +326,4 @@ export function deleteReaderTheme(c, id) {
   c.readerThemes = list.filter(t => t.id !== id);
   if (c.readerPaper === id) c.readerPaper = 'follow';
   return true;
-}
-
-/* ── 复制／粘贴排版（纯文本） ── */
-
-export const TYPE_TEXT_HEAD = '千幕排版';
-const FOLLOW_TEXT = '跟随';
-const textName = item => item.text || item.label;
-const BOOL_TEXT = new Map([['是', true], ['开', true], ['true', true], ['否', false], ['关', false], ['false', false]]);
-/** 此刻生效的排版写成一段文本：第一行「千幕排版」，之后每行「名字 值」。 */
-export function readerTypeText(c, meta) {
-  const t = resolveReaderType(c, meta);
-  return [TYPE_TEXT_HEAD, ...TYPE_ITEMS.map(item => {
-    const v = t[item.id];
-    const shown = item.kind === 'bool' ? (v ? '是' : '否') : item.kind === 'seg' ? item.opts.find(([x]) => x === v)[1] : item.kind === 'font' ? v || FOLLOW_TEXT : String(v);
-    return `${textName(item)} ${shown}`;
-  })].join('\n');
-}
-/** 读一段排版文本：认得的项给出规整后的值；没有开头那行或一项都认不出时返回 null。 */
-export function parseReaderTypeText(text) {
-  const lines = String(text || '').slice(0, 4000).split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-  if (lines[0] !== TYPE_TEXT_HEAD) return null;
-  const byName = new Map(TYPE_ITEMS.map(item => [textName(item), item])), values = {};
-  for (const line of lines.slice(1)) {
-    const m = /^(\S+?)[\s:：=]+(.+)$/.exec(line);
-    const item = m && byName.get(m[1]);
-    if (!item) continue;
-    const raw = m[2].trim();
-    if (item.kind === 'bool') { if (BOOL_TEXT.has(raw)) values[item.id] = BOOL_TEXT.get(raw); continue; }
-    if (item.kind === 'font') { values[item.id] = raw === FOLLOW_TEXT ? '' : normalizeTypeValue(item.id, raw); continue; }
-    if (item.kind === 'seg') { const hit = item.opts.find(([v, label]) => label === raw || String(v) === raw); if (hit) values[item.id] = hit[0]; continue; }
-    if (Number.isFinite(Number(raw)) && raw !== '') values[item.id] = normalizeTypeValue(item.id, raw);
-  }
-  return Object.keys(values).length ? values : null;
 }

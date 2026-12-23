@@ -3,6 +3,7 @@
 import { analyzeTxtBuffer, splitTxtUnits } from './qianmu-reader-txt.js';
 import { sha256Hex } from './qianmu-reader-media.js';
 import { alignQueries } from './qianmu-reader-reanchor.js';
+import { matchRule } from './qianmu-reader-rules.js';
 
 // 传 File／Blob 时 Worker 自己读：主线程不必为了发消息把整本书复制一遍。
 const bytesOf = async (blob, buffer) => new Uint8Array(blob ? await blob.arrayBuffer() : buffer);
@@ -13,6 +14,8 @@ const OPS = {
   sha256: async ({ blob, buffer }) => sha256Hex(await bytesOf(blob, buffer)),
   // 重新导入的对位（方案 6.2）：旧、新投影与要换算的位置 → 每个位置的精确／前一个／后一个对应位
   align: ({ old, next, queries }) => alignQueries(old, next, queries),
+  // 阅读页的高亮规则（-rules.js）
+  rule: ({ text, rule }) => matchRule(text, rule),
 };
 
 self.onmessage = async event => {

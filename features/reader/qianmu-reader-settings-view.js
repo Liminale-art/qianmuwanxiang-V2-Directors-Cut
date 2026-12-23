@@ -1,7 +1,11 @@
 // 阅读设置的标记（R3）：底栏「设置」抽屉里的快捷几行，与单独的设置窗「主题／配色与字体／排版」三页（2026-12-02 配色与字体并成一页）。
 // 纯函数：m 由 qianmu-reader-settings.js 的 settingsModel() 算好，esc 是转义函数。控件靠 data-act／data-item 认，事件在那边委托。
 
-import { TYPE_ITEMS, SPACING_PRESETS } from './qianmu-reader-theme.js';
+import { TYPE_ITEMS, SPACING_PRESETS, typeRange, typeValueText } from './qianmu-reader-theme.js';
+import { LOOK_COLORS, HEAD_STYLES, BG_FITS, THEME_TEMPLATES, RADIUS_DEFAULT } from './qianmu-reader-theme-look.js';
+import { RULE_STYLES, RULE_TEMPLATES, RULE_LIMIT, ruleError } from './qianmu-reader-rules.js';
+import { COLOR_PICKER_INNER } from '../appearance/qianmu-color-picker.js';
+import { rangeFill } from '../../qianmu-touch-range.js';
 import { renderComicQuick } from './qianmu-reader-comic-book.js';
 
 export const SHEET_PAGES = [['theme', '主题'], ['color', '配色与字体'], ['type', '排版']];
@@ -24,19 +28,20 @@ const seg = (opts, current, attrs, disabled = false) => `<div class="sd-reader-p
   return `<button type="button" ${attrs(v)} class="${on ? 'active' : ''}"${pressed(on)}${disabled ? ' disabled' : ''}>${label}</button>`;
 }).join('')}</div>`;
 
-const fmt = (item, v) => (item.step < 1 ? Number(v).toFixed(String(item.step).split('.')[1].length) : String(v));
 // 来自主题的项在名字后面带个小记号：主题上的值是一个点，主题自带的是一把锁
 const srcMark = src => (src === 'locked' ? `<span class="sd-reader-src is-locked" title="主题自带">${icon('fa-lock', ' data-qm-icon="qm-regular-lock-keyhole"')}</span>` : src === 'theme' ? '<span class="sd-reader-src is-theme" title="跟随主题"></span>' : '');
 
 function itemRow(item, m, esc, { label = item.label, disabled = false } = {}) {
   const v = m.type[item.id], mark = srcMark(m.sources[item.id]);
   if (item.kind === 'range') {
-    return `<div class="sd-reader-typo-row"><span>${esc(label)}${mark}</span><input type="range" data-item="${item.id}" data-k="r-${item.id}" min="${item.min}" max="${item.max}" step="${item.step}" value="${v}" aria-label="${esc(label)}"><b data-val="${item.id}">${fmt(item, v)}</b></div>`;
+    const r = typeRange(item, v);
+    return `<div class="sd-reader-typo-row"><span>${esc(label)}${mark}</span><input type="range" class="qm-range" style="--fill-pct:${rangeFill(r.min, r.max, r.value)}" data-item="${item.id}" data-k="r-${item.id}" min="${r.min}" max="${r.max}" step="${r.step}" value="${r.value}" aria-label="${esc(label)}" aria-valuetext="${typeValueText(item, v)}"><b data-val="${item.id}">${typeValueText(item, v)}</b></div>`;
   }
   if (item.kind === 'bool') {
     return `<div class="sd-reader-typo-row sd-reader-typo-checks"><label><input type="checkbox" data-item="${item.id}" data-k="c-${item.id}"${v ? ' checked' : ''}> <span>${esc(label)}</span></label>${mark}</div>`;
   }
-  return `<div class="sd-reader-typo-row"><span>${esc(label)}${mark}</span>${seg(item.opts.map(([x, l]) => [x, esc(l)]), v, x => `data-act="set" data-item="${item.id}" data-v="${esc(String(x))}" data-k="s-${item.id}-${esc(String(x))}"`, disabled)}</div>`;
+  // 排版方向只留按钮，不写名字；来自主题的记号照样放在前面
+  return `<div class="sd-reader-typo-row">${item.bare ? mark : `<span>${esc(label)}${mark}</span>`}${seg(item.opts.map(([x, l]) => [x, esc(l)]), v, x => `data-act="set" data-item="${item.id}" data-v="${esc(String(x))}" data-k="s-${item.id}-${esc(String(x))}"`, disabled)}</div>`;
 }
 
 /** 设置抽屉：主题卡一排、字号、间距、翻页、「更多设置」；漫画是主题卡与漫画几行（-comic-book.js）。 */
@@ -51,21 +56,59 @@ export function renderReaderQuick(m, esc) {
     <div class="sd-reader-quick-foot"><button type="button" class="sd-reader-quick-btn" data-act="sheet" data-k="q-more">${icon('fa-sliders')}<span>更多设置</span>${icon('fa-chevron-right', ' aria-hidden="true"')}</button></div>`;
 }
 
+// 一个色块按钮，点开在下面展开千幕统一色盘（绑定在 -settings.js）
+const swatchButton = (key, color, label, open) => `<button type="button" class="sd-reader-swatch${open ? ' active' : ''}" style="--sw:${color}" data-act="color-open" data-v="${key}" data-k="k-${key}" aria-expanded="${open}" aria-label="${label}"></button>`;
+const pickerBlock = (key, label) => `<div class="sd-theme-custom-picker sd-reader-picker" data-picker="${key}" role="group" aria-label="${label}">${COLOR_PICKER_INNER}</div>`;
+
+// 一种颜色：色块、色值，改过的可以退回（外观的颜色没改过时写「跟随」）
+function colorRow(m, key, label) {
+  const set = key === 'paper' || key === 'ink' || !!m.look[key], open = m.colorOpen === key, color = m.shown[key] || m.look[key] || '#888888';
+  const clear = set && key !== 'paper' && key !== 'ink' ? `<button type="button" class="sd-reader-color-clear" data-act="look-clear" data-v="${key}" data-k="kc-${key}" title="恢复跟随" aria-label="${label}恢复跟随">${icon('fa-rotate-left')}</button>` : '';
+  return `<div class="sd-reader-typo-row sd-reader-color-row"><span>${label}</span>${swatchButton(key, color, label, open)}<code data-hex="${key}">${set ? color : '跟随'}</code>${clear}</div>${open ? pickerBlock(key, label) : ''}`;
+}
+const lookRange = (key, label, min, max, value) => `<div class="sd-reader-typo-row"><span>${label}</span><input type="range" class="qm-range" style="--fill-pct:${rangeFill(min, max, value)}" data-act="look-range" data-key="${key}" data-k="lr-${key}" min="${min}" max="${max}" step="1" value="${value}" aria-label="${label}"><b data-look-val="${key}">${value}</b></div>`;
+const group = (title, html, extra = '') => `<section class="sd-reader-sheet-group"><div class="sd-reader-group-head"><h4>${title}</h4>${extra}</div>${html}</section>`;
+const tool = (act, fa, label, { disabled = false, armed = false } = {}) => `<button type="button" class="sd-reader-tool${armed ? ' is-armed' : ''}" data-act="${act}" data-k="t-${act}"${disabled ? ' disabled' : ''}>${icon(fa)}<span>${label}</span></button>`;
+const fileTool = (act, fa, label, accept, disabled = false) => `<label class="sd-reader-tool${disabled ? ' is-disabled' : ''}">${icon(fa)}<span>${label}</span><input type="file" class="sd-reader-native-file" data-act="${act}" data-k="t-${act}" accept="${accept}"${disabled ? ' disabled' : ''}></label>`;
+
 function themePage(m, esc) {
-  const t = m.theme, armed = m.armed === t.id;
+  const t = m.theme, armed = m.armed === t.id, full = m.themes.length - m.builtinCount >= m.limit, look = m.look, bg = look.bg;
+  const templates = m.newOpen && !full ? `<div class="sd-reader-tgrid sd-reader-templates">
+      <button type="button" class="sd-reader-tcard is-follow" data-act="new-from" data-v="" data-k="tn-copy"><span class="sd-reader-tcard-face">${icon('fa-copy')}</span><small>照当前</small></button>
+      ${THEME_TEMPLATES.map(x => `<button type="button" class="sd-reader-tcard" data-act="new-from" data-v="${x.id}" data-k="tn-${x.id}" style="--tc-paper:${x.paper};--tc-ink:${x.ink}"><span class="sd-reader-tcard-face">文</span><small>${x.name}</small></button>`).join('')}</div>` : '';
+  const own = t.builtin ? tool('reset', 'fa-rotate-left', armed ? '确认恢复' : '恢复原样', { armed })
+    : tool('rename', 'fa-pen', '改名') + tool('delete', 'fa-trash', armed ? '确认删除' : '删除', { armed });
+  const background = `<div class="sd-reader-sheet-tools">${fileTool('bg-file', 'fa-image', bg ? '换一张' : '选图片', 'image/*')}${bg ? tool('bg-clear', 'fa-trash', '移除') : ''}</div>${bg ? `<div class="sd-reader-typo-row"><span>铺法</span>${seg(BG_FITS, bg.fit, v => `data-act="bg-fit" data-v="${v}" data-k="bf-${v}"`)}</div>${lookRange('opacity', '浓淡', 5, 100, bg.opacity)}${lookRange('blur', '模糊', 0, 20, bg.blur)}` : ''}`;
   return `<div class="sd-reader-tgrid">${m.themes.map(x => themeCard(x, m, esc)).join('')}</div>
-    <div class="sd-reader-sheet-tools">
-      <button type="button" class="sd-reader-tool" data-act="new" data-k="t-new"${m.themes.length - m.builtinCount >= m.limit ? ' disabled' : ''}>${icon('fa-plus')}<span>新建</span></button>
-      <button type="button" class="sd-reader-tool" data-act="rename" data-k="t-rename"${t.builtin ? ' disabled' : ''}>${icon('fa-pen')}<span>改名</span></button>
-      <button type="button" class="sd-reader-tool${armed ? ' is-armed' : ''}" data-act="delete" data-k="t-delete"${t.builtin ? ' disabled' : ''}>${icon('fa-trash')}<span>${armed ? '确认删除' : '删除'}</span></button>
-    </div>`;
+    <div class="sd-reader-sheet-tools">${tool('new', 'fa-plus', '新建', { disabled: full })}${own}${fileTool('theme-file', 'fa-file-import', '导入', 'application/json,.json', full)}${tool('theme-export', 'fa-file-export', '导出')}</div>${templates}
+    ${group('背景', background)}
+    ${group('版头', `<div class="sd-reader-typo-row">${seg(HEAD_STYLES, look.head || '', v => `data-act="look-head" data-v="${v}" data-k="lh-${v || 'book'}"`)}</div>`)}
+    ${group('对话气泡', LOOK_COLORS.slice(2).map(([key, label]) => colorRow(m, key, label)).join('') + lookRange('radius', '圆角', 0, 24, look.radius ?? RADIUS_DEFAULT))}
+    <details class="sd-reader-css"${m.cssOpen ? ' open' : ''}><summary data-act="css-open" data-k="css-open">进阶样式</summary><textarea data-act="look-css" data-k="look-css" spellcheck="false" rows="7" aria-label="正文 CSS" placeholder="p { }&#10;h1, h2 { }&#10;blockquote { }">${esc(look.css || '')}</textarea></details>`;
+}
+
+// 高亮：一条规则一行（开关、名字、颜色），点开改样式与写法
+function ruleRow(rule, m, esc) {
+  const open = m.ruleOpen === rule.id, key = `rule:${rule.id}`, color = rule.color || m.shown.accent || '#888888', writes = rule.kind === 'word' || rule.kind === 'regex', bad = ruleError(rule);
+  const picking = m.colorOpen === key;
+  const detail = open ? `<div class="sd-reader-rule-body">
+      ${writes ? `<input type="text" class="sd-reader-rule-text" data-act="rule-name" data-id="${rule.id}" data-k="rn-${rule.id}" maxlength="16" value="${esc(rule.name)}" aria-label="名字">
+      <input type="text" class="sd-reader-rule-text${rule.kind === 'regex' ? ' is-code' : ''}" data-act="rule-pattern" data-id="${rule.id}" data-k="rp-${rule.id}" maxlength="500" value="${esc(rule.pattern)}" spellcheck="false" placeholder="${rule.kind === 'regex' ? '正则' : '几个词用逗号隔开'}" aria-label="${rule.kind === 'regex' ? '正则' : '关键词'}"${bad ? ` aria-invalid="true" title="${esc(bad)}"` : ''}>` : ''}
+      <div class="sd-reader-typo-row">${seg(RULE_STYLES, rule.style, v => `data-act="rule-style" data-id="${rule.id}" data-v="${v}" data-k="rs-${rule.id}-${v}"`)}<button type="button" class="sd-reader-color-clear" data-act="rule-delete" data-id="${rule.id}" data-k="rd-${rule.id}" title="删除" aria-label="删除">${icon('fa-trash')}</button></div>
+    </div>` : '';
+  return `<div class="sd-reader-rule"><div class="sd-reader-typo-row sd-reader-rule-head"><input type="checkbox" data-act="rule-on" data-id="${rule.id}" data-k="ro-${rule.id}"${rule.on ? ' checked' : ''} aria-label="${esc(rule.name)}"><button type="button" class="sd-reader-rule-name" data-act="rule-open" data-id="${rule.id}" data-k="re-${rule.id}" aria-expanded="${open}">${esc(rule.name)}</button>${swatchButton(key, color, `${esc(rule.name)}的颜色`, picking)}</div>${picking ? pickerBlock(key, '颜色') : ''}${detail}</div>`;
+}
+function rulesGroup(m, esc) {
+  const add = m.rules.length < RULE_LIMIT ? `<button type="button" class="sd-reader-preset-custom${m.ruleNew ? ' active' : ''}" data-act="rule-new" data-k="rule-new" aria-expanded="${m.ruleNew}" title="添加" aria-label="添加高亮">${icon('fa-plus')}</button>` : '';
+  const pick = m.ruleNew && add ? `<div class="sd-reader-rule-picks">${RULE_TEMPLATES.map(t => `<button type="button" class="sd-reader-tool" data-act="rule-add" data-v="${t.id}" data-k="ra-${t.id}">${t.name}</button>`).join('')}</div>` : '';
+  return group('高亮', pick + m.rules.map(rule => ruleRow(rule, m, esc)).join(''), add);
 }
 
 function colorPage(m, esc) {
-  const row = (part, label) => `<div class="sd-reader-typo-row sd-reader-color-row"><span>${label}</span><label class="sd-reader-swatch" style="--sw:${m.shown[part]}"><input type="color" data-act="color" data-part="${part}" data-k="k-${part}" value="${m.shown[part]}" aria-label="${label}"></label><code data-hex="${part}">${m.shown[part]}</code></div>`;
   const reset = m.theme.builtin && m.theme.tweaked ? `<button type="button" class="sd-reader-preset-custom" data-act="color-reset" data-k="k-reset" title="恢复原色" aria-label="恢复原色">${icon('fa-rotate-left')}</button>` : '';
-  return `<section class="sd-reader-sheet-group"><div class="sd-reader-group-head"><h4>配色 · ${esc(m.theme.name)}</h4>${reset}</div>${row('paper', '纸色')}${row('ink', '字色')}</section>
-    <section class="sd-reader-sheet-group"><div class="sd-reader-group-head"><h4>字体</h4></div>${fontRow(m, esc, 'bodyFont')}${fontRow(m, esc, 'quoteFont')}</section>`;
+  return `${group(`配色 · ${esc(m.theme.name)}`, colorRow(m, 'paper', '纸色') + colorRow(m, 'ink', '字色') + LOOK_COLORS.slice(0, 2).map(([key, label]) => colorRow(m, key, label)).join(''), reset)}
+    ${group('字体', fontRow(m, esc, 'bodyFont') + fontRow(m, esc, 'quoteFont'))}
+    ${rulesGroup(m, esc)}`;
 }
 
 // 字体一行：名字＋当前那款（用它自己的字写）；点开在下面列出全部字体，每款用自己的字写出来（字体库的滚到看得见才取）。
@@ -99,15 +142,10 @@ function typePage(m, esc) {
     + `<div class="sd-reader-typo-row"><span>翻页</span>${seg(READER_MODES, m.readerMode, v => `data-act="mode" data-v="${v}" data-k="s-mode-${v}"`)}</div>`;
   const other = (m.styled ? `<div class="sd-reader-typo-row sd-reader-typo-checks"><label><input type="checkbox" data-act="notes" data-k="o-notes"${m.showNotes ? ' checked' : ''}> <span>章末注释</span></label></div>` : '')
     + `<div class="sd-reader-typo-row"><span>繁简</span>${seg(ZH_OPTS, m.zhConvert, v => `data-act="zh" data-v="${v}" data-k="o-zh-${v || 'none'}"`)}</div>`
-    + `<div class="sd-reader-typo-row sd-reader-opacity-row"><span>窗口</span><input type="range" data-act="opacity" data-k="o-alpha" min="40" max="100" step="5" value="${Math.round(m.opacity * 100)}" aria-label="窗口不透明度"><b data-val="opacity">${Math.round(m.opacity * 100)}</b></div>`;
+    + `<div class="sd-reader-typo-row sd-reader-opacity-row"><span>窗口</span><input type="range" class="qm-range" style="--fill-pct:${rangeFill(40, 100, m.opacity * 100)}" data-act="opacity" data-k="o-alpha" min="40" max="100" step="5" value="${Math.round(m.opacity * 100)}" aria-label="窗口不透明度"><b data-val="opacity">${Math.round(m.opacity * 100)}</b></div>`;
   const section = (id, title, html, extra = '') => `<section class="sd-reader-sheet-group" data-group="${id}"><div class="sd-reader-group-head"><h4>${title}</h4>${extra}</div>${html}</section>`;
   return `${scopeBlock(m, esc)}
-    ${section('body', '正文', body, justify)}${section('head', '标题', head)}${section('page', '页面', page)}${section('other', '其他', other)}
-    <div class="sd-reader-sheet-tools">
-      <button type="button" class="sd-reader-tool" data-act="copy" data-k="x-copy">${icon('fa-copy')}<span>复制排版</span></button>
-      <button type="button" class="sd-reader-tool" data-act="paste" data-k="x-paste">${icon('fa-file-import')}<span>粘贴排版</span></button>
-      <button type="button" class="sd-reader-tool" data-act="restore" data-k="x-restore">${icon('fa-rotate-left')}<span>恢复默认</span></button>
-    </div>`;
+    ${section('body', '正文', body, justify)}${section('head', '标题', head)}${section('page', '页面', page)}${section('other', '其他', other)}`;
 }
 
 const PAGES = { theme: themePage, color: colorPage, type: typePage };

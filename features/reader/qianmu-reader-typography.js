@@ -3,6 +3,8 @@
 // 改字号、行距只换 qm-user 这一张表。纯函数，只出 CSS 串，不碰 DOM、不读设置。
 
 import { readerFontStack } from './qianmu-reader-fonts.js';
+import { headStyleCss } from './qianmu-reader-theme-look.js';
+import { sanitizeBookCss } from './qianmu-reader-css.js';
 
 const clamp = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 
@@ -10,7 +12,7 @@ const HEAD_ALIGNS = new Set(['start', 'center']);
 const pick = (v, ok, d) => (ok(v) ? v : d);
 /**
  * 当前生效的排版值。R3 的设置面板先按「排版生效范围」算出用户值（resolveReaderType），再从这里过一遍。
- * book：{ styled, comic }，styled＝新书有自己的样式。
+ * book：{ styled, comic, look }，styled＝新书有自己的样式；look＝主题的外观（版头与进阶样式进用户层）。
  * indent：'book'（跟随书；旧书与 TXT 是两字）或 0–4 字；headAlign：'book'｜start｜center；headSize：'book' 或正文字号的倍数。
  */
 export function readerTypography(coread = {}, book = {}) {
@@ -28,11 +30,14 @@ export function readerTypography(coread = {}, book = {}) {
     quoteFont: typeof coread.quoteFont === 'string' ? coread.quoteFont : '',
     styled: !!book.styled,
     comic: !!book.comic,
+    head: book.look?.head || '',
+    css: book.look?.css || '',
   };
 }
 
+// .qm-head：书里没用标题标签、只写成一段的章名（书视图认出来的）。
 // 正文段落：不在标题、引用、诗（pre）、表格、图注、居中块里的 p、li、dd。
-const BODY_PARAS = ':where(p, li, dd):not(:where(h1, h2, h3, h4, h5, h6, blockquote, pre, table, figure, .qm-center) *)';
+const BODY_PARAS = ':where(p, li, dd):not(:where(.qm-head)):not(:where(h1, h2, h3, h4, h5, h6, blockquote, pre, table, figure, .qm-center) *)';
 // 认居中、靠右的段落（.qm-al）时根节点临时带上 .qm-measure，两端对齐与缩进先不作用，量到的是书自己的对齐
 const UNMEASURED = '.qm-book-root:not(.qm-measure)';
 /** 要不要认出书里居中、靠右的段落（两端对齐、缩进都不作用在它们上面）。 */
@@ -48,6 +53,13 @@ function fontCss(t) {
     + (quote ? `.qm-q{font-family:${quote};}.qm-q :where(*){font-family:inherit;}` : '');
 }
 
+// 主题的版头与进阶样式。进阶样式可能来自别人的主题文件，与书的样式过同一道净化：没有外链，够不着千幕自己的节点。
+let cleaned = { from: '', css: '' };
+function themeCss(t) {
+  if (t.css && cleaned.from !== t.css) cleaned = { from: t.css, css: sanitizeBookCss(t.css) };
+  return headStyleCss(t.head) + (t.css ? cleaned.css : '');
+}
+
 /** 用户覆盖层（qm-user）。 */
 export function typographyCss(t) {
   const fs = `${clamp(t.fontSize, 10, 40, 19)}px`, lh = String(clamp(t.lineHeight, 1, 3.2, 1.9)), para = `${clamp(t.paraSpacing, 0, 4, 1)}em`;
@@ -57,19 +69,20 @@ export function typographyCss(t) {
   // 旧书、TXT 与新书里排不出原样的单元（.qm-legacy）：没有书的样式，每一项直接用用户值（与从前的阅读页相同）
   const legacy = `.qm-legacy p{margin:0 0 var(--qm-para);text-indent:${indent === 'book' ? 2 : indent}em;line-height:var(--qm-lh);text-align:${t.justify ? 'justify' : 'left'};${ls ? `letter-spacing:${ls}em;` : ''}}`
     + (headAlign || headSize ? `.qm-legacy .qm-title{${headAlign ? `text-align:${headAlign};` : ''}${headSize ? `font-size:calc(var(--qm-fs) * ${headSize});` : ''}}` : '');
-  if (!t.styled) return `@layer qm-user{${vars}${legacy}${fontCss(t)}}`;
+  if (!t.styled) return `@layer qm-user{${vars}${legacy}${fontCss(t)}${themeCss(t)}}`;
   return `@layer qm-user{${vars}${legacy}`
     + '.qm-body{font-size:var(--qm-fs);}'
     + `.qm-body ${BODY_PARAS}{line-height:var(--qm-lh);margin-block:0 var(--qm-para);}`
     + (ls ? `.qm-body ${BODY_PARAS}{letter-spacing:${ls}em;}` : '')
     + (t.justify ? `${UNMEASURED} .qm-body ${BODY_PARAS}:not(.qm-al){text-align:justify;text-justify:inter-character;}` : '')
     + (indent !== 'book' ? `${UNMEASURED} .qm-body ${BODY_PARAS}:not(.qm-al){text-indent:${indent}em;}` : '')
-    + (headAlign ? `.qm-body :where(h1, h2, h3, h4, h5, h6){text-align:${headAlign};}` : '')
-    + (headSize ? `.qm-body :where(h1, h2){font-size:calc(var(--qm-fs) * ${headSize});}.qm-body :where(h3, h4, h5, h6){font-size:calc(var(--qm-fs) * ${Math.max(1, Math.round(headSize * 80) / 100)});}` : '')
+    + (headAlign ? `.qm-body :where(h1, h2, h3, h4, h5, h6, .qm-head){text-align:${headAlign};}.qm-body .qm-head{text-indent:0;}` : '')
+    + (headSize ? `.qm-body :where(h1, h2, .qm-head){font-size:calc(var(--qm-fs) * ${headSize});}.qm-body :where(h3, h4, h5, h6){font-size:calc(var(--qm-fs) * ${Math.max(1, Math.round(headSize * 80) / 100)});}` : '')
     + fontCss(t)
     // 正文用主题字色；书给整页铺的底色不要（深色配色下会成一块白）
     + '.qm-html,.qm-body,.qm-body :where(*){color:inherit !important;}'
     + '.qm-html,.qm-body{background:transparent !important;}'
+    + themeCss(t)
     + '}';
 }
 
@@ -116,6 +129,7 @@ const hexOf = c => (/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(c || '')) ? St
 /** 一条划线落到哪一组（样式×颜色）。pick：旧划线待挑的位置，只画虚线。 */
 export function highlightGroup(mark, fallbackColor = '#d8a657') {
   if (Number.isInteger(mark?.pick)) return { style: 'pick', color: '' , key: 'pick' };
+  if (mark?.rule) { const color = hexOf(mark.color); return { style: mark.hlStyle, color: color || 'var(--sd-accent,#d8a657)', key: `rule-${mark.rule}`, order: mark.rule }; }   // 高亮规则：排在用户划线下面，后面的规则盖住前面的
   if (mark?.name) return { style: 'name', color: '', key: 'name' };   // 人物名（R5）：点了看人物卡，只画细点线
   const style = HIGHLIGHT_STYLES.has(mark?.hlStyle) ? mark.hlStyle : 'mark';
   const color = hexOf(mark?.color) || hexOf(fallbackColor) || '#d8a657';
@@ -126,6 +140,7 @@ export function highlightGroup(mark, fallbackColor = '#d8a657') {
 export function highlightPaint(group) {
   if (group.style === 'pick') return { decoration: 'underline dashed var(--sd-muted,#888)', background: '' };
   if (group.style === 'name') return { decoration: 'underline dotted var(--sd-muted,#888)', background: '' };
+  if (group.style === 'color') return { decoration: '', background: '', color: group.color };
   if (group.style === 'wavy') return { decoration: `underline wavy ${group.color}`, background: '' };
   if (group.style === 'underline') return { decoration: `underline solid ${group.color}`, background: '' };
   return { decoration: '', background: `color-mix(in srgb, ${group.color} 32%, transparent)` };
@@ -136,7 +151,7 @@ export function highlightCss(groups) {
   let css = '';
   for (const { name, group } of groups) {
     const paint = highlightPaint(group);
-    css += `::highlight(${name}){${paint.background ? `background-color:${paint.background};` : ''}${paint.decoration ? `text-decoration:${paint.decoration};text-underline-offset:3px;` : ''}}`;
+    css += `::highlight(${name}){${paint.color ? `color:${paint.color};` : ''}${paint.background ? `background-color:${paint.background};` : ''}${paint.decoration ? `text-decoration:${paint.decoration};text-underline-offset:3px;` : ''}}`;
   }
   return css;
 }

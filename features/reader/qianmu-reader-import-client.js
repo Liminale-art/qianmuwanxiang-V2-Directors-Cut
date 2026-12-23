@@ -4,6 +4,7 @@
 import { analyzeTxtBuffer, splitTxtUnits } from './qianmu-reader-txt.js';
 import { sha256Hex } from './qianmu-reader-media.js';
 import { alignQueries } from './qianmu-reader-reanchor.js';
+import { matchRule } from './qianmu-reader-rules.js';
 
 export const CUSTOM_RULE_TIMEOUT_MS = 3000;
 
@@ -15,6 +16,7 @@ const LOCAL = {
   sha256: async ({ blob, buffer }) => sha256Hex(await bytesOf(blob, buffer)),
   // 重新导入的对位（方案 6.2）：旧、新投影与要换算的位置 → 每个位置的精确／前一个／后一个对应位
   align: ({ old, next, queries }) => alignQueries(old, next, queries),
+  rule: ({ text, rule }) => matchRule(text, rule),
 };
 
 export function createReaderImportClient({ WorkerClass = globalThis.Worker, url = new URL('./qianmu-reader-import-worker.js', import.meta.url), onFallback = () => {} } = {}) {

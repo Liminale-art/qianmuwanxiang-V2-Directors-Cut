@@ -1,4 +1,5 @@
 // 伴读漫画的书（R4）：导入时读 ComicInfo.xml、阅读方向与各页尺寸；书籍信息里的那几行；设置抽屉里的漫画几行。纯函数。
+import { rangeFill } from '../../qianmu-touch-range.js';
 import { imageNaturalSize } from './qianmu-reader-media.js';
 import { COMIC_GAP_MAX } from './qianmu-reader-comic-layout.js';
 
@@ -75,7 +76,7 @@ const seg = (key, opts, current, disabled = false) => `<div class="sd-reader-pre
   return `<button type="button" data-act="comic" data-key="${key}" data-v="${v}" data-k="cm-${key}-${v}" class="${on ? 'active' : ''}"${pressed(on)}${disabled ? ' disabled' : ''}>${label}</button>`;
 }).join('')}</div>`;
 const row = (label, html, cls = '') => `<div class="sd-reader-typo-row${cls}"><span>${label}</span>${html}</div>`;
-const range = (key, label, min, max, value) => row(label, `<input type="range" data-act="comic-range" data-key="${key}" data-k="cm-${key}" min="${min}" max="${max}" step="1" value="${value}" aria-label="${label}"><b data-comic-val="${key}">${value}</b>`);
+const range = (key, label, min, max, value) => row(label, `<input type="range" class="qm-range" style="--fill-pct:${rangeFill(min, max, value)}" data-act="comic-range" data-key="${key}" data-k="cm-${key}" min="${min}" max="${max}" step="1" value="${value}" aria-label="${label}"><b data-comic-val="${key}">${value}</b>`);
 const check = (key, label, on, disabled = false) => `<label><input type="checkbox" data-act="comic-check" data-key="${key}" data-k="cm-${key}"${on ? ' checked' : ''}${disabled ? ' disabled' : ''}> <span>${label}</span></label>`;
 
 /**

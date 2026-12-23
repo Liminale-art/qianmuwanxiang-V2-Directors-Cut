@@ -77,11 +77,14 @@ test('version 16 creates the four new reader stores at once, and the orphan audi
     db.stores.get('reader_docs').set('gone::d0',{xhtml:'x'});db.stores.get('reader_assets').set('gone::css::1',{text:''});
     db.stores.get('reader_sources').set('gone',{name:'x'});
     await store.putReaderNotes('gone',{v:1,notes:[],updatedAt:1});await store.putReaderNotes('elsewhere',{v:1,notes:[],updatedAt:1});
+    await store.putReaderThemeImage('reader-theme::pic',new Blob(['x']));await assert.rejects(store.putReaderThemeImage('gone::pic',new Blob(['x'])));
     const audit=await store.auditOrphanedReaderBlobs({shelfBookIds:['elsewhere']});
     assert.deepEqual(audit.records.map(item=>[item.store,String(item.key),item.bookId]).sort(),
       [['reader_assets','gone::css::1','gone'],['reader_docs','gone::d0','gone'],['reader_docs','novella::d0','novella'],['reader_notes','gone','gone'],['reader_sources','gone','gone']],
       'notes of a book still on the shelf (its text on another device) are not orphans');
     const cleared=await store.clearOrphanedReaderBlobs({shelfBookIds:['elsewhere']});
+    assert.ok((await store.getReaderAsset('reader-theme::pic')).blob,'a theme picture belongs to no book and is not an orphan');
+    await store.deleteReaderThemeImage('novel::css::1');await store.deleteReaderThemeImage('reader-theme::pic');assert.equal(await store.getReaderAsset('reader-theme::pic'),undefined);
     assert.equal(cleared.cleared.length,5);assert.deepEqual(await store.listReaderNoteKeys(),['comic','elsewhere','novel']);
   }finally{idb.restore();store.configureBlobStoreAccount();}
 });

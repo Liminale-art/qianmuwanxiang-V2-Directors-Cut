@@ -228,6 +228,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
     readerThemes: [],               // 自建主题 [{ id, name, paper, ink, type, own }]（features/reader/qianmu-reader-theme.js）
     readerThemeTweaks: {},          // 内置主题上的改动（颜色、主题上的排版值）
     typeScope: null,                // 排版生效范围 { def, items }
+    readerRules: [],                // 高亮规则 [{ id, name, on, kind, pattern, style, color }]（features/reader/qianmu-reader-rules.js）
     readerSheet: null,              // 设置窗的位置与不透明度
     fallbackChapterChars: 2400,     // 分章失败时的字数兜底
     voiceCacheLimit: 100,           // 伴读语音条缓存上限（条），用户可自定义

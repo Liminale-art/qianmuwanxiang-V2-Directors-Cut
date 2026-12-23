@@ -34,12 +34,12 @@
 | `assets/redact/` | 42 |
 | `assets/ringtones/` | 49 |
 | `assets/tab-icons/` | 2 |
-| `bundle/` | 211 |
+| `bundle/` | 210 |
 | `evaluation/` | 2 |
-| `features/` | 656 |
+| `features/` | 660 |
 | `scripts/` | 160 |
 | `server/` | 67 |
-| `tests/` | 1107 |
+| `tests/` | 1110 |
 | `vendor/codemirror-6.44.4/` | 3 |
 | `vendor/foliate-js-78914aef/` | 4 |
 | `vendor/gifenc-1.0.3/` | 3 |

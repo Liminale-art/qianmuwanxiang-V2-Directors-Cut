@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import * as utils from '../qianmu-storyboard-utils.js';
 import { groupPresetNames } from '../qianmu-st-context-sources.js';
+import { rangeFill } from '../qianmu-touch-range.js';
 import { installPresetPickerFixture, presetPickerSource } from './helpers/preset-picker-fixture.mjs';
 
 function fixture() {
-  const sandbox = vm.createContext({ ...utils, groupPresetNames, THEATER_RECENT_LIMIT: 5 });
+  const sandbox = vm.createContext({ ...utils, groupPresetNames, rangeFill, THEATER_RECENT_LIMIT: 5 });
   installPresetPickerFixture(sandbox);
   vm.runInContext(presetPickerSource, sandbox);
   return sandbox;

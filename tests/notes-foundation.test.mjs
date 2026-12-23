@@ -67,7 +67,7 @@ assert.match(styles, /\.sd-notes-panel[\s\S]*background: var\(--sd-notes-surface
 assert.match(styles, /#qianmu-notes-panel-layer \.sd-notes-panel \{[\s\S]*width: min\(60vw,[\s\S]*height: min\(60vh,/, 'desktop notes use the compact sixty-percent workspace');
 assert.match(styles, /#qianmu-notes-panel-layer \.sd-notes-panel \{[\s\S]*resize: none/, 'notes use one custom two-axis resize controller instead of competing native geometry');
 assert.match(styles, /#qianmu-notes-panel-layer \.sd-note-font-pop \{[^}]*position: absolute;[^}]*top: 46px;/, 'the font slider pops out below the header');
-assert.match(styles, /:is\(#story-director-floor-nav, #qianmu-notes-panel-layer, \[id\^="story-director-"\]\) input\[type="range"\]\.qm-range \{/, 'the notes slider uses the shared Qianmu slider skin');
+assert.match(styles, /:is\(#story-director-floor-nav, #qianmu-notes-panel-layer, #sd-reader-portal, \[id\^="story-director-"\]\) input\[type="range"\]\.qm-range \{/, 'the notes slider uses the shared Qianmu slider skin');
 assert.match(styles, /#qianmu-notes-panel-layer \.sd-note-editor > \.cm-editor \{[^}]*font-size: var\(--sd-note-editor-font-size, 13px\);/, 'the live editor follows the note font size');
 assert.match(styles, /#qianmu-notes-panel-layer \.sd-note-body \{[^}]*font-size: var\(--sd-note-editor-font-size, 13px\);/, 'the detached note editor uses the persisted readable type size');
 assert.match(source, /panelSize: \{ width: null, height: null \}/, 'desktop note size must have a backward-compatible persisted setting');

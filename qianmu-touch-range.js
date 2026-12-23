@@ -76,3 +76,7 @@ export function guardTouchRanges(selector, {document: doc = globalThis.document}
 }
 
 export const touchRangeInternals = Object.freeze({valueAt});
+
+/** 统一滑杆（qm-range）的填充：把此刻的位置写进 --fill-pct。 */
+export const rangeFill = (min, max, value) => `${(Math.min(1, Math.max(0, (Number(value) - Number(min)) / (Number(max) - Number(min) || 1))) * 100).toFixed(1)}%`;
+export function paintRange(input) { input?.style.setProperty('--fill-pct', rangeFill(input.min || 0, input.max || 100, input.value)); }

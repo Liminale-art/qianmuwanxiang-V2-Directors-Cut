@@ -1,11 +1,11 @@
-// 阅读页主题（R3）：主题＝配色＋它带着的排版；排版生效范围决定每一项读写全局还是当前主题；本书主题；复制粘贴排版。
+// 阅读页主题（R3）：主题＝配色＋它带着的排版；排版生效范围决定每一项读写全局还是当前主题。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   READER_PAPERS, readerPaperOf, readerPaperVars, normalizeReaderThemes, normalizeThemeTweaks, readerThemeList, currentThemeId,
-  resolveReaderType, typeSource, writeReaderType, writeReaderTypes, restoreReaderTypeDefaults, setTypeScopeDefault, setTypeScope, toggleThemeOwn,
+  resolveReaderType, typeSource, writeReaderType, writeReaderTypes, setTypeScopeDefault, setTypeScope, toggleThemeOwn,
   pickReaderTheme, setThemeColor, resetThemeColors, createReaderTheme, renameReaderTheme, deleteReaderTheme,
-  readerTypeText, parseReaderTypeText, normalizeTypeValue, normalizeTypeScope, contrastRatio, readableInk, spacingPresetOf, SPACING_PRESETS,
+  normalizeTypeValue, exportableTheme, resetBuiltinTheme, normalizeTypeScope, contrastRatio, readableInk, spacingPresetOf, SPACING_PRESETS,
   TYPE_ITEMS, TYPE_DEFAULTS, THEME_LIMIT,
 } from '../features/reader/qianmu-reader-theme.js';
 
@@ -48,7 +48,7 @@ test('new-shape themes round-trip; twelve at most; tweaks only for built-in ids 
   const [t] = normalizeReaderThemes([one]);
   assert.equal(t.name.length, 16);
   assert.equal(t.ink, readableInk('#123456', '#000000'), 'a missing ink is made readable on the paper');
-  assert.deepEqual(t.type, { fontSizePx: 24, indent: 'book' });
+  assert.deepEqual(t.type, { fontSizePx: 24, indent: 4 }, 'out of range is clamped');
   assert.deepEqual(t.own, ['fontSizePx']);
   assert.deepEqual(normalizeThemeTweaks({ white: { paper: '#ffffff', ink: '#000000' }, cream: {}, mine: { paper: '#000000' }, night: { type: { justify: true } } }),
     { white: { paper: '#ffffff', ink: '#000000' }, night: { type: { justify: true } } });
@@ -148,37 +148,19 @@ test('new copies the current theme and switches to it; rename; delete clears use
   assert.equal(normalizeReaderThemes(c.readerThemes).length, THEME_LIMIT);
 });
 
-test('copy and paste typography as plain text; paste writes each item by its scope; restore defaults by scope', () => {
-  const c = settings({ readerPaper: 'night', fontSizePx: 23, letterSpacing: 0.05, indent: 2, justify: true, headSize: 1.9, bodyFont: 'kai', quoteFont: 'lib-9' });
-  const text = readerTypeText(c, null);
-  assert.equal(text.split('\n')[0], '千幕排版');
-  assert.match(text, /^字号 23$/m);
-  assert.match(text, /^字距 0\.05$/m);
-  assert.match(text, /^缩进 2字$/m);
-  assert.match(text, /^两端对齐 是$/m);
-  assert.match(text, /^标题字号 大$/m);
-  assert.match(text, /^正文字体 kai$/m);
-  assert.match(text, /^引用字体 lib-9$/m);
-  assert.equal(text.split('\n').length, TYPE_ITEMS.length + 1);
-  const values = parseReaderTypeText(text);
-  assert.deepEqual(values, Object.fromEntries(TYPE_ITEMS.map(i => [i.id, resolveReaderType(c, null)[i.id]])));
-  // 另一处：字号跟随主题，其余全局
-  const d = settings({ readerPaper: 'white' });
-  setTypeScope(d, 'fontSizePx', 'theme');
-  writeReaderTypes(d, null, values);
-  assert.equal(d.fontSizePx, 19, 'the theme-scoped item went to the theme');
-  assert.equal(d.readerThemeTweaks.white.type.fontSizePx, 23);
-  assert.equal(d.indent, 2);
-  assert.equal(d.bodyFont, 'kai');
-  restoreReaderTypeDefaults(d, null);
-  assert.equal(d.readerThemeTweaks.white.type.fontSizePx, 19);
-  assert.equal(d.indent, 'book');
-  assert.equal(d.bodyFont, '');
-  assert.equal(parseReaderTypeText(['千幕排版', '正文字体 跟随'].join('\n')).bodyFont, '');
-  // 文本不对：没有开头那行、一项都认不出、值不合法
-  assert.equal(parseReaderTypeText('字号 20'), null);
-  assert.equal(parseReaderTypeText('千幕排版\n别的 1'), null);
-  assert.deepEqual(parseReaderTypeText('千幕排版\r\n字号：99\n行距=abc\n方向 竖排\n两端对齐 也许\n缩进 7'), { fontSizePx: 30, writingMode: 'vertical-rl' });
+test('an exported theme carries the typography on screen; fonts only this device has are left out; a built-in goes back to its original in one step', () => {
+  const c = settings({ readerPaper: 'night', fontSizePx: 23, indent: 2, justify: true, bodyFont: 'kai', quoteFont: 'lib-9' });
+  const out = exportableTheme(c, null);
+  assert.equal(out.type.fontSizePx, 23);
+  assert.equal(out.type.bodyFont, 'kai');
+  assert.equal(out.type.quoteFont, '');
+  assert.deepEqual(out.own, TYPE_ITEMS.map(i => i.id));
+  assert.equal(c.quoteFont, 'lib-9', 'exporting changes nothing here');
+  setThemeColor(c, null, 'paper', '#000000');
+  setTypeScope(c, 'lineHeight', 'theme'); writeReaderType(c, null, 'lineHeight', 2.5);
+  assert.equal(resetBuiltinTheme(c, null), true);
+  assert.deepEqual(resolveReaderType(c, null), { ...TYPE_DEFAULTS });
+  assert.equal(readerPaperOf(c, null).paper, night.paper);
 });
 
 test('values are normalised; spacing presets light up only on an exact match', () => {
@@ -187,6 +169,10 @@ test('values are normalised; spacing presets light up only on an exact match', (
   assert.equal(normalizeTypeValue('fontSizePx', null), 19);
   assert.equal(normalizeTypeValue('fontSizePx', true), 19);
   assert.equal(normalizeTypeValue('indent', '3'), 3);
+  assert.equal(normalizeTypeValue('indent', 1.5), 1.5);
+  assert.equal(normalizeTypeValue('indent', 'book'), 'book');
+  assert.equal(normalizeTypeValue('indent', -0.5), 'book', 'the leftmost stop follows the book');
+  assert.equal(normalizeTypeValue('indent', 'x'), 'book');
   assert.equal(normalizeTypeValue('headSize', '1.5'), 1.5);
   assert.equal(normalizeTypeValue('bodyFont', 'serif'), 'serif');
   assert.equal(normalizeTypeValue('bodyFont', 'bad key!'), '');

@@ -50,7 +50,7 @@ test('typography page: scope on top, no jump bar, 两端对齐 beside the 正文
   assert.doesNotMatch(html, /章末也显示/);
   assert.match(html, /data-act="zh" data-v=""[^>]*class="active"/);
   assert.equal((html.match(/data-act="zh"/g) || []).length, 3, '原书、简体、繁体');
-  assert.match(html, /data-act="copy"[\s\S]*data-act="paste"[\s\S]*data-act="restore"/);
+  assert.doesNotMatch(html, /data-act="(?:copy|paste|restore)"/, 'copying and restoring live with the theme');
   assert.doesNotMatch(html, /data-item="writingMode"[^>]*disabled/);
   const scroll = page(settings({ readerMode: 'scroll' }), null, { sheetPage: 'type' }, { styled: false });
   assert.match(scroll, /data-item="writingMode"[^>]*disabled/);
@@ -67,7 +67,7 @@ test('per-item scope list: default, global, theme; items the theme carries are l
   assert.match(html, /data-act="scope" data-item="writingMode" data-v="theme"[^>]*class="active"[^>]*disabled/);
   assert.match(html, /data-act="own" data-item="writingMode"[^>]*aria-pressed="true"/);
   assert.match(html, /<span>字号<span class="sd-reader-src is-theme"/, 'theme-scoped item is marked');
-  assert.match(html, /<span>方向<span class="sd-reader-src is-locked"/, 'carried item shows a lock');
+  assert.match(html, /<div class="sd-reader-typo-row"><span class="sd-reader-src is-locked"[^>]*>.*?<\/span><div class="sd-reader-preset-seg"><button[^>]*data-item="writingMode"/, 'the direction row has no title, and a carried item shows a lock');
   assert.doesNotMatch(page(c, null, { sheetPage: 'type' }), /sd-reader-scope-item/, 'the list stays folded until asked');
 });
 
@@ -75,13 +75,25 @@ test('theme page and the combined colour and font page', () => {
   const c = settings();
   const themes = page(c, null, { sheetPage: 'theme' });
   assert.match(themes, /sd-reader-tgrid/);
-  assert.match(themes, /data-act="rename"[^>]*disabled/, 'built-ins cannot be renamed or deleted');
-  assert.match(themes, /data-act="delete"[^>]*disabled/);
+  assert.doesNotMatch(themes, /data-act="(?:rename|delete)"/, 'built-ins cannot be renamed or deleted, only put back');
+  assert.match(themes, /data-act="reset"/);
+  assert.match(themes, /data-act="theme-file"[\s\S]*data-act="theme-export"/);
+  assert.match(themes, /<h4>背景<\/h4>[\s\S]*<h4>版头<\/h4>[\s\S]*<h4>对话气泡<\/h4>[\s\S]*进阶样式/);
+  assert.doesNotMatch(themes, /data-act="bg-fit"|data-act="new-from"/, 'picture options and templates wait until asked');
+  assert.equal((page(c, null, { sheetPage: 'theme', newOpen: true }).match(/data-act="new-from"/g) || []).length, 7, 'a copy of the current one, or six templates');
+  const pictured = settings({ readerThemeTweaks: { cream: { look: { bg: { key: 'reader-theme::a', opacity: 40 }, css: '</textarea><b>' } } } });
+  const withPicture = page(pictured, null, { sheetPage: 'theme' });
+  assert.match(withPicture, /data-act="bg-fit"[\s\S]*data-key="opacity"[^>]*value="40"[\s\S]*data-key="blur"/);
+  assert.match(withPicture, /&lt;\/textarea&gt;&lt;b&gt;/);
   createReaderTheme(c, null, '晚上', 'mine');
   const armed = renderReaderSheetPage(settingsModel(c, null, { ui: { sheetOpen: true, sheetPage: 'theme' }, armed: 'mine' }), esc);
   assert.match(armed, /class="sd-reader-tool is-armed" data-act="delete"[^>]*><i[^>]*><\/i><span>确认删除<\/span>/);
   const colour = page(settings({ readerPaper: 'night' }), null, { sheetPage: 'color' });
-  assert.match(colour, /data-act="color" data-part="paper"[^>]*value="#1c1e22"/);
+  assert.match(colour, /style="--sw:#1c1e22" data-act="color-open" data-v="paper"[^>]*aria-expanded="false"/);
+  assert.doesNotMatch(colour, /type="color"|sd-theme-custom-picker/, 'no system colour popup; the picker is folded until asked');
+  const picking = page(settings({ readerPaper: 'night' }), null, { sheetPage: 'color', colorOpen: 'ink' });
+  assert.match(picking, /data-picker="ink"[\s\S]*sd-theme-sv[\s\S]*sd-theme-hue[\s\S]*sd-theme-hex/, 'the shared Qianmu picker with an editable hex');
+  assert.equal((picking.match(/data-picker=/g) || []).length, 1);
   assert.doesNotMatch(colour, /color-reset/, 'nothing to reset yet');
   const tweaked = settings({ readerPaper: 'night' });
   setThemeColor(tweaked, null, 'paper', '#000000');
@@ -119,4 +131,14 @@ test('the font library is read once per opening, and only for the page that list
   model('type'); model('theme'); assert.equal(reads, 0);
   model('color'); model('color'); assert.equal(reads, 1);
   refreshReaderFontOptions(); assert.equal(model('color').fontOptions.at(-1)[1], '字'); assert.equal(reads, 2);
+});
+
+test('every reader slider wears the shared gradient skin and starts filled to its value; indent is a slider whose first stop follows the book', () => {
+  const html = page(settings({ fontSizePx: 22 }), null, { sheetPage: 'type' });
+  const sliders = [...html.matchAll(/<input type="range"[^>]*>/g)].map(m => m[0]);
+  assert.ok(sliders.length >= 6);
+  for (const input of sliders) assert.match(input, /class="qm-range" style="--fill-pct:[\d.]+%"/);
+  assert.match(html, /--fill-pct:50\.0%" data-item="fontSizePx"/);
+  assert.match(html, /data-item="indent"[^>]*min="-0\.5" max="4" step="0\.5" value="-0\.5"[^>]*aria-valuetext="跟随"/);
+  assert.match(page(settings({ indent: 2 }), null, { sheetPage: 'type' }), /data-item="indent"[^>]*value="2"[^>]*><b data-val="indent">2字<\/b>/);
 });

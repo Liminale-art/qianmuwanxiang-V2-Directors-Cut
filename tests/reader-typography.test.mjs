@@ -5,7 +5,7 @@ import { readerTypography, typographyCss, baseCss, highlightGroup, highlightCss,
 import { sanitizeBookCss } from '../features/reader/qianmu-reader-css.js';
 
 test('the resolved typography takes the reader settings, clamped, with the old defaults', () => {
-  const plain = { letterSpacing: 0, indent: 'book', headAlign: 'book', headSize: 'book', bodyFont: '', quoteFont: '' };
+  const plain = { letterSpacing: 0, indent: 'book', headAlign: 'book', headSize: 'book', bodyFont: '', quoteFont: '', head: '', css: '' };
   assert.deepEqual(readerTypography({}, {}), { fontSize: 19, lineHeight: 1.9, paraSpacing: 1, justify: false, styled: false, comic: false, ...plain });
   assert.deepEqual(readerTypography({ fontSizePx: 26, lineHeight: 2.3, paraSpacing: 1.6, justify: true }, { styled: true }),
     { fontSize: 26, lineHeight: 2.3, paraSpacing: 1.6, justify: true, styled: true, comic: false, ...plain });
@@ -25,7 +25,7 @@ test('old books and TXT get every item from the user, exactly as the old reading
 test('books with their own styles: user values reach body paragraphs only; headings, quotes, poems and tables keep the book', () => {
   const css = typographyCss(readerTypography({ fontSizePx: 18, lineHeight: 1.7, paraSpacing: 0.8 }, { styled: true }));
   assert.match(css, /\.qm-body\{font-size:var\(--qm-fs\);\}/);
-  assert.match(css, /\.qm-body :where\(p, li, dd\):not\(:where\(h1, h2, h3, h4, h5, h6, blockquote, pre, table, figure, \.qm-center\) \*\)\{line-height:var\(--qm-lh\);margin-block:0 var\(--qm-para\);\}/);
+  assert.match(css, /\.qm-body :where\(p, li, dd\):not\(:where\(\.qm-head\)\):not\(:where\(h1, h2, h3, h4, h5, h6, blockquote, pre, table, figure, \.qm-center\) \*\)\{line-height:var\(--qm-lh\);margin-block:0 var\(--qm-para\);\}/);
   const book = css.slice(css.indexOf('.qm-body{'));
   assert.doesNotMatch(book, /text-indent/, 'indentation follows the book');
   assert.doesNotMatch(book, /text-align/, 'alignment follows the book unless justify is on');
@@ -74,19 +74,30 @@ test('R3 items: letter spacing, indent, heading align and size, reader fonts; no
   const css = typographyCss(t);
   assert.match(css, /:not\(:where\(h1, h2, h3, h4, h5, h6, blockquote, pre, table, figure, \.qm-center\) \*\)\{letter-spacing:0\.05em;\}/, 'letter spacing on body paragraphs only');
   assert.match(css, /\.qm-book-root:not\(\.qm-measure\) \.qm-body [^{]+:not\(\.qm-al\)\{text-indent:3em;\}/, 'indent skips centred paragraphs and pauses while they are measured');
-  assert.match(css, /\.qm-body :where\(h1, h2, h3, h4, h5, h6\)\{text-align:center;\}/);
-  assert.match(css, /\.qm-body :where\(h1, h2\)\{font-size:calc\(var\(--qm-fs\) \* 1\.5\);\}\.qm-body :where\(h3, h4, h5, h6\)\{font-size:calc\(var\(--qm-fs\) \* 1\.2\);\}/);
+  assert.match(css, /\.qm-body :where\(h1, h2, h3, h4, h5, h6, \.qm-head\)\{text-align:center;\}/);
+  assert.match(css, /\.qm-body :where\(h1, h2, \.qm-head\)\{font-size:calc\(var\(--qm-fs\) \* 1\.5\);\}\.qm-body :where\(h3, h4, h5, h6\)\{font-size:calc\(var\(--qm-fs\) \* 1\.2\);\}/);
   assert.match(css, /\.qm-book-root\{font-family:[^}]*KaiTi[^}]*\}\.qm-html,\.qm-body,\.qm-body :where\(\*\):not\(\.qm-q, \.qm-q \*\)\{font-family:inherit;\}/, 'a picked body font wins over the book’s own fonts; quotes keep theirs');
   assert.match(css, /\.qm-q\{font-family:[^}]*Microsoft YaHei[^}]*\}\.qm-q :where\(\*\)\{font-family:inherit;\}/);
   const lib = typographyCss(readerTypography({ bodyFont: 'lib-1' }, { styled: false }));
   assert.doesNotMatch(lib, /font-family/, 'a library font not yet registered writes nothing (the outer font shows meanwhile)');
   assert.equal((css.match(/!important/g) || []).length, 2);
   const plain = typographyCss(readerTypography({}, { styled: true }));
-  assert.doesNotMatch(plain.slice(plain.indexOf('.qm-body{')), /letter-spacing|text-indent|font-family|:where\(h1, h2\)\{/);
+  assert.doesNotMatch(plain.slice(plain.indexOf('.qm-body{')), /letter-spacing|text-indent|font-family|:where\(h1, h2, \.qm-head\)\{/);
   // 旧书与 TXT：缩进跟随书＝两字；标题一项落在 .qm-title 上
   const legacy = typographyCss(readerTypography({ indent: 0, letterSpacing: 0.1, headAlign: 'start', headSize: 1.2 }, {}));
   assert.match(legacy, /\.qm-legacy p\{margin:0 0 var\(--qm-para\);text-indent:0em;line-height:var\(--qm-lh\);text-align:left;letter-spacing:0\.1em;\}/);
   assert.match(legacy, /\.qm-legacy \.qm-title\{text-align:start;font-size:calc\(var\(--qm-fs\) \* 1\.2\);\}/);
   const wild = readerTypography({ indent: 'x;}', headAlign: 'left}', headSize: '9', letterSpacing: '1;' }, {});
   assert.deepEqual([wild.indent, wild.headAlign, wild.headSize, wild.letterSpacing], [2, 'book', 3, 0], 'non-values fall back, numbers are clamped');
+});
+
+test('the theme look reaches the user layer: the chapter-head style, and advanced css through the same cleaning as book css', () => {
+  const look = { head: 'side', css: '@import "//x/a.css"; .qm-hl-layer{display:none} blockquote{color:#123456;background:url(https://x/y.png)} p{position:fixed}' };
+  for (const styled of [true, false]) {
+    const css = typographyCss(readerTypography({}, { styled, look }));
+    assert.match(css, /qm-title[^}]*\{padding-inline-start/);
+    assert.match(css, /blockquote\{[^}]*color:#123456/);
+    assert.doesNotMatch(css, /@import|https:|qm-hl-layer|fixed/);
+    assert.equal(css.split('{').length, css.split('}').length);
+  }
 });

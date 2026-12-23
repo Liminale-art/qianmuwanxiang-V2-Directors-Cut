@@ -1,0 +1,62 @@
+// 阅读主题的外观（强调色、气泡、背景图、版头、进阶样式）与整套导出导入。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { normalizeThemeLook, patchThemeLook, themeLookVars, headStyleCss, themeFileText, parseThemeFile, HEAD_STYLES, CSS_LIMIT, THEME_TEMPLATES, readableInk, contrastRatio } from '../features/reader/qianmu-reader-theme-look.js';
+import { TYPE_DEFAULTS, setThemeLook, readerLookOf, readerPaperVars, createReaderTheme, addReaderTheme, resetBuiltinTheme, usedThemeImages, currentTheme, writeReaderType, setTypeScope, readerThemeList } from '../features/reader/qianmu-reader-theme.js';
+
+const settings = (extra = {}) => ({ ...TYPE_DEFAULTS, readerPaper: 'cream', readerThemes: [], readerThemeTweaks: {}, books: [], ...extra });
+const PNG = 'data:image/png;base64,iVBORw0KGgo=';
+
+test('a look keeps only known, changed values; nothing changed means no look at all', () => {
+  assert.equal(normalizeThemeLook({ radius: 14, head: '', css: '  ', accent: 'red', bogus: 1 }), null);
+  assert.equal(normalizeThemeLook({ radius: null }), null);
+  assert.deepEqual(normalizeThemeLook({ accent: '#AABBCC', radius: 99, head: 'nope', bg: { key: 'https://x/y.png' } }), { accent: '#aabbcc', radius: 24 });
+  assert.deepEqual(normalizeThemeLook({ bg: { key: 'reader-theme::a1', opacity: 0, blur: 50, fit: 'x' } }), { bg: { key: 'reader-theme::a1', opacity: 5, blur: 20, fit: 'cover' } });
+  assert.equal(normalizeThemeLook({ css: 'a'.repeat(CSS_LIMIT + 5) }).css.length, CSS_LIMIT);
+  assert.equal(patchThemeLook({ accent: '#aabbcc' }, 'accent', ''), null);
+});
+
+test('look values become stage variables on top of paper and ink; follow with no look adds nothing', () => {
+  const c = settings();
+  setThemeLook(c, null, 'mine', '#112233'); setThemeLook(c, null, 'radius', 4);
+  assert.match(readerPaperVars(c, null), /^--rd-paper:#[0-9a-f]{6};--rd-ink:#[0-9a-f]{6};--rd-mine:#112233;--rd-mine-ink:#ffffff;--rd-radius:4px;$/);
+  assert.equal(readerPaperVars(settings({ readerPaper: 'follow' }), null), '');
+  assert.deepEqual(themeLookVars(null), []);
+  assert.deepEqual(themeLookVars({ mine: '#ffffff' }), [['--rd-mine', '#ffffff'], ['--rd-mine-ink', readableInk('#ffffff', '#ffffff')]], 'an unset text colour stays readable');
+  for (const t of THEME_TEMPLATES) { assert.deepEqual(normalizeThemeLook(t.look), t.look, t.name); assert.ok(contrastRatio(t.paper, t.ink) >= 4.5, t.name); }
+  assert.equal(headStyleCss(''), '');
+  for (const [id] of HEAD_STYLES.slice(1)) assert.match(headStyleCss(id), /qm-title/);
+});
+
+test('a new theme carries the look of the current one; resetting a built-in clears every change', () => {
+  const c = settings();
+  setTypeScope(c, 'fontSizePx', 'theme'); writeReaderType(c, null, 'fontSizePx', 25);
+  setThemeLook(c, null, 'bg', { key: 'reader-theme::pic', opacity: 40 });
+  createReaderTheme(c, null, '我的', 'mine');
+  assert.equal(readerLookOf(c, null).bg.opacity, 40);
+  assert.equal(currentTheme(c, null).type.fontSizePx, 25);
+  assert.deepEqual([...usedThemeImages(c)], ['reader-theme::pic']);
+  assert.equal(resetBuiltinTheme(c, null), false, 'own themes are not reset');
+  c.readerPaper = 'cream';
+  assert.equal(resetBuiltinTheme(c, null), true);
+  assert.deepEqual(c.readerThemeTweaks, {});
+  assert.deepEqual([...usedThemeImages(c)], ['reader-theme::pic'], 'the copy still uses the picture');
+});
+
+test('export and import carry the whole theme, not the local picture key; foreign files are refused', () => {
+  const c = settings();
+  setThemeLook(c, null, 'accent', '#445566'); setThemeLook(c, null, 'bg', { key: 'reader-theme::pic', blur: 3 });
+  const text = themeFileText(currentTheme(c, null), PNG);
+  assert.doesNotMatch(text, /reader-theme::/);
+  const { theme, image } = parseThemeFile(text);
+  assert.equal(image, PNG);
+  assert.equal(theme.look.bg.blur, 3);
+  const d = settings({ readerPaper: 'white' });
+  assert.equal(addReaderTheme(d, { ...theme, look: { ...theme.look, bg: { ...theme.look.bg, key: 'reader-theme::new' } } }, 'in'), 'in');
+  assert.equal(readerLookOf(d, null).bg.key, 'reader-theme::new');
+  assert.equal(readerLookOf(d, null).accent, '#445566');
+  assert.equal(readerThemeList(d).at(-1).name, '米黄 2', 'a clashing name gets a number');
+  assert.equal(parseThemeFile(themeFileText(currentTheme(c, null))).theme.look.bg, undefined, 'no picture, no background');
+  for (const bad of ['', '{', '[]', 'null', '{"kind":"other","v":1,"theme":{}}', JSON.stringify({ kind: 'qianmu-reader-theme', v: 1 })]) assert.equal(parseThemeFile(bad), null);
+  assert.equal(parseThemeFile(JSON.stringify({ kind: 'qianmu-reader-theme', v: 1, theme: {}, image: 'data:image/svg+xml;base64,AAAA' })).image, '');
+});

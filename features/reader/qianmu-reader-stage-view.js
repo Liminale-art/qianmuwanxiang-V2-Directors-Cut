@@ -2,6 +2,9 @@
 // 外壳只在开书、换配色方案时建一次；正文不在这里，由书视图（qianmu-reader-view.js）挂进 .sd-reader-article。
 // 纯函数：m 是宿主算好的值，parts 是宿主别的渲染器给的片段（已转义的 HTML），esc 是转义函数。
 
+import { COLOR_PICKER_INNER } from '../appearance/qianmu-color-picker.js';
+import { rangeFill } from '../../qianmu-touch-range.js';
+
 /**
  * 目录抽屉的行（tocDisplayRows 的结果）；当前单元的第一行亮起。每个单元的第一行末尾有一个本章大纲钮（R5），
  * 先藏着，读到了这一章才由 qianmu-reader-ai-host.js 露出来。
@@ -54,8 +57,9 @@ export function renderReaderStageView(m, parts, esc) {
           <button data-style="wavy" title="波浪线"><i class="fa-solid fa-wave-square" data-qm-icon="underline-wave"></i></button>
           <button data-style="underline" title="下划线"><i class="fa-solid fa-underline"></i></button>
           <button data-style="mark" title="荧光（自动半透明）"><i class="fa-solid fa-highlighter"></i></button>
-          <label class="sd-reader-hlcolor" title="划线颜色"><input type="color" class="sd-reader-hlcolor-input" value="${m.hlColor}"><span style="background:${m.hlColor}"></span></label>
+          <button type="button" class="sd-reader-hlcolor" title="划线颜色" aria-label="划线颜色" aria-expanded="false" data-color="${m.hlColor}"><span style="background:${m.hlColor}"></span></button>
         </div>
+        <div class="sd-theme-custom-picker sd-reader-hlpicker" role="group" aria-label="划线颜色" hidden>${COLOR_PICKER_INNER}</div>
         <div class="sd-reader-hltools-lv sd-reader-hltools-exist" hidden>
           <button data-act="note" title="笔记"><i class="fa-solid fa-pen"></i></button>
           <button data-act="copy" title="复制文字"><i class="fa-solid fa-copy"></i></button>
@@ -135,7 +139,7 @@ export function renderReaderStageView(m, parts, esc) {
           <div class="sd-reader-prog-pages"></div>
           <div class="sd-reader-prog-ctl">
             <button class="sd-reader-prev" ${m.ci <= 0 ? 'disabled' : ''} title="上一章"><i class="fa-solid fa-backward-step"></i></button>
-            <input type="range" class="sd-reader-prog-slider" min="0" max="${Math.max(0, m.total - 1)}" value="${m.ci}">
+            <input type="range" class="qm-range sd-reader-prog-slider" style="--fill-pct:${rangeFill(0, m.total - 1, m.ci)}" min="0" max="${Math.max(0, m.total - 1)}" value="${m.ci}" aria-label="章节">
             <button class="sd-reader-next" ${m.ci >= m.total - 1 ? 'disabled' : ''} title="下一章"><i class="fa-solid fa-forward-step"></i></button>
           </div>
         </div>

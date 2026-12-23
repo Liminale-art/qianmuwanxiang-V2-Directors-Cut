@@ -1,4 +1,5 @@
 import { readAppearancePreferences } from './qianmu-appearance-settings.js';
+import { clamp, hexRgb, rgbHex, rgbHsv, hsvRgb, COLOR_PICKER_INNER } from './qianmu-color-picker.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const accents = Object.freeze([['#5c79d3', '鸢蓝'], ['#7b65a7', '烟紫'], ['#527c69', '松绿'], ['#ad7950', '赭金'], ['#b86773', '蔷薇'], ['#8b584a', '陶棕']]);
@@ -24,9 +25,7 @@ export function renderQianmuThemeMenu(themes, selected, { settings, supported = 
           <div class="sd-theme-accent-options" role="group" aria-label="强调色"${preference.family === 'classic' ? ' hidden' : ''}>
             <div class="sd-theme-swatches"><button type="button" class="sd-theme-opt sd-theme-mode-toggle" role="menuitem" data-appearance-mode-toggle aria-label="切换至${preference.mode === 'dark' ? '日间' : '夜间'}" title="切换至${preference.mode === 'dark' ? '日间' : '夜间'}">${modeIcon(preference.mode)}</button>${swatches}<label class="sd-theme-custom-color sd-theme-swatch${accents.some(([accent]) => accent === preference.accent) ? '' : ' active'}" title="自定强调色"><span aria-hidden="true"></span><input class="sd-theme-color" type="color" value="${preference.accent}" aria-label="自定强调色"></label></div>
             <div class="sd-theme-custom-picker" hidden aria-label="自定义强调色编辑器">
-              <div class="sd-theme-sv" role="slider" aria-label="饱和度与明度" tabindex="0"><i aria-hidden="true"></i></div>
-              <input class="sd-theme-hue" type="range" min="0" max="360" step="1" value="0" aria-label="色相">
-              <div class="sd-theme-rgb"><label>R<input type="number" min="0" max="255" step="1" data-channel="r" aria-label="红色"></label><label>G<input type="number" min="0" max="255" step="1" data-channel="g" aria-label="绿色"></label><label>B<input type="number" min="0" max="255" step="1" data-channel="b" aria-label="蓝色"></label><label>Hex<input class="sd-theme-hex" type="text" maxlength="7" autocomplete="off" spellcheck="false" aria-label="Hex 颜色"></label></div>
+              ${COLOR_PICKER_INNER}
             </div>
           </div>
         </div><div class="sd-theme-feedback" hidden><span class="sd-theme-status" role="status" aria-live="polite"></span><button type="button" class="sd-theme-opt sd-theme-retry" role="menuitem" hidden>重试</button></div>` : classic}
@@ -50,7 +49,6 @@ export function bindQianmuThemeMenu(root, onSelect, appearance = null) {
     let pickerHsv = { h: 0, s: 0, v: 1 };
     let pickerHex = '', committedPicker = null, pendingHsv = null, pickerFrame = null, svPointer = null, svBounds = null;
     let colorFrame = null, pendingColor = null;
-    const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
     function positionMenu() {
         if (disposed || menu.hidden || !menu.style || !view || !menu.getBoundingClientRect) return;
         const shell = pick.closest?.('.sd-window') || root;
@@ -92,25 +90,6 @@ export function bindQianmuThemeMenu(root, onSelect, appearance = null) {
         view?.visualViewport?.removeEventListener('resize', reposition);
         view?.visualViewport?.removeEventListener('scroll', reposition);
         boundsObserver?.disconnect(); boundsObserver = null;
-    }
-    function hexRgb(hex) {
-        const raw = String(hex || '').replace(/^#/, '');
-        if (!/^[a-f\d]{6}$/i.test(raw)) return { r: 0, g: 0, b: 0 };
-        return { r: parseInt(raw.slice(0, 2), 16), g: parseInt(raw.slice(2, 4), 16), b: parseInt(raw.slice(4, 6), 16) };
-    }
-    function rgbHex({ r, g, b }) { return `#${[r, g, b].map(value => clamp(Math.round(Number(value) || 0), 0, 255).toString(16).padStart(2, '0')).join('')}`; }
-    function rgbHsv({ r, g, b }) {
-        r /= 255; g /= 255; b /= 255;
-        const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
-        let h = 0;
-        if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-        return { h: (h * 60 + 360) % 360, s: max ? d / max : 0, v: max };
-    }
-    function hsvRgb({ h, s, v }) {
-        h = ((h % 360) + 360) % 360;
-        const c = v * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = v - c;
-        const rgb = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
-        return { r: (rgb[0] + m) * 255, g: (rgb[1] + m) * 255, b: (rgb[2] + m) * 255 };
     }
     function syncPicker(hex, hsv = null) {
         if (!customPicker) return;
