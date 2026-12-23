@@ -30,7 +30,7 @@ export function createCoreadRecordsFixture(){
   vm.runInContext(coreadRecordsFunctions,c);return {...f,m};
 }
 
-export const coreadApiFunctions=['renderMemModelRow','renderMemProfileRow','renderMemApiActions','renderSummaryApiCard'].map(section).join('\n');
+export const coreadApiFunctions=['renderMemModelRow','renderMemProfileRow','renderMemApiActions','renderSummaryApiCard','renderVisionApiFields'].map(section).join('\n');
 export function createCoreadApiFixture(){
   const f=createCoreadCenterFixture();vm.runInContext(coreadApiFunctions,f.c);return f;
 }
@@ -38,7 +38,7 @@ export function createCoreadApiFixture(){
 export const coreadInjectFunctions=['coreadSliceSourceLabel','coreadSliceSourceClass','renderMemInjectTab'].map(section).join('\n');
 export function createCoreadInjectFixture(){
   const f=createCoreadCenterFixture(),{c,trace,inputs}=f;
-  c.reader={normalizeCoreadSource};c.coreadComicRecord=()=>null;c.uniqueClean=uniqueClean;c.COREAD_DEFAULT_DICT='default';c.coreadCurrentDictId='';
+  c.reader={normalizeCoreadSource};c.coreadComicRecord=()=>null;c.uniqueClean=uniqueClean;c.COREAD_DEFAULT_DICT='default';c.coreadCurrentDictId='';c.coreadOpenCards=new Set();
   Object.assign(inputs,{recent:[],recall:[],dict:{},bound:[]});
   // 检索池（阶段顶替细切片）的组装在 qianmu-reader.js 另有测试；这里只记调用顺序，池默认等于可见切片。
   c.coreadRecallPoolFor=(boundary,memory)=>{trace.push(['pool',boundary,memory]);return inputs.pool||inputs.safe;};
@@ -47,6 +47,6 @@ export function createCoreadInjectFixture(){
   c.coreadActiveDict=pool=>{trace.push(['dict',pool]);return inputs.dict;};
   c.coreadBoundDicts=()=>{trace.push(['bound']);return inputs.bound;};
   c.readerDialog.messages=[];
-  const m={recallScanMessages:2,recentInject:1,recallCount:3,rerankTopN:4,dictBooks:[{id:'default',name:'默认词册',pairs:{}}]};
+  const m={recallScanMessages:2,recentInject:1,recallCount:3,dictBooks:[{id:'default',name:'默认词册',pairs:{}}]};
   vm.runInContext(coreadInjectFunctions,c);return {...f,m};
 }

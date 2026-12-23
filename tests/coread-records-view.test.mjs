@@ -16,8 +16,8 @@ test('records render keeps the safety-read order without altering reader history
   assert.deepEqual(trace.map(x=>x[0]),['meta','safe','guide','guide']);
   const safe=trace.find(x=>x[0]==='safe');assert.equal(safe[2],c.readerDialog.readBoundary);assert.equal(safe[3],m);
   assert.equal(JSON.stringify(c.readerDialog),before);
-  assert.match(card,/Book&lt;&amp;/);assert.match(card,/8 条对话 · 已整理 3 条/);
-  for(const [n,label]of [[3,'记忆'],[5,'待总结对话'],[0,'待总结字'],[2,'进度外隔离']])assert.ok(card.includes(`<b>${n}</b><small>${label}</small>`),label);
+  assert.match(card,/对话<\/span><span class="sd-reader-meter" aria-hidden="true"><i style="width:38%"><\/i><\/span><small>已整理 3 \/ 8 条/);assert.match(card,/正文<\/span>[\s\S]*还没有/);
+  for(const [n,label]of [[3,'记忆'],[2,'读到后才用']])assert.ok(card.includes(`<b>${n}</b><small>${label}</small>`),label);
   assert.doesNotMatch(card,/绑定档案|管理档案|sd-reader-arch-/);
   assert.match(card,/sd-reader-tour-target/);
   trace.length=0;c.readerDialog.readBoundary=null;c.renderMemRecordsTab(m);
@@ -31,9 +31,9 @@ test('the overview carries both automatic switches; a comic drops the text switc
   assert.match(card,/自动总结对话<\/span><label class="sd-reader-mtoggle"><input type="checkbox" class="sd-reader-autodistill-en" checked>/);
   assert.match(card,/自动总结正文<\/span><label class="sd-reader-mtoggle"><input type="checkbox" class="sd-reader-autotext-en">/);
   inputs.safe=[{id:1},{id:2},{id:3}];card=overview(c.renderMemRecordsTab(m));
-  assert.doesNotMatch(card,/进度外隔离/,'no isolation cell when nothing is isolated');
+  assert.doesNotMatch(card,/读到后才用/,'no isolation cell when nothing is isolated');
   inputs.meta={...inputs.meta,mode:'comic'};card=overview(c.renderMemRecordsTab(m));
-  assert.doesNotMatch(card,/自动总结正文|待总结字/);assert.match(card,/自动总结对话/);
+  assert.doesNotMatch(card,/自动总结正文|<span>正文<\/span>/);assert.match(card,/自动总结对话/);
 });
 
 test('a failed stage summary shows its reason in the overview with a retry button',()=>{
@@ -113,12 +113,11 @@ test('empty archive keeps management entry points without enabling destructive o
   const {c,m,inputs}=createCoreadRecordsFixture();inputs.meta=null;inputs.safe=[];
   c.readerDialog.slices=[];c.readerDialog.messages=[];c.readerDialog.cursor=0;
   const html=c.renderMemRecordsTab(m),card=overview(html);
-  assert.match(card,/当前伴读档案/);assert.doesNotMatch(card,/sd-reader-arch-manage/);
+  assert.match(card,/对话<\/span>[\s\S]*width:0%[\s\S]*还没有/);assert.doesNotMatch(card,/sd-reader-arch-manage/);
   assert.match(html,/sd-reader-slice-manage"><i class="fa-solid fa-table-list"><\/i>管理记忆/);
   assert.match(html,/sd-reader-slice-clear" disabled><i class="fa-solid fa-trash-can"><\/i>清空记忆/);
   assert.match(html,/sd-reader-manual-go" disabled/);assert.doesNotMatch(html,/sd-reader-compress|二次总结/);
   assert.doesNotMatch(html,/<b>-\d/);
-  inputs.meta={title:''};assert.match(c.renderMemRecordsTab(m),/《未命名》/);
 });
 
 test('the 关联伴读 entry appears only while Yimu is attached',()=>{

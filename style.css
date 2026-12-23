@@ -1,6 +1,6 @@
 @import url('./features/text-collection/qianmu-text-collection-floor.css');
-@import url('./features/creative/qianmu-creative-social.css?v=1.59.719');
-@import url('./features/font/qianmu-font-library.css?v=1.59.719');
+@import url('./features/creative/qianmu-creative-social.css?v=1.59.720');
+@import url('./features/font/qianmu-font-library.css?v=1.59.720');
 
 /* ============================================================
    千幕 (Qianmu)
@@ -7048,11 +7048,14 @@ body.sd-qm-modal-open #qr--buttons { display: none !important; }
 .sd-reader-center-section-head small { color: var(--sd-muted); font-size: .7em; text-align: right; line-height: 1.4; }
 /* 记忆档案页首：先展示可读状态与常用管理动作，其余高级配置下沉折叠。 */
 .sd-reader-memory-overview { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid color-mix(in srgb, var(--sd-accent) 34%, var(--sd-hairline)); border-radius: 15px; background: linear-gradient(145deg, color-mix(in srgb, var(--sd-accent) 8%, var(--sd-glass-weak)), var(--sd-glass-weak)); }
-.sd-reader-memory-title { display: flex; align-items: center; gap: 10px; }
-.sd-reader-memory-title > span { width: 38px; height: 38px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; background: color-mix(in srgb, #d0872e 16%, transparent); color: #d0872e; }
-.sd-reader-memory-title > div { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.sd-reader-memory-title b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sd-text); font-size: .98em; }
-.sd-reader-memory-title small { color: var(--sd-muted); font-size: .72em; }
+/* 细进度条：读到哪、整理了多少、贴近话题的程度，同一种画法 */
+.sd-reader-meter { display: block; flex: 1 1 auto; min-width: 0; height: 5px; border-radius: 5px; background: color-mix(in srgb, var(--sd-accent) 16%, transparent); overflow: hidden; }
+.sd-reader-meter > i { display: block; height: 100%; border-radius: inherit; background: var(--sd-accent); }
+.sd-reader-center-book-copy { flex: 1 1 auto; }
+.sd-reader-center-book-copy .sd-reader-meter { flex: 0 0 auto; margin-top: 4px; }
+.sd-reader-memory-meters { display: flex; flex-direction: column; gap: 8px; }
+.sd-reader-memory-meter { display: flex; align-items: center; gap: 10px; font-size: .84em; color: var(--sd-text); }
+.sd-reader-memory-meter > small { flex: 0 0 auto; color: var(--sd-muted); font-size: .88em; font-variant-numeric: tabular-nums; }
 .sd-reader-memory-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px,1fr)); gap: 6px; }
 .sd-reader-memory-stats > span { display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 10px; background: var(--sd-pre); text-align: center; }
 .sd-reader-memory-stats b { color: var(--sd-accent); font-size: 1em; font-variant-numeric: tabular-nums; }
@@ -7072,6 +7075,8 @@ body.sd-qm-modal-open #qr--buttons { display: none !important; }
 .sd-reader-mcard-head { display: flex; align-items: center; gap: 8px; font-size: 1em; font-weight: 600; color: var(--sd-text); }
 .sd-reader-mcard-head i { color: var(--sd-accent); }
 /* 可折叠卡片：mcard 作 details 时，head 作 summary（去默认三角·加自绘 chevron·点击整条头折叠） */
+/* 折叠时去掉卡内间距，标题才上下居中 */
+details.sd-reader-mcard:not([open]) { gap: 0; }
 details.sd-reader-mcard > summary.sd-reader-mcard-head { cursor: pointer; list-style: none; user-select: none; }
 details.sd-reader-mcard > summary.sd-reader-mcard-head::-webkit-details-marker { display: none; }
 details.sd-reader-mcard > summary.sd-reader-mcard-head::after { content: '\f078'; font-family: 'Font Awesome 6 Free'; font-weight: 900; margin-left: auto; font-size: .8em; color: var(--sd-muted); transition: transform .2s ease; }
@@ -7186,11 +7191,6 @@ details.sd-reader-mcard > summary.sd-reader-mcard-head .sd-reader-inj-tag { marg
 .sd-reader-src-badge.src-text { background: color-mix(in srgb, #d0872e 22%, transparent); color: #d0872e; }
 .sd-reader-src-badge.src-mainline { background: color-mix(in srgb, var(--sd-good, #3fae6b) 22%, transparent); color: var(--sd-good, #3fae6b); }
 .sd-reader-src-badge.src-mixed { background: color-mix(in srgb, #8c6ad8 22%, transparent); color: #9d7bea; }
-/* 召回管线（原「召回候选/重排/向量」三卡合并·按管线顺序分步展示） */
-.sd-reader-pipe-step { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--sd-hairline); }
-.sd-reader-pipe-step:first-of-type { margin-top: 6px; padding-top: 0; border-top: none; }
-.sd-reader-pipe-lab { display: flex; align-items: center; gap: 6px; font-size: .8em; font-weight: 600; color: var(--sd-text); margin-bottom: 6px; }
-.sd-reader-pipe-lab i { opacity: .75; color: var(--sd-accent); }
 /* 危险态按钮（书籍蒸馏「停止」）：红底醒目 */
 .sd-btn-danger { background: color-mix(in srgb, #d64545 82%, transparent) !important; color: #fff !important; border-color: #d64545 !important; }
 /* 提示词分块标签（伴读总结 / 蒸馏书籍 并入一卡） */
@@ -7325,25 +7325,38 @@ details.sd-reader-mcard > summary.sd-reader-mcard-head .sd-reader-inj-tag { marg
 .sd-reader-slice-acts { display: flex; gap: 6px; flex: 0 0 auto; }
 .sd-reader-slice-acts .sd-reader-mbtn { padding: 5px 9px; }
 /* 注入状态 tab */
-.sd-reader-scanbox { font-size: .8em; color: var(--sd-muted); line-height: 1.5; max-height: 120px; overflow-y: auto; padding: 8px 10px; background: var(--sd-input-bg); border-radius: 8px; word-break: break-word; white-space: pre-wrap; }
-.sd-reader-injslices { display: flex; flex-direction: column; gap: 6px; }
-.sd-reader-injslice { border: 1px solid var(--sd-hairline); border-left-width: 3px; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; }
-.sd-reader-injslice.inj { border-left-color: #4caf7d; background: rgba(76,175,125,.08); }
-.sd-reader-injslice-head { display: flex; align-items: center; gap: 8px; }
-.sd-reader-injslice-full { font-size: .82em; color: var(--sd-text); line-height: 1.55; }
-.sd-reader-injslice-keys { display: flex; flex-wrap: wrap; gap: 4px; }
-.sd-reader-injslice-tag { font-size: .68em; padding: 1px 8px; border-radius: 20px; background: #4caf7d; color: #fff; flex: 0 0 auto; }
-.sd-reader-injslice-tag.recent { background: var(--sd-accent); }
-/* 召回候选紧凑行 */
-.sd-reader-injrows { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
-.sd-reader-injrow { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 7px; background: var(--sd-glass-weak); }
-.sd-reader-injrow-keys { flex: 1; display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
-.sd-reader-injrow-score { font-size: .72em; color: var(--sd-muted); flex: 0 0 auto; }
-
-/* 本轮锚定词栏 */
-.sd-reader-anchorbar { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 8px 0 6px; font-size: .78em; }
+.sd-reader-inj-time { margin-left: auto; color: var(--sd-muted); font-size: .76em; font-weight: 400; }
+.sd-reader-flow { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 10px 8px; border-radius: 10px; background: var(--sd-pre); }
+.sd-reader-flow > i { flex: 0 0 auto; color: var(--sd-muted); font-size: .7em; opacity: .6; }
+.sd-reader-flow-step { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.sd-reader-flow-step b { font-size: 1.2em; font-weight: 600; color: var(--sd-text); font-variant-numeric: tabular-nums; }
+.sd-reader-flow-step.is-final b { color: var(--sd-accent); }
+.sd-reader-flow-step small { color: var(--sd-muted); font-size: .68em; line-height: 1.3; }
+.sd-reader-inj-facts { color: var(--sd-muted); font-size: .78em; line-height: 1.5; }
+.sd-reader-inj-note { display: flex; align-items: baseline; gap: 6px; color: #c97820; font-size: .78em; line-height: 1.5; overflow-wrap: anywhere; }
+.sd-reader-injslices { display: flex; flex-direction: column; gap: 8px; }
+.sd-reader-injslice { border: 1px solid var(--sd-hairline); border-radius: 10px; padding: 9px 11px; display: flex; flex-direction: column; gap: 6px; background: var(--sd-glass-weak); }
+.sd-reader-injslice-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sd-reader-inj-jump { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin: -4px -6px -4px 0; border: 0; border-radius: 8px; background: transparent; color: var(--sd-muted); cursor: pointer; }
+.sd-reader-inj-jump:hover { color: var(--sd-accent); background: var(--sd-glass); }
+.sd-reader-injslice-full { font-size: .86em; color: var(--sd-text); line-height: 1.6; overflow-wrap: anywhere; }
+.sd-reader-injslice-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.sd-reader-inj-why { color: var(--sd-muted); font-size: .74em; }
+/* 现在开口：会带上的打勾，其余变淡 */
+.sd-reader-injrows { display: flex; flex-direction: column; gap: 4px; }
+.sd-reader-injrow { display: flex; align-items: center; gap: 9px; padding: 7px 9px; border-radius: 8px; opacity: .62; }
+.sd-reader-injrow.is-on { opacity: 1; background: var(--sd-glass-weak); }
+.sd-reader-injrow > i { flex: 0 0 auto; color: var(--sd-muted); font-size: .86em; }
+.sd-reader-injrow.is-on > i { color: var(--sd-accent); }
+.sd-reader-injrow-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.sd-reader-injrow-main > .sd-reader-meter { flex: 0 0 auto; height: 3px; }
+.sd-reader-injrow-main > small { color: var(--sd-muted); font-size: .72em; }
+.sd-reader-injrow-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .84em; color: var(--sd-text); }
+.sd-reader-anchorbar { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: .84em; }
 .sd-reader-anchorbar-lab { color: var(--sd-muted); flex: 0 0 auto; margin-right: 2px; }
-.sd-reader-anchorbar.sd-muted { color: var(--sd-muted); }
+.sd-reader-vision-api { display: flex; flex-direction: column; gap: 8px; }
+.sd-reader-sm-row.is-located { animation: sd-reader-located 1.1s ease-in-out 2; }
+@keyframes sd-reader-located { 50% { box-shadow: 0 0 0 2px var(--sd-accent); } }
 
 /* 全局检索词典·标签云 */
 .sd-reader-dictcloud { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }

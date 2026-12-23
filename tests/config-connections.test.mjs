@@ -18,14 +18,14 @@ function settings(prefix='source') {
   const key=prefix+'-credential', api={apiUrl:prefix+'/api',apiKey:key,model:'m'};
   return {...api,apiProfiles:[{id:'api',...api}],theme:'dark',tts:{apiKey:key,provider:'doubao',extractApiProfileId:'api',
     providers:{doubao:{apiKey:key,appId:prefix,accessKey:key,endpoint:prefix,model:'speech',voiceLibrary:[{voiceId:'voice',model:'voice-model'}]},minimax:{apiKey:key}}},
-    coread:{books:[{id:'book',progress:.5}],memory:{summaryApiKey:key,summaryProfiles:[api],vectorApiKey:key,vectorProfiles:[api],rerankApiKey:key,rerankProfiles:[api],dictBooks:[{id:'dictionary',name:'apiKey'}]}},
+    coread:{books:[{id:'book',progress:.5}],memory:{summaryApiKey:key,summaryProfiles:[api],vectorApiKey:key,vectorProfiles:[api],rerankApiKey:key,rerankProfiles:[api],visionApiKey:key,visionProfiles:[api],dictBooks:[{id:'dictionary',name:'apiKey'}]}},
     imagegen:{connections:{comfy:{draft:{baseUrl:prefix,headers:{Authorization:key}},presets:[{credentialId:prefix}]}},profiles:{comfy:{comfyUrl:prefix}},shotPlans:[{id:'old-shot',prompt:'unchanged'}]},
     focusClock:{dialogueLibrary:{rows:[{id:'line',text:'keep all words',moments:['focus:complete']}]}}};
 }
 
 test('excluding APIs removes nested provider and memory connections, not voices, text or book progress',()=>{
   const original=settings(),snapshot=structuredClone(original);policy.omitConfigConnections(snapshot);
-  assert.doesNotMatch(JSON.stringify(snapshot),/source-credential|Authorization|credentialId|summaryProfiles/);
+  assert.doesNotMatch(JSON.stringify(snapshot),/source-credential|Authorization|credentialId|summaryProfiles|visionProfiles/);
   assert.equal(snapshot.tts.providers.doubao.voiceLibrary[0].model,'voice-model');
   assert.deepEqual(snapshot.focusClock,original.focusClock);assert.deepEqual(snapshot.coread.books,original.coread.books);
   assert.deepEqual(snapshot.imagegen.shotPlans,original.imagegen.shotPlans);assert.equal(original.tts.providers.doubao.apiKey,'source-credential');

@@ -14,7 +14,7 @@ test('shared switches retain native checkbox markup and the caller truth value',
 
 test('model choices keep a missing current model visible without mutating or duplicating the fetched list',()=>{
   const {c}=createCoreadApiFixture();
-  for(const kind of ['summary','vector','rerank']){
+  for(const kind of ['summary','vector','rerank','vision']){
     const models=Object.freeze(['first','second']),m=Object.freeze({[kind+'Models']:models,[kind+'Model']:'current<&"'});
     const html=c.renderMemModelRow(kind,m,'hint<&');
     assert.ok(html.includes(`data-kind="${kind}"`));assert.match(html,/value="current&lt;&amp;&quot;" selected/);
@@ -31,7 +31,7 @@ test('empty profiles return early and populated profiles retain order, selected 
   const {c}=createCoreadApiFixture();
   const empty={summaryProfiles:[]};Object.defineProperty(empty,'summaryProfileSel',{get(){throw Error('empty list must return before reading selection');}});
   assert.equal(c.renderMemProfileRow('summary',empty),'');
-  for(const kind of ['summary','vector','rerank']){
+  for(const kind of ['summary','vector','rerank','vision']){
     const profiles=Object.freeze([Object.freeze({id:'named"',name:'Name<&'}),Object.freeze({id:'model',model:'fallback-model'}),Object.freeze({id:'empty'})]);
     const m=Object.freeze({[kind+'Profiles']:profiles,[kind+'ProfileSel']:'model'}),before=JSON.stringify(m);
     const html=c.renderMemProfileRow(kind,m);
@@ -44,7 +44,7 @@ test('empty profiles return early and populated profiles retain order, selected 
 
 test('API action rows preserve their distinct channel routing attributes without initiating work',()=>{
   const {c}=createCoreadApiFixture();
-  for(const kind of ['summary','vector','rerank']){
+  for(const kind of ['summary','vector','rerank','vision']){
     const html=c.renderMemApiActions(kind),buttons=[...html.matchAll(/<button[^>]*>[\s\S]*?<\/button>/g)].map(x=>x[0]);
     assert.equal(buttons.length,3);
     for(const [i,type,label]of [[0,'test','测试连接'],[1,'fetch','拉取模型'],[2,'save','保存预设']]){
@@ -67,4 +67,11 @@ test('summary card composes the actual shared controls in order and preserves ze
   assert.match(html,/a=1&amp;b=2/);assert.match(html,/value="saved" selected/);
   for(const field of ['temp','maxtok','ctx'])assert.match(html,new RegExp('sd-reader-sum-'+field+'"[^>]*value="0"'));
   assert.equal(JSON.stringify(m),before);
+});
+
+test('the custom vision fields reuse the shared rows, escape the key and leave settings untouched',()=>{
+  const {c}=createCoreadApiFixture(),m=Object.freeze({visionApiUrl:'https://fixture.invalid/?a=1&b=2',visionApiKey:'k"<&',visionModel:'eye',visionProfiles:Object.freeze([{id:'p',name:'P'}]),visionProfileSel:'p'});
+  const html=c.renderVisionApiFields(m);
+  assert.match(html,/sd-reader-vision-apikey" type="password"[^>]*value="k&quot;&lt;&amp;"/);assert.match(html,/a=1&amp;b=2/);
+  assert.match(html,/value="eye" selected/);assert.equal((html.match(/data-kind="vision"/g)||[]).length,6);
 });

@@ -184,11 +184,13 @@ test('host metadata view uses the current settings owner and does not open books
 test('native companion generation consumes an optional link but never persists it as a companion slice',async()=>{
     const source=await readFile(new URL('../index.js',import.meta.url),'utf8');
     const body=source.slice(source.indexOf('async function buildCompanionContext('),source.indexOf('// 临时验证钩子（1B-2'));
-    const calls=[], extra=[], c=vm.createContext({coreadCompanion:()=>({chatCtxEnabled:false,presets:[],visiblePercent:15,visibleCharsBefore:6000}),
+    const calls=[], extra=[], recorded=[], c=vm.createContext({coreadCompanion:()=>({chatCtxEnabled:false,presets:[],visiblePercent:15,visibleCharsBefore:6000}),
         coreadCompanionCharacter:()=>({avatar:'A.png',name:'Alice'}),coreadPersona:()=>({key:'user',name:'Reader'}),
         coreadResolveCompanionMacro:async text=>text||'',coreadBookMeta:()=>({title:'Book'}),readerContentCache:{bookId:'book',chapters:[]},
         readerView:{bookId:'book',chapterIndex:0,offset:0,companionScope:'scope'},reader,coread:()=>({}),
         coreadChatCompanionWb:()=>({worldBooks:[]}),cleanContextText:text=>text,coreadMemory:()=>({}),coreadDialogBucket:()=> 'scope::book',
+        readerDialog:{bookId:'book',slices:[]},coreadBoundaryAt:()=>({}),coreadRecallPoolFor:()=>[],coreadSafeSlices:()=>[],coreadRecentSlices:()=>[],coreadEchoTick(){},
+        coreadRecordInjection:(channel,items,query,flow)=>recorded.push([items.length,flow.linked]),
         yimuCompanionBridge:{consume:async(request,...rest)=>{calls.push(request);extra.push(rest);return {active:true,text:'Bound story memory'};}},
         blobStore:{putReaderChat(){throw Error('a consumed link cannot create companion memories');},getBook(){throw Error('unexpected book read');}}});
     vm.runInContext(body+'\n'+readPositionSource,c);const result=await c.buildCompanionContext('book');
@@ -197,6 +199,7 @@ test('native companion generation consumes an optional link but never persists i
     assert.deepEqual(JSON.parse(JSON.stringify(extra)),[['companion',{query:''}]]);
     await c.buildCompanionContext('book','reader asks about the station');
     assert.deepEqual(JSON.parse(JSON.stringify(extra[1])),['companion',{query:'reader asks about the station'}],'the recall query used for the reader\'s own slices is the one handed to Yimu');
+    assert.deepEqual(recorded,[[0,18]],'a round that carried no reading memory is still recorded, so the page never shows an older round');
 });
 
 test('read label and book terms: explicit label, live label at the same position, percent fallback; dictionary names only when the shared memories use them',async()=>{

@@ -4,11 +4,11 @@ import { renderPromptCardBody, effectiveGuides, withPromptValue, promptValue, pr
   promptFile, readPromptFile, normalizePromptPresets, normalizePromptOverrides, PROMPT_CARD_TABS } from './features/creative/qianmu-prompt-card.js';
 import { renderCreativeSocialCard, bindCreativeSocialEvents, resetCreativeSocialState } from './features/creative/qianmu-creative-social.js?v=1.59.460';
 import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity } from './features/creative/qianmu-creative-contract.js?v=1.59.484';
-import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.719';
+import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.720';
 import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOptions, recentInterludeHint } from './features/creative/qianmu-creative-runtime.js?v=1.59.484';
-import { splitPastimeReply, pastimeCustomCard, pastimeCardFromJson, pastimeFinalNote, pastimePoolEmpty, addPastimeItem, updatePastimeConfig } from './features/creative/qianmu-creative-pastime.js?v=1.59.719';
+import { splitPastimeReply, pastimeCustomCard, pastimeCardFromJson, pastimeFinalNote, pastimePoolEmpty, addPastimeItem, updatePastimeConfig } from './features/creative/qianmu-creative-pastime.js?v=1.59.720';
 import {resolveImageAccountNamespace} from './features/account/qianmu-account-identity.js';
-import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.719';
+import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.720';
 import {createYimuCompanionBridge, offerLinkUpdate, runLink, formatReadLabel} from './qianmu-yimu-companion.js';
 import './features/heart-opening/qianmu-heart-opening.js';
 import {captureForeignAccountOriginals,persistStoryboardGatewayImage,storyboardImageExtension} from './features/storyboard/qianmu-storyboard-result-inbox.js';
@@ -24,7 +24,7 @@ import {attachSettingsPersistence} from './qianmu-settings-persistence.js?v=1.59
 import {createSettingsSidecars} from './qianmu-settings-sidecars.js?v=1.59.529';
 import {createReaderChatSync} from './features/reader/qianmu-reader-chat-sync.js?v=1.59.531';
 import {createTtsFavoritesSync} from './features/tts/qianmu-tts-favorites-sync.js?v=1.59.531';
-import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.719';
+import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.720';
 import {createReaderNotesSync} from './features/reader/qianmu-reader-notes-sync.js';
 import {readerBookTraces, readerDeletePrompt} from './features/reader/qianmu-reader-delete.js';
 import {scheduleQianmuIdlePreload} from './qianmu-idle-preload.js?v=1.59.484';
@@ -37,15 +37,15 @@ import {readBuiltinFont} from './features/font/qianmu-font-builtins.js';
 import {scanTtsFloor,followTextOrder} from './features/tts/qianmu-tts-floor-ui.js?v=1.59.484';
 import {clearRichProseRuns,proseLayoutTargets,prepareRichProseRuns,clearProseBreakMarks,changedProseRoots,syncDropCap,markProseBreaks,markDropCaps,clearDropCapInk,syncProseInk} from './features/prose/qianmu-prose-rich-compat.js?v=1.59.414';
 import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from './features/quick-wheel/qianmu-hive-commands.js?v=1.59.477';
-import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.719';
-import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.719';
-import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.719';
-import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.719';
-import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.719';
-import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.719';
-import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.719';
+import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.720';
+import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.720';
+import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.720';
+import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.720';
+import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.720';
+import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.720';
+import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.720';
 import { modelCacheText } from './features/model/qianmu-model-response.js?v=1.59.452';
-import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.719';
+import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.720';
 import {renderQianmuStMenuEntry} from './qianmu-st-menu-entry.js?v=1.59.484';
 import {QIANMU_DETACHED_OWNED_SELECTOR,isQianmuOwnedDockDescriptor} from './features/quick-wheel/qianmu-hive-ownership.js';
 import {watchDockCompanions} from './features/quick-wheel/qianmu-quick-dock-companion.js';
@@ -77,21 +77,21 @@ import { createDirectorNavigation } from './features/director/qianmu-director-na
 import { createDirectorHostState } from './features/director/qianmu-director-host-state.js';
 import { createDirectorAutoRefresh } from './features/director/qianmu-director-auto-refresh.js';
 import { captureDirectorSaveSnapshot, confirmDirectorSave } from './features/director/qianmu-director-save-confirmation.js';
-import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair, ledgerUserPatch, normalizeLedger, storyRows, currentLedger, ledgerAnchor } from './features/director/qianmu-director-ledger.js?v=1.59.719';
-import { currentLongLine, longLineDue, longLineStageDue, parseLongLine, recordLongLine, longLineMarkStale, longLineVolumeText, longLinePromptSegment, longLineMessages, renderLongLineRow, personLongLine, LONGLINE_EVERY } from './features/director/qianmu-director-longline.js?v=1.59.719';
-import { ledgerWindow, renderLedgerGroups } from './features/director/qianmu-director-window.js?v=1.59.719';
-import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.719';
-import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.719';
+import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair, ledgerUserPatch, normalizeLedger, storyRows, currentLedger, ledgerAnchor } from './features/director/qianmu-director-ledger.js?v=1.59.720';
+import { currentLongLine, longLineDue, longLineStageDue, parseLongLine, recordLongLine, longLineMarkStale, longLineVolumeText, longLinePromptSegment, longLineMessages, renderLongLineRow, personLongLine, LONGLINE_EVERY } from './features/director/qianmu-director-longline.js?v=1.59.720';
+import { ledgerWindow, renderLedgerGroups } from './features/director/qianmu-director-window.js?v=1.59.720';
+import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.720';
+import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.720';
 import { createChatWriteGuard } from './features/chat/qianmu-chat-write-guard.js?v=1.59.477';
 import { forgetChatSettings, renameChatSettings } from './features/chat/qianmu-chat-scoped-settings.js?v=1.59.527';
 import { createChatSaveFollowup } from './features/chat/qianmu-chat-save-followup.js?v=1.59.521';
-import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.719';
+import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.720';
 import { createApiQuick } from './features/api-quick/qianmu-api-quick.js';
 import { sceneTurns, canContinue, buildContinueMessages, flattenContinueMessages, renderTheaterTurns, lengthLine, normalizeWordCount, THEATER_TURN_INPUT_LIMIT } from './features/theater/qianmu-theater-continue.js';
 import { ensureToastLiquid } from './qianmu-toast-liquid.js';
-import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.719';
-import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.719';
-import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.719';
+import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.720';
+import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.720';
+import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.720';
 // Refresh only pure world labels; stateful helpers (notably uid) retain their shared module identity.
 import { heatTier, geoRelationLabel } from './qianmu-storyboard-utils.js?v=1.59.456';
 import { stCurrentPresetName, stCurrentPresetEntries, stPresetNames, stPresetEntries, stWorldBookEntries, stWorldBookNames, groupPresetNames } from './qianmu-st-context-sources.js?v=1.59.450';
@@ -122,7 +122,7 @@ import { createConfigUndoAction } from './features/config/qianmu-config-undo-act
 import { preserveCapturedPlanArchives, preserveCapturedSnapshotArchives } from './qianmu-plan-archive-write.js';
 import {migrateGallerySnapshots} from './features/gallery/qianmu-gallery-snapshot-migration.js';
 import {createGalleryShotReader} from './features/gallery/qianmu-gallery-shot-reader.js';
-import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.719';
+import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.720';
 import { createStorageCleanupSession } from './features/storage/qianmu-storage-cleanup-session.js';
 import { readQianmuLatestRelease, showQianmuUpdateGuide } from './qianmu-release-version.js';
 import { storyboardTagContent, storyboardTagText, validateStoryboardTagContent, createStoryboardTagIndex, searchStoryboardTags } from './features/storyboard/qianmu-tags.js';
@@ -151,7 +151,7 @@ import { renderCoreadLibraryBookView, renderCoreadLibraryCollectionView } from '
 import { renderCoreadCenterStatusView, renderCoreadSpoilerGuardView, renderCoreadGuideView, renderCoreadPackBarView,
   renderCoreadSummaryItemsView, renderCoreadPromptTabsView, renderCoreadMemoryOverviewView,
   renderCoreadSwitchView, renderCoreadModelRowView, renderCoreadProfileRowView, renderCoreadApiActionsView,
-  renderCoreadInjectionRowsView, renderCoreadInjectionAnchorsView, renderCoreadInjectionDictionaryView, renderCoreadInjectionPanelView } from './features/reader/qianmu-reader-center-view.js';
+  renderCoreadLastInjectionView, renderCoreadInjectionPreviewView, renderCoreadInjectionDictionaryView, renderCoreadInjectionSettingsView } from './features/reader/qianmu-reader-center-view.js';
 import {
   clone,
   isPlainObject,
@@ -233,8 +233,8 @@ import {
   ttsProviderHasCredentials,
   ttsProviderSupports,
 } from './features/tts/qianmu-tts-providers.js';
-import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.719';
-import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.719';
+import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.720';
+import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.720';
 import * as blobStore from './qianmu-blobstore.js';
 import {
   clearTemporaryQianmuNotes,
@@ -273,7 +273,7 @@ import {
 import { createStModelProxy } from './features/model/qianmu-st-model-proxy.js?v=1.59.484';
 import { ownFetch } from './features/model/qianmu-own-fetch.js'; // at load: keeps the fetch from before later extensions wrap it
 import { resolveApiRoot } from './features/model/qianmu-model-compat.js?v=1.59.484';
-import { embedTexts, rerankDocuments, createRetrievalRelay, rerankEndpoint } from './features/model/qianmu-retrieval-compat.js?v=1.59.719';
+import { embedTexts, rerankDocuments, createRetrievalRelay, rerankEndpoint } from './features/model/qianmu-retrieval-compat.js?v=1.59.720';
 import {
   normalizeOpenAIImageCompatibility,
   parseOpenAICompatibleHeaders,
@@ -369,7 +369,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.719';
+const VERSION = '1.59.720';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -623,7 +623,7 @@ const featureRuntime = createFeatureRuntime({
   },
   notesLiveEditor: {
     label: '便笺编辑器', intent: '.sd-detached-notes-entry, .sd-note-select, .sd-note-new',
-    load: () => import('./features/notes/qianmu-notes-live-editor.js?v=1.59.719'),
+    load: () => import('./features/notes/qianmu-notes-live-editor.js?v=1.59.720'),
   },
   readerCore: {
     label: '伴读解析器', intent: '.sd-coread-shortcut',
@@ -25022,6 +25022,7 @@ async function coreadChooseIdentity(kind) {
   } catch (error) { toast('身份选择未完成，请重试。', 'warning'); }
 }
 
+const COREAD_VISION_CUSTOM = 'custom';   // 识图模型选「自定义」：连接存在 memory.vision*
 function coreadComicConfig() {
   const c = coread();
   if (!isPlainObject(c.comic)) c.comic = clone(DEFAULT_SETTINGS.coread.comic);
@@ -25064,7 +25065,7 @@ function coreadMemory() {
   if (!['setup', 'api', 'records', 'inject'].includes(m.moreTab)) m.moreTab = 'setup';
   if ((m.__centerUiRev || 0) < 1) { m.moreTab = 'setup'; m.__centerUiRev = 1; }
   if (!['sillytavern', 'external'].includes(m.dialogProvider)) m.dialogProvider = 'sillytavern';
-  for (const k of ['dialogApiProfileId', 'vectorApiUrl', 'vectorApiKey', 'vectorModel', 'vectorProfileSel', 'rerankApiUrl', 'rerankApiKey', 'rerankModel', 'rerankProfileSel', 'summaryApiUrl', 'summaryApiKey', 'summaryModel', 'summaryProfileSel']) {
+  for (const k of ['dialogApiProfileId', 'vectorApiUrl', 'vectorApiKey', 'vectorModel', 'vectorProfileSel', 'rerankApiUrl', 'rerankApiKey', 'rerankModel', 'rerankProfileSel', 'summaryApiUrl', 'summaryApiKey', 'summaryModel', 'summaryProfileSel', 'visionApiUrl', 'visionApiKey', 'visionModel', 'visionProfileSel']) {
     if (typeof m[k] !== 'string') m[k] = '';
   }
   m.vectorEnabled = !!m.vectorEnabled;
@@ -25081,7 +25082,7 @@ function coreadMemory() {
   m.summaryContextChars = coreadClampBatchChars(m.summaryContextChars);
   m.summaryStream = !!m.summaryStream;
   m.readDateInSummary = !!m.readDateInSummary;
-  for (const k of ['vectorModels', 'rerankModels', 'summaryModels', 'vectorProfiles', 'rerankProfiles', 'summaryProfiles']) {
+  for (const k of ['vectorModels', 'rerankModels', 'summaryModels', 'visionModels', 'vectorProfiles', 'rerankProfiles', 'summaryProfiles', 'visionProfiles']) {
     if (!Array.isArray(m[k])) m[k] = [];
   }
   if (!Number.isFinite(m.distillEvery)) m.distillEvery = 30;
@@ -25091,7 +25092,7 @@ function coreadMemory() {
   m.recentInject = Math.max(0, Math.round(m.recentInject));
   if (typeof m.spoilerProtection !== 'boolean') m.spoilerProtection = true;
   // 已退役的旧键（常驻容器、旧主线注入）：只删不迁。
-  for (const k of ['containerEnabled', 'containerCount', 'mainlineFeedback', 'mainlineRecall', 'mainlineRecent', 'mainlineDepth']) delete m[k];
+  for (const k of ['containerEnabled', 'containerCount', 'mainlineFeedback', 'mainlineRecall', 'mainlineRecent', 'mainlineDepth', 'rerankTopN']) delete m[k];
   // 词典册归一：数组·每册 {id,name,pairs}·pairs 值归一为数组
   if (!Array.isArray(m.dictBooks)) m.dictBooks = [];
   m.dictBooks = m.dictBooks.filter(isPlainObject).map((d) => ({
@@ -25111,8 +25112,6 @@ function coreadMemory() {
   stageInt('stageTrigger', 2, reader.COREAD_STAGE_DEFAULTS.trigger);
   stageInt('stageKeep', 0, reader.COREAD_STAGE_DEFAULTS.keep);
   stageInt('stageChars', 100, reader.COREAD_STAGE_DEFAULTS.chars);
-  if (!Number.isFinite(m.rerankTopN)) m.rerankTopN = 4;
-  m.rerankTopN = Math.max(1, Math.round(m.rerankTopN));
   if (!Number.isFinite(m.recallScanMessages)) m.recallScanMessages = 8;
   m.recallScanMessages = Math.max(1, Math.min(50, Math.round(m.recallScanMessages)));
   m.autoDistill = !!m.autoDistill;   // 自动总结默认开（见 DEFAULT_SETTINGS）
@@ -25148,7 +25147,7 @@ async function coreadMemApiAction(kind, btn, run) {
   const icon = btn?.querySelector('i'); const prev = icon?.className;
   if (btn) btn.disabled = true;
   setQianmuIconClass(icon, 'fa-solid fa-spinner fa-spin');
-  try { await run(m, { apiUrl, apiKey, model: m[`${kind}Model`], chatModel: kind === 'summary' }); }
+  try { await run(m, { apiUrl, apiKey, model: m[`${kind}Model`], chatModel: kind === 'summary' || kind === 'vision' }); }
   finally {
     if (btn) btn.disabled = false;
     if (prev) setQianmuIconClass(icon, prev);
@@ -25174,7 +25173,7 @@ function apiTestToast(result) {
 // 向量／重排真的发一次请求（与实际召回同一条路），报出维度与用时。
 const coreadTestMemConn = (kind, btn) => coreadMemApiAction(kind, btn, async (m, conn) => {
   try {
-    if (kind === 'summary') { apiTestToast(await stModelProxy.testConnection(conn)); return; }
+    if (conn.chatModel) { apiTestToast(await stModelProxy.testConnection(conn)); return; }
     if (!conn.model) { toast('请先填写模型。', 'warning'); return; }
     const options = coreadRetrievalOptions(kind, m), began = Date.now(), took = () => `${((Date.now() - began) / 1000).toFixed(1)} 秒`;
     if (kind === 'vector') {
@@ -25193,7 +25192,7 @@ const coreadTestMemConn = (kind, btn) => coreadMemApiAction(kind, btn, async (m,
 async function coreadSaveMemProfile(kind) {
   const m = coreadMemory();
   const model = m[`${kind}Model`];
-  const defName = kind === 'vector' ? '向量接口' : kind === 'rerank' ? '重排接口' : '总结接口';
+  const defName = kind === 'vector' ? '向量接口' : kind === 'rerank' ? '重排接口' : kind === 'vision' ? '识图接口' : '总结接口';
   const name = await promptInput('保存接口预设', '预设名称：', model || defName);
   if (!name) return;
   const listKey = `${kind}Profiles`;
@@ -25592,17 +25591,18 @@ async function buildCompanionContext(bookId, recallQuery = '') {
   // 记忆召回（关键词档·零算力）：本轮查询命中的历史切片，让书友记得你们以前聊过的想法
   let recallCount = 0;
   const mem = coreadMemory();
-  if (recallQuery && ((mem.recallCount || 0) > 0 || (mem.recentInject || 0) > 0)) {
+  if (recallQuery) {
     const boundary = coreadBoundaryAt(id, projection, readTo, chapterIndex);
     if (readerDialog.bookId === id) readerDialog.readBoundary = boundary;
     // 检索池：有效阶段顶替它盖住的细切片；近景仍取最近的细切片。
     const recallPool = coreadRecallPoolFor(boundary, mem);
     // 近景保底：最近 N 条无条件带上，且从检索候选剔除（防重复）
-    const recent = coreadRecentSlices(mem.recentInject || 0, coreadSafeSlices(readerDialog.slices || [], boundary, mem));
+    const usable = coreadSafeSlices(readerDialog.slices || [], boundary, mem), trace = {};
+    const recent = coreadRecentSlices(mem.recentInject || 0, usable);
     const excludeIds = new Set(recent.map((h) => h.slice.id));
     let hits = [];
     if ((mem.recallCount || 0) > 0) {
-      try { hits = await coreadRetrieveHits(recallQuery, mem.recallCount, excludeIds, mem, recallPool); }
+      try { hits = await coreadRetrieveHits(recallQuery, mem.recallCount, excludeIds, mem, recallPool, trace); }
       catch (error) {
         coreadPipelineFailed('memory', error, '已回退本地关键词召回');
         hits = coreadRecallSlices(recallQuery, mem.recallCount, excludeIds, recallPool);
@@ -25616,7 +25616,8 @@ async function buildCompanionContext(bookId, recallQuery = '') {
       seg.push(`【你们以前聊过的（记忆·供你保持连贯·别照搬原话）】\n${all.map((h, i) => `${i + 1}. ${h.slice.summary}`).join('\n')}`);
     }
     // #7：登记「最近一次真实注入」——注入状态页只回放此记录，不做实时预览。
-    coreadRecordInjection('companion', all, recallQuery);
+    coreadRecordInjection('companion', all, recallQuery, { ...trace, total: (readerDialog.slices || []).length, usable: usable.length,
+      linked: linked.active && linked.text ? linked.text.length : 0 });
   }
   seg.push(`【当前读到的段落（你与书友的共同视野·止于此处）】\n${visibleText || '（尚未开始阅读）'}`);
 
@@ -25764,10 +25765,15 @@ async function callCoreadAssistantModel(systemPrompt, userPrompt, opts = {}) {
   }
 }
 
-// 漫画识图与对话图片共用一套视觉连接：专用预设 → 幕伴小助手预设 → 伴读对话预设。
+// 漫画识图与对话图片共用一套视觉连接：自定义接口／专用预设 → 幕伴小助手预设 → 伴读对话预设。
+// 选了自定义就只用它：没填完时不悄悄换成别的模型。
 // 不回落 generateRaw，因为它没有稳定的多模态附件协议；缺视觉预设时给用户明确提示。
 function coreadVisionApiConn() {
   const id = coreadComicConfig().visionApiProfileId;
+  if (id === COREAD_VISION_CUSTOM) {
+    const m = coreadMemory();
+    return normalizeUrl(m.visionApiUrl) && m.visionApiKey && m.visionModel ? { apiUrl: m.visionApiUrl, apiKey: m.visionApiKey, model: m.visionModel } : null;
+  }
   if (id) {
     const profile = (Array.isArray(settings.apiProfiles) ? settings.apiProfiles : []).find((item) => item.id === id);
     if (profile && normalizeUrl(profile.apiUrl) && profile.apiKey && profile.model) {
@@ -26880,11 +26886,13 @@ function coreadEchoTick(injectedSlices) {
 // #7：登记「最近一次真实注入」——注入状态页只回放此记录，绝不做实时预览。
 // channel 恒为 'companion'（伴读对话）。空注入也如实记空（区别于「从未注入」）。
 // 只存切片 id/来源等轻快照，全文靠 id 回查——切片被编辑后回看到的是最新文本，不留陈旧副本。
-function coreadRecordInjection(channel, all, query) {
+function coreadRecordInjection(channel, all, query, flow = {}) {
   readerDialog.lastInjected = {
     channel,
     bookId: readerDialog.bookId || '',
     query: String(query || '').slice(-240),
+    at: Date.now(),
+    flow,
     items: (all || []).map((h) => ({
       id: h.slice.id,
       batch: h.slice.batch,
@@ -26892,6 +26900,8 @@ function coreadRecordInjection(channel, all, query) {
       src: h.slice.src || 'dialog',
       recent: !!h.recent,
       hits: (h.hits || []).slice(),
+      ...(Number.isFinite(h.vscore) ? { near: h.vscore } : {}),
+      ...(Number.isFinite(h.rerank) ? { rerank: h.rerank } : {}),
     })),
   };
 }
@@ -27142,7 +27152,7 @@ async function coreadRerank(queryText, cands, m) {
   if (!String(m.rerankApiUrl || '').trim() || !m.rerankApiKey || !m.rerankModel || !cands.length) return cands;   // 未配置=不视作错误，静默用融合结果
   const options = coreadRetrievalOptions('rerank', m);
   const rows = await rerankDocuments({ ...options, endpoint: rerankEndpoint(options.root, options.rawUrl), query: String(queryText || ''),
-    documents: cands.map((h) => String(h.slice.summary || '')), topN: Math.min(cands.length, Math.max(1, m.rerankTopN || 4)) });
+    documents: cands.map((h) => String(h.slice.summary || '')), topN: cands.length });
   if (!rows.length) return cands;   // 空结果不算错，用融合
   return rows.map((r) => ({ ...cands[r.index], rerank: r.score }));
 }
@@ -27150,30 +27160,39 @@ async function coreadRerank(queryText, cands, m) {
 /* 检索编排：向量档关→纯 BM25（同步内核·零算力）；向量档开→BM25 + 向量 RRF 融合（→可选 rerank）。
    任一异步档失败（网络/未配置）都静默回退到 BM25，绝不让召回中断对话。返回前 n 条 [{slice,...}]。 */
 // pool 省略＝当前伴读会话切片。
-async function coreadRetrieveHits(queryText, n, excludeIds, m, pool) {
-  const bm25 = coreadRecallSlices(queryText, Math.max(n * 3, n), excludeIds, pool);   // 多取些作融合候选池
+// trace：可选，写回这一次的经过（相关条数、向量与重排有没有参与、没参与的原因），供注入状态页回放。
+const COREAD_RECALL_CANDIDATES = 20;   // 关键词与向量各取多少条作候选，也是送去重排的上限
+async function coreadRetrieveHits(queryText, n, excludeIds, m, pool, trace = {}) {
+  const wide = Math.max(n * 3, COREAD_RECALL_CANDIDATES);
+  const bm25 = coreadRecallSlices(queryText, wide, excludeIds, pool);
+  trace.matched = bm25.length;
   if (!m.vectorEnabled) return bm25.slice(0, n);
   let vec = [];
   try {
     vec = (await coreadWithRetry('vector', () => coreadVectorRecall(queryText, m, pool))).filter((h) => !excludeIds || !excludeIds.has(h.slice.id));
     coreadSetPipelineStatus('vector', 'ok');
+    trace.vector = vec.length > 0;
   } catch (e) {
     coreadPipelineFailed('vector', e, '已回退关键词召回');
+    trace.vectorNote = String(e?.message || e).slice(0, 160);
     return bm25.slice(0, n);
   }
-  let fused = coreadRRF(bm25, vec.slice(0, Math.max(n * 3, n)));   // rank 融合·免量纲
+  const words = new Map(bm25.map((h) => [h.slice.id, h.hits]));
+  let fused = coreadRRF(bm25, vec.slice(0, wide));   // rank 融合·免量纲
+  trace.matched = fused.length;
   if (m.rerankEnabled) {
     try {
-      const topForRerank = fused.slice(0, Math.max(n * 2, n));
-      const reranked = await coreadWithRetry('rerank', () => coreadRerank(queryText, topForRerank, m));
+      const reranked = await coreadWithRetry('rerank', () => coreadRerank(queryText, fused.slice(0, Math.max(n, COREAD_RECALL_CANDIDATES)), m));
       if (reranked && reranked.length) fused = reranked;
+      trace.rerank = fused.some((h) => Number.isFinite(h.rerank));
       coreadSetPipelineStatus('rerank', 'ok');
     } catch (e) {
       coreadPipelineFailed('rerank', e, '已使用未重排的融合结果');
+      trace.rerankNote = String(e?.message || e).slice(0, 160);
     }
   }
-  // hits 需带 hits 数组供 echo/可视化——RRF/rerank 结果补一个空 hits 兜底
-  return fused.slice(0, n).map((h) => ({ slice: h.slice, hits: h.slice.keywords || [], score: h.rrf ?? h.rerank ?? 0, ...h }));
+  // hits 只放真的提到的关键词；靠意思相近找到的没有命中词
+  return fused.slice(0, n).map((h) => ({ ...h, hits: words.get(h.slice.id) || [], score: h.rerank ?? h.rrf ?? 0 }));
 }
 
 // 当前伴读档案（书 × 书友 × 人设）用的词典册 id，存在档案的 dictBound 里。没设过时只带默认词典；解绑到空就是空。
@@ -28655,7 +28674,8 @@ async function coreadGenerateReply(isReroll = false) {
   // 组装上下文（防剧透滑窗 + 取材 + 身份人设 + 记忆召回）
   // 召回查询＝本轮 user 消息 + 用户设定数量的近期对话（伴读/主线共用同一扫描窗口）。
   const recallScanN = Math.max(1, Number(coreadMemory().recallScanMessages) || 8);
-  const recallQuery = [...pendingUsers, ...msgs.slice(Math.max(0, s + 1 - recallScanN), s + 1)].map((x) => x.text || '').join(' ');
+  // 按时间先后拼：向量与重排的查询过长时只取末尾，刚说的话必须在最后。
+  const recallQuery = [...msgs.slice(Math.max(0, s + 1 - recallScanN), s + 1), ...pendingUsers].map((x) => x.text || '').join(' ');
   const assembled = await buildCompanionContext(bookId, recallQuery);
   if (readerView !== preparingView || readerDialog !== preparingDialog || dialogGenToken !== preparingToken) { putBack(); return; }
   if (!assembled) { putBack(); toast('无法读取正文，先在阅读器打开这本书。', 'warning'); return; }
@@ -30503,6 +30523,17 @@ function renderSummaryApiCard(m) {
     </div>`;
 }
 
+// 识图模型的自定义接口：与向量／重排卡同一套行，嵌在「漫画与图片」卡里。
+function renderVisionApiFields(m) {
+  return `<div class="sd-reader-vision-api">
+          ${renderMemProfileRow('vision', m)}
+          <label class="sd-reader-mlab">API URL</label><input class="sd-reader-minput sd-reader-vision-apiurl" value="${htmlEscape(m.visionApiUrl)}">
+          <label class="sd-reader-mlab">API Key</label><input class="sd-reader-minput sd-reader-vision-apikey" type="password" placeholder="sk-..." value="${htmlEscape(m.visionApiKey)}">
+          ${renderMemModelRow('vision', m, '必须能看图')}
+          ${renderMemApiActions('vision')}
+        </div>`;
+}
+
 function renderCoreadCenterStatus(m) {
   const meta = coreadBookMeta(readerDialog.bookId);
   const boundary = readerDialog.readBoundary || coreadCurrentReadBoundarySync(readerDialog.bookId);
@@ -30526,7 +30557,7 @@ const COREAD_GUIDE_STEPS = [
   { tab: 'setup', target: 'sources', icon: 'fa-layer-group', title: '选择伴读取材', text: '按需勾选世界书和预设条目。防全知剧透会继续按阅读水位隔离尚未读到的内容。' },
   { tab: 'records', target: 'dialog-summary', icon: 'fa-comments', title: '整理伴读记忆', text: '对话和正文都能自动总结，开关在档案卡上，频率在「总结设置」里；手动总结适合补整指定区间，重叠时会先提醒再替换。记忆攒够设定条数会自动合成阶段总结，原记忆保留。' },
   { tab: 'records', target: 'records', icon: 'fa-box-archive', title: '管理伴读档案', text: '正文和伴读对话的记忆汇入同一份档案，在「管理记忆」里查看、修改或删除，阶段总结也在这里。' },
-  { tab: 'inject', target: 'inject', icon: 'fa-wave-square', title: '检查实际注入', text: '这里回放最近一次真正带入模型的切片，并可调整近景、检索和语境扫描数量。' },
+  { tab: 'inject', target: 'inject', icon: 'fa-wave-square', title: '检查实际注入', text: '「上一轮」是书友回话时真正带上的记忆和原因；「现在开口」是接着聊会想起哪些；带多少在下面调。' },
   { tab: 'setup', target: 'transfer', icon: 'fa-box-open', title: '备份与跨设备迁移', text: '用伴读数据打包一次带走书籍、封面、插图、对话、记忆切片、向量和伴读语音。为安全起见，API 密钥不会写入文件。' },
 ];
 
@@ -30603,7 +30634,7 @@ function renderCompanionMoreBody() {
              </select>`
           : `<div class="sd-reader-more-conn">${connLine}</div>`}
       </div>
-      <details class="sd-reader-mcard sd-reader-assistant-settings${coreadGuideTargetClass('assistant')}"${guide?.target === 'assistant' ? ' open' : ''}>
+      <details class="sd-reader-mcard sd-reader-assistant-settings${coreadGuideTargetClass('assistant')}" data-keep-open="assistant"${guide?.target === 'assistant' || coreadOpenCards.has('assistant') ? ' open' : ''}>
         <summary class="sd-reader-mcard-head"><span><i class="fa-regular fa-lightbulb"></i> 幕伴小助手</span></summary>
         <label class="sd-reader-mlab">API 预设</label>
         <select class="sd-reader-minput sd-reader-assistant-profile">
@@ -30620,13 +30651,15 @@ function renderCompanionMoreBody() {
           <button type="button" class="sd-reader-assistant-history-clear">清空助手对话历史</button>
         </div>
       </details>
-      <details class="sd-reader-mcard sd-reader-comic-settings${coreadGuideTargetClass('comic')}"${guide?.target === 'comic' ? ' open' : ''}>
+      <details class="sd-reader-mcard sd-reader-comic-settings${coreadGuideTargetClass('comic')}" data-keep-open="comic"${guide?.target === 'comic' || coreadOpenCards.has('comic') ? ' open' : ''}>
         <summary class="sd-reader-mcard-head"><i class="fa-solid fa-images"></i> 漫画与图片</summary>
         <label class="sd-reader-mlab">识图模型</label>
         <select class="sd-reader-minput sd-reader-comic-profile">
           <option value="">跟随幕伴小助手 / 伴读对话预设</option>
           ${profiles.map((profile) => `<option value="${htmlEscape(profile.id)}"${profile.id === comicCfg.visionApiProfileId ? ' selected' : ''}>${htmlEscape(profile.name || profile.model || '未命名API')}</option>`).join('')}
+          <option value="${COREAD_VISION_CUSTOM}"${comicCfg.visionApiProfileId === COREAD_VISION_CUSTOM ? ' selected' : ''}>自定义</option>
         </select>
+        ${comicCfg.visionApiProfileId === COREAD_VISION_CUSTOM ? renderVisionApiFields(m) : ''}
         <label class="sd-reader-mlab">每批连续识别页数</label>
         <input type="number" class="sd-reader-minput sd-reader-comic-pages" min="1" max="8" step="1" value="${comicCfg.pagesPerBatch}">
         <div class="sd-reader-mrow"><span class="sd-reader-mrow-lab">跟读时自动识图</span>${renderMemSwitch('sd-reader-comic-auto', comicCfg.autoFollow)}</div>
@@ -30669,12 +30702,11 @@ function renderMemRecordsTab(m) {
   const slices = readerDialog.slices || [];
   const msgsLen = (readerDialog.messages || []).length;
   const cursor = Number(readerDialog.cursor) || 0;
-  const pendingN = Math.max(0, msgsLen - cursor);
   const boundary = readerDialog.readBoundary || coreadCurrentReadBoundarySync(readerDialog.bookId);
   const blockedN = slices.length - coreadSafeSlices(slices, boundary, m).length;
   // 已读到的正文里还没有被正文切片盖住的字数（与「总结已读」同一口径）；漫画不算。
   const pendingChars = comic ? null : reader.coreadUncoveredTextRanges(slices, Number(boundary?.readTo) || 0).reduce((sum, gap) => sum + gap.to - gap.from, 0);
-  const archiveOverview = renderCoreadMemoryOverviewView({curBook, msgsLen, cursor, memoryCount: slices.length, pendingN, pendingChars, blockedN,
+  const archiveOverview = renderCoreadMemoryOverviewView({msgsLen, cursor, memoryCount: slices.length, pendingChars, readChars: Number(boundary?.readTo) || 0, blockedN,
     linkAvailable: yimuCompanionBridge.linkAvailable(), linked: coreadLinkLinked(), targetClass: coreadGuideTargetClass('records'),
     autoDialog: m.autoDistill, autoText: comic ? null : m.autoDistillText, stageFailure: readerDialog.stageFailure?.reason || ''}, htmlEscape);
   const open = (key) => coreadOpenCards.has(key) ? ' open' : '';
@@ -30735,40 +30767,24 @@ function renderMemRecordsTab(m) {
     <button type="button" class="sd-reader-guide-replay"><i class="fa-solid fa-circle-question"></i>再看一次引导教程</button>`;
 }
 
-// 注入状态 tab：①实际注入(显全文·第一卡) ②本次召回候选(编号+关键词) ③重排结果 ④向量选定 + 注入设置。
-// 详略取舍（用户已定）：仅「实际注入」显完整总结全文，其余阶段只显 批次号+关键词(+分数)。
+// 注入状态 tab：上一轮（回放真实注入）→ 现在开口（按关键词预估）→ 带多少 → 检索词典。
 function renderMemInjectTab(m) {
   const allSlices = readerDialog.slices || [];
   const boundary = readerDialog.readBoundary || coreadCurrentReadBoundarySync(readerDialog.bookId);
   const visible = coreadSafeSlices(allSlices, boundary, m);
-  const blockedCount = Math.max(0, allSlices.length - visible.length);
   const slices = coreadRecallPoolFor(boundary, m);   // 与生成时同一个检索池（阶段顶替细切片）
-  const msgs = readerDialog.messages || [];
   const scanN = Math.max(1, Number(m.recallScanMessages) || 8);
-  const recentTxt = msgs.slice(-scanN).map((x) => x.text || '').join('\n');
-  const scanText = recentTxt || '（还没有对话）';
-  // 「召回管线」预览：镜像 buildCompanionContext 的召回逻辑（近景保底剔出检索池 + 检索命中）算候选池。
-  // 注意：这里是「如果现在生成会召回什么」的预览，不等于实际注入（实际注入见下方 lastInjected 回放）。
+  const scanText = (readerDialog.messages || []).slice(-scanN).map((x) => x.text || '').join('\n').trim();
+  // 预估：与生成时同样先留最近几条、再从其余里按关键词找。还没有对话就没有可找的。
   const recent = coreadRecentSlices(m.recentInject || 0, visible);
-  const excludeIds = new Set(recent.map((h) => h.slice.id));
-  const recall = coreadRecallSlices(scanText, Math.max(slices.length, 1), excludeIds, slices);   // 全量算命中（候选池·已排除近景）
+  const recall = scanText ? coreadRecallSlices(scanText, Math.max(slices.length, 1), new Set(recent.map((h) => h.slice.id)), slices) : [];
 
-  // #7 实际注入：只回放「最近一次真实生成时确实注入的切片」（readerDialog.lastInjected），绝不用当前语境预览。
-  // 存的是切片 id 快照·此处按 id 回查当前切片拿最新全文（切片被编辑过则显示新文本·未找到＝已删则跳过）。
+  // 上一轮：只回放真实生成时带上的那几条（存的是编号，按编号取最新全文；已删或读位外的不显示），绝不用预估冒充。
   const byId = new Map([...visible, ...slices].map((s) => [s.id, s]));
-  const li = readerDialog.lastInjected;
-  const injected = (li && Array.isArray(li.items))
-    ? li.items.map((it) => {
-        const s = byId.get(it.id);
-        return s ? { slice: s, recent: !!it.recent, hits: it.hits || [] } : null;
-      }).filter(Boolean)
-    : [];
-
-  const {injCards, candRows} = renderCoreadInjectionRowsView({injected, recall}, htmlEscape, coreadSliceSourceClass, coreadSliceSourceLabel);
-
-  // 本轮锚定词（跨候选去重·同义词归一后真实命中的关键词）——一眼看清「为什么召回了这些」。
-  const roundAnchors = uniqueClean(recall.flatMap((h) => h.hits || []));
-  const anchorBar = renderCoreadInjectionAnchorsView(roundAnchors, htmlEscape);
+  const last = readerDialog.lastInjected;
+  const injected = (Array.isArray(last?.items) ? last.items : [])
+    .map((it) => (byId.has(it.id) ? { ...it, slice: byId.get(it.id), recent: !!it.recent, hits: it.hits || [] } : null)).filter(Boolean);
+  const words = uniqueClean(recall.flatMap((h) => h.hits || []));
 
   // 生效词典（绑定词册 + 切片 synonyms 并集）
   const globalDict = coreadActiveDict(slices);
@@ -30791,12 +30807,10 @@ function renderMemInjectTab(m) {
   const isDefaultBook = coreadCurrentDictId === COREAD_DEFAULT_DICT;
   const dictBody = renderCoreadInjectionDictionaryView({curBook, curBound, isDefaultBook, dictOptions}, htmlEscape);
 
-  return renderCoreadInjectionPanelView({
-    targetClass: coreadGuideTargetClass('inject'), injectedCount: injected.length, hasLastInjection: !!li,
-    injCards, blockedCount, scanN, dictPairCount: dictPairs.length, curBound, dictBody,
-    scanText, anchorBar, candidateCount: recall.length, candRows,
-    config: {recallCount: m.recallCount, recentInject: m.recentInject, rerankTopN: m.rerankTopN, vectorEnabled: m.vectorEnabled, rerankEnabled: m.rerankEnabled},
-  }, htmlEscape);
+  const cards = { sourceClass: coreadSliceSourceClass, sourceLabel: coreadSliceSourceLabel, open: (key) => coreadOpenCards.has(key) };
+  return renderCoreadLastInjectionView({ last, injected, targetClass: coreadGuideTargetClass('inject') }, cards, htmlEscape)
+    + renderCoreadInjectionPreviewView({ recent, recall, words, recallCount: m.recallCount, vectorEnabled: m.vectorEnabled }, cards, htmlEscape)
+    + renderCoreadInjectionSettingsView({ recentInject: m.recentInject, recallCount: m.recallCount, scanN, dictPairCount: dictPairs.length, curBound, dictBody }, cards);
 }
 
 let coreadPersonaAvatarRaw = '';
@@ -32468,6 +32482,20 @@ function bindReaderStageEvents(stageRoot) {
     }
     if (e.target.closest('.sd-reader-slice-migrate')) { coreadOpenMigrateDialog(); return; }
     if (e.target.closest('.sd-reader-slice-manage')) { coreadOpenSliceManagerDialog(); return; }
+    const jump = e.target.closest('.sd-reader-inj-jump');
+    if (jump) {
+      const id = jump.dataset.id;
+      coreadSliceFilter = 'all';
+      void coreadOpenSliceManagerDialog().then(() => {
+        const row = [...morePage.querySelectorAll('.sd-reader-sm-row')].find((node) => (node.dataset.stageId || node.dataset.id) === id);
+        if (!row) return;
+        for (let node = row; node && node !== morePage; node = node.parentElement) if (node.tagName === 'DETAILS') node.open = true;
+        row.scrollIntoView({ block: 'center' });
+        row.classList.add('is-located');
+        row.addEventListener('animationend', () => row.classList.remove('is-located'), { once: true });
+      });
+      return;
+    }
     if (e.target.closest('.sd-reader-yimu-link')) {
       const captured = coreadCaptureLink(readerDialog.bookId);
       if (captured) void coreadOfferLinkUpdate(captured, { always: true });
@@ -32592,7 +32620,7 @@ function bindReaderStageEvents(stageRoot) {
     if (e.target.closest('.sd-reader-readdate-en')) { m.readDateInSummary = e.target.checked; saveSettings(); return; }
     if (e.target.closest('.sd-reader-dialog-profile')) { m.dialogApiProfileId = e.target.value || ''; saveSettings(); return; }
     if (e.target.closest('.sd-reader-assistant-profile')) { coreadAssistantConfig().apiProfileId = e.target.value || ''; saveSettings(); return; }
-    if (e.target.closest('.sd-reader-comic-profile')) { coreadComicConfig().visionApiProfileId = e.target.value || ''; saveSettings(); return; }
+    if (e.target.closest('.sd-reader-comic-profile')) { coreadComicConfig().visionApiProfileId = e.target.value || ''; saveSettings(); rerenderMore(); return; }
     if (e.target.closest('.sd-reader-comic-pages')) { coreadComicConfig().pagesPerBatch = Math.max(1, Math.min(8, Math.round(Number(e.target.value) || 3))); saveSettings(); return; }
     if (e.target.closest('.sd-reader-comic-auto')) { coreadComicConfig().autoFollow = e.target.checked; saveSettings(); return; }
     if (e.target.closest('.sd-reader-comic-review-en')) { coreadComicConfig().reviewEachBatch = e.target.checked; saveSettings(); return; }
@@ -32685,11 +32713,11 @@ function bindReaderStageEvents(stageRoot) {
     if (e.target.closest('.sd-reader-inj-recall')) { m.recallCount = Math.max(0, Number(e.target.value) || 0); saveSettings(); return; }
     if (e.target.closest('.sd-reader-inj-recent')) { m.recentInject = Math.max(0, Number(e.target.value) || 0); saveSettings(); return; }
     if (e.target.closest('.sd-reader-inj-scan')) { m.recallScanMessages = Math.max(1, Math.min(50, Number(e.target.value) || 8)); saveSettings(); return; }
-    if (e.target.closest('.sd-reader-inj-reranktop')) { m.rerankTopN = Math.max(1, Number(e.target.value) || 4); saveSettings(); return; }
     const map = [
       ['.sd-reader-vector-apiurl', 'vectorApiUrl'], ['.sd-reader-vector-apikey', 'vectorApiKey'],
       ['.sd-reader-rerank-apiurl', 'rerankApiUrl'], ['.sd-reader-rerank-apikey', 'rerankApiKey'],
       ['.sd-reader-summary-apiurl', 'summaryApiUrl'], ['.sd-reader-summary-apikey', 'summaryApiKey'],
+      ['.sd-reader-vision-apiurl', 'visionApiUrl'], ['.sd-reader-vision-apikey', 'visionApiKey'],
     ];
     for (const [sel, key] of map) { if (e.target.closest(sel)) { m[key] = e.target.value; saveSettings(); return; } }
   });

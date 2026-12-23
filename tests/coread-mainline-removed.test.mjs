@@ -20,7 +20,7 @@ test('the reader no longer injects its own memory into the story chat', () => {
 test('the four mainline settings have no default, control or handler, and stored values are only dropped', () => {
   const mentions = source.split('\n').filter(line => /mainline(Feedback|Recall|Recent|Depth)/.test(line));
   assert.equal(mentions.length, 1);
-  assert.match(mentions[0], /for \(const k of \[[^\]]*'mainlineFeedback', 'mainlineRecall', 'mainlineRecent', 'mainlineDepth'\]\) delete m\[k\];/);
+  assert.match(mentions[0], /for \(const k of \[[^\]]*'mainlineFeedback', 'mainlineRecall', 'mainlineRecent', 'mainlineDepth'[^\]]*\]\) delete m\[k\];/);
   assert.doesNotMatch(source + centerView, /sd-reader-mainline-/);
   assert.doesNotMatch(centerView, /mainline|主线联动|boundN|绑定档案|管理档案|liChannelLabel/);
 });

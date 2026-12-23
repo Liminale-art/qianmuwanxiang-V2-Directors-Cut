@@ -1,7 +1,7 @@
 // 导演意图（推演重构第 4 步，方案第六节）：编剧卡最上面「这个故事」一段，按聊天存在 store.directorIntent。
 // 基调、长线愿望、不要的走向是给推演（以后也给长线）的文字；节奏、浮现频率、揭晓前不看是程序参数，不写进提示词。
 // 纯函数：不读写 ST、不调模型。
-import { BEAT_INTERVALS } from './qianmu-director-beat.js?v=1.59.719';
+import { BEAT_INTERVALS } from './qianmu-director-beat.js?v=1.59.720';
 
 export const INTENT_PACES = Object.freeze(['慢热', '适中', '紧凑']);
 export const INTENT_FREQUENCIES = Object.freeze(['少', '适中', '多']);

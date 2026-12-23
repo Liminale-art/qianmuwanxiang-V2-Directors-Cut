@@ -53,7 +53,7 @@ try{
   for(const width of [320,360,430,1100]){
     await page.setViewportSize({width,height:850});
     await page.evaluate(()=>{coreadGuideStep=null;memory.spoilerProtection=true;calls.save=0;calls.imports=[];rerenderMore();});
-    assert.match(await page.locator('.sd-reader-center-book-copy small').textContent(),/12.5%.*3 条记忆.*2 条进度外隔离/);
+    assert.match(await page.locator('.sd-reader-center-book-copy small').textContent(),/12.5%.*3 条记忆.*2 条读到后才用/);
     assert.equal(await page.locator('.sd-reader-center-book-copy b').count(),1);
     await page.locator('.sd-reader-setup-guard').tap();
     assert.deepEqual(await page.evaluate(()=>[memory.spoilerProtection,calls.save]),[false,1]);
@@ -225,7 +225,7 @@ try{
     window.coreadOpenDictEntryDialog=async(...args)=>{if(args[3]?.tagName!=='BUTTON')throw Error('Dictionary editor must retain its originating button');calls.entries.push(args.slice(0,3));return false;};
     window.uid=()=> 'new-fixture';window.eval(functions);
     window.resetInject=()=>{
-      memory={guideSeen:true,moreTab:'inject',recallScanMessages:2,recentInject:1,recallCount:3,rerankTopN:4,
+      memory={guideSeen:true,moreTab:'inject',recallScanMessages:2,recentInject:1,recallCount:3,
         dictBooks:[{id:'default',name:'默认词册',pairs:{}},{id:'custom"',name:'自定义<&',pairs:{'关键词<&':['同义词<&']}}]};
       settings.enabled=true;settings.coread={memory};
       window.store={dictBound:[]};Object.assign(readerDialog,{bucket:'fixture::book',loaded:true,dictBound:[]});coreadCurrentDictId='custom"';window.promptAnswer=null;confirmAnswer=false;
@@ -246,7 +246,7 @@ try{
   for(const width of [320,360,430,1100]){
     await page.setViewportSize({width,height:850});await page.evaluate(()=>resetInject());
     assert.equal(await page.locator('[class*="sd-reader-mainline-"]').count(),0);
-    const fields=[['inj-recall','recallCount',-1,0],['inj-recent','recentInject',5,5],['inj-scan','recallScanMessages',99,50],['inj-reranktop','rerankTopN',-1,1]];
+    const fields=[['inj-recall','recallCount',-1,0],['inj-recent','recentInject',5,5],['inj-scan','recallScanMessages',99,50]];
     for(const [sel,key,value,expected]of fields){
       const node=page.locator('.sd-reader-'+sel);await node.evaluate(n=>{window.originalNumericInput=n;});
       const saves=await page.evaluate(()=>calls.save);await node.fill(String(value));
@@ -254,7 +254,7 @@ try{
       assert.equal(await node.evaluate(n=>n===originalNumericInput),true,'numeric typing must not replace the focused control');
     }
     await page.locator('.sd-reader-injrow').evaluate(n=>{n.closest('details').open=true;});
-    const boxes=await page.locator('.sd-reader-injslice,.sd-reader-dict-selector,.sd-reader-dict-row,.sd-reader-injrow,.sd-reader-scanbox').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {kind:n.className,x:r.x,right:r.right,width:r.width,overflow:n.scrollWidth-n.clientWidth};}));
+    const boxes=await page.locator('.sd-reader-injslice,.sd-reader-dict-selector,.sd-reader-dict-row,.sd-reader-injrow,.sd-reader-flow').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {kind:n.className,x:r.x,right:r.right,width:r.width,overflow:n.scrollWidth-n.clientWidth};}));
     for(const box of boxes)assert.ok(box.x>=0&&box.right<=width+1&&box.width>0&&box.overflow<=1,JSON.stringify({width,box}));
     await page.locator('.sd-reader-dict-selector').scrollIntoViewIfNeeded();await page.screenshot({path:fileURLToPath(new URL(`../dist/local-qa/coread-inject-${width}.png`,import.meta.url)),fullPage:true});
     await page.locator('.sd-reader-dict-booksel').selectOption('default');assert.equal(await page.locator('.sd-reader-dictbook-delbtn').count(),0);

@@ -245,7 +245,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
       plot: false,                  // 按情节问（R5）：检索已读内容代替整段可见正文
     },
     comic: {
-      visionApiProfileId: '',       // 漫画识图/对话图片共用的视觉模型预设
+      visionApiProfileId: '',       // 漫画识图/对话图片共用的视觉模型：千幕预设 id；'custom'＝memory.vision* 里的自定义接口
       pagesPerBatch: 3,             // 每批识别几页
       autoFollow: true,             // 跟读：读过的页自动识别
       reviewEachBatch: false,       // 每批保存前先弹出来给用户看一眼
@@ -295,6 +295,12 @@ export const DEFAULT_SETTINGS = Object.freeze({
       summaryModel: '',
       summaryModels: [],            // 拉取到的候选模型
       summaryProfiles: [],          // 总结接口预设 [{id,name,apiUrl,apiKey,model}]
+      // 识图接口：漫画与图片卡里选「自定义」时用（comic.visionApiProfileId === 'custom'）
+      visionApiUrl: '',
+      visionApiKey: '',
+      visionModel: '',
+      visionModels: [],
+      visionProfiles: [],           // 识图接口预设 [{id,name,apiUrl,apiKey,model}]
       summaryTemperature: 1,        // 蒸馏温度（默认1）
       summaryMaxTokens: 30000,      // 最大输出（默认30000·0=不限）
       summaryContextChars: 100000,  // 每批送去总结的字数上限，含提示词（默认100000·0=不限·非 0 时不低于 2000；只会让批次变多，不截断）
@@ -320,7 +326,6 @@ export const DEFAULT_SETTINGS = Object.freeze({
       stageKeep: 20,                // 每种来源最近多少条不合
       stageChars: 800,              // 每条阶段总结字数上限（超过 1.5 倍整条不收）
       spoilerProtection: true,      // 共读记忆防剧透：按每条切片形成时的阅读水位过滤后文章节（默认开）
-      rerankTopN: 4,               // 开重排档时召回候选重排后保留数（用户可改）
       // 词典册（手动别称词典·全局·可编辑·空也能建）：[{id,name,pairs:{标准词:[别称...]}}]。
       // 哪份伴读档案用哪些词册，记在档案自己的 dictBound 里（见 coreadBoundDicts），随档案走。
       dictBooks: [],

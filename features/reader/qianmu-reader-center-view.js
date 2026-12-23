@@ -1,11 +1,16 @@
 // Display-only center components; callers own reading boundaries, filtering and guide state.
+const share = (part, whole) => whole > 0 ? Math.max(0, Math.min(100, Math.round(part / whole * 100))) : 0;
+const meterBar = (part, whole) => `<span class="sd-reader-meter" aria-hidden="true"><i style="width:${share(part, whole)}%"></i></span>`;
+const countText = (n) => n >= 10000 ? `${(n / 10000).toFixed(1).replace(/\.0$/, '')} 万` : String(n);
+
 export function renderCoreadCenterStatusView({meta, progress, blocked, sliceCount}, htmlEscape) {
   return `<section class="sd-reader-center-status">
     <div class="sd-reader-center-book">
       <span class="sd-reader-center-book-icon"><i class="fa-solid fa-book"></i></span>
       <span class="sd-reader-center-book-copy">
         <b>${meta ? `《${htmlEscape(meta.title || '未命名')}》` : '尚未打开书籍'}</b>
-        <small>已读 ${progress}% · ${sliceCount} 条记忆${blocked ? ` · ${blocked} 条进度外隔离` : ''}</small>
+        <small>已读 ${progress}% · ${sliceCount} 条记忆${blocked ? ` · ${blocked} 条读到后才用` : ''}</small>
+        ${meterBar(progress, 100)}
       </span>
     </div>
   </section>`;
@@ -70,21 +75,24 @@ export function renderCoreadPromptTabsView(tabs, active, htmlEscape) {
   return `<div class="sd-reader-sumtabs" role="group" aria-label="提示词分组">${tabs.map(([kind, label]) => `<button type="button" class="sd-reader-sumtab${kind === active ? ' active' : ''}" data-kind="${htmlEscape(kind)}" aria-pressed="${kind === active}">${htmlEscape(label)}</button>`).join('')}</div>`;
 }
 
-// 记忆档案页顶部：书名、数字（记忆／待总结对话／待总结字；有隔离时多一格）、两个自动开关、关联伴读，阶段总结没合成时写明原因并可重试。
-// pendingChars 为 null（漫画）时不显示待总结字；autoText 为 null（漫画）时不显示「自动总结正文」。
-export function renderCoreadMemoryOverviewView({curBook, msgsLen, cursor, memoryCount, pendingN, pendingChars = null, blockedN = 0,
+// 记忆档案页顶部：对话与正文各整理了多少（进度条）、记忆条数（有读位外的、装了忆幕时各多一格）、两个自动开关、关联伴读；
+// 阶段总结没合成时写明原因并可重试。pendingChars 为 null（漫画）时没有正文进度；autoText 为 null（漫画）时没有「自动总结正文」。
+export function renderCoreadMemoryOverviewView({msgsLen, cursor, memoryCount, pendingChars = null, readChars = 0, blockedN = 0,
   linkAvailable, linked, targetClass, autoDialog, autoText = null, stageFailure = ''}, htmlEscape) {
   const stat = (value, label, cls = '') => `<span${cls ? ` class="${cls}"` : ''}><b>${value}</b><small>${label}</small></span>`;
   const toggle = (cls, label, on) => `<div class="sd-reader-mrow"><span class="sd-reader-mrow-lab">${label}</span>${renderCoreadSwitchView(cls, on)}</div>`;
+  const meter = (label, done, total, unit) => `<div class="sd-reader-memory-meter"><span>${label}</span>${meterBar(done, total)}<small>${total ? `已整理 ${countText(done)} / ${countText(total)} ${unit}` : '还没有'}</small></div>`;
+  const read = Math.max(0, Math.floor(readChars));
   return `
     <section class="sd-reader-memory-overview${targetClass}">
-      <div class="sd-reader-memory-title"><span><i class="fa-solid fa-book-bookmark"></i></span><div><b>${curBook ? `《${htmlEscape(curBook.title || '未命名')}》` : '当前伴读档案'}</b><small>${msgsLen} 条对话 · 已整理 ${cursor} 条</small></div></div>
       <div class="sd-reader-memory-stats">
         ${stat(memoryCount, '记忆')}
-        ${stat(pendingN, '待总结对话')}
-        ${pendingChars == null ? '' : stat(pendingChars, '待总结字')}
-        ${blockedN ? stat(blockedN, '进度外隔离') : ''}
+        ${blockedN ? stat(blockedN, '读到后才用') : ''}
         ${linkAvailable ? stat(linked ? '已关联' : '未关联', '关联伴读', 'sd-reader-yimu-linkstat') : ''}
+      </div>
+      <div class="sd-reader-memory-meters">
+        ${meter('对话', Math.min(cursor, msgsLen), msgsLen, '条')}
+        ${pendingChars == null ? '' : meter('正文', Math.max(0, read - pendingChars), read, '字')}
       </div>
       <div class="sd-reader-memory-switches">
         ${toggle('sd-reader-autodistill-en', '自动总结对话', autoDialog)}
@@ -130,45 +138,56 @@ export function renderCoreadApiActionsView(kind) {
     </div>`;
 }
 
-export function renderCoreadInjectionRowsView({injected, recall}, htmlEscape, coreadSliceSourceClass, coreadSliceSourceLabel) {
-  const batchOf = (s) => s.compressed ? '合并' : (s.batch || '?');
-  // 锚定词高亮：用召回内核算出的真实 hits（已过同义词归一），非裸字符串匹配。近景切片是无条件注入·不算锚定·不高亮。
-  const kwTags = (h) => {
-    const anchorSet = new Set(h.recent ? [] : (h.hits || []));
-    return (h.slice.keywords || []).map((k) => `<span class="sd-reader-slice-key ${anchorSet.has(k) ? 'on' : ''}">${htmlEscape(k)}</span>`).join('');
-  };
-  // 切片来源徽标 HTML（三来源统一命名·同色系区分）
-  const srcBadge = (s) => `<span class="sd-reader-src-badge ${coreadSliceSourceClass(s)}">${coreadSliceSourceLabel(s)}</span>`;
-  // ① 实际注入：显完整总结全文（来源徽标 + 近景/检索通道标）
-  const injCards = injected.length
-    ? injected.map((h) => `
-      <div class="sd-reader-injslice inj">
-        <div class="sd-reader-injslice-head"><span class="sd-reader-slice-batch">#${batchOf(h.slice)}</span>${srcBadge(h.slice)}<span class="sd-reader-injslice-tag${h.recent ? ' recent' : ''}">${h.recent ? '近景' : '检索'}</span></div>
-        <div class="sd-reader-injslice-full">${htmlEscape(h.slice.summary || '')}</div>
-        <div class="sd-reader-injslice-keys">${kwTags(h)}</div>
-      </div>`).join('')
-    : '<div class="sd-reader-mempty">尚无注入记录</div>';
+const sourceBadge = (slice, cards) => `<span class="sd-reader-src-badge ${cards.sourceClass(slice)}">${cards.sourceLabel(slice)}</span>`;
+const wordChips = (words, htmlEscape) => words.map((k) => `<span class="sd-reader-slice-key on">${htmlEscape(k)}</span>`).join('');
+const clockText = (at) => { const d = new Date(at), pad = (n) => String(n).padStart(2, '0'); return `${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 
-  // ② 召回候选：编号 + 来源徽标 + 关键词（锚定词点亮）+ 命中数 + 分数
-  const candRows = recall.length
-    ? recall.map((h) => `
-      <div class="sd-reader-injrow">
-        <span class="sd-reader-slice-batch">#${batchOf(h.slice)}</span>
-        ${srcBadge(h.slice)}
-        <span class="sd-reader-injrow-keys">${kwTags(h)}</span>
-        <span class="sd-reader-injrow-score">命中 ${h.hits.length} · 分 ${(h.score || 0).toFixed(2)}</span>
-      </div>`).join('')
-    : '<div class="sd-reader-mempty">无候选。</div>';
-
-  return {injCards, candRows};
+// 上一轮：几个数一眼看清从多少条里带了哪些，下面每条写明为什么带上它。flow 是生成那一刻记下的数，早先的记录没有就不显示。
+export function renderCoreadLastInjectionView({last, injected, targetClass}, cards, htmlEscape) {
+  const flow = last?.flow || {}, step = (n, label, cls = '') => `<span class="sd-reader-flow-step${cls}"><b>${n}</b><small>${label}</small></span>`;
+  const chars = injected.reduce((sum, h) => sum + String(h.slice.summary || '').length, 0);
+  const steps = [Number.isFinite(flow.total) ? step(flow.total, '全部记忆') : '', Number.isFinite(flow.usable) && flow.usable !== flow.total ? step(flow.usable, '读到这里可用') : '',
+    Number.isFinite(flow.matched) ? step(flow.matched, '和话题有关') : '', step(injected.length, '带给书友', ' is-final')].filter(Boolean);
+  const note = [flow.vectorNote ? `向量没有参与：${flow.vectorNote}` : '', flow.rerankNote ? `重排没有参与：${flow.rerankNote}` : ''].filter(Boolean);
+  const facts = [chars ? `约 ${chars} 字` : '', flow.linked ? `另带忆幕故事记忆约 ${flow.linked} 字` : '', flow.vector ? '向量已参与' : '', flow.rerank ? '已重排' : ''].filter(Boolean);
+  const why = (h) => h.recent ? '<span class="sd-reader-inj-why">最近的记忆，每次都带</span>'
+    : `<span class="sd-reader-inj-why">${h.hits.length ? '提到了' : '内容相近'}</span>${wordChips(h.hits, htmlEscape)}${[Number.isFinite(h.near) ? `相似 ${h.near.toFixed(2)}` : '', Number.isFinite(h.rerank) ? `重排 ${h.rerank.toFixed(2)}` : ''].filter(Boolean).map((t) => `<span class="sd-reader-inj-why">${t}</span>`).join('')}`;
+  return `
+    <section class="sd-reader-mcard sd-reader-inj-last${targetClass}">
+      <div class="sd-reader-mcard-head"><i class="fa-solid fa-clock-rotate-left"></i> 上一轮${last?.at ? `<small class="sd-reader-inj-time">${clockText(last.at)}</small>` : ''}</div>
+      ${last ? `<div class="sd-reader-flow">${steps.join('<i class="fa-solid fa-chevron-right" aria-hidden="true"></i>')}</div>` : ''}
+      ${facts.length ? `<div class="sd-reader-inj-facts">${facts.join(' · ')}</div>` : ''}
+      ${note.map((text) => `<div class="sd-reader-inj-note"><i class="fa-solid fa-triangle-exclamation"></i>${htmlEscape(text)}</div>`).join('')}
+      <div class="sd-reader-injslices">${injected.length ? injected.map((h) => `
+        <article class="sd-reader-injslice inj">
+          <div class="sd-reader-injslice-head">${sourceBadge(h.slice, cards)}<button type="button" class="sd-reader-inj-jump" data-id="${htmlEscape(h.slice.id)}" title="在记忆里查看此条" aria-label="在记忆里查看此条"><i class="fa-solid fa-eye"></i></button></div>
+          <div class="sd-reader-injslice-full">${htmlEscape(h.slice.summary || '')}</div>
+          <div class="sd-reader-injslice-keys">${why(h)}</div>
+        </article>`).join('') : `<div class="sd-reader-mempty">${last ? '这一轮没有带记忆' : '尚无注入记录'}</div>`}</div>
+    </section>`;
 }
 
-export function renderCoreadInjectionAnchorsView(roundAnchors, htmlEscape) {
-  const anchorBar = roundAnchors.length
-    ? `<div class="sd-reader-anchorbar"><span class="sd-reader-anchorbar-lab">本轮关键词</span>${roundAnchors.map((k) => `<span class="sd-reader-slice-key on">${htmlEscape(k)}</span>`).join('')}</div>`
-    : '<div class="sd-reader-anchorbar sd-muted">本轮没有命中切片关键词。</div>';
-
-  return anchorBar;
+const PREVIEW_ROWS = 12;
+// 现在开口：按关键词预估接着聊会想起哪些。前几条打勾的是会带上的，条越长越贴近话题。
+export function renderCoreadInjectionPreviewView({recent, recall, words, recallCount, vectorEnabled}, cards, htmlEscape) {
+  const top = Math.max(0, ...recall.map((h) => h.score || 0));
+  const row = (h, on, bar) => `
+      <div class="sd-reader-injrow${on ? ' is-on' : ''}">
+        <i class="fa-solid ${on ? 'fa-circle-check' : 'fa-circle-minus'}" aria-label="${on ? '会带上' : '不带'}"></i>
+        <span class="sd-reader-injrow-main"><span class="sd-reader-injrow-text">${htmlEscape(String(h.slice.summary || '').slice(0, 60))}</span>${bar}</span>
+        ${sourceBadge(h.slice, cards)}
+      </div>`;
+  const rows = [...recent.map((h) => row(h, true, '<small>最近的记忆</small>')),
+    ...recall.slice(0, PREVIEW_ROWS).map((h, i) => row(h, i < recallCount, meterBar(h.score || 0, top)))];
+  const rest = recall.length - PREVIEW_ROWS;
+  return `
+    <details class="sd-reader-mcard" data-keep-open="inj-preview"${cards.open('inj-preview') ? ' open' : ''}>
+      <summary class="sd-reader-mcard-head"><i class="fa-solid fa-comment-dots"></i> 现在开口<span class="sd-reader-inj-tag">会带 ${recent.length + Math.min(recallCount, recall.length)} 条</span></summary>
+      ${vectorEnabled ? '<div class="sd-reader-inj-facts">按关键词预估，实际还会参考向量</div>' : ''}
+      ${words.length ? `<div class="sd-reader-anchorbar"><span class="sd-reader-anchorbar-lab">聊到了</span>${wordChips(words, htmlEscape)}</div>` : ''}
+      <div class="sd-reader-injrows">${rows.join('') || '<div class="sd-reader-mempty">没有会想起的记忆</div>'}</div>
+      ${rest > 0 ? `<div class="sd-reader-inj-facts">还有 ${rest} 条不太相关</div>` : ''}
+    </details>`;
 }
 
 export function renderCoreadInjectionDictionaryView({curBook, curBound, isDefaultBook, dictOptions}, htmlEscape) {
@@ -206,47 +225,17 @@ export function renderCoreadInjectionDictionaryView({curBook, curBound, isDefaul
   return dictBody;
 }
 
-export function renderCoreadInjectionPanelView({injectedCount, hasLastInjection, injCards, blockedCount, config, scanN, dictPairCount, curBound, dictBody, scanText, anchorBar, candidateCount, candRows, targetClass}, htmlEscape) {
+export function renderCoreadInjectionSettingsView({recentInject, recallCount, scanN, dictPairCount, curBound, dictBody}, cards) {
+  const num = (label, cls, value, min, max = '') => `<div class="sd-reader-mrow"><span class="sd-reader-mrow-lab">${label}</span><input type="number" class="sd-reader-minput sd-reader-num-narrow ${cls}" min="${min}"${max ? ` max="${max}"` : ''} step="1" value="${value}"></div>`;
   return `
-    <details class="sd-reader-mcard${targetClass}" open>
-      <summary class="sd-reader-mcard-head"><i class="fa-solid fa-syringe"></i> 实际注入 <span class="sd-reader-inj-tag">${injectedCount} 条</span>${hasLastInjection ? `<span class="sd-reader-inj-tag">最近一次·伴读对话</span>` : ''}</summary>
-      <div class="sd-reader-injslices">${injCards}</div>
-    </details>
     <div class="sd-reader-mcard">
-      <div class="sd-reader-mcard-head"><i class="fa-solid fa-sliders"></i> 注入设置</div>
-      ${blockedCount ? `<div class="sd-reader-mhint"><i class="fa-solid fa-shield-halved"></i> 当前已隔离 ${blockedCount} 条超过阅读进度的记忆；它们仍保存在档案中，读到相应位置后自动恢复。</div>` : ''}
-      <div class="sd-reader-mrow"><span class="sd-reader-mrow-lab">检索命中注入数</span><input type="number" class="sd-reader-minput sd-reader-num-narrow sd-reader-inj-recall" min="0" step="1" value="${config.recallCount}"></div>
-      <div class="sd-reader-mrow"><span class="sd-reader-mrow-lab">近景切片注入数</span><input type="number" class="sd-reader-minput sd-reader-num-narrow sd-reader-inj-recent" min="0" step="1" value="${config.recentInject}"></div>
-      <div class="sd-reader-mrow"><span class="sd-reader-mrow-lab">语境扫描对话条数</span><input type="number" class="sd-reader-minput sd-reader-num-narrow sd-reader-inj-scan" min="1" max="50" step="1" value="${scanN}"></div>
-      <div class="sd-reader-mrow"><span class="sd-reader-mrow-lab">重排后保留数</span><input type="number" class="sd-reader-minput sd-reader-num-narrow sd-reader-inj-reranktop" min="1" step="1" value="${config.rerankTopN}"></div>
+      <div class="sd-reader-mcard-head"><i class="fa-solid fa-sliders"></i> 每次带多少</div>
+      ${num('最近的记忆（条）', 'sd-reader-inj-recent', recentInject, 0)}
+      ${num('和话题有关的记忆（条）', 'sd-reader-inj-recall', recallCount, 0)}
+      ${num('话题看最近几条对话', 'sd-reader-inj-scan', scanN, 1, 50)}
     </div>
-    <details class="sd-reader-mcard" open>
+    <details class="sd-reader-mcard" data-keep-open="inj-dict"${cards.open('inj-dict') ? ' open' : ''}>
       <summary class="sd-reader-mcard-head"><i class="fa-solid fa-book-bookmark"></i> 检索词典 <span class="sd-reader-inj-tag">${dictPairCount}</span><span class="sd-reader-inj-tag${curBound ? ' on' : ''}">${curBound ? '已绑定' : '未绑定'}</span></summary>
       ${dictBody}
-    </details>
-    <details class="sd-reader-mcard">
-      <summary class="sd-reader-mcard-head">
-        <i class="fa-solid fa-diagram-project"></i> 召回管线
-        <span class="sd-reader-inj-tag${config.vectorEnabled ? ' on' : ''}">向量</span>
-        <span class="sd-reader-inj-tag${config.rerankEnabled ? ' on' : ''}">重排</span>
-      </summary>
-      <div class="sd-reader-pipe-step">
-        <div class="sd-reader-pipe-lab"><i class="fa-solid fa-magnifying-glass"></i> ① 语境扫描（最近 ${scanN} 条对话）</div>
-        <div class="sd-reader-scanbox">${htmlEscape(scanText)}</div>
-      </div>
-      <div class="sd-reader-pipe-step">
-        <div class="sd-reader-pipe-lab"><i class="fa-solid fa-anchor"></i> ② 关键词锚定</div>
-        ${anchorBar}
-      </div>
-      <div class="sd-reader-pipe-step">
-        <div class="sd-reader-pipe-lab"><i class="fa-solid fa-vector-square"></i> ③ 向量召回 <span class="sd-reader-inj-tag${config.vectorEnabled ? ' on' : ''}">向量</span></div>
-      </div>
-      <div class="sd-reader-pipe-step">
-        <div class="sd-reader-pipe-lab"><i class="fa-solid fa-arrow-down-wide-short"></i> ④ 重排精排 <span class="sd-reader-inj-tag${config.rerankEnabled ? ' on' : ''}">重排</span></div>
-      </div>
-      <div class="sd-reader-pipe-step">
-        <div class="sd-reader-pipe-lab"><i class="fa-solid fa-list-check"></i> ⑤ 召回候选（${candidateCount}）</div>
-        <div class="sd-reader-injrows">${candRows}</div>
-      </div>
     </details>`;
 }

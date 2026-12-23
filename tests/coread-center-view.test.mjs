@@ -7,7 +7,7 @@ test('book status preserves read-boundary precedence and passes the original mem
   const html=c.renderCoreadCenterStatus(memory);
   assert.deepEqual(trace.map(x=>x[0]),['meta','safe']);assert.equal(trace[1][1],c.readerDialog.slices);
   assert.equal(trace[1][2],c.readerDialog.readBoundary);assert.equal(trace[1][3],memory);
-  assert.match(html,/Book&lt;&amp;/);assert.match(html,/已读 12.5% · 3 条记忆 · 2 条进度外隔离/);
+  assert.match(html,/Book&lt;&amp;/);assert.match(html,/已读 12.5% · 3 条记忆 · 2 条读到后才用/);
   assert.doesNotMatch(html,/sd-reader-spoiler-filter/);assert.equal(JSON.stringify(c.readerDialog),before);
 });
 
@@ -18,7 +18,7 @@ test('status fallback and progress formatting remain bounded without fabricating
     c.readerDialog.readBoundary={progress};assert.match(c.renderCoreadCenterStatus({}),new RegExp(`已读 ${String(expected).replace('.','\\.')}%`));
   }
   inputs.meta=null;c.readerDialog.slices=null;c.readerDialog.readBoundary={};inputs.safe=[];
-  const empty=c.renderCoreadCenterStatus({});assert.match(empty,/尚未打开书籍/);assert.match(empty,/已读 0% · 0 条记忆/);assert.doesNotMatch(empty,/进度外隔离/);
+  const empty=c.renderCoreadCenterStatus({});assert.match(empty,/尚未打开书籍/);assert.match(empty,/已读 0% · 0 条记忆/);assert.doesNotMatch(empty,/读到后才用/);
   inputs.meta={title:'',progress:0};assert.match(c.renderCoreadCenterStatus({}),/《未命名》/);
 });
 

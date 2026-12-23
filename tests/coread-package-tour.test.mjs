@@ -27,7 +27,7 @@ assert.match(importBlock, /confirmDialog\('恢复伴读数据', coreadPackageRes
 assert.match(packageData, /同编号内容会被覆盖。`/, '导入确认一句话说明覆盖范围');
 assert.match(store, /export async function listReaderImages[\s\S]*export async function putReaderImageByKey[\s\S]*export async function listReaderVectorKeys/, '存储层必须支持媒体与向量整包迁移');
 
-assert.match(centerView, /<div class="sd-reader-mempty">尚无注入记录<\/div>/, '实际注入空态必须使用精简文案');
+assert.match(centerView, /'尚无注入记录'/, '实际注入空态必须使用精简文案');
 const setup = source.slice(source.indexOf('function renderCompanionSetupBody'), source.indexOf('function renderReaderVoiceClips'));
 assert.match(setup, /对话与可见范围[\s\S]*renderCoreadPackBar\(\)/, '伴读数据打包必须位于伴读设定末尾');
 assert.match(centerView, /<b>伴读数据打包<\/b>/, '数据迁移入口必须命名为伴读数据打包');

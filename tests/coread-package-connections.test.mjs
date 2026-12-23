@@ -34,7 +34,7 @@ test('a deeply nested record no longer forces a preservation copy: the package d
 
 function settings(){
   return {books:[],collections:[{id:'collection',name:'fixture'}],enabled:true,fontSize:16,assistant:{apiProfileId:'local-assistant'},comic:{visionApiProfileId:'local-vision'},
-    memory:{dialogProvider:'sillytavern',dialogApiProfileId:'local-dialog',...Object.fromEntries(['vector','rerank','summary'].flatMap(kind=>[
+    memory:{dialogProvider:'sillytavern',dialogApiProfileId:'local-dialog',...Object.fromEntries(['vector','rerank','summary','vision'].flatMap(kind=>[
       [kind+'ApiUrl','https://local.invalid'],[kind+'ApiKey','synthetic-key'],[kind+'Model','local-model'],[kind+'Models',['local-model']],
       [kind+'Profiles',[{id:'local',apiUrl:'https://local.invalid',apiKey:'synthetic-profile'}]],[kind+'ProfileSel','local']]))}};
 }
@@ -42,7 +42,7 @@ test('reader import preserves each recipient connection group and cannot transfe
   const local=settings(),before=structuredClone(local),e=fixture(local),incoming=settings();
   incoming.fontSize=20;incoming.enabled=false;
   incoming.assistant.apiProfileId='foreign';incoming.comic.visionApiProfileId='foreign';incoming.memory.dialogProvider='external';incoming.memory.dialogApiProfileId='foreign';
-  for(const kind of ['vector','rerank','summary']){
+  for(const kind of ['vector','rerank','summary','vision']){
     incoming.memory[kind+'ApiUrl']='https://other.invalid';incoming.memory[kind+'ApiKey']='incoming-placeholder';
     incoming.memory[kind+'Profiles']=[{id:'different',apiUrl:'https://other.invalid'}];incoming.memory[kind+'ProfileSel']='different';
   }
