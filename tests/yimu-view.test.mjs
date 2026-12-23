@@ -1080,57 +1080,65 @@ test('retrieval page sits between memory and settings and reports planned vector
     const visible = () => f.all().filter(n => n.className === 'ym-page' && !n.hidden).map(n => n.dataset.page);
     f.get('检索').click();
     assert.deepEqual(visible(), ['retrieval']);
-    assert.match(f.document.body.textContent, /检查链路/);
+    assert.equal(f.document.querySelector('.ym-retrieval-status-card').getAttribute('aria-label'), '检查链路');
     assert.match(f.document.body.textContent, /向量/);
-    assert.match(f.document.body.textContent, /关键词召回/);
-    assert.match(f.document.body.textContent, /向量索引/);
+    assert.match(f.document.body.textContent, /已向量化 0／0/);
+    assert.doesNotMatch(f.document.body.textContent, /向量索引|检查链路|当前默认候选路径/);
     assert.match(f.document.body.textContent, /暂无候选记录/);
     assert.deepEqual(f.calls, []);
     f.get('设置').click(); assert.deepEqual(visible(), ['settings']);
 });
 
-test('keyword recall reads 可召回 and never mentions source recall in its row', t => {
-    for (const sourceRecall of [false, true]) {
-        const f = fixture({ retrieval: { mode: 'lexical', sourceRecall, vector: { status: 'disabled' }, rerank: { status: 'disabled' }, candidates: [] } });
-        f.view.open(); f.get('检索').click();
-        const row = f.document.querySelector('.ym-retrieval-status-row');
-        assert.equal(row.textContent, '关键词召回可召回当前默认候选路径');
-        assert.equal(row.querySelector('.ym-retrieval-badge').dataset.tone, 'ready');
-        assert.doesNotMatch(f.document.querySelector('.ym-retrieval-status-card').textContent, /原文回查/);
-        f.view.destroy();
-    }
+const chainOf = f => {
+    const card = f.document.querySelector('.ym-retrieval-status-card');
+    return { card, steps: card.querySelectorAll('.ym-retrieval-step'), issues: card.querySelectorAll('.ym-retrieval-issue').filter(node => !node.hidden) };
+};
+const liveApi = () => {
+    const ctx = { extensionSettings: { yimu: {} }, async saveSettingsDebounced() {} }, api = createApiSettings({ getContext: () => ctx });
+    return { ...api, vectorRead: () => ({ apiUrl: 'https://vector.example/v1', model: 'fixture' }), rerankRead: () => ({ apiUrl: 'https://rerank.example/v1', model: 'fixture' }) };
+};
+const retrievalDefaults = { revision: 0, values: { recent: 5, trigger: 4000, batch: 6000, budget: 0, preference: '', profileId: '', model: '', vectorEnabled: true, rerankEnabled: true } };
+
+test('检查链路：三个节点连成一条，正常时只有节点名和状态色，不写注释', t => {
+    const f = fixture({ defaults: retrievalDefaults, retrieval: { mode: 'lexical', vector: { status: 'ready' }, rerank: { status: 'ready' }, candidates: [] } }, null, { connectionApi: liveApi() });
+    t.after(() => f.view.destroy()); f.view.open(); f.get('检索').click();
+    const { card, steps, issues } = chainOf(f);
+    assert.deepEqual(steps.map(step => step.textContent), ['关键词', '向量', '重排']);
+    assert.deepEqual(steps.map(step => step.dataset.tone), ['ready', 'ready', 'ready']);
+    assert.equal(issues.length, 0); assert.equal(card.textContent, '关键词向量重排');
+    assert.equal(steps[1].getAttribute('aria-label'), '向量：已接入候选发现', '状态不只靠颜色，读屏能读到');
 });
 
-test('vector and rerank rows map runtime reasons to one short clause per status', t => {
-    const reasons = { vector: '尚未配置向量候选接口，已回退关键词召回', rerank: '尚未配置重排候选接口，已保留当前顺序' };
-    const cases = [
-        ['unavailable', '未配置向量接口，已回退关键词召回', '未配置重排接口，保留原顺序', '不可用'],
-        ['error', '向量请求失败，已回退关键词召回', '重排请求失败，保留原顺序', '不可用'],
-        ['ready', '已接入候选发现', '已接入排序', '可用'],
-    ];
-    for (const [status, vectorText, rerankText, badge] of cases) {
-        const f = fixture({ retrieval: { mode: 'lexical', vector: { status, reason: reasons.vector }, rerank: { status, reason: reasons.rerank }, candidates: [] } });
-        f.view.open(); f.get('检索').click();
-        const [, vector, rerank] = f.document.querySelector('.ym-retrieval-status-card').querySelectorAll('.ym-retrieval-status-row');
-        assert.equal(vector.querySelector('.ym-retrieval-status-detail').textContent, vectorText);
-        assert.equal(rerank.querySelector('.ym-retrieval-status-detail').textContent, rerankText);
-        assert.equal(vector.querySelector('.ym-retrieval-badge').textContent, badge);
-        for (const text of [vectorText, rerankText]) assert.ok(text.replace(/[，,]/g, '').length <= 16, text);
-        assert.doesNotMatch(f.document.querySelector('.ym-retrieval-status-card').textContent, /尚未配置/);
-        f.view.destroy();
-    }
+test('检查链路：出问题的节点变色并出一行带原话的小字，点一下展开；关掉的不翻旧账', t => {
+    const f = fixture({ defaults: retrievalDefaults, retrieval: { mode: 'lexical', vector: { status: 'error', reason: '余额不足' }, rerank: { status: 'ready' }, candidates: [] },
+        lastUsed: { entries: [], tokens: 0, semantic: true, rerank: false, rerankNote: '没在限时内返回，本轮不重排' } }, null, { connectionApi: liveApi() });
+    t.after(() => f.view.destroy()); f.view.open(); f.get('检索').click();
+    let { steps, issues } = chainOf(f);
+    assert.deepEqual(steps.map(step => step.dataset.tone), ['ready', 'error', 'planned']);
+    assert.deepEqual(issues.map(node => node.textContent), ['向量：向量请求失败，已回退关键词召回（余额不足）', '重排：上一轮未参与，没在限时内返回，本轮不重排']);
+    assert.equal(issues[0].getAttribute('aria-expanded'), 'false'); issues[0].click(); assert.equal(issues[0].getAttribute('aria-expanded'), 'true');
+    f.render({ defaults: { ...retrievalDefaults, values: { ...retrievalDefaults.values, vectorEnabled: false, rerankEnabled: false } } });
+    ({ steps, issues } = chainOf(f));
+    assert.deepEqual(steps.map(step => step.dataset.tone), ['ready', 'off', 'off']); assert.equal(issues.length, 0);
 });
 
-test('with no summary result to report, the vector and rerank rows state what is true right now', t => {
-    // 这个夹具没接连接设置：向量默认开着但接口没填，重排没开。
-    const idle = fixture({ retrieval: { mode: 'lexical', vector: { status: 'planned' }, rerank: { status: 'planned' }, candidates: [] } });
-    t.after(() => idle.view.destroy()); idle.view.open(); idle.get('检索').click();
-    const [, vector, rerank] = idle.document.querySelector('.ym-retrieval-status-card').querySelectorAll('.ym-retrieval-status-row');
-    assert.equal(vector.querySelector('.ym-retrieval-status-detail').textContent, '接口未填');
-    assert.equal(vector.querySelector('.ym-retrieval-badge').textContent, '不可用');
-    assert.equal(rerank.querySelector('.ym-retrieval-status-detail').textContent, '未启用');
-    assert.equal(rerank.querySelector('.ym-retrieval-badge').textContent, '未启用');
-    assert.doesNotMatch(idle.document.querySelector('.ym-retrieval-status-card').textContent, /等待本轮整理|待接入/);
+test('检查链路：没填接口时，默认开着的向量只显示为未启用，自己打开的重排才提示', t => {
+    const f = fixture({ defaults: retrievalDefaults, retrieval: { mode: 'lexical', vector: { status: 'unavailable' }, rerank: { status: 'unavailable' }, candidates: [] } });
+    t.after(() => f.view.destroy()); f.view.open(); f.get('检索').click();
+    const { steps, issues } = chainOf(f);
+    assert.deepEqual(steps.map(step => step.dataset.tone), ['ready', 'off', 'planned']);
+    assert.deepEqual(issues.map(node => node.textContent), ['重排：接口未填']);
+});
+
+test('向量索引卡：操作收在「更多」里，点开向下展开、再点收起；同步与重建图标不同', t => {
+    const f = fixture(); t.after(() => f.view.destroy()); f.view.open(); f.get('检索').click();
+    const more = f.get('更多向量操作'), actions = f.document.querySelector('.ym-retrieval-index-actions');
+    assert.equal(actions.hidden, true); assert.equal(more.getAttribute('aria-expanded'), 'false');
+    more.click(); assert.equal(actions.hidden, false); assert.equal(more.getAttribute('aria-expanded'), 'true');
+    f.render({}); assert.equal(actions.hidden, false, '重画不会把展开的收起来');
+    const glyph = label => f.get(label).querySelector('.ym-icon').attrs['data-ym-icon'];
+    assert.deepEqual([glyph('同步'), glyph('重建')], ['refresh', 'rebuild']);
+    more.click(); assert.equal(actions.hidden, true);
 });
 
 test('retrieval timeout is shown as one shared account control and saves in seconds', async t => {
@@ -1407,7 +1415,7 @@ test('the paired update notice is visible in settings without leaking a memory n
     view.render(state({document:{...state().document,entries:[entry({candidate:{text:'新稿'}})]},status:'两版记忆，请确认采用哪一版'}));
     d.get('设置').click();const notice=d.document.querySelector('.ym-status');assert.equal(notice.hidden,true);
     d.document.querySelector('.ym-version-tag').click();await d.flush();
-    assert.equal(notice.hidden,false);assert.equal(notice.textContent,'忆幕前端 v0.8.112 随千幕一起更新：在 ST 里更新千幕即可；服务端有变更时，设置页会提示用后端更新命令补齐。');assert.equal(requests.length,0);assert.deepEqual(actions,[]);
+    assert.equal(notice.hidden,false);assert.equal(notice.textContent,'忆幕前端 v0.8.113 随千幕一起更新：在 ST 里更新千幕即可；服务端有变更时，设置页会提示用后端更新命令补齐。');assert.equal(requests.length,0);assert.deepEqual(actions,[]);
     d.get('记忆').click();assert.equal(notice.hidden,true);d.get('设置').click();assert.equal(notice.hidden,false);
     view.render(state({document:{...state().document,entries:[entry({candidate:{text:'新稿'}})]},status:'两版记忆，请确认采用哪一版'}));
     assert.equal(notice.hidden,true);assert.doesNotMatch(notice.textContent,/两版/);
@@ -1540,7 +1548,7 @@ test('standalone manifest and styles stay within Yimu and include narrow-screen 
     const pkg = JSON.parse(await readFile(new URL('package.json', root), 'utf8'));
     const css = await readFile(new URL('style.css', root), 'utf8');
     assert.equal(manifest.generate_interceptor, 'yimuGenerationInterceptor');
-    assert.equal(manifest.js, `loader.mjs?v=${manifest.version}`); assert.equal(manifest.css, undefined, "样式表由入口按选中的那一份挂上"); assert.equal(manifest.version, '0.8.112'); assert.equal(pkg.version, '0.8.50');
+    assert.equal(manifest.js, `loader.mjs?v=${manifest.version}`); assert.equal(manifest.css, undefined, "样式表由入口按选中的那一份挂上"); assert.equal(manifest.version, '0.8.113'); assert.equal(pkg.version, '0.8.50');
     assert.match(css, /max-width: 480px/); assert.match(css, /100dvh/); assert.match(css, /overflow-wrap: anywhere/); assert.match(css, /prefers-reduced-motion/);
     assert.doesNotMatch(css, /(?:^|\n)(?:body|html|#chat|#send_form)\s*[{,]/);
     assert.match(css, /url\('\.\/logo\.svg'\)/);

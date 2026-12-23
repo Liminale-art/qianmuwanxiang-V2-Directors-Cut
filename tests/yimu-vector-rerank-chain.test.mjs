@@ -229,8 +229,9 @@ function retrievalPage(f) {
         onToggleVector: enabled => f.chatSettings({vectorEnabled: enabled}), onToggleRerank: enabled => f.chatSettings({rerankEnabled: enabled})});
     const nodes = () => page.all(view.element);
     const row = title => {
-        const name = nodes().find(node => node.className === 'ym-retrieval-status-name' && node.textContent === title), [, badge, detail] = name.parentNode.children;
-        return {badge: badge.textContent, detail: detail.textContent, hover: detail.title || ''};
+        const step = nodes().find(node => node.className === 'ym-retrieval-step' && node.textContent === title);
+        const issue = nodes().find(node => node.className === 'ym-retrieval-issue' && !node.hidden && node.textContent.startsWith(`${title}：`));
+        return {tone: step.dataset.tone, detail: step.title, issue: issue?.textContent || ''};
     };
     const toggle = label => nodes().find(node => node.attrs['aria-label'] === label);
     const byClass = name => nodes().find(node => node.className === name);
@@ -575,8 +576,8 @@ test('总结前：向量补进关键词找不到的旧切片，重排改变候�
 
     // 检索页显示同一份状态。
     const page = retrievalPage(f); page.render();
-    assert.deepEqual(page.row('向量'), {badge: '可用', detail: '已接入候选发现', hover: ''});
-    assert.deepEqual(page.row('重排'), {badge: '可用', detail: '已接入排序', hover: ''});
+    assert.deepEqual(page.row('向量'), {tone: 'ready', detail: '已接入候选发现', issue: ''});
+    assert.deepEqual(page.row('重排'), {tone: 'ready', detail: '已接入排序', issue: ''});
     assert.deepEqual(page.candidates(), reranked.shown);
     assert.equal(page.toggle('启用向量').checked, true); assert.equal(page.toggle('启用重排').checked, true);
 });
@@ -595,7 +596,7 @@ test('总结前：关键词候选已占满六条时，不向向量接口发请�
     assert.ok(result.retrieval.candidates.every(candidate => !/向量/.test(candidate.reason)));
     assert.equal(f.controller.state.error, '');
     const page = retrievalPage(f); page.render();
-    assert.deepEqual(page.row('向量'), {badge: '可用', detail: '关键词候选已满，本批没取向量', hover: ''}, '不显示成失败');
+    assert.deepEqual(page.row('向量'), {tone: 'ready', detail: '关键词候选已满，本批没取向量', issue: ''}, '不显示成失败');
 });
 
 test('总结前：重排只返回部分有效结果时，有效的排到前面，其余原样保留', async t => {
@@ -639,8 +640,8 @@ for (const [label, reply] of BAD_RERANK) {
         assert.equal(f.controller.state.error, '', '重排失败不算整理失败');
         assert.equal((await f.entries()).filter(entry => entry.source.start > SUMMARIZED).length, BATCH, '本批总结已保存');
         const page = retrievalPage(f); page.render();
-        assert.equal(page.row('重排').badge, '不可用'); assert.equal(page.row('重排').detail, '重排请求失败，保留原顺序');
-        assert.equal(page.row('重排').hover, result.retrieval.rerank.reason);
+        assert.equal(page.row('重排').tone, 'error');
+        assert.equal(page.row('重排').issue, `重排：重排请求失败，保留原顺序（${result.retrieval.rerank.reason}）`);
         // 下一批接口恢复后照常重排。
         f.net.rerank = null; f.net.relevance = {集市: 0.9};
         await f.extend(4);
@@ -672,7 +673,7 @@ for (const [label, reply] of BAD_CANDIDATE_VECTORS) {
         assert.equal(f.controller.state.error, '');
         assert.equal((await f.entries()).filter(entry => entry.source.start > SUMMARIZED).length, BATCH);
         const page = retrievalPage(f); page.render();
-        assert.deepEqual(page.row('向量'), {badge: '不可用', detail: '向量请求失败，已回退关键词召回', hover: result.retrieval.vector.reason});
+        assert.deepEqual(page.row('向量'), {tone: 'error', detail: '向量请求失败，已回退关键词召回', issue: `向量：向量请求失败，已回退关键词召回（${result.retrieval.vector.reason}）`});
     });
 }
 
@@ -713,7 +714,7 @@ for (const [label, kind] of [['向量', '/embeddings'], ['重排', '/rerank']]) 
         assert.notEqual(f.controller.state.retrieval.rerank.status, 'error');
         assert.equal((await f.entries()).filter(entry => entry.source.start > SUMMARIZED).length, 0);
         const page = retrievalPage(f); page.render();
-        assert.notEqual(page.row(label).badge, '不可用');
+        assert.notEqual(page.row(label).tone, 'error');
         // 之后再整理一次照常完成。
         f.net.embeddings = null; f.net.rerank = null;
         const result = await f.summarize();
@@ -745,7 +746,7 @@ test('检索页：界面开关经由同一个设置动作存为账户设置；�
     await f.host.connectionApi.updateVector({apiUrl: VECTOR_URL, apiKey: 'vector-fixture-key', model: 'synthetic-embedding'});
     const page = retrievalPage(f); page.render();
     assert.equal(page.toggle('启用向量').checked, true, '向量默认是开的');
-    assert.deepEqual(page.row('关键词召回'), {badge: '可召回', detail: '当前默认候选路径', hover: ''});
+    assert.deepEqual(page.row('关键词'), {tone: 'ready', detail: '正常', issue: ''});
     page.toggle('启用向量').checked = false;
     await page.toggle('启用向量').emit('change'); await f.flush(); page.render();
     assert.equal(f.controller.state.defaults.values.vectorEnabled, false);
@@ -760,8 +761,8 @@ test('检索页：界面开关经由同一个设置动作存为账户设置；�
     f.net.similarity = {灯塔: 0.9};
     await f.extend(4);
     await f.summarize(); page.render();
-    assert.equal(page.row('向量').badge, '可用');
-    assert.equal(page.row('重排').badge, '未启用');
+    assert.equal(page.row('向量').tone, 'ready');
+    assert.equal(page.row('重排').tone, 'off');
     assert.ok(page.candidates().includes('灯塔'));
 });
 
@@ -885,7 +886,7 @@ test('检索页：向量索引卡如实显示条数与状态；同步、清空�
     await f.controller.refresh(); await f.flush(); await indexReady(f); page.render();
     assert.equal(page.byClass('ym-retrieval-index-count').textContent, `已向量化 ${SUMMARIZED}／${SUMMARIZED}`);
     assert.equal(page.byClass('ym-retrieval-index-title').children[1].textContent, '已同步');
-    assert.equal(page.byClass('ym-retrieval-index-note').textContent, 'synthetic-embedding · 2 维');
+    assert.equal(page.byClass('ym-retrieval-index-title').children[1].title, 'synthetic-embedding · 2 维');
 
     await page.button('导出').emit('click'); await until(() => page.saved.length === 1, '导出文件');
     const exported = JSON.parse(page.saved[0].text);

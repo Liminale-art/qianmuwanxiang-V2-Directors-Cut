@@ -38,28 +38,52 @@ export function mountRetrievalView({ document = globalThis.document, vectorApi =
     };
     const root = el('section', 'ym-retrieval-page');
 
-    const statusCard = el('section', 'ym-card ym-retrieval-status-card');
-    statusCard.append(el('h3', '', '检查链路'));
-    const rows = new Map();
-    for (const [id, title] of [['lexical', '关键词召回'], ['vector', '向量'], ['rerank', '重排']]) {
-        const row = el('div', 'ym-retrieval-status-row');
-        const name = el('span', 'ym-retrieval-status-name', title);
-        const badge = el('span', 'ym-retrieval-badge');
-        const detail = el('span', 'ym-retrieval-status-detail');
-        row.append(name, badge, detail); statusCard.append(row); rows.set(id, { row, badge, detail });
+    // 检查链路：三个节点连成一条线，颜色与形状说状态；正常时不写字，有问题才在下面各出一行。
+    const statusCard = el('section', 'ym-card ym-retrieval-status-card'); statusCard.setAttribute('aria-label', '检查链路');
+    const chain = el('ol', 'ym-retrieval-chain'), issues = el('div', 'ym-retrieval-issues'); issues.setAttribute('role', 'status');
+    const issueLine = () => {
+        const node = el('button', 'ym-retrieval-issue'); node.type = 'button'; node.hidden = true;
+        node.setAttribute('aria-expanded', 'false');
+        node.addEventListener('click', () => { node.setAttribute('aria-expanded', String(node.getAttribute('aria-expanded') !== 'true')); });
+        return node;
+    };
+    const showIssue = (node, textValue, tone) => {
+        if (node.textContent !== textValue) { node.textContent = textValue; node.setAttribute('aria-expanded', 'false'); }
+        node.dataset.tone = tone; node.hidden = !textValue;
+    };
+    const steps = new Map();
+    for (const [id, title] of [['lexical', '关键词'], ['vector', '向量'], ['rerank', '重排']]) {
+        const step = el('li', 'ym-retrieval-step'), dot = el('span', 'ym-retrieval-dot'), issue = issueLine();
+        dot.setAttribute('aria-hidden', 'true');
+        step.append(dot, el('span', 'ym-retrieval-step-name', title));
+        chain.append(step); issues.append(issue); steps.set(id, { step, title, issue });
     }
+    statusCard.append(chain, issues);
+    const TONE_TEXT = { ready: '正常', planned: '未参与', error: '出错', off: '未启用' };
+    const setStep = (id, tone, detail = '', issueText = '') => {
+        const { step, title, issue } = steps.get(id);
+        step.dataset.tone = tone; step.title = detail || TONE_TEXT[tone];
+        step.setAttribute('aria-label', `${title}：${detail || TONE_TEXT[tone]}`);
+        showIssue(issue, issueText ? `${title}：${issueText}` : '', tone);
+    };
 
-    // 向量索引：这个聊天有多少条已经有向量，一眼看清；同步、重建、清空、导出导入都在这里，不必等下一轮生成。
-    const indexCard = el('section', 'ym-card ym-retrieval-index-card');
+    // 向量索引：条数与状态就是标题；同步、重建、导出导入、清空收在「更多」里，点开向下展开。
+    const indexCard = el('section', 'ym-card ym-retrieval-index-card'); indexCard.setAttribute('aria-label', '向量索引');
     const indexHeading = el('div', 'ym-retrieval-card-heading');
     const indexBadge = el('span', 'ym-retrieval-badge');
     const chatToggle = input('这个聊天用向量', 'checkbox'); chatToggle.className = 'ym-switch';
-    const indexTitle = el('div', 'ym-retrieval-index-title'); indexTitle.append(el('h3', '', '向量索引'), indexBadge);
-    indexHeading.append(indexTitle, chatToggle);
-    const indexCount = el('div', 'ym-retrieval-index-count');
+    const indexCount = el('h3', 'ym-retrieval-index-count');
+    const indexTitle = el('div', 'ym-retrieval-index-title'); indexTitle.append(indexCount, indexBadge);
+    const moreButton = runButton('更多向量操作', 'more', () => {
+        const open = indexActions.hidden;
+        indexActions.hidden = !open; moreButton.setAttribute('aria-expanded', String(open));
+    }, true);
+    moreButton.setAttribute('aria-expanded', 'false');
+    const indexTools = el('div', 'ym-retrieval-index-tools'); indexTools.append(moreButton, chatToggle);
+    indexHeading.append(indexTitle, indexTools);
     const indexBar = el('div', 'ym-retrieval-index-bar'), indexFill = el('span'); indexBar.append(indexFill);
-    const indexNote = el('div', 'ym-retrieval-index-note');
-    const indexActions = el('div', 'ym-retrieval-index-actions');
+    const indexIssue = issueLine();
+    const indexActions = el('div', 'ym-retrieval-index-actions'); indexActions.hidden = true;
     let indexBusy = false, lastState = {};
     const act = async (type, payload) => {
         if (!onVectorAction || indexBusy) return undefined;
@@ -83,7 +107,7 @@ export function mountRetrievalView({ document = globalThis.document, vectorApi =
         await act('vectorImport', { data });
     });
     const syncButton = runButton('同步', 'refresh', () => act('vectorSync'));
-    const rebuildButton = runButton('重建', 'refresh', () => act('vectorRebuild'));
+    const rebuildButton = runButton('重建', 'rebuild', () => act('vectorRebuild'));
     const clearButton = runButton('清空', 'trash', () => act('vectorClear'));
     const exportButton = runButton('导出', 'download', async () => {
         const data = await act('vectorExport');
@@ -92,8 +116,9 @@ export function mountRetrievalView({ document = globalThis.document, vectorApi =
         onNotice(`已导出 ${Object.keys(data.items).length} 条向量`, 'success');
     });
     const importButton = runButton('导入', 'upload', () => { if (!importFile.disabled) importFile.click(); });
-    indexActions.append(syncButton, rebuildButton, clearButton, exportButton, importButton, importFile);
-    indexCard.append(indexHeading, indexCount, indexBar, indexNote, indexActions);
+    clearButton.className += ' ym-retrieval-clear';
+    indexActions.append(syncButton, rebuildButton, exportButton, importButton, clearButton, importFile);
+    indexCard.append(indexHeading, indexBar, indexIssue, indexActions);
     chatToggle.addEventListener('change', async () => {
         const on = chatToggle.checked;
         if (await act('vectorChat', { off: !on }) === undefined) chatToggle.checked = !on;
@@ -291,15 +316,10 @@ export function mountRetrievalView({ document = globalThis.document, vectorApi =
     candidatesCard.append(candidatesTitle, candidatesList, candidatesEmpty);
     root.append(indexCard, statusCard, vector.card, rerank.card, timeoutCard, candidatesCard);
 
-    const statusText = (badge, tone, detailText, readyLabel = '可用') => {
-        badge.textContent = tone === 'ready' ? readyLabel : tone === 'planned' ? '待接入' : tone === 'off' ? '未启用' : '不可用';
-        badge.dataset.tone = tone;
-        return detailText;
-    };
-    // 总结那一轮的候选发现结果：一行一句，服务商的原话留在悬停里。
+    // 总结那一轮的候选发现结果：一行一句，后面跟服务商的原话。
     const DETAILS = {
-        vector: { ready: '已接入候选发现', skipped: '关键词候选已满，本批没取向量', unavailable: '未配置向量接口，已回退关键词召回', error: '向量请求失败，已回退关键词召回' },
-        rerank: { ready: '已接入排序', unavailable: '未配置重排接口，保留原顺序', error: '重排请求失败，保留原顺序' },
+        vector: { ready: '已接入候选发现', skipped: '关键词候选已满，本批没取向量', error: '向量请求失败，已回退关键词召回' },
+        rerank: { ready: '已接入排序', error: '重排请求失败，保留原顺序' },
     };
     const sourceText = candidate => {
         const start = Number.isSafeInteger(candidate?.start) ? candidate.start : null;
@@ -312,13 +332,13 @@ export function mountRetrievalView({ document = globalThis.document, vectorApi =
         const index = state.vectorIndex || {}, hasChat = Boolean(state.document), vectorConfig = vectorApi?.vectorRead?.() || {};
         const chatOff = hasChat && vectorApi?.vectorChatOff?.(state.document.binding) === true;
         const [badgeText, badgeTone] = INDEX_BADGE[chatOff ? 'off' : index.status] || INDEX_BADGE.idle;
-        indexBadge.textContent = badgeText; indexBadge.dataset.tone = badgeTone;
+        indexBadge.textContent = badgeText; indexBadge.dataset.tone = badgeTone; indexBadge.hidden = !hasChat;
         const total = Number.isSafeInteger(index.total) ? index.total : 0, indexed = Math.min(total, Number.isSafeInteger(index.indexed) ? index.indexed : 0);
         indexCount.textContent = hasChat ? `已向量化 ${indexed}／${total}` : '未打开聊天';
         indexFill.style.width = `${total ? Math.round(indexed / total * 100) : 0}%`;
-        indexBar.hidden = !hasChat || !total;
-        const note = index.error || (index.refused ? `${index.refused} 条被接口拒收` : [index.model || vectorConfig.model, index.dims ? `${index.dims} 维` : ''].filter(Boolean).join(' · '));
-        indexNote.textContent = note; indexNote.hidden = !note; indexNote.dataset.tone = index.error ? 'error' : '';
+        indexBar.hidden = !hasChat || chatOff || !indexed && !index.syncing || indexed >= total;
+        indexBadge.title = [index.model || vectorConfig.model, index.dims ? `${index.dims} 维` : ''].filter(Boolean).join(' · ');
+        showIssue(indexIssue, !hasChat || chatOff ? '' : index.error || (index.refused ? `${index.refused} 条被接口拒收` : ''), index.error ? 'error' : 'planned');
         if (document.activeElement !== chatToggle) chatToggle.checked = hasChat && !chatOff;
         const usable = hasChat && Boolean(onVectorAction) && !indexBusy, configured = Boolean(vectorConfig.apiUrl && vectorConfig.model);
         chatToggle.disabled = !usable;
@@ -339,31 +359,33 @@ export function mountRetrievalView({ document = globalThis.document, vectorApi =
         rerank.toggle.checked = Boolean(state.document?.settings?.rerankEnabled ?? state.defaults?.values?.rerankEnabled) && Boolean(state.document);
         rerank.toggle.disabled = !state.document;
 
-        const lexical = rows.get('lexical');
-        lexical.detail.textContent = statusText(lexical.badge, 'ready', '当前默认候选路径', '可召回');
-        // 向量、重排两行说的是眼下的实际状态：开没开、接口填没填、上一轮生成用没用上（没用上时是什么原因）。
+        setStep('lexical', hasChat ? 'ready' : 'off', hasChat ? '' : '未打开聊天');
+        // 向量、重排说的是眼下的实际状态：开没开、接口填没填、上一轮生成用没用上（没用上时是什么原因）。
         const use = state.lastUsed || null, rerankConfig = vectorApi?.rerankRead?.() || {};
         const vectorEnabled = Boolean(state.document?.settings?.vectorEnabled ?? state.defaults?.values?.vectorEnabled ?? true);
         const rerankEnabled = Boolean(state.document?.settings?.rerankEnabled ?? state.defaults?.values?.rerankEnabled);
-        const live = (on, ready, used, note, error) => !hasChat ? ['off', '未打开聊天', ''] : !on ? ['off', '未启用', ''] : !ready ? ['error', '接口未填', '']
-            : error ? ['error', '出错', error] : used ? ['ready', '上一轮已参与', ''] : note ? ['planned', '上一轮未参与', note] : ['ready', '就绪', ''];
-        const facts = { vector: live(vectorEnabled && !chatOff, configured, use?.semantic === true, use?.semanticNote || '', index.status === 'error' ? index.error || '' : ''),
-            rerank: live(rerankEnabled, Boolean(rerankConfig.apiUrl && rerankConfig.model), use?.rerank === true, use?.rerankNote || '', '') };
+        const facts = {
+            vector: { on: vectorEnabled && !chatOff, ready: configured, used: use?.semantic === true, note: use?.semanticNote || '', error: index.status === 'error' ? index.error || '向量请求失败' : '' },
+            rerank: { on: rerankEnabled, ready: Boolean(rerankConfig.apiUrl && rerankConfig.model), used: use?.rerank === true, note: use?.rerankNote || '', error: '' },
+        };
+        steps.get('vector').step.dataset.active = String(hasChat && index.syncing === true);
         for (const id of ['vector', 'rerank']) {
-            const row = rows.get(id), summary = retrieval[id]?.status, usedNow = id === 'vector' ? use?.semantic === true || Boolean(use?.semanticNote) : use?.rerank === true || Boolean(use?.rerankNote);
-            // 总结时出的错最要紧，先说；其次是上一轮生成用没用上；再其次是总结那一轮的结果；都没有就说眼下的状态。
-            if (summary === 'error' || !usedNow && DETAILS[id][summary]) {
-                const bad = summary === 'error' || summary === 'unavailable';
-                row.badge.textContent = bad ? '不可用' : '可用'; row.badge.dataset.tone = bad ? 'error' : 'ready';
-                row.detail.textContent = DETAILS[id][summary];
-                row.detail.title = summary === 'error' && typeof retrieval[id]?.reason === 'string' ? retrieval[id].reason : '';
-                continue;
+            const { on, ready, used, note, error } = facts[id], summary = retrieval[id]?.status;
+            // 没开的不翻旧账；开着的，总结时出的错最要紧，先说；其次是上一轮生成用没用上；再其次是总结那一轮的结果；都没有就说眼下的状态。
+            if (!hasChat) setStep(id, 'off', '未打开聊天');
+            else if (!on) setStep(id, 'off');
+            else if (summary === 'error') {
+                const reason = typeof retrieval[id]?.reason === 'string' ? retrieval[id].reason : '';
+                setStep(id, 'error', DETAILS[id].error, reason ? `${DETAILS[id].error}（${reason}）` : DETAILS[id].error);
             }
-            const [tone, label, reason] = facts[id];
-            row.badge.textContent = tone === 'ready' ? '可用' : tone === 'off' ? '未启用' : tone === 'planned' ? '待用' : '不可用';
-            row.badge.dataset.tone = tone;
-            row.detail.textContent = reason ? `${label}：${reason}` : label;
-            row.detail.title = reason;
+            // 向量默认就开着，没填接口等于没用，索引卡的标签已写「未配置」；重排是自己打开的，没填要说。
+            else if (!ready) setStep(id, id === 'vector' ? 'off' : 'planned', '接口未填', id === 'vector' ? '' : '接口未填');
+            // 同步出错的原话已写在上面的索引卡里，这里只变色。
+            else if (error) setStep(id, 'error', error);
+            else if (used) setStep(id, 'ready', '上一轮已参与');
+            else if (!note && DETAILS[id][summary]) setStep(id, 'ready', DETAILS[id][summary]);
+            else if (note) setStep(id, 'planned', '上一轮未参与', `上一轮未参与，${note}`);
+            else setStep(id, 'ready', '就绪');
         }
 
         const candidates = Array.isArray(retrieval.candidates) ? retrieval.candidates : [];
