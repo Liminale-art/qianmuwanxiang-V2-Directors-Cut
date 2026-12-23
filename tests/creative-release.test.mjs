@@ -13,12 +13,12 @@ const fontFixVersion = '1.59.498';
 // 1.59.499 (节点 C-10): 三范围独立多选改了 state/view/runtime/library 与 css；sources/package 不动仍是 498。
 const fontScopeVersion = '1.59.499';
 // 1.59.500 (节点 C-11): 字体卡「应用/更多」双控件改了 library.js/view 与 css；runtime/state/sources/package 不动。
-const fontUiVersion = '1.59.714';
+const fontUiVersion = '1.59.715';
 // 1.59.503 (节点 C-15e): 跨端重复导入自动匹配只改 library.js/view；css/runtime/state/sources/package 不动。
 const fontMatchVersion = '1.59.503';
 // 1.59.501 (节点 C-12): 预设快切只改 chat-regex/view/index/style，字体链不动。
 // 1.59.504 (节点 C-16): 快切/备份页只改 chat-regex/view、chat-recovery-view，字体链与 appearance-session 不动。
-const manifestVersion = '1.59.714';
+const manifestVersion = '1.59.715';
 const refreshed = new Set([
   'features/creative/qianmu-creative-prompts.js', 'features/creative/qianmu-creative-contract.js',
   'features/creative/qianmu-creative-runtime.js',
@@ -98,8 +98,8 @@ test('creative publication ships runtime only and retains unrelated shared modul
     const query=file==='features/director/qianmu-director-leave-guard.js'?`?v=${retained.get(file)}`:'';
     assert.ok(sources.get('index.js').includes(`from './${file}${query}'`), `${file} is used by the real entry with a refreshed identity when updated`);
   }
-  // 1.59.703 起社交卡样式带上自建拾趣卡的内嵌页；之后随整版换戳（现为 1.59.714），旧缓存失效
-  assert.match(await readFile(new URL('style.css', root), 'utf8'), /@import url\('\.\/features\/creative\/qianmu-creative-social\.css\?v=1\.59\.714'\)/);
+  // 1.59.703 起社交卡样式带上自建拾趣卡的内嵌页；之后随整版换戳（现为 1.59.715），旧缓存失效
+  assert.match(await readFile(new URL('style.css', root), 'utf8'), /@import url\('\.\/features\/creative\/qianmu-creative-social\.css\?v=1\.59\.715'\)/);
   assert.ok(sources.get('index.js').includes(`const VERSION = '${manifestVersion}';`));
 });
 

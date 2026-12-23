@@ -61,6 +61,8 @@ export function createYimuCompanionBridge({getState, resolveAccount, listKeys, r
             if (ambiguous.has(session.scope)) continue;
             const key = `${session.scope}::${book.id}`;
             if (!stored.has(key)) continue;
+            // 用这个聊天自己成的书不能再关联回来：忆幕会把自己的故事当成读书记忆收一遍。
+            if (book.story && state.story && book.story.avatar === state.story.avatar && (book.story.file === state.story.file || book.story.integrity === state.story.integrity)) continue;
             const charName = text(state.characters?.find(item => item.avatar === session.avatar)?.name);
             const userName = text(state.personas?.find(item => item.key === session.userAvatar)?.name);
             if (!charName || !userName) continue;

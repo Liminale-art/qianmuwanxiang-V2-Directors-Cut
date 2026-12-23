@@ -6,6 +6,8 @@ import { analyzeEpubImport, epubPreview, buildEpubBook, analyzeTxtImport, respli
 import { createReaderImportClient } from './qianmu-reader-import-client.js';
 import { importPreviewMarkup, readImportPreview, bindImportPreview } from './qianmu-reader-import-view.js';
 import { rasterizeSvgImage } from './qianmu-reader-media.js';
+import { parseEpubBook } from './qianmu-reader-epub.js';
+import { collectStoryFloors, storyChapters, storyOptions, storyPreview, storyVirtualEpub, STORY_PARSER_VERSION, STORY_TAG } from './qianmu-reader-story-book.js';
 import { runReaderReimport, runReaderRefill, findSameNameBook } from './qianmu-reader-reimport.js';
 
 // 浏览器里的解析：XML 解析失败的返回 null（坏的 XHTML 由调用方改按 HTML 读）。DOMParser 出的文档不执行脚本、不加载资源。
@@ -106,6 +108,59 @@ export function importErrorText(e, format) {
   return ERRORS[em] || (/^(?:EPUB|MOBI|FB2|DOCX|HTML)_/.test(em) ? FAILED[format] || FAILED.epub : '读取或解析文件失败。');
 }
 
+/** 写各附属仓与书记录 → 书架条目。extra：书架条目上另加的字段。 */
+async function shelveBook(bookId, built, source, host, { extra = {}, verb = '已导入' } = {}) {
+  await host.blobStore.writeImportedBook(bookId, { ...built, source });
+  const meta = { ...shelfEntryOf(bookId, built.record, { hasCover: !!built.cover, imageCount: built.images.length }), ...extra };
+  const now = host.coread();
+  now.books.unshift(meta);
+  const active = host.collections().find(collection => collection.id === now.libCollectionId);
+  if (active) { active.bookIds.unshift(bookId); active.updatedAt = Date.now(); }
+  host.saveSettings();
+  if (built.cover) host.requestCover(bookId);
+  host.toast(`${verb}《${meta.title}》：${meta.chapterCount} 章 · ${meta.charCount.toLocaleString()} 字。`, 'success');
+  host.renderModal();
+}
+
+/**
+ * 当前聊天 → 书。story: { chat, title, author, group, origin: {avatar, file, integrity}, tagRules, format(raw, message, index), cover() → Blob|null, isCurrent() }
+ * 原书文件存的是整理后的楼层（JSON），与别的书的原文件同一个位置。
+ */
+export async function runStoryImport(story, host) {
+  try {
+    fabProgress(0);
+    const floors = await collectStoryFloors(story.chat, { tagRules: story.tagRules, format: story.format, parseHtml: parseHtmlDocument,
+      onProgress: ({ done, total }) => fabProgress(done / total) });
+    fabProgress(null);
+    if (!story.isCurrent()) { host.toast('聊天已经换了，没有成书。', 'warning'); return false; }
+    if (!floors.length) { host.toast('这个聊天里没有可以成书的正文。', 'warning'); return false; }
+    const data = { ...story, floors, lastFloor: story.chat.length };
+    const prepared = { preview: storyPreview(data, storyOptions(data)), onChange: async form => storyPreview(data, storyOptions(data, form.story)) };
+    const form = await confirmImportPreview(prepared, host, { okButton: '成书' });
+    if (!form) return false;
+    const options = storyOptions(data, form.story), chapters = storyChapters(floors, options);
+    if (!chapters.length) { host.toast('选的楼层里没有正文。', 'warning'); return false; }
+    const title = form.title || story.title, author = form.author, bookId = host.uid('book');
+    let cover = null;
+    try { const blob = await story.cover(); if (blob) cover = { data: new Uint8Array(await blob.arrayBuffer()), type: blob.type }; }
+    catch (error) { host.warn('story book cover unavailable', error); }
+    const parsed = await parseEpubBook(null, { container: storyVirtualEpub(chapters, { title, author, group: story.group, cover }), parseXml: parseXmlDocument, parseHtml: parseHtmlDocument,
+      rasterizeSvg: rasterizeSvgImage, fontPrefix: `qmf-${bookId.slice(-8)}`, onProgress: ({ done, total }) => fabProgress(total ? done / total : 0) });
+    parsed.parser = { name: 'story', version: STORY_PARSER_VERSION };
+    const file = new File([JSON.stringify({ v: 1, title, author, group: story.group === true, origin: story.origin, options, floors: floors.map(({ text, chars, ...floor }) => floor) })], `${title}.json`, { type: 'application/json' });
+    const source = await sourceOf(file, 'story', importClient(host).run('sha256', { blob: file }));
+    const built = await buildEpubBook(parsed, bookId, { title, author, source: { name: source.name, type: source.type, size: source.size, sha256: source.sha256, story: { ...story.origin, ...options } } });
+    await shelveBook(bookId, built, source, host, { extra: { tags: [STORY_TAG], story: story.origin }, verb: '已成书' });
+    return true;
+  } catch (e) {
+    host.warn('story book failed', e);
+    host.toast('整理聊天成书失败。', 'error');
+    return false;
+  } finally {
+    fabProgress(null);
+  }
+}
+
 /**
  * host: { blobStore, coread(), collections(), saveSettings(), renderModal(), requestCover(id), toast(msg, level), uid(prefix),
  *         popup(wrap, options) → Promise<boolean|结果>, warn(message, error), …（重新导入、补正文另见 qianmu-reader-reimport.js） }
@@ -136,17 +191,8 @@ export async function runReaderImport(file, format, host, opts = {}) {
     }
     const source = await sourceOf(file, detected, sha);
     const built = await prepared.build(form, { name: source.name, type: source.type, size: source.size, sha256: source.sha256 });
-    await host.blobStore.writeImportedBook(bookId, { ...built, source });
-    const meta = shelfEntryOf(bookId, built.record, { hasCover: !!built.cover, imageCount: built.images.length });
-    const now = host.coread();
-    now.books.unshift(meta);
-    const active = host.collections().find(collection => collection.id === now.libCollectionId);
-    if (active) { active.bookIds.unshift(bookId); active.updatedAt = Date.now(); }
-    if (detected === 'txt' && form.rule === 'custom') now.txtRules = form.custom;
-    host.saveSettings();
-    if (built.cover) host.requestCover(bookId);
-    host.toast(`已导入《${meta.title}》：${meta.chapterCount} 章 · ${meta.charCount.toLocaleString()} 字。`, 'success');
-    host.renderModal();
+    if (detected === 'txt' && form.rule === 'custom') host.coread().txtRules = form.custom;
+    await shelveBook(bookId, built, source, host);
     return true;
   } catch (e) {
     host.warn('import book failed', e);

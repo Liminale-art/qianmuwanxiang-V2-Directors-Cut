@@ -88,3 +88,10 @@ test('empty shelf is text-only and every shelf state keeps exactly one original 
     assert.match(html,/<label class="sd-reader-import sd-reader-import-fab"[^>]*aria-label="导入书籍或漫画">\s*<i class="fa-solid fa-plus" aria-hidden="true"><\/i>\s*<input type="file" class="sd-reader-import-input sd-reader-native-file" accept="fixture-books-only">\s*<\/label>/);
   }
 });
+
+test('开着聊天时「＋」展开成两项，仍只有一个原生文件控件；没开聊天时照旧直达文件选择',()=>{
+  const {c,data}=createLibraryFixture();data.chatOpen=true;const html=c.renderLibraryView();
+  assert.match(html,/<button type="button" class="sd-reader-import-fab sd-reader-import-more"[^>]*aria-expanded="false"/);
+  assert.match(html,/sd-reader-import-menu" hidden>[^]*导入文件<input type="file"[^]*sd-reader-import-chat">当前聊天</);
+  assert.equal((html.match(/type="file"/g)||[]).length,1);
+});

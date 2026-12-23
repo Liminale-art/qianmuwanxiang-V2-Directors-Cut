@@ -1,6 +1,6 @@
 @import url('./features/text-collection/qianmu-text-collection-floor.css');
-@import url('./features/creative/qianmu-creative-social.css?v=1.59.714');
-@import url('./features/font/qianmu-font-library.css?v=1.59.714');
+@import url('./features/creative/qianmu-creative-social.css?v=1.59.715');
+@import url('./features/font/qianmu-font-library.css?v=1.59.715');
 
 /* ============================================================
    千幕 (Qianmu)
@@ -6703,6 +6703,19 @@ body.sd-qm-modal-open #qr--buttons { display: none !important; }
 .sd-reader-intake-row { padding: 4px 0 4px calc(var(--depth, 0) * 1.1em); font-size: .9em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sd-reader-intake-row.is-untoc > span { opacity: .7; }
 .sd-reader-intake-warn { margin: 0; padding-left: 1.2em; font-size: .82em; opacity: .8; }
+.sd-reader-intake-field > i { font-style: normal; opacity: .6; }
+.sd-reader-intake-check { display: flex; align-items: center; gap: 8px; margin: 0; padding-left: calc(3em + 10px); font-size: .9em; }
+.sd-reader-intake-check input { margin: 0; }
+.sd-reader-intake-sample { max-height: 24vh; overflow-y: auto; padding-top: 8px; border-top: 1px solid var(--SmartThemeBorderColor, rgba(127,127,127,.25)); font-size: .9em; line-height: 1.7; }
+.sd-reader-intake-sample p { margin: 0 0 .6em; white-space: pre-line; }
+.sd-reader-intake-sample .is-you { opacity: .68; padding-inline-start: 1.5em; }
+/* 书架「＋」的菜单（开着聊天时）：导入文件／当前聊天 */
+#story-director-modal .sd-reader-import-menu { position: fixed; right: 26px; bottom: 94px; z-index: 21; display: flex; flex-direction: column; gap: 2px; min-width: 128px; padding: 6px; border: 1px solid var(--sd-border); border-radius: 12px; background: var(--sd-folder-head); box-shadow: 0 12px 34px rgba(0,0,0,.22); }
+#story-director-modal .sd-reader-import-menu[hidden] { display: none; }
+#story-director-modal .sd-reader-import-menu .sd-reader-sort-opt { position: relative; display: block; box-sizing: border-box; margin: 0; padding: 10px 12px; overflow: hidden; font-size: 13px; line-height: 1.5; }
+#story-director-modal .sd-reader-import-menu .sd-reader-import-input { inset: 0 !important; width: 100% !important; height: 100% !important; margin: 0 !important; clip: auto !important; clip-path: none !important; cursor: pointer !important; }
+#story-director-modal[data-qm-theme="editorial"] .sd-reader-import-menu, #story-director-modal[data-qm-theme="editorial"] .sd-reader-import-menu .sd-reader-sort-opt { border-radius: 0; }
+@media (max-width: 640px) { #story-director-modal.sd-coread-mode .sd-reader-import-menu { bottom: 152px; right: 18px; } }
 /* 导入中：书架的加号外圈显示读到第几个文件 */
 #story-director-modal .sd-reader-import-fab.sd-reader-import-busy { background-image: conic-gradient(rgba(255,255,255,.45) var(--sd-import-p, 0%), transparent 0); pointer-events: none; }
 .sd-reader-panel-empty { padding: 28px 16px; text-align: center; color: var(--sd-muted); font-size: .85em; line-height: 1.7; }

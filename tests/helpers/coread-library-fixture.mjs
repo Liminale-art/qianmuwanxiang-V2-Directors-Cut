@@ -8,6 +8,6 @@ export const libraryFunctions=['coreadBookMeta','coreadCollections','sortedLibra
   'coreadBookPalNames','buildShelfSearchIndex','renderLibraryBookItem','renderLibraryCollectionItem','renderLibraryView'].map(section).join('\n');
 export function createLibraryFixture(){
   const data={books:[],collections:[],libCollectionId:'',libTags:[],libSort:'addedAt-desc',libViewMode:'grid'};
-  const c=vm.createContext({...libraryView,...shelf,readerLog:null,shelfSearchField:'all',shelfSearchIndex:null,coreadTagColor:tag=>shelf.tagColor(tag,data.tagColors),coread:()=>data,htmlEscape,readerCoverPlaceholder,COREAD_BOOK_ACCEPT:'fixture-books-only'});
+  const c=vm.createContext({...libraryView,...shelf,readerLog:null,shelfSearchField:'all',shelfSearchIndex:null,coreadTagColor:tag=>shelf.tagColor(tag,data.tagColors),coread:()=>data,htmlEscape,readerCoverPlaceholder,COREAD_BOOK_ACCEPT:'fixture-books-only',coreadStoryChatOpen:()=>data.chatOpen===true});
   vm.runInContext(libraryFunctions,c);return {c,data};
 }

@@ -129,6 +129,7 @@
     "features/reader/qianmu-reader-ai-view.js",
     "features/reader/qianmu-reader-ai-host.js",
     "features/reader/qianmu-reader-stage-view.js",
+    "features/reader/qianmu-reader-story-book.js",
     "features/api-quick/qianmu-api-quick.css",
     "features/excerpt/qianmu-excerpt-doc.js",
     "features/excerpt/qianmu-excerpt-render.js",
