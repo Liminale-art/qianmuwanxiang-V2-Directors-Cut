@@ -15,7 +15,7 @@ export function importPreviewDynamic(preview) {
   const warnings = (preview.warnings || []).map(w => `<li>${esc(w)}</li>`).join('');
   return `<div class="sd-reader-intake-stats">${stats.join(' · ')}</div>
     <ol class="sd-reader-intake-toc">${rows}${more}</ol>
-    ${warnings ? `<ul class="sd-reader-intake-warn">${warnings}</ul>` : ''}${preview.story ? `<div class="sd-reader-intake-sample">${preview.story.sample.map(part => `<p${part.user ? ' class="is-you"' : ''}>${esc(part.text)}</p>`).join('')}</div>` : ''}`;
+    ${warnings ? `<ul class="sd-reader-intake-warn">${warnings}</ul>` : ''}`;
 }
 
 function ruleOptions(preview) {
@@ -32,15 +32,6 @@ function ruleOptions(preview) {
   opts.push(`<option value="custom"${picked === 'custom' ? ' selected' : ''}>自定义</option>`);
   opts.push(`<option value="length"${picked === 'length' ? ' selected' : ''}>按字数</option>`);
   return opts.join('');
-}
-
-// 故事成书：楼层范围、分章、收不收用户说的话。
-function storyFields(story) {
-  if (!story) return '';
-  const option = (value, label) => `<option value="${value}"${String(story.split) === String(value) ? ' selected' : ''}>${label}</option>`;
-  return `<div class="sd-reader-intake-field"><span>楼层</span><input type="number" class="text_pole sd-reader-intake-from" min="1" max="${story.last}" value="${story.from}" aria-label="起始楼层"><i aria-hidden="true">–</i><input type="number" class="text_pole sd-reader-intake-to" min="1" max="${story.last}" value="${story.to}" aria-label="结束楼层"></div>
-    <label class="sd-reader-intake-field"><span>分章</span><select class="text_pole sd-reader-intake-split">${story.days ? option('day', '按日子') : ''}${story.steps.map(step => option(step, `每 ${step} 层`)).join('')}</select></label>
-    <label class="sd-reader-intake-check"><input type="checkbox" class="sd-reader-intake-you"${story.you ? ' checked' : ''}><span>收入我说的话</span></label>`;
 }
 
 /** 整个预览表单。custom：上次保存的自写规则（coread.txtRules）。 */
@@ -64,7 +55,7 @@ export function importPreviewMarkup(preview, custom = null) {
   return `<div class="sd-reader-intake">
     <label class="sd-reader-intake-field"><span>书名</span><input type="text" class="text_pole sd-reader-intake-title" maxlength="120" value="${esc(preview.title)}"></label>
     <label class="sd-reader-intake-field"><span>作者</span><input type="text" class="text_pole sd-reader-intake-author" maxlength="80" value="${esc(preview.author)}"></label>
-    ${txtBlock}${storyFields(preview.story)}
+    ${txtBlock}
     <div class="sd-reader-intake-dynamic">${importPreviewDynamic(preview)}</div>
   </div>`;
 }
@@ -79,7 +70,6 @@ export function readImportPreview(root) {
   return {
     title: value('.sd-reader-intake-title').trim(), author: value('.sd-reader-intake-author').trim(),
     rule: value('.sd-reader-intake-rule') || 'auto', custom, encoding: value('.sd-reader-intake-encoding'),
-    ...(root.querySelector('.sd-reader-intake-split') ? { story: { from: value('.sd-reader-intake-from'), to: value('.sd-reader-intake-to'), split: value('.sd-reader-intake-split'), you: root.querySelector('.sd-reader-intake-you')?.checked !== false } } : {}),
   };
 }
 
@@ -113,8 +103,8 @@ export function bindImportPreview(root, onChange) {
   };
   let pending = false;
   const soon = () => { clearTimeout(timer); pending = true; timer = setTimeout(() => { pending = false; run(); }, 400); };
-  for (const sel of ['.sd-reader-intake-rule', '.sd-reader-intake-encoding', '.sd-reader-intake-mode', '.sd-reader-intake-number', '.sd-reader-intake-split', '.sd-reader-intake-you']) root.querySelector(sel)?.addEventListener('change', run);
-  for (const sel of ['.sd-reader-intake-prefix', '.sd-reader-intake-suffix', '.sd-reader-intake-regex', '.sd-reader-intake-from', '.sd-reader-intake-to']) root.querySelector(sel)?.addEventListener('input', soon);
+  for (const sel of ['.sd-reader-intake-rule', '.sd-reader-intake-encoding', '.sd-reader-intake-mode', '.sd-reader-intake-number']) root.querySelector(sel)?.addEventListener('change', run);
+  for (const sel of ['.sd-reader-intake-prefix', '.sd-reader-intake-suffix', '.sd-reader-intake-regex']) root.querySelector(sel)?.addEventListener('input', soon);
   return {
     dispose: () => clearTimeout(timer),
     // 确认时还在等的那次输入：立刻算掉（没有就什么都不做）
