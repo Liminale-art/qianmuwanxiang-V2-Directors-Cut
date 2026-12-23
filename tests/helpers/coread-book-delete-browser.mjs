@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import {storyboardFunctionSource as section} from './storyboard-form-fixture.mjs';
+const traces=(await readFile(new URL('../../features/reader/qianmu-reader-delete.js',import.meta.url),'utf8')).replace(/^export /gm,'').replace(/^const /gm,'var ');
 
 // Used after the shelf editor fixture creates nativeBooks in a fresh intercepted origin.
 export async function checkBookDeleteBrowser(page) {
@@ -13,6 +15,7 @@ export async function checkBookDeleteBrowser(page) {
       window.dialogBusy=false;window.readerAssistantBusy=false;window.coreadComicVisionBusy=false;window.readerView=null;window.coreadEchoTtl=new Map();
       window.readerDialog={bookId:'a',bucket:'fixture::a',loaded:true,slices:['unsaved fixture slice']};
       const gate=new Promise(resolve=>window.releasePreserve=resolve);
+      window.confirmDialog=async()=>{throw Error('one prompt only');};
       window.coreadSaveDialog=async()=>{saveEntered=true;deleteCalls.push('preserve');return scenario.startsWith('save-')?await gate:true;};
       window.unmountReaderPortal=()=>deleteCalls.push('unmount');
       window.reader={COREAD_SLICE_SCHEMA_VERSION:3};window.coreadArchiveDialogSlices=s=>s;window.focusClockActiveLock=()=>null;
@@ -28,9 +31,9 @@ export async function checkBookDeleteBrowser(page) {
       }};
       window.deleteBefore={data:JSON.stringify(settings.coread),renders:shelfRenders};
     };
-  },['coreadChooseDeleteMemory','coreadCanDeleteBooks','coreadRequestDeleteBooks','coreadReportAccountRemoval','coreadDeleteBook'].map(section).join('\n'));
+  },['coreadConfirmDelete','coreadCanDeleteBooks','coreadRequestDeleteBooks','coreadReportAccountRemoval','coreadDeleteBook'].map(section).join('\n')+'\n'+traces);
   const results=[];
-  const scenarios=['single-keep','single-purge','batch','cancel','confirm-owner','confirm-page','memory-owner','memory-page','memory-replaced','memory-busy','save-failed','save-owner','save-dialogue','next-book'];
+  const scenarios=['single-keep','single-purge','batch','cancel','confirm-owner','confirm-page','confirm-replaced','confirm-busy','save-failed','save-owner','save-dialogue','next-book'];
   for(const width of [320,360,430,1100])for(const scenario of scenarios){
     await page.setViewportSize({width,height:898});await page.evaluate(s=>prepareBookDelete(s),scenario);
     const batch=['batch','next-book'].includes(scenario);
@@ -38,18 +41,15 @@ export async function checkBookDeleteBrowser(page) {
     else await page.locator('.sd-reader-card-del[data-book="a"]').tap();
     await page.locator('#shelf-popup-fixture').waitFor();
     const box=await page.locator('#shelf-popup-fixture').boundingBox();assert.ok(box.x>=0&&box.x+box.width<=width+1);
-    if(scenario.startsWith('confirm-'))await page.evaluate(s=>{if(s==='confirm-owner')settings={enabled:true,coread:structuredClone(settings.coread)};else renderModal();},scenario);
+    if(scenario.startsWith('confirm-'))await page.evaluate(s=>{
+      if(s==='confirm-owner')settings={enabled:true,coread:structuredClone(settings.coread)};
+      if(s==='confirm-page')renderModal();
+      if(s==='confirm-replaced')settings.coread.books[0]={...settings.coread.books[0]};
+      if(s==='confirm-busy')coreadMemoryWrites=1;
+    },scenario);
+    if(['single-keep','batch','next-book'].includes(scenario))await page.locator('#shelf-popup-fixture .sd-reader-delete-ask input').check();
     await page.locator(scenario==='cancel'?'#shelf-popup-cancel':'#shelf-popup-ok').tap();
-    if(!['cancel','confirm-owner','confirm-page'].includes(scenario)){
-      await page.locator('#shelf-popup-fixture h3').waitFor();
-      await page.evaluate(s=>{
-        if(s==='memory-owner')settings={enabled:true,coread:structuredClone(settings.coread)};
-        if(s==='memory-page')renderModal();
-        if(s==='memory-replaced')settings.coread.books[0]={...settings.coread.books[0]};
-        if(s==='memory-busy')coreadMemoryWrites=1;
-      },scenario);
-      // The second cancel-labelled fixture button is the product's explicit "保留记忆" choice.
-      await page.locator(scenario==='single-purge'?'#shelf-popup-ok':'#shelf-popup-cancel').tap();
+    if(scenario!=='cancel'){
       if(scenario.startsWith('save-')){
         await page.waitForFunction(()=>saveEntered);
         await page.evaluate(s=>{if(s==='save-owner')settings={enabled:true,coread:structuredClone(settings.coread)};if(s==='save-dialogue')readerDialog={bookId:'b',loaded:true};releasePreserve(s!=='save-failed');},scenario);

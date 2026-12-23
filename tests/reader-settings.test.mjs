@@ -111,3 +111,12 @@ test('window position and opacity are small and normalised', () => {
   assert.deepEqual([...open.matchAll(/data-act="page" data-v="(\w+)"/g)].map(m => m[1]), ['theme', 'color', 'type']);
   assert.match(open, /data-act="page" data-v="color"[^>]*aria-selected="true"[^>]*>配色与字体</);
 });
+
+test('the font library is read once per opening, and only for the page that lists fonts', async () => {
+  const { refreshReaderFontOptions } = await import('../features/reader/qianmu-reader-fonts.js');
+  let reads = 0; const fonts = { list: () => { reads++; return [{ id: 'lib-2', name: '字' }]; } };
+  const model = sheetPage => settingsModel(settings(), null, { ui: { sheetOpen: true, sheetPage }, info: {}, fonts });
+  model('type'); model('theme'); assert.equal(reads, 0);
+  model('color'); model('color'); assert.equal(reads, 1);
+  refreshReaderFontOptions(); assert.equal(model('color').fontOptions.at(-1)[1], '字'); assert.equal(reads, 2);
+});

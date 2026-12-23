@@ -5,11 +5,12 @@ import {createCoreadPanelFixture} from './helpers/coread-panel-fixture.mjs';
 
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 
-const deletion = source.slice(source.indexOf('async function coreadChooseDeleteMemory'), source.indexOf('/* ── 进入/退出阅读器'));
+const deletion = source.slice(source.indexOf('async function coreadConfirmDelete'), source.indexOf('/* ── 进入/退出阅读器'));
 assert.match(deletion, /deleteReaderBookData[\s\S]*archiveSlices:[\s\S]*coreadArchiveDialogSlices/, '删书在事务内归档长期切片，保留记忆行为由真实数据库测试覆盖');
 assert.match(deletion, /deleteReaderBookData\(bookId, \{\s*deleteMemory,[\s\S]*retainedMemoryBooks/, '记忆删除只作用于本机档案，默认保留轻档案');
 assert.doesNotMatch(deletion, /世界书|coreadPurgeBookMemory/, '删书不再清理世界书');
-assert.match(deletion, /okButton:\s*'删除记忆'[\s\S]*cancelButton:\s*'保留记忆'/, '记忆删除选择必须默认可明确保留');
+assert.match(deletion, /okButton: '删除', cancelButton: '取消'/, '删书只问一次，按钮就是删除与取消');
+assert.doesNotMatch(deletion, /是否一并删除|联网后会自动补删/, '不再第二次追问记忆，账户补删静默');
 
 const libraryBinding = source.slice(source.indexOf('function bindLibraryViewEvents'), source.indexOf('function bindReaderStageEvents'));
 const deleteRequest = source.slice(source.indexOf('async function coreadRequestDeleteBooks'), source.indexOf('async function coreadDeleteBook'));
@@ -33,7 +34,7 @@ assert.match(readFileSync(new URL('../features/reader/qianmu-reader-shelf.js', i
 assert.match(source, /async function coreadOpenBook[^]*meta\.lastReadAt = Date\.now\(\)/, '成功打开书籍时必须更新最近阅读时间');
 assert.match(library, /sd-reader-card-edit/, '书架必须提供书名与作者编辑按钮');
 assert.match(library, /coreadEditBookInfo\(el\.dataset\.book\)/, '书架编辑按钮必须接通书名与作者保存逻辑');
-const bookEdit = source.slice(source.indexOf('async function coreadEditBookInfo'), source.indexOf('async function coreadChooseDeleteMemory'));
+const bookEdit = source.slice(source.indexOf('async function coreadEditBookInfo'), source.indexOf('async function coreadConfirmDelete'));
 assert.match(bookEdit, /blobStore\.updateBookMetadata[^]*current\.title = patch\.title/, '正文元信息提交完成后才更新当前书架；行为与失败口径另有执行测试');
 assert.doesNotMatch(bookEdit, /blobStore\.(getBook|putBook)\(/, '编辑元信息不得再回填打开弹窗时的整本旧正文');
 

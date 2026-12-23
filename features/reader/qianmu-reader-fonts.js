@@ -37,9 +37,15 @@ export function loadReaderFont(key, provider) {
 }
 
 /** 字体列表：跟随千幕、三款内置、字体库里的。 */
+// 字体库每读一次都要整份校验（字体多时几百毫秒），同一来源只读一次；打开设置窗、点开字体列表时用 refreshReaderFontOptions 重读。
+let optionCache = new WeakMap();
+export const refreshReaderFontOptions = () => { optionCache = new WeakMap(); };
 export function readerFontOptions(provider) {
+  if (provider && optionCache.has(provider)) return optionCache.get(provider);
   let list = [];
   try { list = (provider?.list?.() || []).filter(item => isFontKey(item?.id)).map(item => [item.id, String(item.name || item.id)]); }
   catch (error) { console.warn('[千幕] 阅读页字体列表读不出', error); }
-  return [['', '跟随千幕'], ...BUILTIN_FONTS, ...list];
+  const options = [['', '跟随千幕'], ...BUILTIN_FONTS, ...list];
+  if (provider) optionCache.set(provider, options);
+  return options;
 }

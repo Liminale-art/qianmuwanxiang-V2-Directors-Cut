@@ -7,7 +7,7 @@
 //   coread()            settings.coread
 //   book()              这本书的书目条目（coread.books 里那一条）
 //   ui                  会话里的界面状态（readerView）：sheetOpen、sheetPage、scopeOpen
-//   info()              { comic, comicView（漫画视图此刻的设置）, styled, fonts:{ body, quote } }
+//   info()              { comic, comicView（漫画视图此刻的设置）, styled }
 //   save()              存设置
 //   apply({ type, layout })   书视图换排版／排法
 //   zh(mode)、showNotes(on)、closeDrawer()、prompt(title, label, value)、toast(text, level)
@@ -23,7 +23,7 @@ import {
 } from './qianmu-reader-theme.js';
 import { renderReaderQuick, renderReaderSheet, renderReaderSheetPage, SHEET_PAGES } from './qianmu-reader-settings-view.js';
 import { guardTouchRanges } from '../../qianmu-touch-range.js';
-import { readerFontStack, readerFontOptions, loadReaderFont, fontLoaded } from './qianmu-reader-fonts.js';
+import { readerFontStack, readerFontOptions, refreshReaderFontOptions, loadReaderFont, fontLoaded } from './qianmu-reader-fonts.js';
 
 const PAGE_IDS = new Set(SHEET_PAGES.map(([id]) => id));
 // 字体库的字体来源：整个页面共用一份（每次重建外壳都会重新绑定，不每次另取一份）。
@@ -48,14 +48,14 @@ export function settingsModel(c, meta, { ui = {}, info = {}, shown = null, armed
   const sources = Object.fromEntries(TYPE_ITEMS.map(i => [i.id, typeSource(c, meta, i.id, theme)]));
   const sheet = normalizeReaderSheet(c.readerSheet);
   return {
-    comic: !!info.comic, comicView: info.comicView || null, styled: !!info.styled, fonts: info.fonts || {}, hasBook: !!meta,
+    comic: !!info.comic, comicView: info.comicView || null, styled: !!info.styled, hasBook: !!meta,
     themes, builtinCount: READER_PAPERS.length, limit: THEME_LIMIT, theme, themeId: theme.id, armed,
     type, sources, scope: normalizeTypeScope(c.typeScope), own: theme.own, preset: spacingPresetOf(type),
     readerMode: c.readerMode === 'scroll' ? 'scroll' : 'paged', zhConvert: c.zhConvert || '', showNotes: !!c.showNotes,
     open: !!ui.sheetOpen, page: PAGE_IDS.has(ui.sheetPage) ? ui.sheetPage : 'type', scopeOpen: !!ui.scopeOpen,
     opacity: sheet.opacity, pos: { x: sheet.x ?? 0, y: sheet.y ?? 64 },
     shown: shown || { paper: theme.paper || '#ffffff', ink: theme.ink || '#000000' },
-    fontOptions: readerFontOptions(fonts), fontStack: readerFontStack, fontOpen: ui.fontOpen || '',
+    fontOptions: ui.sheetOpen && ui.sheetPage === 'color' ? readerFontOptions(fonts) : null, fontStack: readerFontStack, fontOpen: ui.fontOpen || '',
   };
 }
 
@@ -130,14 +130,33 @@ export function bindReaderSettings(stageRoot, host) {
     if (article) article.style.maxWidth = `${w}rem`;
     if (bodyEl) bodyEl.style.setProperty('--sd-rd-px', `${host.widthToPad(w)}%`);   // 窄屏靠内边距生效；书视图量到尺寸变了自己落回锚点
   }
-  /** 设置改完：存、把变了的那几样就地换上，再按需重画控件。 */
-  function commit({ paint = true } = {}) {
-    host.save();
-    const now = snapshot();
-    if (now.paper !== last.paper) applyPaper();
+  // 把变了的那几样就地换上。换排版要把整章重排一遍，长章很慢：拖滑杆时上一次花得久（超过两帧），就等手停一下再排，数字照样跟手；松手立刻排。
+  let applyTimer = 0, applyFrame = 0, applyCost = 33;   // 头一次还不知道快慢，先当慢的
+  function flush() {
+    clearTimeout(applyTimer); cancelAnimationFrame(applyFrame); applyTimer = applyFrame = 0;
+    if (!stageRoot.isConnected) return;
+    applyColors();
+    const now = snapshot(), type = now.type !== last.type, layout = now.layout !== last.layout, t0 = performance.now();
     if (now.width !== last.width) applyWidth(now.width);
-    if (now.type !== last.type || now.layout !== last.layout) host.apply({ type: now.type !== last.type, layout: now.layout !== last.layout });
+    if (type || layout) host.apply({ type, layout });
+    if (type || layout) applyCost = performance.now() - t0;
     last = now;
+  }
+  function applyColors() { const { paper } = snapshot(); if (paper !== last.paper) { applyPaper(); last = { ...last, paper }; } }
+  function flushSoon() {
+    applyColors();
+    if (applyCost > 32) { clearTimeout(applyTimer); applyTimer = setTimeout(flush, 140); }
+    else if (!applyFrame) applyFrame = requestAnimationFrame(flush);
+  }
+  /** 设置改完：存、换上，再按需重画控件；live：还在拖。 */
+  function commit({ paint = true, live = false } = {}) {
+    host.save();
+    if (live) flushSoon();
+    else {   // 点选：颜色与按钮先画出来，下一帧再重排正文
+      applyColors();
+      clearTimeout(applyTimer); cancelAnimationFrame(applyFrame); applyFrame = 0;
+      applyTimer = setTimeout(() => { applyFrame = requestAnimationFrame(() => { applyFrame = 0; applyTimer = setTimeout(flush, 0); }); }, 0);
+    }
     if (paint) repaint();
   }
 
@@ -171,6 +190,7 @@ export function bindReaderSettings(stageRoot, host) {
     if (!sheet) return;
     if (PAGE_IDS.has(page)) ui.sheetPage = page;
     ui.sheetOpen = true;
+    refreshReaderFontOptions();
     host.closeDrawer();
     sheet.hidden = false;
     place();
@@ -292,7 +312,7 @@ export function bindReaderSettings(stageRoot, host) {
       case 'scope': setTypeScope(cc, el.dataset.item, v); commit(); break;
       case 'scope-list': ui.scopeOpen = !ui.scopeOpen; repaint(); break;
       case 'own': toggleThemeOwn(cc, m, el.dataset.item); commit(); break;
-      case 'font-list': ui.fontOpen = ui.fontOpen === el.dataset.item ? '' : el.dataset.item; repaint(); if (ui.fontOpen) body?.querySelector('.sd-reader-fontlist .active')?.scrollIntoView?.({ block: 'nearest' }); break;
+      case 'font-list': refreshReaderFontOptions(); ui.fontOpen = ui.fontOpen === el.dataset.item ? '' : el.dataset.item; repaint(); if (ui.fontOpen) body?.querySelector('.sd-reader-fontlist .active')?.scrollIntoView?.({ block: 'nearest' }); break;
       case 'font': void pickFont(el.dataset.item, v || ''); break;
       case 'new': case 'rename': case 'delete': void themeAction(act); break;
       case 'color-reset': if (resetThemeColors(cc, m)) commit(); break;
@@ -315,7 +335,7 @@ export function bindReaderSettings(stageRoot, host) {
       const v = resolveReaderType(cc, m)[el.dataset.item];
       stageRoot.querySelectorAll(`[data-val="${el.dataset.item}"]`).forEach(b => { b.textContent = valueLabel(el.dataset.item, v); });
       stageRoot.querySelectorAll(`input[data-item="${el.dataset.item}"]`).forEach(i => { if (i !== el) i.value = String(v); });
-      commit({ paint: false });
+      commit({ paint: false, live: true });
     } else if (el.dataset.act === 'comic-range') {
       host.comic?.(el.dataset.key, el.value);
       stageRoot.querySelectorAll(`[data-comic-val="${el.dataset.key}"]`).forEach(b => { b.textContent = el.value; });
@@ -333,7 +353,7 @@ export function bindReaderSettings(stageRoot, host) {
         stageRoot.querySelectorAll(`[data-hex="${part}"]`).forEach(b => { b.textContent = colors[part]; });
         stageRoot.querySelectorAll(`input[data-part="${part}"]`).forEach(i => i.closest('.sd-reader-swatch')?.style.setProperty('--sw', colors[part]));
       }
-      commit({ paint: false });
+      commit({ paint: false, live: true });
     }
   }
   function onChange(e) {
@@ -344,7 +364,7 @@ export function bindReaderSettings(stageRoot, host) {
     else if (el.dataset.act === 'comic-check') { host.comic?.(el.dataset.key, el.checked); repaint(); }
     else if (el.dataset.act === 'comic-range') repaint();
     else if (el.dataset.act === 'notes') { cc.showNotes = el.checked; host.save(); host.showNotes(cc.showNotes); }
-    else if (el.type === 'range' || el.dataset.act === 'color') repaint();
+    else if (el.type === 'range' || el.dataset.act === 'color') { flush(); repaint(); }
   }
   stageRoot.addEventListener('click', onClick);
   stageRoot.addEventListener('input', onInput);

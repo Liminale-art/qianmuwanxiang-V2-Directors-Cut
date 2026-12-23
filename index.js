@@ -4,11 +4,11 @@ import { renderPromptCardBody, effectiveGuides, withPromptValue, promptValue, pr
   promptFile, readPromptFile, normalizePromptPresets, normalizePromptOverrides, PROMPT_CARD_TABS } from './features/creative/qianmu-prompt-card.js';
 import { renderCreativeSocialCard, bindCreativeSocialEvents, resetCreativeSocialState } from './features/creative/qianmu-creative-social.js?v=1.59.460';
 import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity } from './features/creative/qianmu-creative-contract.js?v=1.59.484';
-import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.717';
+import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.718';
 import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOptions, recentInterludeHint } from './features/creative/qianmu-creative-runtime.js?v=1.59.484';
-import { splitPastimeReply, pastimeCustomCard, pastimeCardFromJson, pastimeFinalNote, pastimePoolEmpty, addPastimeItem, updatePastimeConfig } from './features/creative/qianmu-creative-pastime.js?v=1.59.717';
+import { splitPastimeReply, pastimeCustomCard, pastimeCardFromJson, pastimeFinalNote, pastimePoolEmpty, addPastimeItem, updatePastimeConfig } from './features/creative/qianmu-creative-pastime.js?v=1.59.718';
 import {resolveImageAccountNamespace} from './features/account/qianmu-account-identity.js';
-import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.717';
+import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.718';
 import {createYimuCompanionBridge, offerLinkUpdate, runLink, formatReadLabel} from './qianmu-yimu-companion.js';
 import './features/heart-opening/qianmu-heart-opening.js';
 import {captureForeignAccountOriginals,persistStoryboardGatewayImage,storyboardImageExtension} from './features/storyboard/qianmu-storyboard-result-inbox.js';
@@ -24,8 +24,9 @@ import {attachSettingsPersistence} from './qianmu-settings-persistence.js?v=1.59
 import {createSettingsSidecars} from './qianmu-settings-sidecars.js?v=1.59.529';
 import {createReaderChatSync} from './features/reader/qianmu-reader-chat-sync.js?v=1.59.531';
 import {createTtsFavoritesSync} from './features/tts/qianmu-tts-favorites-sync.js?v=1.59.531';
-import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.717';
+import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.718';
 import {createReaderNotesSync} from './features/reader/qianmu-reader-notes-sync.js';
+import {readerBookTraces, readerDeletePrompt} from './features/reader/qianmu-reader-delete.js';
 import {scheduleQianmuIdlePreload} from './qianmu-idle-preload.js?v=1.59.484';
 globalThis.qianmuPerf ||= createPerfProbe();
 // 本机大文件库按 ST 账户隔离（规则见 qianmu-blobstore.js）。须在任何读写之前注入。
@@ -36,15 +37,15 @@ import {readBuiltinFont} from './features/font/qianmu-font-builtins.js';
 import {scanTtsFloor,followTextOrder} from './features/tts/qianmu-tts-floor-ui.js?v=1.59.484';
 import {clearRichProseRuns,proseLayoutTargets,prepareRichProseRuns,clearProseBreakMarks,changedProseRoots,syncDropCap,markProseBreaks,markDropCaps,clearDropCapInk,syncProseInk} from './features/prose/qianmu-prose-rich-compat.js?v=1.59.414';
 import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from './features/quick-wheel/qianmu-hive-commands.js?v=1.59.477';
-import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.717';
-import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.717';
-import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.717';
-import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.717';
-import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.717';
-import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.717';
-import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.717';
+import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.718';
+import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.718';
+import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.718';
+import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.718';
+import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.718';
+import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.718';
+import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.718';
 import { modelCacheText } from './features/model/qianmu-model-response.js?v=1.59.452';
-import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.717';
+import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.718';
 import {renderQianmuStMenuEntry} from './qianmu-st-menu-entry.js?v=1.59.484';
 import {QIANMU_DETACHED_OWNED_SELECTOR,isQianmuOwnedDockDescriptor} from './features/quick-wheel/qianmu-hive-ownership.js';
 import {watchDockCompanions} from './features/quick-wheel/qianmu-quick-dock-companion.js';
@@ -75,21 +76,21 @@ import { createDirectorNavigation } from './features/director/qianmu-director-na
 import { createDirectorHostState } from './features/director/qianmu-director-host-state.js';
 import { createDirectorAutoRefresh } from './features/director/qianmu-director-auto-refresh.js';
 import { captureDirectorSaveSnapshot, confirmDirectorSave } from './features/director/qianmu-director-save-confirmation.js';
-import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair, ledgerUserPatch, normalizeLedger, storyRows, currentLedger, ledgerAnchor } from './features/director/qianmu-director-ledger.js?v=1.59.717';
-import { currentLongLine, longLineDue, longLineStageDue, parseLongLine, recordLongLine, longLineMarkStale, longLineVolumeText, longLinePromptSegment, longLineMessages, renderLongLineRow, personLongLine, LONGLINE_EVERY } from './features/director/qianmu-director-longline.js?v=1.59.717';
-import { ledgerWindow, renderLedgerGroups } from './features/director/qianmu-director-window.js?v=1.59.717';
-import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.717';
-import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.717';
+import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair, ledgerUserPatch, normalizeLedger, storyRows, currentLedger, ledgerAnchor } from './features/director/qianmu-director-ledger.js?v=1.59.718';
+import { currentLongLine, longLineDue, longLineStageDue, parseLongLine, recordLongLine, longLineMarkStale, longLineVolumeText, longLinePromptSegment, longLineMessages, renderLongLineRow, personLongLine, LONGLINE_EVERY } from './features/director/qianmu-director-longline.js?v=1.59.718';
+import { ledgerWindow, renderLedgerGroups } from './features/director/qianmu-director-window.js?v=1.59.718';
+import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.718';
+import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.718';
 import { createChatWriteGuard } from './features/chat/qianmu-chat-write-guard.js?v=1.59.477';
 import { forgetChatSettings, renameChatSettings } from './features/chat/qianmu-chat-scoped-settings.js?v=1.59.527';
 import { createChatSaveFollowup } from './features/chat/qianmu-chat-save-followup.js?v=1.59.521';
-import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.717';
+import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.718';
 import { createApiQuick } from './features/api-quick/qianmu-api-quick.js';
 import { sceneTurns, canContinue, buildContinueMessages, flattenContinueMessages, renderTheaterTurns, lengthLine, normalizeWordCount, THEATER_TURN_INPUT_LIMIT } from './features/theater/qianmu-theater-continue.js';
 import { ensureToastLiquid } from './qianmu-toast-liquid.js';
-import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.717';
-import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.717';
-import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.717';
+import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.718';
+import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.718';
+import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.718';
 // Refresh only pure world labels; stateful helpers (notably uid) retain their shared module identity.
 import { heatTier, geoRelationLabel } from './qianmu-storyboard-utils.js?v=1.59.456';
 import { stCurrentPresetName, stCurrentPresetEntries, stPresetNames, stPresetEntries, stWorldBookEntries, stWorldBookNames, groupPresetNames } from './qianmu-st-context-sources.js?v=1.59.450';
@@ -120,7 +121,7 @@ import { createConfigUndoAction } from './features/config/qianmu-config-undo-act
 import { preserveCapturedPlanArchives, preserveCapturedSnapshotArchives } from './qianmu-plan-archive-write.js';
 import {migrateGallerySnapshots} from './features/gallery/qianmu-gallery-snapshot-migration.js';
 import {createGalleryShotReader} from './features/gallery/qianmu-gallery-shot-reader.js';
-import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.717';
+import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.718';
 import { createStorageCleanupSession } from './features/storage/qianmu-storage-cleanup-session.js';
 import { readQianmuLatestRelease, showQianmuUpdateGuide } from './qianmu-release-version.js';
 import { storyboardTagContent, storyboardTagText, validateStoryboardTagContent, createStoryboardTagIndex, searchStoryboardTags } from './features/storyboard/qianmu-tags.js';
@@ -231,8 +232,8 @@ import {
   ttsProviderHasCredentials,
   ttsProviderSupports,
 } from './features/tts/qianmu-tts-providers.js';
-import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.717';
-import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.717';
+import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.718';
+import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.718';
 import * as blobStore from './qianmu-blobstore.js';
 import {
   clearTemporaryQianmuNotes,
@@ -271,7 +272,7 @@ import {
 import { createStModelProxy } from './features/model/qianmu-st-model-proxy.js?v=1.59.484';
 import { ownFetch } from './features/model/qianmu-own-fetch.js'; // at load: keeps the fetch from before later extensions wrap it
 import { resolveApiRoot } from './features/model/qianmu-model-compat.js?v=1.59.484';
-import { embedTexts, rerankDocuments, createRetrievalRelay, rerankEndpoint } from './features/model/qianmu-retrieval-compat.js?v=1.59.717';
+import { embedTexts, rerankDocuments, createRetrievalRelay, rerankEndpoint } from './features/model/qianmu-retrieval-compat.js?v=1.59.718';
 import {
   normalizeOpenAIImageCompatibility,
   parseOpenAICompatibleHeaders,
@@ -367,7 +368,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.717';
+const VERSION = '1.59.718';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -620,7 +621,7 @@ const featureRuntime = createFeatureRuntime({
   },
   notesLiveEditor: {
     label: '便笺编辑器', intent: '.sd-detached-notes-entry, .sd-note-select, .sd-note-new',
-    load: () => import('./features/notes/qianmu-notes-live-editor.js?v=1.59.717'),
+    load: () => import('./features/notes/qianmu-notes-live-editor.js?v=1.59.718'),
   },
   readerCore: {
     label: '伴读解析器', intent: '.sd-coread-shortcut',
@@ -29624,23 +29625,18 @@ async function coreadManageTags() {
   return true;
 }
 
-async function coreadChooseDeleteMemory(label, { isCurrent = () => true } = {}) {
-  if (!isCurrent()) return null;
-  const title = `是否一并删除${label}的长期记忆？`;
-  const text = '长期记忆默认保留。选择“删除记忆”会清除本机和账户里的记忆档案，其他设备下次同步时一并删除；选择“保留记忆”会继续删书。';
-  try {
-    const context = ctx();
-    const Popup = context.Popup;
-    if (Popup && context.POPUP_TYPE) {
-      const wrap = document.createElement('div');
-      wrap.innerHTML = `<h3>${htmlEscape(title)}</h3><p>${htmlEscape(text)}</p>`;
-      const popup = new Popup(wrap, context.POPUP_TYPE.CONFIRM, '', { okButton: '删除记忆', cancelButton: '保留记忆' });
-      const result = await popup.show();
-      if (!isCurrent()) return null;
-      return result === true || String(result) === '1';
-    }
-  } catch (_) {}
-  return isCurrent() ? globalThis.confirm(`${title}\n${text}`) : null;
+// 删书只问一次：title 一句，detail 是会一起删掉的东西；keep 是「保留…」勾选的名字。返回 { deleteMemory }，取消为 null。
+async function coreadConfirmDelete(title, detail, keep) {
+  const context = ctx(), Popup = context.Popup;
+  if (!Popup || !context.POPUP_TYPE) return await confirmDialog(title, detail, { okButton: '删除', cancelButton: '取消' }) ? { deleteMemory: true } : null;
+  const wrap = document.createElement('div');
+  wrap.className = 'sd-reader-delete-ask';
+  wrap.innerHTML = `<h3>${htmlEscape(title)}</h3>${detail ? `<p>${htmlEscape(detail)}</p>` : ''}${keep ? `<label class="checkbox_label"><input type="checkbox"><span>${htmlEscape(keep)}</span></label>` : ''}`;
+  let result;
+  try { result = await new Popup(wrap, context.POPUP_TYPE.CONFIRM, '', { okButton: '删除', cancelButton: '取消' }).show(); }
+  catch (error) { console.warn(`[${MODULE_NAME}] delete prompt failed`, error); return null; }
+  if (result !== true && String(result) !== '1') return null;
+  return { deleteMemory: wrap.querySelector('input')?.checked !== true };
 }
 
 function coreadCanDeleteBooks() {
@@ -29685,13 +29681,17 @@ async function coreadRequestDeleteBooks(bookIds, collectionIds = []) {
   const bookLabel = ids.length > 1 ? `《${firstTitle}》等 ${ids.length} 本书` : ids.length ? `《${firstTitle}》` : '';
   const folderLabel = folderIds.length > 1 ? `${folderIds.length} 个合集` : folderIds.length ? `合集「${collectionEntries[0].snapshot.name}」` : '';
   const label = [bookLabel, folderLabel].filter(Boolean).join('及');
-  const detail = [ids.length ? '所选书籍的正文、阅读进度和伴读对话会一并清除；相关长期记忆默认保留。' : '',
-    folderIds.length ? '仅删除所选合集，未单独勾选的内含书籍保留在书架中。' : ''].filter(Boolean).join('\n');
-  if (!await confirmDialog(`确定删除${label}？`, detail) || !allReady()) return false;
-  const deleteMemory = ids.length ? await coreadChooseDeleteMemory(bookLabel, { isCurrent: allReady }) : false;
-  if (deleteMemory === null || !allReady()) return false;
+  const prompt = readerDeletePrompt(await readerBookTraces(entries.map(entry => entry.book), { store: blobStore, dialog: readerDialog,
+    warn: error => console.warn(`[${MODULE_NAME}] delete preview`, error) }));
+  if (!allReady()) return false;
+  let deleteMemory = true;
+  if (folderIds.length || prompt.ask) {
+    const answer = await coreadConfirmDelete(`删除${label}？`, [prompt.text, folderIds.length ? '合集里没勾选的书留在书架' : ''].filter(Boolean).join('；'), prompt.keep);
+    if (!answer || !allReady()) return false;
+    deleteMemory = answer.deleteMemory;
+  }
   let removed = 0;
-  const account = { unregistered: 0, pending: 0 };
+  const account = { unregistered: 0 };
   for (const entry of entries) {
     if (!ready(entry) || !collectionsReady()) break;
     try {
@@ -29720,10 +29720,9 @@ async function coreadRequestDeleteBooks(bookIds, collectionIds = []) {
   return (removed > 0 || removedCollections > 0) && (entries[0] || collectionEntries[0]).mutation.isCurrent();
 }
 
-// 删书删记忆后账户端没跟上时如实说，不报成已删除。
+// 账户端的删除没能登记（其他设备上的不会跟着删）才说一声；已登记、只是还没删掉的，后台自会补删，不打扰。
 function coreadReportAccountRemoval(account) {
   if (account.unregistered) toast('本机已删除，但没能登记账户端删除，其他设备上的副本不会被删', 'warning');
-  else if (account.pending) toast('本机记忆已删除；账户里的副本暂时没删掉，联网后会自动补删', 'warning');
 }
 
 async function coreadDeleteBook(bookId, options = {}) {
@@ -29798,8 +29797,8 @@ async function coreadDeleteBook(bookId, options = {}) {
     saveSettings();
     if (!silent && mutation.isCurrent()) toast(`已从书架移除《${meta.title}》。`, 'info');
     if (accountRemoval) {
-      const outcome = await accountRemoval, account = options.account || { unregistered: 0, pending: 0 };
-      if (!outcome.registered) account.unregistered++; else if (outcome.pending.length) account.pending++;
+      const outcome = await accountRemoval, account = options.account || { unregistered: 0 };
+      if (!outcome.registered) account.unregistered++;
       if (!options.account) coreadReportAccountRemoval(account);
     }
     return true;
@@ -30446,14 +30445,9 @@ function buildReaderStage() {
   }, htmlEscape);
 }
 
-// 设置抽屉与设置窗要的书的情况；字体只显示千幕字体库此刻用在正文、引用上的那一款
+// 设置抽屉与设置窗要的书的情况
 function coreadReaderSettingsInfo() {
-  const names = { body: '', quote: '' };
-  try {
-    const lib = fontLibrary.read();
-    for (const key of ['body', 'quote']) if (lib[key]?.enabled) names[key] = lib.fonts.find((font) => font.id === lib[key].fontId)?.name || '';
-  } catch (error) { console.warn(`[${MODULE_NAME}] reader font names`, error); }
-  return { comic: coreadBookMeta(readerView?.bookId)?.mode === 'comic', comicView: readerBookView?.comicState?.() || null, styled: !!readerContentCache?.styled, fonts: names };
+  return { comic: coreadBookMeta(readerView?.bookId)?.mode === 'comic', comicView: readerBookView?.comicState?.() || null, styled: !!readerContentCache?.styled };
 }
 
 // 胶囊左右滑开关（替代方框勾选）：checkbox + 轨道 + 滑块，纯 CSS 动画。
