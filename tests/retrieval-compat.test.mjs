@@ -243,3 +243,32 @@ test('one input the service refuses without saying why is found by halving; the 
   assert.deepEqual(calls.map(call => call.body.input.length), [2], 'the batch size is not lowered by a refused item');
   await assert.rejects(embedTexts({ ...base, texts, fetchImpl, concurrency: 1 }), /拒绝了请求（HTTP 400）：The parameter is invalid/, 'without onItemError the call fails');
 });
+
+test('rerank finds the provider address: compatible-mode roots go to compatible-api/reranks, others fall back after a 404', async () => {
+  const ask = (endpoint, fetchImpl, extra = {}) => rerankDocuments({ endpoint, apiKey: 'k', model: 'r', query: 'q', documents: ['d'], fetchImpl, ...extra });
+  const ok = () => json({ results: [{ index: 0, relevance_score: 0.5 }] });
+  forgetRetrievalLimits();
+  const bailian = recorder(ok), root = 'https://maas.example/compatible-mode/v1';
+  assert.deepEqual(await ask(`${root}/rerank`, bailian.fetchImpl), [{ index: 0, score: 0.5 }]);
+  assert.deepEqual(bailian.calls.map(call => call.url), ['https://maas.example/compatible-api/v1/reranks']);
+  const seen = [], plural = async url => { seen.push(url); return url.endsWith('/reranks') ? ok() : new Response('', { status: 404 }); };
+  await ask('https://rank.example/v1/rerank', plural); await ask('https://rank.example/v1/rerank', plural);
+  assert.deepEqual(seen, ['https://rank.example/v1/rerank', 'https://rank.example/v1/reranks', 'https://rank.example/v1/reranks'], '试通的地址记住');
+  // 模型不存在也可能回 404：两处都不通时报有原话的那次。
+  await assert.rejects(ask('https://none.example/v1/rerank', async url => url.endsWith('/rerank') ? json({ message: 'model gone' }, 404) : new Response('', { status: 404 })), /HTTP 404）：model gone/);
+  // 鉴权失败不换地址。
+  const denied = recorder(() => json({ message: 'bad key' }, 401));
+  await assert.rejects(ask('https://auth.example/v1/rerank', denied.fetchImpl), /鉴权失败/);
+  assert.equal(new Set(denied.calls.map(call => call.url)).size, 1);
+  // 旧版后端不认 /reranks：直说要更新后端。
+  const blocked = async () => { throw new TypeError('Failed to fetch'); };
+  await assert.rejects(ask(`${root}2/compatible-mode/v1/rerank`, blocked, { relay: async () => { throw Object.assign(new Error('只能转发向量或重排接口'), { relayKind: 'refused' }); } }), /请更新千幕后端服务并重启 ST/);
+  assert.equal(rerankEndpoint('https://a.example/v1', 'https://a.example/v1/reranks'), 'https://a.example/v1/reranks');
+});
+
+test('a rejected dimension is reported once, without splitting the batch', async () => {
+  forgetRetrievalLimits();
+  const { calls, fetchImpl } = recorder(() => json({ error: { message: 'dimensions 300 is invalid' } }, 400));
+  await assert.rejects(embedTexts({ ...base, texts: ['甲', '乙', '丙'], dimensions: 300, fetchImpl }), /不接受 300 维：dimensions 300 is invalid/);
+  assert.equal(calls.length, 1); assert.equal(calls[0].body.dimensions, 300);
+});

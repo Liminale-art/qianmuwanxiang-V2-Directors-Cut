@@ -12,6 +12,7 @@ const MULTIMODAL_MODEL = /embedding[-_ ]?vision|multimodal/i;
 const MULTIMODAL_HINT = /does not support this api|embeddings\/multimodal|multimodal/i;
 const BATCH_HINT = /batch|too many|(?:array|list)\s*(?:size|length|count)|number of (?:inputs|items|texts|documents)|max(?:imum)?[ _]?(?:number of )?(?:items|inputs|texts)|maxItems|数组|条数|个数|数量/i;
 const LENGTH_HINT = /tokens?\b|too long|too large|context length|sequence length|max(?:imum)?[ _]?(?:input[ _]?)?(?:length|tokens)|超长|过长|长度|字数/i;
+const DIMENSION_HINT = /dimension|维度/i;
 const MODEL_HINT = /model|模型|endpoint|接入点|not found|does not exist|permission|access denied|not (?:activated|enabled|available)|开通|权限/i;
 
 const learned = new Map();             // 地址＋模型 → 这一会话里试出来的批量、长度、接口形式与是否改走中转
@@ -140,6 +141,10 @@ async function exchange({ url, body, authorization, fetchImpl, relay, state, tim
       catch (error) {
         const halt = stopped(); if (halt) throw halt;
         if (error?.relayKind === 'timeout') throw fault('timeout', `${label}没有在服务端时限内返回`);
+        // 旧版千幕后端服务不认 /reranks 这个结尾：说清楚要更新，别让人去改本来就对的地址。
+        if (error?.relayKind === 'refused' && /\/reranks$/i.test(url) && /只能转发/.test(error.message)) {
+          throw fault('outdated', `${label}要经千幕后端服务转发，当前后端版本偏旧、不认这个地址；请更新千幕后端服务并重启 ST`);
+        }
         if (error?.relayKind === 'refused') throw fault('request', `${label}地址不能经服务端中转：${error.message}`);
         const tail = error?.relayAbsent ? '' : '，改经服务端也没连上';
         throw fault('network', `连不上${label}${tail}：网络中断、地址有误，或服务出错时没有放行跨域、浏览器读不到原因`);
@@ -219,7 +224,7 @@ const parseJson = (text, label) => { try { return JSON.parse(text); } catch (_) 
 // onBatch(下标数组, 向量数组) 每批到了就回调；中途失败时错误带 partial（已拿到的部分）。
 // onItemError(下标, 错误)：给了它，单独一条被服务拒收时只记这一条、其余照常；不给就整次失败。鉴权、限流、服务出错、超时、连不上总是整次失败。
 export async function embedTexts({ root, apiKey = '', model, texts = [], fetchImpl, relay = null, timeoutMs = 15000, signal,
-  label = '向量接口', secrets = [], clip = 'head', concurrency = 2, onBatch, onItemError } = {}) {
+  label = '向量接口', secrets = [], clip = 'head', concurrency = 2, dimensions = 0, onBatch, onItemError } = {}) {
   const list = Array.from(texts, value => String(value ?? ''));
   const out = new Array(list.length).fill(null);
   const state = limitsOf(root, model);
@@ -238,7 +243,7 @@ export async function embedTexts({ root, apiKey = '', model, texts = [], fetchIm
     const inputs = group.map(index => cut(list[index]));
     const multimodal = state.multimodal;
     const url = multimodal ? `${root}/embeddings/multimodal` : `${root}/embeddings`;
-    const body = multimodal ? { model, input: [{ type: 'text', text: inputs[0] }] } : { model, input: inputs };
+    const body = { model, input: multimodal ? [{ type: 'text', text: inputs[0] }] : inputs, ...(dimensions > 0 ? { dimensions } : {}) };
     let result;
     try { result = await send({ url, body, apiKey, fetchImpl, relay, state, timeoutMs, signal, label }); }
     catch (error) {
@@ -254,6 +259,8 @@ export async function embedTexts({ root, apiKey = '', model, texts = [], fetchIm
       return;
     }
     const detail = redact(providerMessage(result.text), hidden);
+    // 维度不被接受与哪一条、一批几条都无关：直接说，不拆批重发。
+    if (dimensions > 0 && [400, 422].includes(result.status) && DIMENSION_HINT.test(detail)) throw fault('dimension', `${label}不接受 ${dimensions} 维：${detail}`, { status: result.status });
     const step = adapted < MAX_ADAPT ? adaptation(result.status, detail, { size: group.length, longest: Math.max(...inputs.map(item => item.length)), state }) : '';
     if (step) {
       adapted++;
@@ -284,20 +291,37 @@ export async function embedTexts({ root, apiKey = '', model, texts = [], fetchIm
   return out;
 }
 
+// 重排接口的地址各家不一：多数是 …/rerank，有的是 …/reranks；百炼的向量在 /compatible-mode/v1 下，重排却在 /compatible-api/v1/reranks。
+// 先试最可能的，回 404／405（没有这个地址，不会计费）再试下一个，试通的那个本会话记住。
+function rerankAddresses(endpoint) {
+  const root = endpoint.replace(/\/rerank(?:s|ing)?$/i, ''), list = [endpoint, `${root}/reranks`, `${root}/rerank`];
+  const split = /^(.*)\/compatible-(?:mode|api)\/v1$/i.exec(root);
+  if (split) list.unshift(`${split[1]}/compatible-api/v1/reranks`);
+  return [...new Set(list)];
+}
+
 // 重排：返回 [{index, score}]（按服务给的顺序）。文档每条截 2000 字、查询截最后 2000 字；回「太长」就对半再发。
 export async function rerankDocuments({ endpoint, apiKey = '', model, query, documents = [], topN, fetchImpl, relay = null, timeoutMs = 15000,
   signal, label = '重排接口', secrets = [] } = {}) {
   const docs = Array.from(documents, value => String(value ?? ''));
   if (!docs.length) return [];
   const state = limitsOf(endpoint, model), hidden = [...secrets, apiKey];
-  for (let adapted = 0; ; adapted++) {
+  const addresses = state.address ? [state.address] : rerankAddresses(endpoint);
+  let missing = null;
+  for (let adapted = 0; ;) {
     const sent = docs.map(value => clipHead(value, state.chars));
     const body = { model, query: clipTail(query, state.chars), documents: sent,
       top_n: Math.max(1, Math.min(Number.isSafeInteger(topN) ? topN : sent.length, sent.length)) };
     let result;
-    try { result = await send({ url: endpoint, body, apiKey, fetchImpl, relay, state, timeoutMs, signal, label }); }
-    catch (error) { if (!signal?.aborted) error.message = redact(error.message, hidden); throw error; }
+    try { result = await send({ url: addresses[0], body, apiKey, fetchImpl, relay, state, timeoutMs, signal, label }); }
+    catch (error) {
+      // 换着试的地址没发出去时，仍报前面那个 404。
+      if (missing && !signal?.aborted && ['outdated', 'network', 'request'].includes(error?.kind)) throw missing;
+      if (!signal?.aborted) error.message = redact(error.message, hidden);
+      throw error;
+    }
     if (result.ok) {
+      state.address = addresses[0];
       const json = parseJson(result.text, label);
       const rows = Array.isArray(json?.results) ? json.results : Array.isArray(json?.data) ? json.data : Array.isArray(json?.output?.results) ? json.output.results : null;
       if (!rows) throw fault('format', `${label}的返回里没有排序结果`);
@@ -305,14 +329,23 @@ export async function rerankDocuments({ endpoint, apiKey = '', model, query, doc
         .filter(row => row.index >= 0 && row.index < docs.length && Number.isFinite(row.score));
     }
     const detail = redact(providerMessage(result.text), hidden);
+    if (result.status === 404 || result.status === 405) {
+      // 有原话的那次最说明问题（比如模型不存在）；都没有就报第一次的。
+      const problem = httpFault(label, result.status, detail);
+      if (!missing || detail && !missing.detailed) missing = Object.assign(problem, { detailed: Boolean(detail) });
+      addresses.shift();
+      if (addresses.length) continue;
+      throw missing;
+    }
+    state.address = addresses[0];
     const longest = Math.max(...sent.map(item => item.length));
     if (adapted < 4 && [400, 413, 422].includes(result.status) && longest > MIN_CHARS
       && (LENGTH_HINT.test(detail) || (!MODEL_HINT.test(detail) && !BATCH_HINT.test(detail)))) {
-      state.chars = Math.max(MIN_CHARS, Math.floor(longest / 2)); continue;
+      state.chars = Math.max(MIN_CHARS, Math.floor(longest / 2)); adapted++; continue;
     }
     throw httpFault(label, result.status, detail);
   }
 }
 
-// 用户填的地址以 /reranking 结尾时沿用这个名字，否则用 /rerank。
-export const rerankEndpoint = (root, raw = '') => `${root}/${/\/reranking\/*#?\s*$/i.test(String(raw)) ? 'reranking' : 'rerank'}`;
+// 用户填的地址以 /reranking 或 /reranks 结尾时沿用这个名字，否则用 /rerank。
+export const rerankEndpoint = (root, raw = '') => `${root}/${/\/(rerank(?:s|ing))\/*#?\s*$/i.exec(String(raw))?.[1].toLowerCase() || 'rerank'}`;

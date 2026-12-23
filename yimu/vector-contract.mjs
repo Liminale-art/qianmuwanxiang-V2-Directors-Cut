@@ -2,6 +2,27 @@
 // changes source state, or decides what is admitted to a generation request.
 export const VECTOR_LIMITS = Object.freeze({ dimensions: 8192, candidates: 64, text: 20000 });
 
+// 可选维度按型号认（服务商公开文档）；第一项是不指定时的默认维度。没列出的型号只有「默认」与「自定义」。
+const DIMENSIONS = [
+    [/qwen3\.7-text-embedding-flash/i, 1024, [1024, 768, 512, 256]],
+    [/qwen3\.7-text-embedding/i, 1024, [2560, 2048, 1536, 1024, 768, 512, 256]],
+    [/text-embedding-v4/i, 1024, [2048, 1536, 1024, 768, 512, 256, 128, 64]],
+    [/text-embedding-v3/i, 1024, [1024, 768, 512, 256, 128, 64]],
+    [/qwen3-embedding-8b/i, 4096, [4096, 2560, 2048, 1536, 1024, 768, 512, 256, 128, 64]],
+    [/qwen3-embedding-4b/i, 2560, [2560, 2048, 1536, 1024, 768, 512, 256, 128, 64]],
+    [/qwen3-embedding-0\.6b/i, 1024, [1024, 768, 512, 256, 128, 64]],
+    [/text-embedding-3-large/i, 3072, [3072, 1024, 256]],
+    [/text-embedding-3-small/i, 1536, [1536, 512]],
+];
+export function vectorDimensions(model) {
+    const found = DIMENSIONS.find(([pattern]) => pattern.test(String(model || '')));
+    return found ? { fallback: found[1], options: [...found[2]] } : { fallback: 0, options: [] };
+}
+// 存下的向量按「模型＋维度」认：维度不同不能混用。指定的正是默认维度时与不指定算同一份，不必重算。
+export function vectorIdentity({ model = '', dimensions = 0 } = {}) {
+    return dimensions > 0 && dimensions !== vectorDimensions(model).fallback ? `${model}@${dimensions}` : model;
+}
+
 const finite = value => typeof value === 'number' && Number.isFinite(value);
 const cleanText = value => typeof value === 'string' ? value.replace(/\u0000/g, '').trim().slice(0, VECTOR_LIMITS.text) : '';
 

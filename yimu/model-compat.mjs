@@ -2,7 +2,7 @@
 // 忆幕 · 伴读 · 分镜共用。本文件不 import 任何模块、不自行发起网络请求；
 // 忆幕持逐字节副本 yimu/model-compat.mjs（守卫：tests/model-compat-sync.test.mjs）。
 
-const SUFFIX = /\/(?:chat\/completions|completions|models|embeddings|rerank(?:ing)?)$/i;
+const SUFFIX = /\/(?:chat\/completions|completions|models|embeddings|rerank(?:s|ing)?)$/i;
 const AUTH_TEXT = /\b(?:401|403)\b|unauthori[sz]ed|forbidden|invalid[ _-]?(?:api[ _-]?)?(?:key|token)|incorrect api key|authentication/i;
 const object = value => Boolean(value && typeof value === 'object' && !Array.isArray(value));
 const failure = (code, message) => Object.assign(new Error(message), { code });

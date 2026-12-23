@@ -219,6 +219,10 @@ try {
   assert.equal(relayed.url, 'https://embed.example/api/v3/embeddings');
   assert.equal(relayed.init.redirect, 'manual');
   assert.equal(relayed.init.headers.Authorization, 'Bearer relay-key');
+  const rerankReply = mockResponse();
+  await routes.get('POST /retrieval/relay')({ body: { url: 'https://maas.example/compatible-api/v1/reranks', body: relayBody } }, rerankReply);
+  assert.equal(relayed.url, 'https://maas.example/compatible-api/v1/reranks');
+  await routes.get('POST /retrieval/relay')({ body: { url: 'https://embed.example/api/v3/embeddings', authorization: 'Bearer relay-key', body: relayBody } }, mockResponse());
   assert.equal(relayed.init.body, relayBody);
   assert.equal(relayReply.statusCode, 401);
   assert.equal(relayReply.headers['x-qianmu-relay'], 'upstream');

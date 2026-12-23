@@ -1,5 +1,6 @@
 import { createYimuIcon } from './icons.mjs';
 import { shownFloor } from './contract.mjs';
+import { vectorDimensions, VECTOR_LIMITS } from './vector-contract.mjs';
 
 // The retrieval page is deliberately a review surface, not a second memory store.
 // It exposes optional retrieval enhancements without creating a second memory store.
@@ -162,8 +163,18 @@ export function mountRetrievalView({ document = globalThis.document, vectorApi =
         let modelChoices = [], renderCard = () => {};
         const topN = kind === 'rerank' ? input('保留候选数', 'number') : null;
         if (topN) { topN.min = '1'; topN.max = '64'; topN.step = '1'; }
+        // 维度：按当前型号列出它支持的几档，也可以自己填。选「默认」时请求里不带这一项。
+        const size = kind === 'vector' ? document.createElement('select') : null, customSize = size ? input('自定义维度', 'number') : null;
+        let customOpen = false;
+        if (size) {
+            size.setAttribute('aria-label', '维度');
+            customSize.min = '1'; customSize.max = String(VECTOR_LIMITS.dimensions); customSize.step = '1';
+        }
+        const sizeControl = size ? el('div', 'ym-retrieval-dimension') : null;
+        sizeControl?.append(size, customSize);
         const fields = el('div', 'ym-retrieval-provider-fields');
         fields.append(field('API URL', url), field('API Key', keyControl), field('模型', model));
+        if (sizeControl) fields.append(field('维度', sizeControl));
         if (topN) fields.append(field('保留候选数', topN));
 
         const actions = el('div', 'ym-api-actions');
@@ -179,7 +190,8 @@ export function mountRetrievalView({ document = globalThis.document, vectorApi =
             try {
                 const result = await testConnection();
                 const facts = [result?.dimensions ? `${result.dimensions} 维` : '', Number.isFinite(result?.ms) ? `${(result.ms / 1000).toFixed(1)} 秒` : ''].filter(Boolean);
-                onNotice(facts.length ? `连接可用（${facts.join('，')}）` : '连接可用', 'success');
+                if (result?.requested) onNotice(`连接可用，但接口没按 ${result.requested} 维返回，实际 ${result.dimensions} 维`, 'warning');
+                else onNotice(facts.length ? `连接可用（${facts.join('，')}）` : '连接可用', 'success');
             }
             catch (error) { onNotice(error?.message || '连接不可用', 'error'); }
         });
@@ -209,7 +221,22 @@ export function mountRetrievalView({ document = globalThis.document, vectorApi =
         for (const [node, keyName] of [[url, 'apiUrl'], [key, 'apiKey'], ...(topN ? [[topN, 'topN']] : [])]) {
             node.addEventListener('change', () => { void updateField(node, keyName); });
         }
-        model.addEventListener('change', () => { void updateField(model, 'model'); });
+        model.addEventListener('change', () => { customOpen = false; void updateField(model, 'model'); });
+        size?.addEventListener('change', () => {
+            customOpen = size.value === 'custom';
+            if (customOpen) { renderCard(read?.() || {}); customSize.focus(); return; }
+            customSize.value = size.value; void updateField(customSize, 'dimensions');
+        });
+        customSize?.addEventListener('change', () => { if (customSize.value.trim()) void updateField(customSize, 'dimensions').then(() => { if (customSize.getAttribute('aria-invalid') !== 'true') customOpen = false; renderSize(read?.() || {}); }); });
+        const renderSize = config => {
+            if (!size) return;
+            const known = vectorDimensions(config.model), current = config.dimensions || 0;
+            const custom = customOpen || current > 0 && !known.options.includes(current);
+            options(size, [['0', known.fallback ? `默认（${known.fallback}）` : '默认'], ...known.options.map(value => [String(value), String(value)]), ['custom', '自定义']], custom ? 'custom' : String(current));
+            customSize.hidden = !custom;
+            if (document.activeElement !== customSize && customSize.getAttribute('aria-invalid') !== 'true') customSize.value = current ? String(current) : '';
+            size.disabled = customSize.disabled = !update;
+        };
         preset.addEventListener('change', () => {
             if (!preset.value || !loadPreset) return;
             void loadPreset(preset.value).then(() => renderCard(read?.() || {})).catch(error => onNotice(error?.message || '预设未载入', 'error'));
@@ -222,6 +249,7 @@ export function mountRetrievalView({ document = globalThis.document, vectorApi =
             modelItems.push(...modelChoices.map(value => [value, value]));
             options(model, modelItems, config.model || '');
             model.disabled = !update;
+            renderSize(config);
             options(preset, Array.isArray(config.presets) ? [['', '载入预设'], ...config.presets.map(item => [item.id, item.name])] : [['', '载入预设']], config.selectedPreset || '');
             for (const [node, value] of [[url, config.apiUrl], [key, config.apiKey], ...(topN ? [[topN, config.topN]] : [])]) {
                 if (document.activeElement !== node) node.value = value === undefined ? '' : String(value);
@@ -289,7 +317,7 @@ export function mountRetrievalView({ document = globalThis.document, vectorApi =
         indexCount.textContent = hasChat ? `已向量化 ${indexed}／${total}` : '未打开聊天';
         indexFill.style.width = `${total ? Math.round(indexed / total * 100) : 0}%`;
         indexBar.hidden = !hasChat || !total;
-        const note = index.error || (index.refused ? `${index.refused} 条被接口拒收` : index.model || vectorConfig.model || '');
+        const note = index.error || (index.refused ? `${index.refused} 条被接口拒收` : [index.model || vectorConfig.model, index.dims ? `${index.dims} 维` : ''].filter(Boolean).join(' · '));
         indexNote.textContent = note; indexNote.hidden = !note; indexNote.dataset.tone = index.error ? 'error' : '';
         if (document.activeElement !== chatToggle) chatToggle.checked = hasChat && !chatOff;
         const usable = hasChat && Boolean(onVectorAction) && !indexBusy, configured = Boolean(vectorConfig.apiUrl && vectorConfig.model);

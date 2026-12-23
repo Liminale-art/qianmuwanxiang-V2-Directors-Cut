@@ -58,7 +58,7 @@ const ALLOWED_SAMPLE_RATES = new Set([16000, 24000, 32000, 48000]);
 const ALLOWED_RESOURCE_IDS = new Set(['seed-tts-2.0', 'seed-icl-2.0', 'seed-icl-1.0']);
 const ALLOWED_INFERENCE_MODELS = new Set(['seed-tts-2.0-expressive', 'seed-tts-1.1']);
 const VIDEO_STREAM_TIMEOUT_MS = 15 * 60_000;
-const RETRIEVAL_RELAY_PATH = /\/(?:embeddings(?:\/multimodal)?|rerank(?:ing)?)$/i;
+const RETRIEVAL_RELAY_PATH = /\/(?:embeddings(?:\/multimodal)?|rerank(?:s|ing)?)$/i;
 const RETRIEVAL_RELAY_MAX_BODY = 4 * 1024 * 1024;
 const RETRIEVAL_RELAY_MAX_REPLY = 32 * 1024 * 1024;
 const RETRIEVAL_RELAY_TIMEOUT_MS = 60000;
@@ -633,7 +633,7 @@ export async function init(router, options = {}) {
   });
 
   // 向量与重排的同源中转：有的服务出错时不放行跨域，浏览器只看得到「连不上」，由这里代发一次、把状态与原文原样带回。
-  // 只转发到 embeddings／embeddings/multimodal／rerank／reranking，只带 JSON 正文与 Authorization，不跟随跳转。
+  // 只转发到 embeddings／embeddings/multimodal／rerank／reranks／reranking，只带 JSON 正文与 Authorization，不跟随跳转。
   // 经 ST 的出站路发出：开着请求代理就走代理，开着内网地址过滤就照它放行或拦下。
   router.post('/retrieval/relay', async (req, res) => {
     const refuse = message => res.set('X-Qianmu-Relay', 'refused').status(400).send(message);

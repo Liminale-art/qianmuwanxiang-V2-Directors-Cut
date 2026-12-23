@@ -1,5 +1,6 @@
 import { SERVICE_VERSION, DEFAULTS, shownFloor, bindingKey, effectiveSettings, fingerprintMessages, sourceMatches, parseObservations, sceneDate } from './contract.mjs';
 import { createVectorIndex } from './vector-index.mjs';
+import { vectorIdentity } from './vector-contract.mjs';
 import { semanticCandidates, buildPlan, inspectSources, nextBatch, autoProgress, parseSummary, summaryPrompt, planManualRange, manualBatchFloors, initialRangePreview, estimateTokens, hiddenFloorsFor, autoBacklog, BACKLOG_ASK_FLOORS, fillPlan, sourceRows, observationProtocol } from './core.mjs';
 import { nextStage, parseStage, stagePrompt, planStageRange } from './layers.mjs';
 import { stageSourceFromParents } from './stage-contract.mjs';
@@ -151,7 +152,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         && !host.connectionApi?.vectorChatOff?.(state.document.binding));
     const vectorMark = () => {
         const doc = state.document, config = vectorConfig();
-        return doc ? `${bindingKey(doc.binding)}\n${doc.revision}\n${vectorOn()}\n${config?.apiUrl || ''}\n${config?.model || ''}` : '';
+        return doc ? `${bindingKey(doc.binding)}\n${doc.revision}\n${vectorOn()}\n${config?.apiUrl || ''}\n${vectorIdentity(config || {})}` : '';
     };
     const setVectorState = patch => { state.vectorIndex = { ...state.vectorIndex, ...patch }; };
     const planVectors = delay => {
@@ -185,16 +186,18 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         const count = semanticCandidates(doc).length;
         if (!manual && !vectorOn()) { setVectorState({ status: 'off', syncing: false, error: '', total: count, indexed: 0 }); emit(); return null; }
         if (!ready) { if (manual) throw new Error('请先填好向量 API URL 与模型'); setVectorState({ status: 'unconfigured', syncing: false, error: '', total: count, indexed: 0 }); emit(); return null; }
-        if (vectorJob) { if (!manual) return null; vectorJob.abort(); }
+        // 正在补算时又有变化：连接没换就等这一趟完了再看一遍，换了模型或维度就停掉旧的、按新的来。
+        const mark = `${config.apiUrl}\n${vectorIdentity(config)}`;
+        if (vectorJob) { if (!manual && vectorJob.mark === mark) { planVectors(2000); return null; } vectorJob.abort(); }
         if (generating && !manual) { planVectors(3000); return null; }
-        const controller = new AbortController(); vectorJob = controller;
+        const controller = new AbortController(); controller.mark = mark; vectorJob = controller;
         const candidates = semanticCandidates(doc), still = () => !disposed && vectorJob === controller && isCurrent(binding);
         try {
             await vectorIndex.open(binding);
             if (!still()) return null;
             const before = await host.connectionApi.vectorCoverage({ candidates });
             if (!still()) return null;
-            setVectorState({ status: before.indexed >= before.total ? 'ready' : 'syncing', syncing: before.indexed < before.total, total: before.total, indexed: before.indexed, model: config.model, error: '', refused: 0, missing: before.missing });
+            setVectorState({ status: before.indexed >= before.total ? 'ready' : 'syncing', syncing: before.indexed < before.total, total: before.total, indexed: before.indexed, model: config.model, error: '', refused: 0, missing: before.missing, dims: vectorIndex.status().dims });
             emit();
             if (before.indexed >= before.total) { await vectorIndex.retain(candidates.map(candidate => candidate.text.trim())); await vectorIndex.flush(); return before; }
             let last = 0;
@@ -207,7 +210,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             vectorFailures = 0;
             const after = await host.connectionApi.vectorCoverage({ candidates });
             if (!still()) return null;
-            setVectorState({ missing: after.missing });
+            setVectorState({ missing: after.missing, dims: vectorIndex.status().dims });
             setVectorState({ status: result.indexed >= result.total ? 'ready' : 'partial', syncing: false, total: result.total, indexed: result.indexed, refused: result.refused, model: result.model, error: vectorIndex.status().error ? `向量没存进账户：${vectorIndex.status().error}` : '', at: Date.now() });
             emit();
             return result;
@@ -1379,8 +1382,8 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             if (!vectorIndex) throw new Error('当前忆幕服务端不支持保存向量');
             const data = payload.data, keys = data && typeof data.items === 'object' && data.items && !Array.isArray(data.items) ? Object.keys(data.items) : [];
             if (data?.kind !== 'yimu-vectors' || data.version !== 1 || typeof data.model !== 'string' || !Number.isSafeInteger(data.dims) || !keys.length) throw new Error('这不是忆幕导出的向量文件');
-            const model = vectorConfig()?.model || '';
-            if (model && model !== data.model) throw new Error(`这份向量是 ${data.model.slice(0, 80)} 算的，与当前的向量模型不同，不能混用`);
+            const model = vectorIdentity(vectorConfig() || {});
+            if (model && model !== data.model) throw new Error(`这份向量是 ${data.model.slice(0, 80)} 算的，与当前的向量模型或维度不同，不能混用`);
             vectorJob?.abort(); clearTimeout(vectorTimer); vectorTimer = null;
             await vectorIndex.open(binding); await vectorIndex.flush();
             for (let at = 0; at < keys.length; at += 200) {

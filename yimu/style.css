@@ -76,6 +76,9 @@
 .ym-password-control { position: relative; display: block; min-width: 0; overflow: hidden; box-sizing: border-box; }
 .ym-dialog .ym-password-control > input { width: 100%; min-width: 0; box-sizing: border-box; padding-inline-end: 52px !important; }
 .ym-dialog .ym-password-control > .ym-icon-button { position: absolute; inset-inline-end: 6px; top: 50%; z-index: 1; width: 32px; height: 32px; min-width: 32px; min-height: 32px; box-sizing: border-box; padding: 0; border: 0 !important; border-radius: 50%; background: transparent !important; color: var(--ym-muted); transform: translateY(-50%); }
+.ym-retrieval-dimension { display: flex; gap: 8px; min-width: 0; }
+.ym-retrieval-dimension > select, .ym-retrieval-dimension > input { flex: 1 1 0; min-width: 0; width: 100%; }
+.ym-retrieval-dimension > [hidden] { display: none; }
 .ym-retrieval-index-card { display: grid; gap: 9px; }
 .ym-retrieval-index-title { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .ym-retrieval-index-title h3 { margin: 0; }

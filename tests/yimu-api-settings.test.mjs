@@ -277,7 +277,7 @@ test('vector provider settings stay account-scoped and rank candidates without p
     const f = fixture();
     await f.api.updateVector({ apiUrl: 'https://vector.example/v1/embeddings', apiKey: 'vector-secret', model: 'embed-fixture' });
     assert.equal(f.ctx.extensionSettings.yimu.showShortcut, true);
-    assert.deepEqual(f.api.vectorRead(), { apiUrl: 'https://vector.example/v1', apiKey: 'vector-secret', model: 'embed-fixture', presets: [], selectedPreset: '', revision: 1 });
+    assert.deepEqual(f.api.vectorRead(), { apiUrl: 'https://vector.example/v1', apiKey: 'vector-secret', model: 'embed-fixture', dimensions: 0, presets: [], selectedPreset: '', revision: 1 });
     f.answer = () => Response.json({ data: [{ index: 0, embedding: [1, 0] }, { index: 1, embedding: [0.9, 0.1] }, { index: 2, embedding: [0, 1] }] });
     const ranked = await f.api.vectorCandidates({ query: '当前', candidates: [{ id: 'near', text: '近', title: '近' }, { id: 'far', text: '远', title: '远' }] });
     assert.deepEqual(ranked.map(item => item.id), ['near', 'far']);
@@ -495,4 +495,26 @@ test('two rounds asking for the same new slices share one request', async () => 
     await new Promise(resolve => setTimeout(resolve, 5)); release();
     assert.equal((await first).size, 2); assert.equal((await second).size, 2);
     assert.deepEqual(f.calls.map(call => call.body.input), [['当前', '甲', '乙'], ['下一句']]);
+});
+
+test('vector dimensions are sent only when chosen, follow the model, and separate remembered vectors', async () => {
+    const f = fixture();
+    f.answer = (path, options) => { const body = JSON.parse(options.body); return Response.json({ data: body.input.map((_, index) => ({ index, embedding: Array.from({ length: body.dimensions || 4 }, (_, k) => k ? 0 : 1) })) }); };
+    await f.api.updateVector({ apiUrl: 'https://vector.example/v1', apiKey: 'k', model: 'qwen3.7-text-embedding' });
+    const slices = [{ id: 'a', text: '甲' }], bodies = () => f.calls.map(call => call.body);
+    await f.api.vectorScores({ query: '问', candidates: slices });
+    assert.equal('dimensions' in bodies().at(-1), false, '选默认时请求里不带维度');
+    await f.api.updateVector({ dimensions: 1024 });
+    await f.api.vectorScores({ query: '问', candidates: slices });
+    assert.equal(bodies().at(-1).dimensions, 1024); assert.equal(bodies().at(-1).input.length, 1, '正是默认维度：旧向量照用');
+    await f.api.updateVector({ dimensions: 512 });
+    await f.api.vectorScores({ query: '问', candidates: slices });
+    assert.equal(bodies().at(-1).dimensions, 512); assert.equal(bodies().at(-1).input.length, 2, '换了维度：切片重新算');
+    await f.api.updateVector({ model: 'text-embedding-v4' }); assert.equal(f.api.vectorRead().dimensions, 512, '新型号也有这一档就留着');
+    await f.api.updateVector({ model: 'some-other-model' }); assert.equal(f.api.vectorRead().dimensions, 0, '不认得的型号回到默认');
+    assert.throws(() => f.api.updateVector({ dimensions: 9000 }), /维度须在/);
+    await f.api.updateVector({ dimensions: 512 });
+    f.answer = () => Response.json({ data: [{ index: 0, embedding: [1, 0, 0] }] });
+    const tested = await f.api.testVectorConnection();
+    assert.deepEqual([tested.dimensions, tested.requested], [3, 512], '接口没照办时如实报');
 });

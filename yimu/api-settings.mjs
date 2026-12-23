@@ -1,6 +1,6 @@
 // Account-scoped ST settings only. Never put connection secrets in a memory document or backup.
 import { summaryRequestBudget } from './budget.mjs';
-import { normalizeVector, rankVectorCandidates } from './vector-contract.mjs';
+import { normalizeVector, rankVectorCandidates, vectorDimensions, vectorIdentity, VECTOR_LIMITS } from './vector-contract.mjs';
 import { resolveApiRoot, sendWithAuthFallback, sendWithStreamUsage, stProxyBody, proxyPayloadError, stBlockedPrivateAddress, describeHttpFailure, redactSecrets, parseModelList, probeConnection,
     chatPayload, probePayload } from './model-compat.mjs';
 import { readModelResponse, modelCacheText } from './model-response.mjs';
@@ -9,14 +9,14 @@ import { ownFetch } from './own-fetch.mjs';
 
 const DEFAULTS = Object.freeze({ mode: 'inherit', apiUrl: '', apiKey: '', model: '', models: [], profileId: '', profileModel: '', profileConfigured: false, qianmuPresetId: '',
     temperature: 1, maxTokens: 32000, contextTokens: 1000000, stream: false, presets: [], selectedPreset: '', revision: 0 });
-const VECTOR_DEFAULTS = Object.freeze({ apiUrl: '', apiKey: '', model: '', presets: [], selectedPreset: '', revision: 0 });
+const VECTOR_DEFAULTS = Object.freeze({ apiUrl: '', apiKey: '', model: '', dimensions: 0, presets: [], selectedPreset: '', revision: 0 });
 const RERANK_DEFAULTS = Object.freeze({ apiUrl: '', apiKey: '', model: '', topN: 6, presets: [], selectedPreset: '', revision: 0 });
 const DEFAULT_RETRIEVAL_TIMEOUT_MS = 15000;
 const MIN_RETRIEVAL_TIMEOUT_SECONDS = 5;
 const MAX_RETRIEVAL_TIMEOUT_SECONDS = 60;
 const FIELDS = ['apiUrl', 'apiKey', 'model', 'temperature', 'maxTokens', 'contextTokens', 'stream'];
 const CONNECTION_FIELDS = ['mode', ...FIELDS, 'profileId', 'profileModel', 'profileConfigured', 'qianmuPresetId'];
-const VECTOR_FIELDS = ['apiUrl', 'apiKey', 'model'];
+const VECTOR_FIELDS = ['apiUrl', 'apiKey', 'model', 'dimensions'];
 const RERANK_FIELDS = ['apiUrl', 'apiKey', 'model', 'topN'];
 const clone = value => structuredClone(value);
 const text = value => typeof value === 'string' ? value.trim() : '';
@@ -42,6 +42,7 @@ function validateVector(patch) {
     for (const [key, value] of Object.entries(patch)) {
         if (!VECTOR_FIELDS.includes(key)) fail('未知的向量连接设置');
         if (key === 'apiUrl') out[key] = value === '' ? '' : vectorRoot(value);
+        else if (key === 'dimensions') { if (!Number.isSafeInteger(value) || value < 0 || value > VECTOR_LIMITS.dimensions) fail(`向量维度须在 1—${VECTOR_LIMITS.dimensions} 之间`); out[key] = value; }
         else if (typeof value !== 'string' || value.length > (key === 'apiKey' ? 8192 : 2048) || /[\r\n\x00]/.test(value)) fail('向量连接内容无效');
         else out[key] = value.trim();
     }
@@ -499,7 +500,12 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
         return { ...current, ...Object.fromEntries(FIELDS.map(key => [key, preset[key] ?? DEFAULTS[key]])), mode: 'external', selectedPreset: id, models: [] };
     });
     const deletePreset = id => commit(current => ({ ...current, presets: current.presets.filter(item => item.id !== id), selectedPreset: current.selectedPreset === id ? '' : current.selectedPreset }));
-    const updateVector = patch => { const values = validateVector(patch); return commitVector(current => ({ ...current, ...values, selectedPreset: '' })); };
+    const updateVector = patch => { const values = validateVector(patch); return commitVector(current => {
+        const next = { ...current, ...values, selectedPreset: '' };
+        // 换了型号：新型号认得原来的维度就留着，否则回到它自己的默认。
+        if (next.model !== current.model && !('dimensions' in values) && !vectorDimensions(next.model).options.includes(next.dimensions)) next.dimensions = 0;
+        return next;
+    }); };
     const updateRerank = patch => { const values = validateRerank(patch); return commitRerank(current => ({ ...current, ...values, selectedPreset: '' })); };
     const saveVectorPreset = name => {
         const label = presetName(name);
@@ -511,7 +517,7 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
     };
     const loadVectorPreset = id => commitVector(current => {
         const preset = current.presets.find(item => item.id === id); if (!preset) fail('该向量预设已不存在');
-        return { ...current, ...Object.fromEntries(VECTOR_FIELDS.map(key => [key, preset[key] ?? ''])), selectedPreset: id };
+        return { ...current, ...Object.fromEntries(VECTOR_FIELDS.map(key => [key, preset[key] ?? VECTOR_DEFAULTS[key]])), selectedPreset: id };
     });
     const deleteVectorPreset = id => commitVector(current => ({ ...current, presets: current.presets.filter(item => item.id !== id), selectedPreset: current.selectedPreset === id ? '' : current.selectedPreset }));
     const saveRerankPreset = name => {
@@ -532,7 +538,7 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
     const candidateTimeout = () => fixedCandidateTimeout ?? retrievalTimeoutRead().ms;
     const providerOptions = (kind, config, signal, timeoutMs) => {
         const label = kind === 'vector' ? '向量' : '重排', root = checkedRoot(label, config.apiUrl);
-        return { root, apiKey: config.apiKey, model: config.model, fetchImpl, relay, timeoutMs, signal, label: `${label}接口`, secrets: [config.apiUrl, root] };
+        return { root, apiKey: config.apiKey, model: config.model, fetchImpl, relay, timeoutMs, signal, ...(kind === 'vector' ? { dimensions: config.dimensions } : {}), label: `${label}接口`, secrets: [config.apiUrl, root] };
     };
     // 模型列表经 ST 后端代为查询（与整理连接同一条路），不受服务商跨域设置影响。
     async function fetchProviderModels(kind, { signal } = {}) {
@@ -551,7 +557,7 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
             if (kind === 'vector') {
                 const [vector] = await embedTexts({ ...options, texts: ['忆幕连接测试'] });
                 if (!vector) fail('向量接口的返回里没有向量');
-                return { ok: true, provider: kind, dimensions: vector.length, ms: Date.now() - began };
+                return { ok: true, provider: kind, dimensions: vector.length, ...(config.dimensions && config.dimensions !== vector.length ? { requested: config.dimensions } : {}), ms: Date.now() - began };
             }
             const rows = await rerankDocuments({ ...options, endpoint: `${options.root}/rerank`, query: '忆幕连接测试', documents: ['忆幕连接测试'], topN: 1 });
             if (!rows.length) fail('重排接口的返回里没有排序结果');
@@ -568,12 +574,12 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
     const vectorCache = new Map(), vectorPending = new Map(), vectorRefused = new Map();
     const VECTOR_CACHE_MAX = 4000, QUERY_WITH_MISSING = 32;
     let vectorStore = null;
-    const keyFor = config => value => `${config.apiUrl}\n${config.model}\n${value}`;
+    const keyFor = config => value => `${config.apiUrl}\n${vectorIdentity(config)}\n${value}`;
     async function recallStored(config, texts) {
         const keyOf = keyFor(config), missing = [...new Set(texts)].filter(value => !vectorCache.has(keyOf(value)));
         if (!vectorStore || !missing.length) return;
         let found;
-        try { found = await vectorStore.lookup(config.model, missing); }
+        try { found = await vectorStore.lookup(vectorIdentity(config), missing); }
         catch (error) { console.warn('[忆幕] 存下的向量没读出来，这些切片重新算', error); return; }
         for (const [value, vector] of found) vectorCache.set(keyOf(value), Array.from(vector));
     }
@@ -595,7 +601,7 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
                     const value = fresh[index - lead], vector = normalizeVector(vectors[k]);
                     if (!vector) return;
                     vectorCache.set(keyOf(value), vector); done++;
-                    vectorStore?.remember(config.model, value, vector).catch(error => console.warn('[忆幕] 新算的向量没记进索引', error));
+                    vectorStore?.remember(vectorIdentity(config), value, vector).catch(error => console.warn('[忆幕] 新算的向量没记进索引', error));
                     onProgress?.(done, fresh.length);
                 }),
                 onItemError: (index, error) => { if (index < lead) throw error; vectorRefused.set(keyOf(fresh[index - lead]), Date.now()); if (vectorRefused.size > 500) vectorRefused.delete(vectorRefused.keys().next().value); } });

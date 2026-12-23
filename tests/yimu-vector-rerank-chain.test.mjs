@@ -885,7 +885,7 @@ test('检索页：向量索引卡如实显示条数与状态；同步、清空�
     await f.controller.refresh(); await f.flush(); await indexReady(f); page.render();
     assert.equal(page.byClass('ym-retrieval-index-count').textContent, `已向量化 ${SUMMARIZED}／${SUMMARIZED}`);
     assert.equal(page.byClass('ym-retrieval-index-title').children[1].textContent, '已同步');
-    assert.equal(page.byClass('ym-retrieval-index-note').textContent, 'synthetic-embedding');
+    assert.equal(page.byClass('ym-retrieval-index-note').textContent, 'synthetic-embedding · 2 维');
 
     await page.button('导出').emit('click'); await until(() => page.saved.length === 1, '导出文件');
     const exported = JSON.parse(page.saved[0].text);
@@ -908,4 +908,25 @@ test('检索页：向量索引卡如实显示条数与状态；同步、清空�
     chat.checked = false; await chat.emit('change'); await indexReady(f, 'off'); page.render();
     assert.equal(page.byClass('ym-retrieval-index-title').children[1].textContent, '未启用');
     assert.equal(page.toggle('启用向量').checked, true, '账户总开关不受单个聊天影响');
+});
+
+test('检索页：维度按型号列出可选档，可自定义；换维度后切片整份重算', async t => {
+    const f = await fixture(t, {vectorSyncDelayMs: 0});
+    await f.prepare();
+    f.net.embeddings = call => Response.json({data: call.body.input.map((_, index) => ({index, embedding: Array.from({length: call.body.dimensions || 4}, (_, k) => k ? 0 : 1)}))});
+    await f.host.connectionApi.updateVector({apiUrl: VECTOR_URL, apiKey: 'k', model: 'qwen3.7-text-embedding'});
+    await f.controller.refresh(); await f.flush(); await indexReady(f);
+    assert.equal((await vectorFile(f)).dims, 4);
+    const page = retrievalPage(f); page.render();
+    const select = page.toggle('维度'), custom = page.toggle('自定义维度');
+    assert.deepEqual(select.children.map(option => option.textContent), ['默认（1024）', '2560', '2048', '1536', '1024', '768', '512', '256', '自定义']);
+    assert.equal(custom.hidden, true);
+    const settled = dims => until(() => f.controller.state.vectorIndex.dims === dims && f.controller.state.vectorIndex.status === 'ready' && !f.controller.state.vectorIndex.syncing, `重算成 ${dims} 维`);
+    select.value = '256'; await select.emit('change'); await settled(256);
+    const saved = await vectorFile(f);
+    assert.deepEqual([saved.model, saved.dims, Object.keys(saved.items).length], ['qwen3.7-text-embedding@256', 256, SUMMARIZED]);
+    page.render(); select.value = 'custom'; await select.emit('change');
+    assert.equal(custom.hidden, false);
+    custom.value = '300'; await custom.emit('change'); await settled(300); page.render();
+    assert.equal(f.host.connectionApi.vectorRead().dimensions, 300); assert.equal(select.value, 'custom'); assert.equal(custom.hidden, false);
 });
