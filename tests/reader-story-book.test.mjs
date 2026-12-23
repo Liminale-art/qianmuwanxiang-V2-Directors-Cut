@@ -1,8 +1,8 @@
 // 故事成书第 1 步：楼层 → 干净正文 → 分章 → 与别的书同一份书记录。内容是中性占位文字。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { collectStoryFloors, detectStoryMarks, normalizeStoryMarks, splitStoryMarks, storyChapters, storyDay, storyFloorXhtml, storyOptions, storyPreview, storySplits, storyVirtualEpub } from '../features/reader/qianmu-reader-story-book.js';
-import { storyPageMarkup } from '../features/reader/qianmu-reader-story-view.js';
+import { collectStoryFloors, normalizeStoryMarks, splitStoryMarks, storyChapters, storyDay, storyFloorXhtml, storyOptions, storyPreview, storySplits, storyVirtualEpub } from '../features/reader/qianmu-reader-story-book.js';
+import { storyPageMarkup, storyTocMarkup } from '../features/reader/qianmu-reader-story-view.js';
 import { parseEpubBook } from '../features/reader/qianmu-reader-epub.js';
 import { buildEpubBook } from '../features/reader/qianmu-reader-import.js';
 import { createYimuCompanionBridge } from '../qianmu-yimu-companion.js';
@@ -57,14 +57,17 @@ test('选项：楼层越界与颠倒都收回来，没有时间时不能按日�
   const floors = await collect([say('<p>一</p>', { send_date: '' }), say('<p>我</p>', { is_user: true, send_date: '' })]);
   const story = { floors, lastFloor: 2, title: '占位', author: '甲 与 乙' };
   assert.deepEqual(storyOptions(story, { from: '9', to: '0', split: 'x' }), { split: '20', you: true, from: 1, to: 2 });
-  assert.deepEqual(storyOptions(story, { from: '2', to: '1', split: '10', you: false }), { split: '10', you: false, from: 1, to: 2 });
+  assert.deepEqual(storyOptions(story, { from: '2', to: '1', split: 'custom', step: '10', you: false }), { split: '10', you: false, from: 1, to: 2 });
   for (const [step, want] of [['', '20'], ['abc', '20'], ['3', '5'], ['35.9', '35'], ['999', '200']]) assert.equal(storyOptions(story, { split: 'custom', step }).split, want, `自定义 ${step}`);
   const preview = storyPreview(story, storyOptions(story, { you: false }));
   assert.equal(preview.chapterCount, 1); assert.deepEqual(preview.sample, [{ user: false, xhtml: '<p>一</p>' }]);
-  const html = storyPageMarkup({ title: '占<位', author: '', options: storyOptions(story, { you: false }), range: { min: 5, max: 200, fallback: 20 }, last: 2, splits: storySplits(story), marks: [{ start: '<a>', end: '', action: 'keep' }], candidates: [{ start: '【甲开始】', end: '【甲结束】' }], preview });
-  assert.doesNotMatch(html, /按日子/); assert.match(html, /data-value="20" aria-pressed="true">20 层/); assert.match(html, /data-value="0" aria-pressed="true">不收/);
-  assert.match(html, /value="占&lt;位"/); assert.match(html, /value="&lt;a&gt;"[^]*data-value="keep" aria-pressed="true">保留/); assert.match(html, /sd-reader-story-found" data-start="【甲开始】" data-end="【甲结束】"/);
-  assert.match(html, /1 章 · 2 字/); assert.match(html, /data-value="custom" aria-pressed="false">自定义<[^]*sd-reader-story-step" min="5" max="200" value="" placeholder="20"[^>]* hidden>/); assert.doesNotMatch(html, /<small|sd-reader-intake/, '整页没有解释小字，也不再借导入预览的表单');
+  const html = storyPageMarkup({ title: '占<位', author: '', you: '乙<', options: storyOptions(story, { you: false }), range: { min: 5, max: 200, fallback: 20 }, last: 2, splits: storySplits(story), marks: [{ start: '<a>', end: '', action: 'keep' }, { start: 'b', end: '', action: 'remove' }], preview });
+  assert.doesNotMatch(html, /按日期|data-name="split"/, '没有日期时只剩每章层数');
+  assert.match(html, /sd-reader-story-steps"><input[^>]*min="5" max="200" value="" placeholder="20"/);
+  assert.match(html, /<b>乙&lt;<\/b>之言<\/span>/); assert.match(html, /data-value="0" aria-pressed="true">不收/); assert.match(html, /合订成书/);
+  assert.match(html, /value="占&lt;位"/); assert.match(html, /value="&lt;a&gt;"[^]*data-action="keep" title="保留"[^]*value="b"[^]*data-action="remove" title="排除"/);
+  assert.match(html, /1 章 · 2 字/); assert.doesNotMatch(html, /sd-reader-intake/);
+  assert.deepEqual(storySplits({ floors: [{ day: { y: 2026, m: 1, d: 1 } }] }), [['day', '按日期'], ['custom', '自定义']]);
 });
 
 test('状态栏：只填起始的尖括号名按成对标签认，起止都填的照字面认最近一对，只填别的起始到行尾；屏蔽的去掉，保留的成小笺', async () => {
@@ -78,15 +81,11 @@ test('状态栏：只填起始的尖括号名按成对标签认，起止都填�
   assert.equal(kept[0].xhtml, '<p>一</p><div class="st-note"><p>晴 &amp;amp; 三点 · 周日</p><p>河边</p></div><p>二</p>'); assert.equal(kept[0].note, true); assert.equal(kept.length, 2);
   const dropped = await collectStoryFloors(chat, { tagRules: [], marks: [{ start: '<status>' }], format: raw => raw, parseHtml, pause });
   assert.deepEqual(dropped.map(floor => floor.xhtml), ['<p>一</p><p>二</p>'], '只有状态栏的楼层屏蔽后不成层');
-  const preview = storyPreview({ floors: [say(''), say(''), say('')].map((_, index) => ({ floor: index + 1, user: false, day: null, chars: 1, xhtml: `<p>${index}</p>`, text: '', ...(index === 2 ? { note: true } : {}) })) }, { split: '20', from: 1, to: 3 });
-  assert.equal(preview.sample.length, 3, '样章带上第一处小笺');
-});
-
-test('候选：角色楼层里反复出现的成对标记列出来，排版标签、已有规则、占了楼层大半的外壳、用户的话不列', () => {
-  const body = '正文'.repeat(200);
-  const chat = [1, 2, 3].map(index => say(`<content>${body}${index}</content>\n<sb>x</sb>\n:::card a|b :::\n【笺开始】\n左\n【笺结束】<p>x</p><thinking>y</thinking><once${index}>z</once${index}>`));
-  chat.push(say('<mine>a</mine>', { is_user: true }), say('<mine>a</mine>', { is_user: true }));
-  assert.deepEqual(detectStoryMarks(chat, { tagRules: [{ name: 'thinking', action: 'remove' }], marks: [{ start: '<sb>' }] }).map(item => `${item.start}|${item.end}`).sort(), [':::card|:::', '【笺开始】|【笺结束】']);
+  const floors = Array.from({ length: 45 }, (_, index) => ({ floor: index + 1, user: false, day: null, chars: 1, xhtml: `<p>${index + 1}</p>`, text: '' })), options = { split: '20', from: 1, to: 45 };
+  const first = storyPreview({ floors }, options), last = storyPreview({ floors }, options, 99);
+  assert.equal(first.sample.length, 20, '整章都在，不只开头两层');
+  assert.deepEqual([last.at, last.sample.length, last.rows.map(row => row.chars)], [2, 5, [20, 20, 5]]);
+  assert.match(storyTocMarkup(last), /data-chapter="2" aria-current="true"/);
 });
 
 test('成书走现成的管线：目录、正文、样式齐全，单聊不写名字、群聊写', async () => {

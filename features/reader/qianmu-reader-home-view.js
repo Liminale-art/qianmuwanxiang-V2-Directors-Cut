@@ -4,7 +4,7 @@
 // 统计＝累计与分析（总数、阅读日历、时段与星期、速度与读完用时、划线笔记、排行、印记、逐年）。两边不重复。印记只有文字。
 // 2026-12-21（用户）：首页与统计页按样图与可读性重排——表盘照收音机样图铺满卡片、月历方格与年月小窗、统计页两栏、
 // 热力格定大小、时段与星期重画、书与书友只露六行、印记排成印章。统计页的小交互由 bindReaderStats 处理。
-import { heatCells, durationText, dayKey, zoneShift } from '../usage/qianmu-usage-tracker.js?v=1.59.716';
+import { heatCells, durationText, dayKey, zoneShift } from '../usage/qianmu-usage-tracker.js?v=1.59.717';
 import { READER_MARKS } from './qianmu-reader-marks.js';
 
 export const READER_PAGES = Object.freeze([
@@ -62,6 +62,8 @@ export function toggleHomeCard(order, id) { return homeCardOrder(order).map(item
 
 export const charsText = n => { const v = Math.max(0, Math.round(Number(n) || 0)); return v >= 10000 ? `${(v / 10000).toFixed(v >= 100000 ? 0 : 1)} 万字` : `${v} 字`; };
 const md = at => { const d = new Date(at); return `${d.getMonth() + 1}月${d.getDate()}日`; };
+/** 书名（html 已转义）：删掉的书照写书名，后面跟一枚「已删除」小标签；书名太长时只省略书名，标签留着。 */
+const named = (html, book) => (book && !book.deleted ? html : `<span class="sd-coread-named"><span>${html}</span><span class="sd-coread-gone">已删除</span></span>`);
 const initial = name => String(name || '?').trim().slice(0, 1) || '?';
 /** 阅读目标：每天几分钟，10–600，默认 30。 */
 export const readGoalOf = value => { const n = Math.round(Number(value)); return Number.isFinite(n) && n >= 10 && n <= 600 ? n : 30; };
@@ -99,7 +101,7 @@ export function heatWeeks(time, now = Date.now()) {
 }
 /**
  * 阅读日历（只在统计页）：一列一周（周一到周日），越深读得越久；格子大小不变，卡片放不下的早些的周从左边截掉。
- * 每个月第一个整周的上面写月份（一月写年份）。点一格（或用方向键挪），下面那一行换成那一天。days：每天读过的字。
+ * 每个月第一个整周的上面写月份（一月写年份）。点一格（或用方向键挪）那一格放大，下面展开那一天的日期、时长与字数；再点一下收起。days：每天读过的字。
  */
 export function renderReaderHeat(time, at = Date.now(), days = {}) {
     const now = at + zoneShift(at, time?.zone), weeks = heatWeeks(time, now), start = new Date(mondayOf(now));
@@ -107,20 +109,19 @@ export function renderReaderHeat(time, at = Date.now(), days = {}) {
     const heat = heatCells(time, start.getTime(), now, now), inside = heat.cells.filter(cell => cell.ms !== null);
     const today = inside.find(cell => cell.today) || inside[inside.length - 1] || null;
     const cells = heat.cells.map(cell => { if (cell.ms === null) return `<i data-level="-1" style="--c:${cell.column};--r:${cell.row}"></i>`;
-        const key = dayKey(cell.time), text = heatDayText(cell, days?.[key] || 0), on = cell === today;
-        return `<i data-level="${cell.level}" style="--c:${cell.column};--r:${cell.row}"${cell.today ? ' data-today' : ''}${on ? ' class="on"' : ''} title="${text}" data-day="${key}" data-text="${text}" role="button" tabindex="${on ? 0 : -1}"></i>`; }).join('');
+        const key = dayKey(cell.time), text = heatDayText(cell, days?.[key] || 0), first = cell === today;
+        return `<i data-level="${cell.level}" style="--c:${cell.column};--r:${cell.row}"${cell.today ? ' data-today' : ''} title="${text}" data-day="${key}" data-text="${text}" role="button" aria-pressed="false" tabindex="${first ? 0 : -1}"></i>`; }).join('');
     // 月份写在那个月第一个整周（周一落在 1–7 日）的上面。
     let months = '';
     for (let column = 0; column < heat.weeks; column++) {
         const monday = new Date(start); monday.setDate(start.getDate() + column * 7);
         if (monday.getDate() <= 7) months += `<b style="--c:${column}">${monday.getMonth() ? `${monday.getMonth() + 1}月` : monday.getFullYear()}</b>`;
     }
-    const legend = `<span class="sd-coread-heat-legend" aria-hidden="true">少${[0, 1, 2, 3, 4].map(level => `<i data-level="${level}"></i>`).join('')}多</span>`;
     return `<div class="sd-coread-heat-wrap">
         <div class="sd-coread-heat-wd" aria-hidden="true"><span></span>${WEEKDAYS.map((name, index) => `<span>${index % 2 === 0 && index < 6 ? name : ''}</span>`).join('')}</div>
         <div class="sd-coread-heat-view"><div class="sd-coread-heat" style="--weeks:${heat.weeks}">${months}${cells}</div></div>
       </div>
-      <div class="sd-coread-heat-foot"><p class="sd-coread-heat-day" aria-live="polite">${today ? heatDayText(today, days?.[dayKey(today.time)] || 0) : ''}</p>${legend}</div>`;
+      <div class="sd-coread-heat-foot"><div><p class="sd-coread-heat-day" aria-live="polite"></p></div></div>`;
 }
 /** 近一年（今天往前 365 天）读过几天。 */
 export function heatReadDays(time, at = Date.now()) {
@@ -204,7 +205,7 @@ export function renderMonthPicker(summary, { offset = 0, year = null } = {}) {
 export function monthDayText(cell, books, esc) {
     const date = new Date(`${cell.key}T12:00:00`);
     const head = `<div class="sd-coread-dayinfo-date"><b>${date.getMonth() + 1}月${date.getDate()}日</b><span>周${WEEKDAYS[(date.getDay() + 6) % 7]}${cell.today ? ' · 今天' : ''}</span></div>`;
-    const rows = cell.books.map(entry => `<div class="sd-coread-dayrow"><b>${esc(books.get(entry.id)?.title || '已删的书')}</b><span>${esc(durationText(entry.ms))}</span>${entry.chars ? `<small>${esc(charsText(entry.chars))}</small>` : ''}</div>`);
+    const rows = cell.books.map(entry => `<div class="sd-coread-dayrow"><b>${named(esc(books.get(entry.id)?.title || '未知书名'), books.get(entry.id))}</b><span>${esc(durationText(entry.ms))}</span>${entry.chars ? `<small>${esc(charsText(entry.chars))}</small>` : ''}</div>`);
     if (!rows.length && cell.ms) rows.push(`<div class="sd-coread-dayrow"><b>读了</b><span>${esc(durationText(cell.ms))}</span></div>`);
     const tags = cell.marks.map(mark => `<span class="sd-coread-mtag">${esc(mark.name)}</span>`).join('');
     if (!rows.length && !tags) return `${head}<p class="sd-coread-dayinfo-none">没读</p>`;
@@ -253,7 +254,7 @@ export function renderSpines(summary, { span = 'week', esc, cover = () => '', bo
 /** 翻开那本书下面的小字：书名、一共读了多久一行；字数、进度或读完是小标签。 */
 export function spineNoteHtml(book, item, esc) {
     const tags = [item?.chars ? charsText(item.chars) : '', item?.done ? '读完' : `读到 ${Math.round(Number(book?.progress) || 0)}%`].filter(Boolean);
-    return `<div class="sd-coread-dayrow"><b>${esc(book?.title || '未命名')}</b>${item?.ms ? `<span>${esc(durationText(item.ms))}</span>` : ''}</div>
+    return `<div class="sd-coread-dayrow"><b>${named(esc(book?.title || '未命名'), book)}</b>${item?.ms ? `<span>${esc(durationText(item.ms))}</span>` : ''}</div>
       <div class="sd-coread-mtags">${tags.map(tag => `<span class="sd-coread-mtag is-plain">${esc(tag)}</span>`).join('')}</div>`;
 }
 
@@ -336,7 +337,7 @@ function palBoard(list, avatarUrl, esc) {
 
 /** 首页。books：书架上的书（id → 元数据）；cover(book)：封面标记；goal：每天几分钟。 */
 export function renderReaderHome(summary, { current = null, now = Date.now(), esc, avatarUrl = key => key, cover = () => '', cards = null, editing = false, books = [], goal = 30, month = 0, span = 'week' } = {}) {
-    const s = summary, shelf = new Map((Array.isArray(books) ? books : []).map(book => [book.id, book]));
+    const s = summary, shelf = new Map([...(s.gone || []), ...(Array.isArray(books) ? books : [])].map(book => [book.id, book]));
     const progress = book => Math.max(0, Math.min(100, Math.round(Number(book?.progress) || 0)));
     const others = s.reading.filter(item => item.id !== current?.id).slice(0, 4);
     const continueCard = current ? `<section class="sd-coread-card sd-coread-continue">
@@ -351,15 +352,17 @@ export function renderReaderHome(summary, { current = null, now = Date.now(), es
         ${others.length ? `<div class="sd-coread-others">${others.map(item => `<button type="button" class="sd-coread-other sd-coread-open" data-book="${esc(item.id)}" title="${esc(item.book.title || '')}">
             <span class="sd-reader-card-cover">${cover(item.book)}</span><span class="sd-coread-progress"><span style="width:${progress(item.book)}%"></span></span></button>`).join('')}</div>` : ''}
       </section>` : `<section class="sd-coread-card sd-coread-continue sd-coread-empty"><button type="button" class="sd-btn sd-coread-goto" data-coread-page="shelf">去书架</button></section>`;
-    // 阅读目标（照收音机样图）：表盘贴着卡片左边、上下被卡片边截断；读数在其余地方居中——今日阅读、大号分钟数、
-    // 目标与两个小钮（每次十分钟）、读过的字；连续几天在右上角。
+    // 阅读目标（照收音机样图）：表盘贴着卡片左边、上下被卡片边截断；读数在圆心——今日阅读、大号分钟数；
+    // 目标与两个小钮（每次十分钟）、读过的字窄时排在读数下面，宽时在右边另成一列；连续几天在右上角。
     const done = Math.round(s.today.ms / 60000), digits = dialDigits(done), reached = done >= goal;
     const today = `<section class="sd-coread-card sd-coread-today${reached ? ' is-reached' : ''}">
         ${goalDialSvg(done, goal)}
         ${s.streak ? `<span class="sd-coread-dial-chip"><i></i>连续 ${s.streak} 天</span>` : ''}
-        <div class="sd-coread-dial-main">
-          <small class="sd-coread-dial-label">今日阅读<span>分钟</span></small>
-          <div class="sd-coread-dial-num" aria-label="今天读了 ${done} 分钟"><span class="is-pad">${digits.pad}</span>${digits.text}</div>
+        <div class="sd-coread-dial-panel">
+          <div class="sd-coread-dial-main">
+            <small class="sd-coread-dial-label">今日阅读<span>分钟</span></small>
+            <div class="sd-coread-dial-num" aria-label="今天读了 ${done} 分钟"><span class="is-pad">${digits.pad}</span>${digits.text}</div>
+          </div>
           <div class="sd-coread-dial-foot">
             <span class="sd-coread-goal-step"><button type="button" data-goal-step="-10" aria-label="目标少十分钟"${goal <= 10 ? ' disabled' : ''}><i class="fa-solid fa-minus"></i></button><b>目标 ${goal}</b><button type="button" data-goal-step="10" aria-label="目标多十分钟"${goal >= 600 ? ' disabled' : ''}><i class="fa-solid fa-plus"></i></button></span>
             <small>${esc(charsText(s.today.chars))}</small>
@@ -369,7 +372,7 @@ export function renderReaderHome(summary, { current = null, now = Date.now(), es
     const calendar = `<section class="sd-coread-card sd-coread-calendar" data-month="${month}"><div class="sd-coread-cal">${renderMonth(s, { offset: month, esc, cover, books: shelf })}</div></section>`;
     const shelfline = `<section class="sd-coread-card sd-coread-shelfline" data-span="${span}">${renderSpines(s, { span, esc, cover, books: shelf })}</section>`;
     const talk = s.talk ? `<section class="sd-coread-card sd-coread-talk">
-        <em>《${esc(s.talk.book?.title || '')}》 · ${esc(md(s.talk.at))}</em>
+        <em>${named(`《${esc(s.talk.book?.title || '')}》`, s.talk.book)} · ${esc(md(s.talk.at))}</em>
         ${s.talk.lines.map(line => `<p class="sd-coread-talk-line is-${line.who}"><b>${esc(line.who === 'user' ? (s.talk.user || '我') : (s.talk.pal?.name || '书友'))}</b><span>${esc(line.text)}</span></p>`).join('')}
       </section>` : '';
     // 书友：最近一起读的那一位（头像、名字与一行数字、共读分钟数醒目）；底下小箭头展开前十名的榜（全部的在统计里）。
@@ -422,7 +425,7 @@ export function stripTone(img, doc = img?.ownerDocument) {
 
 /** 首页里的小交互。ctx：{ summary, books, esc, cover, loadCovers(root), openBook(id), setGoal(step), remember({month, span}) } */
 export function bindReaderHome(root, ctx) {
-    const shelf = new Map((ctx.books || []).map(book => [book.id, book])), doc = root.ownerDocument;
+    const shelf = new Map([...(ctx.summary.gone || []), ...(ctx.books || [])].map(book => [book.id, book])), doc = root.ownerDocument;
     // 点在别处：年月小窗、翻开的那本书收回（面板换掉后自己摘掉）。
     const outside = [];
     const onDown = event => {
@@ -505,7 +508,7 @@ export function bindReaderHome(root, ctx) {
         const spine = event.target.closest('[data-spine]');
         if (!spine) return;
         // 第一下转过来露出封面（再点同一本就打开它）；别的书合上。
-        if (spine.classList.contains('is-open')) { ctx.openBook?.(spine.dataset.spine); return; }
+        if (spine.classList.contains('is-open')) { if (!shelf.get(spine.dataset.spine)?.deleted) ctx.openBook?.(spine.dataset.spine); return; }
         // 左边那本合上会让这一本往左挪：滚之前把它要缩掉的宽度算进去。
         const before = shelfline.querySelector('.sd-coread-spine.is-open');
         const shrink = before && before.compareDocumentPosition(spine) & Node.DOCUMENT_POSITION_FOLLOWING
@@ -606,7 +609,7 @@ export function renderReaderStats(summary, { time = null, days = {}, now = Date.
           ${barChart('一周里', s.weekdays.map((ms, index) => ({ value: ms, out: `周${WEEKDAYS[index]} · ${durationText(ms)}` })), { cls: 'is-week', axis: colAxis(WEEKDAYS), label: '一周里各天读了多久' })}
         </div></section>`;
     const pace = s.speed >= 10000 ? big((s.speed / 10000).toFixed(1), '万字／小时') : s.speed ? big(s.speed.toLocaleString('zh-CN'), '字／小时') : big('—');
-    const finished = s.finishedBooks.slice(0, 5).map(item => `<div class="sd-coread-line"><span>${esc(item.book?.title || '')}</span><small>${item.days ? `${item.days} 天读完` : '读完'} · ${esc(durationText(item.ms))}</small></div>`).join('');
+    const finished = s.finishedBooks.slice(0, 5).map(item => `<div class="sd-coread-line"><span>${named(esc(item.book?.title || ''), item.book)}</span><small>${item.days ? `${item.days} 天读完` : '读完'} · ${esc(durationText(item.ms))}</small></div>`).join('');
     const speed = `<section class="sd-coread-card sd-coread-speed">${cardHead('速度')}<strong class="sd-coread-big">${pace}</strong>
         ${finished ? `<div class="sd-coread-lines"><em class="sd-coread-sub">最近读完</em>${finished}</div>` : ''}</section>`;
     // 年度：默认今年，每月一根；有两年以上的记录时可以换年份或看全部（每年一根）。
@@ -622,8 +625,8 @@ export function renderReaderStats(summary, { time = null, days = {}, now = Date.
         const whole = panel('all', all, barChart('每年', span.map(item => ({ value: item.ms, out: `${item.year} 年 · ${durationText(item.ms)}` })), { cls: 'is-years', axis: colAxis(span.map(item => item.year)), label: '每年读了多久' }), false);
         year = `<section class="sd-coread-card sd-coread-year">${cardHead('年度', tabs)}${panels}${whole}</section>`;
     }
-    const bookRank = rankCard('books', '书', headNote(`${s.books.length} 本`), s.books, item => item.ms,
-        item => `<span class="sd-coread-rank-name">${esc(item.book?.title || '')}${item.done ? ' <i class="fa-solid fa-check"></i>' : ''}</span><span class="sd-coread-rank-val">${esc(durationText(item.ms))} · ${esc(charsText(item.chars))}</span>`);
+    const bookRank = rankCard('books', '已读书籍', headNote(`${s.books.length} 本`), s.books, item => item.ms,
+        item => `<span class="sd-coread-rank-name">${named(`${esc(item.book?.title || '')}${item.done ? ' <i class="fa-solid fa-check"></i>' : ''}`, item.book)}</span><span class="sd-coread-rank-val">${esc(durationText(item.ms))} · ${esc(charsText(item.chars))}</span>`);
     const said = new Map(s.recentPals.map(item => [item.key, item]));
     const palRank = rankCard('pals', '书友', headNote(`${s.pals.length} 位`), s.pals, item => item.ms,
         item => `${face(item, avatarUrl, esc)}<span class="sd-coread-rank-name">${esc(item.name || '书友')}</span><span class="sd-coread-rank-val">${esc(durationText(item.ms))} · ${said.get(item.key)?.books || 0} 本 · ${said.get(item.key)?.said || 0} 句</span>`);
@@ -631,10 +634,15 @@ export function renderReaderStats(summary, { time = null, days = {}, now = Date.
     const notes = rankCard('notes', '划线与笔记', headNote(`${noted.reduce((sum, book) => sum + Number(book.noteCount), 0)} 条`), noted, book => Number(book.noteCount),
         book => `<span class="sd-coread-rank-name">${esc(book.title || '')}</span><span class="sd-coread-rank-val">${Number(book.noteCount)} 条</span>`);
     // 印记：一方方小印，得了的是朱文、微微歪一点，旁边写那天的日子；没得的只是一圈虚线。只有字，不分等级。
-    const marks = `<section class="sd-coread-card sd-coread-marks">${cardHead('印记')}<ul class="sd-coread-seals">${READER_MARKS.map(mark => { const got = s.marks?.[mark.id];
-        const seed = seedOf(mark.id), ink = got ? ` style="--tilt:${(((seed % 9) - 4) * 0.7).toFixed(1)}deg;--ix:${15 + (seed >>> 4) % 70}%;--iy:${10 + (seed >>> 9) % 70}%"` : '';
-        return `<li${got ? ' class="is-got"' : ''}><span class="sd-coread-seal"${ink}>${[...mark.name].map(ch => `<b>${ch}</b>`).join('')}</span>
-          <span class="sd-coread-seal-text"><span>${mark.text}</span>${got ? `<small>${esc(md(got.at))}</small>` : ''}</span></li>`; }).join('')}</ul></section>`;
+    // 得了的在前（最近得的最前）；先露十方、下半渐隐，底下小箭头展开其余的。
+    const got = mark => s.marks?.[mark.id], ordered = [...READER_MARKS].sort((a, b) => (got(b)?.at || 0) - (got(a)?.at || 0));
+    const seal = mark => { const mine = got(mark), seed = seedOf(mark.id);
+        const ink = mine ? ` style="--tilt:${(((seed % 9) - 4) * 0.7).toFixed(1)}deg;--ix:${15 + (seed >>> 4) % 70}%;--iy:${10 + (seed >>> 9) % 70}%"` : '';
+        return `<li${mine ? ' class="is-got"' : ''}><span class="sd-coread-seal"${ink}>${[...mark.name].map(ch => `<b>${ch}</b>`).join('')}</span>
+          <span class="sd-coread-seal-text"><span>${mark.text}</span>${mine ? `<small>${esc(md(mine.at))}</small>` : ''}</span></li>`; };
+    const marks = `<section class="sd-coread-card sd-coread-marks">${cardHead('印记', headNote(`${READER_MARKS.filter(got).length}／${READER_MARKS.length}`))}
+        <ul class="sd-coread-seals is-folded" id="sd-coread-seals">${ordered.map(seal).join('')}</ul>
+        <button type="button" class="sd-coread-rank-more" aria-expanded="false" aria-controls="sd-coread-seals" aria-label="展开"><i class="fa-solid fa-chevron-down"></i></button></section>`;
     const blocks = [['totals', totals], ['heat', heat], ['when', when], ['speed', speed], ['year', year], ['books', bookRank], ['pals', palRank], ['notes', notes], ['marks', marks]].filter(([, html]) => html);
     const lone = loneIn(blocks.map(([id]) => id), STATS_WIDE);
     return `<div class="sd-coread-statspage"><div class="sd-coread-stats-grid">${blocks.map(([id, html]) => `<div class="sd-coread-cell is-${id}${STATS_WIDE.has(id) || lone.has(id) ? ' is-wide' : ''}">${html}</div>`).join('')}</div></div>`;
@@ -648,11 +656,15 @@ export function bindReaderStats(root) {
         // 挪到的那一格要露在框里（框只横着滚）。
         const keep = cell => { const a = view.getBoundingClientRect(), b = cell.getBoundingClientRect();
             if (b.left < a.left + 2) view.scrollLeft -= a.left + 2 - b.left; else if (b.right > a.right - 2) view.scrollLeft += b.right - a.right + 2; };
+        const foot = root.querySelector('.sd-coread-heat-foot');
         const pick = (cell, focus = false) => {
             if (!cell?.dataset.day) return;
-            heat.querySelectorAll('i.on').forEach(item => { item.classList.remove('on'); item.tabIndex = -1; });
-            cell.classList.add('on'); cell.tabIndex = 0;
-            if (line) line.textContent = cell.dataset.text || '';
+            const close = !focus && cell.classList.contains('on');
+            heat.querySelectorAll('i[data-day][tabindex="0"]').forEach(item => { item.classList.remove('on'); item.setAttribute('aria-pressed', 'false'); item.tabIndex = -1; });
+            cell.tabIndex = 0;
+            cell.classList.toggle('on', !close); cell.setAttribute('aria-pressed', String(!close));
+            foot?.classList.toggle('is-open', !close);
+            if (line && !close) line.textContent = cell.dataset.text || '';
             if (focus) { cell.focus({ preventScroll: true }); keep(cell); }
         };
         heat.addEventListener('click', event => pick(event.target.closest('i[data-day]')));

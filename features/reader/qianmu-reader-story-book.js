@@ -10,17 +10,12 @@ import { buildVirtualEpub, docHref, esc, xhtmlDocument } from './qianmu-reader-v
 export const STORY_PARSER_VERSION = 1;
 export const STORY_TAG = '故事';
 const DAY_CHAPTER_MAX = 30000;      // 一天写得特别多时再按楼层拆
-const FLOOR_STEPS = Object.freeze([10, 20, 50]);
 const DEFAULT_STEP = 20;
 export const STORY_STEP_RANGE = Object.freeze({ min: 5, max: 200, fallback: DEFAULT_STEP });   // 自定义每章层数；不填按默认
 export const STORY_MARK_LIMIT = 12;
 const MARK_TEXT_MAX = 80;
 const TAG_NAME = /^<?([A-Za-z_][\w.:-]{0,63})>?$/;
 const escapeRe = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-// 聊天里常见的排版标签：不当作状态栏的候选
-const HTML_NAMES = new Set(('a abbr b big blockquote br center code dd del details div dl dt em font h1 h2 h3 h4 h5 h6 hr i img ins kbd li mark ol p pre q rp rt ruby s '
-  + 'small span strike strong style sub summary sup table tbody td tfoot th thead tr u ul script svg path g button input select textarea label').split(' '));
-
 /** 存下来的样子：[{ start, end, action: 'remove' | 'keep' }]。空的起始留给正在填的界面，应用时略过。 */
 export function normalizeStoryMarks(value) {
   return (Array.isArray(value) ? value : []).filter(rule => rule && typeof rule === 'object').slice(0, STORY_MARK_LIMIT)
@@ -59,28 +54,6 @@ const noteXhtml = note => {
   const rows = stripXmlInvalid(String(note).replace(/<[^>]*>/g, '')).split(/\r?\n|\s+#\s+/).map(row => row.replace(/\s*[|｜]\s*/g, ' · ').trim()).filter(Boolean);
   return rows.length ? `<div class="st-note">${rows.map(row => `<p>${esc(row)}</p>`).join('')}</div>` : '';
 };
-
-/** 在角色的楼层里反复出现的成对标记（尖括号标签、【…开始】…【…结束】、:::名字 … :::）→ 至多 4 个候选 { start, end }。 */
-export function detectStoryMarks(chat, { tagRules = [], marks = [] } = {}) {
-  const seen = new Map(), known = new Set([...normalizeStoryMarks(marks).map(rule => rule.start.replace(/^<|>$/g, '').toLowerCase()), ...(Array.isArray(tagRules) ? tagRules : []).map(rule => String(rule?.name || '').toLowerCase())]);
-  let total = 0;
-  const hit = (start, end, inner, whole, floor) => {
-    const key = `${start}\n${end}`, item = seen.get(key) || { start, end, floors: new Set(), share: 0 };
-    item.floors.add(floor); item.share += inner / Math.max(1, whole);
-    seen.set(key, item);
-  };
-  for (let index = 0; index < chat.length; index++) {
-    const message = chat[index], text = typeof message?.mes === 'string' ? message.mes : '';
-    if (!text || message.is_user === true || message.is_system === true) continue;
-    total++;
-    for (const match of text.matchAll(/<([A-Za-z_][\w.:-]{0,63})\b[^>]*>([\s\S]*?)<\/\1\s*>/g)) if (!HTML_NAMES.has(match[1].toLowerCase())) hit(`<${match[1]}>`, '', match[2].length, text.length, index);
-    for (const match of text.matchAll(/【([^【】\n]{1,12})开始】([\s\S]*?)【\1结束】/g)) hit(`【${match[1]}开始】`, `【${match[1]}结束】`, match[2].length, text.length, index);
-    for (const match of text.matchAll(/:::([A-Za-z][\w-]{0,31})([\s\S]*?):::/g)) hit(`:::${match[1]}`, ':::', match[2].length, text.length, index);
-  }
-  // 占了楼层大半的是正文的外壳，不是状态栏
-  return [...seen.values()].filter(item => item.floors.size >= Math.max(2, Math.ceil(total * 0.1)) && item.share / item.floors.size < 0.5 && !known.has(item.start.replace(/^<|>$/g, '').toLowerCase()))
-    .sort((left, right) => right.floors.size - left.floors.size).slice(0, 4).map(({ start, end }) => ({ start, end }));
-}
 
 const DROPPED = new Set(['script', 'style', 'template', 'noscript', 'head', 'title', 'svg', 'math', 'button', 'input', 'select', 'textarea',
   'iframe', 'video', 'audio', 'canvas', 'object', 'embed', 'img', 'picture', 'link', 'meta']);
@@ -247,15 +220,14 @@ export function storyVirtualEpub(chapters, { title = '', author = '', group = fa
     cover: cover?.data?.length ? 'cover.img' : '' });
 }
 
-/** 成书页要的那一份：章数、字数、目录前 40 项、开头两层（有小笺时另带第一处）的样子。 */
-export function storyPreview(story, options) {
-  const chapters = storyChapters(story.floors, options), used = chapters.flatMap(chapter => chapter.floors);
-  const sample = used.slice(0, 2), noted = used.find(floor => floor.note);
-  if (noted && !sample.includes(noted)) sample.push(noted);
+/** 成书页要的那一份：章数、字数、全部章目，与正看着的那一章的完整正文（at 越界时收回来）。 */
+export function storyPreview(story, options, at = 0) {
+  const chapters = storyChapters(story.floors, options), charsOf = chapter => chapter.floors.reduce((sum, floor) => sum + floor.chars, 0);
+  const rows = chapters.map(chapter => ({ title: chapter.title, chars: charsOf(chapter) }));
+  const index = Math.max(0, Math.min(chapters.length - 1, Math.trunc(Number(at)) || 0));
   return {
-    chapterCount: chapters.length, charCount: used.reduce((sum, floor) => sum + floor.chars, 0),
-    rows: chapters.slice(0, 40).map(chapter => chapter.title), more: chapters.length > 40,
-    sample: sample.map(floor => ({ user: floor.user, xhtml: floor.xhtml })),
+    chapterCount: chapters.length, charCount: rows.reduce((sum, row) => sum + row.chars, 0), rows, at: index,
+    sample: (chapters[index]?.floors || []).map(floor => ({ user: floor.user, xhtml: floor.xhtml })),
   };
 }
 
@@ -265,7 +237,7 @@ export function storyOptions(story, form = {}) {
   if (from > to) [from, to] = [to, from];
   // 自定义：5–200 层，越界收回来，不填或填的不是数按默认
   const custom = () => { const n = Math.trunc(Number(form.step)); return String(n >= 1 ? Math.max(STORY_STEP_RANGE.min, Math.min(STORY_STEP_RANGE.max, n)) : DEFAULT_STEP); };
-  const split = form.split === 'custom' ? custom() : (form.split === 'day' && storyHasDays(story.floors)) || FLOOR_STEPS.includes(Number(form.split)) ? form.split : storyHasDays(story.floors) ? 'day' : String(DEFAULT_STEP);
+  const split = form.split !== 'custom' && storyHasDays(story.floors) ? 'day' : custom();
   return { split, you: form.you !== false, from, to };
 }
-export const storySplits = story => [...(storyHasDays(story.floors) ? [['day', '按日子']] : []), ...FLOOR_STEPS.map(step => [String(step), `${step} 层`]), ['custom', '自定义']];
+export const storySplits = story => [...(storyHasDays(story.floors) ? [['day', '按日期']] : []), ['custom', '自定义']];

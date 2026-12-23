@@ -1,6 +1,6 @@
 @import url('./features/text-collection/qianmu-text-collection-floor.css');
-@import url('./features/creative/qianmu-creative-social.css?v=1.59.716');
-@import url('./features/font/qianmu-font-library.css?v=1.59.716');
+@import url('./features/creative/qianmu-creative-social.css?v=1.59.717');
+@import url('./features/font/qianmu-font-library.css?v=1.59.717');
 
 /* ============================================================
    千幕 (Qianmu)
@@ -5675,7 +5675,10 @@ html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm
   #story-director-modal .sd-coread-other { flex-basis: 66px; }
 }
 #story-director-modal :is(.sd-coread-progress, .sd-coread-bar) { display: block; height: 4px; border-radius: 999px; background: var(--sd-hairline); overflow: hidden; }
-#story-director-modal :is(.sd-coread-progress, .sd-coread-bar) > span { display: block; height: 100%; border-radius: inherit; background: var(--sd-accent); }
+#story-director-modal :is(.sd-coread-progress, .sd-coread-bar) > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, color-mix(in oklab, var(--sd-accent) 28%, transparent), var(--sd-accent)); }
+#story-director-modal .sd-coread-named { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; vertical-align: bottom; }
+#story-director-modal .sd-coread-named > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#story-director-modal .sd-coread-gone { flex: none; padding: 0 5px; border: 1px solid var(--sd-hairline); border-radius: 5px; color: var(--sd-muted); font-size: 10.5px; font-weight: 400; line-height: 1.6; vertical-align: 1px; white-space: nowrap; }
 #story-director-modal .sd-coread-face {
   position: relative; flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; overflow: hidden;
   display: inline-flex; align-items: center; justify-content: center; background: var(--sd-glass); color: var(--sd-muted); font-size: 15px;
@@ -5723,9 +5726,9 @@ html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm
 
 /* 阅读目标（照收音机样图）：一个大圆，圆心就在读数的正中，上下被卡片边截断；左边一段是色带、刻度与分钟，指针从左边横进来；连续几天在右上角。
    卡片的高由所在那一行定（并排的留话更高时跟着高），表盘按卡片的高缩放（视框 340×200，圆心 212,100）。
-   读数（--cx）比卡片正中偏右一点，好让左边的表和右边那圈刻度离卡边一样远；卡片窄时往右让，左边的表不被截掉。 */
+   读数（--cx）窄时只比卡片正中偏右一点，左边的表不被截掉；卡片宽时整个表盘靠左，目标与字数在右边另成一列。 */
 /* 卡片保持 flex：块级的尺寸容器只靠 min-height 撑高时，Chrome 把 cqh 算成 0。 */
-#story-director-modal .sd-coread-card.sd-coread-today { --cx: max(50cqw + 22cqh, 110cqh); position: relative; min-height: 196px; padding: 0; overflow: hidden; container: coread-today / size; }
+#story-director-modal .sd-coread-card.sd-coread-today { --cx: max(50cqw + 6cqh, 102cqh); position: relative; min-height: 196px; padding: 0; overflow: hidden; container: coread-today / size; }
 #story-director-modal .sd-coread-dial { position: absolute; top: 0; left: calc(var(--cx) - 106cqh); width: 170cqh; height: 100cqh; pointer-events: none; }
 #story-director-modal .sd-coread-dial-track { fill: color-mix(in srgb, var(--sd-text) 6%, transparent); }
 #story-director-modal .sd-coread-dial-left { fill: color-mix(in srgb, var(--sd-accent) 24%, transparent); }
@@ -5744,7 +5747,8 @@ html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm
 #story-director-modal .sd-coread-dial-pointer line { stroke: var(--sd-text); stroke-width: 1.2; stroke-linecap: round; }
 #story-director-modal .sd-coread-dial-pointer line.is-cursor { stroke-width: 2.2; }
 /* 读数按自身的宽排（不受 left 之后剩下的宽限制，否则窄卡上目标那一行会折下去），中心对着圆心 */
-#story-director-modal .sd-coread-dial-main { position: absolute; top: 50%; left: var(--cx); translate: -50% -50%; width: max-content; display: flex; flex-direction: column; align-items: center; gap: 7px; white-space: nowrap; text-align: center; }
+#story-director-modal .sd-coread-dial-panel { position: absolute; top: 50%; left: var(--cx); translate: -50% -50%; width: max-content; display: flex; flex-direction: column; align-items: center; gap: 7px; white-space: nowrap; text-align: center; }
+#story-director-modal .sd-coread-dial-main { display: flex; flex-direction: column; align-items: center; gap: 7px; }
 #story-director-modal .sd-coread-dial-chip { position: absolute; top: 12px; right: 14px; z-index: 1; display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--sd-hairline); font-size: 11.5px; color: var(--sd-text); font-variant-numeric: tabular-nums;
   background: color-mix(in srgb, var(--qm-surface, var(--sd-card)) 86%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 #story-director-modal .sd-coread-dial-chip i { width: 6px; height: 6px; border-radius: 50%; background: var(--sd-accent); box-shadow: 0 0 6px color-mix(in srgb, var(--sd-accent) 70%, transparent); }
@@ -5753,7 +5757,15 @@ html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm
 #story-director-modal .sd-coread-dial-num { padding: 1px 22px 3px; border-radius: 999px; background: color-mix(in srgb, var(--sd-text) 6%, transparent); font-size: 48px; line-height: 1.12; font-weight: 600; color: var(--sd-text); font-variant-numeric: tabular-nums; letter-spacing: .03em; }
 #story-director-modal .sd-coread-dial-num .is-pad { color: var(--sd-muted); opacity: .42; }
 #story-director-modal .sd-coread-today.is-reached .sd-coread-dial-num { background: color-mix(in srgb, var(--sd-accent) 16%, transparent); }
-#story-director-modal .sd-coread-dial-foot { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+#story-director-modal .sd-coread-dial-foot { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+@container coread-today (min-width: 480px) {
+  #story-director-modal .sd-coread-today > .sd-coread-dial { left: calc(clamp(102cqh, 34cqw, 150cqh) - 106cqh); }
+  #story-director-modal .sd-coread-today > .sd-coread-dial-panel { inset: 0; width: auto; translate: none; display: block; }
+  #story-director-modal .sd-coread-today .sd-coread-dial-main { position: absolute; top: 50%; left: clamp(102cqh, 34cqw, 150cqh); translate: -50% -50%; }
+  #story-director-modal .sd-coread-today .sd-coread-dial-foot { position: absolute; top: 50%; left: calc((clamp(102cqh, 34cqw, 150cqh) + 62cqh + 100cqw) / 2); translate: -50% -50%; gap: 12px; }
+  #story-director-modal .sd-coread-today .sd-coread-dial-foot > small { box-sizing: border-box; width: 100%; padding-top: 12px; border-top: 1px solid var(--sd-hairline); font-size: 15px !important; color: var(--sd-text); font-variant-numeric: tabular-nums; }
+  #story-director-modal .sd-coread-today .sd-coread-goal-step b { font-size: 17px; }
+}
 #story-director-modal .sd-coread-goal-step { display: inline-flex; align-items: center; gap: 2px; }
 #story-director-modal .sd-coread-goal-step b { padding: 0 6px; font-size: 14px; font-weight: 600; color: var(--sd-accent); font-variant-numeric: tabular-nums; }
 #story-director-modal .sd-coread-goal-step > button { min-width: 24px; height: 24px; padding: 0 !important; border-color: transparent !important; font-size: 11px; }
@@ -5800,7 +5812,7 @@ html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm
 #story-director-modal .sd-coread-dayinfo-date span { font-size: 12px; color: var(--sd-muted); }
 #story-director-modal .sd-coread-dayrow { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 #story-director-modal .sd-coread-dayrow b { flex: 1 1 auto; min-width: 0; font-weight: 600; color: var(--sd-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#story-director-modal .sd-coread-dayrow span { flex: 0 0 auto; color: var(--sd-accent); font-variant-numeric: tabular-nums; }
+#story-director-modal .sd-coread-dayrow > span { flex: 0 0 auto; color: var(--sd-accent); font-variant-numeric: tabular-nums; }
 #story-director-modal .sd-coread-dayrow small { flex: 0 0 auto; min-width: 4.5em; text-align: right; font-size: 11.5px; font-variant-numeric: tabular-nums; }
 #story-director-modal .sd-coread-dayinfo-none { margin: 0; color: var(--sd-muted); font-size: 12.5px; }
 #story-director-modal .sd-coread-mtags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
@@ -5989,21 +6001,21 @@ html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm
 #story-director-modal .sd-coread-heat { direction: ltr; display: grid; grid-template-columns: repeat(var(--weeks), var(--cell)); grid-template-rows: 16px repeat(7, var(--cell)); gap: var(--gap); width: max-content; padding: 3px; }
 #story-director-modal .sd-coread-heat > b { grid-row: 1; grid-column: calc(var(--c) + 1); font-size: 10px; font-weight: 400; line-height: 16px; color: var(--sd-muted); white-space: nowrap; }
 #story-director-modal .sd-coread-heat > i { grid-column: calc(var(--c) + 1); grid-row: calc(var(--r) + 2); width: var(--cell); height: var(--cell); border-radius: 3px; }
-#story-director-modal :is(.sd-coread-heat, .sd-coread-heat-legend) i[data-level="0"] { background: color-mix(in srgb, var(--sd-text) 7%, transparent); }
-#story-director-modal :is(.sd-coread-heat, .sd-coread-heat-legend) i[data-level="1"] { background: color-mix(in srgb, var(--sd-accent) 30%, transparent); }
-#story-director-modal :is(.sd-coread-heat, .sd-coread-heat-legend) i[data-level="2"] { background: color-mix(in srgb, var(--sd-accent) 52%, transparent); }
-#story-director-modal :is(.sd-coread-heat, .sd-coread-heat-legend) i[data-level="3"] { background: color-mix(in srgb, var(--sd-accent) 76%, transparent); }
-#story-director-modal :is(.sd-coread-heat, .sd-coread-heat-legend) i[data-level="4"] { background: var(--sd-accent); }
+#story-director-modal .sd-coread-heat i[data-level="0"] { background: color-mix(in srgb, var(--sd-text) 7%, transparent); }
+#story-director-modal .sd-coread-heat i[data-level="1"] { background: color-mix(in srgb, var(--sd-accent) 30%, transparent); }
+#story-director-modal .sd-coread-heat i[data-level="2"] { background: color-mix(in srgb, var(--sd-accent) 52%, transparent); }
+#story-director-modal .sd-coread-heat i[data-level="3"] { background: color-mix(in srgb, var(--sd-accent) 76%, transparent); }
+#story-director-modal .sd-coread-heat i[data-level="4"] { background: var(--sd-accent); }
 #story-director-modal .sd-coread-heat > i[data-day] { cursor: pointer; }
-#story-director-modal .sd-coread-heat > i[data-today] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sd-text) 45%, transparent); }
-#story-director-modal .sd-coread-heat > i.on { outline: 1.5px solid var(--sd-text); outline-offset: 1px; }
-#story-director-modal .sd-coread-heat > i:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 1px; }
-#story-director-modal .sd-coread-heat-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; }
-#story-director-modal .sd-coread-heat-day { margin: 0; min-height: 1.4em; font-size: 12.5px; color: var(--sd-text); font-variant-numeric: tabular-nums; }
-#story-director-modal .sd-coread-heat-legend { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; color: var(--sd-muted); }
-#story-director-modal .sd-coread-heat-legend i { width: 10px; height: 10px; border-radius: 2px; }
-#story-director-modal .sd-coread-heat-legend i:first-of-type { margin-left: 4px; }
-#story-director-modal .sd-coread-heat-legend i:last-of-type { margin-right: 4px; }
+#story-director-modal .sd-coread-heat > i[data-day] { transition: transform .16s ease; }
+#story-director-modal .sd-coread-heat > i[data-today] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sd-accent) 60%, transparent); }
+#story-director-modal .sd-coread-heat > i.on { position: relative; z-index: 1; transform: scale(1.45); }
+#story-director-modal .sd-coread-heat > i:focus-visible { outline: 1.5px solid var(--sd-accent); outline-offset: 1px; }
+#story-director-modal .sd-coread-heat-foot { display: grid; grid-template-rows: 0fr; margin-top: -12px; transition: grid-template-rows .22s ease, margin-top .22s ease; }
+#story-director-modal .sd-coread-heat-foot.is-open { grid-template-rows: 1fr; margin-top: 0; }
+#story-director-modal .sd-coread-heat-foot > div { min-height: 0; overflow: hidden; }
+#story-director-modal .sd-coread-heat-day { margin: 0; font-size: 13px; line-height: 1.6; text-align: center; color: var(--sd-text); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { #story-director-modal :is(.sd-coread-heat > i[data-day], .sd-coread-heat-foot) { transition: none; } }
 /* 什么时候读：一天的二十四个钟点、一周七天，各一组竖条；宽时左右并排。选中的那一根满色，上面写着它（默认最多的那根） */
 #story-director-modal .sd-coread-when { gap: 12px; container: coread-when / inline-size; }
 #story-director-modal .sd-coread-when-panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
@@ -6066,6 +6078,8 @@ html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm
 #story-director-modal .sd-coread-rank-more[aria-expanded="true"] i { transform: rotate(180deg); }
 /* 印记：一方方小印。得了的是朱文（强调色的字与边，微微歪一点，墨色不匀），旁边写那天的日子；没得的只是一圈虚线 */
 #story-director-modal .sd-coread-seals { margin: 2px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px 16px; }
+#story-director-modal .sd-coread-seals.is-folded:not(.is-open) { -webkit-mask-image: linear-gradient(to bottom, #000 50%, rgba(0, 0, 0, .12)); mask-image: linear-gradient(to bottom, #000 50%, rgba(0, 0, 0, .12)); }
+#story-director-modal .sd-coread-seals.is-folded:not(.is-open) > li:nth-child(n+11) { display: none; }
 #story-director-modal .sd-coread-seals li { display: flex; align-items: center; gap: 12px; min-width: 0; }
 #story-director-modal .sd-coread-seal { flex: none; box-sizing: border-box; width: 40px; height: 40px; display: grid; grid-template-rows: 1fr 1fr; justify-items: center; align-items: center; padding: 3px 0;
   border: 1px dashed color-mix(in srgb, var(--sd-muted) 55%, transparent); border-radius: 3px; color: color-mix(in srgb, var(--sd-muted) 75%, transparent);
@@ -6703,56 +6717,77 @@ body.sd-qm-modal-open #qr--buttons { display: none !important; }
 .sd-reader-intake-row { padding: 4px 0 4px calc(var(--depth, 0) * 1.1em); font-size: .9em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sd-reader-intake-row.is-untoc > span { opacity: .7; }
 .sd-reader-intake-warn { margin: 0; padding-left: 1.2em; font-size: .82em; opacity: .8; }
-/* 故事成书的设置页：书架里的一整页；宽屏左表单右样章，窄屏上下叠 */
-.sd-reader-story { display: flex; flex-direction: column; gap: 14px; min-width: 0; container: coread-story / inline-size; }
-.sd-reader-story-head { position: relative; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 10px; box-sizing: border-box; border: 1px solid var(--sd-hairline); border-radius: 13px; background: var(--sd-glass-weak); overflow: hidden; }
+/* 故事成书的设置页：书架里的一整页。宽屏左边是表单与章目、右边正文占满整高；窄屏上下叠，章目从章名那里展开 */
+#story-director-modal .sd-reader-story-slot { height: 100%; }
+.sd-reader-story { display: flex; flex-direction: column; gap: 14px; min-width: 0; height: 100%; container: coread-story / inline-size; }
+.sd-reader-story-head { position: relative; flex: 0 0 auto; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 10px; box-sizing: border-box; border: 1px solid var(--sd-hairline); border-radius: 13px; background: var(--sd-glass-weak); overflow: hidden; }
 .sd-reader-story-stats { flex: 1; min-width: 0; color: var(--sd-text); font-size: .95em; letter-spacing: .02em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sd-reader-story-make { height: 34px; padding: 0 20px; flex: 0 0 auto; border: 0; border-radius: 9px; background: var(--sd-primary, var(--sd-accent)); color: var(--sd-primary-text, #fff); font: inherit; font-size: .92em; letter-spacing: .12em; cursor: pointer; transition: opacity .18s ease; }
 .sd-reader-story-make:disabled { opacity: .38; cursor: default; }
 .sd-reader-story-bar { position: absolute; left: 0; bottom: 0; width: 100%; height: 2px; background: var(--sd-accent); transform-origin: left center; transform: scaleX(var(--p, 0)); opacity: 0; transition: transform .2s linear, opacity .3s ease; }
 [data-busy="true"] .sd-reader-story-bar { opacity: .85; }
-.sd-reader-story-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 22px; align-items: start; }
-.sd-reader-story-form { display: flex; flex-direction: column; gap: 11px; min-width: 0; }
+.sd-reader-story-body { flex: 1 1 0; min-height: 460px; display: grid; grid-template-columns: minmax(270px, 340px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 20px; }
+.sd-reader-story-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.sd-reader-story-form { flex: 0 0 auto; display: flex; flex-direction: column; gap: 11px; min-width: 0; }
 #story-director-modal .sd-reader-story-field { display: flex; flex-direction: row; align-items: center; gap: 10px; margin: 0; min-width: 0; }
-#story-director-modal .sd-reader-story-field.is-top { align-items: flex-start; }
+#story-director-modal .sd-reader-story-field.is-marks { align-items: flex-start; }
 #story-director-modal .sd-reader-story-field { font-size: inherit; }
-#story-director-modal .sd-reader-story-field > span { flex: 0 0 46px; color: var(--sd-muted); font-size: 13px; }
-.sd-reader-story-field.is-top > span { line-height: 34px; }
+#story-director-modal .sd-reader-story-field > span { flex: 0 0 64px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sd-muted); font-size: 13px; }
+#story-director-modal .sd-reader-story-field > .sd-reader-story-who { display: flex; }
+#story-director-modal .sd-reader-story-who > b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: inherit; }
+.sd-reader-story-field.is-marks > span { line-height: 34px; }
 .sd-reader-story-field > .sd-reader-minput { flex: 1; min-width: 0; height: 34px; padding-block: 0; }
 .sd-reader-story-field > i { font-style: normal; color: var(--sd-muted); }
 .sd-reader-story-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; max-width: 100%; box-sizing: border-box; border: 1px solid var(--sd-border); border-radius: 9px; background: var(--sd-input-bg); }
 .sd-reader-story-seg > button { min-height: 28px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: var(--sd-muted); font: inherit; font-size: .88em; white-space: nowrap; cursor: pointer; transition: background .16s ease, color .16s ease; }
 .sd-reader-story-seg > button[aria-pressed="true"] { background: var(--sd-pre); color: var(--sd-accent); }
 .sd-reader-story-split { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.sd-reader-story-split > .sd-reader-story-step { width: 76px; height: 34px; padding-block: 0; }
-.sd-reader-story-split > .sd-reader-story-step[hidden] { display: none; }
+#story-director-modal .sd-reader-story-steps { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--sd-muted); font-size: 13px; }
+#story-director-modal .sd-reader-story-steps[hidden] { display: none; }
+.sd-reader-story-steps > .sd-reader-story-step { width: 68px; height: 34px; padding-block: 0; }
 .sd-reader-story-markbox { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
 .sd-reader-story-marks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
 .sd-reader-story-marks:empty { display: none; }
-.sd-reader-story-mark { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-.sd-reader-story-mark > .sd-reader-minput { flex: 1 1 34%; min-width: 0; height: 34px; padding-block: 0; }
-.sd-reader-story-mark > .sd-reader-story-seg { flex: 0 0 auto; flex-wrap: nowrap; }
-.sd-reader-story-mark > .sd-reader-story-seg > button { padding: 0 9px; }
-.sd-reader-story-mark-drop, .sd-reader-story-mark-add { width: 30px; height: 30px; padding: 0; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: var(--sd-muted); opacity: .7; cursor: pointer; }
-.sd-reader-story-mark-drop:hover, .sd-reader-story-mark-add:hover { opacity: 1; color: var(--sd-accent); background: var(--sd-glass-weak); }
-.sd-reader-story-finds { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 34px; }
-.sd-reader-story-found { max-width: 100%; height: 28px; padding: 0 10px; border: 1px dashed var(--sd-border); border-radius: 999px; background: transparent; color: var(--sd-muted); font: inherit; font-size: .84em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
-.sd-reader-story-found:hover { color: var(--sd-accent); border-color: var(--sd-accent); }
-.sd-reader-story-preview { min-width: 0; display: flex; flex-direction: column; gap: 14px; transition: opacity .2s ease; }
+.sd-reader-story-mark { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 28px 28px; align-items: center; gap: 4px; min-width: 0; }
+.sd-reader-story-mark > .sd-reader-minput { width: 100%; min-width: 0; height: 34px; padding-block: 0; padding-inline: 8px; box-sizing: border-box; }
+.sd-reader-story-mark-mode, .sd-reader-story-mark-drop, .sd-reader-story-mark-add { width: 28px; height: 34px; padding: 0; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: var(--sd-muted); cursor: pointer; }
+.sd-reader-story-mark-mode[data-action="keep"] { color: var(--sd-accent); }
+:is(.sd-reader-story-mark-mode, .sd-reader-story-mark-drop, .sd-reader-story-mark-add):hover { color: var(--sd-accent); background: var(--sd-glass-weak); }
+.sd-reader-story-toc { flex: 1 1 160px; min-height: 160px; list-style: none; margin: 0; padding: 12px 0 0; border-top: 1px solid var(--sd-hairline); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.sd-reader-story-toc button { width: 100%; min-height: 36px; padding: 0 10px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; border: 0; border-radius: 9px; background: transparent; color: var(--sd-text); font: inherit; font-size: .9em; text-align: start; cursor: pointer; }
+.sd-reader-story-toc button > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-reader-story-toc button > small { color: var(--sd-muted); font-size: .84em; font-variant-numeric: tabular-nums; }
+.sd-reader-story-toc button:hover { background: var(--sd-glass-weak); }
+.sd-reader-story-toc button[aria-current="true"] { background: color-mix(in srgb, var(--sd-accent) 12%, transparent); color: var(--sd-accent); font-weight: 600; }
+.sd-reader-story-preview { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; transition: opacity .2s ease; }
 [data-busy="true"] .sd-reader-story-preview { opacity: .55; }
-.sd-reader-story-sample { max-height: 46vh; overflow-y: auto; padding: 18px 22px; box-sizing: border-box; border: 1px solid var(--sd-hairline); border-radius: 13px; background: var(--sd-card); color: var(--sd-text); font-size: .95em; line-height: 1.85; overflow-wrap: anywhere; }
+.sd-reader-story-nav { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.sd-reader-story-nav > button { min-width: 34px; height: 34px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 9px; background: transparent; color: var(--sd-muted); font: inherit; cursor: pointer; }
+.sd-reader-story-nav > button:disabled { opacity: .3; cursor: default; }
+.sd-reader-story-nav > .sd-reader-story-now { min-width: 0; color: var(--sd-text); font-weight: 600; pointer-events: none; }
+.sd-reader-story-now > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-reader-story-now > i { display: none; font-size: 10px; color: var(--sd-muted); }
+.sd-reader-story-sample { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 24px clamp(20px, 5cqw, 56px); box-sizing: border-box; border: 1px solid var(--sd-hairline); border-radius: 13px; background: var(--sd-card); color: var(--sd-text); font-size: .95em; line-height: 1.85; overflow-wrap: anywhere; }
 .sd-reader-story-sample p { margin: 0 0 .5em; text-indent: 2em; }
 .sd-reader-story-sample blockquote { margin: .6em 0; padding-inline-start: 1em; border-inline-start: 2px solid var(--sd-hairline); }
 .sd-reader-story-sample .st-you { opacity: .68; margin-block: 1em; padding-inline-start: 1.5em; }
 .sd-reader-story-sample .st-note { font-size: .86em; opacity: .62; text-align: center; letter-spacing: .04em; margin-block: 1.4em; }
 .sd-reader-story-sample .st-note p { text-indent: 0; margin: .2em 0; }
-.sd-reader-story-toc { list-style: none; margin: 0; padding: 0 4px; columns: 2; column-gap: 22px; color: var(--sd-muted); font-size: .86em; line-height: 2; }
-.sd-reader-story-toc li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; break-inside: avoid; }
+#story-director-modal[data-qm-theme="glass"][data-qm-mode="light"] .sd-reader-story-sample { background: rgba(255, 255, 255, .72); }
 .sd-reader-story-none { padding: 40px 0; text-align: center; color: var(--sd-muted); font-size: .9em; }
-#story-director-modal[data-qm-theme="editorial"] :is(.sd-reader-story-head, .sd-reader-story-make, .sd-reader-story-seg, .sd-reader-story-seg > button, .sd-reader-story-sample, .sd-reader-story-found, .sd-reader-story-mark-drop, .sd-reader-story-mark-add) { border-radius: 0; }
+#story-director-modal[data-qm-theme="editorial"] :is(.sd-reader-story-head, .sd-reader-story-make, .sd-reader-story-seg, .sd-reader-story-seg > button, .sd-reader-story-sample, .sd-reader-story-toc, .sd-reader-story-toc button, .sd-reader-story-nav > button, .sd-reader-story-mark-mode, .sd-reader-story-mark-drop, .sd-reader-story-mark-add) { border-radius: 0; }
 @container coread-story (max-width: 680px) {
-  .sd-reader-story-body { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .sd-reader-story-sample { max-height: 38vh; padding: 14px 16px; }
+  .sd-reader-story-body { flex: 0 0 auto; min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; gap: 14px; }
+  .sd-reader-story-side { display: contents; }
+  .sd-reader-story-form { grid-area: 1 / 1; }
+  .sd-reader-story-preview, .sd-reader-story-toc { grid-area: 2 / 1; }
+  .sd-reader-story-nav { justify-content: space-between; }
+  .sd-reader-story-nav > .sd-reader-story-now { flex: 0 1 auto; pointer-events: auto; }
+  .sd-reader-story-now > i { display: inline-block; }
+  .sd-reader-story-toc { display: none; z-index: 2; align-self: start; margin-top: 40px; max-height: 46vh; padding: 6px; border: 1px solid var(--sd-border); border-radius: 13px; background: var(--sd-folder-head); box-shadow: 0 12px 34px rgba(0, 0, 0, .18); }
+  .is-toc .sd-reader-story-toc { display: block; }
+  .sd-reader-story-toc button { min-height: 42px; }
+  .sd-reader-story-sample { flex: none; height: 56vh; padding: 16px 18px; }
 }
 @media (prefers-reduced-motion: reduce) { .sd-reader-story-bar, .sd-reader-story-preview, .sd-reader-story-seg > button { transition: none; } }
 #story-director-modal .sd-reader-import-menu { position: fixed; right: 26px; bottom: 94px; z-index: 21; display: flex; flex-direction: column; gap: 2px; min-width: 128px; padding: 6px; border: 1px solid var(--sd-border); border-radius: 12px; background: var(--sd-folder-head); box-shadow: 0 12px 34px rgba(0,0,0,.22); }

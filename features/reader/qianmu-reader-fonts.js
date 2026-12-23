@@ -7,8 +7,10 @@ const BUILTIN = Object.freeze({
   kai: '"LXGW WenKai","Kaiti SC","STKaiti","KaiTi",serif',
 });
 export const BUILTIN_FONTS = Object.freeze([['serif', '宋体'], ['sans', '黑体'], ['kai', '楷体']]);
-const FAMILY = /^[A-Za-z0-9_-]{1,80}$/;
-export const isFontKey = value => typeof value === 'string' && FAMILY.test(value);
+const KEY = /^[A-Za-z0-9_-]{1,80}$/;
+// 注册后的字体名由 id 逐字转成十六进制拼出来，长度约是 id 的三倍，不能拿 id 的上限去量。
+const FAMILY = /^[A-Za-z0-9_-]{1,400}$/;
+export const isFontKey = value => typeof value === 'string' && KEY.test(value);
 const families = new Map();
 const pending = new Map();
 

@@ -131,7 +131,7 @@ test('home without any book offers the shelf; stats: totals, calendar, when, spe
   assert.match(stats, /<li><span class="sd-coread-seal"><b>终<\/b><b>卷<\/b><\/span>/);
   // 宽时两栏：总数、日历、时段占整行；速度与年度、书与书友、笔记与印记两两并排
   assert.deepEqual([...stats.matchAll(/class="sd-coread-cell is-(\w+)( is-wide)?"/g)].map(m => m[1] + (m[2] ? '*' : '')), ['totals*', 'heat*', 'when*', 'speed', 'year', 'books', 'pals', 'notes', 'marks']);
-  assert.doesNotMatch(stats, /is-folded/, '不到七名不折');
+  assert.doesNotMatch(stats, /sd-coread-rank is-folded/, '不到七名不折');
 });
 
 test('stats: ranks fold after six, the year card switches years, big numbers keep units small', () => {
@@ -180,18 +180,36 @@ test('home cards: order is normalized, can move and hide; a new card goes after 
   assert.match(none, /^<div class="sd-coread-homepage"><div class="sd-coread-home"><div class="sd-coread-home-head"><button type="button" class="sd-coread-home-edit"/);
 });
 
-test('calendar cells carry their day text; the line under the grid starts on today; three years at least, four at most, month labels on the first full week', () => {
+test('calendar cells carry their day text; the line under the grid stays folded until a cell is picked; three years at least, four at most, month labels on the first full week', () => {
   const html = renderReaderHeat(log.time, now, log.days);
-  assert.match(html, /data-today class="on" title="11月28日 · 30 分钟 · 5200 字" data-day="2026-11-28" data-text="11月28日 · 30 分钟 · 5200 字" role="button" tabindex="0">/);
+  assert.match(html, /data-today title="11月28日 · 30 分钟 · 5200 字" data-day="2026-11-28" data-text="11月28日 · 30 分钟 · 5200 字" role="button" aria-pressed="false" tabindex="0">/);
   assert.equal((html.match(/tabindex="0"/g) || []).length, 1, '只有选中的那一格能 Tab 进去，其余用方向键');
-  assert.match(html, /<p class="sd-coread-heat-day" aria-live="polite">11月28日 · 30 分钟 · 5200 字<\/p>/);
+  assert.match(html, /<div class="sd-coread-heat-foot"><div><p class="sd-coread-heat-day" aria-live="polite"><\/p>/, '点了格子才写那一天');
   assert.match(html, /data-text="[^"]*没读"/);
   assert.match(html, /<div class="sd-coread-heat" style="--weeks:156">/);
   assert.match(html, /<b style="--c:0">12月<\/b>/); assert.match(html, /<b style="--c:4">2024<\/b>/);   // 2023-12-04、2024-01-01 都是周一
-  assert.match(html, /class="sd-coread-heat-legend" aria-hidden="true">少<i data-level="0"><\/i>/);
+  assert.doesNotMatch(html, /sd-coread-heat-legend/);
   assert.equal(heatWeeks(log.time, now), HEAT_WEEKS.min, '至少三年，宽屏也铺得满');
   assert.equal(heatWeeks({ days: { '2021-01-04': 60000 } }, now), HEAT_WEEKS.max, '至多四年');
   assert.equal(heatWeeks({ days: { '2023-06-05': 60000 } }, now), 182);
   assert.equal(heatReadDays(log.time, now), 1);
   assert.equal(heatReadDays({ days: { '2026-11-28': 50000, '2025-11-28': 600000, '2025-11-29': 600000 } }, now), 1, '不到一分钟、一年以前的不算');
+});
+
+test('deleted books keep their title with a tag, still count in the statistics, and cannot be opened as in reading', () => {
+  const summary = readerSummary({ ...log, books: { ...log.books, b1: { ...log.books.b1, title: '删<掉的' } } }, [books[1]], now);
+  assert.deepEqual([summary.read, summary.finished, summary.reading.map(item => item.id)], [2, 1, ['b2']]);
+  const stats = renderReaderStats(summary, { time: log.time, days: log.days, now, esc, books: [books[1]] });
+  assert.match(stats, /<em>已读书籍<\/em>/); assert.match(stats, /<span class="sd-coread-named"><span>删&lt;掉的 <i class="fa-solid fa-check"><\/i><\/span><span class="sd-coread-gone">已删除<\/span>/);
+  const home = renderReaderHome(summary, { now, esc, books: [books[1]] });
+  assert.match(home, /<div class="sd-coread-dayrow"><b><span class="sd-coread-named"><span>删&lt;掉的<\/span><span class="sd-coread-gone">已删除<\/span><\/span><\/b>/);
+  assert.match(home, /《删&lt;掉的》<\/span><span class="sd-coread-gone">/);
+  const old = readerSummary(log, [], now, [{ id: 'b1', title: '旧书名' }]);
+  assert.equal(old.books[0].book.title, '旧书名', '早先删的从留着的书目里补书名');
+});
+
+test('marks: earned ones come first, ten show before unfolding', () => {
+  const html = renderReaderStats(readerSummary({ ...log, marks: { ...log.marks, tongdu: { at: now + 1, day: '2026-11-28' } } }, books, now), { time: log.time, now, esc, books });
+  assert.match(html, /<ul class="sd-coread-seals is-folded" id="sd-coread-seals"><li class="is-got"><span class="sd-coread-seal"[^>]*><b>同<\/b><b>读<\/b>[\s\S]*?<li class="is-got"><span class="sd-coread-seal"[^>]*><b>开<\/b><b>卷<\/b>/);
+  assert.match(html, /aria-controls="sd-coread-seals" aria-label="展开"/);
 });

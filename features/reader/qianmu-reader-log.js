@@ -5,7 +5,7 @@
 // 只存数字、最近对话的几句摘录与几句划线摘句，不存书的正文；不发任何请求。
 // R7（用户 2026-11-30）：每天每本书各读了多久、多少字（daily），每本书第一次读的时刻（first），和每位书友聊过几句（said），
 // 划线摘句（quotes，首页「今日摘句」用），以及自然达成的印记（marks，只有文字）。
-import { createUsageTracker, normalizeUsage, usageSummary, dayKey, zoneShift } from '../usage/qianmu-usage-tracker.js?v=1.59.716';
+import { createUsageTracker, normalizeUsage, usageSummary, dayKey, zoneShift } from '../usage/qianmu-usage-tracker.js?v=1.59.717';
 import { newMarks, READER_MARKS } from './qianmu-reader-marks.js';
 
 export const READ_JUMP_CHARS = 12000;
@@ -28,7 +28,7 @@ export function normalizeReaderLog(value) {
     for (const [id, item] of entries(value?.books)) {
         if (!id || id.length > 120 || !item || typeof item !== 'object') continue;
         const pals = Array.isArray(item.pals) ? [...new Set(item.pals.filter(key => typeof key === 'string' && key && key.length <= 240))].slice(0, PALS_PER_BOOK) : [];
-        out.books[id] = { ms: Math.round(num(item.ms)), chars: Math.round(num(item.chars)), mark: Math.round(num(item.mark)), last: num(item.last), ...(num(item.first) ? { first: num(item.first) } : {}), ...(num(item.done) ? { done: num(item.done) } : {}), ...(pals.length ? { pals } : {}) };
+        out.books[id] = { ms: Math.round(num(item.ms)), chars: Math.round(num(item.chars)), mark: Math.round(num(item.mark)), last: num(item.last), ...(num(item.first) ? { first: num(item.first) } : {}), ...(num(item.done) ? { done: num(item.done) } : {}), ...(clip(item.title, 120) ? { title: clip(item.title, 120) } : {}), ...(pals.length ? { pals } : {}) };
     }
     for (const [key, chars] of entries(value?.days)) if (DAY_KEY.test(key) && num(chars)) out.days[key] = Math.round(chars);
     for (const [key, item] of entries(value?.pals)) {
@@ -138,6 +138,8 @@ export function createReaderLog({ load = () => null, save = () => {}, now = () =
             if (next.pal.key && num(said)) { const item = data.pals[next.pal.key] ||= { name: next.pal.name, chars: 0, last: now() }; item.said = (item.said || 0) + Math.round(said); }
             persist(); checkMarks(now(), false);
         },
+        /** 书从书架上删掉时记下书名：月历、统计里照旧写得出是哪本。没有阅读记录的不记。 */
+        retire(bookId, title) { const book = data.books[bookId], name = clip(title, 120); if (book && name) { book.title = name; persist(); } },
         /** 划了一句线：留进摘句（首页「今日摘句」从这里挑），至多四十句。 */
         quote(bookId, text) {
             const item = { bookId: clip(bookId, 120), text: clip(text, QUOTE_CHARS), at: now() };
@@ -153,12 +155,21 @@ export function createReaderLog({ load = () => null, save = () => {}, now = () =
 }
 
 // ---- 给界面用的汇总 ----
-/** books：书架上的书（只认还在书架上的）；at：现在。 */
-export function readerSummary(value, books = [], at = Date.now()) {
+/**
+ * books：书架上的书；at：现在；retained：删了书、留着记忆的那些书目（补早先没记书名的）。
+ * 删掉的书只要还知道书名就照算，book 带 deleted: true；「在读」只列还在书架上的。
+ */
+export function readerSummary(value, books = [], at = Date.now(), retained = []) {
     const log = normalizeReaderLog(value), wall = at + zoneShift(at, log.time.zone), time = usageSummary(log.time, wall);
     const shelf = new Map((Array.isArray(books) ? books : []).filter(book => book?.id).map(book => [book.id, book]));
-    const ranked = Object.entries(log.books).filter(([id, item]) => shelf.has(id) && (item.ms > 0 || item.chars > 0))
-        .map(([id, item]) => ({ id, ...item, book: shelf.get(id) })).sort((a, b) => b.ms - a.ms || b.chars - a.chars);
+    const oldTitles = new Map((Array.isArray(retained) ? retained : []).filter(book => book?.id && book.title).map(book => [book.id, book])), gone = [];
+    for (const [id, item] of Object.entries(log.books)) {
+        const old = oldTitles.get(id), title = item.title || old?.title;
+        if (!shelf.has(id) && title) gone.push({ id, title, deleted: true, charCount: Number(old?.charCount) || item.mark || 0, progress: Number(old?.progress) || 0 });
+    }
+    const known = new Map([...shelf, ...gone.map(book => [book.id, book])]);
+    const ranked = Object.entries(log.books).filter(([id, item]) => known.has(id) && (item.ms > 0 || item.chars > 0))
+        .map(([id, item]) => ({ id, ...item, book: known.get(id) })).sort((a, b) => b.ms - a.ms || b.chars - a.chars);
     const keys = new Set([...Object.keys(log.time.chars), ...Object.keys(log.pals)]);
     const pals = [...keys].map(key => { const t = log.time.chars[key] || {}, c = log.pals[key] || {}; return { key, name: c.name || t.name || '', avatar: c.avatar || t.avatar || '', ms: t.ms || 0, chars: c.chars || 0, last: c.last || 0 }; })
         .filter(item => item.ms > 0 || item.chars > 0).sort((a, b) => b.ms - a.ms || b.chars - a.chars);
@@ -169,8 +180,9 @@ export function readerSummary(value, books = [], at = Date.now()) {
         // 每位书友：一起读过几本、聊过几句（最近的在前）。
         recentPals: pals.map(pal => ({ ...pal, said: log.pals[pal.key]?.said || 0, books: Object.values(log.books).filter(book => book.pals?.includes(pal.key)).length }))
             .sort((a, b) => b.last - a.last),
-        // 在读：还没读完、还在书架上的，最近读的在前。
-        reading: ranked.filter(item => !item.done).sort((a, b) => b.last - a.last),
+        // 在读：还没读完、还在书架上的，最近读的在前。gone：删掉的书（知道书名的）。
+        gone,
+        reading: ranked.filter(item => !item.done && !item.book.deleted).sort((a, b) => b.last - a.last),
         daily: log.daily, marks: log.marks, todayKey: today, dayMs: log.time.days,
         // 钟点（24 格，毫秒）与星期（周一起，7 格，毫秒）。
         hours: log.time.hours,
@@ -191,6 +203,6 @@ export function readerSummary(value, books = [], at = Date.now()) {
         streak: time.streak, longest: time.longest, activeDays: time.activeDays,
         books: ranked, read: ranked.length, finished: ranked.filter(item => item.done).length,
         pals, lastPal: [...pals].sort((a, b) => b.last - a.last)[0] || null,
-        talk: log.talk && shelf.has(log.talk.bookId) ? { ...log.talk, book: shelf.get(log.talk.bookId) } : null,
+        talk: log.talk && known.has(log.talk.bookId) ? { ...log.talk, book: known.get(log.talk.bookId) } : null,
     };
 }

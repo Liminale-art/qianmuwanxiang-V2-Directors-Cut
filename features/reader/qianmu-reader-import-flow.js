@@ -7,8 +7,8 @@ import { createReaderImportClient } from './qianmu-reader-import-client.js';
 import { importPreviewMarkup, readImportPreview, bindImportPreview } from './qianmu-reader-import-view.js';
 import { rasterizeSvgImage } from './qianmu-reader-media.js';
 import { parseEpubBook } from './qianmu-reader-epub.js';
-import { collectStoryFloors, detectStoryMarks, normalizeStoryMarks, storyChapters, storyOptions, storyPreview, storySplits, storyVirtualEpub, STORY_MARK_LIMIT, STORY_STEP_RANGE, STORY_PARSER_VERSION, STORY_TAG } from './qianmu-reader-story-book.js';
-import { readStoryPage, storyMarksMarkup, storyPageMarkup, storyPreviewMarkup, storyStatsText } from './qianmu-reader-story-view.js';
+import { collectStoryFloors, normalizeStoryMarks, storyChapters, storyOptions, storyPreview, storySplits, storyVirtualEpub, STORY_MARK_LIMIT, STORY_STEP_RANGE, STORY_PARSER_VERSION, STORY_TAG } from './qianmu-reader-story-book.js';
+import { readStoryPage, storyMarksMarkup, storyPageMarkup, storyPreviewMarkup, storyStatsText, storyTocMarkup } from './qianmu-reader-story-view.js';
 import { createSlicer } from './qianmu-reader-tree.js';
 import { runReaderReimport, runReaderRefill, findSameNameBook } from './qianmu-reader-reimport.js';
 
@@ -135,25 +135,29 @@ export function mountStoryPage(root, draft, host) {
   if (!story.isCurrent()) { host.toast('聊天已经换了，没有成书。', 'warning'); leave(); return; }
   draft.marks ||= normalizeStoryMarks(host.coread().storyMarks);
   draft.form ||= { title: story.title, author: story.author, story: {} };
-  draft.candidates ||= detectStoryMarks(story.chat, { tagRules: story.tagRules, marks: draft.marks });
   let seq = 0, timer = 0, busy = false;
   const data = () => ({ ...story, floors: draft.floors || [], lastFloor: story.chat.length });
   const options = () => storyOptions(data(), draft.form.story);
   const marksKey = () => JSON.stringify(normalizeStoryMarks(draft.marks).filter(rule => rule.start));
-  const candidates = () => draft.candidates.filter(item => !draft.marks.some(rule => rule.start === item.start && rule.end === item.end));
   const bar = ratio => { const el = root.querySelector('.sd-reader-story-bar'); if (el) el.style.setProperty('--p', ratio == null ? '0' : String(Math.max(0, Math.min(1, ratio)))); };
-  const refresh = () => {
-    const preview = draft.floors ? storyPreview(data(), options()) : null;
+  const refresh = ({ turned = false } = {}) => {
+    const preview = draft.floors ? storyPreview(data(), options(), draft.at) : null;
     const stats = root.querySelector('.sd-reader-story-stats'), box = root.querySelector('.sd-reader-story-preview'), make = root.querySelector('.sd-reader-story-make');
     if (!stats) return;
     stats.textContent = storyStatsText(preview);
-    if (preview) box.innerHTML = storyPreviewMarkup(preview);
+    if (preview) {
+      const toc = root.querySelector('.sd-reader-story-toc'), top = toc.scrollTop, read = box.querySelector('.sd-reader-story-sample')?.scrollTop || 0, same = draft.at === preview.at && !turned;
+      draft.at = preview.at;
+      toc.innerHTML = storyTocMarkup(preview); toc.scrollTop = top;
+      box.innerHTML = storyPreviewMarkup(preview);
+      if (same) { const sample = box.querySelector('.sd-reader-story-sample'); if (sample) sample.scrollTop = read; }
+    }
     make.disabled = busy || !preview?.chapterCount;
   };
   const paint = () => {
     const d = data();
-    root.innerHTML = storyPageMarkup({ title: draft.form.title, author: draft.form.author, options: options(), custom: draft.form.story.split === 'custom', step: draft.form.story.step, range: STORY_STEP_RANGE, last: d.lastFloor, splits: storySplits(d), marks: draft.marks, candidates: candidates(),
-      preview: draft.floors ? storyPreview(d, options()) : null });
+    root.innerHTML = storyPageMarkup({ title: draft.form.title, author: draft.form.author, you: story.you, options: options(), step: draft.form.story.step, range: STORY_STEP_RANGE, last: d.lastFloor, splits: storySplits(d), marks: draft.marks,
+      preview: draft.floors ? storyPreview(d, options(), draft.at) : null });
     refresh();
   };
   const collect = async () => {
@@ -175,23 +179,38 @@ export function mountStoryPage(root, draft, host) {
   const read = () => { const form = readStoryPage(root); draft.form = { title: form.title, author: form.author, story: form.story }; draft.marks = form.marks; };
   const changed = () => { read(); if (marksKey() !== draft.marksKey) void collect(); else refresh(); };
   const soon = () => { clearTimeout(timer); timer = setTimeout(changed, 400); };
-  const repaintMarks = () => { root.querySelector('.sd-reader-story-markbox').innerHTML = storyMarksMarkup(draft.marks, candidates()); };
+  const repaintMarks = () => { root.querySelector('.sd-reader-story-markbox').innerHTML = storyMarksMarkup(draft.marks); };
 
   root.addEventListener('input', event => { if (event.target.closest('.sd-reader-story-title, .sd-reader-story-author')) read(); else soon(); });
   root.addEventListener('click', event => {
     const option = event.target.closest('.sd-reader-story-seg > button');
     if (option) {
       for (const button of option.parentElement.children) button.setAttribute('aria-pressed', String(button === option));
-      if (option.parentElement.dataset.name === 'split') { const step = root.querySelector('.sd-reader-story-step'); step.hidden = option.dataset.value !== 'custom'; if (!step.hidden) step.focus(); }
+      if (option.parentElement.dataset.name === 'split') { const steps = root.querySelector('.sd-reader-story-steps'); steps.hidden = option.dataset.value !== 'custom'; if (!steps.hidden) steps.querySelector('input').focus(); }
       changed(); return;
     }
-    const found = event.target.closest('.sd-reader-story-found'), add = event.target.closest('.sd-reader-story-mark-add'), drop = event.target.closest('.sd-reader-story-mark-drop');
-    if (found || add || drop) {
+    // 换章：章目里点一行，或正文上面的前一章、后一章；窄屏时章目从章名那里展开，挑完收起
+    const chapter = event.target.closest('[data-chapter]'), side = root.querySelector('.sd-reader-story');
+    if (chapter) {
+      const at = Number(chapter.dataset.chapter), fromToc = !!chapter.closest('.sd-reader-story-toc');
+      draft.at = at; side.classList.remove('is-toc'); refresh({ turned: true });
+      const next = fromToc ? root.querySelector(`.sd-reader-story-toc [data-chapter="${at}"]`) : null;
+      (next?.offsetParent ? next : root.querySelector('.sd-reader-story-sample'))?.focus({ preventScroll: true });
+      root.querySelector('.sd-reader-story-toc [aria-current]')?.scrollIntoView?.({ block: 'nearest' });
+      return;
+    }
+    const now = event.target.closest('.sd-reader-story-now');
+    if (now) { now.setAttribute('aria-expanded', String(side.classList.toggle('is-toc'))); root.querySelector('.sd-reader-story-toc [aria-current]')?.scrollIntoView?.({ block: 'nearest' }); return; }
+    const add = event.target.closest('.sd-reader-story-mark-add'), drop = event.target.closest('.sd-reader-story-mark-drop'), mode = event.target.closest('.sd-reader-story-mark-mode');
+    if (add || drop || mode) {
       read();
-      if (drop) draft.marks.splice(Number(drop.closest('.sd-reader-story-mark').dataset.index), 1);
-      else if (draft.marks.length < STORY_MARK_LIMIT) draft.marks.push({ start: found?.dataset.start || '', end: found?.dataset.end || '', action: 'remove' });
+      const index = Number((drop || mode)?.closest('.sd-reader-story-mark').dataset.index);
+      if (drop) draft.marks.splice(index, 1);
+      else if (mode) draft.marks[index].action = draft.marks[index].action === 'keep' ? 'remove' : 'keep';
+      else if (draft.marks.length < STORY_MARK_LIMIT) draft.marks.push({ start: '', end: '', action: 'remove' });
       repaintMarks();
       if (add) root.querySelector('.sd-reader-story-mark:last-child .sd-reader-story-mark-start')?.focus();
+      if (mode) root.querySelectorAll('.sd-reader-story-mark-mode')[index]?.focus();
       changed(); return;
     }
     if (event.target.closest('.sd-reader-story-back')) { clearTimeout(timer); seq++; leave(); return; }

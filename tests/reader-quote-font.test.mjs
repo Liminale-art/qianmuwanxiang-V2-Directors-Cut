@@ -58,3 +58,13 @@ test('the font library body and quote fonts reach the reader article; sizes and 
     }
     assert.equal(fontScopeCss('st', 'QianmuFont_63').includes('.sd-reader-article'), false, 'the interface font does not reach the book text');
 });
+
+test('a font from the library loads even though its registered name is about three times as long as its id', async () => {
+    const { loadReaderFont, readerFontStack, isFontKey } = await import('../features/reader/qianmu-reader-fonts.js');
+    const id = `f_${'0a1b2c3d'.repeat(4)}`, family = `qianmu-font-${[...id].map(ch => ch.charCodeAt(0).toString(16)).join('-')}`;
+    assert.ok(family.length > 80);
+    assert.equal(await loadReaderFont(id, { family: async () => family }), true);
+    assert.ok(readerFontStack(id).startsWith(`"${family}",`));
+    assert.equal(isFontKey('x'.repeat(81)), false);
+    assert.equal(await loadReaderFont('f_bad', { family: async () => 'a"; } body {' }), false, '不像字体名的不收');
+});

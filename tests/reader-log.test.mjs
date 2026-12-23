@@ -144,3 +144,17 @@ test('R7 marks: streaks, a long day, many lines, finishing with a companion', as
   const log = { time: { days: { ...days, '2026-11-30': 3 * 3600000 } }, days: { '2026-11-30': 50000 }, pals: { p: { said: 100 } }, books: { b: { done: at, pals: ['p'] } }, marks: { kaijuan: { at, day: '2026-11-30' } } };
   assert.deepEqual(newMarks(log, { at }).map(mark => mark.id).sort(), ['changdu', 'duitan', 'qiri', 'tongdu', 'wanyan', 'zhongjuan'].sort());
 });
+
+test('playful marks read the same record: gaps, silent company, many openings, dates; ids stay unique', async () => {
+  const { markState, newMarks, READER_MARKS } = await import('../features/reader/qianmu-reader-marks.js');
+  assert.equal(new Set(READER_MARKS.map(mark => mark.id)).size, READER_MARKS.length);
+  assert.ok(READER_MARKS.every(mark => [...mark.name].length === 2));
+  const at = new Date(2027, 0, 1, 11, 11).getTime(), day = 86400000;
+  const value = normalizeReaderLog({ time: { days: { '2026-11-20': MIN, '2027-01-01': MIN }, chars: { p: { name: '甲', ms: 4 * 3600000, last: at } } },
+    books: { a: { ms: 200000, last: at - 40 * day }, b: { ms: 5 * MIN, chars: 30000, first: at - 50 * day, done: at - 50 * day + 1000, last: at } } });
+  assert.equal(markState(value, { at }).gapDays, 42);
+  const ids = newMarks(value, { at, reading: true }).map(mark => mark.id);
+  for (const id of ['jiubie', 'buyu', 'sanfen', 'chongfeng', 'yiqi', 'yuanri', 'duishi']) assert.ok(ids.includes(id), id);
+  for (const id of ['duoqing', 'shousui', 'moyu', 'qingting']) assert.ok(!ids.includes(id), id);
+  assert.ok(!newMarks(value, { at }).some(mark => ['yuanri', 'duishi'].includes(mark.id)), '不在读的时候不算');
+});
