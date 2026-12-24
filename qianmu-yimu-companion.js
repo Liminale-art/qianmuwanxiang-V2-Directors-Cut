@@ -5,7 +5,8 @@ const text = value => typeof value === 'string' ? value.trim() : '';
 const integer = value => Number.isSafeInteger(value) && value >= 0;
 const fail = (code, message) => Object.assign(new Error(message), {code: `yimu_companion_${code}`});
 const sameStory = (a, b) => !!a && !!b && ['avatar', 'file', 'integrity'].every(key => text(a[key]) && a[key] === b[key]);
-const emptyUse = () => ({active: false, text: '', consumedSliceIds: []});
+const emptyUse = reason => ({active: false, text: '', consumedSliceIds: [], ...(typeof reason === 'string' ? {reason} : {})});
+const note = value => text(value).slice(0, 160);
 const clone = value => structuredClone(value);
 
 async function fingerprint(value) {
@@ -163,31 +164,45 @@ export function createYimuCompanionBridge({getState, resolveAccount, listKeys, r
         consumer = fn; return () => clearConsumer(fn);
     }
     function clearConsumer(fn) { if (!fn || consumer === fn) consumer = null; }
-    async function consume(selection = {}, purpose = 'companion', {query} = {}) {
-        if (!consumer || purpose !== 'companion') return emptyUse();
-        const callback = consumer;
+    const storyItem = item => ({id: text(item?.id), label: text(item?.label).slice(0, 160), text: text(item?.text).slice(0, 160), why: text(item?.why).slice(0, 40),
+        hits: (Array.isArray(item?.hits) ? item.hits : []).map(text).filter(Boolean).slice(0, 6),
+        ...(Number.isFinite(item?.near) ? {near: item.near} : {}), ...(Number.isFinite(item?.rerank) ? {rerank: item.rerank} : {})});
+    // deadline：伴读这一轮准备阶段的截止时刻，两边共用。recentFrom：伴读自己带的主线近况从第几层起（0＝没带）。queryVector：两边向量接口相同时共用这句话的向量。
+    async function consume(selection = {}, purpose = 'companion', {query, deadline = Date.now() + 4000, recentFrom = 0, queryVector = null} = {}) {
+        if (!consumer || !['companion', 'prepare'].includes(purpose)) return emptyUse('absent');
+        const callback = consumer, preparing = purpose === 'prepare';
         let timer, expired = false;
         const read = async () => {
             const context = await capture(), state = await context.check();
-            if (expired) return emptyUse();
+            if (expired) return emptyUse('timeout');
             const story = state.story ? clone(state.story) : null;
-            if (!story || !sameStory(story, story)) return emptyUse();
+            if (!story || !sameStory(story, story)) return emptyUse('story');
             const item = catalog(state, [selection.key]).find(row => row.key === selection.key);
-            if (!item || identity(item).some((value, index) => value !== identity(selection)[index])) return emptyUse();
-            const result = await callback({version: 2, purpose, account: context.account, ...item, story: clone(story), query: String(query || '').slice(0, 2000)});
+            if (!item || identity(item).some((value, index) => value !== identity(selection)[index])) return emptyUse('unlinked');
+            const request = {version: 2, purpose, account: context.account, ...item, story: clone(story)};
+            // 刚说的话在末尾，过长时截掉的是前面。留一点时间给下面的核对。
+            const result = await callback(preparing ? request : {...request, query: String(query || '').slice(-2000), deadline: deadline - 100,
+                recentFrom: integer(recentFrom) ? recentFrom : 0, ...(typeof queryVector === 'function' ? {queryVector} : {})});
             const latest = await context.check();
-            if (expired || callback !== consumer || !sameStory(story, latest.story)) return emptyUse();
+            if (expired) return emptyUse('timeout');
+            if (callback !== consumer || !sameStory(story, latest.story)) return emptyUse('changed');
             const current = catalog(latest, [item.key]).find(row => row.key === item.key);
-            if (!current || JSON.stringify(identity(current)) !== JSON.stringify(identity(item))) return emptyUse();
-            if (latest.currentKey !== item.key) return emptyUse();
-            if (result?.active !== true) return emptyUse();
-            return {active: true, text: text(result.text), consumedSliceIds: [...new Set((result.consumedSliceIds || []).filter(id => text(id)))]};
+            if (!current || JSON.stringify(identity(current)) !== JSON.stringify(identity(item))) return emptyUse('changed');
+            if (latest.currentKey !== item.key) return emptyUse('changed');
+            if (result?.active !== true) return emptyUse(text(result?.reason) || 'failed');
+            return {active: true, text: text(result.text), consumedSliceIds: [...new Set((result.consumedSliceIds || []).filter(id => text(id)))],
+                items: (Array.isArray(result.items) ? result.items : []).map(storyItem), ...(text(result.reason) ? {reason: text(result.reason)} : {}),
+                stale: result.stale === true, vector: result.vector === true, rerank: result.rerank === true, vectorNote: note(result.vectorNote), rerankNote: note(result.rerankNote)};
         };
         // Account resolution is part of the optional lookup too. A slow account
         // endpoint must not delay ordinary companion generation.
-        try { return await Promise.race([read().catch(emptyUse), new Promise(resolve => {timer = setTimeout(() => {expired = true;resolve(emptyUse());}, 500);})]); }
-        finally { clearTimeout(timer); }
+        try {
+            return await Promise.race([read().catch(error => emptyUse(error?.code === 'yimu_companion_changed' ? 'changed' : 'failed')),
+                new Promise(resolve => {timer = setTimeout(() => {expired = true;resolve(emptyUse('timeout'));}, Math.max(0, deadline - Date.now()));})]);
+        } finally { clearTimeout(timer); }
     }
+    // 提前备好：请忆幕先向本机服务端读一次并核对，不调用模型。没关联、没装都当作没事。
+    const prepare = selection => consume(selection, 'prepare', {deadline: Date.now() + 15000}).then(() => undefined, () => undefined);
     // 幕外「联动忆幕」：向忆幕要当前故事聊天的记忆（只读）。没装、没开或超时都当作没有，不挡住生成。
     async function consumeStory({query = '', excludeFrom = 0} = {}) {
         const none = {active: false, text: ''};
@@ -283,7 +298,7 @@ export function createYimuCompanionBridge({getState, resolveAccount, listKeys, r
         summaryHandlers.add(handler); return () => summaryHandlers.delete(handler);
     }
     const api = Object.freeze({version: 2, list, readSnapshot, setConsumer, clearConsumer, setLink, clearLink, summarized});
-    return Object.freeze({api, consume, consumeStory, onSummary, linkAvailable: () => !!link, linkStatus, snapshot, linkUpdate, unlink,
+    return Object.freeze({api, consume, prepare, consumeStory, onSummary, linkAvailable: () => !!link, linkStatus, snapshot, linkUpdate, unlink,
         mount(target = globalThis) {
             if (target[YIMU_COMPANION_KEY] && target[YIMU_COMPANION_KEY] !== api) return false;
             mounted = target; target[YIMU_COMPANION_KEY] = api;
@@ -304,32 +319,47 @@ export function formatReadLabel({chapterIndex, progress, comic = false} = {}) {
 
 export const LINK_TEXT = Object.freeze({
     updateTitle: '更新关联伴读', updateOk: '更新', updateCancel: '先不用', notePlaceholder: '这次发生了什么（可不填）',
-    updated: '已更新到当前故事', updateFailed: '没更新成功，可稍后在忆幕里更新',
+    updated: '已更新到当前故事', updateFailed: '没更新成功，请稍后再试',
     linkTitle: '关联伴读', linkOk: '关联', linkCancel: '取消',
-    linked: '已关联。之后读了新内容，关闭阅读器时会问你要不要更新。', linkFailed: '没关联成功，请稍后再试',
+    linked: '已关联。之后的共读记忆会自动更新到这个故事。', linkFailed: '没关联成功，请稍后再试',
     noStory: '请先打开要关联的故事聊天', nothing: '这本书还没有可关联的共读记忆',
 });
 const fresh = (value, status) => value.entries.filter(entry => status.entryHashes[entry.id] !== entry.hash).length;
 
-/**
- * Offer to bring newly made reading memories into the linked story. captured is
- * taken before the reader closes: {selection, confirmedReadTo, readLabel}.
- * Asks at most once, and only when a slice is new or changed (always: ask anyway).
- */
-export async function offerLinkUpdate(bridge, captured, {ask, notify = () => {}, always = false, status = null} = {}) {
-    const {selection} = captured || {};
-    if (!selection || !integer(captured.confirmedReadTo)) return 'skipped';
-    const known = status || await bridge.linkStatus(selection);
-    if (!known?.linked) return 'unlinked';
-    // Leafing back to an earlier page never takes already shared memories away from the story.
+// Leafing back to an earlier page never takes already shared memories away from the story.
+function coveredRange(captured, known) {
     const back = integer(known.confirmedReadTo) && known.confirmedReadTo > captured.confirmedReadTo;
-    const confirmedReadTo = back ? known.confirmedReadTo : captured.confirmedReadTo, readLabel = back ? known.readLabel : captured.readLabel || '';
+    return {confirmedReadTo: back ? known.confirmedReadTo : captured.confirmedReadTo, readLabel: back ? known.readLabel : captured.readLabel || ''};
+}
+
+/**
+ * Bring new or changed reading memories into the linked story without asking. captured: {selection, confirmedReadTo, readLabel}.
+ * removed: memories deleted in the reader also count as a change. Nothing changed means nothing is written.
+ */
+export async function syncLink(bridge, captured, {removed = false, status = null} = {}) {
+    const {selection} = captured || {};
+    if (!selection || !integer(captured.confirmedReadTo)) return 'unavailable';
+    const known = status || await bridge.linkStatus(selection);
+    if (!known) return 'unavailable';
+    if (!known.linked) return 'unlinked';
+    const range = coveredRange(captured, known);
+    let value;
+    try { value = await bridge.snapshot(selection, range); }
+    catch (error) { return error?.code === 'yimu_companion_missing' ? 'unchanged' : ['yimu_companion_story', 'yimu_companion_changed', 'yimu_companion_scope'].includes(error?.code) ? 'unavailable' : 'failed'; }
+    const ids = new Set(value.entries.map(entry => entry.id));
+    const gone = removed && Object.keys(known.entryHashes).some(id => !ids.has(id));
+    if (!value.entries.length || !fresh(value, known) && !gone) return 'unchanged';
+    try { await bridge.linkUpdate(selection, {confirmedReadTo: range.confirmedReadTo, readLabel: value.readLabel, note: ''}); return 'updated'; }
+    catch (error) { return ['yimu_companion_story', 'yimu_companion_changed'].includes(error?.code) ? 'unavailable' : 'failed'; }
+}
+
+/** 「更新关联伴读」 on a linked book: update now, with an optional note about what happened. */
+async function askLinkUpdate(bridge, captured, known, {ask, notify}) {
+    const {selection} = captured, {confirmedReadTo, readLabel} = coveredRange(captured, known);
     let value;
     try { value = await bridge.snapshot(selection, {confirmedReadTo, readLabel}); }
-    catch (error) { if (always) notify(error?.code === 'yimu_companion_missing' ? LINK_TEXT.nothing : LINK_TEXT.updateFailed, 'warning'); return 'unreadable'; }
-    const count = fresh(value, known);
-    if (!count && !always) return 'unchanged';
-    const where = value.readLabel || '当前位置';
+    catch (error) { notify(error?.code === 'yimu_companion_missing' ? LINK_TEXT.nothing : LINK_TEXT.updateFailed, 'warning'); return 'unreadable'; }
+    const count = fresh(value, known), where = value.readLabel || '当前位置';
     const note = await ask({title: LINK_TEXT.updateTitle, okButton: LINK_TEXT.updateOk, cancelButton: LINK_TEXT.updateCancel, placeholder: LINK_TEXT.notePlaceholder,
         body: count ? `这次读到 ${where}，多了 ${count} 条共读记忆。要更新到当前故事吗？` : `这次读到 ${where}。要更新到当前故事吗？`});
     if (note == null) return 'declined';
@@ -344,7 +374,7 @@ export async function runLink(bridge, captured, {ask, confirm, notify = () => {}
     if (!selection || !integer(confirmedReadTo)) { notify(LINK_TEXT.nothing, 'info'); return 'skipped'; }
     const status = await bridge.linkStatus(selection);
     if (!status) { notify(LINK_TEXT.noStory, 'info'); return 'unavailable'; }
-    if (status.linked) return offerLinkUpdate(bridge, captured, {ask, notify, always: true, status});
+    if (status.linked) return askLinkUpdate(bridge, captured, status, {ask, notify});
     let value;
     try { value = await bridge.snapshot(selection, {confirmedReadTo, readLabel}); }
     catch { notify(LINK_TEXT.nothing, 'info'); return 'unreadable'; }

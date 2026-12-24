@@ -584,7 +584,7 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
         for (const [value, vector] of found) vectorCache.set(keyOf(value), Array.from(vector));
     }
     // query 为 null 时只算切片（同步用）；background 里的切片另起一次请求、不等它。
-    async function embedWithQuery(config, query, texts, signal, { timeoutMs = candidateTimeout(), onProgress } = {}) {
+    async function embedWithQuery(config, query, texts, signal, { timeoutMs = candidateTimeout(), onProgress, retry = true } = {}) {
         const keyOf = keyFor(config), asking = query !== null, lead = asking ? 1 : 0;
         await recallStored(config, texts);
         aborted(signal);
@@ -595,7 +595,7 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
         let queryVector = null;
         if (asking || fresh.length) {
             let done = 0;
-            const job = embedTexts({ ...providerOptions('vector', config, signal, timeoutMs), texts: [...(asking ? [clipTail(query)] : []), ...fresh],
+            const job = embedTexts({ ...providerOptions('vector', config, signal, timeoutMs), retry, texts: [...(asking ? [clipTail(query)] : []), ...fresh],
                 onBatch: (indices, vectors) => indices.forEach((index, k) => {
                     if (index < lead) return;
                     const value = fresh[index - lead], vector = normalizeVector(vectors[k]);
@@ -662,22 +662,27 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
         }
     }
     // 生成时排序用：只算相似度、不取前几名。
-    async function vectorScores({ query = '', candidates = [], signal } = {}) {
+    async function vectorScores({ query = '', candidates = [], signal, queryVector: sharedVector = null, retry = true } = {}) {
         const config = vectorRead(), scores = new Map();
         const safeQuery = text(query);
         const pool = (Array.isArray(candidates) ? candidates : []).filter(candidate => candidate?.id && text(candidate.text))
             .map(candidate => ({ id: String(candidate.id), text: text(candidate.text) }));
         if (!safeQuery || !pool.length || !config.apiUrl || !config.model) return scores;
-        let found;
+        let found, shared = null;
         try {
+            // 伴读用的是同一个接口、模型与维度时，这句话的向量由它算好给过来，不再算第二次。
+            shared = typeof sharedVector === 'function' ? sharedVector({ root: checkedRoot('向量', config.apiUrl), model: config.model, dimensions: config.dimensions || 0 }) : null;
+            shared?.catch?.(() => {});
+            const asking = shared ? null : safeQuery;
             // 生成前只等查询这一条：缺向量的切片不多（一批以内）就跟着查询一起发，多了另起一次在后台补，本轮先用已有的。
             const texts = pool.map(candidate => candidate.text), keyOf = keyFor(config);
             await recallStored(config, texts);
             const missing = [...new Set(texts)].filter(value => !vectorCache.has(keyOf(value)));
             if (missing.length > QUERY_WITH_MISSING) {
                 embedWithQuery(config, null, texts, undefined).then(() => vectorStore?.flush(), error => console.warn('[忆幕] 后台补向量没有完成', error));
-                found = await embedWithQuery(config, safeQuery, [], signal);
-            } else found = await embedWithQuery(config, safeQuery, texts, signal);
+                found = await embedWithQuery(config, asking, [], signal, { retry });
+            } else found = await embedWithQuery(config, asking, texts, signal, { retry });
+            if (shared) { found = { ...found, queryVector: normalizeVector(await shared) }; if (!found.queryVector) fail('向量接口未返回有效查询向量'); }
         }
         catch (error) { aborted(signal); throw new Error(`${errorText(error, config)}，已回退关键词排序`); }
         const { queryVector, vectorOf, forget } = found;
@@ -689,7 +694,7 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
         }
         return scores;
     }
-    async function rerankCandidates({ query = '', candidates = [], limit = 6, signal } = {}) {
+    async function rerankCandidates({ query = '', candidates = [], limit = 6, signal, retry = true } = {}) {
         const config = rerankRead();
         const safeQuery = text(query);
         const safeCandidates = (Array.isArray(candidates) ? candidates : []).filter(candidate => candidate?.id && text(candidate.text)).slice(0, 64).map(candidate => ({
@@ -700,7 +705,7 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
         const topN = Math.max(1, Math.min(Number.isSafeInteger(limit) ? limit : config.topN, config.topN, 64));
         try {
             const options = providerOptions('rerank', config, signal, candidateTimeout());
-            const rows = await rerankDocuments({ ...options, endpoint: `${options.root}/rerank`, query: safeQuery, documents: safeCandidates.map(candidate => candidate.text), topN });
+            const rows = await rerankDocuments({ ...options, retry, endpoint: `${options.root}/rerank`, query: safeQuery, documents: safeCandidates.map(candidate => candidate.text), topN });
             aborted(signal);
             const ranked = rows.map(row => ({ id: safeCandidates[row.index].id, score: row.score }));
             if (!ranked.length) fail('重排接口未返回有效候选');

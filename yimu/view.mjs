@@ -694,11 +694,11 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
     pages.get('retrieval').append(retrieval.element);
     // 状态页：变量记录（用户 2026-11-30）。
     const variablesView = mountVariableView({ document, onAction: (type, payload) => dispatch(type, payload) });
-    // 同一页里还有「亲历」（角色记忆）。页顶一行与记忆页同样：最前是「变量｜亲历」两段切换，然后搜索、补记（对当前那一段）；
+    // 同一页里还有「亲历」（角色记忆）。页顶一行与记忆页同样：最前是「私忆｜变量」两段切换（用户 2026-12-24：私忆在前），然后搜索、补记（对当前那一段）；
     // 两段各记各的搜索词；停在哪一段只在这次打开里记着。
     const recollectView = mountRecollectView({ document, onAction: (type, payload) => dispatch(type, payload) });
     const stateViews = { variables: variablesView, recollect: recollectView }, stateQuery = { variables: '', recollect: '' };
-    let stateShown = 'variables';
+    let stateShown = 'recollect';
     const stateBar = el('div', 'ym-memory-toolbar ym-state-toolbar');
     const stateSeg = el('div', 'ym-state-seg'); stateSeg.setAttribute('role', 'tablist'); stateSeg.setAttribute('aria-label', '状态页');
     const stateSearch = el('input'); stateSearch.type = 'search';
@@ -714,13 +714,13 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
         for (const tab of stateSeg.children) tab.setAttribute('aria-selected', String(tab.dataset.view === name));
         syncStateBar();
     };
-    for (const [name, label] of [['variables', '变量'], ['recollect', '私忆']]) {
+    for (const [name, label] of [['recollect', '私忆'], ['variables', '变量']]) {
         const tab = el('button', 'ym-state-seg-tab', label); tab.type = 'button'; tab.dataset.view = name; tab.setAttribute('role', 'tab');
         tab.addEventListener('click', () => showState(name)); stateSeg.append(tab);
     }
     stateSearch.addEventListener('input', () => { stateQuery[stateShown] = stateSearch.value; stateViews[stateShown].setQuery(stateSearch.value); });
     stateBar.append(stateSeg, stateSearch, stateAdd);
-    pages.get('state').append(stateBar, variablesView.element, recollectView.element); showState('variables');
+    pages.get('state').append(stateBar, recollectView.element, variablesView.element); showState('recollect');
     const manage = mountManageView({ document, journal, describeSkip, backup, onNotice, onAction: (type, payload) => dispatch(type, payload) });
     pages.get('manage').append(manage.element);
     pages.get('settings').append(apiSection, interfaceCard, settings, serviceStatus);

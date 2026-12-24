@@ -6,7 +6,7 @@ import {buildPlan, inspectSources, nextBatch} from '../yimu/core.mjs';
 import {captureCore, buildBudgetedMessages} from '../yimu/budget.mjs';
 import {stageGroups} from '../yimu/layers.mjs';
 import {recallCandidates} from '../yimu/recall.mjs';
-import {sourceLabel, hasCompanionBook, COMPANION_BOOK_NOTICE} from '../yimu/source-scope.mjs';
+import {sourceLabel, hasCompanionBook, companionNotices, COMPANION_BOOK_NOTICE, COMPANION_SHARED_NOTICE} from '../yimu/source-scope.mjs';
 import {createController} from '../yimu/runtime.mjs';
 // Fixtures assume the pre-0.8.20 defaults (five recent originals, token-only trigger).
 const DEFAULTS = legacySettings(FACTORY_DEFAULTS), createDefaults = legacyDefaults;
@@ -109,5 +109,8 @@ test('reading-memory labels say what kind of memory it is, which book, and how f
     assert.equal(sourceLabel(linked('book', { readLabel: '', charName: '', userName: '' })), '共读书中内容 ·《合成书》· 只限已读部分 · 这是角色和用户一起读过的书里的情节，不是亲身经历；只有他们两人读过');
     assert.equal(hasCompanionBook([linked('dialog'), linked('note'), { id: 'story' }]), false);
     assert.equal(hasCompanionBook([linked('dialog'), linked('book')]), true);
+    assert.deepEqual(companionNotices([linked('dialog'), linked('book')]), [COMPANION_SHARED_NOTICE, COMPANION_BOOK_NOTICE]);
+    assert.deepEqual(companionNotices([linked('note'), { id: 'story' }]), []);
+    assert.match(COMPANION_SHARED_NOTICE, /以下是你和对方一起读书时真实聊过的话。它可以自然影响你的态度、话头和默契；没有契机时不必提起，也不要复述成书评。$/);
     assert.equal(COMPANION_BOOK_NOTICE, '标注「共读书中内容」的条目是两人一起读的书，谈到这本书时据此回忆，不超出所标已读位置，不当作亲历，也不推定他人知道。');
 });

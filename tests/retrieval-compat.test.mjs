@@ -272,3 +272,9 @@ test('a rejected dimension is reported once, without splitting the batch', async
   await assert.rejects(embedTexts({ ...base, texts: ['甲', '乙', '丙'], dimensions: 300, fetchImpl }), /不接受 300 维：dimensions 300 is invalid/);
   assert.equal(calls.length, 1); assert.equal(calls[0].body.dimensions, 300);
 });
+
+test('with someone waiting for a reply a failed request is not tried again', async () => {
+  let calls = 0; const fetchImpl = async () => { calls++; return new Response('{"error":{"message":"down"}}', { status: 500 }); };
+  await assert.rejects(embedTexts({ root: 'https://once.example/v1', model: 'm', texts: ['a'], fetchImpl, retry: false })); assert.equal(calls, 1);
+  await assert.rejects(rerankDocuments({ endpoint: 'https://once.example/v1/rerank', model: 'm', query: 'q', documents: ['a'], fetchImpl, retry: false })); assert.equal(calls, 2);
+});

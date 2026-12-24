@@ -317,8 +317,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
       recallCount: 2,               // 每次「检索命中」注入的记忆切片数（默认2·用户可改）
       recentInject: 1,              // 近景切片注入数：最近 N 条切片无条件注入（不参与检索·防漏掉刚聊的·默认1·0=关）
       recallScanMessages: 8,        // 召回查询扫描最近 N 条对话（默认8）
+      recallWait: 4,                // 书友回复前最多等几秒：伴读记忆与故事记忆共用，到点带着已有的发出（用户 2026-12-24 定 4 秒）
       sliceChars: 300,              // 每条对话切片字数上限（超过 1.5 倍整条不收）
-      bookChars: 300,               // 每条阅读内容切片字数上限（同上）
+      bookChars: 300,               // 每条书籍内容切片字数上限（同上）
       // 阶段总结（细切片之上加一层，原切片不删；用户 2026-11-26 定 100／20／800）
       stageAuto: true,              // 自动阶段总结
       stageTrigger: 100,            // 攒够多少条连续的切片合成一条阶段

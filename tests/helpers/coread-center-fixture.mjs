@@ -23,7 +23,7 @@ export function createCoreadCenterFixture(){
 export const coreadRecordsFunctions=['renderMemRecordsTab'].map(section).join('\n');
 export function createCoreadRecordsFixture(){
   const f=createCoreadCenterFixture(),{c,trace,inputs}=f;
-  inputs.linkAvailable=false;inputs.linked=false;c.yimuCompanionBridge={linkAvailable:()=>inputs.linkAvailable};c.coreadLinkLinked=()=>inputs.linked;
+  inputs.linkAvailable=false;inputs.linked=false;c.yimuCompanionBridge={linkAvailable:()=>inputs.linkAvailable};c.coreadLinkLinked=()=>inputs.linked;c.coreadLinkSync={state:()=>inputs.linkState||''};
   c.reader={normalizeCoreadSource,coreadUncoveredTextRanges,defaultChapterRange,COREAD_PROMPT_KINDS,COREAD_PROMPT_LABELS};c.coreadComicRecord=()=>null;
   c.coreadPromptTab='dialog';c.coreadOpenCards=new Set();
   Object.assign(c.readerDialog,{messages:Array.from({length:8},()=>({text:'fixture'})),cursor:3});

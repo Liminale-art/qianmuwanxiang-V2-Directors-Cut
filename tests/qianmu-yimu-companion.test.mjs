@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
-import {createYimuCompanionBridge, YIMU_COMPANION_KEY, YIMU_COMPANION_READY, formatReadLabel, offerLinkUpdate, runLink, LINK_TEXT} from '../qianmu-yimu-companion.js';
+import {createYimuCompanionBridge, YIMU_COMPANION_KEY, YIMU_COMPANION_READY, formatReadLabel, syncLink, runLink, LINK_TEXT} from '../qianmu-yimu-companion.js';
 import * as reader from '../qianmu-reader.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 // 读位由投影算（qianmu-reader-model.js）；这两段宿主函数随正文一起放进夹具。
@@ -24,7 +24,7 @@ test('optional link bounds account lookup too and never invokes a consumer after
     const state={available:true,owner:{},coread:{books:[],companionSessions:[]}};
     const bridge=createYimuCompanionBridge({getState:()=>state,resolveAccount:()=>pending.promise,listKeys:async()=>[],readRecord:async()=>null,hash});
     bridge.api.setConsumer(async()=>{called++;return {active:true,text:'late'};});
-    const start=Date.now();assert.equal((await bridge.consume({key})).active,false);assert.ok(Date.now()-start<1500);
+    const start=Date.now();assert.equal((await bridge.consume({key},'companion',{deadline:Date.now()+200})).reason,'timeout');assert.ok(Date.now()-start<1500);
     pending.resolve('st-user:fixture');await new Promise(resolve=>setImmediate(resolve));assert.equal(called,0);
 });
 function fixture() {
@@ -160,7 +160,7 @@ test('production wiring only projects persisted slices and uses narrow optional 
     assert.match(source,/readRecord: async key[\s\S]*?createReaderPackageReader\(\)\.getReaderChat\(key\)[\s\S]*?bookId:rec\.bookId, slices:rec\.slices, dictBound:rec\.dictBound\} : null/);
     assert.match(source,/readDictionary: bound => coreadDictFor\(bound\),/);
     assert.match(source,/yimuCompanionBridge\.consume\(\{key:coreadDialogBucket\(id\)/);
-    assert.match(source,/yimuCompanionBridge\.consume\(\{key:coreadDialogBucket\(id\)[\s\S]{0,260}?\}, 'companion', \{query:recallQuery\}\)/);
+    assert.match(source,/yimuCompanionBridge\.consume\(\{key:coreadDialogBucket\(id\)[\s\S]{0,260}?\}, 'companion', \{query:recallQuery, deadline:budget\.deadline, recentFrom:mainline\.from,/);
     assert.doesNotMatch(source,/filterMainline|companionOwner/);
     assert.match(source,/initialized = true;\s*yimuCompanionBridge\.mount\(\)/);
     assert.match(source,/clean\('yimu companion link', \(\) => yimuCompanionBridge\.unmount\(\)\)/);
@@ -188,17 +188,17 @@ test('native companion generation consumes an optional link but never persists i
         coreadCompanionCharacter:()=>({avatar:'A.png',name:'Alice'}),coreadPersona:()=>({key:'user',name:'Reader'}),
         coreadResolveCompanionMacro:async text=>text||'',coreadBookMeta:()=>({title:'Book'}),readerContentCache:{bookId:'book',chapters:[]},
         readerView:{bookId:'book',chapterIndex:0,offset:0,companionScope:'scope'},reader,coread:()=>({}),
-        coreadChatCompanionWb:()=>({worldBooks:[]}),cleanContextText:text=>text,coreadMemory:()=>({}),coreadDialogBucket:()=> 'scope::book',
+        coreadChatCompanionWb:()=>({worldBooks:[]}),cleanContextText:text=>text,coreadMemory:()=>({}),coreadSharedQueryVector:()=>null,coreadDialogBucket:()=> 'scope::book',
         readerDialog:{bookId:'book',slices:[]},coreadBoundaryAt:()=>({}),coreadRecallPoolFor:()=>[],coreadSafeSlices:()=>[],coreadRecentSlices:()=>[],coreadEchoTick(){},
-        coreadRecordInjection:(channel,items,query,flow)=>recorded.push([items.length,flow.linked]),
+        coreadRecordInjection:(channel,items,query,flow)=>recorded.push([items.length,flow.story.chars]),
         yimuCompanionBridge:{consume:async(request,...rest)=>{calls.push(request);extra.push(rest);return {active:true,text:'Bound story memory'};}},
         blobStore:{putReaderChat(){throw Error('a consumed link cannot create companion memories');},getBook(){throw Error('unexpected book read');}}});
     vm.runInContext(body+'\n'+readPositionSource,c);const result=await c.buildCompanionContext('book');
     assert.match(result.systemPrompt,/主动关联的故事记忆/);assert.match(result.systemPrompt,/Bound story memory/);
     assert.deepEqual(JSON.parse(JSON.stringify(calls)),[{key:'scope::book',bookId:'book',scope:'scope',persona:'user',avatar:'A.png'}]);
-    assert.deepEqual(JSON.parse(JSON.stringify(extra)),[['companion',{query:''}]]);
+    assert.equal(extra[0][0],'companion');assert.equal(extra[0][1].query,'');assert.equal(extra[0][1].recentFrom,0);assert.ok(extra[0][1].deadline-Date.now()<=4000);assert.equal(result.meta.story,true,'the round is marked so its summary keeps old story events out');
     await c.buildCompanionContext('book','reader asks about the station');
-    assert.deepEqual(JSON.parse(JSON.stringify(extra[1])),['companion',{query:'reader asks about the station'}],'the recall query used for the reader\'s own slices is the one handed to Yimu');
+    assert.equal(extra[1][1].query,'reader asks about the station','the recall query used for the reader\'s own slices is the one handed to Yimu');
     assert.deepEqual(recorded,[[0,18]],'a round that carried no reading memory is still recorded, so the page never shows an older round');
 });
 

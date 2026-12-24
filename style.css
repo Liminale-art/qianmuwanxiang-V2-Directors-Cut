@@ -1,6 +1,6 @@
 @import url('./features/text-collection/qianmu-text-collection-floor.css');
-@import url('./features/creative/qianmu-creative-social.css?v=1.59.729');
-@import url('./features/font/qianmu-font-library.css?v=1.59.729');
+@import url('./features/creative/qianmu-creative-social.css?v=1.59.730');
+@import url('./features/font/qianmu-font-library.css?v=1.59.730');
 
 /* ============================================================
    千幕 (Qianmu)
@@ -7206,6 +7206,8 @@ details.sd-reader-mcard > summary.sd-reader-mcard-head .sd-reader-inj-tag { marg
 /* ── 1C 记忆记录 tab ── */
 /* 卡头右侧操作按钮组 */
 .sd-reader-mcard-head { position: relative; }
+/* 纸间：伴读中心的卡片与卡内小块一律直角（开关、进度条、头像除外） */
+#sd-reader-portal[data-qm-theme="editorial"] .sd-reader-morepage :is(.sd-reader-center-book, .sd-reader-more-conn, .sd-reader-center-book-icon, .sd-reader-packbar, .sd-reader-packbar-icon, .sd-reader-pack-export, .sd-reader-pack-import, .sd-reader-tour, .sd-reader-tour-icon, .sd-reader-tour-actions > button, .sd-reader-guide-replay, .sd-reader-center-section, .sd-reader-memory-overview, .sd-reader-memory-stats > span, .sd-reader-mcard, .sd-reader-minput, .sd-reader-mtextarea, .sd-reader-mempty, .sd-reader-mbtn, .sd-reader-textbtn, .sd-reader-inj-tag, .sd-reader-slice-src, .sd-reader-src-badge, .sd-reader-promptblock, .sd-reader-dictbook, .sd-reader-dict-row, .sd-reader-dict-alias, .sd-reader-dict-tag, .sd-reader-de-preview, .sd-reader-slice, .sd-reader-slice-batch, .sd-reader-slice-key, .sd-reader-migrate-row, .sd-reader-sm-overview > span, .sd-reader-sm-row, .sd-reader-injslice, .sd-reader-inj-jump, .sd-reader-injrow, .sd-reader-setup-compact, .sd-reader-setup-tag, .sd-reader-cwb-dropdown, .sd-reader-cwb-row, .sd-reader-cwb-tag, .sd-reader-cwb-itemfold) { border-radius: 0; }
 /* 三类总结提示词统一为可折叠编辑卡，不再以“内置”高亮制造视觉层级。 */
 .sd-reader-sumitems { display: flex; flex-direction: column; gap: 8px; }
 .sd-reader-sumitem { margin-top: 0; }
@@ -7231,9 +7233,11 @@ details.sd-reader-mcard > summary.sd-reader-mcard-head .sd-reader-inj-tag { marg
 .sd-reader-mrow-triple .sd-reader-num-narrow { width: 100%; margin-left: 0; text-align: left; }
 .sd-reader-mrow .sd-reader-mtoggle { margin-left: auto; }
 .sd-reader-num-narrow { width: 72px; flex: 0 0 auto; text-align: right; margin-left: auto; }
-.sd-reader-mrow-resum { flex-wrap: wrap; }
-.sd-reader-mrow-resum .sd-reader-num-narrow { margin-left: 0; }
-.sd-reader-mrow-resum .sd-reader-mbtn { margin-left: auto; }
+/* 手动总结：对话与书籍内容两行同一套列宽，填写框、单位、按钮上下对齐 */
+.sd-reader-mrow-range { display: grid; grid-template-columns: 5.4em minmax(0,72px) auto minmax(0,72px) auto minmax(max-content,1fr); }
+.sd-reader-mrow-range > .sd-reader-mrow-lab:first-child { display: flex; justify-content: space-between; gap: 4px; white-space: nowrap; }
+.sd-reader-mrow-range .sd-reader-num-narrow { width: 100%; min-width: 0; margin-left: 0; text-align: center; }
+.sd-reader-mrow-range .sd-reader-textbtn { justify-self: end; }
 .sd-reader-mstate { font-size: .8em; color: var(--sd-muted); padding: 6px 0; line-height: 1.6; }
 .sd-reader-mstate b { color: var(--sd-accent); }
 /* 纯文字执行按钮（手动总结/对切片总结） */

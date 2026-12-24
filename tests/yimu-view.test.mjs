@@ -1415,7 +1415,7 @@ test('the paired update notice is visible in settings without leaking a memory n
     view.render(state({document:{...state().document,entries:[entry({candidate:{text:'新稿'}})]},status:'两版记忆，请确认采用哪一版'}));
     d.get('设置').click();const notice=d.document.querySelector('.ym-status');assert.equal(notice.hidden,true);
     d.document.querySelector('.ym-version-tag').click();await d.flush();
-    assert.equal(notice.hidden,false);assert.equal(notice.textContent,'忆幕前端 v0.8.116 随千幕一起更新：在 ST 里更新千幕即可；服务端有变更时，设置页会提示用后端更新命令补齐。');assert.equal(requests.length,0);assert.deepEqual(actions,[]);
+    assert.equal(notice.hidden,false);assert.equal(notice.textContent,'忆幕前端 v0.8.117 随千幕一起更新：在 ST 里更新千幕即可；服务端有变更时，设置页会提示用后端更新命令补齐。');assert.equal(requests.length,0);assert.deepEqual(actions,[]);
     d.get('记忆').click();assert.equal(notice.hidden,true);d.get('设置').click();assert.equal(notice.hidden,false);
     view.render(state({document:{...state().document,entries:[entry({candidate:{text:'新稿'}})]},status:'两版记忆，请确认采用哪一版'}));
     assert.equal(notice.hidden,true);assert.doesNotMatch(notice.textContent,/两版/);
@@ -1548,7 +1548,7 @@ test('standalone manifest and styles stay within Yimu and include narrow-screen 
     const pkg = JSON.parse(await readFile(new URL('package.json', root), 'utf8'));
     const css = await readFile(new URL('style.css', root), 'utf8');
     assert.equal(manifest.generate_interceptor, 'yimuGenerationInterceptor');
-    assert.equal(manifest.js, `loader.mjs?v=${manifest.version}`); assert.equal(manifest.css, undefined, "样式表由入口按选中的那一份挂上"); assert.equal(manifest.version, '0.8.116'); assert.equal(pkg.version, '0.8.50');
+    assert.equal(manifest.js, `loader.mjs?v=${manifest.version}`); assert.equal(manifest.css, undefined, "样式表由入口按选中的那一份挂上"); assert.equal(manifest.version, '0.8.117'); assert.equal(pkg.version, '0.8.50');
     assert.match(css, /max-width: 480px/); assert.match(css, /100dvh/); assert.match(css, /overflow-wrap: anywhere/); assert.match(css, /prefers-reduced-motion/);
     assert.doesNotMatch(css, /(?:^|\n)(?:body|html|#chat|#send_form)\s*[{,]/);
     assert.match(css, /url\('\.\/logo\.svg'\)/);
@@ -1967,4 +1967,12 @@ test('with newest on top, moving a slice up moves it later in the story and movi
         dragged.emit('dragstart', { dataTransfer: { setData() {} } }); list.children[0].emit('drop'); await f.flush();
         assert.deepEqual(f.calls.at(-1).payload.entryOrder, ['b', 'c', 'a']);
     }
+});
+
+test('state page opens on 私忆, which comes before 变量; scrollbars are hidden while panels still scroll', async t => {
+    const f = fixture(); t.after(() => f.view.destroy()); f.view.open();
+    const tabs = f.all().filter(node => node.className === 'ym-state-seg-tab');
+    assert.deepEqual(tabs.map(tab => [tab.textContent, tab.getAttribute('aria-selected')]), [['私忆', 'true'], ['变量', 'false']]);
+    const css = await readFile(new URL('../yimu/style.css', import.meta.url), 'utf8');
+    assert.match(css, /\.ym-dialog :not\(textarea\) \{ scrollbar-width: none; \}/); assert.match(css, /\.ym-scroll \{[^}]*overflow: auto/); assert.doesNotMatch(css, /scrollbar-gutter/);
 });

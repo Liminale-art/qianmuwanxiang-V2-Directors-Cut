@@ -1,35 +1,85 @@
 import { bindingKey, fingerprintMessages } from './contract.mjs';
 import { validateCompanion, validateBookSnapshot, mergeCompanionBook, removeCompanionBook, linkedBook, sameCompanionContext } from './companion-contract.mjs';
 import { memoryMessage, byteBudget, sourceRanges } from './budget.mjs';
-import { buildPlan, filterCompanionEntries, renderMemoryPrompt } from './core.mjs';
+import { buildPlan, filterCompanionEntries, narrativeTerms, renderMemoryPrompt } from './core.mjs';
+import { sourceLabel } from './source-scope.mjs';
 
 export const COMPANION_BRIDGE = Symbol.for('qianmu.yimu.companion.v1');
 export const COMPANION_BRIDGE_VERSION = 2;
 export const COMPANION_READY = 'qianmu:yimu-companion-ready';
-export function createCompanionActions({ state, api, change, emit, lifecycle, bridge = () => globalThis[COMPANION_BRIDGE], id, now = () => Date.now() }) {
+// 给伴读的故事记忆总量（字节；约 6000 个汉字）：放得下一条写满的阶段总结再加一两条切片。
+export const COMPANION_STORY_BYTES = 18000;
+const READ_MS = 1500, RERANK_MIN_MS = 800, READY_MS = 300000;
+export function createCompanionActions({ state, api, change, emit, lifecycle, host = null, bridge = () => globalThis[COMPANION_BRIDGE], id, now = () => Date.now() }) {
     let attached = null, destroyed = false, linking = false;
-    const empty = () => ({active: false, text: '', consumedSliceIds: []});
+    const empty = reason => ({active: false, text: '', consumedSliceIds: [], ...(typeof reason === 'string' ? {reason} : {})});
     const linkedMessage = entries => ({role: 'system', content: `以下是用户明确关联的故事资料，不代表书中人物知道它，也不把书中事件当作亲历。\n${memoryMessage(entries).content}`});
+    const within = (work, ms, late) => {
+        let timer;
+        return Promise.race([work, new Promise(resolve => { timer = setTimeout(() => resolve(late()), Math.max(0, ms)); })]).finally(() => clearTimeout(timer));
+    };
+    // 提前备好的一份：打开书、书友回完一轮、忆幕总结完一轮时先向本机服务端读好。同一故事聊天、同一修订、五分钟内才用。
+    let ready = null;
+    const readVerified = binding => {
+        const key = bindingKey(binding), revision = state.document.revision;
+        if (ready?.key === key && ready.revision === revision && Date.now() - ready.at < READY_MS) return ready.work;
+        return Promise.resolve().then(() => api.read(binding)).catch(() => null);
+    };
+    // 为什么此刻不能给：关着、原文没核对好、没关联。能给时返回空串。
+    const blocked = context => {
+        if (destroyed || lifecycle().disposed || lifecycle().paused || !state.document?.enabled) return 'off';
+        if (!state.sourceAvailable || !state.snapshot?.binding) return 'source';
+        if (!sameCompanionContext(state.document.companion, context, state.snapshot.binding)) return 'unlinked';
+        return state.document.movedTo || bindingKey(state.document.binding) !== bindingKey(state.snapshot.binding) ? 'unlinked' : '';
+    };
+    const prepare = async context => {
+        if (blocked(context)) return empty();
+        const binding = structuredClone(state.snapshot.binding), slot = { key: bindingKey(binding), revision: state.document.revision, at: Date.now() };
+        slot.work = Promise.resolve().then(() => api.read(binding)).catch(() => { if (ready === slot) ready = null; return null; });
+        ready = slot; await slot.work; return empty();
+    };
+    // 向量到点就按关键词排，请求在后台跑完留给下一轮；重排剩余时间不够就不发，到点真的取消。
+    const scorers = (context, binding, deadline) => {
+        const notes = { vector: '', rerank: '' }, left = () => deadline - Date.now() - 100;
+        const failed = (kind, error) => { notes[kind] ||= String(error?.message || error).slice(0, 120); return null; };
+        const semanticScores = typeof host?.vectorScores !== 'function' || host.connectionApi?.vectorChatOff?.(binding) ? null : request =>
+            within(Promise.resolve().then(() => host.vectorScores({ ...request, retry: false, queryVector: context.queryVector })).catch(error => failed('vector', error)),
+                left(), () => failed('vector', '没在限时内返回'));
+        const rerankReady = () => { try { const config = host.connectionApi?.rerankRead?.(); return !!(config?.apiUrl && config?.model); } catch { return false; } };
+        const rerankScores = typeof host?.rerankCandidates !== 'function' || !rerankReady() ? null : request => {
+            if (left() < RERANK_MIN_MS) return failed('rerank', '剩余时间不够');
+            const stop = new AbortController();
+            return within(Promise.resolve().then(() => host.rerankCandidates({ ...request, retry: false, limit: 64, signal: stop.signal }))
+                .then(rows => new Map((rows || []).filter(row => Number.isFinite(row?.score)).map(row => [row.id, row.score]))).catch(error => failed('rerank', error)),
+            left(), () => { failed('rerank', '没在限时内返回'); stop.abort(); return null; });
+        };
+        return { notes, semanticScores, rerankScores };
+    };
+    const reasonOf = (entry, asked, scores) => {
+        const words = narrativeTerms(entry.text), hits = [...asked].filter(word => words.has(word)).slice(0, 6), own = scores?.[entry.id] || {};
+        const why = entry.kind === 'stage' ? '阶段总结，常带' : hits.length ? '提到了' : entry.kind === 'manual' || entry.edited ? '你写定的内容'
+            : Number.isFinite(own.semantic) || Number.isFinite(own.rerank) ? '内容相近' : '最近的经过';
+        return { id: entry.id, label: sourceLabel(entry), text: String(entry.kind === 'excerpt' ? entry.quoteText : entry.text).slice(0, 160), why, hits,
+            ...(Number.isFinite(own.semantic) ? { near: own.semantic } : {}), ...(Number.isFinite(own.rerank) ? { rerank: own.rerank } : {}) };
+    };
     const consume = async context => {
-        if (destroyed || lifecycle().disposed || lifecycle().paused || !state.document?.enabled || !state.sourceAvailable
-            || context?.purpose !== 'companion'
-            || !sameCompanionContext(state.document.companion, context, state.snapshot?.binding)) return empty();
-        const binding = structuredClone(state.snapshot.binding), expected = state.document.revision;
-        if (state.document.movedTo || bindingKey(state.document.binding) !== bindingKey(binding)) return empty();
+        const refusal = context?.purpose === 'companion' ? blocked(context) : 'off';
+        if (refusal) return empty(refusal);
+        const deadline = context.deadline, binding = structuredClone(state.snapshot.binding), expected = state.document.revision;
         const snapshot = structuredClone(state.snapshot), owner = attached;
-        const current = () => !destroyed && !lifecycle().disposed && !lifecycle().paused && attached === owner && state.sourceAvailable
-            && state.document?.enabled && state.document.revision === expected && state.snapshot && bindingKey(binding) === bindingKey(state.snapshot.binding)
-            && sameCompanionContext(state.document.companion, context, binding);
+        const current = () => attached === owner && !blocked(context) && state.document.revision === expected && bindingKey(binding) === bindingKey(state.snapshot.binding);
+        // 上次核对过的那份：就是忆幕此刻手上这个聊天的记忆（同账户、同聊天、同关联），服务端没赶上时用它。
+        const known = { document: structuredClone(state.document), defaults: structuredClone(state.defaults), sourceAvailable: true, invalidSourceIds: [...(state.invalidSourceIds || [])] };
         // An explicit active association is required in both directions. A
         // different story/branch never borrows a similarly named companion.
-        let timer;
-        const fresh = await Promise.race([Promise.resolve().then(() => api.read(binding)).catch(() => null), new Promise(resolve => {timer = setTimeout(() => resolve(null), 500);})]);
-        clearTimeout(timer);
-        if (!fresh?.sourceAvailable || !fresh.document.enabled || fresh.document.movedTo || fresh.document.revision !== expected
-            || bindingKey(fresh.document.binding) !== bindingKey(binding)
-            || !current()) return empty();
+        const read = await within(readVerified(binding), Math.min(READ_MS, deadline - Date.now() - 300), () => null);
+        if (!current()) return empty('changed');
+        const stale = !read, fresh = read || known;
+        if (!fresh.sourceAvailable) return empty('source');
+        if (!fresh.document?.enabled) return empty('off');
+        if (fresh.document.movedTo || fresh.document.revision !== expected || bindingKey(fresh.document.binding) !== bindingKey(binding)) return empty('changed');
         const book = linkedBook(fresh.document.companion, context, binding);
-        if (!book) return empty();
+        if (!book) return empty('unlinked');
         const consumedSliceIds = book.entries.filter(entry => entry.kind !== 'note').map(entry => entry.id);
         const invalid = new Set(fresh.invalidSourceIds || []), entries = [];
         const sourceDocument = structuredClone(fresh.document);
@@ -38,23 +88,34 @@ export function createCompanionActions({ state, api, change, emit, lifecycle, br
         // Preserve authoritative stages even when invalid. Removing their records
         // here would expose automatic children whose meaning the user overrode.
         for (const entry of sourceDocument.entries) if (invalid.has(entry.id) && entry.status === 'active') entry.status = 'invalid';
-        // The companion's own question decides which story memories are relevant.
-        const plan = await buildPlan(sourceDocument, fresh.defaults, snapshot, { queryText: typeof context.query === 'string' ? context.query.slice(0, 2000) : '' });
+        // The companion's own question decides which story memories are relevant; its latest words come last.
+        const queryText = typeof context.query === 'string' ? context.query.slice(-2000) : '';
+        // 伴读自己带的主线近况从第几层起：整条落在近况里的不带；跨在边上的照带，否则近况之前那几层就没人管了。没带近况时一直带到最新一条。
+        const total = snapshot.messages.length, from = Number.isSafeInteger(context.recentFrom) && context.recentFrom > 0 ? Math.min(context.recentFrom, total + 1) : total + 1;
+        const { notes, semanticScores, rerankScores } = scorers(context, binding, deadline);
+        const plan = await buildPlan(sourceDocument, fresh.defaults, snapshot, { queryText, semanticScores, rerankScores, holdback: total + 1 - from });
         const shareCustom = Object.hasOwn(fresh.document.settings || {}, 'companionShareCustom')
             ? fresh.document.settings.companionShareCustom === true
             : fresh.defaults?.values?.companionShareCustom === true;
         const shareable = filterCompanionEntries(plan.entries, sourceDocument, { includeCustom: shareCustom });
+        // 摘录跟着它的那一条走。阶段总结很长：先放最相关的一条，再放切片，有余量才放其余阶段。
+        const groups = [];
+        for (const entry of shareable) { if (entry.kind === 'excerpt' && groups.length) groups.at(-1).push(entry); else groups.push([entry]); }
+        const stages = groups.filter(group => group[0].kind === 'stage'), rest = groups.filter(group => group[0].kind !== 'stage');
         // Use whole valid memories, not books or the story's unprocessed raw.
-        for (const entry of shareable) {
+        for (const entry of [...stages.slice(0, 1), ...rest, ...stages.slice(1)].flat()) {
             if (entry.kind === 'excerpt' && !entries.some(parent => parent.id === entry.parent.id
                 || parent.kind === 'stage' && parent.source.parents.some(ref => ref.id === entry.parent.id))) continue;
             const next = [...entries, entry];
-            if (byteBudget([linkedMessage(next)]) > 6000) continue;
+            if (byteBudget([linkedMessage(next)]) > COMPANION_STORY_BYTES) continue;
             entries.push(entry);
         }
-        if (!current()) return empty();
-        return { active: true, text: entries.length ? linkedMessage(entries).content : '',
-            consumedSliceIds };
+        if (!current()) return empty('changed');
+        const asked = narrativeTerms(queryText);
+        return { active: true, text: entries.length ? linkedMessage(entries).content : '', consumedSliceIds, stale,
+            items: entries.map(entry => reasonOf(entry, asked, plan.scores)), ...(!entries.length && shareable.length ? { reason: 'long' } : {}),
+            vector: plan.semantic === true, rerank: plan.rerank === true,
+            vectorNote: plan.semantic ? '' : notes.vector, rerankNote: plan.rerank ? '' : notes.rerank };
     };
     // 千幕幕外「联动忆幕」：只读当前打开的故事聊天的记忆，选法与生成前注入正文时相同（同一份设置、同一个预算）。
     // excludeFrom：千幕自己带上的参考楼层从第几层起；与这些楼层有重叠的切片不带，以那几层的原文为准。不写入任何东西。
@@ -83,10 +144,14 @@ export function createCompanionActions({ state, api, change, emit, lifecycle, br
     // Bound the entire optional read/selection step, not only its server read.
     // A late result has no write or publication path after the caller continues.
     const consumer = async context => {
-        let timer;
-        const work = context?.purpose === 'story' ? story(context) : consume(context);
-        try { return await Promise.race([work.catch(empty), new Promise(resolve => {timer = setTimeout(() => resolve(empty()), context?.purpose === 'story' ? 3000 : 500);})]); }
-        finally { clearTimeout(timer); }
+        const purpose = context?.purpose;
+        if (purpose === 'prepare') return prepare(context).catch(() => empty());
+        if (purpose === 'story') return within(story(context).catch(() => empty()), 3000, empty);
+        const deadline = Number.isFinite(context?.deadline) ? context.deadline : Date.now() + 3000;
+        const owner = attached, again = result => result.reason === 'changed' && attached === owner && deadline - Date.now() > 500;
+        // 途中只是忆幕存了新内容（聊天没换）：剩下的时间够就按新的再挑一次，不整段丢掉。
+        const work = consume({ ...context, deadline }).then(result => again(result) ? consume({ ...context, deadline }) : result);
+        return within(work.catch(() => empty('failed')), deadline - Date.now(), () => empty('timeout'));
     };
     // Only Yimu knows where in the story a reading memory belongs: the last floor at this moment,
     // or the floor of the memory the user started the link from (从正文发起「关联伴读」，用户 2026-11-17 定的入口).
@@ -196,7 +261,7 @@ export function createCompanionActions({ state, api, change, emit, lifecycle, br
                 const { next, result } = await store(binding, view.expectedRevision, checked, '', view.anchorFloor);
                 if (!current()) return;
                 if (!confirmed(result, next)) throw new Error('关联保存尚未确认，请保留预览并刷新核对');
-                view.preview = null; view.list = null; view.anchorFloor = null; view.status = '已关联。之后读了新内容，关闭阅读器时会问你要不要更新。';
+                view.preview = null; view.list = null; view.anchorFloor = null; view.status = '已关联。之后的共读记忆会自动更新到这个故事。';
             } else if (type === 'companionClear') {
                 const { next, result } = await remove(binding, typeof payload?.key === 'string' ? payload.key : '');
                 if (!current()) return;

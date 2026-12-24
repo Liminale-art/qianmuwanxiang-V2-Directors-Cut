@@ -16,6 +16,9 @@ export function sourceTimelineEnd(entry, document) {
 }
 
 export const COMPANION_BOOK_NOTICE = '标注「共读书中内容」的条目是两人一起读的书，谈到这本书时据此回忆，不超出所标已读位置，不当作亲历，也不推定他人知道。';
+// 用户 2026-12-24 审定。
+export const COMPANION_SHARED_NOTICE = '关于标注「共读交流」的条目：以下是你和对方一起读书时真实聊过的话。它可以自然影响你的态度、话头和默契；没有契机时不必提起，也不要复述成书评。';
+export const companionNotices = entries => [entries.some(entry => entry.companion?.kind === 'dialog') ? COMPANION_SHARED_NOTICE : '', hasCompanionBook(entries) ? COMPANION_BOOK_NOTICE : ''].filter(Boolean);
 export const hasCompanionBook = entries => entries.some(entry => entry.companion?.kind === 'book');
 
 export function sourceLabel(entry) {

@@ -931,3 +931,15 @@ test('检索页：维度按型号列出可选档，可自定义；换维度后�
     custom.value = '300'; await custom.emit('change'); await settled(300); page.render();
     assert.equal(f.host.connectionApi.vectorRead().dimensions, 300); assert.equal(select.value, 'custom'); assert.equal(custom.hidden, false);
 });
+
+test('检索页「最近一次候选」：每轮回复后就有记录，标出分数与带没带上；自动总结空探一次不清掉，重开还在，清本机记录才清', async t => {
+    const f = await fixture(t); await f.prepare();
+    await f.useVector(); f.net.similarity = {灯塔: 0.9, 雪山: 0.8}; await f.flush();
+    await f.inject();
+    const rows = f.controller.state.retrieval.candidates;
+    assert.ok(rows.length >= 2); assert.ok(rows.some(row => Number.isFinite(row.semantic))); assert.ok(rows.some(row => row.used));
+    assert.ok(rows.every(row => row.title && /层/.test(row.sourceLabel)));
+    await f.controller.start(); await f.flush();
+    assert.deepEqual(f.controller.state.retrieval.candidates.map(row => row.id), rows.map(row => row.id), '没有要总结的内容时列表留着');
+    await f.controller.action('clearLocal'); assert.deepEqual(f.controller.state.retrieval.candidates, []);
+});

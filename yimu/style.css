@@ -58,7 +58,10 @@
 .ym-nav-capsule { display: none; position: absolute; pointer-events: none; overflow: visible; inset: 5px 4px; width: calc(100% - 8px); height: calc(100% - 10px); opacity: 0; }
 .ym-nav-capsule rect { fill: none; stroke: currentColor; stroke-width: 1.5px; stroke-linecap: round; }
 .ym-nav-button:focus-visible { outline: 2px solid var(--ym-accent); outline-offset: -3px; }
-.ym-scroll { flex: 1 1 auto; overflow: auto; overscroll-behavior: contain; min-height: 0; min-width: 0; padding: 0 22px 22px; scrollbar-gutter: stable; }
+.ym-scroll { flex: 1 1 auto; overflow: auto; overscroll-behavior: contain; min-height: 0; min-width: 0; padding: 0 22px 22px; }
+/* 面板里不显示滚动条（用户 2026-12-24），滚动照常；多行输入框除外。 */
+.ym-dialog :not(textarea) { scrollbar-width: none; }
+.ym-dialog :not(textarea)::-webkit-scrollbar { width: 0; height: 0; display: none; }
 .ym-content, .ym-page { display: grid; gap: 10px; min-width: 0; }
 .ym-retrieval-page { display: grid; gap: 10px; min-width: 0; }
 .ym-retrieval-intro h3, .ym-retrieval-vector-card h3, .ym-retrieval-candidates h3, .ym-retrieval-boundary h3 { margin: 0; }
@@ -410,7 +413,7 @@
     .ym-header { padding: 8px 10px 8px 18px; gap: 8px; }
 }
 @media (max-width: 480px) {
-    .ym-scroll { padding: 0 13px 16px; scrollbar-gutter: auto; }
+    .ym-scroll { padding: 0 13px 16px; }
     .ym-card { padding: 14px; }
     .ym-overview { padding: 16px; }
     .ym-hero-top { gap: 12px; }

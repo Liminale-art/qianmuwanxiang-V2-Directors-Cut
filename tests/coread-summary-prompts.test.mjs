@@ -121,3 +121,10 @@ test('book summaries use the same limit and retry note', async () => {
   await assert.rejects(stage.c.coreadDistillText('材料', 'S', memory, { chars: 10, label: '【记忆】' }), /上限 10 字/);
   assert.match(stage.calls[0].user, /^【记忆】\n材料$/);
 });
+
+test('rounds that carried story memory add one rule to the dialogue summary, and only there', () => {
+  const rule = '对话中提到的主线往事只是回忆，不记成新发生的事；只记这次共读时新说的话、新的看法和约定。';
+  assert.ok(buildCoreadSummaryPrompt('dialog', { items: [], story: true }).includes(rule));
+  assert.ok(!buildCoreadSummaryPrompt('dialog', { items: [] }).includes(rule));
+  assert.ok(!buildCoreadSummaryPrompt('book', { items: [], story: true }).includes(rule));
+});

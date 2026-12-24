@@ -23,7 +23,7 @@ test('automatic text summaries report a real failure once and stop for this read
     const auto = between('async function coreadMaybeAutoDistillText', '\n}');
     assert.match(auto, /readerView\.autoTextOff\) return;/);
     assert.match(auto, /if \(r\?\.made > 0\) \{ toast\(/, 'a first batch that succeeded is still reported when the second fails');
-    assert.match(auto, /if \(r && !r\.ok && r\.failed\) \{ view\.autoTextOff = true; toast\(`自动总结阅读内容失败：\$\{r\.reason\}`, 'warning'\); \}/);
+    assert.match(auto, /if \(r && !r\.ok && r\.failed\) \{ view\.autoTextOff = true; toast\(`自动总结书籍内容失败：\$\{r\.reason\}`, 'warning'\); \}/);
     assert.doesNotMatch(auto, /catch \(_\) \{\}/, 'no empty catch on this path');
     const read = between('async function coreadDistillReadText', '\nasync function ');
     assert.equal((read.match(/failed: true/g) || []).length, 3, 'request error, no valid summary, and save failure are the real failures');

@@ -12,6 +12,7 @@ import { createBackupActions } from './backup-runtime.mjs';
 import { validateGeneratedLength } from './scene-contract.mjs';
 import { summaryRequestBudget, SUMMARY_SYSTEM } from './budget.mjs';
 import { memoryTitle } from './timeline.mjs';
+import { sourceLabel } from './source-scope.mjs';
 import { isNewerYimuVersion } from './release-version.mjs';
 import { buildRetrievalCandidates, retrievalContext } from './retrieval-contract.mjs';
 import { discoverVectorCandidates, discoverRerankCandidates } from './vector-contract.mjs';
@@ -110,7 +111,8 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         const used = state.lastUsed, skip = state.lastSkip, binding = state.snapshot?.binding;
         if (!binding || !used && !skip || used?.restoredAt || skip?.restoredAt || roundSaved === (used || skip)) return;
         roundSaved = used || skip;
-        const record = { at: Date.now(), recall: readRound(binding)?.recall || {},
+        const before = readRound(binding);
+        const record = { at: Date.now(), recall: before?.recall || {}, ...(before?.candidates ? { candidates: before.candidates } : {}),
             used: used ? { memoryIds: (used.entries || []).map(entry => entry.id), tokens: used.tokens, estimated: true, status: used.status, semantic: used.semantic === true, rerank: used.rerank === true, scores: used.scores || {},
             sourceReplacement: used.sourceReplacement, removedFloors: used.removedFloors, recentFloors: used.recentFloors, requestTokens: used.requestTokens, contextTokens: used.contextTokens, responseTokens: used.responseTokens } : null,
             skip: used ? null : { stage: skip.stage, reason: skip.reason, offered: skip.offered === true, ...(skip.message ? { message: skip.message } : {}) } };
@@ -130,7 +132,19 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         const record = readRound(binding) || { at: Date.now() };
         writeRound(binding, { ...record, recall });
     };
+    // 检索页「最近一次候选」：每轮回复时真正比较过的那一批。只存编号与分数，标题与楼层按编号取现在的。
+    const showCandidates = rows => {
+        const byId = new Map((state.document?.entries || []).map(entry => [entry.id, entry]));
+        return (Array.isArray(rows) ? rows : []).filter(row => byId.has(row?.id)).map(row => { const entry = byId.get(row.id);
+            return { ...row, title: entry.title || (entry.kind === 'manual' ? '自定义切片' : '记忆切片'), kind: 'local', sourceLabel: sourceLabel(entry) }; });
+    };
+    const rememberCandidates = (binding, rows) => {
+        if (!isCurrent(binding) || !rows?.length) return;
+        state.retrieval = { ...state.retrieval, candidates: showCandidates(rows) };
+        writeRound(binding, { ...(readRound(binding) || { at: Date.now() }), candidates: rows });
+    };
     const restoreRound = binding => {
+        if (!state.retrieval.candidates.length) state.retrieval = { ...state.retrieval, candidates: showCandidates(readRound(binding)?.candidates) };
         state.recalledAt = Object.fromEntries(recallAtMap(binding) || []);
         if (state.lastUsed || state.lastSkip || generating) return;
         const record = readRound(binding);
@@ -304,7 +318,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
     };
     const lifecycle = () => ({disposed, generation, generating, paused: state.snapshot && localStops.has(bindingKey(state.snapshot.binding))});
     const storyActions = createStoryActions({state, host, api, emit, id, lifecycle, refresh});
-    const companionActions = createCompanionActions({state, api, change, emit, id, lifecycle});
+    const companionActions = createCompanionActions({state, api, change, emit, id, lifecycle, host});
     const backupActions = createBackupActions({state, host, api, emit, id, lifecycle, refresh});
     const adopt = (binding, result) => {
         if (!disposed && isCurrent(binding)) {
@@ -548,7 +562,8 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             : 'disabled';
         state.retrieval = { mode: 'lexical', sourceRecall: settings.recall !== false, vector: { status: vectorStatus,
             ...(vectorStatus === 'unavailable' ? { reason: '尚未配置向量候选接口，已回退关键词召回' } : {}) }, rerank: { status: rerankStatus,
-            ...(rerankStatus === 'unavailable' ? { reason: '尚未配置重排候选接口，已保留当前顺序' } : {}) }, candidates: [], lastRun: null };
+            // 自动总结每次都会先探一下有没有活：列表留着，等这一批真的有了新候选再换。
+            ...(rerankStatus === 'unavailable' ? { reason: '尚未配置重排候选接口，已保留当前顺序' } : {}) }, candidates: state.retrieval.candidates, lastRun: null };
         emit();
         let processed = false, noWork = false, failedBatch = null, failedSource = null, targetEnd = null, awaitingSave = false, announced = false, batchLog = null, coveredEnd = 0;
         const retryState = { exhausted: false };
@@ -683,7 +698,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 }
                 if (isCurrent(binding)) {
                     state.retrieval = { mode: 'lexical', sourceRecall: settings.recall !== false, vector: { status: vector.status, reason: vector.reason }, rerank: { status: rerank.status, reason: rerank.reason },
-                        candidates: candidates.map(candidate => ({ id: candidate.id, start: candidate.start, end: candidate.end, title: candidate.title || '记忆切片', kind: candidate.kind || 'local', sourceLabel: candidate.sourceLabel || '忆幕', reason: candidate.reason })),
+                        candidates: !candidates.length ? state.retrieval.candidates : candidates.map(candidate => ({ id: candidate.id, start: candidate.start, end: candidate.end, title: candidate.title || '记忆切片', kind: candidate.kind || 'local', sourceLabel: candidate.sourceLabel || '忆幕', reason: candidate.reason })),
                         lastRun: { count: candidates.length, localCount: candidates.length, externalCount: 0, at: retrieval.at } };
                     emit();
                 }
@@ -1418,7 +1433,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         // 清本机记录：上一轮注入记录、回暖记录、向量打分缓存。只在这台设备的浏览器里，账户与聊天都不动。
         if (type === 'clearLocal') {
             try { roundStore?.removeItem(roundKey(binding)); } catch { /* 本机存储不可用时没有东西可清 */ }
-            state.lastUsed = null; state.lastSkip = null; roundSaved = null;
+            state.lastUsed = null; state.lastSkip = null; roundSaved = null; state.retrieval = { ...state.retrieval, candidates: [] };
             const vectors = typeof host.connectionApi?.clearVectorCache === 'function' ? host.connectionApi.clearVectorCache() : 0;
             emit(); notice(`已清本机记录${vectors ? `与 ${vectors} 条向量缓存` : ''}`, 'success');
             return true;
@@ -1506,7 +1521,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             try {
                 await change(binding, { id: id(), type: 'purge', scope: payload.scope, keepManual: payload.keepManual === true, expectedRevision: doc.revision });
                 if (isCurrent(binding)) {
-                    if (payload.scope === 'all') { state.lastUsed = null; state.lastSkip = null; try { roundStore?.removeItem(roundKey(binding)); } catch { /* 无本机存储 */ } roundSaved = null; }
+                    if (payload.scope === 'all') { state.lastUsed = null; state.lastSkip = null; state.retrieval = { ...state.retrieval, candidates: [] }; try { roundStore?.removeItem(roundKey(binding)); } catch { /* 无本机存储 */ } roundSaved = null; }
                     // 记忆清掉之后，它曾覆盖的旧楼不再有替代：把忆幕藏起的楼层还原成正常原文。
                     if (!generating) await syncHidden(state.document, effectiveSettings(state.document, state.defaults)).catch(reportHideFailure);
                     state.status = '';
@@ -1708,6 +1723,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             // 记忆块大小用 estimateTokens 估算即可（只用于记忆调阅里显示「约多少 token」）。
             const plan = await buildPlan(doc, defaults, snapshot, { type, semanticScores: host.connectionApi?.vectorChatOff?.(doc.binding) ? null : semanticScores, rerankScores, recalledAt: recallAtMap(snapshot.binding) });
             if (ticket !== generation || disposed || !state.document?.enabled || localStops.has(bindingKey(doc.binding)) || state.document?.epoch !== doc.epoch) return;
+            if (type !== 'quiet') { rememberCandidates(doc.binding, plan.candidates); emit(); }
             // 隐藏不在这里做：ST 已按当前聊天装配好本轮消息，此刻再改聊天会让两边对不上，本轮反而丢掉记忆。
             // 隐藏统一在总结完成后与刷新时应用（见 syncHidden），下一轮装配时自然生效。
             const result = host.prepare(coreChat, plan, snapshot, type);

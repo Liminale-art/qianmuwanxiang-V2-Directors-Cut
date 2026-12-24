@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {createYimuCompanionBridge} from '../qianmu-yimu-companion.js';
-import {createCompanionActions} from '../yimu/companion-runtime.mjs';
+import {createCompanionActions, COMPANION_STORY_BYTES} from '../yimu/companion-runtime.mjs';
 import {validateCompanion, validateBookSnapshot, upgradeCompanion, companionBooks, mergeCompanionBook, removeCompanionBook, companionEntries, sameCompanionContext, COMPANION_LIMITS} from '../yimu/companion-contract.mjs';
 import {mountCompanionView} from '../yimu/companion-view.mjs';
 import {createDocument, createDefaults, applyOperation, fingerprintMessages, stageSourceFromParents} from '../yimu/contract.mjs';
@@ -33,7 +33,7 @@ async function fixture(t) {
     ]};
     Object.defineProperty(record,'messages',{get(){throw Error('must not read complete companion chat');}});
     const records={[key]:record};
-    let account='st-user:fixture', scans=0, archiveReads=0, apiReads=0, writes=0, emits=0, sequence=0, invalid=[], clock=0;
+    let account='st-user:fixture', scans=0, archiveReads=0, apiReads=0, writes=0, emits=0, sequence=0, invalid=[], clock=0;const host={};
     let archiveReader=null, serverReader=null, writer=null, lifecycle={disposed:false,paused:false};
     const bridge = createYimuCompanionBridge({getState:()=>sourceState,resolveAccount:async()=>account,hash,
         listKeys:async()=>{scans++;return Object.keys(records);},readRecord:async wanted=>{archiveReads++;return archiveReader?archiveReader():records[wanted];}});
@@ -44,13 +44,13 @@ async function fixture(t) {
         if(writer)return writer(actual,op);
         const result=applyOperation(state.document,op);state.document=result.document;return {...result,sourceAvailable:true};
     };
-    const controller=createCompanionActions({state,api:{read},change,emit:()=>emits++,lifecycle:()=>lifecycle,bridge:()=>attached,id:()=>`op_${++sequence}`,now:()=>1700000000000+clock});
+    const controller=createCompanionActions({state,api:{read},change,emit:()=>emits++,lifecycle:()=>lifecycle,bridge:()=>attached,host,id:()=>`op_${++sequence}`,now:()=>1700000000000+clock});
     controller.connect();t.after(()=>controller.destroy());
     const list = () => controller.action('companionList');
     const preview = async () => {if(!state.companion.list)await list();return controller.action('companionPreview',consent);};
     const link = async () => {await preview();return controller.action('companionSave');};
     const item=()=>({key,bookId:'book',scope:'scope',avatar:'Char.png',persona:'Persona.png'});
-    return {state,sourceState,record,hashes,defaults,bridge,controller,list,preview,link,item,binding,
+    return {host,state,sourceState,record,hashes,defaults,bridge,controller,list,preview,link,item,binding,
         clock(value){clock=value;},records,
         addBook(id,title,slices){sourceState.coread.books.push({id,title});records[`scope::${id}`]={bookId:id,slices};return {key:`scope::${id}`,bookId:id,scope:'scope',avatar:'Char.png',persona:'Persona.png'};},
         get archiveReads(){return archiveReads;},get apiReads(){return apiReads;},get writes(){return writes;},get scans(){return scans;},get emits(){return emits;},
@@ -87,7 +87,7 @@ test('preview is read-only, save rereads the same source hash, and clear preserv
     const {account,...readerFields}=preview, anchor={floor:8,hash:f.hashes[7]};
     assert.deepEqual(stored.books[0],{...readerFields,seq:1,updatedAt:1700000000000,entries:preview.entries.map(item=>({...item,anchor,seq:1}))});
     assert.deepEqual(stored.books[0].entries.map(item=>[item.id,item.kind,item.layer]),[['fiction','book','book'],['discussion','dialog','shared']]);
-    assert.match(f.state.companion.status,/已关联。之后读了新内容，关闭阅读器时会问你要不要更新。/);assert.equal(f.state.companion.preview,null);
+    assert.match(f.state.companion.status,/已关联。之后的共读记忆会自动更新到这个故事。/);assert.equal(f.state.companion.preview,null);
     await f.controller.action('companionClear');assert.equal(f.state.document.companion,null);
     assert.deepEqual(f.record.slices,original);assert.match(f.state.companion.status,/已解除/);
 });
@@ -290,7 +290,7 @@ test('reverse reader is opt-in, exact account/persona/story, and exposes no unpr
 test('the removed mainline purpose is refused on both sides and reads nothing',async t=>{
     const f=await fixture(t);await f.link();f.state.document.entries=[entry('manual','不得反向暴露的故事原文')];
     const before=f.apiReads;
-    assert.deepEqual(await f.bridge.consume(f.item(),'mainline'),{active:false,text:'',consumedSliceIds:[]});
+    assert.deepEqual(await f.bridge.consume(f.item(),'mainline'),{active:false,text:'',consumedSliceIds:[],reason:'absent'});
     let consumer;f.attached({version:2,list:async()=>({}),readSnapshot:async()=>({}),setConsumer:fn=>{consumer=fn;},clearConsumer(){},setLink(){},clearLink(){}});
     const context={version:2,account:'st-user:fixture',...f.item(),story:clone(f.state.snapshot.binding)};
     assert.equal((await consumer({...context,purpose:'mainline'})).active,false);assert.equal(f.apiReads,before);
@@ -310,14 +310,13 @@ test('the companion\'s own question decides which story memory comes first; with
     assert.doesNotMatch(asked,/tell me about/,'the query steers selection and is never echoed back');
 });
 
-for(const condition of ['paused','disabled','source','removed','server-error','server-revision','server-disabled','server-source'])test(`reverse link fails closed for ${condition}`,async t=>{
+for(const condition of ['paused','disabled','source','removed','server-revision','server-disabled','server-source'])test(`reverse link fails closed for ${condition}`,async t=>{
     const f=await fixture(t);await f.link();f.state.document.entries=[entry('manual','故事记忆')];
     if(condition==='paused')f.lifecycle({paused:true});
     if(condition==='disabled')f.state.document.enabled=false;
     if(condition==='source')f.state.sourceAvailable=false;
     if(condition==='removed')f.state.document.companion=null;
-    if(condition==='server-error')f.serverReader(async()=>{throw Error('offline');});
-    if(condition.startsWith('server-')&&condition!=='server-error')f.serverReader(async()=>({document:{...clone(f.state.document),revision:f.state.document.revision+(condition==='server-revision'?1:0),enabled:condition!=='server-disabled'},defaults:f.defaults,sourceAvailable:condition!=='server-source'}));
+    if(condition.startsWith('server-'))f.serverReader(async()=>({document:{...clone(f.state.document),revision:f.state.document.revision+(condition==='server-revision'?1:0),enabled:condition!=='server-disabled'},defaults:f.defaults,sourceAvailable:condition!=='server-source'}));
     assert.equal((await f.bridge.consume(f.item())).active,false);
     if(['paused','disabled','source','removed'].includes(condition))assert.equal(f.apiReads,0);
 });
@@ -335,8 +334,11 @@ for(const condition of ['binding','revision','paused','bridge'])test(`late rever
 
 test('optional reverse server read has a bounded timeout and never blocks on an unresolved request',async t=>{
     const f=await fixture(t);await f.link();f.serverReader(()=>new Promise(()=>{}));
-    const start=Date.now();assert.equal((await f.bridge.consume(f.item())).active,false);
-    assert.ok(Date.now()-start<1500);assert.equal(f.writes,1);
+    f.state.document.settings={companionShareCustom:true};f.state.document.entries=[entry('kept','上次核对过的故事记忆'),entry('gone','已删除的记忆',null,{status:'deleted'}),entry('hidden','已屏蔽的记忆',null,{status:'excluded'})];
+    const start=Date.now(),result=await f.bridge.consume(f.item());assert.ok(Date.now()-start<2500);
+    assert.equal(result.active,true);assert.equal(result.stale,true);assert.match(result.text,/上次核对过的故事记忆/);assert.doesNotMatch(result.text,/已删除|已屏蔽/);
+    f.serverReader(async()=>{throw Error('offline');});assert.equal((await f.bridge.consume(f.item())).stale,true,'an offline server uses the same copy');
+    assert.equal(f.writes,1);
 });
 
 test('reverse invalid edited stage remains available without exposing its automatic children',async t=>{
@@ -355,7 +357,7 @@ test('reverse plan keeps invalid context while excluding deleted, excluded and r
     const fine=(id,floor,patch={})=>entry(id,id,{start:floor,end:floor,hashes:[f.hashes[floor-1]]},patch);
     f.state.document.entries=[fine('valid_detail',1),fine('source_changed',2),fine('deleted_detail',2,{status:'deleted'}),
         fine('excluded_detail',3,{status:'excluded'}),fine('too_recent_detail',8)];
-    f.invalid(['source_changed']);const result=await f.bridge.consume(f.item());
+    f.invalid(['source_changed']);const result=await f.bridge.consume(f.item(),'companion',{recentFrom:8});
     assert.match(result.text,/valid_detail|source_changed/);assert.doesNotMatch(result.text,/deleted_detail|excluded_detail|too_recent_detail/);
 });
 
@@ -371,7 +373,7 @@ test('reverse text fits its complete wrapper budget and skips whole oversized en
     const f=await fixture(t);await f.link();f.state.document.settings={companionShareCustom:true};
     f.state.document.entries=[entry('huge','过大条目'.repeat(2000)),entry('small','完整的小记忆')];
     const result=await f.bridge.consume(f.item());assert.match(result.text,/完整的小记忆/);assert.doesNotMatch(result.text,/过大条目/);
-    assert.ok(byteBudget([{role:'system',content:result.text}])<=6000);
+    assert.ok(byteBudget([{role:'system',content:result.text}])<=COMPANION_STORY_BYTES);
 });
 
 test('excerpt cannot be admitted when its oversized selected parent was skipped',async t=>{
@@ -591,4 +593,48 @@ test('a finished summary round reaches Qianmu as a bare signal for this story ch
     assert.doesNotThrow(() => f.controller.notify({ kind: 'slice', end: 9, story: f.binding }), 'a Qianmu handler failure never breaks Yimu');
     f.attached({ version: 2, setConsumer() {}, clearConsumer() {}, readSnapshot() {}, list() {}, setLink() {}, clearLink() {} });
     assert.doesNotThrow(() => f.controller.notify({ kind: 'slice', end: 9, story: f.binding }), 'an older Qianmu without the signal entry is skipped');
+});
+
+test('story memory stops where the reader\'s own recent floors begin, and fills the gap when the edge falls inside a slice',async t=>{
+    const f=await fixture(t);await f.link();
+    const slice=(id,start,end)=>entry(id,`${id}正文`,{start,end,hashes:f.hashes.slice(start-1,end)});
+    f.state.document.entries=[slice('early',1,3),slice('edge',4,6),slice('late',7,8)];
+    const ids=async options=>(await f.bridge.consume(f.item(),'companion',{query:'early正文 edge正文 late正文',...options})).items.map(item=>item.id).sort();
+    assert.deepEqual(await ids({recentFrom:6}),['early','edge'],'floors 4 and 5 are in nobody else\'s hands');
+    assert.deepEqual(await ids({recentFrom:4}),['early']);
+    assert.deepEqual(await ids({recentFrom:0}),['early','edge','late'],'no recent floors shown: carry up to the newest slice');
+    for(const message of f.state.snapshot.messages)message.is_system=true;
+    assert.deepEqual(await ids({recentFrom:4}),['early'],'hidden floors the reader shows itself are not repeated');
+});
+
+test('each carried memory says why; no link, no Yimu and a changed story each give their own reason',async t=>{
+    const f=await fixture(t);assert.equal((await f.bridge.consume(f.item())).reason,'unlinked');
+    await f.link();f.state.document.entries=[entry('lamp','lighthouse keeper 点起灯',{start:1,end:2,hashes:f.hashes.slice(0,2)})];
+    const [item]=(await f.bridge.consume(f.item(),'companion',{query:'lighthouse 后来呢'})).items;
+    assert.equal(item.label,'第1—2层');assert.equal(item.why,'提到了');assert.ok(item.hits.length);
+    f.state.document.enabled=false;assert.equal((await f.bridge.consume(f.item())).reason,'off');f.state.document.enabled=true;
+    f.sourceState.story=null;assert.equal((await f.bridge.consume(f.item())).reason,'story');
+});
+
+test('vector and rerank take part within the shared deadline; a slow one is left behind and said so',async t=>{
+    const f=await fixture(t);await f.link();f.state.document.settings={vectorEnabled:true,rerankEnabled:true};f.defaults.values={...f.defaults.values,vectorEnabled:true,rerankEnabled:true};
+    f.state.document.entries=['a1','b2'].map((id,i)=>entry(id,`${id}旧事经过`,{start:i+1,end:i+1,hashes:[f.hashes[i]]}));
+    let stopped=false,given=null;const never=()=>new Promise(()=>{});
+    f.host.connectionApi={rerankRead:()=>({apiUrl:'u',model:'m'})};
+    f.host.vectorScores=async request=>{given=request;return new Map([['a1',.2],['b2',.9]]);};
+    f.host.rerankCandidates=async({candidates})=>candidates.map((row,i)=>({id:row.id,score:1-i/10}));
+    const shared=()=>null,go=ms=>f.bridge.consume(f.item(),'companion',{query:'旧事经过',deadline:Date.now()+ms,queryVector:shared});
+    let result=await go(4000);assert.equal(result.vector,true);assert.equal(result.rerank,true);assert.equal(given.queryVector,shared);assert.ok(Number.isFinite(result.items[0].near));
+    f.host.rerankCandidates=({signal})=>{signal.addEventListener('abort',()=>{stopped=true;});return never();};
+    result=await go(1500);assert.equal(result.active,true);assert.equal(result.items.length,2);assert.equal(result.rerankNote,'没在限时内返回');assert.equal(stopped,true);
+    f.host.vectorScores=never;result=await go(700);assert.equal(result.active,true);assert.equal(result.vectorNote,'没在限时内返回');assert.equal(result.rerankNote,'剩余时间不够');
+    f.host.vectorScores=async()=>{throw Error('HTTP 500');};result=await go(700);assert.equal(result.active,true);assert.equal(result.vectorNote,'HTTP 500');
+});
+
+test('a prepared read is used once ready, and never after the memory changed',async t=>{
+    const f=await fixture(t);await f.link();f.state.document.settings={companionShareCustom:true};f.state.document.entries=[entry('one','第一版')];
+    await f.bridge.prepare(f.item());assert.equal(f.apiReads,1);
+    assert.match((await f.bridge.consume(f.item())).text,/第一版/);assert.equal(f.apiReads,1,'no second read while it is current');
+    f.state.document.entries=[entry('one','第二版')];f.state.document.revision++;
+    assert.match((await f.bridge.consume(f.item())).text,/第二版/);assert.equal(f.apiReads,2);
 });

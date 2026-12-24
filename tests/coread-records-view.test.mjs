@@ -9,7 +9,7 @@ test('records render keeps the safety-read order without altering reader history
   assert.deepEqual(trace.map(x=>x[0]),['meta','safe','guide','guide']);
   const safe=trace.find(x=>x[0]==='safe');assert.equal(safe[2],c.readerDialog.readBoundary);assert.equal(safe[3],m);
   assert.equal(JSON.stringify(c.readerDialog),before);
-  assert.match(card,/对话<\/span><span class="sd-reader-meter" aria-hidden="true"><i style="width:38%"><\/i><\/span><small>已整理 3 \/ 8 条/);assert.match(card,/阅读内容<\/span>[\s\S]*还没有/);
+  assert.match(card,/对话<\/span><span class="sd-reader-meter" aria-hidden="true"><i style="width:38%"><\/i><\/span><small>已整理 3 \/ 8 条/);assert.match(card,/书籍内容<\/span>[\s\S]*还没有/);
   for(const [n,label]of [[3,'记忆'],[2,'读到后才用']])assert.ok(card.includes(`<b>${n}</b><small>${label}</small>`),label);
   assert.doesNotMatch(card,/绑定档案|管理档案|sd-reader-arch-/);
   assert.match(card,/sd-reader-tour-target/);
@@ -27,7 +27,7 @@ test('the overview shows progress only; the automatic switches live in the setti
   inputs.safe=[{id:1},{id:2},{id:3}];html=c.renderMemRecordsTab(m);
   assert.doesNotMatch(html,/读到后才用/,'no isolation cell when nothing is isolated');
   inputs.meta={...inputs.meta,mode:'comic'};html=c.renderMemRecordsTab(m);
-  assert.doesNotMatch(html,/边读边总结|<span>阅读内容<\/span>/);assert.match(html,/自动总结对话/);
+  assert.doesNotMatch(html,/边读边总结|<span>书籍内容<\/span>/);assert.match(html,/自动总结对话/);
 });
 
 test('a failed stage summary shows its reason in the overview with a retry button',()=>{
@@ -52,12 +52,12 @@ test('prompt items keep order, escape text and protect built-ins without mutatin
   assert.doesNotMatch(items[1],/<script>/);assert.match(items[1],/&lt;\/textarea>/);assert.equal(JSON.stringify(m),before);
 });
 
-test('the prompt card shows one group at a time behind 对话总结／阅读内容／漫画识图／阶段总结 tabs, with no separate book prompt box',()=>{
+test('the prompt card shows one group at a time behind 对话总结／书籍内容／漫画识图／阶段总结 tabs, with no separate book prompt box',()=>{
   const {c,m}=createCoreadRecordsFixture();
   m.summaryPrompts={dialog:[{id:'d1',title:'对话条',text:'a',order:0}],book:[{id:'b1',title:'书条',text:'b',order:0}],comic:[],stage:[{id:'s1',title:'阶段条',text:'c',order:0}]};
   let html=c.renderMemRecordsTab(m);
   const tabs=[...html.matchAll(/<button type="button" class="sd-reader-sumtab( active)?" data-kind="(\w+)" aria-pressed="(\w+)">([^<]+)<\/button>/g)].map(x=>[x[2],!!x[1],x[3],x[4]]);
-  assert.deepEqual(tabs,[['dialog',true,'true','对话总结'],['book',false,'false','阅读内容'],['comic',false,'false','漫画识图'],['stage',false,'false','阶段总结']]);
+  assert.deepEqual(tabs,[['dialog',true,'true','对话总结'],['book',false,'false','书籍内容'],['comic',false,'false','漫画识图'],['stage',false,'false','阶段总结']]);
   assert.match(html,/data-id="d1"/);assert.doesNotMatch(html,/data-id="b1"|data-id="s1"/);
   assert.doesNotMatch(html,/sd-reader-distillprompt|蒸馏书籍提示词/);
   assert.match(html,/<details class="sd-reader-mcard sd-reader-sumcard" data-keep-open="prompts">/,'collapsed until the reader opens it');
@@ -96,8 +96,8 @@ test('manual summary is one card: a dialogue range and, for text books, a chapte
   const {c,m}=createCoreadRecordsFixture();c.readerDialog.slices=[{id:'first',batch:2,src:'dialog',coveredFrom:0,coveredTo:3},{id:'book',batch:7,src:'text',coveredFrom:1000,coveredTo:5000}];
   const before=JSON.stringify(c.readerDialog.slices),html=c.renderMemRecordsTab(m);
   const card=html.slice(html.indexOf('手动总结'),html.indexOf('sd-reader-setcard'));
-  assert.match(card,/对话 第[\s\S]*sd-reader-manual-from[\s\S]*sd-reader-manual-to[\s\S]*>开始<\/button>/);
-  assert.match(card,/阅读内容 第[\s\S]*sd-reader-text-from[\s\S]*sd-reader-text-to[\s\S]*sd-reader-distill-text">开始<\/button>[\s\S]*sd-reader-distill-fullbook">总结全书<\/button>/);
+  assert.match(card,/对话<\/span><span>第<[\s\S]*sd-reader-manual-from[\s\S]*sd-reader-manual-to[\s\S]*>开始<\/button>/);
+  assert.match(card,/书籍内容<\/span><span>第<[\s\S]*sd-reader-text-from[\s\S]*sd-reader-text-to[\s\S]*sd-reader-distill-text">开始<\/button>[\s\S]*sd-reader-distill-fullbook">总结全书<\/button>/);
   assert.doesNotMatch(html,/batchrow|batchtable|最新批次|蒸馏|二次总结|书籍蒸馏|伴读对话·自动总结/);
   assert.equal(JSON.stringify(c.readerDialog.slices),before);
 });

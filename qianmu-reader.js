@@ -8,6 +8,8 @@ export * from './features/reader/qianmu-reader-comic.js';
 export * from './features/reader/qianmu-reader-model.js';
 export * from './features/reader/qianmu-reader-notes.js';
 export * from './features/reader/qianmu-reader-proactive.js';
+export { createLinkSync } from './features/reader/qianmu-reader-link-sync.js';
+export { recallWaitSeconds, createRecallBudget, storyTrace, RERANK_MIN_MS } from './features/reader/qianmu-reader-recall-budget.js';
 export * from './features/reader/qianmu-reader-scope.js';
 // S2 新导入：EPUB／TXT → 预览 → 书记录 v2 与各附属仓条目；目录抽屉的行；导入预览表单。
 export { importFormatOf, analyzeTxtImport, resplitTxtImport, txtPreview, buildTxtBook, analyzeEpubImport, epubPreview, buildEpubBook, shelfEntryOf, projectionSignature } from './features/reader/qianmu-reader-import.js';
@@ -720,7 +722,7 @@ export function buildCoreadStage(parents, result, context = {}) {
    ============================================================ */
 
 export const COREAD_PROMPT_KINDS = Object.freeze(['dialog', 'book', 'comic', 'stage']);
-export const COREAD_PROMPT_LABELS = Object.freeze({ dialog: '对话总结', book: '阅读内容', comic: '漫画识图', stage: '阶段总结' });
+export const COREAD_PROMPT_LABELS = Object.freeze({ dialog: '对话总结', book: '书籍内容', comic: '漫画识图', stage: '阶段总结' });
 // 每条切片字数上限的出厂值；阶段的见 COREAD_STAGE_DEFAULTS.chars。超过上限 1.5 倍整条不收。
 export const COREAD_SLICE_CHARS = 300;
 export const COREAD_OVER_LIMIT = 1.5;
@@ -793,6 +795,8 @@ export function buildCoreadSummaryPrompt(kind, ctx = {}) {
       ? `这段对话发生于${date}${progress ? `，${progress}` : ''}；请在总结开头自然带出年月日与读至进度。`
       : `这段阅读发生于${date}；请在总结开头自然带出该年月日。`);
   }
+  // 这几轮书友带着故事记忆说话：旧事不能被当成新事记下来，再送回故事里（用户 2026-12-24 审定）。
+  if (kind === 'dialog' && ctx.story) parts.push('对话中提到的主线往事只是回忆，不记成新发生的事；只记这次共读时新说的话、新的看法和约定。');
   parts.push(`【输出】只输出纯 JSON：{"summary": "不超过 ${chars} 字的第三人称记忆", "keywords": ["3 至 10 个高辨识度检索词，优先人名、核心事件、关键概念"], "synonyms": {"标准词": ["本段出现过的别称、简称、指代"]}}。\n- synonyms：为 keywords 里的关键人物、概念补上这里出现过的别称、简称、指代（如外号、全名与简称的对应、「他／她」在此处具体指谁），用于日后检索；没有可补的给 {}，不要硬凑。\n不要代码块标记，不要额外解释。`);
   return parts.join('\n\n');
 }

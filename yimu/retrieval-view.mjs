@@ -389,12 +389,13 @@ export function mountRetrievalView({ document = globalThis.document, vectorApi =
         }
 
         const candidates = Array.isArray(retrieval.candidates) ? retrieval.candidates : [];
-        const signature = JSON.stringify(candidates.map(candidate => [candidate.title, candidate.sourceLabel, candidate.start, candidate.end]));
+        const signature = JSON.stringify(candidates.map(candidate => [candidate.title, candidate.sourceLabel, candidate.start, candidate.end, candidate.semantic, candidate.rerank, candidate.used]));
         if (candidatesList.dataset.ymSignature !== signature) {
             candidatesList.dataset.ymSignature = signature;
             candidatesList.replaceChildren(...candidates.map(candidate => {
                 const item = el('article', 'ym-retrieval-candidate');
-                item.append(el('strong', '', candidate.title || '记忆切片'), el('span', 'ym-retrieval-candidate-source', `${candidate.sourceLabel || '忆幕'} · ${sourceText(candidate)}`));
+                item.append(el('strong', '', candidate.title || '记忆切片'), el('span', 'ym-retrieval-candidate-source', [candidate.sourceLabel || '忆幕', Number.isFinite(candidate.start) ? sourceText(candidate) : '',
+                    Number.isFinite(candidate.semantic) ? `相似 ${candidate.semantic.toFixed(2)}` : '', Number.isFinite(candidate.rerank) ? `重排 ${candidate.rerank.toFixed(2)}` : '', candidate.used ? '已带上' : ''].filter(Boolean).join(' · ')));
                 return item;
             }));
         }

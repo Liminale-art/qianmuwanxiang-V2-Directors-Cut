@@ -78,7 +78,7 @@ function replyFixture(messages, { model = async () => '你看那盏灯\n一直�
     readerView: view, readerDialog: dialog, dialogBusy: false, dialogAuto: false, dialogAbort: null, dialogGenToken: 0, settings: {}, document: { getElementById: () => null, querySelector: () => null },
     coreadDialogBucket: () => 'A', coreadMemory: () => ({}), coreadCompanion: () => ({ recentDialogueCount: 20, replyLinesMin: 1, replyLinesMax: 3 }),
     buildCompanionContext: async () => { e.during?.(); return { systemPrompt: 'SYS' }; }, companionCharName: () => '友', coreadUserName: () => '我', uid: (() => { let n = 0; return () => `n${++n}`; })(),
-    coreadSyncDialogButtons() {}, renderReaderDialogMessages: () => '', applyQianmuIcons() {}, scrollDialogToBottom() {}, coreadBookMeta: () => ({ mode: 'text' }), blobStore: {},
+    coreadSyncDialogButtons() {}, coreadPrepareStory() {}, renderReaderDialogMessages: () => '', applyQianmuIcons() {}, scrollDialogToBottom() {}, coreadBookMeta: () => ({ mode: 'text' }), blobStore: {},
     parseCoreadDialogOutput: (t) => ({ lines: String(t).split('\n').filter(Boolean), reply: String(t), thought: '' }), coreadCleanThoughtText: (t) => t, coreadExplainError: (x) => x.message,
     toast: (m, l) => e.toasts.push([m, l]), coreadSaveDialog: async () => true, coreadFriendSpoke: () => { e.spoke++; }, confirmDialog: async () => true,
     callCoreadDialogModel: async (s, user) => { e.prompts.push(user); return e.model(); } });

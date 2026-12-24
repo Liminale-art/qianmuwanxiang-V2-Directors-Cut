@@ -18,7 +18,7 @@ function fixture({ slices = [], answer = true } = {}) {
     document: { getElementById: () => null }, coreadDialogBucket: () => 'A::book',
     coreadMemory: () => ({ recallScanMessages: 8, autoDistill: false }), coreadCompanion: () => ({ recentDialogueCount: 20, replyLinesMin: 1, replyLinesMax: 3 }),
     buildCompanionContext: async () => ({ systemPrompt: 'SYS' }), companionCharName: () => '友', coreadUserName: () => '我',
-    uid: (() => { let n = 0; return (p) => `${p}-${++n}`; })(), coreadSyncDialogButtons: () => {}, renderReaderDialogMessages: () => '',
+    uid: (() => { let n = 0; return (p) => `${p}-${++n}`; })(), coreadSyncDialogButtons: () => {}, coreadPrepareStory() {}, renderReaderDialogMessages: () => '',
     applyQianmuIcons: () => {}, scrollDialogToBottom: () => {}, coreadBookMeta: () => ({ mode: 'text' }), coreadComicConfig: () => ({}),
     blobStore: {}, parseCoreadDialogOutput: (text) => ({ lines: String(text || '').split('\n').filter(Boolean), reply: String(text || ''), thought: '' }),
     coreadCleanThoughtText: (t) => t, coreadExplainError: (e) => e.message, refreshMoreIfRecords: () => {}, coreadDistill: async () => ({}),

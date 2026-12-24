@@ -23,10 +23,14 @@ const rules = {
   'features/focus/qianmu-focus-cue-records.js': [],
   'features/focus/qianmu-focus-drawer.js': [],
   'features/reader/qianmu-reader-identity-view.js': [],
-  'features/reader/qianmu-reader-center-view.js': [],
+  'features/reader/qianmu-reader-center-view.js': ['./qianmu-reader-link-sync.js', './qianmu-reader-recall-budget.js'],
+  'features/reader/qianmu-reader-link-sync.js': [],
+  'features/reader/qianmu-reader-recall-budget.js': [],
   'features/reader/qianmu-reader-panel-view.js': [],
   'features/reader/qianmu-reader-library-view.js': [],
 };
+// Reached only through other reader modules; the entry must not import these directly.
+const inner = new Set(['features/reader/qianmu-reader-link-sync.js', 'features/reader/qianmu-reader-recall-budget.js']);
 if (!vm.SourceTextModule) throw new Error('Run this development check with --experimental-vm-modules.');
 // Intentional cache-busting entry addresses; still exactly one identity per module.
 // 71b57128 changed the exported image slogan, so the entry refreshed the export URL.
@@ -42,7 +46,7 @@ function inspect(sources, entry) {
   const entryModule = new vm.SourceTextModule(entry,{identifier:'index.js'});
   for (const file of Object.keys(rules)) {
     const paths = entryModule.dependencySpecifiers.filter(ref=>ref.split(/[?#]/)[0] === `./${file}`);
-    assert.deepEqual(paths,[entryAddresses[file] || `./${file}`],`${file}: entry must use one canonical module identity`);
+    assert.deepEqual(paths,inner.has(file) ? [] : [entryAddresses[file] || `./${file}`],`${file}: entry must use one canonical module identity`);
   }
   return modules;
 }

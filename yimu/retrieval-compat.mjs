@@ -162,7 +162,7 @@ async function exchange({ url, body, authorization, fetchImpl, relay, state, tim
 }
 
 // 鉴权被拒（401/403）只换裸 Key 再试一次，两次都被拒时报标准写法（Bearer）那次的原话；
-// 限流与服务出错按间隔重试两次，网络中断重试一次。
+// 限流与服务出错按间隔重试两次，网络中断重试一次；retry: false（有人正等着回复）时一次不成就算了。
 async function send(options) {
   const keys = authList(options.apiKey);
   let networkRetried = false;
@@ -177,12 +177,12 @@ async function send(options) {
         if (index === keys.length - 1) result = refused;
       }
     } catch (error) {
-      if (error?.kind === 'network' && !networkRetried && !options.signal?.aborted) {
+      if (options.retry !== false && error?.kind === 'network' && !networkRetried && !options.signal?.aborted) {
         networkRetried = true; await pause(RETRY_DELAYS[0], options.signal); continue;
       }
       throw error;
     }
-    if ((result.status === 429 || result.status >= 500) && attempt < RETRY_DELAYS.length) {
+    if (options.retry !== false && (result.status === 429 || result.status >= 500) && attempt < RETRY_DELAYS.length) {
       await pause(result.retryAfter || RETRY_DELAYS[attempt], options.signal); continue;
     }
     return result;
@@ -224,7 +224,7 @@ const parseJson = (text, label) => { try { return JSON.parse(text); } catch (_) 
 // onBatch(下标数组, 向量数组) 每批到了就回调；中途失败时错误带 partial（已拿到的部分）。
 // onItemError(下标, 错误)：给了它，单独一条被服务拒收时只记这一条、其余照常；不给就整次失败。鉴权、限流、服务出错、超时、连不上总是整次失败。
 export async function embedTexts({ root, apiKey = '', model, texts = [], fetchImpl, relay = null, timeoutMs = 15000, signal,
-  label = '向量接口', secrets = [], clip = 'head', concurrency = 2, dimensions = 0, onBatch, onItemError } = {}) {
+  label = '向量接口', secrets = [], clip = 'head', concurrency = 2, dimensions = 0, retry = true, onBatch, onItemError } = {}) {
   const list = Array.from(texts, value => String(value ?? ''));
   const out = new Array(list.length).fill(null);
   const state = limitsOf(root, model);
@@ -245,7 +245,7 @@ export async function embedTexts({ root, apiKey = '', model, texts = [], fetchIm
     const url = multimodal ? `${root}/embeddings/multimodal` : `${root}/embeddings`;
     const body = { model, input: multimodal ? [{ type: 'text', text: inputs[0] }] : inputs, ...(dimensions > 0 ? { dimensions } : {}) };
     let result;
-    try { result = await send({ url, body, apiKey, fetchImpl, relay, state, timeoutMs, signal, label }); }
+    try { result = await send({ url, body, apiKey, fetchImpl, relay, state, timeoutMs, signal, label, retry }); }
     catch (error) {
       // 一大批没在时限内回来：这一次照实失败（不拆开再等，免得把调用方拖住），之后的请求改用小一半的批（不低于 8 条）。
       if (error?.kind === 'timeout' && group.length > 8) state.batch = Math.min(state.batch, Math.max(8, Math.ceil(group.length / 2)));
@@ -302,7 +302,7 @@ function rerankAddresses(endpoint) {
 
 // 重排：返回 [{index, score}]（按服务给的顺序）。文档每条截 2000 字、查询截最后 2000 字；回「太长」就对半再发。
 export async function rerankDocuments({ endpoint, apiKey = '', model, query, documents = [], topN, fetchImpl, relay = null, timeoutMs = 15000,
-  signal, label = '重排接口', secrets = [] } = {}) {
+  signal, label = '重排接口', secrets = [], retry = true } = {}) {
   const docs = Array.from(documents, value => String(value ?? ''));
   if (!docs.length) return [];
   const state = limitsOf(endpoint, model), hidden = [...secrets, apiKey];
@@ -313,7 +313,7 @@ export async function rerankDocuments({ endpoint, apiKey = '', model, query, doc
     const body = { model, query: clipTail(query, state.chars), documents: sent,
       top_n: Math.max(1, Math.min(Number.isSafeInteger(topN) ? topN : sent.length, sent.length)) };
     let result;
-    try { result = await send({ url: addresses[0], body, apiKey, fetchImpl, relay, state, timeoutMs, signal, label }); }
+    try { result = await send({ url: addresses[0], body, apiKey, fetchImpl, relay, state, timeoutMs, signal, label, retry }); }
     catch (error) {
       // 换着试的地址没发出去时，仍报前面那个 404。
       if (missing && !signal?.aborted && ['outdated', 'network', 'request'].includes(error?.kind)) throw missing;

@@ -483,6 +483,8 @@
     "features/reader/qianmu-reader-prompts-view.js",
     "features/reader/qianmu-reader-scope.js",
     "features/reader/qianmu-reader-proactive.js",
+    "features/reader/qianmu-reader-recall-budget.js",
+    "features/reader/qianmu-reader-link-sync.js",
     "features/reader/qianmu-reader-package.js",
     "features/character/qianmu-user-identity.js",
     "features/character/qianmu-user-alias.js",
