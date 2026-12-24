@@ -30,17 +30,17 @@ test('the module is re-exported through the lazily loaded reader module and list
 
 test('record validation: fixed shape, bad input dropped, never throws', () => {
   for (const raw of [null, undefined, 'x', 7, [], { pages: 'x', segments: 'x', cast: 'x', lastBatch: 'x' }]) {
-    assert.deepEqual(comic.normalizeComicRecord(raw, 'book'), { kind: 'comic', version: 1, bookId: 'book', direction: 'rtl', cast: [], pages: {}, segments: [], lastBatch: null });
+    assert.deepEqual(comic.normalizeComicRecord(raw, 'book'), { kind: 'comic', version: 1, bookId: 'book', cast: [], pages: {}, segments: [], lastBatch: null });
   }
   const record = comic.normalizeComicRecord({
-    bookId: 'b', direction: 'ttb',
+    bookId: 'b', direction: 'ttb',   // 方向已改由排版决定，旧字段不再留
     cast: [{ name: ' 甲 ', look: '短发', edited: true }, { name: '甲', look: '重复' }, { look: '无名' }, 'x'],
     pages: { 2: { panels: ' 画面 ', dialogue: ['乙：你好', { speaker: '', text: '谁' }, { text: '' }] }, 0: { panels: 'x' }, x: { panels: 'x' }, 3: { panels: '', dialogue: [] }, 4: 'bad' },
     segments: [{ fromPage: 4, toPage: 6, summary: '后' }, { fromPage: 1, toPage: 3, summary: '前', keywords: ['a', 'a', ''] }, { fromPage: 3, toPage: 5, summary: '重叠' },
       { fromPage: 7, toPage: 6, summary: '反了' }, { fromPage: 8, toPage: 8, summary: '  ' }, null],
     lastBatch: { images: 3, at: 5, input: 100, output: 'x' },
   }, 'ignored');
-  assert.equal(record.bookId, 'b'); assert.equal(record.direction, 'ttb');
+  assert.equal(record.bookId, 'b'); assert.equal('direction' in record, false);
   assert.deepEqual(record.cast, [{ name: '甲', look: '短发', edited: true }]);
   assert.deepEqual(record.pages, { 2: { panels: '画面', dialogue: [{ speaker: '乙', text: '你好' }, { speaker: '？', text: '谁' }], updatedAt: 0 } });
   assert.deepEqual(record.segments.map((item) => [item.fromPage, item.toPage, item.summary]), [[1, 3, '前'], [4, 6, '后']], 'sorted, overlapping and invalid segments dropped');
@@ -135,9 +135,9 @@ test('cast merge adds new names only, never overwrites or deletes an edited entr
   const many = Array.from({ length: 200 }, (_, i) => ({ name: `n${i}`, look: '' }));
   assert.equal(comic.mergeComicCast([], many).length, 80);
   // 用户的编辑整份写回：改名、改外貌、删除都以卡片现值为准。
-  const edited = comic.comicRecordWithSheet({ ...empty(), cast }, { direction: 'ltr', cast: [{ name: '甲二', look: '新', edited: true }, { name: '', look: '空名丢弃' }] });
-  assert.equal(edited.direction, 'ltr'); assert.deepEqual(edited.cast, [{ name: '甲二', look: '新', edited: true }]);
-  assert.equal(comic.comicRecordWithSheet(edited, { direction: 'sideways' }).direction, 'ltr');
+  const edited = comic.comicRecordWithSheet({ ...empty(), cast }, { cast: [{ name: '甲二', look: '新', edited: true }, { name: '', look: '空名丢弃' }] });
+  assert.deepEqual(edited.cast, [{ name: '甲二', look: '新', edited: true }]);
+  assert.deepEqual(comic.comicRecordWithSheet(edited, {}).cast, edited.cast);
 });
 
 // ── 纯逻辑：提示词 ──
@@ -145,15 +145,15 @@ test('the vision prompt states the reading direction and carries the cast sheet 
   const long = `${'旧'.repeat(600)}结尾`;
   let record = comic.applyComicBatch(empty(), { from: 0, to: 2 }, { pages: {}, summary: long, keywords: [], cast: [{ name: '甲', look: '黑色短发' }] });
   record = comic.comicRecordWithSheet(record, { cast: [...record.cast, { name: '乙', look: '', note: '甲的姐姐', edited: true }] });
-  const prompt = comic.buildComicVisionPrompt({ title: '某漫画', record, from: 3, to: 5 });
+  const prompt = comic.buildComicVisionPrompt({ title: '某漫画', record, from: 3, to: 5, direction: 'rtl' });
   assert.match(prompt.system, /日漫，右到左/); assert.doesNotMatch(prompt.system, /\{\{direction\}\}/);
   assert.match(prompt.system, /"pages":\[\{"page":页码,"panels":"…","dialogue":\[\{"speaker":"…","text":"…"\}\]\}\],"summary":"…","keywords":\["…"\],"cast":\[\{"name":"…","look":"…"\}\]/);
   assert.match(prompt.user, /《某漫画》第 4–6 页。图片依次是第 4、5、6 页。/);
   assert.match(prompt.user, /- 甲：黑色短发\n- 乙：外貌未记（甲的姐姐）/);
   const tail = prompt.user.split('【上文】\n')[1];
   assert.equal(tail, `…${long.slice(-400)}`);
-  assert.match(comic.buildComicVisionPrompt({ record: comic.comicRecordWithSheet(empty(), { direction: 'ttb' }), from: 0, to: 0 }).system, /条漫，上到下/);
-  assert.match(comic.buildComicVisionPrompt({ record: comic.comicRecordWithSheet(empty(), { direction: 'ltr' }), from: 0, to: 0 }).system, /左到右。每页从左上角/);
+  assert.match(comic.buildComicVisionPrompt({ record: empty(), from: 0, to: 0, direction: 'ttb' }).system, /条漫，上到下/);
+  assert.match(comic.buildComicVisionPrompt({ record: empty(), from: 0, to: 0, direction: 'ltr' }).system, /左到右。每页从左上角/);
   const first = comic.buildComicVisionPrompt({ title: '', record: empty(), from: 0, to: 0 });
   assert.match(first.user, /《未命名漫画》第 1 页。图片依次是第 1 页。\n\n【人物表】\n（暂无）$/);
   // 上文只取本批之前的分段，不取之后的（回头补识别时不泄露后文）。
@@ -201,9 +201,9 @@ test('usage figures are read only when really reported', () => {
   assert.deepEqual(comic.comicUsageFigures({ promptTokenCount: 7, candidatesTokenCount: 0 }), { input: 7, output: 0 });
   const status = { read: 9, described: 6, missing: 3 };
   assert.equal(comic.renderComicStat(status), '已建稿 <b>6</b> / 已读 9 页');
-  assert.equal(comic.renderComicStat(status, { lastBatch: { images: 3, at: 1 }, withUsage: true }), '已建稿 <b>6</b> / 已读 9 页<br>上一批 3 张图');
-  assert.equal(comic.renderComicStat(status, { lastBatch: { images: 3, at: 1, input: 1200, output: 300 }, withUsage: true }), '已建稿 <b>6</b> / 已读 9 页<br>上一批 3 张图 · 输入 1200 · 输出 300 token');
-  assert.equal(comic.renderComicStat(status, { lastBatch: { images: 3, input: 1 }, busy: { from: 6, to: 8 } }), '已建稿 <b>6</b> / 已读 9 页 · 正在识别第 7–9 页');
+  assert.equal(comic.renderComicStat(status, { lastBatch: { images: 3, at: 1 } }), '已建稿 <b>6</b> / 已读 9 页<br>上一批 3 张图');
+  assert.equal(comic.renderComicStat(status, { lastBatch: { images: 3, at: 1, input: 1200, output: 300 } }), '已建稿 <b>6</b> / 已读 9 页<br>上一批 3 张图 · 输入 1200 · 输出 300 token');
+  assert.equal(comic.renderComicStat(status, { busy: { from: 6, to: 8 } }), '已建稿 <b>6</b> / 已读 9 页 · 正在识别第 7–9 页');
 });
 
 test('a batch result replaces its range, merges cast and records the batch figures', () => {
@@ -290,17 +290,27 @@ test('segments needing a slice: described, read, not covered by a book slice and
   assert.deepEqual(comic.comicUndismiss([[0, 8]], 3, 5), []);
 });
 
+test('the panel order for recognition follows the layout settings', () => {
+  const direction = (stored, options) => comic.comicReadingDirection(reader.resolveComicView(stored, options));
+  assert.equal(direction({ d: 'r' }), 'rtl'); assert.equal(direction({ d: 'l' }, { declaredDir: 'rtl' }), 'ltr'); assert.equal(direction(null, { declaredDir: 'rtl' }), 'rtl');
+  assert.equal(direction(null), 'ltr'); assert.equal(direction({ m: 'w' }), 'ttb');
+  assert.equal(direction({ m: 'w', d: 'r' }), 'rtl', 'ordinary right-to-left pages scrolled vertically keep their panel order');
+  assert.equal(direction({ d: 'r' }, { sizes: Array(4).fill({ w: 100, h: 400 }) }), 'ttb', 'long strips read downwards');
+});
+
 test('memory-archive cards: cast rows are escaped and the fill button follows the state', () => {
   const esc = (value) => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
-  const record = comic.comicRecordWithSheet(described([0, 2]), { direction: 'ttb', cast: [{ name: '<甲>', look: '"长发"', note: 'n&', edited: true }] });
-  const html = comic.renderComicMemoryCards({ record, status: comic.comicStatus(record, 5) }, esc);
-  assert.match(html, /<option value="ttb" selected>上到下（条漫）<\/option>/); assert.match(html, /右到左（日漫）/); assert.match(html, /左到右/);
+  const record = comic.comicRecordWithSheet(described([0, 2]), { cast: [{ name: '<甲>', look: '"长发"', note: 'n&', edited: true }] });
+  const card = { record, config: { pagesPerBatch: 4, batchSummary: true, liveFollow: false }, switchHtml: (cls, on) => `[${cls}:${on}]` };
+  const html = comic.renderComicMemoryCards({ ...card, status: comic.comicStatus(record, 5) }, esc);
+  assert.doesNotMatch(html, /阅读方向|direction/);
+  assert.match(html, /实时跟读<\/span>\[sd-reader-comic-live:false\]/); assert.match(html, /按批次识图并总结<\/span>\[sd-reader-comic-batch:true\]/); assert.match(html, /sd-reader-comic-pages"[^>]*value="4"/);
   assert.match(html, /已建稿 <b>3<\/b> \/ 已读 6 页/); assert.match(html, />补齐未识别的 3 页<\/button>/);
   assert.match(html, /data-note="n&amp;" data-edited="1"/); assert.match(html, /value="&lt;甲>"/); assert.match(html, /value="&quot;长发&quot;"/);
   assert.doesNotMatch(html, /<甲>/);
-  const done = comic.renderComicMemoryCards({ record, status: comic.comicStatus(record, 2) }, esc);
+  const done = comic.renderComicMemoryCards({ ...card, status: comic.comicStatus(record, 2) }, esc);
   assert.match(done, /sd-reader-comic-fill" disabled>已读的页都识别过了/);
-  const busy = comic.renderComicMemoryCards({ record, status: comic.comicStatus(record, 5), filling: { batch: { from: 3, to: 5 } } }, esc);
+  const busy = comic.renderComicMemoryCards({ ...card, status: comic.comicStatus(record, 5), filling: { batch: { from: 3, to: 5 } } }, esc);
   assert.match(busy, /sd-reader-comic-fill sd-btn-danger">停止</); assert.match(busy, /正在识别第 4–6 页/);
 });
 
@@ -330,7 +340,7 @@ test('a per-book record is not listed under any chat, survives "keep memory" del
 // ── 真实函数：跟读、补齐、回退、按书友补建 ──
 const COMIC_FUNCTIONS = ['coreadExplainError', 'coreadMemorySnapshot', 'coreadMemoryRestore', 'coreadNextBatch', 'coreadRenumberSlices', 'coreadRecalculateDialogCursor', 'coreadPersistSlice',
   'coreadDeleteSlice', 'coreadClearAllSlices', 'coreadUpdateComicDescriptionForSlice', 'coreadSaveSliceEdit', 'coreadComicPageImageNumber', 'coreadComicRecord', 'coreadComicPlanInput', 'coreadComicLoad',
-  'coreadComicCommit', 'coreadComicSyncStatus', 'coreadComicBackfill', 'coreadComicDescribe', 'coreadComicAuto', 'coreadComicFillMissing', 'coreadComicStop', 'coreadAnalyzeComicPages', 'coreadComicVisibleText'];
+  'coreadComicCommit', 'coreadComicSyncStatus', 'coreadComicBackfill', 'coreadComicDirection', 'coreadComicDescribe', 'coreadComicAuto', 'coreadComicFillMissing', 'coreadComicStop', 'coreadAnalyzeComicPages', 'coreadComicVisibleText'];
 
 function comicFixture({ pages = 12, current = 0, pagesPerBatch = 3, stored = null, legacy = {} } = {}) {
   const calls = [], toasts = [], saves = [], puts = [];
@@ -354,7 +364,7 @@ function comicFixture({ pages = 12, current = 0, pagesPerBatch = 3, stored = nul
     refreshMoreIfRecords: () => {}, rerenderMoreIfOpen: () => {}, applyQianmuIcons: () => {},
     document: { querySelector: () => null, querySelectorAll: () => [] },
     uid: (prefix) => `${prefix}-${++id}`, uniqueClean: (list) => [...new Set(list)], isPlainObject: (value) => !!value && typeof value === 'object' && !Array.isArray(value),
-    extractJson: JSON.parse, coreadSalvageSummary: () => '', coreadComicConfig: () => state.cfg, coreadVisionApiConn: () => state.conn,
+    extractJson: JSON.parse, coreadSalvageSummary: () => '', coreadComicConfig: () => state.cfg, coreadApiConn: () => state.conn, COREAD_VISION_UNSET: '识图 API 还没填完整', readerBookView: null,
     toast: (message, level) => toasts.push({ message, level }), confirmDialog: async () => state.confirm,
     coreadSaveDialog: async () => { saves.push(c.readerDialog.slices.length); return state.saveOk; },
     coreadVisionDataUrl: async (blob) => `data:${blob.page}`,
@@ -411,7 +421,7 @@ test('follow-reading describes only pages already read, one batch per trigger, a
   assert.deepEqual([slice.coveredFrom, slice.coveredTo], [0, Array.from({ length: 9 }, (_, i) => `⟦img:${i + 1}⟧`).join('').length]);
   // 每次请求都带人物表与上一段的结尾。
   assert.match(e.calls[1].user, /【人物表】\n- 甲：黑色短发/); assert.match(e.calls[1].user, /【上文】\n总结1-3/);
-  assert.match(e.calls[0].system, /日漫，右到左/);
+  assert.match(e.calls[0].system, /左到右。每页从左上角/, 'no declared direction: the same default as the layout');
   e.go(11);
   await e.c.coreadComicAuto();
   assert.deepEqual(pagesSent(e.calls).at(-1), [10, 11, 12]);
@@ -643,14 +653,13 @@ test('wiring: progress saves trigger follow-reading, the reply can carry the cur
   assert.match(section('coreadOpenBook'), /coreadComicStop\(\);[\s\S]*void coreadComicLoad\(bookId\);/);
   assert.match(section('coreadCloseReader'), /coreadComicStop\(\);/);
   assert.match(await read('qianmu-default-settings.js'), /batchSummary: false,[^\n]*\n\s*liveFollow: false,/);
-  assert.match(section('coreadGenerateReply'), /liveFollow\) \{\s*if \(coreadVisionApiConn\(\)\)[\s\S]*comicLivePages\(plan, 8 - imageUrls\.length\)[\s\S]*comicPageHinted[\s\S]*`\$\{userPrompt\}\$\{pageNote\}`, imageUrls/);
+  assert.match(section('coreadGenerateReply'), /liveFollow\) \{\s*if \(coreadApiConn\('vision'\)\)[\s\S]*comicLivePages\(plan, 8 - imageUrls\.length\)[\s\S]*comicPageHinted[\s\S]*`\$\{userPrompt\}\$\{pageNote\}`, imageUrls/);
   assert.doesNotMatch(index + css + await read('features/reader/qianmu-reader-stage-view.js'), /带上当前页|sd-reader-dialog-page|sendCurrentPage|reviewEachBatch|autoFollow/);
-  assert.match(section('callCoreadVisionModel'), /onUsage: opts\.onUsage/); assert.match(section('callCoreadVisionModel'), /if \(state\?\.usage\) opts\.onUsage\?\.\(state\.usage\)/);
+  assert.match(section('callCoreadApi'), /onUsage: opts\.onUsage/); assert.match(section('callCoreadApi'), /if \(state\?\.usage\) opts\.onUsage\?\.\(state\.usage\)/);
   assert.match(proxy, /if \(accumulator\.snapshot\(\)\.usage\) onUsage\?\.\(accumulator\.snapshot\(\)\.usage\)/); assert.match(proxy, /if \(result\.usage\) onUsage\?\.\(result\.usage\)/);
-  assert.match(index, /漫画·自动识图<\/summary>/);
-  assert.match(index, /按批次识图并总结<\/span>\$\{renderMemSwitch\('sd-reader-comic-batch', comicCfg\.batchSummary\)\}/);
-  assert.match(index, /实时跟读<\/span>\$\{renderMemSwitch\('sd-reader-comic-live', comicCfg\.liveFollow\)\}/);
-  assert.match(index, /class="sd-reader-mstate sd-reader-comic-stat" data-usage="1"/);
+  assert.match(index, /漫画识图 API<\/div>\s*\$\{source\('vision'\)\}\s*<\/div>/);
+  const more = section('renderCompanionMoreBody');
+  assert.doesNotMatch(more, /漫画·自动识图|comic-batch|comic-live|comic-pages|comic-stat|必须能看图|sd-reader-mradio/, 'the interface tab keeps only the connection');
   assert.match(section('renderMemRecordsTab'), /comic && comicRecord \? reader\.renderComicMemoryCards\(/);
 });
 
@@ -661,10 +670,10 @@ test('the memory-archive tab shows the comic cards instead of text distill for a
   inputs.meta.mode = 'comic';
   assert.doesNotMatch(c.renderMemRecordsTab(m), /总结已读|漫画识图/, 'a comic whose record is not loaded shows neither card');
   const record = comic.comicRecordWithSheet(described([0, 2]), { cast: [{ name: '甲', look: '黑色短发' }] });
-  Object.assign(c, { reader, coreadComicRecord: () => record, readerView: { chapterIndex: 5 }, coreadComicFill: null, coreadComicPlanInput: () => ({ hasImage: () => true }) });
+  Object.assign(c, { reader, coreadComicConfig: () => ({ pagesPerBatch: 3 }), coreadComicRecord: () => record, readerView: { chapterIndex: 5 }, coreadComicFill: null, coreadComicPlanInput: () => ({ hasImage: () => true }) });
   const html = c.renderMemRecordsTab(m);
   assert.doesNotMatch(html, /总结已读|sd-reader-distill-text|正文每多少字/);
-  assert.match(html, /漫画识图/); assert.match(html, /阅读方向/); assert.match(html, /已建稿 <b>3<\/b> \/ 已读 6 页/); assert.match(html, /补齐未识别的 3 页/);
+  assert.match(html, /漫画识图/); assert.match(html, /实时跟读/); assert.doesNotMatch(html, /阅读方向/); assert.match(html, /已建稿 <b>3<\/b> \/ 已读 6 页/); assert.match(html, /补齐未识别的 3 页/);
   assert.match(html, /人物表/); assert.match(html, /class="sd-reader-minput sd-reader-comic-cast-name" placeholder="称呼" maxlength="40" value="甲"/);
   assert.match(html, /sd-reader-setcard/, 'the cards after it are still rendered');
 });

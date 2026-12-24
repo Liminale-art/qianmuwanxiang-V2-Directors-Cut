@@ -1,4 +1,4 @@
-// 伴读·漫画识图的纯逻辑：每本漫画一份记录（逐页画面稿、分段总结、人物表、阅读方向），
+// 伴读·漫画识图的纯逻辑：每本漫画一份记录（逐页画面稿、分段总结、人物表），
 // 以及分批规划、提示词、模型回复解析、书友可见文字、按书友补建切片的判断。
 // 不读写存储、不调模型、不碰页面；index.js 只负责接线。经 qianmu-reader.js 一并导出。
 
@@ -7,11 +7,16 @@ export const COMIC_RECORD_PREFIX = 'comic::';
 export const comicRecordKey = bookId => `${COMIC_RECORD_PREFIX}${bookId}`;
 export const isComicRecordKey = key => String(key ?? '').startsWith(COMIC_RECORD_PREFIX);
 
-export const COMIC_DIRECTIONS = Object.freeze([['rtl', '右到左（日漫）'], ['ltr', '左到右'], ['ttb', '上到下（条漫）']]);
 const DIRECTION_RULES = {
   rtl: '日漫，右到左。每页从右上角那一格读起，同一行先右后左，读完一行再往下；同一格里的气泡也是先右后左、先上后下。',
   ltr: '左到右。每页从左上角那一格读起，同一行先左后右，读完一行再往下；同一格里的气泡也是先左后右、先上后下。',
   ttb: '条漫，上到下。自上而下逐格读，同一格里的气泡先上后下。',
+};
+/** 识图的读格顺序取自排版设置：右到左的书按右到左，条漫自上而下，其余左到右。
+ * 右到左的普通页竖着连看（mode 是 webtoon、图却不是长条）时，格子仍从右往左读。state 为 resolveComicView 的结果。 */
+export const comicReadingDirection = state => {
+  if (state?.mode === 'webtoon' && (!state.rtl || state.autoMode === 'webtoon')) return 'ttb';
+  return state?.rtl ? 'rtl' : 'ltr';
 };
 const CAST_MAX = 80, PREVIOUS_TAIL = 400;
 
@@ -115,7 +120,6 @@ export function normalizeComicRecord(raw, bookId = '', legacyDescriptions = null
     .filter(item => !own.some(segment => segment.fromPage <= item.toPage && segment.toPage >= item.fromPage));
   const record = {
     kind: 'comic', version: 1, bookId: String(source.bookId || bookId || ''),
-    direction: DIRECTION_RULES[source.direction] ? source.direction : 'rtl',
     cast: normalizeComicCast(source.cast), pages,
     segments: [...own, ...legacy].sort((a, b) => a.fromPage - b.fromPage),
     lastBatch: null,
@@ -194,7 +198,7 @@ export function nextComicAutoBatch(input = {}) {
   return planComicBatches(input).find(batch => batch.closed || atEnd) || null;
 }
 
-// 用户 2026-11-17 修订稿。{{direction}} 处填入这本书设置的阅读方向；格式与两句字段说明为程序解析所需，原样保留。
+// 用户 2026-11-17 修订稿。{{direction}} 处填入这本书排版设置的阅读方向；格式与两句字段说明为程序解析所需，原样保留。
 export const COMIC_VISION_PROMPT = `你是漫画阅读记录员，依照给定页序逐页读取画面，所有记录均以画面可见内容为唯一依据。
 
 【阅读顺序】
@@ -217,13 +221,13 @@ keywords：提取3–8个核心检索词，优先选取人名、地点、核心�
 pages 与本次给出的页码一一对应；没有对白给 []。cast 只放这几页新出现、人物表里没有的人物，没有就给 []。`;
 
 /** 一批的识图请求文字。每次都带人物表与上一段总结的结尾，让称呼前后一致。from/to 为页下标。 */
-export function buildComicVisionPrompt({ title = '', record, from, to } = {}) {
+export function buildComicVisionPrompt({ title = '', record, from, to, direction = 'ltr' } = {}) {
   const current = normalizeComicRecord(record), first = from + 1, last = to + 1;
   const numbers = Array.from({ length: last - first + 1 }, (_, i) => first + i);
   const previous = current.segments.filter(segment => segment.toPage < first).at(-1);
   const cast = current.cast.map(entry => `- ${entry.name}：${entry.look || '外貌未记'}${entry.note ? `（${entry.note}）` : ''}`).join('\n');
   return {
-    system: COMIC_VISION_PROMPT.replace('{{direction}}', DIRECTION_RULES[current.direction]),
+    system: COMIC_VISION_PROMPT.replace('{{direction}}', DIRECTION_RULES[direction]),
     user: [
       `《${title || '未命名漫画'}》第 ${first}${last > first ? `–${last}` : ''} 页。图片依次是第 ${numbers.join('、')} 页。`,
       `【人物表】\n${cast || '（暂无）'}`,
@@ -289,10 +293,10 @@ export function applyComicBatch(record, { from, to }, result, { now = Date.now()
   return { ...current, pages, segments, cast: mergeComicCast(current.cast, result.cast), lastBatch };
 }
 
-/** 用户在卡片里改的人物表与阅读方向，整份写回（返回新记录）。 */
-export function comicRecordWithSheet(record, { direction, cast } = {}) {
+/** 用户在卡片里改的人物表，整份写回（返回新记录）。 */
+export function comicRecordWithSheet(record, { cast } = {}) {
   const current = normalizeComicRecord(record);
-  return { ...current, direction: DIRECTION_RULES[direction] ? direction : current.direction, cast: cast === undefined ? current.cast : normalizeComicCast(cast) };
+  return { ...current, cast: cast === undefined ? current.cast : normalizeComicCast(cast) };
 }
 
 /** 用户改了某段切片的文字：范围完全对上的分段总结跟着改。没有对上或内容没变时原样返回同一个对象。 */
@@ -402,11 +406,11 @@ export const comicDismissAll = record => (record?.segments || []).map(segment =>
 export const comicUndismiss = (dismissed, from, to) => cleanRanges(dismissed).filter(range => range[1] < from || range[0] > to);
 
 // ── 页面片段（沿用伴读中心现有卡片与控件的类名）────────────────────────────────────────────────
-/** 「已建稿 X / 已读 Y 页」；busy 为正在识别的一批；withUsage 时附上一批的图片数与模型回报的 token。 */
-export function renderComicStat(status, { lastBatch = null, busy = null, withUsage = false } = {}) {
+/** 「已建稿 X / 已读 Y 页」；busy 为正在识别的一批；lastBatch 有就附上一批的图片数与模型回报的 token。 */
+export function renderComicStat(status, { lastBatch = null, busy = null } = {}) {
   let html = `已建稿 <b>${status.described}</b> / 已读 ${status.read} 页`;
   if (busy) html += ` · 正在识别第 ${busy.from + 1}${busy.to > busy.from ? `–${busy.to + 1}` : ''} 页`;
-  if (withUsage && lastBatch) {
+  if (lastBatch) {
     const parts = [`上一批 ${lastBatch.images} 张图`];
     if (Number.isFinite(lastBatch.input)) parts.push(`输入 ${lastBatch.input}`);
     if (Number.isFinite(lastBatch.output)) parts.push(`输出 ${lastBatch.output}`);
@@ -427,16 +431,15 @@ export function comicFillLabel(status, filling) {
   return filling ? '停止' : status.missing ? `补齐未识别的 ${status.missing} 页` : '已读的页都识别过了';
 }
 
-/** 记忆档案页里漫画专用的两张卡：识图进度与补齐、人物表。 */
-export function renderComicMemoryCards({ record, status, filling = null }, esc) {
+/** 记忆档案页里漫画专用的两张卡：识图（两个开关、每批页数、进度与补齐）、人物表。 */
+export function renderComicMemoryCards({ record, status, config, switchHtml, filling = null }, esc) {
   return `
     <div class="sd-reader-mcard sd-reader-comic-memory">
       <div class="sd-reader-mcard-head"><i class="fa-solid fa-images"></i> 漫画识图</div>
-      <div class="sd-reader-mrow">
-        <span class="sd-reader-mrow-lab">阅读方向</span>
-        <select class="sd-reader-minput sd-reader-comic-direction">${COMIC_DIRECTIONS.map(([value, label]) => `<option value="${value}"${record.direction === value ? ' selected' : ''}>${label}</option>`).join('')}</select>
-      </div>
-      <div class="sd-reader-mstate sd-reader-comic-stat">${renderComicStat(status, { busy: filling?.batch })}</div>
+      <div class="sd-reader-mrow"><span class="sd-reader-mrow-lab">实时跟读</span>${switchHtml('sd-reader-comic-live', config.liveFollow)}</div>
+      <div class="sd-reader-mrow"><span class="sd-reader-mrow-lab">按批次识图并总结</span>${switchHtml('sd-reader-comic-batch', config.batchSummary)}</div>
+      <div class="sd-reader-mrow"><span class="sd-reader-mrow-lab">每批页数</span><input type="number" class="sd-reader-minput sd-reader-num-narrow sd-reader-comic-pages" min="1" max="8" step="1" value="${config.pagesPerBatch}"></div>
+      <div class="sd-reader-mstate sd-reader-comic-stat">${renderComicStat(status, { lastBatch: record.lastBatch, busy: filling?.batch })}</div>
       <div class="sd-reader-mactions">
         <button type="button" class="sd-reader-mbtn sd-reader-comic-fill${filling ? ' sd-btn-danger' : ''}"${filling || status.missing ? '' : ' disabled'}>${comicFillLabel(status, filling)}</button>
       </div>

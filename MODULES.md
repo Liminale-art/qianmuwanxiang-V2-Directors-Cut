@@ -36,10 +36,10 @@
 | `assets/tab-icons/` | 2 |
 | `bundle/` | 210 |
 | `evaluation/` | 2 |
-| `features/` | 665 |
+| `features/` | 667 |
 | `scripts/` | 160 |
 | `server/` | 67 |
-| `tests/` | 1114 |
+| `tests/` | 1116 |
 | `vendor/codemirror-6.44.4/` | 3 |
 | `vendor/foliate-js-78914aef/` | 4 |
 | `vendor/gifenc-1.0.3/` | 3 |

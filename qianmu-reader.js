@@ -33,7 +33,7 @@ export { zhConverter, ZH_MODES } from './features/reader/qianmu-reader-opencc.js
 export { applyReaderTocEdit, txtLineAt, tocEditToggle, bindTocEditor } from './features/reader/qianmu-reader-toc-edit.js';
 // R4 漫画：翻页不重建（单双页、跨页、缩放、条漫、裁白边）；导入时的 ComicInfo、方向与各页尺寸；设置抽屉里的漫画几行。
 export { createComicView } from './features/reader/qianmu-reader-comic-view.js';
-export { writeComicView } from './features/reader/qianmu-reader-comic-layout.js';
+export { resolveComicView, writeComicView } from './features/reader/qianmu-reader-comic-layout.js';
 export { comicImportExtras, comicInfoMarkup } from './features/reader/qianmu-reader-comic-book.js';
 // R5 AI 补缺：章节大纲、理大纲、人物卡、按情节问（读位硬截止）。
 export { createReaderAi } from './features/reader/qianmu-reader-ai-host.js';

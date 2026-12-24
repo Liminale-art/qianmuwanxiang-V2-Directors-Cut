@@ -245,7 +245,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
       plot: false,                  // 按情节问（R5）：检索已读内容代替整段可见正文
     },
     comic: {
-      visionApiProfileId: '',       // 漫画识图/对话图片共用的视觉模型：千幕预设 id；'custom'＝memory.vision* 里的自定义接口
+      visionApiProfileId: '',       // 漫画识图与对话图片的模型来源：空＝跟随对话 API；st／main／custom 或千幕预设 id
       pagesPerBatch: 3,             // 每批识别几页
       batchSummary: false,          // 按批次识图并总结：读过的页凑满一批就自动识别、记入伴读档案
       liveFollow: false,            // 实时跟读：对话时书友直接看到当前页（两个都关＝只看漫画，不识图）
@@ -272,9 +272,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
     // 伴读中心配置容器：伴读设定 / 记忆档案 / 注入状态 / 模型与接口。
     memory: {
       moreTab: 'setup',             // 面板当前 tab：setup | records | inject | api
-      // 对话 API：跟随 ST 当前连接（默认·最省）或走千幕预设方案（apiProfiles 里的一条）
+      // 对话 API：跟随 ST 当前连接（默认·最省），或 external：千幕当前设置／千幕预设／自定义
       dialogProvider: 'sillytavern',// sillytavern | external
-      dialogApiProfileId: '',       // external 时选用的千幕 API 预设 id（空＝仍回落跟随 ST）
+      dialogApiProfileId: '',       // external 时：空＝千幕当前 API 设置；custom＝下面的 dialog*；其余为千幕预设 id
       // 向量检索 embedding 接口（1C 可选档·关键词档零算力不需此）
       vectorEnabled: false,
       vectorApiUrl: '',
@@ -296,12 +296,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
       summaryModel: '',
       summaryModels: [],            // 拉取到的候选模型
       summaryProfiles: [],          // 总结接口预设 [{id,name,apiUrl,apiKey,model}]
-      // 识图接口：漫画·自动识图卡里选「自定义」时用（comic.visionApiProfileId === 'custom'）
-      visionApiUrl: '',
-      visionApiKey: '',
-      visionModel: '',
-      visionModels: [],
-      visionProfiles: [],           // 识图接口预设 [{id,name,apiUrl,apiKey,model}]
+      // 对话／幕伴小助手／漫画识图的「模型来源」选「自定义」时用的接口，字段形状与总结接口相同
+      ...Object.fromEntries(['dialog', 'assistant', 'vision'].flatMap(kind => [['ApiUrl', ''], ['ApiKey', ''], ['Model', ''], ['Models', []], ['Profiles', []]].map(([key, value]) => [kind + key, value]))),
       summaryTemperature: 1,        // 蒸馏温度（默认1）
       summaryMaxTokens: 30000,      // 最大输出（默认30000·0=不限）
       summaryContextChars: 100000,  // 每批送去总结的字数上限，含提示词（默认100000·0=不限·非 0 时不低于 2000；只会让批次变多，不截断）

@@ -235,3 +235,8 @@ test('a tap acts at once: no double-tap zoom, so the middle toggles the bar with
   assert.match(tap, /if \(zone\) turn\(st\.rtl \? -zone : zone\); else toggleBar\(\);/);
   assert.doesNotMatch(view, /setTimeout\([^)]*DOUBLE|pendingTap|TAP_ZOOM/, 'no tap is held back for a second tap');
 });
+
+test('the frame around the page layer keeps its height, or the clipped page shows blank', async () => {
+  const source = await (await import('node:fs/promises')).readFile(new URL('../features/reader/qianmu-reader-comic-view.js', import.meta.url), 'utf8');
+  assert.match(source, /\.qm-cv-frame\{height:100%;\}/); assert.match(source, /frame\.className = 'qm-cv-frame'/);
+});

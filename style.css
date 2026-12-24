@@ -1,6 +1,6 @@
 @import url('./features/text-collection/qianmu-text-collection-floor.css');
-@import url('./features/creative/qianmu-creative-social.css?v=1.59.727');
-@import url('./features/font/qianmu-font-library.css?v=1.59.727');
+@import url('./features/creative/qianmu-creative-social.css?v=1.59.728');
+@import url('./features/font/qianmu-font-library.css?v=1.59.728');
 
 /* ============================================================
    千幕 (Qianmu)
@@ -7160,10 +7160,6 @@ details.sd-reader-mcard > summary.sd-reader-mcard-head::after { content: '\f078'
 details.sd-reader-mcard[open] > summary.sd-reader-mcard-head::after { transform: rotate(180deg); }
 details.sd-reader-mcard > summary.sd-reader-mcard-head .sd-reader-inj-tag { margin-left: 0; }
 .sd-reader-mswitch { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-size: .78em; color: var(--sd-muted); font-weight: 400; cursor: pointer; }
-/* 单选（跟随 ST / 自定义） */
-.sd-reader-mradio { display: flex; flex-direction: column; gap: 6px; }
-.sd-reader-mradio-opt { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--sd-hairline); border-radius: 9px; cursor: pointer; font-size: .92em; }
-.sd-reader-mradio-opt.active { border-color: var(--sd-accent); background: var(--sd-glass); }
 /* 输入 */
 .sd-reader-mlab { font-size: .84em; color: var(--sd-muted); margin-top: 4px; }
 .sd-reader-minput { background: var(--sd-input-bg); color: var(--sd-text); border: 1px solid var(--sd-border); border-radius: 9px; padding: 8px 11px; font: inherit; font-size: .92em; width: 100%; box-sizing: border-box; }
@@ -7214,13 +7210,10 @@ details.sd-reader-mcard > summary.sd-reader-mcard-head .sd-reader-inj-tag { marg
 .sd-reader-mrow-lab { font-size: .84em; color: var(--sd-text); }
 /* 总结 API gen-params：温度/最大输出/上下文 一排三列（去说明·名称+框竖排·等宽均分） */
 .sd-reader-mrow-triple { display: flex; gap: 8px; margin-top: 8px; }
-.sd-reader-assistant-settings > summary { display: flex; align-items: center; gap: 10px; }
-.sd-reader-assistant-settings > summary > span { display: inline-flex; align-items: center; gap: 8px; }
 .sd-reader-assistant-clear-row { display: flex; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--sd-hairline); }
 .sd-reader-assistant-settings .sd-reader-assistant-history-clear { width: 100%; min-height: 38px; display: inline-flex; align-items: center; justify-content: center; padding: 8px 12px; border: 1px solid var(--sd-border); border-radius: 10px; background: var(--sd-glass-weak); color: var(--sd-text); cursor: pointer; font: inherit; font-size: .8em; line-height: 1.2; }
 .sd-reader-assistant-settings .sd-reader-assistant-history-clear:hover { color: var(--sd-accent); border-color: color-mix(in srgb, var(--sd-accent) 55%, var(--sd-border)); background: var(--sd-glass); }
-/* 漫画识图：记忆档案里的阅读方向与人物表 */
-.sd-reader-mrow .sd-reader-comic-direction { width: auto; margin-left: auto; }
+/* 漫画识图：记忆档案里的人物表 */
 .sd-reader-comic-castrow { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
 .sd-reader-comic-castrow .sd-reader-comic-cast-name { flex: 0 0 32%; min-width: 0; }
 .sd-reader-comic-castrow .sd-reader-comic-cast-look { flex: 1 1 0; min-width: 0; }
@@ -7423,7 +7416,6 @@ details.sd-reader-mcard > summary.sd-reader-mcard-head .sd-reader-inj-tag { marg
 .sd-reader-injrow-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .84em; color: var(--sd-text); }
 .sd-reader-anchorbar { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: .84em; }
 .sd-reader-anchorbar-lab { color: var(--sd-muted); flex: 0 0 auto; margin-right: 2px; }
-.sd-reader-vision-api { display: flex; flex-direction: column; gap: 8px; }
 .sd-reader-sm-row.is-located { animation: sd-reader-located 1.1s ease-in-out 2; }
 @keyframes sd-reader-located { 50% { box-shadow: 0 0 0 2px var(--sd-accent); } }
 

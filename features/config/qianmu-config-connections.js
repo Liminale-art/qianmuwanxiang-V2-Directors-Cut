@@ -36,7 +36,7 @@ const paths = [
   ['coread', 'assistant', 'apiProfileId'], ['coread', 'comic', 'visionApiProfileId'],
   ['proseAssistant', 'selection'],
   ['coread', 'memory', 'dialogProvider'], ['coread', 'memory', 'dialogApiProfileId'],
-  ...['vector', 'rerank', 'summary', 'vision'].flatMap(kind => ['ApiUrl', 'ApiKey', 'Model', 'Models', 'Profiles', 'ProfileSel'].map(suffix => ['coread', 'memory', kind + suffix])),
+  ...['vector', 'rerank', 'summary', 'dialog', 'assistant', 'vision'].flatMap(kind => ['ApiUrl', 'ApiKey', 'Model', 'Models', 'Profiles', 'ProfileSel'].map(suffix => ['coread', 'memory', kind + suffix])),
   ['coread', 'memory', 'vectorDimensions'],
   ['imagegen', 'connections'], ['imagegen', 'promptCompiler', 'apiProfileId'], ['imagegen', 'promptCompiler', 'connectionPresetId'],
 ];

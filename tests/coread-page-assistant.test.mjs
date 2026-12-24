@@ -35,16 +35,15 @@ assert.match(stageView, /const hidden = \(open\) => \(open \? ' aria-hidden="fal
 assert.match(source, /function coreadStopAssistant/);
 assert.match(source, /function coreadClearAssistantHistory/);
 assert.match(stageView, /但愿你能不期而然地同我一起/);
-assert.match(source, /<details class="sd-reader-mcard sd-reader-assistant-settings/);
+assert.match(source, /<div class="sd-reader-mcard sd-reader-assistant-settings/);
 assert.match(source, /幕伴小助手/);
 assert.match(source, /清空助手对话历史/, '助手设置卡必须使用清楚的文字按钮清空历史');
 assert.match(source, /<select class="sd-reader-minput sd-reader-assistant-history-mode">[\s\S]*?<\/select>[\s\S]*?<div class="sd-reader-assistant-clear-row">[\s\S]*?sd-reader-assistant-history-clear/, '清空助手历史按钮必须独占设置卡底部一行');
 assert.match(css, /\.sd-reader-assistant-settings \.sd-reader-assistant-history-clear[^}]*width:\s*100%[^}]*min-height:\s*38px[^}]*border:\s*1px solid/, '清空助手历史必须显示为卡片底部的通栏按钮');
-assert.match(source, /<label class="sd-reader-mlab">识图模型<\/label>/, '漫画与图片模型选择必须使用“识图模型”标题');
 
 // 模型必须可选择千幕已有 API 预设，且防剧透边界进入助手系统提示词。
-assert.match(source, /function assistantApiConn\(\)[\s\S]*?settings\.apiProfiles/);
-assert.match(source, /sd-reader-assistant-profile/);
+assert.match(source, /const coreadApiState = [^\n]*settings\.apiProfiles/);
+assert.match(source, /\$\{source\('assistant'\)\}/);
 assert.match(source, /不得透露、暗示或利用后文信息/);
 assert.match(source, /【用户选中的文字】/);
 assert.match(source, /【当前已读范围】/);

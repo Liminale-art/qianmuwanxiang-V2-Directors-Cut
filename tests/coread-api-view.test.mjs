@@ -68,10 +68,3 @@ test('summary card composes the actual shared controls in order and preserves ze
   for(const field of ['temp','maxtok','ctx'])assert.match(html,new RegExp('sd-reader-sum-'+field+'"[^>]*value="0"'));
   assert.equal(JSON.stringify(m),before);
 });
-
-test('the custom vision fields reuse the shared rows, escape the key and leave settings untouched',()=>{
-  const {c}=createCoreadApiFixture(),m=Object.freeze({visionApiUrl:'https://fixture.invalid/?a=1&b=2',visionApiKey:'k"<&',visionModel:'eye',visionProfiles:Object.freeze([{id:'p',name:'P'}]),visionProfileSel:'p'});
-  const html=c.renderVisionApiFields(m);
-  assert.match(html,/sd-reader-vision-apikey" type="password"[^>]*value="k&quot;&lt;&amp;"/);assert.match(html,/a=1&amp;b=2/);
-  assert.match(html,/value="eye" selected/);assert.equal((html.match(/data-kind="vision"/g)||[]).length,6);
-});

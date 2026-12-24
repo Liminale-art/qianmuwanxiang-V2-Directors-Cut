@@ -25,6 +25,7 @@ const SHOW_WAIT_MS = 400;     // 没预载过的那屏最多等多久图再换�
 const FALLBACK = { w: 1000, h: 1414 };
 
 const SHEET = `:host{display:block;height:100%;}
+.qm-cv-frame{height:100%;}
 .qm-cv{position:relative;width:100%;height:100%;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
 .qm-cv-spread{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;}
 .qm-cv-spread.qm-anim{transition:transform .18s ease-out;}
@@ -60,6 +61,7 @@ export function createComicView(opts) {
   style.textContent = SHEET;
   root.appendChild(style);
   const frame = document.createElement('div');
+  frame.className = 'qm-cv-frame';   // 要有高度：翻页那层按它取满屏并裁掉溢出，没有高度整页都会被裁没
   root.appendChild(frame);
 
   let st = resolveComicView(opts.state?.(), { declaredDir: book.dir, sizes: [], wide: false });
