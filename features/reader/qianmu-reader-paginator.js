@@ -189,5 +189,7 @@ export function layoutCss(layout = {}) {
   // 竖排时图不能大过一页：书里常写死 width（如 900px），竖排时宽是块方向，max-width:100% 拦不住，
   // 图会伸出页框左边被裁掉。放在底层并加 !important（层叠里底层的 !important 压过书的样式，含书自己的 !important），只限尺寸上限。
   const cap = writing === 'horizontal-tb' ? '' : '@layer qm-base{.qm-paged img{max-width:var(--qm-page-w) !important;max-height:var(--qm-page-h) !important;}}';
-  return `${cap}@layer qm-user{.qm-unit{writing-mode:${writing};}.qm-unit :where(.qm-html,.qm-body){writing-mode:inherit;}}`;
+  // 分页时一行也可以单独留在页首或页尾：默认的「至少两行」会把整行推到下一页，页底空出一截
+  const fill = '@layer qm-base{.qm-paged .qm-unit,.qm-paged .qm-unit *{orphans:1 !important;widows:1 !important;}}';
+  return `${cap}${fill}@layer qm-user{.qm-unit{writing-mode:${writing};}.qm-unit :where(.qm-html,.qm-body){writing-mode:inherit;}}`;
 }

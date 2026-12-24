@@ -136,7 +136,10 @@ async function openDB() {
     req.onsuccess = () => {
       const db = req.result;
       // 以后别的标签页要升级时，这边主动让出连接，免得挡住它；下次用到时按新版本重开。
-      db.onversionchange = () => { db.close(); if (dbPromises.get(name) === dbPromise) dbPromises.delete(name); };
+      const forget = () => { if (dbPromises.get(name) === dbPromise) dbPromises.delete(name); };
+      db.onversionchange = () => { db.close(); forget(); };
+      db.onclose = forget;   // 浏览器自己断开（存储进程重启、切后台被回收）：下次用到时重开
+      dbPromise.opened = db;
       resolve(db);
     };
     // 被挡住时请求仍在等，其他标签页关掉后会自己继续；这里只通知宿主。
@@ -160,7 +163,26 @@ function reqP(request) {
 
 async function store(name, mode) {
   const db = await openDB();
-  return db.transaction(name, mode).objectStore(name);
+  try { return db.transaction(name, mode).objectStore(name); }
+  catch (error) {
+    if (!connectionLost(error)) throw error;
+    dropConnection(db);
+    return (await openDB()).transaction(name, mode).objectStore(name);
+  }
+}
+// 连接已断（不是数据有问题）：扔掉这条连接重开一次就好。
+const connectionLost = (error) => error?.name === 'InvalidStateError' || error?.name === 'UnknownError';
+function dropConnection(db) {
+  dbPromises.forEach((promise, name) => { if (promise.opened === db) dbPromises.delete(name); });
+  try { db.close(); } catch (_) {}
+}
+// 只读一条：读到一半断线时重来一次。
+async function readOne(name, key) {
+  try { return await reqP((await store(name, 'readonly')).get(key)); }
+  catch (error) {
+    if (!connectionLost(error)) throw error;
+    return reqP((await store(name, 'readonly')).get(key));
+  }
 }
 
 // ── 音频缓存 ──────────────────────────────────────────────
@@ -938,8 +960,7 @@ export async function putReaderImage(bookId, n, blob) {
 }
 
 export async function getReaderImage(bookId, n) {
-  const s = await store(STORE_IMAGES, 'readonly');
-  return reqP(s.get(imageKey(bookId, n)));
+  return readOne(STORE_IMAGES, imageKey(bookId, n));
 }
 
 export async function deleteReaderImage(bookId, n) {
@@ -990,8 +1011,7 @@ export async function deleteReaderImages(bookId) {
 // 原样存取，不改 updatedAt：它是账户镜像判断「哪边改过」的依据，由调用方在改动时写。
 
 export async function getReaderNotes(bookId) {
-  const s = await store(STORE_READER_NOTES, 'readonly');
-  return reqP(s.get(String(bookId)));
+  return readOne(STORE_READER_NOTES, String(bookId));
 }
 
 export async function putReaderNotes(bookId, record) {

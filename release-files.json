@@ -472,6 +472,7 @@
     "features/reader/qianmu-reader-identity-view.js",
     "features/reader/qianmu-reader-center-view.js",
     "features/reader/qianmu-reader-panel-view.js",
+    "features/reader/qianmu-reader-bookedit-view.js",
     "features/reader/qianmu-reader-library-view.js",
     "features/reader/qianmu-reader-package.js",
     "features/character/qianmu-user-identity.js",

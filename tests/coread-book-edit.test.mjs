@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {htmlEscape} from '../qianmu-storyboard-utils.js';
+import {htmlEscape,readerCoverPlaceholder} from '../qianmu-storyboard-utils.js';
+import {bookEditMarkup,bindBookEdit,readBookEdit} from '../features/reader/qianmu-reader-bookedit-view.js';
 import {normalizeTags,shelfTags} from '../features/reader/qianmu-reader-shelf.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 
@@ -11,14 +12,14 @@ function fixture(mode='popup') {
   const fields={title:{value:' New '},author:{value:' Author '},collection:{value:'folder'}};
   let answer,finish,guard;const writes=[],notices=[],saves=[];
   const c=vm.createContext({settings:{enabled:true,coread:data},MODAL_ID:'modal',RUNTIME_LOCK_KEY:'runtime',runtime:{},coreadOpenRequestId:0,
-    htmlEscape,normalizeTags,shelfTags,MODULE_NAME:'fixture',COREAD_BOOK_ACCEPT:'.txt',coreadImportNewBook:async()=>true,console:{warn:()=>{}},toast:(...args)=>notices.push(args),saveSettings:()=>saves.push('save'),
+    htmlEscape,normalizeTags,shelfTags,bookEditMarkup,bindBookEdit,readBookEdit,readerCoverPlaceholder,applyQianmuIcons:()=>{},coreadTagColor:()=>'#888888',loadShelfCovers:async()=>{},MODULE_NAME:'fixture',COREAD_BOOK_ACCEPT:'.txt',coreadImportNewBook:async()=>true,console:{warn:()=>{}},toast:(...args)=>notices.push(args),saveSettings:()=>saves.push('save'),
     document:{getElementById:()=>modal,createElement:()=>({querySelector:s=>fields[s.split('-').at(-1)]})},
     ctx:()=>mode==='popup'?{POPUP_TYPE:{CONFIRM:1},Popup:class{show(){return new Promise(r=>answer=r);}}}:{},
     promptInput:()=>new Promise(r=>answer=r),
     blobStore:{updateBookMetadata:(id,patch,options)=>{writes.push({id,patch});guard=options.isCurrent;return new Promise((resolve,reject)=>finish={resolve,reject});}}
   });
   c.coread=()=>c.settings.coread;
-  vm.runInContext(['coreadBookMeta','coreadCollections','coreadCollectionForBook','coreadMoveBooksToCollection','coreadCaptureCollectionMutation','allLibraryTags','coreadEditBookInfo'].map(section).join('\n'),c);
+  vm.runInContext(['coreadShowPopup','coreadBookMeta','coreadCollections','coreadCollectionForBook','coreadMoveBooksToCollection','coreadCaptureCollectionMutation','allLibraryTags','coreadEditBookInfo'].map(section).join('\n'),c);
   return {c,data,page,fields,writes,notices,saves,answer:v=>answer(v),get finish(){return finish;},get guard(){return guard;}};
 }
 const tick=async()=>{await Promise.resolve();await Promise.resolve();};
@@ -80,4 +81,13 @@ test('cancel and empty title do not start a storage update',async()=>{
 test('settings scheduling failure reports partial completion, not an all-saved success',async()=>{
   const f=fixture(),{pending}=await submit(f);f.c.saveSettings=()=>{throw Error('host unavailable');};f.finish.resolve({status:'updated'});
   assert.equal(await pending,false);assert.equal(f.notices.at(-1)[1],'warning');assert.match(f.notices.at(-1)[0],/书架.*保存/);
+});
+
+test('book panel markup escapes values, offers only unused tags and hides re-import for comics',()=>{
+  const tools={esc:htmlEscape,color:()=>'#112233',placeholder:readerCoverPlaceholder};
+  const model={id:'b<',title:'<t>',author:'"a"',hasCover:true,stat:'8 章',tags:['旧'],allTags:['旧','新<'],collections:[{id:'c',name:'<c>'}],collectionId:'c',accept:'.txt'};
+  const html=bookEditMarkup(model,tools);
+  assert.doesNotMatch(html,/<t>|<c>|新<"/);assert.match(html,/value="c" selected/);
+  assert.match(html,/sd-reader-tagchip" data-tag="旧"/);assert.match(html,/<button type="button" data-tag="新&lt;">/);assert.doesNotMatch(html,/<button type="button" data-tag="旧">/);
+  assert.match(html,/type="file"/);assert.doesNotMatch(bookEditMarkup({...model,accept:''},tools),/type="file"/);
 });

@@ -37,6 +37,7 @@ export function renderCoreadLibraryBookView(book, viewMode, collectionId, {htmlE
         <div class="sd-reader-card-grid-tools">
           <button class="sd-reader-card-edit" data-book="${htmlEscape(book.id)}" title="编辑书籍信息"><i class="fa-solid fa-pen"></i></button>
           ${collectionId ? `<button class="sd-reader-collection-remove-book" data-book="${htmlEscape(book.id)}" title="移出当前合集"><i class="fa-solid fa-folder-minus"></i></button>` : ''}
+          <button class="sd-reader-card-del" data-book="${htmlEscape(book.id)}" title="删除"><i class="fa-solid fa-trash"></i></button>
         </div>
       </div>
     </div>`;

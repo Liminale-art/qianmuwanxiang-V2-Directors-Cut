@@ -428,7 +428,7 @@ test('follow-reading stays off when disabled, unconfigured, busy or not yet load
   const none = comicFixture({ current: 5 });
   await none.open(); none.state.conn = null;
   await none.c.coreadComicAuto(); await none.c.coreadComicAuto(); await none.c.coreadComicAuto();
-  assert.equal(none.calls.length, 0); assert.equal(none.toasts.length, 1, 'one hint per book open, not one per page');
+  assert.equal(none.calls.length, 0); assert.equal(none.toasts.length, 0, 'reading a comic without a vision model is normal, so nothing is said');
   none.state.conn = { model: 'vision' };
   await none.c.coreadComicAuto();
   assert.equal(none.calls.length, 1, 'works as soon as a connection is chosen');

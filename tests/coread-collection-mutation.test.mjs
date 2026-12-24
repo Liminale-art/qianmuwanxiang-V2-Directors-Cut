@@ -13,11 +13,11 @@ function fixture() {
     document:{getElementById:()=>modal},promptInput:()=>new Promise(r=>resolve=r),confirmDialog:()=>new Promise(r=>resolve=r),
     uid:()=> 'new-folder',saveSettings:()=>calls.push('save'),toast:(...args)=>notices.push(args)});
   c.coread=()=>c.settings.coread;
-  const names=['coreadCaptureCollectionMutation','coreadBookMeta','coreadCollections','coreadMoveBooksToCollection','coreadCreateCollection','coreadRenameCollection','coreadDissolveCollection','coreadChooseCollectionForBooks'];
-  vm.runInContext(names.map(section).join('\n'),c);
+  const names=['coreadShowPopup','coreadDraftOpen','coreadBeginCollection','coreadCaptureCollectionMutation','coreadBookMeta','coreadCollections','coreadMoveBooksToCollection','coreadCreateCollection','coreadRenameCollection','coreadDissolveCollection','coreadChooseCollectionForBooks'];
+  vm.runInContext(names.map(section).join('\n'),c);c.applyQianmuIcons=()=>{};
   return {c,data,page,modal,calls,notices,answer:value=>resolve(value)};
 }
-const start=(f,action)=>f.c['coread'+action+'Collection'](action==='Create'?'':'folder');
+const start=(f,action)=>f.c['coread'+action+'Collection']('folder');
 
 test('rename writes the current collection even when normalization rebuilt its object',async()=>{
   const f=fixture(),pending=start(f,'Rename'),old=f.data.collections[0];
@@ -63,23 +63,25 @@ test('delayed choices reject changed owners, pages and selected book membership 
   }
 });
 
-test('nested create retains the original book selection guard through every prompt',async()=>{
-  for(const mode of ['popup','fallback','empty'])for(const change of ['none','settings','page','removed','moved']){
-    const f=choiceFixture(mode);if(mode==='empty')f.data.collections=[];
-    f.field.value='__new__';const pending=f.c.coreadChooseCollectionForBooks(['book']);
-    if(mode==='popup')f.choose(true);if(mode==='fallback')f.answer('Fresh');
-    await new Promise(r=>setImmediate(r));
-    if(change==='settings')f.c.settings={enabled:true,coread:f.data};if(change==='page')f.page.isConnected=false;
-    if(change==='removed')f.data.books=[];
-    if(change==='moved'){f.data.collections=[{id:'other',name:'Other',bookIds:['book'],createdAt:3,updatedAt:3}];}
-    const before=JSON.stringify(f.data);f.answer('Fresh');const result=await pending;
-    if(change==='none'){assert.equal(result,true,mode);assert.equal(f.data.collections.at(-1).name,'Fresh');assert.equal(f.data.collections.at(-1).bookIds[0],'book');assert.deepEqual(f.calls,['save','save']);}
-    else{assert.equal(result,false,mode+':'+change);assert.equal(JSON.stringify(f.data),before);assert.deepEqual(f.calls,[]);}
+test('choosing a new collection opens the shelf draft with the selected books and writes nothing yet',async()=>{
+  for(const mode of ['popup','empty']){
+    const f=choiceFixture('popup');if(mode==='empty'){f.data.collections=[];f.data.libCollectionId='';}
+    f.field.value='__new__';const before=JSON.stringify(f.data),pending=f.c.coreadChooseCollectionForBooks(['book']);
+    if(mode==='popup')f.choose(true);
+    assert.equal(await pending,true,mode);assert.deepEqual([...f.c.coreadDraftOpen().ids],['book']);
+    assert.equal(JSON.stringify(f.data),before,mode);assert.deepEqual(f.calls,[],mode);
+    f.c.settings={enabled:true,coread:structuredClone(f.data)};
+    assert.equal(f.c.coreadDraftOpen(),null,'a draft never survives into another account shelf');
   }
 });
 
+test('create takes the chosen books out of their old collection, ignores vanished ones and saves once',()=>{
+  const f=fixture(),made=f.c.coreadCreateCollection(' Fresh ',['book','gone']);
+  assert.equal(made.name,'Fresh');assert.deepEqual([...made.bookIds],['book']);assert.equal(f.data.collections[0].bookIds.length,0);assert.deepEqual(f.calls,['save']);
+});
+
 test('late collection consent cannot write into replaced settings or another page',async()=>{
-  for(const action of ['Create','Rename','Dissolve'])for(const change of ['settings','coread','disabled','runtime','stopped','navigation','detached','hidden','closed']){
+  for(const action of ['Rename','Dissolve'])for(const change of ['settings','coread','disabled','runtime','stopped','navigation','detached','hidden','closed']){
     const f=fixture(),pending=start(f,action);
     if(change==='settings')f.c.settings={enabled:true,coread:f.data};
     if(change==='coread')f.c.settings.coread={books:[],collections:[],libCollectionId:''};
@@ -88,7 +90,7 @@ test('late collection consent cannot write into replaced settings or another pag
     if(change==='navigation')f.c.coreadOpenRequestId++;
     if(change==='detached')f.page.isConnected=false;if(change==='hidden')f.page.hidden=true;if(change==='closed')f.modal.open=false;
     const before=JSON.stringify([f.data,f.c.settings.coread]);f.answer(action==='Dissolve'?true:'Changed');
-    assert.equal(await pending,action==='Create'?null:false,action+':'+change);
+    assert.equal(await pending,false,action+':'+change);
     assert.equal(JSON.stringify([f.data,f.c.settings.coread]),before,action+':'+change);
     assert.deepEqual(f.calls,[],action+':'+change);assert.deepEqual(f.notices,[],action+':'+change);
   }
@@ -106,18 +108,22 @@ test('changed collection must not be renamed or dissolved using outdated consent
 });
 
 test('current create and dissolve save once while preserving book data',async()=>{
-  const f=fixture(),books=JSON.stringify(f.data.books),pending=start(f,'Create');f.answer(' New folder ');
-  assert.equal((await pending).name,'New folder');assert.equal(f.data.collections.length,2);assert.deepEqual(f.calls,['save']);
+  const f=fixture(),books=JSON.stringify(f.data.books);
+  assert.equal(f.c.coreadCreateCollection(' New folder ').name,'New folder');assert.equal(f.data.collections.length,2);assert.deepEqual(f.calls,['save']);
   const removed=start(f,'Dissolve');f.c.coreadCollections();f.answer(true);
   assert.equal(await removed,true);assert.equal(f.data.libCollectionId,'');assert.equal(f.data.collections.length,1);
   assert.equal(JSON.stringify(f.data.books),books);assert.deepEqual(f.calls,['save','save']);
 });
 
 test('cancel, blank names and duplicate names preserve collections without saving',async()=>{
-  for(const action of ['Create','Rename'])for(const answer of [null,'  ','NEW']){
+  for(const name of ['  ','NEW']){
+    const f=fixture();f.data.collections.push({id:'other',name:'New',bookIds:[],createdAt:2,updatedAt:2});const before=JSON.stringify(f.data);
+    assert.equal(f.c.coreadCreateCollection(name,['book']),null);assert.equal(JSON.stringify(f.data),before);assert.deepEqual(f.calls,[]);assert.equal(f.notices[0][1],'warning');
+  }
+  for(const action of ['Rename'])for(const answer of [null,'  ','NEW']){
     const f=fixture();f.data.collections.push({id:'other',name:'New',bookIds:[],createdAt:2,updatedAt:2});
     const pending=start(f,action),before=JSON.stringify(f.data);f.answer(answer);
-    assert.equal(await pending,action==='Create'?null:false);assert.equal(JSON.stringify(f.data),before);assert.deepEqual(f.calls,[]);
+    assert.equal(await pending,false);assert.equal(JSON.stringify(f.data),before);assert.deepEqual(f.calls,[]);
   }
   const f=fixture(),pending=start(f,'Dissolve'),before=JSON.stringify(f.data);f.answer(false);
   assert.equal(await pending,false);assert.equal(JSON.stringify(f.data),before);assert.deepEqual(f.calls,[]);

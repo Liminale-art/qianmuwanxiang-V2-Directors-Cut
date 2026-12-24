@@ -141,7 +141,12 @@ export function createComicView(opts) {
       if (st.crop && measureCrop(n, el)) changed = true;
       if (changed) scheduleReplan();
       return el;
-    })().catch(error => { onError(error); return null; });
+    })().catch(error => {
+      onError(error);
+      // 没取到的不留着：下次翻到这一页会重取
+      if (imgs.get(n) === rec) { if (rec.url) URL.revokeObjectURL(rec.url); imgs.delete(n); }
+      return null;
+    });
     return rec.job;
   }
   function release(n) {

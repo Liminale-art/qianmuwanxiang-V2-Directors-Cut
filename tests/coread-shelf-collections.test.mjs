@@ -26,7 +26,7 @@ assert.match(shelf, /sd-reader-batch-collect" title="归入合集" disabled>归�
 assert.match(shelf, /sd-reader-collection-remove-book/, '合集内必须支持移出指定书籍');
 
 const binding = source.slice(source.indexOf('function bindLibraryBookDrag'), source.indexOf('function bindReaderStageEvents'));
-assert.match(binding, /coreadCreateCollection[\s\S]*coreadRenameCollection[\s\S]*coreadDissolveCollection/, '书架必须绑定新建、重命名与解散合集操作');
+assert.match(binding, /bindCollectionDraft[\s\S]*coreadCreateCollection[\s\S]*coreadRenameCollection[\s\S]*coreadDissolveCollection/, '书架必须绑定新建、重命名与解散合集操作');
 assert.match(binding, /coreadChooseCollectionForBooks/, '批量整理必须调用统一的合集归类逻辑');
 assert.match(binding, /function bindLibraryBookDrag[\s\S]*setTimeout\(activate, 380\)[\s\S]*pointermove[\s\S]*pointerup/, '封面模式必须以 Pointer Events 支持双端长按拖放');
 assert.match(binding, /sd-reader-collection-drop-target[\s\S]*coreadMoveBooksToCollection/, '拖放命中合集必须提供反馈并执行统一归类逻辑');
@@ -37,7 +37,7 @@ assert.match(css, /sd-reader-collection-cover[\s\S]*grid-template-columns:\s*rep
 assert.match(css, /sd-reader-collection-head[\s\S]*sd-reader-collection-back/, '合集层级标题必须具备完整样式');
 assert.match(css, /sd-reader-book-drag-ghost[\s\S]*sd-reader-collection-drop-target|sd-reader-collection-drop-target[\s\S]*sd-reader-book-drag-ghost/, '长按拖放必须提供拖动预览与投放高亮');
 
-assert.match(source, /promptInput\('新建书架合集', '', defaultName\)/, '新建合集弹窗不得显示重复字段说明');
+assert.doesNotMatch(source, /promptInput\('新建书架合集'/, '新建合集在书架里就地填写，不弹窗');
 assert.match(source, /仅书目信息会随千幕配置同步，书籍内容须选择原书文件重新导入。/, '跨端缺书提示必须使用精简准确文案');
 assert.doesNotMatch(source, /也可稍后通过伴读数据打包完成迁移/, '跨端缺书弹窗不得继续展示旧迁移说明');
 

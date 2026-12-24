@@ -7,7 +7,7 @@ test('book cards retain mode-specific controls, progress bounds and collection r
   const {c}=createLibraryFixture();
   for(const mode of ['grid','list'])for(const collection of ['','collection'])for(const progress of [undefined,-10,120,12.5]){
     const b=book('one',{progress}),before=JSON.stringify(b),html=c.renderLibraryBookItem(b,mode,collection);
-    assert.match(html,/sd-reader-card-edit/);assert.equal(html.includes('sd-reader-card-del'),mode==='list');
+    assert.match(html,/sd-reader-card-edit/);assert.match(html,/sd-reader-card-del/);
     assert.equal(html.includes('sd-reader-book-check'),mode==='list');assert.equal(html.includes('sd-reader-collection-remove-book'),!!collection);
     assert.ok(html.includes('>'+Math.max(0,Math.min(100,progress||0))+'%</span>'));
     assert.ok(html.includes('8章 · '+Number(1234).toLocaleString()+'字'));assert.equal(JSON.stringify(b),before);
@@ -94,4 +94,14 @@ test('开着聊天时「＋」展开成两项，仍只有一个原生文件控�
   assert.match(html,/<button type="button" class="sd-reader-import-fab sd-reader-import-more"[^>]*aria-expanded="false"/);
   assert.match(html,/sd-reader-import-menu" hidden>[^]*导入文件<input type="file"[^]*sd-reader-import-chat">当前聊天</);
   assert.equal((html.match(/type="file"/g)||[]).length,1);
+});
+
+test('creating a collection happens inside the shelf: name field, count, cancel and confirm; names are escaped',()=>{
+  const {c,data}=createLibraryFixture();data.books=[book('one')];
+  assert.doesNotMatch(c.renderLibraryView(),/sd-reader-newcol|is-picking/);
+  for(const mode of ['grid','list']){
+    data.libViewMode=mode;data.draft={name:'<b>',ids:new Set(['one'])};const html=c.renderLibraryView();
+    assert.match(html,/sd-reader-lib-(?:grid|list) is-picking/);assert.match(html,/sd-reader-newcol-name[^>]*value="&lt;b&gt;"/);
+    assert.match(html,/sd-reader-newcol-count[^>]*>1 本</);assert.match(html,/sd-reader-newcol-cancel[^]*sd-reader-newcol-ok/);
+  }
 });
