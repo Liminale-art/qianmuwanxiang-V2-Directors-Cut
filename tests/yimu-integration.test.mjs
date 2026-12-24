@@ -1432,3 +1432,31 @@ test('a finished automatic slice round and a new stage each tell Qianmu once; a 
     assert.equal(events.at(-1).redo, true);
     assert.equal(events.filter(event => event.kind === 'slice').length, 1);
 });
+
+// 2026-12-24：正文没动，全部切片却提示「正文发生变化」。ST 重载同一个聊天时楼层会短暂清空。
+test('an empty chat during a reload never marks the slices as changed', async t => {
+    const f = await fixture(t);
+    await f.enable(); await f.flush();
+    assert.equal((await f.api.read(binding)).document.entries[0].status, 'active');
+    const saved = f.context.chat; f.context.chat = [];
+    await f.controller.refresh({quiet: true}); await f.flush();
+    f.context.chat = saved;
+    await f.controller.refresh({quiet: true}); await f.flush();
+    assert.equal((await f.api.read(binding)).document.entries[0].status, 'active');
+    assert.deepEqual(f.controller.state.invalidSourceIds, []);
+});
+
+test('slices marked by mistake come back on their own; really edited floors stay marked', async t => {
+    const f = await fixture(t);
+    await f.enable(); await f.flush();
+    const entry = (await f.api.read(binding)).document.entries[0];
+    const mark = id => f.api.change(binding, {id, type: 'invalidate', entries: [{id: entry.id, revision: entry.revision}]});
+    await mark('mistake_1');
+    assert.equal((await f.api.read(binding)).document.entries[0].status, 'invalid');
+    await f.controller.refresh({quiet: true}); await f.flush();
+    assert.equal((await f.api.read(binding)).document.entries[0].status, 'active');
+    f.context.chat[1] = {...f.context.chat[1], mes: '这一层真的改了。'}; await f.writeChat(f.context.chat);
+    await f.controller.refresh({quiet: true}); await f.flush();
+    await f.controller.refresh({quiet: true}); await f.flush();
+    assert.equal((await f.api.read(binding)).document.entries[0].status, 'invalid');
+});

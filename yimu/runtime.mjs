@@ -450,8 +450,12 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 state.snapshot = live;
                 adopt(snapshot.binding, data);
                 if (state.document?.revision === 0 && !state.document.entries.length) void offerBranch(snapshot.binding);
-                const inspection = await inspectSources(state.document, live.messages);
-                for (const entry of state.document.entries) {
+                // ST 重载同一个聊天时有一瞬间聊天是空的：那时什么都不判，否则全部切片会被当成「正文变化」存下来（12-24 查实）。
+                const readable = live.messages.length > 0;
+                if (!readable) state.invalidSourceIds = [];
+                const inspection = readable ? await inspectSources(state.document, live.messages) : { hashes: [], invalid: [] };
+                // 服务端这次没读到聊天文件时（正赶上保存），它给的名单不作数，不能存成失效。
+                if (readable && data.sourceAvailable) for (const entry of state.document.entries) {
                     if (state.invalidSourceIds.includes(entry.id) && entry.status === 'active' && !inspection.invalid.some(i => i.id === entry.id)) inspection.invalid.push({ id: entry.id, revision: entry.revision });
                 }
                 if (ticket !== sequence || disposed) return;
@@ -459,6 +463,16 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                     // Invalidations are persisted independently; an error still excludes them at injection time.
                     try { await change(snapshot.binding, { id: id(), type: 'invalidate', entries: inspection.invalid }); }
                     catch (error) { state.error = error.message; }
+                }
+                // 先前误标的：原文指纹其实还对得上的切片，按「确认切片」恢复（服务端照样核对原文），不用用户逐条点。
+                if (readable && data.sourceAvailable && probe && !generating) {
+                    const matched = state.document.entries.filter(entry => entry.kind === 'summary' && !entry.origin && entry.status === 'invalid'
+                        && sourceMatches(entry.source, inspection.hashes)).sort((a, b) => a.source.start - b.source.start);
+                    for (const entry of matched) {
+                        if (ticket !== sequence || disposed) return;
+                        try { await change(snapshot.binding, { id: id(), type: 'entry', action: 'acceptSource', entryId: entry.id, expectedRevision: entry.revision, hashes: [...entry.source.hashes] }); }
+                        catch (error) { console.warn('[忆幕] 误标的切片没有恢复：', error?.message || error); break; }
+                    }
                 }
                 // 回复被删掉了（删楼、删一页滑动、重新生成前删掉最后一层）：那些回复里写下的心迹与存照一并撤回，挪了位置的认回新楼层。
                 // 只在 ST 真的发出删楼之后做，并且聊天已经读进来：ST 重载同一个聊天时有一瞬间聊天是空的，

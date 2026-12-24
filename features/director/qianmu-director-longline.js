@@ -2,7 +2,7 @@
 // 单独一次请求，很少动：没有长线时、每隔几次推演、导演意图的文字改过之后、用户手动「重整长线」。
 // 每一版记着正文落点（与幕后账本同一种锚点）：删楼、重新生成或换最后一楼的滑页让落点对不上时，那一版不算，退回更早的一版。
 // 纯函数：不读写 ST、不调模型、不碰界面。
-import { ledgerAnchor, ledgerAnchorHolds, storyRows, foldAffair, isOpenAffair, normalizeLedger } from './qianmu-director-ledger.js?v=1.59.725';
+import { ledgerAnchor, ledgerAnchorHolds, storyRows, foldAffair, isOpenAffair, normalizeLedger } from './qianmu-director-ledger.js?v=1.59.726';
 import { CREATIVE_IDENTITY } from '../creative/qianmu-creative-prompts.js?v=1.59.484';
 
 export const LONGLINE_KEEP = 6;
