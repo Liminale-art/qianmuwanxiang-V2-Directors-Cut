@@ -4,7 +4,8 @@
 // 统计＝累计与分析（总数、阅读日历、时段与星期、速度与读完用时、划线笔记、排行、印记、逐年）。两边不重复。印记只有文字。
 // 2026-12-21（用户）：首页与统计页按样图与可读性重排——表盘照收音机样图铺满卡片、月历方格与年月小窗、统计页两栏、
 // 热力格定大小、时段与星期重画、书与书友只露六行、印记排成印章。统计页的小交互由 bindReaderStats 处理。
-import { heatCells, durationText, dayKey, zoneShift } from '../usage/qianmu-usage-tracker.js?v=1.59.730';
+import { shelfLeans, leanRoom, openWidth, moveShelf, BOOK } from './qianmu-reader-shelf-motion.js';
+import { heatCells, durationText, dayKey, zoneShift } from '../usage/qianmu-usage-tracker.js?v=1.59.731';
 import { READER_MARKS } from './qianmu-reader-marks.js';
 
 export const READER_PAGES = Object.freeze([
@@ -235,21 +236,22 @@ export function spineThickness(book) {
 }
 /**
  * 读过的书：一本本立着露出书脊，点一本就转过来露出封面（立体的一本书：书脊、封面、书口），点别处合上。
- * 书脊的底色取自封面最左边那一条（就是封面包到书脊上的那一截），模糊开；没有封面时按书名取一个颜色。字色按那一条的明暗定（bindReaderHome 里量）。
+ * 书脊的底色取自封面最左边那一条（就是封面包到书脊上的那一截），翻过来稍微拉宽；没有封面时按书名取一个颜色。字色按那一条的明暗定（bindReaderHome 里量）。
  */
 export function renderSpines(summary, { span = 'week', esc, cover = () => '', books = new Map() } = {}) {
     const ids = booksIn(summary, span).filter(id => books.has(id));
     const tabs = Object.entries(SPAN_NAMES).map(([id, name]) => `<button type="button" data-span="${id}" aria-pressed="${id === span}">${name}</button>`).join('');
-    const spine = id => { const book = books.get(id), item = summary.books.find(entry => entry.id === id);
+    const leans = shelfLeans(ids);
+    const spine = (id, i) => { const book = books.get(id), t = spineThickness(book), lean = leans[i], item = summary.books.find(entry => entry.id === id);
         const strip = book.hasCover ? `<img class="sd-reader-cover-img sd-coread-b3d-strip" data-cover="${esc(id)}" alt="">` : '';
-        return `<button type="button" class="sd-coread-spine" data-spine="${esc(id)}" style="--h:${hue(book.title)};--t:${spineThickness(book)}px" aria-label="${esc(book.title || '未命名')}" aria-expanded="false">
+        return `<button type="button" class="sd-coread-spine" data-spine="${esc(id)}" ${lean > 0 ? ' data-lean="right"' : ''} style="--h:${hue(book.title)};--t:${t}px;--ow:${openWidth(t)}px;--s:${(t * BOOK.slice / BOOK.w).toFixed(3)}${lean ? `;--lean:${lean}deg;--room:${leanRoom(lean)}px` : ''}" aria-label="${esc(book.title || '未命名')}" aria-expanded="false">
           <span class="sd-coread-b3d">
             <span class="sd-coread-b3d-spine">${strip}<span class="sd-coread-spine-title">${esc(book.title || '未命名')}</span>${item?.done ? '<i class="fa-solid fa-check"></i>' : ''}</span>
             <span class="sd-coread-b3d-cover">${cover(book)}</span>
             <span class="sd-coread-b3d-edge"></span>
           </span></button>`; };
     return `<div class="sd-coread-span">${tabs}</div>
-      ${ids.length ? `<div class="sd-coread-spines">${ids.map(spine).join('')}</div><div class="sd-coread-dayinfo sd-coread-spine-note" aria-live="polite" hidden></div>` : `<p class="sd-coread-spine-empty">${SPAN_NAMES[span]}还没读书</p>`}`;
+      ${ids.length ? `<div class="sd-coread-spines">${ids.map(spine).join('')}</div><div class="sd-coread-spine-fold"><div><div class="sd-coread-dayinfo sd-coread-spine-note" aria-live="polite"></div></div></div>` : `<p class="sd-coread-spine-empty">${SPAN_NAMES[span]}还没读书</p>`}`;
 }
 /** 翻开那本书下面的小字：书名、一共读了多久一行；字数、进度或读完是小标签。 */
 export function spineNoteHtml(book, item, esc) {
@@ -415,7 +417,7 @@ export function stripTone(img, doc = img?.ownerDocument) {
         const canvas = doc.createElement('canvas'), w = 4, h = 16;
         canvas.width = w; canvas.height = h;
         const g = canvas.getContext('2d', { willReadFrequently: true });
-        g.drawImage(img, 0, 0, Math.max(1, img.naturalWidth * 0.1), img.naturalHeight, 0, 0, w, h);
+        g.drawImage(img, 0, 0, Math.max(1, img.naturalWidth / BOOK.slice), img.naturalHeight, 0, 0, w, h);
         const px = g.getImageData(0, 0, w, h).data;
         let sum = 0;
         for (let i = 0; i < px.length; i += 4) sum += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
@@ -485,23 +487,12 @@ export function bindReaderHome(root, ctx) {
         const apply = () => { const tone = stripTone(img); if (tone) img.closest('.sd-coread-spine').dataset.tone = tone; };
         if (img.complete && img.naturalWidth) apply(); else img.addEventListener('load', apply, { once: true });
     });
+    const shelfRow = () => shelfline?.querySelector('.sd-coread-spines');
     const closeBooks = () => {
-        shelfline?.querySelectorAll('.sd-coread-spine.is-open').forEach(node => { node.classList.remove('is-open'); node.setAttribute('aria-expanded', 'false'); });
-        const note = shelfline?.querySelector('.sd-coread-spine-note'); if (note) note.hidden = true;
+        const row = shelfRow(); if (row) moveShelf(row, null);
+        shelfline?.querySelector('.sd-coread-spine-fold')?.classList.remove('is-open');
     };
     if (shelfline) { outside.push(['.sd-coread-spine', closeBooks]); toneStrips(); }
-    // 翻开的那本整本露出来：只横着滚书架，不动页面（用户 2026-12-21：翻开时不往上挪）。
-    // 书是慢慢变宽的，先按翻开后的宽度滚一次；排在最后的书要等它宽完了才滚得到，宽完再补一次。
-    const reveal = (spine, shrink = 0) => {
-        const box = spine.parentElement, view = box.getBoundingClientRect(), rect = spine.getBoundingClientRect();
-        const w = parseFloat(getComputedStyle(spine).getPropertyValue('--w')) || rect.width, t = parseFloat(spine.style.getPropertyValue('--t')) || 0;
-        const start = rect.left - view.left + box.scrollLeft - shrink, end = start + Math.max(rect.width, w * 0.94 + t * 0.55), pad = 12;
-        let left = box.scrollLeft;
-        if (end + pad > left + box.clientWidth) left = end + pad - box.clientWidth;
-        if (start - pad < left) left = start - pad;
-        if (Math.abs(left - box.scrollLeft) > 1) box.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
-    };
-    shelfline?.addEventListener('transitionend', event => { if (event.propertyName === 'flex-basis' && event.target.matches?.('.sd-coread-spine.is-open')) reveal(event.target); });
     shelfline?.addEventListener('click', event => {
         const tab = event.target.closest('[data-span]:is(button)');
         if (tab) { shelfline.dataset.span = tab.dataset.span; shelfline.innerHTML = renderSpines(ctx.summary, { span: tab.dataset.span, esc: ctx.esc, cover: ctx.cover, books: shelf }); ctx.loadCovers?.(shelfline); toneStrips(); ctx.remember?.({ span: tab.dataset.span }); return; }
@@ -509,16 +500,10 @@ export function bindReaderHome(root, ctx) {
         if (!spine) return;
         // 第一下转过来露出封面（再点同一本就打开它）；别的书合上。
         if (spine.classList.contains('is-open')) { if (!shelf.get(spine.dataset.spine)?.deleted) ctx.openBook?.(spine.dataset.spine); return; }
-        // 左边那本合上会让这一本往左挪：滚之前把它要缩掉的宽度算进去。
-        const before = shelfline.querySelector('.sd-coread-spine.is-open');
-        const shrink = before && before.compareDocumentPosition(spine) & Node.DOCUMENT_POSITION_FOLLOWING
-            ? before.getBoundingClientRect().width - (parseFloat(before.style.getPropertyValue('--t')) || 0) : 0;
-        closeBooks();
-        spine.classList.add('is-open'); spine.setAttribute('aria-expanded', 'true');
-        reveal(spine, shrink);
+        moveShelf(shelfRow(), spine);
         const item = ctx.summary.books.find(entry => entry.id === spine.dataset.spine), book = shelf.get(spine.dataset.spine);
         const note = shelfline.querySelector('.sd-coread-spine-note');
-        if (note) { note.innerHTML = spineNoteHtml(book, item, ctx.esc); note.hidden = false; }
+        if (note) { note.innerHTML = spineNoteHtml(book, item, ctx.esc); note.closest('.sd-coread-spine-fold').classList.add('is-open'); }
     });
 
     const pals = root.querySelector('.sd-coread-pals');

@@ -63,6 +63,19 @@ export const POP_CSS ='.qm-book-root{padding:2px 2px 4px;}'
   + '.qm-fn img.qm-inl{height:1em;width:auto;vertical-align:-0.12em;}'
   + '.qm-fn [data-qm-noteref]{color:var(--sd-accent,currentColor) !important;}';
 
+/** 一条注释 → 节点：注文再净化一次，按原文档的类名包一层（弹窗与页底注释共用）。 */
+export function noteBody(note) {
+  const parsed = new DOMParser().parseFromString(`<body xmlns="${XHTML}">${String(note.html || '')}</body>`, 'application/xhtml+xml');
+  if (parsed.getElementsByTagName('parsererror').length) throw new Error('reader note unreadable');
+  const doc = Number.isInteger(note.doc) && note.doc >= 0 ? note.doc : 0;
+  const { root: clean } = sanitizeBookDocument(parsed.documentElement, { doc, mode: 'stored', resolveCssUrl: u => (/^qm-img:\d+$/.test(u) ? u : null) });
+  const html = document.createElement('div'); html.className = `qm-html qm-d${doc}`;
+  const body = document.createElement('div'); body.className = 'qm-body';
+  html.appendChild(body);
+  for (const child of clean.childNodes || []) { const dom = toDom(child, document); if (dom) body.appendChild(dom); }
+  return html;
+}
+
 /**
  * opts:
  *   shell                  外壳（.sd-reader-stage），弹窗挂在它下面
@@ -114,16 +127,9 @@ export function createFootnotePop(opts) {
 
   // 注文 → 节点（再净化一次；书内图换成显示地址；繁简只换显示）
   async function build(note) {
-    const parsed = new DOMParser().parseFromString(`<body xmlns="${XHTML}">${String(note.html || '')}</body>`, 'application/xhtml+xml');
-    if (parsed.getElementsByTagName('parsererror').length) throw new Error('reader note unreadable');
-    const doc = Number.isInteger(note.doc) && note.doc >= 0 ? note.doc : 0;
-    const { root: clean } = sanitizeBookDocument(parsed.documentElement, { doc, mode: 'stored', resolveCssUrl: u => (/^qm-img:\d+$/.test(u) ? u : null) });
     const book = document.createElement('div');
     book.className = 'qm-book-root qm-fn';
-    const html = document.createElement('div'); html.className = `qm-html qm-d${doc}`;
-    const body = document.createElement('div'); body.className = 'qm-body';
-    html.appendChild(body); book.appendChild(html);
-    for (const child of clean.childNodes || []) { const dom = toDom(child, document); if (dom) body.appendChild(dom); }
+    book.appendChild(noteBody(note));
     const zh = opts.convert?.();
     if (zh) {
       const walker = document.createTreeWalker(book, NodeFilter.SHOW_TEXT);

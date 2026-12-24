@@ -7,7 +7,7 @@ export const RULE_LIMIT = 20, RULE_HITS = 2000, RULE_TIMEOUT_MS = 1200;
 export const RULE_STYLES = Object.freeze([['color', '字色'], ['mark', '荧光'], ['underline', '直线'], ['wavy', '波浪']]);
 const KINDS = new Set(['word', 'regex', 'quote', 'noteref', 'endnote']), STYLES = new Set(RULE_STYLES.map(([id]) => id));
 /** 按页面上的元素认、不用匹配文字的两类。 */
-export const ELEMENT_KINDS = Object.freeze({ noteref: '[data-qm-noteref]', endnote: '.qm-endnotes' });
+export const ELEMENT_KINDS = Object.freeze({ noteref: '[data-qm-noteref]', endnote: '.qm-endnotes,.qm-footin' });
 export const RULE_TEMPLATES = Object.freeze([
   { id: 'quote', name: '引用', kind: 'quote', style: 'color' },
   { id: 'noteref', name: '注号', kind: 'noteref', style: 'color' },

@@ -9,12 +9,16 @@
 // · 目录标签多半是文件名或 id（如 text00000、cover1、UnKnown）时判为无效目录。
 // · 没有可信目录：有两个以上 h1–h3 就按标题生成目录树（tocSource 'headings'）；连标题也没有，就把每个顶层块的文字
 //   当成 TXT 的行跑章名规则，在命中的块处拆单元（tocSource 'rule'）。
+// · 目录只有一两条、正文却超过 6 万字（转换软件自动填的「Start」）：先找正文里印着的目录（tocSource 'printed'），再看标题与
+//   章名规则；都认不出就仍用原来的目录。
 // · 单元投影超过 6 万字、又有两个以上顶层 h1／h2 时，在这些标题处再拆一次。
 import { topBlocks, projectBlocks, blockHeading, plainText } from './qianmu-reader-model.js';
 import { analyzeTitleRules, pickTitleRule, titleCuts } from './qianmu-reader-txt.js';
+import { printedContents } from './qianmu-reader-printed-toc.js';
 import { attrOf, walkElements, ELEMENT } from './qianmu-reader-tree.js';
 
 export const LARGE_UNIT_CHARS = 60000;
+const THIN_TOC = 2;
 const LANDMARK_TITLES = { cover: '封面', titlepage: '扉页', 'title-page': '扉页', 'copyright-page': '版权页', copyright: '版权页', preface: '前言', foreword: '序', toc: '目录', 'table-of-contents': '目录' };
 const JUNK_LABEL = /^(?:unknown|untitled|none|null|undefined|未知|无标题|未命名)$/i;
 const FILEISH_LABEL = /^(?:text|cover|index|split|part|page|html|xhtml|section|file|item|id|chapter|content|body)[\w-]*\d+$/i;
@@ -92,6 +96,21 @@ export function buildUnits(docs, toc, opts = {}) {
   let flat = flattenToc(toc);
   let tocSource = opts.tocSource || (flat.length ? 'nav' : 'headings');
   if (flat.length && tocLooksInvalid(flat, opts.names || [])) { warnings.push('书里的目录像是文件名，已改为按正文识别章节'); flat = []; }
+  const blockLines = () => {
+    const lines = [], where = [];
+    let total = 0;
+    for (const d of linear) if (!d.cover) for (let i = 0; i < d.blocks.length; i++) { const t = d.text(i); lines.push(t); where.push({ doc: d.index, block: i }); total += t.length + 1; }
+    return { lines, where, total };
+  };
+  let body = null, printed = null;
+  if (flat.length <= THIN_TOC) {
+    body = blockLines();
+    printed = printedContents(body.lines);
+    if (flat.length && body.total > LARGE_UNIT_CHARS) {
+      const headings = linear.reduce((n, d) => n + (d.cover ? 0 : d.blocks.filter((nodes, i) => HEADING_TAG(nodes) && d.heading(i)?.level <= 3).length), 0);
+      if (printed || headings > THIN_TOC || pickTitleRule(analyzeTitleRules(body.lines, { totalChars: body.total }).stats)) { warnings.push('书里的目录不完整，已改为按正文识别章节'); flat = []; }
+    } else if (flat.length) printed = null;
+  }
   const cutsByDoc = new Map();
   const addCut = (doc, cut) => { if (!cutsByDoc.has(doc)) cutsByDoc.set(doc, []); cutsByDoc.get(doc).push(cut); };
   const refs = [];          // 目录项 → {node, doc, block, id, broken}
@@ -139,7 +158,22 @@ export function buildUnits(docs, toc, opts = {}) {
     // ── 没有可信目录：先看标题，再跑章名规则 ──
     let headingCount = 0;
     for (const d of linear) if (!d.cover) for (let i = 0; i < d.blocks.length && headingCount < 2; i++) if (d.heading(i)?.level <= 3 && HEADING_TAG(d.blocks[i])) headingCount++;
-    if (headingCount >= 2) {
+    if (printed) {
+      tocSource = 'printed';
+      for (const d of linear) if (d.cover) addCut(d.index, { block: 0, title: '封面', kind: 'cover' });
+      const firstContent = linear.find(d => !d.cover && d.blocks.length), first = body.where[printed[0].index];
+      if (first.doc !== firstContent.index || first.block > 0) addCut(firstContent.index, { block: 0, title: '扉页', kind: 'front' });
+      let parent = null, last = -1;
+      for (const cut of printed) {
+        const at = body.where[cut.index], node = { label: cut.title, children: [] };
+        if (cut.depth === 0 || !parent) { outToc.push(node); parent = node; } else parent.children.push(node);
+        refs.push({ node, doc: at.doc, block: at.block, id: '', broken: false });
+        // 章和它的第一节落在同一行：只分一次，单元用小节的名字，章名在目录里
+        if (cut.index === last) cutsByDoc.get(at.doc)[cutsByDoc.get(at.doc).length - 1].title = cut.title;
+        else addCut(at.doc, { block: at.block, title: cut.title, kind: 'toc' });
+        last = cut.index;
+      }
+    } else if (headingCount >= 2) {
       tocSource = 'headings';
       let lastKind = '', seenToc = false;
       const stack = [];
@@ -162,12 +196,7 @@ export function buildUnits(docs, toc, opts = {}) {
         }
       }
     } else {
-      const lines = [], where = [];
-      let total = 0;
-      for (const d of linear) {
-        if (d.cover) continue;
-        for (let i = 0; i < d.blocks.length; i++) { const t = d.text(i); lines.push(t); where.push({ doc: d.index, block: i }); total += t.length + 1; }
-      }
+      const { lines, where, total } = body || blockLines();
       const analysis = analyzeTitleRules(lines, { totalChars: total });
       ruleStats = analysis.stats;
       const chosen = pickTitleRule(analysis.stats);

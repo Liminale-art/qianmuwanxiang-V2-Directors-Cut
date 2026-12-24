@@ -3,7 +3,7 @@
 // 不用它为显示生成的 blob 地址：图、样式、字体都按记录号取原始字节，交给 EPUB 管线按文件头定类型、净化、限额。
 // 它用 DOMParser，所以在主线程跑，每节之间让出一次。带 DRM 的拒绝导入。
 import { MOBI } from '../../vendor/foliate-js-78914aef/mobi.js';
-import { attrOf, nameOf, walkElements } from './qianmu-reader-tree.js';
+import { attrOf, nameOf, textContentOf, walkElements } from './qianmu-reader-tree.js';
 import { buildVirtualEpub, docHref, setAttribute } from './qianmu-reader-virtual-epub.js';
 import { sniffImageType, looksLikeSvg } from './qianmu-reader-media.js';
 
@@ -27,6 +27,19 @@ export async function unzlib(bytes) {
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
+
+// MOBI 的落点是解析时插进去的空 <a id>：换成紧跟着的那个元素（注文那一段、注号那个链接），注释才认得出来。
+// 中间隔着文字、后面没有元素时仍用空锚点。
+function landingOf(el) {
+  if (!el || nameOf(el) !== 'a' || el.childNodes?.length || attrOf(el, 'href') || attrOf(el, 'filepos')) return el;
+  let next = el.nextSibling;
+  while (next && (next.nodeType === 3 ? !String(next.data ?? next.nodeValue ?? '').trim() : next.nodeType === 1 && nameOf(next) === 'a' && !next.childNodes.length)) next = next.nextSibling;
+  if (next?.nodeType !== 1) return el;
+  if (/^(?:small|sup|font|span|b|i)$/.test(nameOf(next))) { let link = null; walkElements(next, x => { if (!link && nameOf(x) === 'a' && x.childNodes.length) link = x; return !link; }); return link || el; }
+  return next;
+}
+
+const NOTE_MARK = /^(?:\[\d{1,4}\]|[①-⑳])$/;
 
 const parseError = doc => !doc || !!doc.getElementsByTagName?.('parsererror')?.length;
 
@@ -87,14 +100,15 @@ export async function mobiToVirtualEpub(file, { serialize = doc => new XMLSerial
     catch (error) { console.warn('[qianmu] reader mobi: link not resolved', href, error); return null; }
     const di = target ? docOf.get(target.index) : undefined;
     if (di === undefined) return null;
-    const el = typeof target.anchor === 'function' ? target.anchor(docs[di].doc) : null;
+    const el = landingOf(typeof target.anchor === 'function' ? target.anchor(docs[di].doc) : null);
     if (!el) return docHref(di);
     let id = attrOf(el, 'id');
     if (!id) { id = `qm-a${++anchorSeq}`; setAttribute(el, 'id', id); }
     return `${docHref(di)}#${id}`;
   };
 
-  for (const { doc } of docs) {
+  const noteOf = [];
+  for (const [at, { doc }] of docs.entries()) {
     const imgs = [], links = [], sheets = [];
     walkElements(doc, el => {
       const name = nameOf(el);
@@ -116,7 +130,10 @@ export async function mobiToVirtualEpub(file, { serialize = doc => new XMLSerial
       const raw = filepos ? `filepos:${filepos}` : String(attrOf(a, 'href') || '');
       if (!/^(?:filepos|kindle:pos):/.test(raw)) continue;
       const href = await targetHref(raw);
-      if (href) setAttribute(a, 'href', href);
+      if (!href) continue;
+      setAttribute(a, 'href', href);
+      const mark = textContentOf(a).trim();
+      if (NOTE_MARK.test(mark) && href.startsWith(`${docHref(at)}#`)) noteOf.push({ doc, a, mark, id: href.split('#')[1] });
     }
     // KF8 的样式在 FDST 段里，里面的 url(kindle:embed:…) 是图或字体
     for (const link of sheets) {
@@ -143,6 +160,15 @@ export async function mobiToVirtualEpub(file, { serialize = doc => new XMLSerial
       }
       setAttribute(link, 'href', href);
     }
+  }
+
+  // 旧式 MOBI 不带类名：注号指到同一节里以同一个注号开头的段落，就是那一节的注释
+  for (const { doc, a, mark, id } of noteOf) {
+    let body = null;
+    walkElements(doc, el => { if (!body && attrOf(el, 'id') === id) body = el; return !body; });
+    if (!body || nameOf(body) !== 'p' || attrOf(body, 'class') || !textContentOf(body).trim().startsWith(mark)) continue;
+    let own = a; while (own && own !== body) own = own.parentNode;
+    if (!own) setAttribute(body, 'class', 'footnote');
   }
 
   // ── 目录、地标、封面、元数据 ──

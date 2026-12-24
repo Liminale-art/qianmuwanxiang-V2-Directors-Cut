@@ -41,3 +41,8 @@ test('stopping or a changed account finishes the current book and starts no othe
 });
 
 test('sizes read naturally', () => { assert.deepEqual([500, 2048, 1572864, 209715200].map(batchSizeText), ['1 KB', '2 KB', '1.5 MB', '200 MB']); });
+
+test('a parser file that no longer exists after an update asks for a refresh instead of blaming the book', () => {
+  const error = new TypeError('Failed to fetch dynamically imported module: http://x/chunk.js');
+  assert.equal(importBatchSummary({ done: 1, duplicate: 0, left: 0, failed: [{ name: 'a.mobi', error }] }).text, '已导入 1 本，1 本失败：《a.mobi》。解析组件没有载入，请刷新页面后再导入。');
+});

@@ -222,7 +222,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
     justify: false,                 // 两端对齐
     readerMode: 'paged',            // 阅读方式：paged（分页，点两侧翻页）| scroll
     writingMode: 'book',            // 排版方向：book（跟随书）| horizontal | vertical-rl | vertical-lr（竖排只在分页时生效）
-    showNotes: false,               // 注释章末也显示
+    showNotes: '',                  // 注释放哪里：''（点注号弹窗）｜'end'（章末）｜'page'（页底）
     zhConvert: '',                  // 繁简：'' | t2s | s2t
     hlColor: '',                    // 划线颜色（空＝跟随主题强调色）；新划线快照此色
     readerPaper: 'follow',          // 当前主题 id：内置 follow | white | cream | green | mist | night，或自建主题的 id

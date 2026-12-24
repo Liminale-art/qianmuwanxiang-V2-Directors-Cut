@@ -144,3 +144,14 @@ test('showing referenced notes at the unit end is visual only: the projection do
   const copy = makeElement('div', [{ name: 'class', value: 'qm-endnotes' }, { name: 'data-qm-ui', value: '' }], [makeElement('p', [], [makeText('注文。')])]);
   assert.equal(projectBlocks([...blocks, [copy]]).text, before);
 });
+
+test('plain class="footnote" notes at the end of the same document are tucked away with their rule; a separate notes document stays', () => {
+  const docs = docsOf('<p>正文<sup><a href="#fn_1" id="ref_1">[1]</a></sup>，再一处<sup><a href="#fn_2" id="ref_2">[2]</a></sup>。</p><hr class="footnote-separator"/><p class="footnote" id="fn_1"><a href="#ref_1">[1]</a> 甲注。</p><p class="footnote" id="fn_2"><a href="#ref_2">[2]</a> 乙注。</p>');
+  const result = detectFootnotes(docs);
+  assert.deepEqual(Object.values(result.notes).map(n => [n.kind, n.hidden]), [['footnote', true], ['footnote', true]]);
+  assert.equal(text(docs[0]), '正文，再一处。');
+  assert.match(serializeChildren(docs[0].root), /<hr[^>]*hidden/);
+  const apart = docsOf('<p>见<a id="r1" href="d1.xhtml#n1">[1]</a>。</p>', '<p class="footnote" id="n1"><a href="d0.xhtml#r1">[1]</a> 书末注。</p>');
+  assert.equal(Object.values(detectFootnotes(apart).notes)[0].kind, 'endnote');
+  assert.match(text(apart[1]), /书末注/);
+});

@@ -22,7 +22,7 @@ export function projectionSignature(chapters) {
 }
 
 /**
- * 文件该走哪条路：'epub' | 'mobi'（含 AZW3／KF8）| 'fb2' | 'docx' | 'html' | 'md' | 'txt' | 'legacy'（CBZ 等仍走旧解析）。
+ * 文件该走哪条路：'epub' | 'mobi'（含 AZW3／KF8）| 'fb2' | 'docx' | 'html' | 'md' | 'pdf' | 'txt' | 'legacy'（CBZ 等仍走旧解析）。
  * 按扩展名与类型，再用文件头魔数核对（EPUB 是 zip，MOBI 在第 60 字节有 BOOKMOBI）。
  */
 export function importFormatOf(name, type, head) {
@@ -31,6 +31,7 @@ export function importFormatOf(name, type, head) {
   const mobiMagic = !!head && head.length >= 68 && String.fromCharCode(...head.subarray(60, 68)) === 'BOOKMOBI';
   if ((/\.epub$/.test(lower) || t === 'application/epub+zip') && zipMagic) return 'epub';
   if ((/\.(mobi|azw3?|prc|kf8)$/.test(lower) || t === 'application/x-mobipocket-ebook' || t === 'application/vnd.amazon.ebook') && mobiMagic) return 'mobi';
+  if ((/\.pdf$/.test(lower) || t === 'application/pdf') && !!head && String.fromCharCode(...head).includes('%PDF-')) return 'pdf';
   if (/\.fb2(?:\.zip)?$/.test(lower) || t.includes('fictionbook')) return 'fb2';
   if (/\.docx$/.test(lower) || t === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return 'docx';
   if (/\.(html?|xhtml)$/.test(lower) || t === 'text/html' || t === 'application/xhtml+xml') return 'html';
@@ -42,7 +43,7 @@ export function importFormatOf(name, type, head) {
 // 预览列出全部章节；书里没有标题、也不在目录里的那几页叫「附页」
 const rowsOf = record => tocDisplayRows(record).map(row => (row.untoc && row.label === '未加入目录' ? { ...row, label: '附页' } : row));
 const tocCount = toc => (toc || []).reduce((s, n) => s + 1 + tocCount(n.children), 0);
-export const baseTitle = name => String(name || '').replace(/\.(txt|text|epub|mobi|azw3?|prc|kf8|fb2\.zip|fb2|docx|html?|xhtml|md|markdown)$/i, '').trim();
+export const baseTitle = name => String(name || '').replace(/\.(txt|text|epub|mobi|azw3?|prc|kf8|fb2\.zip|fb2|docx|html?|xhtml|md|markdown|pdf)$/i, '').trim();
 
 /* ---------- TXT ---------- */
 

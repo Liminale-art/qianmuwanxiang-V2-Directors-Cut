@@ -49,12 +49,14 @@ const isContainer = el => {
   return words(el, 'class').some(w => CONTAINER_CLASSES.has(w));
 };
 
-function noteKind(body, parent) {
+// sameDoc：注文与注号在同一个文档里。只有 footnote 类名、没写 epub:type 的书，注文排在章末的按脚注收起；集中在书末另一个文档里的仍是尾注。
+function noteKind(body, parent, sameDoc = false) {
   for (const el of [body, ...ancestors(body, parent, 4)]) {
     const type = typeOf(el);
     if (type.some(t => /^(?:endnote|rearnote|doc-endnote|endnotes|doc-endnotes)$/.test(t))) return 'endnote';
     if (type.some(t => /^(?:footnote|doc-footnote)$/.test(t)) || nameOf(el) === 'aside' || words(el, 'class').some(w => /^duokan-footnote/.test(w))) return 'footnote';
   }
+  if (sameDoc && [body, ...ancestors(body, parent, 2)].some(el => words(el, 'class').some(w => w === 'footnote' || w === 'footnotes'))) return 'footnote';
   return 'endnote';
 }
 
@@ -141,7 +143,7 @@ export function detectFootnotes(docs) {
     if (!key) {
       key = `n${next++}`;
       bodyKey.set(body, key);
-      const kind = noteKind(body, parent);
+      const kind = noteKind(body, parent, target.doc === doc);
       notes[key] = { html: '', kind, doc: target.doc, id: idPart, hidden: kind === 'footnote' };
       refIdsOf.set(key, new Set());
     }
@@ -154,6 +156,15 @@ export function detectFootnotes(docs) {
     const note = notes[key];
     note.html = serializeChildren(normalizeWhitespace(stripBacklinks(cloneTree(body), refIdsOf.get(key))));
     if (note.hidden) setAttr(body, 'data-qm-note', key);
+  }
+  // 注文收起后，它前面那条分隔线后面若没有别的内容，也一起收起
+  for (const [body, key] of bodyKey) {
+    if (!notes[key].hidden) continue;
+    const siblings = childrenOf(parent.get(body)).filter(n => n.nodeType === ELEMENT || (n.nodeType === TEXT && n.data.trim()));
+    let i = siblings.indexOf(body) - 1;
+    while (i >= 0 && siblings[i].nodeType === ELEMENT && attrOf(siblings[i], 'data-qm-note') != null) i--;
+    const line = siblings[i];
+    if (line?.nodeType === ELEMENT && nameOf(line) === 'hr' && siblings.slice(i + 1).every(n => n.nodeType === ELEMENT && attrOf(n, 'data-qm-note') != null)) setAttr(line, 'hidden', '');
   }
   return { notes, refs, count: Object.keys(notes).length };
 }

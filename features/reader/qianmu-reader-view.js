@@ -14,7 +14,8 @@ import { mapBlocks, legacyUnitTree, remapNodes, wrapQuotes, toDom, offsetToPoint
 import { baseCss, typographyCss, highlightCss, highlightGroup, highlightPaint, needsAligned } from './qianmu-reader-typography.js';
 import { imageNaturalSize, safeImageBlob } from './qianmu-reader-media.js';
 import { sameLayout, pageGeometry, sameGeometry, pageCount, pageOf, pageTransform, pageRange, tapTurn, keyTurn, swipeTurn, wheelTurn, windowPlan, layoutCss, releasableImages } from './qianmu-reader-paginator.js';
-import { createFootnotePop } from './qianmu-reader-footnote-pop.js';
+import { createFootnotePop, noteBody } from './qianmu-reader-footnote-pop.js';
+import { noteMode, layoutPageNotes, clearPageNotes } from './qianmu-reader-page-notes.js';
 
 const XHTML = 'http://www.w3.org/1999/xhtml';
 const CACHE_DOCS = 5;
@@ -56,7 +57,7 @@ const modalOpen = () => {
  *   marksFor(ch)                   某单元要画的划线 [{id, from, to, hlStyle, color, pick?}]（单元内偏移）
  *   onLocation({start, end, page?, pages?})   位置变了（翻页、滚动停一帧、换章、重排后）；start.ch 可能已是相邻单元
  *   onError(error)                 渲染退路时记一笔
- *   showNotes                      被引用而藏起的注释在单元末尾另排一份（只是显示，不进映射表）
+ *   showNotes                      ''｜'end' 被引用而藏起的注释在单元末尾另排一份｜'page' 分页时排在注号那一页的底部（只是显示，不进映射表）
  *   convert                        繁简转换函数（等长；只换显示，映射表与选区仍是原文）
  * 注号（S5）：点注号在外壳上弹出注释（qianmu-reader-footnote-pop.js）。
  */
@@ -100,7 +101,7 @@ export function createBookView(opts) {
   const faces = [];
   const stats = { lastRenderMs: 0, lastLandMs: 0, lastTurnMs: 0, lastCrossMs: 0, lastPrefetchMs: 0, crossPrefetched: null };
   const paged = () => layout.mode === 'paged';
-  let bookCss = '', showNotes = !!opts.showNotes, zh = typeof opts.convert === 'function' ? opts.convert : null, pop = null;
+  let bookCss = '', showNotes = noteMode(opts.showNotes), zh = typeof opts.convert === 'function' ? opts.convert : null, pop = null;
   const origText = new WeakMap();   // 转换过的文本节点 → 原文（换转换方式、关掉转换时从原文再算）
 
   /* ── 书级资源：样式与字体 ── */
@@ -244,15 +245,47 @@ export function createBookView(opts) {
     end.className = 'qm-end'; end.setAttribute('data-qm-ui', ''); end.setAttribute('aria-hidden', 'true');
     built.el.appendChild(end);
     const made = { ...built, end, items: built.map.items, page: 0, pages: 1, painted: [], noteImages: [] };
+    if (showNotes === 'page') await loadNotes();
     endNotes(made);
     convertUnit(made);
     return made;
+  }
+
+  // 页底注释要注释表（导入时存的，书末另一篇里的注释也在）
+  let noteTable = null, notesJob = null, footRev = 0;
+  const loadNotes = () => {
+    notesJob ||= Promise.resolve().then(() => store.doc(`${book.id}::notes`)).then(rec => { noteTable = rec?.notes && typeof rec.notes === 'object' ? rec.notes : {}; }).catch(error => { notesJob = null; onError(error); });
+    return notesJob;
+  };
+  const footing = () => showNotes === 'page' && paged() && !!noteTable;
+  // 分页量页数之前先把页底注释排好；页框、字号、字体、图的尺寸没变过就不重排
+  function footNotes(unit) {
+    if (!footing()) { if (unit.foot) { clearPageNotes(unit); unit.foot = 0; } return; }
+    if (unit.foot === footRev || !geo || !unit.styled || unit.noFoot) return;
+    const t0 = now();
+    unit.foot = footRev;
+    unit.noteImages = [];
+    const done = layoutPageNotes(unit, { geo, writing: layout.writing, body: key => {
+      const note = noteTable[key];
+      if (typeof note?.html !== 'string') return null;
+      try {
+        const node = noteBody(note);
+        for (const el of node.querySelectorAll('[id], [data-qm-note]')) { el.removeAttribute('id'); el.removeAttribute('data-qm-note'); }
+        return node;
+      } catch (error) { onError(error); return null; }
+    } });
+    if (!done.ok) { unit.noFoot = true; endNotes(unit); }
+    for (const img of unit.el.querySelectorAll(':scope > .qm-foot img[data-qm-img]')) unit.noteImages.push({ node: img, solo: false });
+    convertUnit(unit);
+    if (unit.noteImages.length) prepareImages(unit);
+    stats.lastFootMs = now() - t0; stats.footLayouts = done.layouts;
   }
 
   // 「章末也显示」：被引用而藏起的注释体另抄一份排在单元末尾（data-qm-ui，映射表早已建好，所以坐标不变）。
   // 抄本去掉 id 与隐藏标记，仍按原文档的类名包一层，书的样式照样作用。
   function endNotes(unit) {
     unit.el.querySelector(':scope > .qm-endnotes')?.remove();
+    if (footing() && !unit.noFoot) return;   // 排在页底了
     unit.noteImages = [];
     if (!showNotes || !unit.styled) return;
     const hiddenNotes = [...unit.el.querySelectorAll('[data-qm-note]')];
@@ -303,7 +336,7 @@ export function createBookView(opts) {
       try {
         const blob = await store.image(n);
         const size = sizes.get(n) || (blob ? imageNaturalSize(new Uint8Array(await blob.slice(0, 65536).arrayBuffer()), blob.type) : null);
-        if (size?.w && size?.h) { sizes.set(n, size); applySize(img, size); if (paged()) relayout(); }   // 分页：尺寸变了页数就变
+        if (size?.w && size?.h) { sizes.set(n, size); applySize(img, size); if (paged()) relayoutAll(); }   // 分页：尺寸变了页数就变
       } catch (error) { onError(error); }
     }
     img.src = url;
@@ -489,7 +522,7 @@ export function createBookView(opts) {
     return pageGeometry({ width, height, writing: layout.writing });
   }
   function applyGeometry(next) {
-    geo = next;
+    geo = next; footRev++;
     rootEl.style.width = `${geo.pageW}px`; rootEl.style.height = `${geo.pageH}px`;
     for (const [k, v] of [['--qm-page-w', geo.pageW], ['--qm-page-h', geo.pageH], ['--qm-col-w', geo.extent], ['--qm-gap', geo.gap]]) rootEl.style.setProperty(k, `${v}px`);
     rootEl.style.setProperty('--qm-vh', `${Math.max(1, geo.pageH / 100)}px`);
@@ -519,6 +552,7 @@ export function createBookView(opts) {
   }
 
   const measurePages = unit => {
+    footNotes(unit);
     const o = unit.el.getBoundingClientRect(), e = unit.end.getBoundingClientRect();
     unit.pages = pageCount(geo.vertical ? e.top - o.top : e.left - o.left, geo);
     if (unit.page >= unit.pages) unit.page = unit.pages - 1;
@@ -754,9 +788,10 @@ export function createBookView(opts) {
       const before = geo;
       setPageVars();
       if (paged() && before && geo && !sameGeometry(before, geo)) dropNeighbors();
-      if (land()) { repaintFallback(); reportAnchored(); }
+      if (land()) { repaintNotes(); reportAnchored(); }
     });
   }
+  const relayoutAll = () => { footRev++; relayout(); };
   const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(relayout) : null;
   const observeSizes = () => {
     if (!resizeObserver) return;
@@ -765,7 +800,7 @@ export function createBookView(opts) {
     if (paged()) { if (article) resizeObserver.observe(article); } else resizeObserver.observe(rootEl);
     if (scroller) resizeObserver.observe(scroller);
   };
-  const onFonts = () => relayout();
+  const onFonts = () => relayoutAll();
   document.fonts?.addEventListener?.('loadingdone', onFonts);
 
   const onKey = event => {
@@ -862,6 +897,8 @@ export function createBookView(opts) {
       }
     }
   }
+  // 页底注释重排以后，注释上的高亮要跟着新的节点画
+  const repaintNotes = () => (footing() ? paint() : repaintFallback());
   function paint() {
     clearPaint();
     const groups = new Map();
@@ -962,6 +999,14 @@ export function createBookView(opts) {
 
   /* ── 注释弹窗、复制原文 ── */
 
+  function applyNotes() {
+    measureTurn();
+    footRev++;
+    dropNeighbors();
+    for (const unit of units) { unit.noFoot = false; footNotes(unit); endNotes(unit); convertUnit(unit); if (unit.noteImages.length) prepareImages(unit); }
+    if (land()) { paint(); reportAnchored(); }
+  }
+
   const makePop = () => createFootnotePop({
     shell: scroller.closest('.sd-reader-stage') || article.parentElement || article, scroller,
     loadNotes: () => store.doc(`${book.id}::notes`),
@@ -1016,12 +1061,13 @@ export function createBookView(opts) {
       if (!next || sameLayout(next, layout)) return false;
       pop?.close();
       measureTurn();
-      layout = next;
+      layout = next; footRev++;
       cancelIdle(prefetchHandle); prefetchHandle = null;
       for (const u of [...units]) if (u !== cur) removeUnit(u);
       applyLayoutClasses();
       observeSizes();
       setPageVars();
+      if (cur && showNotes === 'page') { cur.noFoot = false; footNotes(cur); endNotes(cur); convertUnit(cur); if (cur.noteImages.length) prepareImages(cur); }
       observeImages();
       if (cur) { if (paged() && geo) showPaged(cur); land(); paint(); reportAnchored(); }
       if (paged()) schedulePrefetch(); else void maintainWindow();
@@ -1036,22 +1082,21 @@ export function createBookView(opts) {
     setTypography(next) {
       const t0 = now();
       typo = next || typo;
-      measureTurn();
+      measureTurn(); footRev++;
       dropNeighbors();                      // 先摘相邻单元，再换表：只重排当前这一个
       typoSheet.set(typographyCss(typo));   // 引用字体只在挂外壳时量一次：量外层样式会让整页重算一遍样式
       if (cur && needsAligned(typo)) markAligned(cur);
-      if (land()) { repaintFallback(); reportAnchored(); }
+      if (land()) { repaintNotes(); reportAnchored(); }
       return now() - t0;
     },
-    /** 「章末也显示」开关：挂着的单元就地加上或去掉末尾那份注释，按锚点落回。 */
+    /** 注释放哪里（noteMode）：挂着的单元就地换，按锚点落回。 */
     setShowNotes(on) {
-      if (!!on === showNotes) return false;
-      showNotes = !!on;
+      const next = noteMode(on);
+      if (next === showNotes) return false;
+      showNotes = next;
       pop?.close();
-      measureTurn();
-      for (const unit of units) { endNotes(unit); convertUnit(unit); if (unit.noteImages.length) { prepareImages(unit); } }
-      dropNeighbors();
-      if (land()) { repaintFallback(); reportAnchored(); }
+      if (next === 'page' && !noteTable) { void loadNotes().then(() => { if (!destroyed && showNotes === 'page') applyNotes(); }); return true; }
+      applyNotes();
       return true;
     },
     /** 换繁简转换（fn 为 null 是原文）：文本节点按原文重算，划线重画，按锚点落回。 */
@@ -1129,11 +1174,11 @@ export function bindNoteRefs(view, onNoteRef) {
   const root = view.host.shadowRoot;
   const handler = event => {
     if (event.type === 'keydown' && event.key !== 'Enter' && event.key !== ' ') return;
-    const ref = event.target?.closest?.('[data-qm-noteref]');
+    const ref = event.target?.closest?.('[data-qm-noteref], [data-qm-foot]');
     if (!ref) return;
     event.stopPropagation();
     if (event.type === 'keydown') event.preventDefault();
-    onNoteRef(ref.getAttribute('data-qm-noteref'), ref);
+    onNoteRef(ref.getAttribute('data-qm-noteref') || ref.getAttribute('data-qm-foot'), ref);
   };
   root.addEventListener('click', handler);
   root.addEventListener('keydown', handler);

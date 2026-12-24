@@ -1,6 +1,6 @@
 @import url('./features/text-collection/qianmu-text-collection-floor.css');
-@import url('./features/creative/qianmu-creative-social.css?v=1.59.730');
-@import url('./features/font/qianmu-font-library.css?v=1.59.730');
+@import url('./features/creative/qianmu-creative-social.css?v=1.59.731');
+@import url('./features/font/qianmu-font-library.css?v=1.59.731');
 
 /* ============================================================
    千幕 (Qianmu)
@@ -5665,7 +5665,7 @@ html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm
 #story-director-modal .sd-coread-continue-main .sd-coread-open { margin-top: auto; align-self: flex-start; }
 #story-director-modal .sd-coread-empty { justify-content: center; align-items: center; min-height: 120px; }
 #story-director-modal .sd-coread-others { flex: 1 1 100%; display: flex; gap: 10px; overflow-x: auto; padding-top: 4px; scrollbar-width: none; }
-#story-director-modal .sd-coread-other { all: unset; flex: 0 0 56px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
+#story-director-modal .sd-coread-other { all: unset; flex: 0 0 56px; min-width: 0; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
 #story-director-modal .sd-coread-other .sd-reader-card-cover { border-radius: 6px; font-size: 9px; }
 #story-director-modal .sd-coread-other:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 2px; border-radius: 6px; }
 /* 卡宽时（用户 2026-12-21：别都挤在左边）：书名那一栏不再拉满，另外几本摆到右边、和封面的底边齐 */
@@ -5894,50 +5894,56 @@ html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm
 #story-director-modal .sd-coread-board-row strong { flex: 1 1 auto; min-width: 0; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #story-director-modal .sd-coread-board-row small b { color: var(--sd-text); font-size: 14px; font-variant-numeric: tabular-nums; }
 
-/* 读过的书：立着的书，书脊朝外；点一本转过来露出封面（书脊、封面、书口三面），点别处合上。厚度 --t 跟字数走。
-   指着时书往上浮一点；翻开的那本不再抬高（用户 2026-12-21）。 */
-#story-director-modal .sd-coread-spines { display: flex; align-items: flex-end; gap: 4px; overflow-x: auto; overflow-y: hidden; padding: 14px 6px 10px; perspective: 900px; perspective-origin: 50% 40%; scrollbar-width: thin; }
-#story-director-modal .sd-coread-spine { all: unset; --w: 104px; --hgt: 150px; position: relative; flex: 0 0 var(--t); height: var(--hgt); cursor: pointer; transition: flex-basis .55s cubic-bezier(.22, 1, .36, 1); }
-#story-director-modal .sd-coread-spine.is-open { flex-basis: calc(var(--w) * .94 + var(--t) * .55); }
+/* 读过的书：立着的书，书脊朝外；点一本转过来露出封面，点别处合上。厚度 --t 跟字数走，--lean 是歪几度。
+   宽度一次到位，滑动由 qianmu-reader-shelf-motion.js 用 translate／rotate 做；时长与缓动两边要一致。 */
+#story-director-modal .sd-coread-spines { --ease: cubic-bezier(.36, .08, .16, 1); --ms: .68s; display: flex; align-items: flex-end; gap: 4px; overflow-x: auto; overflow-y: hidden; padding: 14px 14px 10px 6px; scrollbar-width: none !important; }
+#story-director-modal .sd-coread-spines::-webkit-scrollbar { display: none !important; }
+#story-director-modal .sd-coread-spine { all: unset; --w: 104px; --hgt: 150px; position: relative; flex: 0 0 var(--t); height: var(--hgt); cursor: pointer; rotate: var(--lean, 0deg); transform-origin: 0 100%; margin-left: var(--room, 0px); }
+#story-director-modal .sd-coread-spine[data-lean="right"] { transform-origin: 100% 100%; margin: 0 var(--room, 0px) 0 0; }
+/* 有一本翻开时，斜着的书被挤得直一些 */
+#story-director-modal .sd-coread-spines.has-open .sd-coread-spine { rotate: calc(var(--lean, 0deg) * .4); margin-left: calc(var(--room, 0px) * .4); }
+#story-director-modal .sd-coread-spines.has-open .sd-coread-spine[data-lean="right"] { margin: 0 calc(var(--room, 0px) * .4) 0 0; }
+#story-director-modal .sd-coread-spines.has-open .sd-coread-spine.is-open { flex-basis: var(--ow); rotate: 0deg; margin: 0; z-index: 1; }
 #story-director-modal .sd-coread-spine:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 3px; border-radius: 3px; }
+/* 透视写在每本书自己身上：书在哪个位置看上去都一样，不会露出侧面 */
 #story-director-modal .sd-coread-b3d { position: absolute; top: 0; left: calc(var(--t) / 2); width: var(--w); height: 100%; transform-style: preserve-3d;
-  transform-origin: 0 50% calc(var(--t) / 2); transform: rotateY(90deg); transition: transform .55s cubic-bezier(.22, 1, .36, 1); }
-@media (hover: hover) { #story-director-modal .sd-coread-spine:not(.is-open):hover .sd-coread-b3d { transform: translateY(-6px) rotateY(90deg); } }
-#story-director-modal .sd-coread-spine.is-open .sd-coread-b3d { transform: rotateY(24deg); }
+  transform-origin: 0 50% calc(var(--t) / 2); transform: perspective(1100px) translateX(0) rotateY(90deg); transition: transform var(--ms) var(--ease), translate .3s ease; }
+@media (hover: hover) { #story-director-modal .sd-coread-spine:not(.is-open):hover .sd-coread-b3d { translate: 0 -5px; } }
+#story-director-modal .sd-coread-spine.is-open .sd-coread-b3d { transform: perspective(1100px) translateX(calc(var(--t) * -.3)) rotateY(22deg); }
 #story-director-modal .sd-coread-b3d > span { position: absolute; top: 0; height: 100%; box-sizing: border-box; overflow: hidden; backface-visibility: hidden; }
-#story-director-modal .sd-coread-b3d-cover { left: 0; width: var(--w); transform: translateZ(var(--t)); border-radius: 1px 4px 4px 1px; box-shadow: inset 4px 0 6px -3px rgba(0, 0, 0, .35); }
+#story-director-modal .sd-coread-b3d-cover { left: 0; width: var(--w); transform: translateZ(var(--t)); border-radius: 0 3px 3px 0; }
 #story-director-modal .sd-coread-b3d-cover > * { border-radius: inherit; }
 #story-director-modal .sd-coread-b3d-cover .sd-reader-cover-ph { padding: 10px; font-size: 11px; }
+/* 封面靠书脊那道折痕，与从左边来的一片柔光 */
+#story-director-modal .sd-coread-b3d-cover::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background: linear-gradient(90deg, rgba(255, 255, 255, .2) 0, rgba(255, 255, 255, .06) 3.5%, rgba(0, 0, 0, .16) 5.5%, rgba(255, 255, 255, .14) 7.5%, rgba(255, 255, 255, 0) 12%),
+    linear-gradient(100deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, .07)); }
 #story-director-modal .sd-coread-b3d-spine { left: 0; width: var(--t); transform-origin: left center; transform: rotateY(-90deg);
-  display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 10px 0 8px; border-radius: 2px;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 10px 0 8px; border-radius: 1px 0 0 1px;
   background: hsl(var(--h) 30% 40%); color: #fff; }
-/* 书脊：封面最左边那一截，模糊开（比原先轻一成）；上面一层纸的细纹与颗粒，再压一层弧面的明暗 */
-#story-director-modal .sd-coread-b3d-spine > .sd-coread-b3d-strip { position: absolute !important; inset: -6px auto -6px -6px !important; width: calc(var(--w) + 12px) !important; height: calc(100% + 12px) !important; max-width: none !important; object-fit: cover; object-position: left center; filter: blur(4.6px) saturate(1.15); opacity: 0; z-index: 0; }
+/* 书脊：封面最左边那一截翻过来稍微拉宽，折边两侧的颜色正好接上（--s 由书脊厚度算出） */
+#story-director-modal .sd-coread-b3d-spine > .sd-coread-b3d-strip { position: absolute !important; inset: 0 auto auto 0 !important; width: var(--w) !important; height: 100% !important; max-width: none !important; object-fit: cover; transform-origin: 0 50%; transform: translateX(var(--t)) scaleX(calc(var(--s) * -1)); opacity: 0; z-index: 0; }
 #story-director-modal .sd-coread-b3d-spine > .sd-coread-b3d-strip.sd-reader-cover-img-on { opacity: 1; }
-/* 颗粒是几层大小互质的小圆点错开铺（不用 SVG 滤镜），再加横竖两道纸纤维 */
-#story-director-modal .sd-coread-b3d-spine::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; mix-blend-mode: soft-light; opacity: .75;
-  background:
-    radial-gradient(circle at 30% 40%, rgba(255, 255, 255, .55) 0 .5px, transparent .9px) 0 0 / 5px 7px,
-    radial-gradient(circle at 70% 25%, rgba(0, 0, 0, .5) 0 .5px, transparent .9px) 0 0 / 7px 11px,
-    radial-gradient(circle at 45% 80%, rgba(255, 255, 255, .4) 0 .6px, transparent 1px) 0 0 / 11px 5px,
-    radial-gradient(circle at 15% 60%, rgba(0, 0, 0, .35) 0 .6px, transparent 1px) 0 0 / 13px 9px,
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, .16) 0 1px, transparent 1px 3px),
-    repeating-linear-gradient(90deg, rgba(0, 0, 0, .1) 0 1px, transparent 1px 7px); }
-#story-director-modal .sd-coread-b3d-spine::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
-  background: linear-gradient(90deg, rgba(0, 0, 0, .28), rgba(255, 255, 255, .14) 30%, rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, .22)); }
+/* 两层明暗：立着时是微微鼓起的书脊，翻开后书脊侧过去、整片暗下来；跟着转动互相替换 */
+#story-director-modal .sd-coread-b3d-spine::before, #story-director-modal .sd-coread-b3d-spine::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; transition: opacity var(--ms) var(--ease); }
+#story-director-modal .sd-coread-b3d-spine::before { background: linear-gradient(90deg, rgba(0, 0, 0, .1), rgba(255, 255, 255, .16) 22%, rgba(255, 255, 255, .05) 50%, rgba(0, 0, 0, .04) 74%, rgba(0, 0, 0, .18)); }
+#story-director-modal .sd-coread-b3d-spine::after { background: linear-gradient(90deg, rgba(0, 0, 0, .34), rgba(0, 0, 0, .16) 80%, rgba(0, 0, 0, .06)); opacity: 0; }
+#story-director-modal .sd-coread-spine.is-open .sd-coread-b3d-spine::before { opacity: 0; }
+#story-director-modal .sd-coread-spine.is-open .sd-coread-b3d-spine::after { opacity: 1; }
 #story-director-modal .sd-coread-b3d-spine > :not(img) { position: relative; z-index: 2; }
-#story-director-modal .sd-coread-spine[data-tone="light"] .sd-coread-b3d-spine { color: #1d1b19; }
-#story-director-modal .sd-coread-spine[data-tone="dark"] .sd-coread-b3d-spine { text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+#story-director-modal .sd-coread-spine[data-tone="light"] .sd-coread-b3d-spine { color: #1d1b19; text-shadow: 0 0 3px rgba(255, 255, 255, .7); }
+#story-director-modal .sd-coread-spine[data-tone="dark"] .sd-coread-b3d-spine { text-shadow: 0 0 3px rgba(0, 0, 0, .55); }
 #story-director-modal .sd-coread-spine-title { writing-mode: vertical-rl; font-size: 12px; font-weight: 600; letter-spacing: .12em; max-height: 118px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #story-director-modal .sd-coread-b3d-spine i { font-size: 9px; opacity: .85; }
 /* 书口：一摞纸的边 */
-#story-director-modal .sd-coread-b3d-edge { left: calc(var(--w) - var(--t)); width: var(--t); transform-origin: right center; transform: rotateY(90deg) translateX(0); border-radius: 0 2px 2px 0;
-  background: repeating-linear-gradient(90deg, #f3eee2 0 1.5px, #ddd6c6 1.5px 2.5px); box-shadow: inset 0 0 6px rgba(0, 0, 0, .18); }
-/* 立着的书下面一道浅影 */
-#story-director-modal .sd-coread-spine::after { content: ''; position: absolute; left: -2px; right: -2px; bottom: -6px; height: 8px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .22), transparent); filter: blur(1px); transition: opacity .4s; }
-#story-director-modal .sd-coread-spine.is-open::after { left: 6%; right: -4%; }
+#story-director-modal .sd-coread-b3d-edge { left: calc(var(--w) - var(--t)); width: var(--t); transform-origin: right center; transform: rotateY(90deg) translateX(0);
+  background: repeating-linear-gradient(90deg, #f3eee2 0 1.5px, #ddd6c6 1.5px 2.5px); }
+/* 下面的小字慢慢展开，不把后面的卡片一下子顶开 */
+#story-director-modal .sd-coread-spine-fold { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .5s cubic-bezier(.36, .08, .16, 1), visibility 0s .5s; }
+#story-director-modal .sd-coread-spine-fold.is-open { grid-template-rows: 1fr; visibility: visible; transition-delay: 0s; }
+#story-director-modal .sd-coread-spine-fold > div { min-height: 0; overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
-  #story-director-modal :is(.sd-coread-spine, .sd-coread-b3d, .sd-coread-day, .sd-coread-board, .sd-coread-board-toggle i, .sd-coread-pal-fold, .sd-coread-podium, .sd-coread-rank-more i) { transition: none; }
+  #story-director-modal :is(.sd-coread-spine-fold, .sd-coread-b3d, .sd-coread-day, .sd-coread-board, .sd-coread-board-toggle i, .sd-coread-pal-fold, .sd-coread-podium, .sd-coread-rank-more i) { transition: none; }
   #story-director-modal .sd-coread-monthpick { animation: none; }
 }
 @media (max-width: 640px) {

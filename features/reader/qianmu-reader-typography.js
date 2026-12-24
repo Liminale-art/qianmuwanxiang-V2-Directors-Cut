@@ -2,6 +2,7 @@
 // qm-base 是千幕的底子（版心、图片规则、注号、旧书与漫画的样子）；qm-book 是书的 CSS（已净化）；qm-user 是用户覆盖，
 // 改字号、行距只换 qm-user 这一张表。纯函数，只出 CSS 串，不碰 DOM、不读设置。
 
+import { PAGE_NOTES_CSS } from './qianmu-reader-page-notes.js';
 import { readerFontStack } from './qianmu-reader-fonts.js';
 import { headStyleCss } from './qianmu-reader-theme-look.js';
 import { sanitizeBookCss } from './qianmu-reader-css.js';
@@ -120,6 +121,7 @@ export function baseCss() {
     + '.qm-paged>.qm-unit.qm-frozen{content-visibility:hidden;}'
     + '.qm-paged :is(figure,.qm-fig,img.qm-solo){break-inside:avoid;}'
     + '.qm-paged .qm-cover img{width:auto;max-width:100%;max-height:var(--qm-page-h);}'
+    + PAGE_NOTES_CSS
     + '}';
 }
 

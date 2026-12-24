@@ -12,3 +12,7 @@ vendor/noble-hashes-2.4.0/sha2.js whitespace=-blank-at-eol
 *.webp binary
 *.woff binary
 *.woff2 binary
+
+# pdf.js：与上游逐字节一致
+vendor/pdfjs-dist-5.7.284/** -text
+*.bcmap binary

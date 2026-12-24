@@ -23,6 +23,7 @@ import {
   setThemeLook, readerLookOf, readerStageVars, addReaderTheme, resetBuiltinTheme, exportableTheme, usedThemeImages, spacingPresetOf, SPACING_PRESETS, TYPE_ITEMS, THEME_LIMIT, READER_PAPERS, typeItem, typeRange, typeValueText,
 } from './qianmu-reader-theme.js';
 import { LOOK_COLORS, LOOK_VARS, THEME_TEMPLATES, themeFileText, parseThemeFile, THEME_FILE_BYTES } from './qianmu-reader-theme-look.js';
+import { noteMode } from './qianmu-reader-page-notes.js';
 import { normalizeReaderRules, RULE_TEMPLATES, ruleError } from './qianmu-reader-rules.js';
 import { prepareThemeImage, saveThemeImage, blobToDataUrl, dataUrlToBlob, themeImageUrl } from './qianmu-reader-theme-files.js';
 import { renderReaderQuick, renderReaderSheet, renderReaderSheetPage, SHEET_PAGES } from './qianmu-reader-settings-view.js';
@@ -61,7 +62,7 @@ export function settingsModel(c, meta, { ui = {}, info = {}, shown = null, armed
     comic: !!info.comic, comicView: info.comicView || null, styled: !!info.styled, hasBook: !!meta,
     themes, builtinCount: READER_PAPERS.length, limit: THEME_LIMIT, theme, themeId: theme.id, armed,
     type, sources, scope: normalizeTypeScope(c.typeScope), own: theme.own, preset: spacingPresetOf(type),
-    readerMode: c.readerMode === 'scroll' ? 'scroll' : 'paged', zhConvert: c.zhConvert || '', showNotes: !!c.showNotes,
+    readerMode: c.readerMode === 'scroll' ? 'scroll' : 'paged', zhConvert: c.zhConvert || '', showNotes: noteMode(c.showNotes),
     open: !!ui.sheetOpen, page: PAGE_IDS.has(ui.sheetPage) ? ui.sheetPage : 'type', scopeOpen: !!ui.scopeOpen,
     opacity: sheet.opacity, pos: { x: sheet.x ?? 0, y: sheet.y ?? 64 },
     shown: shown || { paper: theme.paper || '#ffffff', ink: theme.ink || '#000000' },
@@ -379,6 +380,7 @@ export function bindReaderSettings(stageRoot, host) {
       case 'preset': if (SPACING_PRESETS[v]) { writeReaderTypes(cc, m, SPACING_PRESETS[v]); commit(); } break;
       case 'mode': cc.readerMode = v === 'scroll' ? 'scroll' : 'paged'; commit(); break;
       case 'set': writeReaderType(cc, m, el.dataset.item, v); commit(); break;
+      case 'notes': cc.showNotes = noteMode(v); host.save(); host.showNotes(cc.showNotes); repaint(); break;
       case 'zh': repaintAfter(host.zh(v || '')); break;
       case 'scope-def': setTypeScopeDefault(cc, v); commit(); break;
       case 'scope': setTypeScope(cc, el.dataset.item, v); commit(); break;
@@ -454,7 +456,6 @@ export function bindReaderSettings(stageRoot, host) {
     else if (el.type === 'checkbox' && el.dataset.item) { writeReaderType(cc, m, el.dataset.item, el.checked); commit(); }
     else if (el.dataset.act === 'comic-check') { host.comic?.(el.dataset.key, el.checked); repaint(); }
     else if (el.dataset.act === 'comic-range') repaint();
-    else if (el.dataset.act === 'notes') { cc.showNotes = el.checked; host.save(); host.showNotes(cc.showNotes); }
     else if (el.type === 'range' && (el.dataset.item || el.dataset.act === 'opacity')) { flush(); repaint(); }
   }
   stageRoot.addEventListener('click', onClick);

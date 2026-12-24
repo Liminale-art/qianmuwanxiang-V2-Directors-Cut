@@ -5,10 +5,11 @@ import { mobiToVirtualEpub } from './qianmu-reader-mobi.js';
 import { fb2ToVirtualEpub } from './qianmu-reader-fb2.js';
 import { docxToVirtualEpub } from './qianmu-reader-docx.js';
 import { htmlToVirtualEpub, markdownConverter } from './qianmu-reader-html.js';
+import { pdfToVirtualEpub } from './qianmu-reader-pdf.js';
 import { createSlicer } from './qianmu-reader-tree.js';
 
 export { markdownConverter };
-export const OTHER_FORMATS = Object.freeze(['mobi', 'fb2', 'docx', 'html', 'md']);
+export const OTHER_FORMATS = Object.freeze(['mobi', 'fb2', 'docx', 'html', 'md', 'pdf']);
 
 /**
  * format: OTHER_FORMATS 之一；file：File／Blob。options 同 parseEpubBook（parseXml、parseHtml、rasterizeSvg、fontPrefix、
@@ -23,6 +24,7 @@ export async function parseFormatBook(format, file, options = {}) {
   else if (format === 'fb2') v = await fb2ToVirtualEpub(file, { ...common, makeFB2: options.makeFB2 || null });
   else if (format === 'docx') v = await docxToVirtualEpub(await file.arrayBuffer(), { parseXml: options.parseXml, pause });
   else if (format === 'html' || format === 'md') v = await htmlToVirtualEpub(new Uint8Array(await file.arrayBuffer()), { ...common, format, parseHtml: options.parseHtml, markdown: options.markdown, fallbackTitle: options.fallbackTitle || '' });
+  else if (format === 'pdf') v = await pdfToVirtualEpub(await file.arrayBuffer(), { pause, onProgress: options.onProgress, ...(options.pdf || {}) });
   else throw new Error(`unknown format ${format}`);
   const parsed = await parseEpubBook(null, { ...options, pause, container: v.epub });
   if (parsed.kind !== 'book') return parsed;

@@ -39,15 +39,14 @@ test('custom spacing lights no preset; an old per-book theme is no longer read; 
   assert.doesNotMatch(quick, /<b>夜/);
 });
 
-test('typography page: scope on top, no jump bar, 两端对齐 beside the 正文 heading, scroll mode greys the direction, 章末注释 only for styled books', () => {
+test('typography page: scope on top, no jump bar, 两端对齐 beside the 正文 heading, scroll mode greys the direction, 注释 only for styled books', () => {
   const html = page(settings(), null, { sheetPage: 'type' });
   assert.match(html, /排版生效范围[\s\S]*data-act="scope-def" data-v="global"[^>]*class="active"/);
   assert.doesNotMatch(html, /data-act="anchor"|sd-reader-anchors/);
   assert.deepEqual([...html.matchAll(/data-group="(\w+)"/g)].map(m => m[1]), ['body', 'head', 'page', 'other']);
   for (const item of TYPE_ITEMS.filter(i => i.group !== 'font')) assert.match(html, new RegExp(`data-item="${item.id}"`), item.id);
   assert.match(html, /<div class="sd-reader-group-head"><h4>正文<\/h4><label class="sd-reader-group-check"><input type="checkbox" data-item="justify"/);
-  assert.match(html, /data-act="notes"[^>]*> <span>章末注释<\/span>/);
-  assert.doesNotMatch(html, /章末也显示/);
+  assert.deepEqual([...html.matchAll(/data-act="notes" data-v="(\w*)"[^>]*>([^<]+)</g)].map(m => [m[1], m[2]]), [['', '弹窗'], ['end', '章末'], ['page', '页底']]);
   assert.match(html, /data-act="zh" data-v=""[^>]*class="active"/);
   assert.equal((html.match(/data-act="zh"/g) || []).length, 3, '原书、简体、繁体');
   assert.doesNotMatch(html, /data-act="(?:copy|paste|restore)"/, 'copying and restoring live with the theme');

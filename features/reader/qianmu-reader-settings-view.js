@@ -10,6 +10,7 @@ import { renderComicQuick } from './qianmu-reader-comic-book.js';
 
 export const SHEET_PAGES = [['theme', '主题'], ['color', '配色与字体'], ['type', '排版']];
 const READER_MODES = [['paged', '分页'], ['scroll', '滚动']];
+const NOTE_OPTS = [['', '弹窗'], ['end', '章末'], ['page', '页底']];
 const ZH_OPTS = [['', '原书'], ['t2s', '简体'], ['s2t', '繁体']];
 const SPACING_NAMES = { compact: '紧凑', normal: '适中', loose: '宽松' };
 const SCOPE_OPTS = [['', '默认'], ['global', '全局'], ['theme', '主题']];
@@ -140,7 +141,7 @@ function typePage(m, esc) {
   const head = items('head').map(i => itemRow(i, m, esc)).join('');
   const page = items('page').map(i => itemRow(i, m, esc)).join('')
     + `<div class="sd-reader-typo-row"><span>翻页</span>${seg(READER_MODES, m.readerMode, v => `data-act="mode" data-v="${v}" data-k="s-mode-${v}"`)}</div>`;
-  const other = (m.styled ? `<div class="sd-reader-typo-row sd-reader-typo-checks"><label><input type="checkbox" data-act="notes" data-k="o-notes"${m.showNotes ? ' checked' : ''}> <span>章末注释</span></label></div>` : '')
+  const other = (m.styled ? `<div class="sd-reader-typo-row"><span>注释</span>${seg(NOTE_OPTS, scroll && m.showNotes === 'page' ? 'end' : m.showNotes, v => `data-act="notes" data-v="${v}" data-k="o-notes-${v || 'pop'}"${scroll && v === 'page' ? ' disabled' : ''}`)}</div>` : '')
     + `<div class="sd-reader-typo-row"><span>繁简</span>${seg(ZH_OPTS, m.zhConvert, v => `data-act="zh" data-v="${v}" data-k="o-zh-${v || 'none'}"`)}</div>`
     + `<div class="sd-reader-typo-row sd-reader-opacity-row"><span>窗口</span><input type="range" class="qm-range" style="--fill-pct:${rangeFill(40, 100, m.opacity * 100)}" data-act="opacity" data-k="o-alpha" min="40" max="100" step="5" value="${Math.round(m.opacity * 100)}" aria-label="窗口不透明度"><b data-val="opacity">${Math.round(m.opacity * 100)}</b></div>`;
   const section = (id, title, html, extra = '') => `<section class="sd-reader-sheet-group" data-group="${id}"><div class="sd-reader-group-head"><h4>${title}</h4>${extra}</div>${html}</section>`;

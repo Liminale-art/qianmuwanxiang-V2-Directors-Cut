@@ -4,7 +4,7 @@
 // 预设把这三类整套存下，可切换、导入、导出、删除；「内置默认」整套恢复出厂。幕外的固定句不放进卡里（用户 2026-11-26）。
 // 幕间拾趣页签（推演重构第 6 步）：内置条目各有开关（settings.promptOverrides.pastime.off），自建的空白卡板（.custom）跟预设与导入导出一起走。
 import { CREATIVE_GUIDES, CREATIVE_SECTION_LABELS } from './qianmu-creative-prompts.js?v=1.59.484';
-import { PASTIME_BUILTIN, normalizePastimeConfig, pastimeConfigChanged } from './qianmu-creative-pastime.js?v=1.59.730';
+import { PASTIME_BUILTIN, normalizePastimeConfig, pastimeConfigChanged } from './qianmu-creative-pastime.js?v=1.59.731';
 
 export const PROMPT_CARD_TABS = Object.freeze([
   { id: 'laws', label: '剧组之律', keys: ['systemPrompt', 'outputSchema'] },

@@ -33,11 +33,11 @@ function fabProgress(ratio) {
 }
 
 const ERRORS = {
-  EPUB_DRM: '这本书有版权保护（DRM），无法导入。', MOBI_DRM: '这本书有版权保护（DRM），无法导入。', DOCX_ENCRYPTED: '这个文档设了密码，无法导入。',
+  EPUB_DRM: '这本书有版权保护（DRM），无法导入。', MOBI_DRM: '这本书有版权保护（DRM），无法导入。', PDF_LOCKED: '这个 PDF 设了密码，无法导入。', PDF_SCANNED: '这个 PDF 是扫描图片，没有文字，无法导入。', DOCX_ENCRYPTED: '这个文档设了密码，无法导入。',
   EPUB_TOO_LARGE: '这本书解压后过大（单个文件或总量超出上限），已停止导入。', NO_INFLATE: '当前浏览器内核过旧，无法解压（缺 DecompressionStream）。请升级浏览器。',
   TXT_RULE_TIMEOUT: '分章规则太慢，已停止，请换一条规则。',
 };
-const FAILED = { epub: 'EPUB 文件结构异常，无法解析。请换一个文件。', mobi: 'MOBI／AZW3 文件结构异常，无法解析。', fb2: 'FB2 文件结构异常，无法解析。', docx: 'DOCX 文件结构异常，无法解析。' };
+const FAILED = { epub: 'EPUB 文件结构异常，无法解析。请换一个文件。', mobi: 'MOBI／AZW3 文件结构异常，无法解析。', fb2: 'FB2 文件结构异常，无法解析。', docx: 'DOCX 文件结构异常，无法解析。', pdf: 'PDF 文件结构异常，无法解析。' };
 let client = null;
 export const importClient = host => (client ||= createReaderImportClient({ onFallback: error => host.warn('reader import worker unavailable, running on the main thread', error) }));
 
@@ -108,9 +108,13 @@ export async function sourceOf(file, format, sha) {
   return { blob: file.slice(0, file.size, type), name: String(file.name || ''), type: file.type || '', size: file.size, sha256: await sha, importedAt: Date.now() };
 }
 
+// 更新过扩展、页面还没刷新时，按需载入的解析文件已经换了名字，取不到
+export const isStaleModule = e => /dynamically imported module|Importing a module script failed|error loading dynamically/i.test(e?.message || '');
+
 export function importErrorText(e, format) {
   const em = e?.message || '';
-  return ERRORS[em] || (/^(?:EPUB|MOBI|FB2|DOCX|HTML)_/.test(em) ? FAILED[format] || FAILED.epub : '读取或解析文件失败。');
+  if (isStaleModule(e)) return '解析组件没有载入，请刷新页面后再导入。';
+  return ERRORS[em] || (/^(?:EPUB|MOBI|FB2|DOCX|HTML|PDF)_/.test(em) ? FAILED[format] || FAILED.epub : '读取或解析文件失败。');
 }
 
 /** 写各附属仓与书记录 → 书架条目。extra：书架条目上另加的字段。 */

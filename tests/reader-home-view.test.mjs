@@ -127,8 +127,8 @@ test('home without any book offers the shelf; stats: totals, calendar, when, spe
   assert.match(stats, /data-bar="5" data-out="周六 · 30 分钟" class="on"/);
   assert.match(stats, /<b>一周里<\/b><span class="sd-coread-chart-out" aria-live="polite">周六 · 30 分钟<\/span>/);
   // 印记：得了的是一方歪一点的小印，旁边写日子；没得的只有字
-  assert.match(stats, /<li class="is-got"><span class="sd-coread-seal" style="--tilt:-?\d\.\ddeg;--ix:\d+%;--iy:\d+%"><b>开<\/b><b>卷<\/b><\/span>\s*<span class="sd-coread-seal-text"><span>读满十分钟<\/span><small>11月28日<\/small>/);
-  assert.match(stats, /<li><span class="sd-coread-seal"><b>终<\/b><b>卷<\/b><\/span>/);
+  assert.match(stats, /<li class="is-got"><span class="sd-coread-seal" style="--tilt:-?\d\.\ddeg;--ix:\d+%;--iy:\d+%"><b>开<\/b><b>卷<\/b><\/span>\s*<span class="sd-coread-seal-text"><span>首次读满十分钟<\/span><small>11月28日<\/small>/);
+  assert.match(stats, /<li><span class="sd-coread-seal"><b>初<\/b><b>成<\/b><\/span>/);
   // 宽时两栏：总数、日历、时段占整行；速度与年度、书与书友、笔记与印记两两并排
   assert.deepEqual([...stats.matchAll(/class="sd-coread-cell is-(\w+)( is-wide)?"/g)].map(m => m[1] + (m[2] ? '*' : '')), ['totals*', 'heat*', 'when*', 'speed', 'year', 'books', 'pals', 'notes', 'marks']);
   assert.doesNotMatch(stats, /sd-coread-rank is-folded/, '不到七名不折');

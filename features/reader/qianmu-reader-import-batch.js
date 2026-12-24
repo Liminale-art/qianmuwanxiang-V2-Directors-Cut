@@ -1,9 +1,10 @@
 // 多本导入：一张小面板（本数、总大小、合集、标签）→ 一本一本排队导入。同一时刻只解析一本，内存里不会同时摊开几本书；
 // 单本失败、重复都不打断后面的，结束时汇总一次。解析与写库由宿主注入的 importOne 做，这里只管排队与面板。
+import { isStaleModule } from './qianmu-reader-import-flow.js';
 import { bookEditMarkup, bindBookEdit, readBookEdit } from './qianmu-reader-bookedit-view.js';
 
 export const IMPORT_BATCH_LIMIT = 100;
-const SUPPORTED = /\.(txt|text|epub|mobi|azw3?|prc|kf8|fb2|fb2\.zip|docx|html?|xhtml|md|markdown|cbz|zip)$/i;
+const SUPPORTED = /\.(txt|text|epub|mobi|azw3?|prc|kf8|fb2|fb2\.zip|docx|html?|xhtml|md|markdown|pdf|cbz|zip)$/i;
 const NAMES_SHOWN = 3;
 
 export const batchSizeText = bytes => bytes >= 1048576 ? `${(bytes / 1048576).toFixed(bytes >= 104857600 ? 0 : 1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -73,5 +74,6 @@ export function importBatchSummary(result) {
     const names = result.failed.slice(0, NAMES_SHOWN).map(item => `《${item.name}》`).join('');
     parts.push(`${result.failed.length} 本失败：${names}${result.failed.length > NAMES_SHOWN ? '等' : ''}`);
   }
-  return { text: `${parts.join('，')}。`, level: result.failed.length ? 'warning' : result.done ? 'success' : 'info' };
+  const reload = result.failed.some(item => isStaleModule(item.error)) ? '解析组件没有载入，请刷新页面后再导入。' : '';
+  return { text: `${parts.join('，')}。${reload}`, level: result.failed.length ? 'warning' : result.done ? 'success' : 'info' };
 }
