@@ -39,6 +39,12 @@ test('excluded imports preserve recipient connections without moving their crede
   incoming.imagegen.connections.comfy.draft.baseUrl='changed';assert.deepEqual(current,before);
 });
 
+test('the vector size travels with the vector model, so an excluded pack neither carries nor replaces it',()=>{
+  const source=settings(),current=settings('target');source.coread.memory.vectorDimensions=512;current.coread.memory.vectorDimensions=256;
+  const pack=policy.omitConfigConnections(source);assert.equal('vectorDimensions' in pack.coread.memory,false);
+  policy.restoreConfigConnections(pack,current);assert.equal(pack.coread.memory.vectorDimensions,256);
+});
+
 test('API-excluded imports preserve the complete local assistant recipient, never attach its key to an imported address',()=>{
   const current={proseAssistant:{selection:{mode:'custom',transport:'direct',connection:{apiUrl:'https://local.invalid',apiKey:'local-key',model:'m'}}}},foreign={proseAssistant:{systemPrompt:'new prompt',selection:{mode:'custom',transport:'st-proxy',connection:{apiUrl:'https://foreign.invalid',apiKey:'foreign-key',model:'other'}}}};
   const source=structuredClone(current),restored=policy.restoreConfigConnections(structuredClone(foreign),current);

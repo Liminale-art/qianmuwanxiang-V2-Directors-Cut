@@ -240,7 +240,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
     retainedMemoryBooks: [],        // 已删正文但由用户选择保留的长期记忆书目轻档案
     // 幕伴小助手：独立于角色书友的工具型问答；默认只在本次 ST 页面会话保留历史。
     assistant: {
-      apiProfileId: '',             // 千幕 API 预设；空则跟随伴读对话 API
+      apiProfileId: '',             // 千幕 API 预设；空则跟随千幕当前 API 设置
       historyMode: 'session',       // session | persistent | clear（关闭阅读即清空）
       plot: false,                  // 按情节问（R5）：检索已读内容代替整段可见正文
     },
@@ -272,7 +272,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
     // 伴读中心配置容器：伴读设定 / 记忆档案 / 注入状态 / 模型与接口。
     memory: {
       moreTab: 'setup',             // 面板当前 tab：setup | records | inject | api
-      // 对话 API：跟随 ST 当前连接（默认·最省）或走千幕自定义预设方案（apiProfiles 里的一条）
+      // 对话 API：跟随 ST 当前连接（默认·最省）或走千幕预设方案（apiProfiles 里的一条）
       dialogProvider: 'sillytavern',// sillytavern | external
       dialogApiProfileId: '',       // external 时选用的千幕 API 预设 id（空＝仍回落跟随 ST）
       // 向量检索 embedding 接口（1C 可选档·关键词档零算力不需此）
@@ -280,8 +280,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
       vectorApiUrl: '',
       vectorApiKey: '',
       vectorModel: '',
+      vectorDimensions: 0,          // 0＝按模型默认
       vectorModels: [],             // 拉取到的候选模型（datalist 建议用）
-      vectorProfiles: [],           // 向量接口预设 [{id,name,apiUrl,apiKey,model}]
+      vectorProfiles: [],           // 向量接口预设 [{id,name,apiUrl,apiKey,model,dimensions}]
       // 重排 rerank 接口（1C 可选档·配了才开）
       rerankEnabled: false,
       rerankApiUrl: '',

@@ -107,14 +107,16 @@ export function renderCoreadSwitchView(cls, on) {
   return `<label class="sd-reader-mtoggle"><input type="checkbox" class="${cls}"${on ? ' checked' : ''}><span class="sd-reader-mtoggle-track"><span class="sd-reader-mtoggle-thumb"></span></span></label>`;
 }
 
+export const COREAD_MODEL_MANUAL = '__manual__';   // 有的接口没有模型目录（如只做重排的地址），名字要能自己填
 export function renderCoreadModelRowView({kind, list, cur, placeholder}, htmlEscape) {
   const opts = list.length
     ? list.map((x) => `<option value="${htmlEscape(x)}"${x === cur ? ' selected' : ''}>${htmlEscape(x)}</option>`).join('')
-    : `<option value="" disabled selected>— 先拉取模型列表 —</option>`;
+    : `<option value="" disabled selected>— ${htmlEscape(placeholder || '选择模型')} —</option>`;
   return `<label class="sd-reader-mlab">模型</label>
     <select class="sd-reader-minput sd-reader-mem-modelpick" data-kind="${kind}">
       ${list.length ? `<option value="">— ${htmlEscape(placeholder || '选择模型')} —</option>` : ''}
       ${opts}
+      <option value="${COREAD_MODEL_MANUAL}">手动填写…</option>
     </select>`;
 }
 

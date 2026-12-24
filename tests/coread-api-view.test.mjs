@@ -22,7 +22,7 @@ test('model choices keep a missing current model visible without mutating or dup
     assert.deepEqual(models,['first','second']);assert.equal((html.match(/ selected/g)||[]).length,1);
     const selected=c.renderMemModelRow(kind,{[kind+'Models']:models,[kind+'Model']:'second'},'');
     assert.equal((selected.match(/value="second"/g)||[]).length,1);assert.match(selected,/— 选择模型 —/);
-    assert.match(c.renderMemModelRow(kind,{},''),/<option value="" disabled selected>— 先拉取模型列表 —<\/option>/);
+    assert.match(c.renderMemModelRow(kind,{},''),/<option value="" disabled selected>— 选择模型 —<\/option>[\s\S]*value="__manual__">手动填写/);
     assert.match(c.renderMemModelRow(kind,{[kind+'Model']:'saved'},''),/value="saved" selected/);
   }
 });

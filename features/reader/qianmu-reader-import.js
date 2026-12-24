@@ -9,7 +9,6 @@ import { createSlicer } from './qianmu-reader-tree.js';
 
 export const TXT_PARSER_VERSION = 1;
 export const PROJECTION_VERSION = 1;
-export const IMPORT_PREVIEW_TOC_ROWS = 20;
 
 /** 与 qianmu-reader.js 的 contentSignature 同一算法（FNV-1a + 长度），这里单独一份免得循环引用。 */
 export function projectionSignature(chapters) {
@@ -40,7 +39,8 @@ export function importFormatOf(name, type, head) {
   return 'legacy';
 }
 
-const rowsOf = record => tocDisplayRows(record).slice(0, IMPORT_PREVIEW_TOC_ROWS);
+// 预览列出全部章节；书里没有标题、也不在目录里的那几页叫「附页」
+const rowsOf = record => tocDisplayRows(record).map(row => (row.untoc && row.label === '未加入目录' ? { ...row, label: '附页' } : row));
 const tocCount = toc => (toc || []).reduce((s, n) => s + 1 + tocCount(n.children), 0);
 export const baseTitle = name => String(name || '').replace(/\.(txt|text|epub|mobi|azw3?|prc|kf8|fb2\.zip|fb2|docx|html?|xhtml|md|markdown)$/i, '').trim();
 

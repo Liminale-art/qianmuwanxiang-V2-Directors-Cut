@@ -4,11 +4,11 @@ import { renderPromptCardBody, effectiveGuides, withPromptValue, promptValue, pr
   promptFile, readPromptFile, normalizePromptPresets, normalizePromptOverrides, PROMPT_CARD_TABS } from './features/creative/qianmu-prompt-card.js';
 import { renderCreativeSocialCard, bindCreativeSocialEvents, resetCreativeSocialState } from './features/creative/qianmu-creative-social.js?v=1.59.460';
 import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity } from './features/creative/qianmu-creative-contract.js?v=1.59.484';
-import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.723';
+import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.724';
 import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOptions, recentInterludeHint } from './features/creative/qianmu-creative-runtime.js?v=1.59.484';
-import { splitPastimeReply, pastimeCustomCard, pastimeCardFromJson, pastimeFinalNote, pastimePoolEmpty, addPastimeItem, updatePastimeConfig } from './features/creative/qianmu-creative-pastime.js?v=1.59.723';
+import { splitPastimeReply, pastimeCustomCard, pastimeCardFromJson, pastimeFinalNote, pastimePoolEmpty, addPastimeItem, updatePastimeConfig } from './features/creative/qianmu-creative-pastime.js?v=1.59.724';
 import {resolveImageAccountNamespace} from './features/account/qianmu-account-identity.js';
-import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.723';
+import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.724';
 import {createYimuCompanionBridge, offerLinkUpdate, runLink, formatReadLabel} from './qianmu-yimu-companion.js';
 import './features/heart-opening/qianmu-heart-opening.js';
 import {captureForeignAccountOriginals,persistStoryboardGatewayImage,storyboardImageExtension} from './features/storyboard/qianmu-storyboard-result-inbox.js';
@@ -24,7 +24,7 @@ import {attachSettingsPersistence} from './qianmu-settings-persistence.js?v=1.59
 import {createSettingsSidecars} from './qianmu-settings-sidecars.js?v=1.59.529';
 import {createReaderChatSync} from './features/reader/qianmu-reader-chat-sync.js?v=1.59.531';
 import {createTtsFavoritesSync} from './features/tts/qianmu-tts-favorites-sync.js?v=1.59.531';
-import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.723';
+import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.724';
 import {createReaderNotesSync} from './features/reader/qianmu-reader-notes-sync.js';
 import {readerBookTraces, readerDeletePrompt} from './features/reader/qianmu-reader-delete.js';
 import {scheduleQianmuIdlePreload} from './qianmu-idle-preload.js?v=1.59.484';
@@ -37,15 +37,15 @@ import {readBuiltinFont} from './features/font/qianmu-font-builtins.js';
 import {scanTtsFloor,followTextOrder} from './features/tts/qianmu-tts-floor-ui.js?v=1.59.484';
 import {clearRichProseRuns,proseLayoutTargets,prepareRichProseRuns,clearProseBreakMarks,changedProseRoots,syncDropCap,markProseBreaks,markDropCaps,clearDropCapInk,syncProseInk} from './features/prose/qianmu-prose-rich-compat.js?v=1.59.414';
 import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from './features/quick-wheel/qianmu-hive-commands.js?v=1.59.477';
-import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.723';
-import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.723';
-import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.723';
-import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.723';
-import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.723';
-import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.723';
-import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.723';
+import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.724';
+import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.724';
+import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.724';
+import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.724';
+import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.724';
+import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.724';
+import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.724';
 import { modelCacheText } from './features/model/qianmu-model-response.js?v=1.59.452';
-import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.723';
+import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.724';
 import {renderQianmuStMenuEntry} from './qianmu-st-menu-entry.js?v=1.59.484';
 import {QIANMU_DETACHED_OWNED_SELECTOR,isQianmuOwnedDockDescriptor} from './features/quick-wheel/qianmu-hive-ownership.js';
 import {watchDockCompanions} from './features/quick-wheel/qianmu-quick-dock-companion.js';
@@ -77,21 +77,21 @@ import { createDirectorNavigation } from './features/director/qianmu-director-na
 import { createDirectorHostState } from './features/director/qianmu-director-host-state.js';
 import { createDirectorAutoRefresh } from './features/director/qianmu-director-auto-refresh.js';
 import { captureDirectorSaveSnapshot, confirmDirectorSave } from './features/director/qianmu-director-save-confirmation.js';
-import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair, ledgerUserPatch, normalizeLedger, storyRows, currentLedger, ledgerAnchor } from './features/director/qianmu-director-ledger.js?v=1.59.723';
-import { currentLongLine, longLineDue, longLineStageDue, parseLongLine, recordLongLine, longLineMarkStale, longLineVolumeText, longLinePromptSegment, longLineMessages, renderLongLineRow, personLongLine, LONGLINE_EVERY } from './features/director/qianmu-director-longline.js?v=1.59.723';
-import { ledgerWindow, renderLedgerGroups } from './features/director/qianmu-director-window.js?v=1.59.723';
-import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.723';
-import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.723';
+import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair, ledgerUserPatch, normalizeLedger, storyRows, currentLedger, ledgerAnchor } from './features/director/qianmu-director-ledger.js?v=1.59.724';
+import { currentLongLine, longLineDue, longLineStageDue, parseLongLine, recordLongLine, longLineMarkStale, longLineVolumeText, longLinePromptSegment, longLineMessages, renderLongLineRow, personLongLine, LONGLINE_EVERY } from './features/director/qianmu-director-longline.js?v=1.59.724';
+import { ledgerWindow, renderLedgerGroups } from './features/director/qianmu-director-window.js?v=1.59.724';
+import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.724';
+import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.724';
 import { createChatWriteGuard } from './features/chat/qianmu-chat-write-guard.js?v=1.59.477';
 import { forgetChatSettings, renameChatSettings } from './features/chat/qianmu-chat-scoped-settings.js?v=1.59.527';
 import { createChatSaveFollowup } from './features/chat/qianmu-chat-save-followup.js?v=1.59.521';
-import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.723';
+import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.724';
 import { createApiQuick } from './features/api-quick/qianmu-api-quick.js';
 import { sceneTurns, canContinue, buildContinueMessages, flattenContinueMessages, renderTheaterTurns, lengthLine, normalizeWordCount, THEATER_TURN_INPUT_LIMIT } from './features/theater/qianmu-theater-continue.js';
 import { ensureToastLiquid } from './qianmu-toast-liquid.js';
-import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.723';
-import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.723';
-import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.723';
+import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.724';
+import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.724';
+import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.724';
 // Refresh only pure world labels; stateful helpers (notably uid) retain their shared module identity.
 import { heatTier, geoRelationLabel } from './qianmu-storyboard-utils.js?v=1.59.456';
 import { stCurrentPresetName, stCurrentPresetEntries, stPresetNames, stPresetEntries, stWorldBookEntries, stWorldBookNames, groupPresetNames } from './qianmu-st-context-sources.js?v=1.59.450';
@@ -122,7 +122,7 @@ import { createConfigUndoAction } from './features/config/qianmu-config-undo-act
 import { preserveCapturedPlanArchives, preserveCapturedSnapshotArchives } from './qianmu-plan-archive-write.js';
 import {migrateGallerySnapshots} from './features/gallery/qianmu-gallery-snapshot-migration.js';
 import {createGalleryShotReader} from './features/gallery/qianmu-gallery-shot-reader.js';
-import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.723';
+import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.724';
 import { createStorageCleanupSession } from './features/storage/qianmu-storage-cleanup-session.js';
 import { readQianmuLatestRelease, showQianmuUpdateGuide } from './qianmu-release-version.js';
 import { storyboardTagContent, storyboardTagText, validateStoryboardTagContent, createStoryboardTagIndex, searchStoryboardTags } from './features/storyboard/qianmu-tags.js';
@@ -149,11 +149,12 @@ import { renderCoreadIdentityView, renderCoreadIdentityChoicesView } from './fea
 import { renderCoreadVoicePanelView, renderCoreadNotesPanelView, renderCoreadMarksPanelView, coreadNoteMatches } from './features/reader/qianmu-reader-panel-view.js';
 import { renderCoreadLibraryBookView, renderCoreadLibraryCollectionView, renderCoreadLibrarySeriesView, seriesCoverMarkup } from './features/reader/qianmu-reader-library-view.js';
 import { detectSeries, shelveSeries, seriesFieldValue } from './features/reader/qianmu-reader-series.js';
+import { VECTOR_SIZE_MANUAL, VECTOR_SIZE_RANGE, coreadVectorSpace, normalizeVectorSize, parseVectorSize, renderVectorSizeView, vectorSizeForModel } from './features/reader/qianmu-reader-vector-size.js';
 import { mountSeriesStack } from './features/reader/qianmu-reader-series-stack.js';
 import { bookEditMarkup, bindBookEdit, readBookEdit } from './features/reader/qianmu-reader-bookedit-view.js';
 import { renderCoreadCenterStatusView, renderCoreadSpoilerGuardView, renderCoreadGuideView, renderCoreadPackBarView,
   renderCoreadSummaryItemsView, renderCoreadPromptTabsView, renderCoreadMemoryOverviewView,
-  renderCoreadSwitchView, renderCoreadModelRowView, renderCoreadProfileRowView, renderCoreadApiActionsView,
+  COREAD_MODEL_MANUAL, renderCoreadSwitchView, renderCoreadModelRowView, renderCoreadProfileRowView, renderCoreadApiActionsView,
   renderCoreadLastInjectionView, renderCoreadInjectionPreviewView, renderCoreadInjectionDictionaryView, renderCoreadInjectionSettingsView } from './features/reader/qianmu-reader-center-view.js';
 import {
   clone,
@@ -236,8 +237,8 @@ import {
   ttsProviderHasCredentials,
   ttsProviderSupports,
 } from './features/tts/qianmu-tts-providers.js';
-import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.723';
-import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.723';
+import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.724';
+import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.724';
 import * as blobStore from './qianmu-blobstore.js';
 import {
   clearTemporaryQianmuNotes,
@@ -276,7 +277,7 @@ import {
 import { createStModelProxy } from './features/model/qianmu-st-model-proxy.js?v=1.59.484';
 import { ownFetch } from './features/model/qianmu-own-fetch.js'; // at load: keeps the fetch from before later extensions wrap it
 import { resolveApiRoot } from './features/model/qianmu-model-compat.js?v=1.59.484';
-import { embedTexts, rerankDocuments, createRetrievalRelay, rerankEndpoint } from './features/model/qianmu-retrieval-compat.js?v=1.59.723';
+import { embedTexts, rerankDocuments, createRetrievalRelay, rerankEndpoint } from './features/model/qianmu-retrieval-compat.js?v=1.59.724';
 import {
   normalizeOpenAIImageCompatibility,
   parseOpenAICompatibleHeaders,
@@ -372,7 +373,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.723';
+const VERSION = '1.59.724';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -626,7 +627,7 @@ const featureRuntime = createFeatureRuntime({
   },
   notesLiveEditor: {
     label: '便笺编辑器', intent: '.sd-detached-notes-entry, .sd-note-select, .sd-note-new',
-    load: () => import('./features/notes/qianmu-notes-live-editor.js?v=1.59.723'),
+    load: () => import('./features/notes/qianmu-notes-live-editor.js?v=1.59.724'),
   },
   readerCore: {
     label: '伴读解析器', intent: '.sd-coread-shortcut',
@@ -25072,6 +25073,7 @@ function coreadMemory() {
     if (typeof m[k] !== 'string') m[k] = '';
   }
   m.vectorEnabled = !!m.vectorEnabled;
+  m.vectorDimensions = normalizeVectorSize(m.vectorDimensions);
   m.rerankEnabled = !!m.rerankEnabled;
   // 总结 API（gen-params·自定义连接+预设·默认 温度1/最大30000/上下文100000）
   // __memDefaultsRev<2 → 强制写入新默认值（覆盖旧版残留·以后用户改了不再重置）
@@ -25160,10 +25162,10 @@ async function coreadMemApiAction(kind, btn, run) {
 const coreadFetchMemModels = (kind, btn) => coreadMemApiAction(kind, btn, async (m, conn) => {
   let models;
   try { models = await stModelProxy.listModels(conn); }
-  catch (err) { toast(`拉取失败：${err?.message || err}`, 'error'); return; }
-  if (!models.length) { toast('接口没返回模型列表，请检查 URL / Key 是否正确。', 'warning'); return; }
+  catch (err) { toast(`拉取失败：${err?.message || err}。模型名可以手动填写。`, 'error'); return; }
+  if (!models.length) { toast('接口没返回模型列表，模型名可以手动填写。', 'warning'); return; }
   m[`${kind}Models`] = models;
-  if (!m[`${kind}Model`]) m[`${kind}Model`] = models[0];
+  if (!m[`${kind}Model`]) coreadSetMemModel(m, kind, models[0]);
   saveSettings();
   toast(`已拉取 ${models.length} 个模型。`, 'success');
   rerenderMoreIfOpen();
@@ -25182,7 +25184,8 @@ const coreadTestMemConn = (kind, btn) => coreadMemApiAction(kind, btn, async (m,
     if (kind === 'vector') {
       const [vector] = await embedTexts({ ...options, texts: ['连接测试'] });
       if (!vector) throw new Error('向量接口的返回里没有向量');
-      toast(`连接成功（${vector.length} 维，${took()}）`, 'success');
+      if (options.dimensions && options.dimensions !== vector.length) toast(`连接可用，但接口没按 ${options.dimensions} 维返回，实际 ${vector.length} 维`, 'warning');
+      else toast(`连接成功（${vector.length} 维，${took()}）`, 'success');
       return;
     }
     const rows = await rerankDocuments({ ...options, endpoint: rerankEndpoint(options.root, options.rawUrl), query: '连接测试', documents: ['连接测试'], topN: 1 });
@@ -25190,6 +25193,20 @@ const coreadTestMemConn = (kind, btn) => coreadMemApiAction(kind, btn, async (m,
     toast(`连接成功（${took()}）`, 'success');
   } catch (err) { toast(`连接失败：${err?.message || err}`, 'error'); }
 });
+
+// 换了向量模型或维度：先前的「已向量化」不再算数，下次召回按新的重算。
+function coreadVectorSpaceChanged() {
+  const space = coreadVectorSpace(coreadMemory());
+  if (coreadVecCache?.model === space) return;
+  coreadVecCache = null;
+  coreadVectorStates.clear();
+}
+
+function coreadSetMemModel(m, kind, model) {
+  m[`${kind}Model`] = model;
+  if (kind === 'vector') { m.vectorDimensions = vectorSizeForModel(model, m.vectorDimensions); coreadVectorSpaceChanged(); }
+  saveSettings();
+}
 
 // 保存当前向量/重排配置为预设。
 async function coreadSaveMemProfile(kind) {
@@ -25201,7 +25218,7 @@ async function coreadSaveMemProfile(kind) {
   const listKey = `${kind}Profiles`;
   const arr = Array.isArray(m[listKey]) ? m[listKey] : (m[listKey] = []);
   const existing = arr.find((x) => x.name === name);
-  const profile = { id: existing?.id || uid(kind), name, apiUrl: m[`${kind}ApiUrl`], apiKey: m[`${kind}ApiKey`], model };
+  const profile = { id: existing?.id || uid(kind), name, apiUrl: m[`${kind}ApiUrl`], apiKey: m[`${kind}ApiKey`], model, ...(kind === 'vector' ? { dimensions: m.vectorDimensions } : {}) };
   m[listKey] = existing ? arr.map((x) => x.id === existing.id ? profile : x) : [...arr, profile];
   saveSettings();
   toast('接口预设已保存。', 'success');
@@ -25216,6 +25233,7 @@ function coreadLoadMemProfile(kind, id) {
   m[`${kind}ApiUrl`] = p.apiUrl || '';
   m[`${kind}ApiKey`] = p.apiKey || '';
   m[`${kind}Model`] = p.model || '';
+  if (kind === 'vector') { m.vectorDimensions = normalizeVectorSize(p.dimensions); coreadVectorSpaceChanged(); }
   m[`${kind}ProfileSel`] = id;   // 固定选中项，重渲后仍显示所选（不回落空）
   if (p.model && !(m[`${kind}Models`] || []).includes(p.model)) m[`${kind}Models`] = uniqueClean([p.model, ...(m[`${kind}Models`] || [])]);
   saveSettings();
@@ -25692,13 +25710,19 @@ async function callCoreadModel(systemPrompt, userPrompt, opts = {}) {
   return await callSillyTavernModel(userPrompt, systemPrompt, null, { stream_response: m.summaryStream });
 }
 
-// 伴读对话走哪套 API：设定里「对话 API」= 千幕自定义预设 + 选中了有效 profile 时直连该预设，否则回落 ST 主 API。
+// 千幕当前 API 设置（设置页「模型来源」）：选的是外部接口就用它；用 ST 当前连接时返回 null，由调用方走 ST。
+function qianmuMainApiConn() {
+  if (settings.providerMode !== 'external' || !normalizeUrl(settings.apiUrl) || !settings.model) return null;
+  return { apiUrl: settings.apiUrl, apiKey: settings.apiKey, model: settings.model, temperature: settings.temperature };
+}
+
+// 伴读对话走哪套 API：「千幕预设方案」里选了一条就直连它，没选则跟随千幕当前 API 设置；「跟随 SillyTavern」走 ST 主 API。
 // 与蒸馏 summaryConn 同构（只是数据源从「总结卡自填字段」换成「apiProfiles 预设 id」）。
 function dialogApiConn() {
   const m = coreadMemory();
   if (m.dialogProvider !== 'external') return null;
   const id = m.dialogApiProfileId || '';
-  if (!id) return null;
+  if (!id) return qianmuMainApiConn();
   const profile = (Array.isArray(settings.apiProfiles) ? settings.apiProfiles : []).find((p) => p.id === id);
   if (!profile) return null;
   const base = normalizeUrl(profile.apiUrl);
@@ -25739,7 +25763,7 @@ async function callCoreadDialogModel(systemPrompt, userPrompt, opts = {}) {
 
 function assistantApiConn() {
   const id = coreadAssistantConfig().apiProfileId;
-  if (!id) return null;
+  if (!id) return qianmuMainApiConn();
   const profile = (Array.isArray(settings.apiProfiles) ? settings.apiProfiles : []).find((item) => item.id === id);
   if (!profile) return null;
   const base = normalizeUrl(profile.apiUrl);
@@ -25747,10 +25771,10 @@ function assistantApiConn() {
   return { apiUrl: profile.apiUrl, apiKey: profile.apiKey, model: profile.model, temperature: profile.temperature };
 }
 
-// 幕伴小助手优先使用自己选中的千幕 API 预设；未选择时沿用伴读对话的统一分发。
+// 幕伴小助手：自己选了预设就用它，没选跟随千幕当前 API 设置（那边用 ST 时就走 ST）。
 async function callCoreadAssistantModel(systemPrompt, userPrompt, opts = {}) {
   const conn = assistantApiConn();
-  if (!conn) return callCoreadDialogModel(systemPrompt, userPrompt, opts);
+  if (!conn) return callSillyTavernModel(userPrompt, systemPrompt, opts.onDelta || null);
   const controller = opts.controller || new AbortController();
   const messages = [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }];
   const genUrl = String(conn.apiUrl || '').trim().replace(/\/+$/, '');
@@ -25783,7 +25807,7 @@ function coreadVisionApiConn() {
       return { apiUrl: profile.apiUrl, apiKey: profile.apiKey, model: profile.model, temperature: profile.temperature };
     }
   }
-  return assistantApiConn() || dialogApiConn();
+  return qianmuMainApiConn();   // 千幕用 ST 当前连接时没有可直连的识图接口：视作没选
 }
 
 function coreadBlobDataUrl(blob) {
@@ -26999,7 +27023,8 @@ function coreadRetrievalOptions(kind, m) {
   const rawUrl = String(m[`${kind}ApiUrl`] || '').trim(), root = resolveApiRoot(rawUrl);
   coreadRelay ||= createRetrievalRelay({ fetchImpl: ownFetch, headers: () => ctx().getRequestHeaders?.() || {} });
   return { rawUrl, root, apiKey: m[`${kind}ApiKey`] || '', model: m[`${kind}Model`] || '', fetchImpl: ownFetch, relay: coreadRelay,
-    timeoutMs: COREAD_RETRIEVAL_TIMEOUT_MS, secrets: [rawUrl, root], label: kind === 'vector' ? '向量接口' : '重排接口' };
+    timeoutMs: COREAD_RETRIEVAL_TIMEOUT_MS, secrets: [rawUrl, root], label: kind === 'vector' ? '向量接口' : '重排接口',
+    ...(kind === 'vector' ? { dimensions: normalizeVectorSize(m.vectorDimensions) } : {}) };
 }
 
 // 取向量：返回与 texts 等长的数组（取不到的为 null），失败抛错（错误带 partial：已拿到的部分）。
@@ -27022,18 +27047,18 @@ function coreadCosine(a, b) {
 let coreadVecCache = null;   // { bucket, dim, model, vecs:{id:[]}, fps:{id:fp}, errors:{id:{message,at}} }
 async function coreadEnsureVectors(m, onlySlices = null) {
   const bucket = readerDialog.bucket;
-  const owner = readerDialog, model = m.vectorModel;
-  const current = () => readerDialog === owner && readerDialog.bucket === bucket && m.vectorModel === model;
+  const owner = readerDialog, space = coreadVectorSpace(m);
+  const current = () => readerDialog === owner && readerDialog.bucket === bucket && coreadVectorSpace(m) === space;
   const slices = Array.isArray(onlySlices) ? onlySlices : coreadVectorItems();
   if (!bucket || !slices.length) return null;
-  // 载入持久化缓存（换 bucket / 换模型则重置）
-  if (!coreadVecCache || coreadVecCache.bucket !== bucket || coreadVecCache.model !== m.vectorModel) {
+  // 载入持久化缓存（换 bucket／模型／维度则重置）
+  if (!coreadVecCache || coreadVecCache.bucket !== bucket || coreadVecCache.model !== space) {
     let rec = null;
     try { rec = await blobStore.getReaderVectors(bucket); } catch (_) {}
     if (!current()) return null;
-    coreadVecCache = (rec && rec.model === m.vectorModel && isPlainObject(rec.vecs))
-      ? { bucket, dim: rec.dim || 0, model: m.vectorModel, vecs: rec.vecs, fps: isPlainObject(rec.fps) ? rec.fps : {}, errors: isPlainObject(rec.errors) ? rec.errors : {} }
-      : { bucket, dim: 0, model: m.vectorModel, vecs: {}, fps: {}, errors: {} };
+    coreadVecCache = (rec && rec.model === space && isPlainObject(rec.vecs))
+      ? { bucket, dim: rec.dim || 0, model: space, vecs: rec.vecs, fps: isPlainObject(rec.fps) ? rec.fps : {}, errors: isPlainObject(rec.errors) ? rec.errors : {} }
+      : { bucket, dim: 0, model: space, vecs: {}, fps: {}, errors: {} };
   }
   const cache = coreadVecCache;
   // 找需要（重）算的切片：无向量 或 指纹变了。服务拒收过的那一条（同一版正文、十分钟内）先不再发，点这条的重试会清掉记录。
@@ -27560,7 +27585,7 @@ async function coreadOpenSliceManagerDialog() {
     try {
       const rec = await blobStore.getReaderVectors(owner.bucket);
       if (readerDialog !== owner || readerView !== view) return;
-      if (rec && rec.model === m.vectorModel && isPlainObject(rec.vecs)) coreadVecCache = { bucket: readerDialog.bucket, dim: rec.dim || 0, model: rec.model, vecs: rec.vecs, fps: isPlainObject(rec.fps) ? rec.fps : {}, errors: isPlainObject(rec.errors) ? rec.errors : {} };
+      if (rec && rec.model === coreadVectorSpace(m) && isPlainObject(rec.vecs)) coreadVecCache = { bucket: readerDialog.bucket, dim: rec.dim || 0, model: rec.model, vecs: rec.vecs, fps: isPlainObject(rec.fps) ? rec.fps : {}, errors: isPlainObject(rec.errors) ? rec.errors : {} };
     } catch (_) {}
   }
   if (readerDialog !== owner || readerView !== view) return;
@@ -30686,7 +30711,7 @@ function renderCoreadSpoilerGuard(m) {
 }
 
 const COREAD_GUIDE_STEPS = [
-  { tab: 'api', target: 'api', icon: 'fa-plug-circle-check', title: '连接模型接口', text: '先确认对话 API。可直接跟随 SillyTavern 当前连接，也可选择千幕自定义预设；总结、向量与重排按需配置。' },
+  { tab: 'api', target: 'api', icon: 'fa-plug-circle-check', title: '连接模型接口', text: '先确认对话 API。可直接跟随 SillyTavern 当前连接，也可选择千幕预设方案；总结、向量与重排按需配置。' },
   { tab: 'api', target: 'assistant', icon: 'fa-lightbulb', title: '配置幕伴小助手', text: '幕伴小助手与角色书友分开。可从千幕 API 预设中单独选模型，并决定历史只留本次页面、随书保存，或关闭阅读即清空；阅读时可从对话输入框左侧切换，也可选中文字直接提问。' },
   { tab: 'api', target: 'comic', icon: 'fa-images', title: '启用漫画与图片', text: '选择支持看图的识图模型。读漫画时，读过的页会自动识别并记入伴读档案。桌面双击发送键、触屏从发送键上滑即可发图片。' },
   { tab: 'setup', target: 'context', icon: 'fa-link', title: '确认正文联动', text: '设置伴读参考最近多少层正文聊天。身份会自动跟随当前角色与用户，无需重复填写。' },
@@ -30760,12 +30785,12 @@ function renderCompanionMoreBody() {
         <div class="sd-reader-mcard-head"><i class="fa-solid fa-comments"></i> 对话 API</div>
         <div class="sd-reader-mradio">
           <label class="sd-reader-mradio-opt ${!ext ? 'active' : ''}"><input type="radio" name="sd-reader-dialogprov" value="sillytavern"${!ext ? ' checked' : ''}><span>跟随 SillyTavern 当前连接</span></label>
-          <label class="sd-reader-mradio-opt ${ext ? 'active' : ''}"><input type="radio" name="sd-reader-dialogprov" value="external"${ext ? ' checked' : ''}><span>千幕自定义预设</span></label>
+          <label class="sd-reader-mradio-opt ${ext ? 'active' : ''}"><input type="radio" name="sd-reader-dialogprov" value="external"${ext ? ' checked' : ''}><span>千幕预设方案</span></label>
         </div>
         ${ext
           ? `<label class="sd-reader-mlab">选择预设</label>
              <select class="sd-reader-minput sd-reader-dialog-profile">
-               <option value="">跟随当前 API 设置</option>
+               <option value="">跟随千幕当前API设置</option>
                ${profiles.map((p) => `<option value="${htmlEscape(p.id)}" ${p.id === m.dialogApiProfileId ? 'selected' : ''}>${htmlEscape(p.name || p.model || '未命名API')}</option>`).join('')}
              </select>`
           : `<div class="sd-reader-more-conn">${connLine}</div>`}
@@ -30774,7 +30799,7 @@ function renderCompanionMoreBody() {
         <summary class="sd-reader-mcard-head"><span><i class="fa-regular fa-lightbulb"></i> 幕伴小助手</span></summary>
         <label class="sd-reader-mlab">API 预设</label>
         <select class="sd-reader-minput sd-reader-assistant-profile">
-          <option value="">跟随伴读对话 API</option>
+          <option value="">跟随千幕当前API设置</option>
           ${profiles.map((profile) => `<option value="${htmlEscape(profile.id)}"${profile.id === assistantCfg.apiProfileId ? ' selected' : ''}>${htmlEscape(profile.name || profile.model || '未命名API')}</option>`).join('')}
         </select>
         <label class="sd-reader-mlab">历史保存</label>
@@ -30791,7 +30816,7 @@ function renderCompanionMoreBody() {
         <summary class="sd-reader-mcard-head"><i class="fa-solid fa-images"></i> 漫画与图片</summary>
         <label class="sd-reader-mlab">识图模型</label>
         <select class="sd-reader-minput sd-reader-comic-profile">
-          <option value="">跟随幕伴小助手 / 伴读对话预设</option>
+          <option value="">跟随千幕当前API设置</option>
           ${profiles.map((profile) => `<option value="${htmlEscape(profile.id)}"${profile.id === comicCfg.visionApiProfileId ? ' selected' : ''}>${htmlEscape(profile.name || profile.model || '未命名API')}</option>`).join('')}
           <option value="${COREAD_VISION_CUSTOM}"${comicCfg.visionApiProfileId === COREAD_VISION_CUSTOM ? ' selected' : ''}>自定义</option>
         </select>
@@ -30809,6 +30834,7 @@ function renderCompanionMoreBody() {
         <label class="sd-reader-mlab">API URL</label><input class="sd-reader-minput sd-reader-vector-apiurl" value="${htmlEscape(m.vectorApiUrl)}">
         <label class="sd-reader-mlab">API Key</label><input class="sd-reader-minput sd-reader-vector-apikey" type="password" placeholder="sk-..." value="${htmlEscape(m.vectorApiKey)}">
         ${renderMemModelRow('vector', m, '必须是 Embedding 模型')}
+        ${renderVectorSizeView({ model: m.vectorModel, size: m.vectorDimensions })}
         ${renderMemApiActions('vector')}
       </div>
       <div class="sd-reader-mcard">
@@ -32864,9 +32890,28 @@ function bindReaderStageEvents(stageRoot) {
     // 模型下拉选中 → 直接落库（向量/重排/总结通用）
     const modelPick = e.target.closest('.sd-reader-mem-modelpick');
     if (modelPick) {
-      const kind = modelPick.dataset.kind;
-      m[`${kind}Model`] = e.target.value || '';
-      saveSettings();
+      const kind = modelPick.dataset.kind, key = `${kind}Model`;
+      if (e.target.value === COREAD_MODEL_MANUAL) {
+        void promptInput('填写模型', '模型名称：', m[key] || '').then((raw) => {
+          const model = String(raw || '').trim();
+          if (model && coreadMemory() === m) coreadSetMemModel(m, kind, model);
+          rerenderMoreIfOpen();
+        });
+        return;
+      }
+      coreadSetMemModel(m, kind, e.target.value || '');
+      if (kind === 'vector') rerenderMore();   // 维度的可选项跟着模型变
+      return;
+    }
+    if (e.target.closest('.sd-reader-vector-size')) {
+      const apply = (size) => { m.vectorDimensions = size; coreadVectorSpaceChanged(); saveSettings(); };
+      if (e.target.value !== VECTOR_SIZE_MANUAL) { apply(normalizeVectorSize(e.target.value)); return; }
+      void promptInput('填写维度', `维度（${VECTOR_SIZE_RANGE}）：`, m.vectorDimensions ? String(m.vectorDimensions) : '').then((raw) => {
+        const size = parseVectorSize(raw);
+        if (size && coreadMemory() === m) apply(size);
+        else if (String(raw || '').trim()) toast(`维度须是 ${VECTOR_SIZE_RANGE} 之间的整数。`, 'warning');
+        rerenderMoreIfOpen();
+      });
       return;
     }
     const memProfile = e.target.closest('.sd-reader-mem-profile');

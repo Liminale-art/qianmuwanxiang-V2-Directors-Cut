@@ -103,14 +103,29 @@ test('a failed vector or rerank keeps the reply going and records why',async()=>
   assert.equal(hits.length,2);assert.equal(trace.rerankNote,'timeout');assert.equal(trace.vector,true);
 });
 
-function visionConn(profile,memory){
-  const settings={apiProfiles:[{id:'p',apiUrl:'https://p.invalid',apiKey:'pk',model:'pm'}]};
+function visionConn(profile,memory,main={}){
+  const settings={apiProfiles:[{id:'p',apiUrl:'https://p.invalid',apiKey:'pk',model:'pm'}],...main};
   const c=vm.createContext({settings,COREAD_VISION_CUSTOM:'custom',normalizeUrl:x=>x,coreadComicConfig:()=>({visionApiProfileId:profile}),coreadMemory:()=>memory,assistantApiConn:()=>({model:'assistant'}),dialogApiConn:()=>null});
-  vm.runInContext(section('coreadVisionApiConn'),c);return c.coreadVisionApiConn();
+  vm.runInContext(section('qianmuMainApiConn')+'\n'+section('coreadVisionApiConn'),c);return c.coreadVisionApiConn();
 }
 test('the custom vision connection is used as filled in and never silently replaced',()=>{
   const full={visionApiUrl:'https://v.invalid',visionApiKey:'vk',visionModel:'vm'};
   assert.deepEqual({...visionConn('custom',full)},{apiUrl:'https://v.invalid',apiKey:'vk',model:'vm'});
   assert.equal(visionConn('custom',{...full,visionModel:''}),null);
-  assert.equal(visionConn('p',full).model,'pm');assert.equal(visionConn('',full).model,'assistant');
+  assert.equal(visionConn('p',full).model,'pm');
+  const main={providerMode:'external',apiUrl:'https://m.invalid',apiKey:'mk',model:'main'};
+  assert.equal(visionConn('',full,main).model,'main','following means the current Qianmu API, not the assistant');
+  assert.equal(visionConn('',full,{...main,providerMode:'sillytavern'}),null);
+});
+
+test('following the current Qianmu API means the same connection for dialogue, assistant and vision',async()=>{
+  const calls=[],settings={providerMode:'external',apiUrl:'https://m.invalid',apiKey:'mk',model:'main',apiProfiles:[]},m={dialogProvider:'external',dialogApiProfileId:''};
+  const c=vm.createContext({settings,normalizeUrl:x=>x,AbortController,coreadMemory:()=>m,coreadAssistantConfig:()=>({apiProfileId:''}),
+    generateViaSTProxy:async(url,key,model)=>{calls.push(model);return 'direct';},callSillyTavernModel:async()=>{calls.push('st');return 'st';},callExternalApi:async()=>{throw Error('unexpected');}});
+  vm.runInContext(['qianmuMainApiConn','dialogApiConn','assistantApiConn','callCoreadAssistantModel'].map(section).join('\n'),c);
+  assert.equal(c.dialogApiConn().model,'main');assert.equal(c.assistantApiConn().model,'main');
+  await c.callCoreadAssistantModel('s','u');
+  settings.providerMode='sillytavern';await c.callCoreadAssistantModel('s','u');
+  m.dialogProvider='sillytavern';settings.providerMode='external';assert.equal(c.dialogApiConn(),null);
+  assert.deepEqual(calls,['main','st']);
 });

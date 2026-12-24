@@ -1,4 +1,4 @@
-// 导入预览（S2）：书名、作者、章数与字数、目录前 20 项、警告；TXT 另有分章规则（各规则的章数）、自写规则，编码拿不准时才出编码选择。
+// 导入预览（S2）：书名、作者、章数与字数、全部目录、警告；TXT 另有分章规则（各规则的章数）、自写规则，编码拿不准时才出编码选择。
 // 只出 HTML 串与读写表单的小函数；弹窗本身、Worker 调用由宿主做。界面不放解释小字（说明在交互说明书里）。
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -10,11 +10,10 @@ export function importPreviewDynamic(preview) {
   const stats = [`${preview.chapterCount} 章`, `${Number(preview.charCount || 0).toLocaleString()} 字`];
   if (preview.footnotes) stats.push(`${preview.footnotes} 条注释`);
   if (preview.images) stats.push(`${preview.images} 张图`);
-  const rows = (preview.rows || []).map(row => `<li class="sd-reader-intake-row${row.untoc ? ' is-untoc' : ''}" style="--depth:${Math.min(4, row.depth || 0)}"><span>${esc(row.label)}</span>${row.untoc ? '<em>未加入目录</em>' : ''}</li>`).join('');
-  const more = preview.unitCount > (preview.rows || []).length ? '<li class="sd-reader-intake-row is-more" aria-hidden="true">…</li>' : '';
+  const rows = (preview.rows || []).map(row => `<li class="sd-reader-intake-row" style="--depth:${Math.min(4, row.depth || 0)}">${esc(row.label)}</li>`).join('');
   const warnings = (preview.warnings || []).map(w => `<li>${esc(w)}</li>`).join('');
   return `<div class="sd-reader-intake-stats">${stats.join(' · ')}</div>
-    <ol class="sd-reader-intake-toc">${rows}${more}</ol>
+    <ol class="sd-reader-intake-toc" tabindex="0" aria-label="目录">${rows}</ol>
     ${warnings ? `<ul class="sd-reader-intake-warn">${warnings}</ul>` : ''}`;
 }
 
@@ -39,22 +38,24 @@ export function importPreviewMarkup(preview, custom = null) {
   const c = custom && typeof custom === 'object' ? custom : {};
   const txt = preview.txt;
   const encodings = txt && (txt.uncertain || txt.encodingChoice)
-    ? `<label class="sd-reader-intake-field"><span>编码</span><select class="text_pole sd-reader-intake-encoding">${txt.encodings.map(e => `<option value="${e}"${e === txt.encoding ? ' selected' : ''}>${ENCODING_LABELS[e] || e}</option>`).join('')}</select></label>` : '';
+    ? `<label class="sd-reader-bookedit-line"><span>编码</span><select class="sd-reader-intake-encoding">${txt.encodings.map(e => `<option value="${e}"${e === txt.encoding ? ' selected' : ''}>${ENCODING_LABELS[e] || e}</option>`).join('')}</select></label>` : '';
   const txtBlock = txt ? `${encodings}
-    <label class="sd-reader-intake-field"><span>分章</span><select class="text_pole sd-reader-intake-rule">${ruleOptions(preview)}</select></label>
+    <label class="sd-reader-bookedit-line"><span>分章</span><select class="sd-reader-intake-rule">${ruleOptions(preview)}</select></label>
     <div class="sd-reader-intake-custom"${txt.ruleChoice === 'custom' ? '' : ' hidden'}>
-      <select class="text_pole sd-reader-intake-mode" aria-label="规则写法"><option value="simple"${c.mode !== 'regex' ? ' selected' : ''}>简单</option><option value="regex"${c.mode === 'regex' ? ' selected' : ''}>正则</option></select>
+      <select class="sd-reader-intake-mode" aria-label="规则写法"><option value="simple"${c.mode !== 'regex' ? ' selected' : ''}>简单</option><option value="regex"${c.mode === 'regex' ? ' selected' : ''}>正则</option></select>
       <span class="sd-reader-intake-simple"${c.mode === 'regex' ? ' hidden' : ''}>
-        <input type="text" class="text_pole sd-reader-intake-prefix" maxlength="20" value="${esc(c.prefix ?? '第')}" aria-label="前缀">
-        <select class="text_pole sd-reader-intake-number" aria-label="序号"><option value="any"${!c.number || c.number === 'any' ? ' selected' : ''}>任意序号</option><option value="arabic"${c.number === 'arabic' ? ' selected' : ''}>数字</option><option value="chinese"${c.number === 'chinese' ? ' selected' : ''}>中文数字</option></select>
-        <input type="text" class="text_pole sd-reader-intake-suffix" maxlength="20" value="${esc(c.suffix ?? '章')}" aria-label="后缀">
+        <input type="text" class="sd-reader-intake-prefix" maxlength="20" value="${esc(c.prefix ?? '第')}" aria-label="前缀">
+        <select class="sd-reader-intake-number" aria-label="序号"><option value="any"${!c.number || c.number === 'any' ? ' selected' : ''}>任意序号</option><option value="arabic"${c.number === 'arabic' ? ' selected' : ''}>数字</option><option value="chinese"${c.number === 'chinese' ? ' selected' : ''}>中文数字</option></select>
+        <input type="text" class="sd-reader-intake-suffix" maxlength="20" value="${esc(c.suffix ?? '章')}" aria-label="后缀">
       </span>
-      <input type="text" class="text_pole sd-reader-intake-regex"${c.mode === 'regex' ? '' : ' hidden'} maxlength="400" value="${esc(c.chapter || '')}" aria-label="正则">
+      <input type="text" class="sd-reader-intake-regex"${c.mode === 'regex' ? '' : ' hidden'} maxlength="400" value="${esc(c.chapter || '')}" aria-label="正则">
     </div>
     <div class="sd-reader-intake-error" role="status" hidden></div>` : '';
   return `<div class="sd-reader-intake">
-    <label class="sd-reader-intake-field"><span>书名</span><input type="text" class="text_pole sd-reader-intake-title" maxlength="120" value="${esc(preview.title)}"></label>
-    <label class="sd-reader-intake-field"><span>作者</span><input type="text" class="text_pole sd-reader-intake-author" maxlength="80" value="${esc(preview.author)}"></label>
+    <div class="sd-reader-intake-names">
+      <label class="sd-reader-bookedit-line"><span>书名</span><input type="text" class="sd-reader-intake-title" maxlength="120" value="${esc(preview.title)}"></label>
+      <label class="sd-reader-bookedit-line"><span>作者</span><input type="text" class="sd-reader-intake-author" maxlength="80" value="${esc(preview.author)}"></label>
+    </div>
     ${txtBlock}
     <div class="sd-reader-intake-dynamic">${importPreviewDynamic(preview)}</div>
   </div>`;
