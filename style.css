@@ -1,6 +1,6 @@
 @import url('./features/text-collection/qianmu-text-collection-floor.css');
-@import url('./features/creative/qianmu-creative-social.css?v=1.59.722');
-@import url('./features/font/qianmu-font-library.css?v=1.59.722');
+@import url('./features/creative/qianmu-creative-social.css?v=1.59.723');
+@import url('./features/font/qianmu-font-library.css?v=1.59.723');
 
 /* ============================================================
    千幕 (Qianmu)
@@ -6245,6 +6245,22 @@ html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm
 .sd-reader-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 14px; }
 .sd-reader-card, .sd-reader-collection-card { position: relative; min-width: 0; cursor: pointer; display: flex; flex-direction: column; gap: 8px; transition: transform .16s; }
 .sd-reader-card:hover, .sd-reader-collection-card:hover { transform: translateY(-3px); }
+/* 系列：一叠可切的封面。最前一本端正、底边与旁边的单本书对齐，后面的向两侧斜出、近大远小 */
+.sd-reader-series-card { position: relative; min-width: 0; cursor: pointer; display: flex; flex-direction: column; gap: 8px; }
+.sd-reader-series-card:has(.is-moving) { z-index: 6; }
+.sd-reader-stack { position: relative; aspect-ratio: 3/4; touch-action: pan-y; user-select: none; -webkit-user-select: none; isolation: isolate; }
+.sd-reader-stack > .sd-reader-stack-card { position: absolute; top: 8%; left: 8%; width: 84%; height: 92%; box-sizing: border-box; aspect-ratio: auto; box-shadow: 0 3px 10px rgba(0,0,0,.2); transform-origin: 50% 50%; }
+.sd-reader-stack.is-moving > .sd-reader-stack-card { will-change: transform; }
+.sd-reader-stack .sd-reader-cover-img { transition: none; -webkit-user-drag: none; }
+.sd-reader-stack-card:not(.is-front) > .sd-reader-prog { opacity: 0; }
+.sd-reader-stack-arrow { position: absolute; top: 50%; z-index: 200; width: 24px; height: 24px; margin-top: -12px; padding: 0; display: none; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 10px; opacity: 0; cursor: pointer; transition: opacity .15s, background .15s; }
+.sd-reader-stack-arrow i { color: #fff !important; }
+.sd-reader-stack-arrow.is-prev { left: calc(8% - 12px); }
+.sd-reader-stack-arrow::before { content: ''; position: absolute; inset: -14px -6px; }
+.sd-reader-stack-arrow.is-next { right: calc(8% - 12px); }
+.sd-reader-stack-arrow:hover { background: rgba(0,0,0,.78); }
+@media (hover: hover) and (pointer: fine) { .sd-reader-stack-arrow { display: inline-flex; } .sd-reader-stack:hover > .sd-reader-stack-arrow, .sd-reader-stack-arrow:focus-visible { opacity: 1; } }
+#story-director-modal[data-qm-theme="editorial"] .sd-reader-stack-arrow { border-radius: 0; }
 .sd-reader-card-cover {
   position: relative; aspect-ratio: 3/4; border-radius: 12px; overflow: hidden;
   box-shadow: 0 6px 18px rgba(0,0,0,.16); border: 1px solid var(--sd-hairline);
@@ -6296,7 +6312,7 @@ html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm
 #story-director-modal:is([data-qm-mode="light"], :not([data-qm-mode]):not(.sd-theme-dark)) .sd-reader-cover-author { opacity: .9; }
 @media (max-width: 620px) {
   .sd-reader-lib-grid .sd-reader-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; }
-  .sd-reader-card, .sd-reader-collection-card { gap: 5px; min-width: 0; }
+  .sd-reader-card, .sd-reader-collection-card, .sd-reader-series-card { gap: 5px; min-width: 0; }
   .sd-reader-card-cover { border-radius: 9px; }
   .sd-reader-cover-ph { padding: 7px 5px; gap: 4px; }
   .sd-reader-cover-title { font-size: .78em; -webkit-line-clamp: 3; line-clamp: 3; }
@@ -6392,6 +6408,10 @@ html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm
 .is-picking .sd-reader-card-cover::after { position: absolute; top: 7px; right: 7px; z-index: 3; border-color: #fff; background: rgba(0, 0, 0, .28); }
 .is-picking .is-picked .sd-reader-card-cover::after, .is-picking .sd-reader-row.is-picked::before { border-color: transparent; background: var(--sd-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center / 14px no-repeat; }
 .is-picking .is-picked .sd-reader-card-cover { outline: 2px solid var(--sd-accent); outline-offset: 2px; }
+.is-picking .is-picked .sd-reader-stack-card:not(.is-front) { outline: 0; }
+.is-picking .sd-reader-stack-card:not(.is-front)::after { opacity: 0; }
+.is-picking .sd-reader-series-row { opacity: 1; pointer-events: auto; }
+.is-picking .sd-reader-series-row.is-picked { background: var(--sd-glass-weak); box-shadow: inset 3px 0 0 var(--sd-accent); }
 #story-director-modal[data-qm-theme="editorial"] :is(.sd-reader-newcol, .sd-reader-newcol > button) { border-radius: 0; }
 @media (prefers-reduced-motion: reduce) { .sd-reader-newcol { animation: none; } }
 .sd-reader-batchin-bar { position: relative; overflow: hidden; }

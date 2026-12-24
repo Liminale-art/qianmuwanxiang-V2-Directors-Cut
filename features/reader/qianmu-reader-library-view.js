@@ -78,3 +78,36 @@ export function renderCoreadLibraryCollectionView(collection, books, viewMode, h
     </div>`;
 }
 
+/** 系列：封面视图是一叠（牌由 qianmu-reader-series-stack.js 画），列表视图是一行。series: { key, name, books, labels } */
+export function renderCoreadLibrarySeriesView(series, viewMode, htmlEscape) {
+  const { key, name, books } = series, at = `data-series="${htmlEscape(key)}"`;
+  if (viewMode === 'list') {
+    return `
+      <div class="sd-reader-collection-row sd-reader-series-row" ${at}>
+        <input type="checkbox" class="sd-reader-series-check" aria-label="选择系列「${htmlEscape(name)}」" hidden>
+        <span hidden>${books.map((book) => `<input type="checkbox" class="sd-reader-book-check" data-book="${htmlEscape(book.id)}" tabindex="-1" hidden>`).join('')}</span>
+        <span class="sd-reader-collection-row-icon"><i class="fa-solid fa-layer-group"></i></span>
+        <div class="sd-reader-row-main">
+          <span class="sd-reader-row-title" title="${htmlEscape(name)}">${htmlEscape(name)}</span>
+          <span class="sd-reader-row-sub">${books.length} 本</span>
+        </div>
+        <i class="fa-solid fa-chevron-right sd-reader-collection-enter"></i>
+      </div>`;
+  }
+  return `
+    <div class="sd-reader-series-card" ${at}>
+      <div class="sd-reader-stack">
+        <button type="button" class="sd-reader-stack-arrow is-prev" data-step="-1" aria-label="上一本"><i class="fa-solid fa-chevron-left"></i></button>
+        <button type="button" class="sd-reader-stack-arrow is-next" data-step="1" aria-label="下一本"><i class="fa-solid fa-chevron-right"></i></button>
+      </div>
+      <div class="sd-reader-card-meta">
+        <div class="sd-reader-card-title" title="${htmlEscape(name)}">${htmlEscape(name)}</div>
+        <div class="sd-reader-card-sub"><span class="sd-reader-series-label"></span> · ${books.length} 本</div>
+      </div>
+    </div>`;
+}
+
+export function seriesCoverMarkup(book, { htmlEscape, readerCoverPlaceholder }) {
+  const prog = Math.max(0, Math.min(100, book.progress || 0));
+  return `${book.hasCover ? `<img class="sd-reader-cover-img" data-cover="${htmlEscape(book.id)}" alt="" draggable="false">` : ''}${readerCoverPlaceholder(book.title, book.author)}<div class="sd-reader-prog"><span>${prog}%</span></div>`;
+}

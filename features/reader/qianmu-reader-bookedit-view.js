@@ -17,6 +17,7 @@ export function bookEditMarkup(model, tools) {
       </div>
     </div>
     <label class="sd-reader-bookedit-line"><span>合集</span><select class="sd-reader-bookedit-collection"><option value="">未分类</option>${model.collections.map(item => `<option value="${esc(item.id)}"${item.id === model.collectionId ? ' selected' : ''}>${esc(item.name)}</option>`).join('')}</select></label>
+    ${model.series === undefined ? '' : `<label class="sd-reader-bookedit-line"><span>系列</span><input type="text" class="sd-reader-bookedit-series" maxlength="60" value="${esc(model.series)}"></label>`}
     <div class="sd-reader-bookedit-line"><span>标签</span>
       <div class="sd-reader-bookedit-tagbox">${model.tags.map(tag => chip(tag, tools)).join('')}<input type="text" class="sd-reader-bookedit-taginput" maxlength="60" aria-label="添加标签" enterkeyhint="done"></div>
       ${rest.length ? `<div class="sd-reader-bookedit-suggest">${rest.map(tag => `<button type="button" data-tag="${esc(tag)}">${esc(tag)}</button>`).join('')}</div>` : ''}
@@ -57,6 +58,6 @@ export function bindBookEdit(root, tools) {
 export function readBookEdit(root) {
   const value = name => String(root.querySelector(`.sd-reader-bookedit-${name}`)?.value || '');
   const pending = root.querySelector('.sd-reader-bookedit-taginput');
-  return { title: value('title').trim(), author: value('author').trim(), collectionId: value('collection'),
+  return { title: value('title').trim(), author: value('author').trim(), collectionId: value('collection'), series: root.querySelector('.sd-reader-bookedit-series') ? value('series').trim() : null,
     tags: pending ? normalizeTags([...chipsOf(root), ...normalizeTags(pending.value)]) : null };
 }
