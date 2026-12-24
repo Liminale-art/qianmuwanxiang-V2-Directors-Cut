@@ -20,6 +20,7 @@ export async function checkDictionaryMutationBrowser(page){
     };
     window.ctx=()=>dictionaryHost;
     window.confirmDialog=(title,message)=>new dictionaryHost.Popup(title+' '+message,2,'').show();
+    window.coreadShowPopup??=(popup,shown=popup.show())=>shown;window.coreadOwnPopup??=(_,shown)=>shown;
     window.eval(functions);
     window.prepareDictionary=()=>{
       document.querySelector('.sd-reader-morepage').hidden=false;dictionaryChat='A';dictionaryFixtureRuntime={};readerView={bookId:'book'};

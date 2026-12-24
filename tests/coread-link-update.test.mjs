@@ -114,7 +114,7 @@ const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 function host({linked = true, busy = false, autoText = false} = {}) {
   const trace = [], prompts = [], toasts = [];
   const bridge = {linkAvailable: () => linked, linkStatus: async () => null};
-  const c = vm.createContext({trace, prompts, toasts, formatReadLabel, Number, Date,
+  const c = vm.createContext({trace, prompts, toasts, formatReadLabel, reader: {readSpansOf: () => []}, COREAD_AUTO_GAP: 500, Number, Date,
     focusClockBlockExit: () => false, readerLog: null, focusClockCancelEntry() {}, focusClockPauseForReadingExit() {},
     coreadMemoryWrites: busy ? 1 : 0, coreadIdentitySwitchBusy: false, coreadDistilling: false, coreadAutoTextInFlight: false, coreadOpenRequestId: 0,
     coreadStopDialog() {}, readerProactive: null, coreadStopAssistant() {}, coreadClearPendingChatImages() {}, coreadComicStop() {}, coreadComicVisionAbort: null, coreadComicVisionBusy: false,
@@ -144,7 +144,7 @@ test('the reader records who, which book and how far before it tears down, and o
   assert.deepEqual(JSON.parse(JSON.stringify(trace)), ['saved', ['boundary', 'book', true], 'unmounted', 'rendered'], 'the position is taken while the reader is still open; nothing waits on the close');
   await settle();
   assert.deepEqual(JSON.parse(JSON.stringify(trace)).at(-1), ['offer', true, expected], 'the offer starts after the modal is repainted');
-  assert.ok(!trace.some(step => step[0] === 'distill'), 'with 自动总结正文 off nothing is summarised at close');
+  assert.ok(!trace.some(step => step[0] === 'distill'), 'with 边读边总结 off nothing is summarised at close');
   const on = host({autoText: true}); on.c.coreadCloseReader(); await settle(); await settle();
   assert.deepEqual(JSON.parse(JSON.stringify(on.trace)).slice(-2), [['distill', 1, false], ['offer', true, expected]], 'with it on: the tail of the read text is summarised first (one batch, after the UI closed), then the offer');
   assert.equal(on.toasts.length, 1);

@@ -27,6 +27,7 @@ export function renderCoreadLibraryBookView(book, viewMode, collectionId, {htmlE
     : readerCoverPlaceholder(book.title, book.author);
   return `
     <div class="sd-reader-card" data-book="${htmlEscape(book.id)}">
+      <input type="checkbox" class="sd-reader-book-check" data-book="${htmlEscape(book.id)}" aria-label="选择《${htmlEscape(book.title)}》" hidden>
       <div class="sd-reader-card-cover">${coverInner}
         <div class="sd-reader-prog"><span>${prog}%</span></div>
       </div>
@@ -66,6 +67,7 @@ export function renderCoreadLibraryCollectionView(collection, books, viewMode, h
   }).join('');
   return `
     <div class="sd-reader-collection-card" data-collection="${htmlEscape(collection.id)}" data-search="${htmlEscape(searchText)}">
+      <input type="checkbox" class="sd-reader-collection-check" data-collection="${htmlEscape(collection.id)}" aria-label="选择合集「${htmlEscape(collection.name)}」" hidden>
       <div class="sd-reader-card-cover sd-reader-collection-cover">${tiles}</div>
       <div class="sd-reader-card-meta sd-reader-collection-meta">
         <div class="sd-reader-card-title" title="${htmlEscape(collection.name)}">${htmlEscape(collection.name)}</div>
@@ -81,11 +83,12 @@ export function renderCoreadLibraryCollectionView(collection, books, viewMode, h
 /** 系列：封面视图是一叠（牌由 qianmu-reader-series-stack.js 画），列表视图是一行。series: { key, name, books, labels } */
 export function renderCoreadLibrarySeriesView(series, viewMode, htmlEscape) {
   const { key, name, books } = series, at = `data-series="${htmlEscape(key)}"`;
+  const checks = `<input type="checkbox" class="sd-reader-series-check" aria-label="选择系列「${htmlEscape(name)}」" hidden>
+        <span hidden>${books.map((book) => `<input type="checkbox" class="sd-reader-book-check" data-book="${htmlEscape(book.id)}" tabindex="-1" hidden>`).join('')}</span>`;
   if (viewMode === 'list') {
     return `
       <div class="sd-reader-collection-row sd-reader-series-row" ${at}>
-        <input type="checkbox" class="sd-reader-series-check" aria-label="选择系列「${htmlEscape(name)}」" hidden>
-        <span hidden>${books.map((book) => `<input type="checkbox" class="sd-reader-book-check" data-book="${htmlEscape(book.id)}" tabindex="-1" hidden>`).join('')}</span>
+        ${checks}
         <span class="sd-reader-collection-row-icon"><i class="fa-solid fa-layer-group"></i></span>
         <div class="sd-reader-row-main">
           <span class="sd-reader-row-title" title="${htmlEscape(name)}">${htmlEscape(name)}</span>
@@ -96,6 +99,7 @@ export function renderCoreadLibrarySeriesView(series, viewMode, htmlEscape) {
   }
   return `
     <div class="sd-reader-series-card" ${at}>
+      ${checks}
       <div class="sd-reader-stack">
         <button type="button" class="sd-reader-stack-arrow is-prev" data-step="-1" aria-label="上一本"><i class="fa-solid fa-chevron-left"></i></button>
         <button type="button" class="sd-reader-stack-arrow is-next" data-step="1" aria-label="下一本"><i class="fa-solid fa-chevron-right"></i></button>

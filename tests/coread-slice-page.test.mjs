@@ -12,7 +12,7 @@ const book = (i) => reader.normalizeCoreadSlice({ id: `b${i}`, batch: 20 + i, sr
 function page({ slices, stages = [], filter = 'all' }) {
   const c = vm.createContext({
     reader, readerDialog: { bookId: 'book', bucket: 'A::book', slices, stages, readBoundary: { readTo: 1e9 } },
-    coreadMemory: () => ({ vectorEnabled: false, spoilerProtection: true }), coreadBookMeta: () => ({ title: '某书' }),
+    coreadMemory: () => ({ vectorEnabled: false }), coreadKnowsAll: () => false, coreadBookMeta: () => ({ title: '某书' }),
     coreadCurrentReadBoundarySync: () => ({ readTo: 1e9 }), coreadVecCache: null, coreadVectorStates: new Map(),
     coreadSliceFingerprint: reader.coreadSliceFingerprint,
     htmlEscape: (value) => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;'),

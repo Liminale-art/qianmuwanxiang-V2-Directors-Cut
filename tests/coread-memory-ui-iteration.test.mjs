@@ -6,7 +6,7 @@ const centerView = await readFile(new URL('../features/reader/qianmu-reader-cent
 const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
 
 const setup = source.slice(source.indexOf('function renderCompanionSetupBody'), source.indexOf('function renderReaderVoiceClips'));
-assert.ok(setup.indexOf('renderCoreadSpoilerGuard(m)') < setup.indexOf('对话与可见范围'), '防剧透卡必须位于对话与可见范围上方');
+assert.ok(setup.indexOf('对话与可见范围') < setup.indexOf('reader.renderKnowsRow('), '书友知道多少放在对话与可见范围里');
 assert.match(setup, /sd-reader-setup-compact-grid[\s\S]*字数上限[\s\S]*每次回复条数[\s\S]*参考近期对话条数[\s\S]*语音条缓存上限/, '四项数值设置必须使用紧凑网格');
 assert.match(setup, /sd-reader-identity-card[\s\S]*renderCoreadIdentity\('书友'[\s\S]*renderCoreadIdentity\('我'[\s\S]*sd-reader-context-card[\s\S]*参考上下文层数/, '头像身份标签与参考上下文必须拆为两张卡');
 assert.doesNotMatch(setup, /控制书友能看见多少|超长篇按比例截取/, '设定页指定说明小字必须移除');
@@ -14,13 +14,13 @@ assert.doesNotMatch(setup, /身份与正文联动|身份跟随 ST 当前角色�
 assert.match(css, /\.sd-reader-setup-compact-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2/, '紧凑设置在窄屏也应保持二列基础布局');
 
 const records = source.slice(source.indexOf('function renderMemRecordsTab'), source.indexOf('function renderMemInjectTab'))
-  + centerView.slice(centerView.indexOf('export function renderCoreadSummaryItemsView'));
+  + centerView + await readFile(new URL('../features/reader/qianmu-reader-prompts-view.js', import.meta.url), 'utf8');
 assert.doesNotMatch(records, /开发测试|sd-reader-test-selftest|sd-reader-test-lore/, '记忆档案不得暴露开发测试卡');
 assert.doesNotMatch(records, /世界书|sd-reader-storagemode|renderCoreadMemoryStorageView/, '记忆档案不再提供世界书同步设置');
 assert.match(records, /默认方案/, '总结预设默认项必须命名为默认方案');
 assert.doesNotMatch(records, /\$\{items\.length\} 条规则/, '总结提示词标题不得再显示规则数量标签');
 // 2026-11-26：正文提示词并进三组页签，不再单独一个文本框。
-assert.match(records, /renderCoreadPromptTabsView\(reader\.COREAD_PROMPT_KINDS/, '总结提示词按对话／正文／阶段三组分页签');
+assert.match(records, /renderCoreadPromptCard\(\{ kinds: reader\.COREAD_PROMPT_KINDS/, '总结提示词按组分页签');
 assert.doesNotMatch(records, /DEFAULT_DISTILL_TEXT_PROMPT|sd-reader-distillprompt/, '正文提示词不再是单独的文本框');
 assert.doesNotMatch(records, /mainlineSummaryPrompt|sd-reader-mainlineprompt/, '主线选择总结提示词已移除');
 assert.doesNotMatch(records, /sd-reader-distillprompt-restore|sd-reader-sumitem-badge/, '提示词只保留整体恢复且不再突出内置标签');

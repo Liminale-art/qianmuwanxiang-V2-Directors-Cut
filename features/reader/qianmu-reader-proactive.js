@@ -102,7 +102,7 @@ function soundOptions(sound, { presets = [], localSounds = [], hasUrl = false },
 export function renderProactiveCard(config, sounds, toggle, esc) {
   const row = (key, label) => `<div class="sd-reader-mrow"><span class="sd-reader-mrow-lab">${label}</span>${toggle(`sd-reader-proactive-${key}`, config[key])}</div>`;
   return `<section class="sd-reader-center-section sd-reader-proactive">
-      <div class="sd-reader-center-section-head"><span><i class="fa-solid fa-bell"></i><b>书友主动开口</b></span>${toggle('sd-reader-proactive-enabled', config.enabled)}</div>
+      <div class="sd-reader-center-section-head"><span><i class="fa-solid fa-bell"></i><b>书友主动对话</b></span>${toggle('sd-reader-proactive-enabled', config.enabled)}</div>
       ${config.enabled ? `${row('chapterEnd', '读完一章')}
       ${row('pause', '停下来一会')}
       <div class="sd-reader-setup-compact-grid">

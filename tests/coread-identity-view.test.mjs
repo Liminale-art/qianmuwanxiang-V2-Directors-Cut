@@ -10,7 +10,7 @@ function fixture(){
   const escape=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
   const host={POPUP_TYPE:{CONFIRM:7}},wrap={innerHTML:'',querySelector:()=>({value:'picked'})};let resolve;
   host.Popup=class{constructor(...args){popups.push(args);}show(){return new Promise(done=>resolve=done);}};
-  const c=vm.createContext({...identityView,coread:()=>state,coreadCompanionChoices:()=>characters,coreadPersonaChoices:()=>personas,htmlEscape:escape,
+  const c=vm.createContext({...identityView,coreadShowPopup:popup=>popup.show(),coread:()=>state,coreadCompanionChoices:()=>characters,coreadPersonaChoices:()=>personas,htmlEscape:escape,
     ctx:()=>host,readerView:null,settings:{enabled:true},coreadOpenRequestId:0,RUNTIME_LOCK_KEY:'runtimeFixture',runtimeFixture:{},document:{createElement:()=>wrap},toast:(...args)=>notices.push(args),
     coreadApplyIdentityChoice:async(...args)=>applied.push(args)});
   vm.runInContext(['renderCoreadIdentity','renderCoreadIdentityChoices','coreadChooseIdentity'].map(section).join('\n'),c);

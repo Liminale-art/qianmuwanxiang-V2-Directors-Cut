@@ -67,7 +67,8 @@ export function createReaderAi(deps) {
   async function confirm(html, okButton = '继续') {
     const context = deps.ctx?.();
     if (context?.Popup && context.POPUP_TYPE) {
-      const result = await new context.Popup(html, context.POPUP_TYPE.CONFIRM, '', { okButton, cancelButton: '取消' }).show();
+      const popup = new context.Popup(html, context.POPUP_TYPE.CONFIRM, '', { okButton, cancelButton: '取消' });
+      const result = await (deps.showPopup ? deps.showPopup(popup) : popup.show());
       return result === true || String(result) === '1';
     }
     const text = typeof html === 'string' ? html.replace(/<[^>]+>/g, '') : String(html?.textContent || '');

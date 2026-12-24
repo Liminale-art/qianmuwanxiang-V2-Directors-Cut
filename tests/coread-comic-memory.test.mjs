@@ -666,13 +666,13 @@ test('wiring: progress saves trigger follow-reading, the reply can carry the cur
 test('the memory-archive tab shows the comic cards instead of text distill for a comic, and nothing extra for a text book', () => {
   const { c, m, inputs } = createCoreadRecordsFixture();
   const textHtml = c.renderMemRecordsTab(m);
-  assert.match(textHtml, /总结已读/); assert.doesNotMatch(textHtml, /漫画识图|人物表/);
+  assert.match(textHtml, /sd-reader-distill-text/); assert.doesNotMatch(textHtml, /漫画识图<\/div>|人物表/);
   inputs.meta.mode = 'comic';
-  assert.doesNotMatch(c.renderMemRecordsTab(m), /总结已读|漫画识图/, 'a comic whose record is not loaded shows neither card');
+  assert.doesNotMatch(c.renderMemRecordsTab(m), /sd-reader-distill-text|漫画识图<\/div>/, 'a comic whose record is not loaded shows neither card');
   const record = comic.comicRecordWithSheet(described([0, 2]), { cast: [{ name: '甲', look: '黑色短发' }] });
   Object.assign(c, { reader, coreadComicConfig: () => ({ pagesPerBatch: 3 }), coreadComicRecord: () => record, readerView: { chapterIndex: 5 }, coreadComicFill: null, coreadComicPlanInput: () => ({ hasImage: () => true }) });
   const html = c.renderMemRecordsTab(m);
-  assert.doesNotMatch(html, /总结已读|sd-reader-distill-text|正文每多少字/);
+  assert.doesNotMatch(html, /sd-reader-distill-text|边读边总结/);
   assert.match(html, /漫画识图/); assert.match(html, /实时跟读/); assert.doesNotMatch(html, /阅读方向/); assert.match(html, /已建稿 <b>3<\/b> \/ 已读 6 页/); assert.match(html, /补齐未识别的 3 页/);
   assert.match(html, /人物表/); assert.match(html, /class="sd-reader-minput sd-reader-comic-cast-name" placeholder="称呼" maxlength="40" value="甲"/);
   assert.match(html, /sd-reader-setcard/, 'the cards after it are still rendered');

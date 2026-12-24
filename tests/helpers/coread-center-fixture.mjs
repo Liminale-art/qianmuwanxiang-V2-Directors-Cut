@@ -1,15 +1,17 @@
 import vm from 'node:vm';
 import * as centerView from '../../features/reader/qianmu-reader-center-view.js';
+import * as promptsView from '../../features/reader/qianmu-reader-prompts-view.js';
+import {defaultChapterRange} from '../../features/reader/qianmu-reader-scope.js';
 import {normalizeCoreadSource,coreadUncoveredTextRanges,COREAD_PROMPT_KINDS,COREAD_PROMPT_LABELS} from '../../qianmu-reader.js';
 import {uniqueClean} from '../../qianmu-storyboard-utils.js';
 import {storyboardFunctionSource as section} from './storyboard-form-fixture.mjs';
 
-export const coreadCenterFunctions=['renderMemSwitch','renderCoreadCenterStatus','renderCoreadSpoilerGuard',
+export const coreadCenterFunctions=['renderMemSwitch','renderCoreadCenterStatus',
   'coreadGuideSteps','coreadGuideCurrent','coreadGuideTargetClass','renderCoreadGuide','renderCoreadPackBar'].map(section).join('\n');
 
 export function createCoreadCenterFixture(){
   const trace=[],inputs={meta:{title:'Book<&',progress:60},fallback:{progress:40},safe:[{id:1}]};
-  const c=vm.createContext({...centerView,COREAD_MEMORY_ENABLED:true,coreadGuideStep:null,
+  const c=vm.createContext({...centerView,...promptsView,readerContentCache:null,COREAD_MEMORY_ENABLED:true,coreadGuideStep:null,
     readerDialog:{bookId:'book',readBoundary:{progress:12.5},slices:[{id:1},{id:2},{id:3}]},
     coreadBookMeta:id=>{trace.push(['meta',id]);return inputs.meta;},
     coreadCurrentReadBoundarySync:id=>{trace.push(['boundary',id]);return inputs.fallback;},
@@ -22,11 +24,11 @@ export const coreadRecordsFunctions=['renderMemRecordsTab'].map(section).join('\
 export function createCoreadRecordsFixture(){
   const f=createCoreadCenterFixture(),{c,trace,inputs}=f;
   inputs.linkAvailable=false;inputs.linked=false;c.yimuCompanionBridge={linkAvailable:()=>inputs.linkAvailable};c.coreadLinkLinked=()=>inputs.linked;
-  c.reader={normalizeCoreadSource,coreadUncoveredTextRanges,COREAD_PROMPT_KINDS,COREAD_PROMPT_LABELS};c.coreadComicRecord=()=>null;
+  c.reader={normalizeCoreadSource,coreadUncoveredTextRanges,defaultChapterRange,COREAD_PROMPT_KINDS,COREAD_PROMPT_LABELS};c.coreadComicRecord=()=>null;
   c.coreadPromptTab='dialog';c.coreadOpenCards=new Set();
   Object.assign(c.readerDialog,{messages:Array.from({length:8},()=>({text:'fixture'})),cursor:3});
   c.coreadGuideTargetClass=target=>{trace.push(['guide',target]);return target==='records'?' sd-reader-tour-target':'';};
-  const m={summaryPrompts:{dialog:[],book:[],stage:[]},promptPresets:[],spoilerProtection:true};
+  const m={summaryPrompts:{dialog:[],book:[],comic:[],stage:[]},promptPresets:[]};
   vm.runInContext(coreadRecordsFunctions,c);return {...f,m};
 }
 

@@ -7,7 +7,7 @@ import {createYimuCompanionBridge, YIMU_COMPANION_KEY, YIMU_COMPANION_READY, for
 import * as reader from '../qianmu-reader.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 // 读位由投影算（qianmu-reader-model.js）；这两段宿主函数随正文一起放进夹具。
-const readPositionSource = ['coreadProjectionOf', 'coreadReadAt', 'coreadBoundaryAt'].map(section).join('\n');
+const readPositionSource = ['coreadProjectionOf', 'coreadReadAt', 'coreadReadMax', 'coreadBoundaryAt'].map(section).join('\n');
 
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const clone = value => structuredClone(value);

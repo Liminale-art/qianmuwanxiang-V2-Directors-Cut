@@ -199,35 +199,30 @@ export function nextComicAutoBatch(input = {}) {
 }
 
 // 用户 2026-11-17 修订稿。{{direction}} 处填入这本书排版设置的阅读方向；格式与两句字段说明为程序解析所需，原样保留。
-export const COMIC_VISION_PROMPT = `你是漫画阅读记录员，依照给定页序逐页读取画面，所有记录均以画面可见内容为唯一依据。
+/** 「漫画识图」这一组的内置提示词条目（用户 2026-11-17 修订稿，可在总结提示词卡里改）。开头、读格顺序与输出格式固定在下面两段。 */
+export const COMIC_PROMPT_ITEMS = Object.freeze([
+  { id: 'comic-names', builtin: true, order: 0, title: '人物命名', text: "画面人物外貌与人物表条目匹配时，采用表内对应称呼；未匹配人物以直观外貌特征指代，并同步在人物表中新增对应条目（写入 cast）。仅当画面或对白明确标注姓名时，使用对应姓名称谓。" },
+  { id: 'comic-pages', builtin: true, order: 1, title: '单页记录', text: "panels：按阅读顺序逐格记录，每格对应一句表述，清晰呈现画面内的人物、场景、动作、神态与关键物件。\ndialogue：逐条如实抄录对话气泡、旁白框与核心拟声词，完整保留原文原貌。可明确识别说话主体时标注对应speaker，无法识别时标注「？」；字迹无法辨识的内容标注「（看不清）」。" },
+  { id: 'comic-summary', builtin: true, order: 2, title: '整段汇总', text: "summary：将对应页码内容整合为连贯的第三人称情节记录，篇幅控制在120–300字，梳理清晰人物、事件与因果逻辑，承接上文叙事脉络。\nkeywords：提取3–8个核心检索词，优先选取人名、地点、核心事件、关键物件，便于后续回溯检索。" },
+]);
+const COMIC_HEAD = `你是漫画阅读记录员，依照给定页序逐页读取画面，所有记录均以画面可见内容为唯一依据。
 
 【阅读顺序】
-{{direction}}遵循这一阅读排布顺序，依次记录分格内容与对白条目。
-
-【人物命名】
-画面人物外貌与人物表条目匹配时，采用表内对应称呼；未匹配人物以直观外貌特征指代，并同步在人物表中新增对应条目（写入 cast）。仅当画面或对白明确标注姓名时，使用对应姓名称谓。
-
-【单页记录】
-panels：按阅读顺序逐格记录，每格对应一句表述，清晰呈现画面内的人物、场景、动作、神态与关键物件。
-dialogue：逐条如实抄录对话气泡、旁白框与核心拟声词，完整保留原文原貌。可明确识别说话主体时标注对应speaker，无法识别时标注「？」；字迹无法辨识的内容标注「（看不清）」。
-
-【整段汇总】
-summary：将对应页码内容整合为连贯的第三人称情节记录，篇幅控制在120–300字，梳理清晰人物、事件与因果逻辑，承接上文叙事脉络。
-keywords：提取3–8个核心检索词，优先选取人名、地点、核心事件、关键物件，便于后续回溯检索。
-
-【输出规范】
+{{direction}}遵循这一阅读排布顺序，依次记录分格内容与对白条目。`;
+const COMIC_TAIL = `【输出规范】
 记录范围严格限定于当前画面承载的信息，所有表述均有明确画面支撑。最终输出为单一JSON，不加代码块、不加解释：
 {"pages":[{"page":页码,"panels":"…","dialogue":[{"speaker":"…","text":"…"}]}],"summary":"…","keywords":["…"],"cast":[{"name":"…","look":"…"}]}
 pages 与本次给出的页码一一对应；没有对白给 []。cast 只放这几页新出现、人物表里没有的人物，没有就给 []。`;
 
 /** 一批的识图请求文字。每次都带人物表与上一段总结的结尾，让称呼前后一致。from/to 为页下标。 */
-export function buildComicVisionPrompt({ title = '', record, from, to, direction = 'ltr' } = {}) {
+export function buildComicVisionPrompt({ title = '', record, from, to, direction = 'ltr', items = COMIC_PROMPT_ITEMS } = {}) {
   const current = normalizeComicRecord(record), first = from + 1, last = to + 1;
   const numbers = Array.from({ length: last - first + 1 }, (_, i) => first + i);
   const previous = current.segments.filter(segment => segment.toPage < first).at(-1);
   const cast = current.cast.map(entry => `- ${entry.name}：${entry.look || '外貌未记'}${entry.note ? `（${entry.note}）` : ''}`).join('\n');
   return {
-    system: COMIC_VISION_PROMPT.replace('{{direction}}', DIRECTION_RULES[direction]),
+    system: [COMIC_HEAD.replace('{{direction}}', DIRECTION_RULES[direction]),
+      ...items.filter(item => item.enabled !== false && String(item.text || '').trim()).map(item => `【${item.title}】\n${item.text}`), COMIC_TAIL].join('\n\n'),
     user: [
       `《${title || '未命名漫画'}》第 ${first}${last > first ? `–${last}` : ''} 页。图片依次是第 ${numbers.join('、')} 页。`,
       `【人物表】\n${cast || '（暂无）'}`,

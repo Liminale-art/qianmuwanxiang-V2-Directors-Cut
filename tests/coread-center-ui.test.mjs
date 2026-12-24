@@ -13,15 +13,11 @@ assert.equal(((source + stageView).match(/class="sd-reader-dialog-center"/g) || 
 assert.doesNotMatch(source + stageView, /class="sd-reader-dialog-(?:apiconf|setup|more)"/, '旧 API、设定和记忆分散入口必须移除');
 assert.ok(stageView.includes('fa-book-open-reader"></i> 伴读中心'), '统一全屏页标题必须为伴读中心');
 assert.match(source, /\['setup',[\s\S]*\['records',[\s\S]*\['inject',[\s\S]*\['api',/, '伴读中心必须提供四个直接 tab');
-const centerStatus = centerView.slice(centerView.indexOf('function renderCoreadCenterStatusView'), centerView.indexOf('function renderCoreadSpoilerGuardView'));
-const spoilerGuard = centerView.slice(centerView.indexOf('function renderCoreadSpoilerGuardView'), centerView.indexOf('function renderCoreadGuideView'));
+const centerStatus = centerView.slice(centerView.indexOf('function renderCoreadCenterStatusView'), centerView.indexOf('function renderCoreadGuideView'));
 assert.doesNotMatch(centerStatus, /sd-reader-spoiler-filter/, '防剧透开关不应继续挤在全局总览卡里');
-assert.ok(spoilerGuard.includes('switchHtml') && spoilerGuard.includes('防全知剧透'), '防全知剧透必须保留独立开关');
-assert.match(source, /return renderCoreadSpoilerGuardView\(\{on, switchHtml: renderMemSwitch\('sd-reader-spoiler-filter', on\)\}\)/, '独立卡必须接入原有防剧透开关');
-assert.doesNotMatch(spoilerGuard, /<small>/, '防全知剧透卡不得再显示状态说明小字');
+assert.doesNotMatch(source + centerView + css, /spoiler-filter|SpoilerGuard|setup-guard/, '防剧透总开关已去掉：改为按书选书友知道多少');
 assert.match(source, /renderCoreadIdentity\('我', stUser, userAvatar/, '用户身份标签必须显示为“我”并使用当前人设头像');
 assert.match(source, /#user_avatar_block[\s\S]*#chat \.mes\[is_user="true"\][\s\S]*context\?\.user_avatar/, '用户头像必须优先读取当前选中人设与聊天真实头像，再回退 ST 上下文字段');
-assert.match(css, /\.sd-reader-setup-guard\s*\{[^}]*min-height:\s*54px[^}]*padding:\s*13px 15px/, '防全知剧透卡必须为图标与开关保留稳定边距');
 assert.match(source, /tab === 'setup'[\s\S]*renderCompanionSetupBody/, '伴读设定必须并入统一中心');
 
 assert.ok(centerView.includes('sd-reader-memory-overview'), '记忆档案页必须先提供状态总览与常用管理动作');

@@ -13,7 +13,7 @@ function fixture(){
   const fields={'.sd-reader-de-canon':{value:'new'},'.sd-reader-de-aliases':{value:'one，two、new',addEventListener(){}},'.sd-reader-de-preview':{innerHTML:''}};
   const wrap={innerHTML:'',querySelector:s=>fields[s]};
   const host={POPUP_TYPE:{CONFIRM:1},Popup:class{show(){return new Promise(r=>resolve=r);}}};
-  const c=vm.createContext({m,isPlainObject,uniqueClean,htmlEscape,ctx:()=>host,coreadMemory:()=>m,
+  const c=vm.createContext({coreadShowPopup:popup=>popup.show(),m,isPlainObject,uniqueClean,htmlEscape,ctx:()=>host,coreadMemory:()=>m,
     settings:{enabled:true,coread:{memory:m}},readerView:{bookId:'book'},coreadOpenRequestId:0,RUNTIME_LOCK_KEY:'runtimeFixture',runtimeFixture:{},chat:'A',
     // Two archives of the same book under one ST chat: the dictionary scope is the archive, never the chat.
     archives:{A:{bucket:'friend-a::book',bookId:'book',loaded:true,dictBound:['dict']},B:{bucket:'friend-b::book',bookId:'book',loaded:true,dictBound:['dict','other']}},

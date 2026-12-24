@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import {storyboardFunctionSource} from './helpers/storyboard-form-fixture.mjs';
 function setup(popupResult,{reject=false,native=false}={}){
   let prompts=0,fallbacks=0;
-  const context=vm.createContext({ctx:()=>native?{}:{Popup:{show:{confirm:async()=>{prompts++;if(reject)throw Error('closed');return popupResult;}}}},
+  const context=vm.createContext({coreadOwnPopup:(_,shown)=>shown,ctx:()=>native?{}:{Popup:{show:{confirm:async()=>{prompts++;if(reject)throw Error('closed');return popupResult;}}}},
     confirm:()=>{fallbacks++;return popupResult;}});
   vm.runInContext(storyboardFunctionSource('confirmDialog'),context);
   return {call:()=>context.confirmDialog('test','synthetic'),prompts:()=>prompts,fallbacks:()=>fallbacks};

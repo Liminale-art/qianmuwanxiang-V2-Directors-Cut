@@ -74,7 +74,7 @@ assert.match(analyze, /current: readerView\?\.chapterIndex \|\| 0/, '漫画识�
 assert.match(analyze, /reader\.nextComicAutoBatch\(coreadComicPlanInput\(\)\)/, '跟读批次必须由只看已读页的规划函数给出');
 assert.doesNotMatch(analyze, /chapterIndex\s*\+\s*(?:cfg\.|coreadComicConfig\(\)\.)pagesPerBatch/, '漫画识图不得向未来页面扩展');
 assert.match(analyze, /coreadComicCommit[\s\S]*coreadComicBackfill/, '先存页稿再补记忆切片');
-assert.match(source, /if \(meta\.mode === 'comic'\) return \{ ok: false, reason: '漫画不走正文总结' \};/, '漫画不得误走正文占位符蒸馏');
+assert.match(source, /if \(meta\.mode === 'comic'\) return \{ ok: false, reason: '漫画请用「漫画识图」总结' \};/, '漫画不得误走正文占位符蒸馏');
 assert.match(source, /if \(coreadBookMeta\(id\)\?\.mode === 'comic'\) return;/, '漫画不得触发自动正文蒸馏');
 
 // 图片对话：本地存储、可移除预览，书友与幕伴助手共用视觉模型但消息池仍隔离。

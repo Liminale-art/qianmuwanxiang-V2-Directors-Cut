@@ -61,7 +61,7 @@ test('custom color markup places an accessible native hue slider between SV and 
     assert.ok(html.indexOf('sd-theme-hue')<html.indexOf('sd-theme-rgb'));
     const css=await readFile(new URL('../style.css',import.meta.url),'utf8');
     assert.match(css,/\.sd-theme-rgb \{[^}]+repeat\(3, minmax\(0, 1fr\)\) minmax\(0, 1\.8fr\)/);
-    assert.match(css,/:is\(#story-director-modal#story-director-modal, #sd-reader-portal#sd-reader-portal\) \.sd-theme-rgb input \{[^}]+color: var\(--sd-text\) !important; -webkit-text-fill-color: currentColor !important/);
+    assert.match(css,/:is\(#story-director-modal#story-director-modal, #sd-reader-portal#sd-reader-portal, \.sd-coread-dialog\) \.sd-theme-rgb input \{[^}]+color: var\(--sd-text\) !important; -webkit-text-fill-color: currentColor !important/);
 });
 
 test('RGB/Hex commit only complete values, normalize shorthand and synchronize both representations',()=>{

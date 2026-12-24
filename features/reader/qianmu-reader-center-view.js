@@ -16,13 +16,6 @@ export function renderCoreadCenterStatusView({meta, progress, blocked, sliceCoun
   </section>`;
 }
 
-export function renderCoreadSpoilerGuardView({on, switchHtml}) {
-  return `<label class="sd-reader-center-guard sd-reader-setup-guard${on ? ' is-protected' : ''}">
-    <span><i class="fa-solid fa-shield-halved"></i><b>防全知剧透</b></span>
-    ${switchHtml}
-  </label>`;
-}
-
 export function renderCoreadGuideView({step, index, total}, htmlEscape) {
   return `<aside class="sd-reader-tour" role="dialog" aria-label="伴读快速引导">
     <div class="sd-reader-tour-icon"><i class="fa-solid ${step.icon}"></i></div>
@@ -50,37 +43,25 @@ export function renderCoreadPackBarView(targetClass) {
   </section>`;
 }
 
-export function renderCoreadSummaryItemsView(items, htmlEscape) {
-  return items.map((it, i) => {
-    return `
-    <details class="sd-reader-promptblock sd-reader-sumitem" data-id="${htmlEscape(it.id)}">
-      <summary class="sd-reader-promptblock-lab">
-        <span><i class="fa-solid fa-comments"></i> ${htmlEscape(it.title)}</span>
-        <span class="sd-reader-promptblock-acts" onclick="event.preventDefault()">
-          <button type="button" class="sd-reader-mbtn sd-reader-sumitem-up" data-id="${htmlEscape(it.id)}" title="上移"${i === 0 ? ' disabled' : ''}><i class="fa-solid fa-chevron-up"></i></button>
-          <button type="button" class="sd-reader-mbtn sd-reader-sumitem-down" data-id="${htmlEscape(it.id)}" title="下移"${i === items.length - 1 ? ' disabled' : ''}><i class="fa-solid fa-chevron-down"></i></button>
-          ${it.builtin ? '' : `<button type="button" class="sd-reader-mbtn sd-reader-sumitem-del" data-id="${htmlEscape(it.id)}" title="删除"><i class="fa-solid fa-trash"></i></button>`}
-        </span>
-      </summary>
-      <div class="sd-reader-promptedit">
-        <input class="sd-reader-minput sd-reader-sumitem-title" data-id="${htmlEscape(it.id)}" value="${htmlEscape(it.title)}" placeholder="提示词名">
-        <textarea class="sd-reader-mtextarea sd-reader-sumitem-text" data-id="${htmlEscape(it.id)}" rows="8" placeholder="这条提示词要总结什么……">${htmlEscape(it.text)}</textarea>
-      </div>
+// 总结设置：对话、阅读内容、阶段各一组（自动开关＋数值），另有通用的一项。漫画的在「漫画识图」卡里。
+export function renderCoreadSummarySettingsView({m, comic, open}) {
+  const num = (key, label, min, off = false, cls = 'sd-reader-mem-num') => `<label class="sd-reader-setup-compact"><span>${label}</span><input type="number" class="sd-reader-setup-num ${cls}" data-key="${key}" min="${min}" step="1" value="${m[key]}"${off ? ' disabled' : ''}></label>`;
+  const group = (title, cls, on, fields) => `<div class="sd-reader-setgroup"><div class="sd-reader-mrow"><b class="sd-reader-mrow-lab">${title}</b>${renderCoreadSwitchView(cls, on)}</div><div class="sd-reader-setup-compact-grid">${fields.join('')}</div></div>`;
+  return `
+    <details class="sd-reader-mcard sd-reader-setcard" data-keep-open="settings"${open}>
+      <summary class="sd-reader-mcard-head"><i class="fa-solid fa-sliders"></i> 总结设置</summary>
+      ${group('自动总结对话', 'sd-reader-autodistill-en', m.autoDistill, [num('distillEvery', '每多少条', 2, !m.autoDistill, 'sd-reader-distill-every'), num('sliceChars', '每条字数上限', 50)])}
+      ${comic ? '' : group('边读边总结', 'sd-reader-autotext-en', m.autoDistillText, [num('distillTextEvery', '每多少字', 1000, false, 'sd-reader-distill-textevery'), num('bookChars', '每条字数上限', 50)])}
+      ${group('自动阶段总结', 'sd-reader-stage-en', m.stageAuto, [num('stageTrigger', '攒够多少条', 2, !m.stageAuto), num('stageKeep', '最近几条不合', 0, !m.stageAuto), num('stageChars', '每条字数上限', 100, !m.stageAuto)])}
+      <div class="sd-reader-setgroup"><div class="sd-reader-mrow"><b class="sd-reader-mrow-lab">总结里记下日期</b>${renderCoreadSwitchView('sd-reader-readdate-en', m.readDateInSummary)}</div></div>
     </details>`;
-  }).join('');
 }
 
-// 总结提示词卡里的组页签：对话总结／正文总结／阶段总结。tabs: [[kind, label]]。
-export function renderCoreadPromptTabsView(tabs, active, htmlEscape) {
-  return `<div class="sd-reader-sumtabs" role="group" aria-label="提示词分组">${tabs.map(([kind, label]) => `<button type="button" class="sd-reader-sumtab${kind === active ? ' active' : ''}" data-kind="${htmlEscape(kind)}" aria-pressed="${kind === active}">${htmlEscape(label)}</button>`).join('')}</div>`;
-}
-
-// 记忆档案页顶部：对话与正文各整理了多少（进度条）、记忆条数（有读位外的、装了忆幕时各多一格）、两个自动开关、关联伴读；
-// 阶段总结没合成时写明原因并可重试。pendingChars 为 null（漫画）时没有正文进度；autoText 为 null（漫画）时没有「自动总结正文」。
+// 记忆档案页顶部：对话与阅读内容各整理了多少（进度条）、记忆条数（有读位外的、装了忆幕时各多一格）、关联伴读；
+// 阶段总结没合成时写明原因并可重试。pendingChars 为 null（漫画）时没有阅读内容的进度。
 export function renderCoreadMemoryOverviewView({msgsLen, cursor, memoryCount, pendingChars = null, readChars = 0, blockedN = 0,
-  linkAvailable, linked, targetClass, autoDialog, autoText = null, stageFailure = ''}, htmlEscape) {
+  linkAvailable, linked, targetClass, stageFailure = ''}, htmlEscape) {
   const stat = (value, label, cls = '') => `<span${cls ? ` class="${cls}"` : ''}><b>${value}</b><small>${label}</small></span>`;
-  const toggle = (cls, label, on) => `<div class="sd-reader-mrow"><span class="sd-reader-mrow-lab">${label}</span>${renderCoreadSwitchView(cls, on)}</div>`;
   const meter = (label, done, total, unit) => `<div class="sd-reader-memory-meter"><span>${label}</span>${meterBar(done, total)}<small>${total ? `已整理 ${countText(done)} / ${countText(total)} ${unit}` : '还没有'}</small></div>`;
   const read = Math.max(0, Math.floor(readChars));
   return `
@@ -92,11 +73,7 @@ export function renderCoreadMemoryOverviewView({msgsLen, cursor, memoryCount, pe
       </div>
       <div class="sd-reader-memory-meters">
         ${meter('对话', Math.min(cursor, msgsLen), msgsLen, '条')}
-        ${pendingChars == null ? '' : meter('正文', Math.max(0, read - pendingChars), read, '字')}
-      </div>
-      <div class="sd-reader-memory-switches">
-        ${toggle('sd-reader-autodistill-en', '自动总结对话', autoDialog)}
-        ${autoText == null ? '' : toggle('sd-reader-autotext-en', '自动总结正文', autoText)}
+        ${pendingChars == null ? '' : meter('阅读内容', Math.max(0, read - pendingChars), read, '字')}
       </div>
       ${linkAvailable ? `<div class="sd-reader-memory-actions"><button type="button" class="sd-reader-mbtn sd-reader-yimu-link"><i class="fa-solid fa-link"></i>${linked ? '更新关联伴读' : '关联伴读'}</button></div>` : ''}
       ${stageFailure ? `<div class="sd-reader-mrow sd-reader-stage-failure"><span class="sd-reader-mrow-lab">阶段总结没有完成：${htmlEscape(stageFailure)}</span><button type="button" class="sd-reader-textbtn sd-reader-stage-retry">重试阶段总结</button></div>` : ''}
@@ -170,7 +147,7 @@ export function renderCoreadLastInjectionView({last, injected, targetClass}, car
 }
 
 const PREVIEW_ROWS = 12;
-// 现在开口：按关键词预估接着聊会想起哪些。前几条打勾的是会带上的，条越长越贴近话题。
+// 主动对话：按关键词预估接着聊会想起哪些。前几条打勾的是会带上的，条越长越贴近话题。
 export function renderCoreadInjectionPreviewView({recent, recall, words, recallCount, vectorEnabled}, cards, htmlEscape) {
   const top = Math.max(0, ...recall.map((h) => h.score || 0));
   const row = (h, on, bar) => `
@@ -184,7 +161,7 @@ export function renderCoreadInjectionPreviewView({recent, recall, words, recallC
   const rest = recall.length - PREVIEW_ROWS;
   return `
     <details class="sd-reader-mcard" data-keep-open="inj-preview"${cards.open('inj-preview') ? ' open' : ''}>
-      <summary class="sd-reader-mcard-head"><i class="fa-solid fa-comment-dots"></i> 现在开口<span class="sd-reader-inj-tag">会带 ${recent.length + Math.min(recallCount, recall.length)} 条</span></summary>
+      <summary class="sd-reader-mcard-head"><i class="fa-solid fa-comment-dots"></i> 主动对话<span class="sd-reader-inj-tag">会带 ${recent.length + Math.min(recallCount, recall.length)} 条</span></summary>
       ${vectorEnabled ? '<div class="sd-reader-inj-facts">按关键词预估，实际还会参考向量</div>' : ''}
       ${words.length ? `<div class="sd-reader-anchorbar"><span class="sd-reader-anchorbar-lab">聊到了</span>${wordChips(words, htmlEscape)}</div>` : ''}
       <div class="sd-reader-injrows">${rows.join('') || '<div class="sd-reader-mempty">没有会想起的记忆</div>'}</div>

@@ -206,6 +206,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
     readLog: null,                  // 阅读记录（features/reader/qianmu-reader-log.js）：时长、读过的字、读完、最近的书友对话
     libViewMode: 'grid',            // 书架视图：grid | list
     tagColors: {},                  // 标签自选的颜色 { 标签: '#rrggbb' }；没选的按名字取色
+    tagExtra: [],                   // 亲手建了还没用上的标签
     libSort: 'addedAt-desc',        // 排序：title/author/progress/addedAt × asc/desc
     libTags: [],                    // 当前标签筛选
     // 阅读排版的全局值（各项与「排版生效范围」见 features/reader/qianmu-reader-theme.js 的 TYPE_ITEMS）
@@ -303,26 +304,26 @@ export const DEFAULT_SETTINGS = Object.freeze({
       summaryContextChars: 100000,  // 每批送去总结的字数上限，含提示词（默认100000·0=不限·非 0 时不低于 2000；只会让批次变多，不截断）
       summaryStream: false,         // 流式（后台蒸馏体感有限·供代理兼容）
       // 记忆蒸馏（1C·关键词档全链路）
-      // 总结提示词：三组可编辑条目 { dialog, book, stage }，各组 [{id,builtin,order,title,text}]；缺组由归一器填内置默认。
+      // 总结提示词：三组可编辑条目 { dialog, book, comic, stage }，各组 [{id,builtin,order,title,text,enabled?}]；缺组由归一器填内置默认。
       // 开头说明、日期、输出格式与字数上限在 qianmu-reader.js 的 buildCoreadSummaryPrompt 里，不在条目中。
       summaryPrompts: null,
       readDateInSummary: false,     // 总结时是否记录「阅读/对话的年月日」（默认关·用户按需开）
       autoDistill: true,            // 自动蒸馏总开关
       distillEvery: 30,             // 每积累 N 条新的双方对话气泡触发一次自动蒸馏（用户已定：按气泡数计·默认30）
       // 正文伴读切片：把「已读正文」直接蒸成情节记忆·不依赖对话（解「读了但没短对话/想结合主线聊书」）
-      autoDistillText: false,       // 按阅读进度自动蒸正文切片（默认关·手动为主·用户按需开）
+      autoDistillText: true,        // 边读边总结：只整理翻看过的内容，跳过的由用户手动补（默认开·用户 2026-12-24）
       distillTextEvery: 8000,       // 每往后读 N 字触发一次正文切片自动蒸馏（默认8000·仅 autoDistillText 开时生效）
       // 召回/注入（1C·用户已定：召回数与单切片字数留自定义·按切片数控不硬控 token）
       recallCount: 2,               // 每次「检索命中」注入的记忆切片数（默认2·用户可改）
       recentInject: 1,              // 近景切片注入数：最近 N 条切片无条件注入（不参与检索·防漏掉刚聊的·默认1·0=关）
       recallScanMessages: 8,        // 召回查询扫描最近 N 条对话（默认8）
-      sliceChars: 300,              // 每条切片字数上限（超过 1.5 倍整条不收）
+      sliceChars: 300,              // 每条对话切片字数上限（超过 1.5 倍整条不收）
+      bookChars: 300,               // 每条阅读内容切片字数上限（同上）
       // 阶段总结（细切片之上加一层，原切片不删；用户 2026-11-26 定 100／20／800）
       stageAuto: true,              // 自动阶段总结
       stageTrigger: 100,            // 攒够多少条连续的切片合成一条阶段
       stageKeep: 20,                // 每种来源最近多少条不合
       stageChars: 800,              // 每条阶段总结字数上限（超过 1.5 倍整条不收）
-      spoilerProtection: true,      // 共读记忆防剧透：按每条切片形成时的阅读水位过滤后文章节（默认开）
       // 词典册（手动别称词典·全局·可编辑·空也能建）：[{id,name,pairs:{标准词:[别称...]}}]。
       // 哪份伴读档案用哪些词册，记在档案自己的 dictBound 里（见 coreadBoundDicts），随档案走。
       dictBooks: [],

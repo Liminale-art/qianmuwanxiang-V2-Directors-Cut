@@ -12,8 +12,9 @@ const {
 
 test('three prompt groups ship with the user-approved texts; length and output format live in the protocol only', () => {
   const d = defaultCoreadSummaryPrompts();
-  assert.deepEqual(Object.keys(d), ['dialog', 'book', 'stage']);
-  for (const kind of COREAD_PROMPT_KINDS) assert.equal(d[kind].length, 1), assert.equal(d[kind][0].builtin, true);
+  assert.deepEqual(Object.keys(d), ['dialog', 'book', 'comic', 'stage']);
+  for (const kind of COREAD_PROMPT_KINDS) assert.equal(d[kind].length, kind === 'comic' ? 3 : 1), assert.ok(d[kind].every(it => it.builtin === true));
+  assert.deepEqual(d.comic.map(it => it.title), ['人物命名', '单页记录', '整段汇总']);
   assert.equal(d.dialog[0].title, '总结要求');
   for (const kind of COREAD_PROMPT_KINDS) assert.doesNotMatch(d[kind][0].text, /200 至 300|【输出要求】|"summary"/, kind);
   assert.match(d.dialog[0].text, /^将读者与书友的共读对话/);
@@ -52,11 +53,11 @@ test('the protocol adds the opening line, date rule and output format with the l
   assert.match(dialog, /^你是伴读记忆整理助手。下面是「我」伴读《某书》（读至第 3 章 · 40%）时与书友「书友甲」讨论这本书的一段对话。/);
   assert.match(dialog, /【一】\n第一条\n\n【二】\n第二条\n\n/, 'each item is its own titled block, no outer numbering');
   assert.doesNotMatch(dialog, /【空】|【整理要求】/, 'blank items are left out');
-  assert.match(dialog, /"summary": "不超过 300 字的第三人称记忆正文"/);
+  assert.match(dialog, /"summary": "不超过 300 字的第三人称记忆"/);
   assert.doesNotMatch(dialog, /站在|主线剧情|发生于/, 'dropped sentences; no date rule unless asked');
   assert.match(buildCoreadSummaryPrompt('dialog', { items, date: '2026年11月26日', progress: '读至 40%' }), /这段对话发生于2026年11月26日，读至 40%；请在总结开头自然带出年月日与读至进度。/);
   const book = buildCoreadSummaryPrompt('book', { items, title: '某书', part: 2, total: 5, date: '2026年11月26日' });
-  assert.match(book, /下面是《某书》中已读过的一段正文原文（第 2／5 段）。请把它整理成第三人称客观的情节记忆。/);
+  assert.match(book, /下面是《某书》中的一段原文（第 2／5 段）。请把它整理成第三人称客观的情节记忆。/);
   assert.match(book, /这段阅读发生于2026年11月26日；/);
   assert.doesNotMatch(buildCoreadSummaryPrompt('book', { items, total: 1 }), /第 1／1 段/);
   const stage = buildCoreadSummaryPrompt('stage', { items, user: '我', title: '某书', count: 100, source: 'book', date: 'x' });

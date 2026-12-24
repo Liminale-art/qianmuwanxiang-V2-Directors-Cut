@@ -8,7 +8,7 @@ test('book cards retain mode-specific controls, progress bounds and collection r
   for(const mode of ['grid','list'])for(const collection of ['','collection'])for(const progress of [undefined,-10,120,12.5]){
     const b=book('one',{progress}),before=JSON.stringify(b),html=c.renderLibraryBookItem(b,mode,collection);
     assert.match(html,/sd-reader-card-edit/);assert.match(html,/sd-reader-card-del/);
-    assert.equal(html.includes('sd-reader-book-check'),mode==='list');assert.equal(html.includes('sd-reader-collection-remove-book'),!!collection);
+    assert.match(html,/sd-reader-book-check[^>]*hidden/);assert.equal(html.includes('sd-reader-collection-remove-book'),!!collection);
     assert.ok(html.includes('>'+Math.max(0,Math.min(100,progress||0))+'%</span>'));
     assert.ok(html.includes('8章 · '+Number(1234).toLocaleString()+'字'));assert.equal(JSON.stringify(b),before);
   }
@@ -63,7 +63,7 @@ test('library ownership and tag filtering remain outside card rendering and do n
 
 test('full library preserves list batch controls, native import and distinct empty states',()=>{
   const {c,data}=createLibraryFixture();let html=c.renderLibraryView();assert.match(html,/书架还是空的/);assert.match(html,/支持 EPUB、MOBI、TXT 与 CBZ/);
-  assert.match(html,/<input type="file" class="sd-reader-import-input sd-reader-native-file" multiple accept="fixture-books-only">/);assert.doesNotMatch(html,/sd-reader-batch-delete/);
+  assert.match(html,/<input type="file" class="sd-reader-import-input sd-reader-native-file" multiple accept="fixture-books-only">/);assert.match(html,/sd-reader-batch-mode[^]*sd-reader-collection-create[^]*sd-reader-batch-actions[^>]*hidden[^]*sd-reader-batch-tag[^>]*disabled/);
   data.libViewMode='list';html=c.renderLibraryView();assert.match(html,/sd-reader-collection-create[^]*sd-reader-batch-collect[^]*sd-reader-batch-delete/);
   assert.match(html,/sd-reader-batch-collect" title="归入合集" disabled/);
   assert.match(html,/sd-reader-batch-mode[^>]*aria-expanded="false"/);

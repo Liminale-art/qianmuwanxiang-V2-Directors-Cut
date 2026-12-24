@@ -73,6 +73,32 @@ export function shelfTags(books) {
   return [...counts].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, 'zh'));
 }
 
+/** 标签池：书上用着的，加上亲手建了还没用上的（count 为 0）。 */
+export function libraryTags(books, extra = []) {
+  const used = shelfTags(books), names = new Set(used.map(item => item.tag));
+  const spare = (Array.isArray(extra) ? extra : []).filter(tag => typeof tag === 'string' && tag && !names.has(tag) && names.add(tag));
+  return [...used, ...spare.map(tag => ({ tag, count: 0 }))];
+}
+
+/** 管理标签一次改完，新建的、还没用上的也算在内。返回 { colors, extra }。 */
+export function applyTagBoard(books, { colors = {}, extra = [] } = {}, edits = []) {
+  const made = edits.filter(edit => edit.added && !edit.remove).map(edit => edit.from);
+  const spare = [...new Set([...(Array.isArray(extra) ? extra : []), ...made])].map(tag => ({ tags: [tag] }));
+  const next = applyTagEdits([...(Array.isArray(books) ? books : []), ...spare], colors, edits);
+  return { colors: next, extra: [...new Set(spare.flatMap(item => item.tags))] };
+}
+
+/** 给几本书统一加、去标签，各自原有的保留。返回因满 12 个而没加全的本数。 */
+export function applyBookTags(books, { add = [], drop = [] } = {}) {
+  let full = 0;
+  for (const book of Array.isArray(books) ? books : []) {
+    const want = [...new Set([...normalizeTags(book.tags || []).filter(tag => !drop.includes(tag)), ...add])];
+    book.tags = normalizeTags(want);
+    if (book.tags.length < want.length) full++;
+  }
+  return full;
+}
+
 export function tagColor(tag, colors = {}) {
   const picked = colors?.[tag];
   if (HEX.test(String(picked || ''))) return picked.toLowerCase();

@@ -110,7 +110,7 @@ function dialogFixture({messages = 12, cap = 100, slices = []} = {}) {
     stageAuto: true, stageTrigger: 3, stageKeep: 1, stageChars: 800, summaryPrompts: reader.defaultCoreadSummaryPrompts()}};
   state.model = async () => JSON.stringify({summary: '合并', keywords: ['k']});
   const c = vm.createContext({
-    coreadScheduleStage: () => {},
+    coreadScheduleStage: () => {}, coreadKnowsAll: () => false,
     reader, console, MODULE_NAME: 'fixture', Date: {now: () => ++clock},
     readerDialog: {
       bookId: 'book', bucket: 'A::book', loaded: true, cursor: 0, summaryFloor: 0, slices, stages: [], stageFailure: null,
@@ -433,8 +433,8 @@ function textFixture({cap = 100, readPos = 250, slices = [], length = 400} = {})
     readerView: {bookId: 'book', chapterIndex: 0, offset: 0}, readerContentCache: {bookId: 'book', chapters},
     coreadDistilling: false, coreadDistillAbort: false, coreadDistillCtl: null, coreadMemoryWrites: 0, coreadAutoTextInFlight: false,
     coreadVectorStates: new Map(), companionCharName: () => '书友', coreadUserName: () => '我', coreadSummarySystemPrompt: () => '规则',
-    coreadMemory: () => state.memory, coreadBookMeta: () => ({title: '书', mode: 'text'}), coreadDialogBucket: () => 'A::book',
-    coreadReadAt: () => state.readPos,
+    coreadMemory: () => state.memory, coreadBookMeta: () => ({title: '书', mode: 'text', readSpans: state.spans || [[0, state.readPos]]}), COREAD_AUTO_GAP: 500, coreadDialogBucket: () => 'A::book',
+    coreadReadMax: () => state.readPos,
     coreadCurrentReadBoundarySync: () => ({bookId: 'book', readTo: state.readPos, chapterIndex: 0, progress: 10}),
     coreadSliceFingerprint: () => 'fp', coreadSyncSliceVector: async () => ({}), rerenderMoreIfOpen: () => {},
     blobStore: {getBook: async () => null}, uid: (prefix) => `${prefix}-${++id}`,
@@ -514,6 +514,18 @@ test('after a full-book pass the incremental distill says there is nothing to do
   assert.equal(auto.c.coreadAutoTextInFlight, false);
 });
 
+test('automatic distill takes only what was looked at after a jump; the skipped part is left for a manual run', async () => {
+  const e = textFixture({cap: 0, readPos: 4000, length: 4000});
+  e.state.spans = [[0, 600], [2800, 4000]];
+  await e.c.coreadMaybeAutoDistillText();
+  assert.deepEqual(textSlices(e.dialog())[0], [0, 600]);
+  assert.ok(textSlices(e.dialog()).every(([from, to]) => to <= 600 || from >= 2800), 'nothing between the two spans');
+  const manual = await e.c.coreadDistillReadText(e.state.memory, {chapters: [1, 2]});
+  assert.equal(manual.ok, true);
+  assertTextTiles(e, 0, 4000);
+  assert.equal((await e.c.coreadDistillReadText(e.state.memory, {chapters: [1, 1]})).reason, '所选的章都已总结过了');
+});
+
 test('full-book distill uses the same ruler as reading, never cuts a chunk after sizing it, even under a small cap', async () => {
   const e = textFixture({cap: 1200, length: 4000});
   const result = await e.c.coreadDistillFullBook(e.state.memory, false);
@@ -553,11 +565,11 @@ test('the model-facing builders no longer cut what a slice claims to cover', () 
 test('automatic text distill handles at most two batches per trigger; a manual run has no such limit', async () => {
   const { readFile } = await import('node:fs/promises');
   const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
-  assert.match(source, /async function coreadDistillReadText\(m, \{ maxBatches = Infinity \} = \{\}\) \{/);
+  assert.match(source, /async function coreadDistillReadText\(m, \{ maxBatches = Infinity,/);
   assert.match(source, /gaps\.flatMap\(\(gap\) => coreadTextSpans\(projection, gap, cap\)\)\.slice\(0, maxBatches\);/);
   const auto = source.slice(source.indexOf('async function coreadMaybeAutoDistillText'));
-  assert.match(auto.slice(0, 1500), /coreadDistillReadText\(m, \{ maxBatches: 2 \}\)/);
-  assert.match(source, /coreadDistillReadText\(m\)\.then\(/, 'the manual button distills everything that is pending');
+  assert.match(auto.slice(0, 1500), /coreadDistillReadText\(m, \{ maxBatches: 2, within, minGap: COREAD_AUTO_GAP \}\)/);
+  assert.match(source, /coreadDistillReadText\(m, \{ chapters: picked \}\)\.then\(/, 'the manual button distills everything pending in the chosen chapters');
 });
 
 test('running full-book distill twice makes no duplicate slices, and a later run only fills what is missing', async () => {

@@ -61,7 +61,8 @@ assert.equal(chapterIndexAtOffset(chapters, 99), 2);
 
 // 设置默认值在 qianmu-default-settings.js，放在前面一起看（原本就在 index.js 前部）
 const source = await readFile(new URL('../qianmu-default-settings.js', import.meta.url), 'utf8') + await readFile(new URL('../index.js', import.meta.url), 'utf8');
-assert.ok(source.includes('spoilerProtection: true'), '防剧透记忆过滤必须默认开启');
+assert.doesNotMatch(source, /spoilerProtection(?!;)/, '没有防剧透总开关：不选「整本书」就始终过滤');
+assert.equal((source.match(/!coreadKnowsAll\(/g) || []).length, 6, '六处记忆过滤都按这本书的「书友知道多少」');
 assert.match(source, /buildCompanionContext[\s\S]*coreadSafeSlices\(readerDialog\.slices[\s\S]*coreadRetrieveHits\(recallQuery[\s\S]*recallPool/, '伴读召回入口必须使用已按阅读水位过滤的池');
 assert.doesNotMatch(source, /coreadMainlinePool|coreadBuildMainlineInjection/, '千幕自身不再向主线注入伴读记忆，故不存在绕过阅读水位的第二条注入路径');
 assert.ok(source.includes('sliceSchemaVersion: reader.COREAD_SLICE_SCHEMA_VERSION'), '持久化记录必须带切片模式版本');

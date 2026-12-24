@@ -4,11 +4,11 @@ import { renderPromptCardBody, effectiveGuides, withPromptValue, promptValue, pr
   promptFile, readPromptFile, normalizePromptPresets, normalizePromptOverrides, PROMPT_CARD_TABS } from './features/creative/qianmu-prompt-card.js';
 import { renderCreativeSocialCard, bindCreativeSocialEvents, resetCreativeSocialState } from './features/creative/qianmu-creative-social.js?v=1.59.460';
 import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity } from './features/creative/qianmu-creative-contract.js?v=1.59.484';
-import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.728';
+import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.729';
 import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOptions, recentInterludeHint } from './features/creative/qianmu-creative-runtime.js?v=1.59.484';
-import { splitPastimeReply, pastimeCustomCard, pastimeCardFromJson, pastimeFinalNote, pastimePoolEmpty, addPastimeItem, updatePastimeConfig } from './features/creative/qianmu-creative-pastime.js?v=1.59.728';
+import { splitPastimeReply, pastimeCustomCard, pastimeCardFromJson, pastimeFinalNote, pastimePoolEmpty, addPastimeItem, updatePastimeConfig } from './features/creative/qianmu-creative-pastime.js?v=1.59.729';
 import {resolveImageAccountNamespace} from './features/account/qianmu-account-identity.js';
-import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.728';
+import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.729';
 import {createYimuCompanionBridge, offerLinkUpdate, runLink, formatReadLabel} from './qianmu-yimu-companion.js';
 import './features/heart-opening/qianmu-heart-opening.js';
 import {captureForeignAccountOriginals,persistStoryboardGatewayImage,storyboardImageExtension} from './features/storyboard/qianmu-storyboard-result-inbox.js';
@@ -24,7 +24,7 @@ import {attachSettingsPersistence} from './qianmu-settings-persistence.js?v=1.59
 import {createSettingsSidecars} from './qianmu-settings-sidecars.js?v=1.59.529';
 import {createReaderChatSync} from './features/reader/qianmu-reader-chat-sync.js?v=1.59.531';
 import {createTtsFavoritesSync} from './features/tts/qianmu-tts-favorites-sync.js?v=1.59.531';
-import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.728';
+import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.729';
 import {createReaderNotesSync} from './features/reader/qianmu-reader-notes-sync.js';
 import {readerBookTraces, readerDeletePrompt} from './features/reader/qianmu-reader-delete.js';
 import {scheduleQianmuIdlePreload} from './qianmu-idle-preload.js?v=1.59.484';
@@ -37,15 +37,15 @@ import {readBuiltinFont} from './features/font/qianmu-font-builtins.js';
 import {scanTtsFloor,followTextOrder} from './features/tts/qianmu-tts-floor-ui.js?v=1.59.484';
 import {clearRichProseRuns,proseLayoutTargets,prepareRichProseRuns,clearProseBreakMarks,changedProseRoots,syncDropCap,markProseBreaks,markDropCaps,clearDropCapInk,syncProseInk} from './features/prose/qianmu-prose-rich-compat.js?v=1.59.414';
 import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from './features/quick-wheel/qianmu-hive-commands.js?v=1.59.477';
-import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.728';
-import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.728';
-import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.728';
-import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.728';
-import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.728';
-import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.728';
-import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.728';
+import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.729';
+import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.729';
+import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.729';
+import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.729';
+import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.729';
+import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.729';
+import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.729';
 import { modelCacheText } from './features/model/qianmu-model-response.js?v=1.59.452';
-import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.728';
+import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.729';
 import {renderQianmuStMenuEntry} from './qianmu-st-menu-entry.js?v=1.59.484';
 import {QIANMU_DETACHED_OWNED_SELECTOR,isQianmuOwnedDockDescriptor} from './features/quick-wheel/qianmu-hive-ownership.js';
 import {watchDockCompanions} from './features/quick-wheel/qianmu-quick-dock-companion.js';
@@ -56,7 +56,7 @@ import { createReaderLog, readerSummary } from './features/reader/qianmu-reader-
 import { renderReaderShell, renderReaderHome, renderReaderStats, readerPageOf, moveHomeCard, toggleHomeCard, bindReaderHome, bindReaderStats, readGoalOf } from './features/reader/qianmu-reader-home-view.js';
 import { readerPaperOf, readerPaperVars, readerLookOf, resolveReaderType } from './features/reader/qianmu-reader-theme.js';
 import { paintRange, rangeFill } from './qianmu-touch-range.js';
-import { SHELF_SORTS, SHELF_SEARCH_FIELDS, parseShelfSort, shelfSortFor, flipShelfSort, sortShelfBooks, normalizeTags, shelfTags, tagColor, applyTagEdits, bookSearchFields, matchBook, searchCounts } from './features/reader/qianmu-reader-shelf.js';
+import { SHELF_SORTS, SHELF_SEARCH_FIELDS, parseShelfSort, shelfSortFor, flipShelfSort, sortShelfBooks, normalizeTags, shelfTags, libraryTags, tagColor, applyTagBoard, applyBookTags, bookSearchFields, matchBook, searchCounts } from './features/reader/qianmu-reader-shelf.js';
 import {summarizeGalleryRecords} from './features/gallery/qianmu-gallery-summary.js?v=1.59.441';
 import {captureGalleryViewGuard} from './features/gallery/qianmu-gallery-inspector.js?v=1.59.440';
 import {openImageInfo,imageInfoFinalPrompts,imageInfoParameterMarkup} from './features/gallery/qianmu-image-info-view.js?v=1.59.441';
@@ -77,21 +77,21 @@ import { createDirectorNavigation } from './features/director/qianmu-director-na
 import { createDirectorHostState } from './features/director/qianmu-director-host-state.js';
 import { createDirectorAutoRefresh } from './features/director/qianmu-director-auto-refresh.js';
 import { captureDirectorSaveSnapshot, confirmDirectorSave } from './features/director/qianmu-director-save-confirmation.js';
-import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair, ledgerUserPatch, normalizeLedger, storyRows, currentLedger, ledgerAnchor } from './features/director/qianmu-director-ledger.js?v=1.59.728';
-import { currentLongLine, longLineDue, longLineStageDue, parseLongLine, recordLongLine, longLineMarkStale, longLineVolumeText, longLinePromptSegment, longLineMessages, renderLongLineRow, personLongLine, LONGLINE_EVERY } from './features/director/qianmu-director-longline.js?v=1.59.728';
-import { ledgerWindow, renderLedgerGroups } from './features/director/qianmu-director-window.js?v=1.59.728';
-import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.728';
-import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.728';
+import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair, ledgerUserPatch, normalizeLedger, storyRows, currentLedger, ledgerAnchor } from './features/director/qianmu-director-ledger.js?v=1.59.729';
+import { currentLongLine, longLineDue, longLineStageDue, parseLongLine, recordLongLine, longLineMarkStale, longLineVolumeText, longLinePromptSegment, longLineMessages, renderLongLineRow, personLongLine, LONGLINE_EVERY } from './features/director/qianmu-director-longline.js?v=1.59.729';
+import { ledgerWindow, renderLedgerGroups } from './features/director/qianmu-director-window.js?v=1.59.729';
+import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.729';
+import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.729';
 import { createChatWriteGuard } from './features/chat/qianmu-chat-write-guard.js?v=1.59.477';
 import { forgetChatSettings, renameChatSettings } from './features/chat/qianmu-chat-scoped-settings.js?v=1.59.527';
 import { createChatSaveFollowup } from './features/chat/qianmu-chat-save-followup.js?v=1.59.521';
-import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.728';
+import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.729';
 import { createApiQuick } from './features/api-quick/qianmu-api-quick.js';
 import { sceneTurns, canContinue, buildContinueMessages, flattenContinueMessages, renderTheaterTurns, lengthLine, normalizeWordCount, THEATER_TURN_INPUT_LIMIT } from './features/theater/qianmu-theater-continue.js';
 import { ensureToastLiquid } from './qianmu-toast-liquid.js';
-import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.728';
-import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.728';
-import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.728';
+import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.729';
+import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.729';
+import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.729';
 // Refresh only pure world labels; stateful helpers (notably uid) retain their shared module identity.
 import { heatTier, geoRelationLabel } from './qianmu-storyboard-utils.js?v=1.59.456';
 import { stCurrentPresetName, stCurrentPresetEntries, stPresetNames, stPresetEntries, stWorldBookEntries, stWorldBookNames, groupPresetNames } from './qianmu-st-context-sources.js?v=1.59.450';
@@ -122,7 +122,7 @@ import { createConfigUndoAction } from './features/config/qianmu-config-undo-act
 import { preserveCapturedPlanArchives, preserveCapturedSnapshotArchives } from './qianmu-plan-archive-write.js';
 import {migrateGallerySnapshots} from './features/gallery/qianmu-gallery-snapshot-migration.js';
 import {createGalleryShotReader} from './features/gallery/qianmu-gallery-shot-reader.js';
-import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.728';
+import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.729';
 import { createStorageCleanupSession } from './features/storage/qianmu-storage-cleanup-session.js';
 import { readQianmuLatestRelease, showQianmuUpdateGuide } from './qianmu-release-version.js';
 import { storyboardTagContent, storyboardTagText, validateStoryboardTagContent, createStoryboardTagIndex, searchStoryboardTags } from './features/storyboard/qianmu-tags.js';
@@ -149,12 +149,14 @@ import { renderCoreadIdentityView, renderCoreadIdentityChoicesView } from './fea
 import { renderCoreadVoicePanelView, renderCoreadNotesPanelView, renderCoreadMarksPanelView, coreadNoteMatches } from './features/reader/qianmu-reader-panel-view.js';
 import { renderCoreadLibraryBookView, renderCoreadLibraryCollectionView, renderCoreadLibrarySeriesView, seriesCoverMarkup } from './features/reader/qianmu-reader-library-view.js';
 import { detectSeries, shelveSeries, seriesFieldValue } from './features/reader/qianmu-reader-series.js';
+import { renderCoreadPromptCard, renderCoreadPromptItems, bindCoreadPromptCard, moveCoreadPrompt } from './features/reader/qianmu-reader-prompts-view.js';
 import { COREAD_CONN_KINDS, resolveCoreadApi, setCoreadApiSource, renderCoreadApiSource, renderCoreadConnFields } from './features/reader/qianmu-reader-api-source.js';
 import { VECTOR_SIZE_MANUAL, VECTOR_SIZE_RANGE, coreadVectorSpace, normalizeVectorSize, parseVectorSize, renderVectorSizeView, vectorSizeForModel } from './features/reader/qianmu-reader-vector-size.js';
 import { mountSeriesStack } from './features/reader/qianmu-reader-series-stack.js';
 import { bookEditMarkup, bindBookEdit, readBookEdit } from './features/reader/qianmu-reader-bookedit-view.js';
-import { renderCoreadCenterStatusView, renderCoreadSpoilerGuardView, renderCoreadGuideView, renderCoreadPackBarView,
-  renderCoreadSummaryItemsView, renderCoreadPromptTabsView, renderCoreadMemoryOverviewView,
+import { tagBoardMarkup, bindTagBoard, tagPickMarkup, bindTagPick } from './features/reader/qianmu-reader-tagboard.js';
+import { renderCoreadCenterStatusView, renderCoreadSummarySettingsView, renderCoreadGuideView, renderCoreadPackBarView,
+  renderCoreadMemoryOverviewView,
   COREAD_MODEL_MANUAL, renderCoreadSwitchView, renderCoreadModelRowView, renderCoreadProfileRowView, renderCoreadApiActionsView,
   renderCoreadLastInjectionView, renderCoreadInjectionPreviewView, renderCoreadInjectionDictionaryView, renderCoreadInjectionSettingsView } from './features/reader/qianmu-reader-center-view.js';
 import {
@@ -238,8 +240,8 @@ import {
   ttsProviderHasCredentials,
   ttsProviderSupports,
 } from './features/tts/qianmu-tts-providers.js';
-import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.728';
-import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.728';
+import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.729';
+import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.729';
 import * as blobStore from './qianmu-blobstore.js';
 import {
   clearTemporaryQianmuNotes,
@@ -278,7 +280,7 @@ import {
 import { createStModelProxy } from './features/model/qianmu-st-model-proxy.js?v=1.59.484';
 import { ownFetch } from './features/model/qianmu-own-fetch.js'; // at load: keeps the fetch from before later extensions wrap it
 import { resolveApiRoot } from './features/model/qianmu-model-compat.js?v=1.59.484';
-import { embedTexts, rerankDocuments, createRetrievalRelay, rerankEndpoint } from './features/model/qianmu-retrieval-compat.js?v=1.59.728';
+import { embedTexts, rerankDocuments, createRetrievalRelay, rerankEndpoint } from './features/model/qianmu-retrieval-compat.js?v=1.59.729';
 import {
   normalizeOpenAIImageCompatibility,
   parseOpenAICompatibleHeaders,
@@ -374,7 +376,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.728';
+const VERSION = '1.59.729';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -628,7 +630,7 @@ const featureRuntime = createFeatureRuntime({
   },
   notesLiveEditor: {
     label: '便笺编辑器', intent: '.sd-detached-notes-entry, .sd-note-select, .sd-note-new',
-    load: () => import('./features/notes/qianmu-notes-live-editor.js?v=1.59.728'),
+    load: () => import('./features/notes/qianmu-notes-live-editor.js?v=1.59.729'),
   },
   readerCore: {
     label: '伴读解析器', intent: '.sd-coread-shortcut',
@@ -24578,10 +24580,15 @@ function bindActiveTabEvents(root) {
   });
 }
 
+// 在伴读里弹出的通用输入框、确认框也穿伴读弹窗那一套；别处照旧。show() 同步建好窗体，刚开的就是最后一个。
+function coreadOwnPopup(context, shown) {
+  return activeTab === 'coread' ? coreadShowPopup({ dlg: context.Popup.util?.popups?.at?.(-1)?.dlg }, shown) : shown;
+}
+
 async function promptInput(title, text, value = '') {
   const context = ctx();
   try {
-    if (context.Popup?.show?.input) return await context.Popup.show.input(title, text, value);
+    if (context.Popup?.show?.input) return await coreadOwnPopup(context, context.Popup.show.input(title, text, value));
   } catch (_) {}
   return globalThis.prompt(`${title}\n${text}`, value);
 }
@@ -24591,9 +24598,9 @@ async function confirmDialog(title, text, { okButton = '', cancelButton = '' } =
   if (context.Popup?.show?.confirm) {
     // Popup 可用：以其结果为准。被取消时部分 ST 版本会 reject，视作「否」，不再兜底原生弹窗（否则会二次弹出）
     try {
-      const result = okButton || cancelButton
-        ? await context.Popup.show.confirm(title, text, { ...(okButton ? { okButton } : {}), ...(cancelButton ? { cancelButton } : {}) })
-        : await context.Popup.show.confirm(title, text);
+      const result = await coreadOwnPopup(context, okButton || cancelButton
+        ? context.Popup.show.confirm(title, text, { ...(okButton ? { okButton } : {}), ...(cancelButton ? { cancelButton } : {}) })
+        : context.Popup.show.confirm(title, text));
       if (result === true) return true;
       // Match explicit affirmative results, never substrings such as -1, unconfirmed or not ok.
       if (typeof result !== 'string' && typeof result !== 'number') return false;
@@ -24833,7 +24840,7 @@ function coreadYimuState() {
     // Lengths are enough to describe the already displayed position; no new book read.
     const projection = coreadProjectionOf(readerView.bookId, readerContentCache.chapters || []);
     const at = Math.max(0, Math.min(projection.starts.length - 1, readerView.chapterIndex || 0));
-    const readTo = coreadReadAt(readerView.bookId, projection), total = projection.total;
+    const readTo = coreadReadMax(readerView.bookId, projection), total = projection.total;
     boundaries[readerView.bookId] = {readTo, label:formatReadLabel({chapterIndex:at, progress:total ? readTo / total * 100 : NaN,
       comic:(settings?.coread?.books || []).find(book => book?.id === readerView.bookId)?.mode === 'comic'})};
   }
@@ -25020,7 +25027,7 @@ async function coreadChooseIdentity(kind) {
   wrap.innerHTML = renderCoreadIdentityChoices(kind);
   try {
     const popup = new Popup(wrap, context.POPUP_TYPE.CONFIRM, '', { okButton: '选择', cancelButton: '取消' });
-    const result = await popup.show();
+    const result = await coreadShowPopup(popup);
     if ((result !== true && String(result) !== '1') || readerView !== view || coreadOpenRequestId !== requestId
       || settings !== owner || !settings.enabled || !runtime || globalThis[RUNTIME_LOCK_KEY] !== runtime) return;
     await coreadApplyIdentityChoice(kind, wrap.querySelector('select').value);
@@ -25095,7 +25102,7 @@ function coreadMemory() {
   m.recallCount = Math.max(0, Math.round(m.recallCount));
   if (!Number.isFinite(m.recentInject)) m.recentInject = 1;
   m.recentInject = Math.max(0, Math.round(m.recentInject));
-  if (typeof m.spoilerProtection !== 'boolean') m.spoilerProtection = true;
+  delete m.spoilerProtection;
   // 已退役的旧键（常驻容器、旧主线注入）：只删不迁。
   for (const k of ['containerEnabled', 'containerCount', 'mainlineFeedback', 'mainlineRecall', 'mainlineRecent', 'mainlineDepth', 'rerankTopN']) delete m[k];
   // 词典册归一：数组·每册 {id,name,pairs}·pairs 值归一为数组
@@ -25112,6 +25119,7 @@ function coreadMemory() {
   else if (defIdx > 0) m.dictBooks.unshift(m.dictBooks.splice(defIdx, 1)[0]);   // 确保置顶
   if (!Number.isFinite(m.sliceChars)) m.sliceChars = reader.COREAD_SLICE_CHARS;
   m.sliceChars = Math.max(50, Math.round(m.sliceChars));
+  m.bookChars = Math.max(50, Math.round(Number(m.bookChars) || reader.COREAD_SLICE_CHARS));
   m.stageAuto = m.stageAuto !== false;
   const stageInt = (key, min, fallback) => { const value = Math.round(Number(m[key])); m[key] = Number.isFinite(value) ? Math.max(min, value) : fallback; };
   stageInt('stageTrigger', 2, reader.COREAD_STAGE_DEFAULTS.trigger);
@@ -25382,6 +25390,16 @@ function coreadReadAt(bookId, projection) {
   return reader.positionAt(projection, ci, offset);
 }
 
+// 读到过的最远处：往回翻时，后面聊过、总结过的仍算知道；跳着看到的也算（用户 2026-12-24）。
+function coreadReadMax(bookId, projection) {
+  return Math.min(projection.total, Math.max(coreadReadAt(bookId, projection), Number(coreadBookMeta(bookId)?.readMax) || 0));
+}
+
+// 这本书的书友是不是知道整本书（按书选，见 features/reader/qianmu-reader-scope.js）。
+function coreadKnowsAll(bookId) {
+  return reader.knowsWholeBook(coreadBookMeta(bookId || readerDialog?.bookId));
+}
+
 // 正文 [gap.from, gap.to) 分批（planCoreadTextSpans 的规则）：只切这一段，返回的仍是全局位。
 function coreadTextSpans(projection, gap, cap) {
   const text = projection.slice(gap.from, gap.to);
@@ -25408,7 +25426,7 @@ function coreadCurrentReadBoundarySync(bookId) {
   if (readerContentCache?.bookId === id && Array.isArray(readerContentCache.chapters)) {
     const chapterIndex = readerView?.bookId === id ? readerView.chapterIndex : (meta.lastChapterIndex || 0);
     const projection = coreadProjectionOf(id, readerContentCache.chapters);
-    return coreadBoundaryAt(id, projection, coreadReadAt(id, projection), chapterIndex);
+    return coreadBoundaryAt(id, projection, coreadReadMax(id, projection), chapterIndex);
   }
   const total = Math.max(0, Number(meta.charCount) || 0);
   const progress = Math.max(0, Math.min(100, Number(meta.progress) || 0));
@@ -25430,7 +25448,7 @@ async function coreadResolveReadBoundary(bookId) {
     const rec = await blobStore.getBook(id);
     if (rec && Array.isArray(rec.chapters)) {
       const projection = reader.createProjection(rec.chapters);
-      return coreadBoundaryAt(id, projection, coreadReadAt(id, projection), meta.lastChapterIndex || 0);
+      return coreadBoundaryAt(id, projection, coreadReadMax(id, projection), meta.lastChapterIndex || 0);
     }
   } catch (_) {}
   return coreadCurrentReadBoundarySync(id);
@@ -25452,7 +25470,7 @@ function coreadArchiveDialogSlices(slices, bookId, bucket, boundary) {
 }
 
 function coreadSafeSlices(slices, boundary, m = coreadMemory()) {
-  return reader.filterCoreadSlicesAtBoundary(slices, boundary, m.spoilerProtection !== false);
+  return reader.filterCoreadSlicesAtBoundary(slices, boundary, !coreadKnowsAll(boundary?.bookId));
 }
 
 function coreadSliceSourceLabel(slice) {
@@ -25591,7 +25609,8 @@ async function buildCompanionContext(bookId, recallQuery = '') {
   const seg = [];
   seg.push(`你是${charName}本人，正与${userName}共读《${meta.title || '未命名'}》${meta.author ? `（${meta.author}）` : ''}。你们是同追一书的书友，就眼下读到的段落随性闲谈：抒观感、猜走向、辩细节，或是扯些书外联想。对话要有来有回的鲜活感，绝非单向陈述。`);
   seg.push(`【表达铁律】全程以第一人称直述，输出内容即为你亲口所说的原话。严禁使用任何形式的引号包裹，不得添加「${charName}说：」类前缀，不得夹带动作、神态、旁白描写，仅输出纯对话内容。`);
-  seg.push(`【视野边界】认知严格限定于「当前读到的段落」，不得预知、提及或暗示后续剧情。不做生硬总结，不端姿态，无须每句都用反问收尾。有感想便直说，观点自然落定即可，不必刻意留话头。`);
+  const knowsAll = reader.knowsWholeBook(meta);
+  seg.push(reader.companionScopeRule(knowsAll, userName));
   seg.push(`【人设铁律】所有观感、措辞与立场须严格贴合角色原生性格、身份阅历与表达习惯，严禁OOC。观点不超出角色认知边界，语气契合角色谈吐风格，始终以角色自身视角抒发感受，不得跳脱身份做出上帝视角的书评式评判。`);
   if (charDesc) seg.push(`【你的人设 - ${charName}】\n${cleanContextText(charDesc)}`);
   if (userDesc) seg.push(`【书友「${userName}」的人设】\n${cleanContextText(userDesc)}`);
@@ -25613,7 +25632,7 @@ async function buildCompanionContext(bookId, recallQuery = '') {
   let recallCount = 0;
   const mem = coreadMemory();
   if (recallQuery) {
-    const boundary = coreadBoundaryAt(id, projection, readTo, chapterIndex);
+    const boundary = coreadBoundaryAt(id, projection, coreadReadMax(id, projection), chapterIndex);
     if (readerDialog.bookId === id) readerDialog.readBoundary = boundary;
     // 检索池：有效阶段顶替它盖住的细切片；近景仍取最近的细切片。
     const recallPool = coreadRecallPoolFor(boundary, mem);
@@ -25639,6 +25658,10 @@ async function buildCompanionContext(bookId, recallQuery = '') {
     // #7：登记「最近一次真实注入」——注入状态页只回放此记录，不做实时预览。
     coreadRecordInjection('companion', all, recallQuery, { ...trace, total: (readerDialog.slices || []).length, usable: usable.length,
       linked: linked.active && linked.text ? linked.text.length : 0 });
+  }
+  if (knowsAll) {
+    const whole = reader.wholeBookContext({ projection, chapters, query: recallQuery, readTo: coreadReadMax(id, projection), exclude: { from: win.start, to: win.readPos } });
+    if (whole.text) seg.push(whole.text);
   }
   seg.push(`【当前读到的段落（你与书友的共同视野·止于此处）】\n${visibleText || '（尚未开始阅读）'}`);
 
@@ -25805,7 +25828,7 @@ function coreadSummarySystemPrompt(kind, m, meta, names, extra = {}) {
     items: m.summaryPrompts?.[kind] || [],
     user: names?.user, char: names?.char, title: meta?.title,
     date: m.readDateInSummary ? coreadDateHint() : '',
-    chars: kind === 'stage' ? m.stageChars : m.sliceChars,
+    chars: kind === 'stage' ? m.stageChars : kind === 'book' ? m.bookChars : m.sliceChars,
     ...extra,
   });
 }
@@ -26240,7 +26263,8 @@ async function coreadDistillText(bodyText, sysPrompt, m, opts = {}) {
 // ── 正文伴读切片：把「已读正文」蒸成第三人称情节记忆·不依赖对话 ──
 // 覆盖范围锚点用绝对读位 readPos（coveredTo 记正文偏移·避免与对话切片的消息索引混淆·靠 src 区分语义）。
 // maxBatches：自动触发时每次最多整理几批，余下的留给下一次触发，避免跳读很远时一口气发出一长串请求；手动整理不设上限。
-async function coreadDistillReadText(m, { maxBatches = Infinity } = {}) {
+// within：只整理这些区间里还没总结的部分——自动触发给翻看过的各段，手动给所选的章；不给就是读到过的最远处以内。
+async function coreadDistillReadText(m, { maxBatches = Infinity, within = null, chapters: picked = null, minGap = 1 } = {}) {
   if (coreadDistilling || coreadMemoryWrites) return { ok: false, reason: '正在处理中' };
   coreadDistilling = true;
   coreadDistillAbort = false;
@@ -26248,25 +26272,27 @@ async function coreadDistillReadText(m, { maxBatches = Infinity } = {}) {
     const id = readerView?.bookId || readerDialog.bookId;
     const meta = coreadBookMeta(id);
     if (!meta) return { ok: false, reason: '未打开书目' };
-    if (meta.mode === 'comic') return { ok: false, reason: '漫画不走正文总结' };
+    if (meta.mode === 'comic') return { ok: false, reason: '漫画请用「漫画识图」总结' };
     // 取正文：当前打开走内存缓存，否则回落 IndexedDB
     let chapters = null;
     if (readerContentCache && readerContentCache.bookId === id) {
       chapters = readerContentCache.chapters;
     } else {
       let rec = null; try { rec = await blobStore.getBook(id); } catch (_) {}
-      if (!rec || !Array.isArray(rec.chapters)) return { ok: false, reason: '取不到正文' };
+      if (!rec || !Array.isArray(rec.chapters)) return { ok: false, reason: '取不到阅读内容' };
       chapters = rec.chapters;
     }
-    if (!Array.isArray(chapters) || !chapters.length) return { ok: false, reason: '正文为空' };
+    if (!Array.isArray(chapters) || !chapters.length) return { ok: false, reason: '这本书没有可总结的文字' };
     // 覆盖「已读范围内还没被正文切片覆盖」的正文（首次则从头）。读位用全文绝对偏移。
     // 按字数上限分成连续批次，每批一条切片、只登记自己真正送出的那段；逐批落盘，失败即停。
     const projection = coreadProjectionOf(id, chapters);
-    const readPos = coreadReadAt(id, projection);
-    const gaps = reader.coreadUncoveredTextRanges(readerDialog.slices || [], readPos);
+    const readPos = coreadReadMax(id, projection);
+    if (picked) within = [reader.chapterRange(projection, picked[0], picked[1], readPos)];
+    const open = reader.coreadUncoveredTextRanges(readerDialog.slices || [], within ? projection.total : readPos);
+    const gaps = within ? reader.clipRanges(open, within, minGap) : open;
     const pendingChars = gaps.reduce((sum, gap) => sum + gap.to - gap.from, 0);
-    if (!pendingChars && readPos > 0) return { ok: false, reason: '已读内容都已总结过了' };
-    if (pendingChars <= 20) return { ok: false, reason: '没有新读的正文可总结（先往后读一些）' };
+    if (!pendingChars && readPos > 0) return { ok: false, reason: picked ? '所选的章都已总结过了' : '已读内容都已总结过了' };
+    if (pendingChars <= 20) return { ok: false, reason: '没有新的阅读内容可总结' };
     const names = { char: companionCharName(), user: coreadUserName() };
     const cap = coreadTextSpanSize(m, meta, names);
     const spans = gaps.flatMap((gap) => coreadTextSpans(projection, gap, cap)).slice(0, maxBatches);
@@ -26279,7 +26305,7 @@ async function coreadDistillReadText(m, { maxBatches = Infinity } = {}) {
       if (!body.trim()) continue;
       coreadDistillCtl = new AbortController();
       let res;
-      try { res = await coreadDistillText(body, sysPrompt, m, { signal: coreadDistillCtl.signal }); }
+      try { res = await coreadDistillText(body, sysPrompt, m, { signal: coreadDistillCtl.signal, chars: m.bookChars }); }
       catch (e) {
         if (coreadDistillAbort || /abort/i.test(String(e?.name || e?.message || ''))) return finish({ ok: false, aborted: true, reason: '已停止' });
         return finish({ ok: false, failed: true, reason: coreadExplainError(e) });
@@ -26294,7 +26320,7 @@ async function coreadDistillReadText(m, { maxBatches = Infinity } = {}) {
       if (!await coreadSaveDialog()) { coreadMemoryRestore(snapshot); return finish({ ok: false, failed: true, reason: COREAD_SAVE_FAILED }); }
       made++; salvaged = salvaged || !!res.salvaged;
     }
-    if (!made) return { ok: false, reason: '没有新读的正文可总结（先往后读一些）' };
+    if (!made) return { ok: false, reason: '没有新的阅读内容可总结' };
     return finish({ ok: true });
   } catch (err) {
     console.error('[coreadDistillReadText] Unexpected error:', err);
@@ -26316,17 +26342,17 @@ async function coreadDistillFullBook(m) {
     const id = readerView?.bookId || readerDialog.bookId;
     const meta = coreadBookMeta(id);
     if (!meta) return { ok: false, reason: '未打开书目' };
-    if (meta.mode === 'comic') return { ok: false, reason: '漫画不走正文总结' };
+    if (meta.mode === 'comic') return { ok: false, reason: '漫画请用「漫画识图」总结' };
     let chapters = null;
     if (readerContentCache && readerContentCache.bookId === id) {
       chapters = readerContentCache.chapters;
     } else {
       let rec = null; try { rec = await blobStore.getBook(id); } catch (_) {}
-      if (!rec || !Array.isArray(rec.chapters)) return { ok: false, reason: '取不到正文' };
+      if (!rec || !Array.isArray(rec.chapters)) return { ok: false, reason: '取不到阅读内容' };
       chapters = rec.chapters;
     }
-    if (!Array.isArray(chapters) || !chapters.length) return { ok: false, reason: '正文为空' };
-    if (!chapters.some((ch) => String(ch?.content || '').trim())) return { ok: false, reason: '正文为空' };
+    if (!Array.isArray(chapters) || !chapters.length) return { ok: false, reason: '这本书没有可总结的文字' };
+    if (!chapters.some((ch) => String(ch?.content || '').trim())) return { ok: false, reason: '这本书没有可总结的文字' };
     const projection = coreadProjectionOf(id, chapters);
     // 与「总结已读」、自动总结同一把尺：每「正文每多少字总结一次」字一段，「每批字数上限」只作安全上限；分好的段原样送出，不再二次截断。
     const names = { char: companionCharName(), user: coreadUserName() };
@@ -26347,7 +26373,7 @@ async function coreadDistillFullBook(m) {
       const sysPrompt = coreadSummarySystemPrompt('book', m, meta, names, { part: ci + 1, total: chunks.length });
       let res = null;
       coreadDistillCtl = new AbortController();
-      try { res = await coreadDistillText(body, sysPrompt, m, { signal: coreadDistillCtl.signal }); }
+      try { res = await coreadDistillText(body, sysPrompt, m, { signal: coreadDistillCtl.signal, chars: m.bookChars }); }
       catch (e) {
         if (coreadDistillAbort || /abort/i.test(String(e?.name || e?.message || ''))) { aborted = true; break; }
         fail++; lastFailure = coreadExplainError(e); console.warn(`[coreadDistillFullBook] 第${ci + 1}段失败`, e);
@@ -26483,7 +26509,7 @@ function coreadVectorItems() {
 
 // 召回池：有效阶段顶替它盖住的细切片（读位回退隔离了阶段时，退回它仍可见的细切片）。
 function coreadRecallPoolFor(boundary, m = coreadMemory()) {
-  return reader.coreadRecallPool(readerDialog.slices || [], readerDialog.stages || [], boundary, m.spoilerProtection !== false);
+  return reader.coreadRecallPool(readerDialog.slices || [], readerDialog.stages || [], boundary, !coreadKnowsAll(boundary?.bookId));
 }
 
 // 一组父切片送去做阶段总结（切片原文按顺序编号），返回模型结果；没结果或出错时抛错。
@@ -26579,7 +26605,7 @@ async function coreadMaybeStage({ retry = false } = {}) {
   if (!retry && owner.stageFailure && owner.stageFailure.sliceCount === sliceCount) return { ok: false, reason: 'waiting' };
   const boundary = owner.readBoundary || coreadCurrentReadBoundarySync(owner.bookId);
   const [group] = reader.planCoreadStages(owner.slices || [], owner.stages || [], {
-    trigger: m.stageTrigger, keep: m.stageKeep, boundary, protection: m.spoilerProtection !== false,
+    trigger: m.stageTrigger, keep: m.stageKeep, boundary, protection: !coreadKnowsAll(owner.bookId),
     cap: coreadBatchBudget(m, 'stage', coreadBookMeta(owner.bookId), { char: companionCharName(), user: coreadUserName() }), joinCost: 6,
   });
   if (!group) {
@@ -27193,10 +27219,10 @@ async function coreadPromptText(title, label, defaultValue = '', { okButton = '�
     return v == null ? null : String(v).trim();
   }
   try {
-    const header = `<b>${htmlEscape(title)}</b><div style="font-size:.85em;color:var(--sd-muted,#888);margin-top:4px">${htmlEscape(label)}</div>`;
+    const header = `<h3>${htmlEscape(title)}</h3>${label ? `<p>${htmlEscape(label)}</p>` : ''}`;
     const popup = new Popup(header, context.POPUP_TYPE.INPUT, String(defaultValue || ''), { okButton, cancelButton });
     if (placeholder && popup.mainInput) popup.mainInput.placeholder = placeholder;
-    const res = await popup.show();
+    const res = await coreadShowPopup(popup);
     if (res === false || res == null) return null;
     return String(res).trim();
   } catch (_) { return null; }
@@ -27257,7 +27283,7 @@ async function coreadOpenDictEntryDialog(bookId, canon, aliases, origin = null) 
   updatePreview();
   try {
     const popup = new Popup(wrap, context.POPUP_TYPE.CONFIRM, '', { okButton: '保存', cancelButton: '取消' });
-    const res = await popup.show();
+    const res = await coreadShowPopup(popup);
     if (res !== true && String(res) !== '1') return null;
     const currentBook = mutation.currentBook();
     if (!currentBook) return null;
@@ -27384,7 +27410,7 @@ async function coreadOpenMigrateDialog() {
   let picked = -1;
   try {
     const popup = new Popup(wrap, context.POPUP_TYPE.CONFIRM, '', { okButton: '迁移', cancelButton: '取消' });
-    const res = await popup.show();
+    const res = await coreadShowPopup(popup);
     if (res !== true && String(res) !== '1') return;
     const sel = wrap.querySelector('input[name="sd-reader-migrate-pick"]:checked');
     picked = sel ? Number(sel.value) : -1;
@@ -27433,7 +27459,7 @@ function coreadVectorState(slice, vectorEnabled) {
 function renderCoreadSliceRow(s, m, boundary) {
   const vector = coreadVectorState(s, m.vectorEnabled);
   const coverage = coreadSliceCoverageText(s);
-  const blocked = !reader.isCoreadSliceVisibleAtBoundary(s, boundary, m.spoilerProtection !== false);
+  const blocked = !reader.isCoreadSliceVisibleAtBoundary(s, boundary, !coreadKnowsAll(boundary?.bookId));
   const archivedDialog = s.provenance?.dialogArchived === true;
   const keys = (s.keywords || []).map((key) => `<span class="sd-reader-slice-key">${htmlEscape(key)}</span>`).join('');
   return `<details class="sd-reader-sm-row vec-${vector.state}" data-id="${htmlEscape(s.id)}">
@@ -27457,7 +27483,7 @@ function renderCoreadSliceRow(s, m, boundary) {
 // 一行阶段总结：可改、可重新总结、可删；展开后下面嵌着它合并的那些细切片（照旧可改可删）。
 function renderCoreadStageRow(stage, children, m, boundary) {
   const status = reader.coreadStageStatus(stage, readerDialog.slices || []);
-  const blocked = !reader.isCoreadSliceVisibleAtBoundary(stage, boundary, m.spoilerProtection !== false);
+  const blocked = !reader.isCoreadSliceVisibleAtBoundary(stage, boundary, !coreadKnowsAll(boundary?.bookId));
   const vector = coreadVectorState(stage, m.vectorEnabled);
   const coverage = coreadSliceCoverageText(stage);
   return `<details class="sd-reader-sm-row sd-reader-st-row vec-${vector.state}${status === 'invalid' ? ' is-invalid' : ''}" data-stage-id="${htmlEscape(stage.id)}">
@@ -27499,7 +27525,7 @@ function renderCoreadSlicePage() {
   const count = { all: slices.length, dialog: slices.filter((slice) => sourceOf(slice) === 'dialog').length, book: slices.filter((slice) => sourceOf(slice) === 'book').length, stage: stages.length };
   const tabs = [['all', '全部'], ['dialog', '共读交流'], ['book', '书中内容'], ['stage', '阶段总结']]
     .map(([key, label]) => `<button type="button" class="sd-reader-sumtab sd-reader-smtab${key === filter ? ' active' : ''}" data-filter="${key}" aria-pressed="${key === filter}">${label} ${count[key]}</button>`).join('');
-  const blockedTotal = slices.filter((slice) => !reader.isCoreadSliceVisibleAtBoundary(slice, boundary, m.spoilerProtection !== false)).length;
+  const blockedTotal = slices.filter((slice) => !reader.isCoreadSliceVisibleAtBoundary(slice, boundary, !coreadKnowsAll(boundary?.bookId))).length;
   const empty = filter === 'stage' ? '还没有阶段总结。' : '还没有记忆。';
   return `<section class="sd-reader-subpage sd-reader-slice-page">
     ${renderCoreadSubpageHead('fa-layer-group', '记忆', `${htmlEscape(coreadBookMeta(readerDialog.bookId)?.title || '当前书籍')} · ${slices.length} 条${stages.length ? ` · ${stages.length} 条阶段` : ''}${blockedTotal ? ` · 隔离 ${blockedTotal}` : ''}`)}
@@ -27536,7 +27562,7 @@ function coreadPromptGroupOf(m, id) {
 // 总结提示词三组的可携带快照（不带 id，导入或套用时重新编号）。
 function coreadPortableSummaryPrompts(prompts) {
   return Object.fromEntries(reader.COREAD_PROMPT_KINDS.map((kind) => [kind,
-    (prompts?.[kind] || []).map((it) => ({ builtin: !!it.builtin, order: it.order, title: it.title, text: it.text }))]));
+    (prompts?.[kind] || []).map((it) => ({ builtin: !!it.builtin, order: it.order, title: it.title, text: it.text, ...(it.enabled === false ? { enabled: false } : {}) }))]));
 }
 
 // 导出总结提示词为 JSON：三组（对话总结、正文总结、阶段总结）一起，便于跨端还原。
@@ -27566,7 +27592,7 @@ function coreadImportSummaryItems() {
     const prompts = isPlainObject(data) && data.type === 'qianmu-coread-summary' && isPlainObject(data.prompts) ? data.prompts : null;
     if (!prompts) { toast('导入失败：不是这一版的伴读总结提示词文件。', 'error'); return; }
     if (!reader.COREAD_PROMPT_KINDS.some((kind) => Array.isArray(prompts[kind]) && prompts[kind].length)) { toast('导入失败：没有可用的提示词。', 'error'); return; }
-    if (!await confirmDialog('导入总结提示词', '将用导入的提示词覆盖当前的对话总结、正文总结与阶段总结（文件里缺的组用内置默认），确定继续？')) return;
+    if (!await confirmDialog('导入总结提示词', '将用导入的提示词覆盖当前的全部总结提示词（文件里缺的组用内置默认），确定继续？')) return;
     const m = coreadMemory();
     m.summaryPrompts = reader.normalizeCoreadSummaryPrompts(coreadPortableSummaryPrompts(prompts), () => uid('sum'));
     saveSettings();
@@ -27597,7 +27623,7 @@ async function coreadApplySummaryPreset(id) {
   const m = coreadMemory();
   const p = (m.promptPresets || []).find((x) => x.id === id);
   if (!p) { m.promptPresetSel = ''; saveSettings(); rerenderMoreIfOpen(); return; }
-  if (!await confirmDialog('套用预设', `将用预设「${p.name}」整套覆盖当前的总结提示词（对话、正文、阶段三组），确定？`)) {
+  if (!await confirmDialog('套用预设', `将用预设「${p.name}」整套覆盖当前的总结提示词，确定？`)) {
     // 用户取消：下拉选择回退到当前实际选中项
     rerenderMoreIfOpen(); return;
   }
@@ -28269,15 +28295,16 @@ async function coreadGenerateAssistantReply() {
     // 按情节问（R5）：带检索出的已读内容，代替整段可见正文；都截在读位
     const reading = (coreadAssistantConfig().plot && await coreadAi().plotContext(question)) || await coreadAssistantReadingContext(readerView.bookId);
     if (!reading) throw new Error('无法读取当前书籍');
-    const spoilerRule = coreadMemory().spoilerProtection !== false
-      ? '严格止于当前已读范围。不得透露、暗示或利用后文信息；若问题必须依赖未读内容，直接说明需要继续阅读。'
-      : '可以依据当前提供的已读内容作答，不虚构书中未提供的事实。';
+    const knowsAll = coreadKnowsAll(readerView.bookId), spoilerRule = reader.assistantScopeRule(knowsAll);
+    const bookNow = knowsAll && readerContentCache?.bookId === readerView.bookId ? coreadProjectionOf(readerView.bookId, readerContentCache.chapters) : null;
+    const whole = bookNow ? reader.wholeBookContext({ projection: bookNow, chapters: readerContentCache.chapters, query: question, readTo: coreadReadMax(readerView.bookId, bookNow) }).text : '';
     const systemPrompt = `你是千幕的幕伴小助手，是独立的阅读工具，不扮演书友或正文角色。回答要清楚、自然、实用，可以解释选文、梳理线索、讨论写法，也可以回答由阅读衍生出的额外问题。${spoilerRule}\n当前书籍：《${reading.meta.title || '未命名'}》${reading.meta.author ? `，作者：${reading.meta.author}` : ''}。`;
     const history = prior.map((message) => `${message.role === 'user' ? '用户' : '助手'}：${message.text || ''}${message.images?.length ? ' [曾附图片]' : ''}`).join('\n');
     const userPrompt = [
       // 排布按「不变的在前、每次都变的在后」：系统提示不带阅读进度，体量最大的已读范围排最前，
       // 同一阅读位置上连续提问时，这一大段能被渠道的提示词缓存直接命中。各段内容与标题不变，只换了先后。
       reading.visibleText ? `${reading.label ? `【${reading.label}】` : '【当前已读范围】'}\n${reading.visibleText}` : '',
+      whole,
       `【阅读进度】读至约 ${reading.progress}%`,
       history ? `【幕伴小助手近期对话】\n${history}` : '',
       quotes.length ? `【用户选中的文字】\n${quotes.join('\n\n')}` : '',
@@ -28441,7 +28468,7 @@ async function coreadComicDescribe(batch, { redo = false } = {}) {
       if (!blob) return { ok: false, reason: `第 ${index + 1} 页的图片读不出来` };
       imageUrls.push(await coreadVisionDataUrl(blob));
     }
-    const prompt = reader.buildComicVisionPrompt({ title: meta.title, record: cache.comic, from: batch.from, to: batch.to, direction: coreadComicDirection() });
+    const prompt = reader.buildComicVisionPrompt({ title: meta.title, record: cache.comic, from: batch.from, to: batch.to, direction: coreadComicDirection(), items: coreadMemory().summaryPrompts?.comic });
     let usage = null;
     const reply = await callCoreadVisionModel(prompt.system, prompt.user, imageUrls, { controller, onUsage: (value) => { usage = value; } });
     if (stale() || controller.signal.aborted) return { ok: false, aborted: true };
@@ -28624,7 +28651,7 @@ async function coreadGenerateReply(isReroll = false, auto = null) {
   const assembled = await buildCompanionContext(bookId, recallQuery);
   if (readerView !== preparingView || readerDialog !== preparingDialog || dialogGenToken !== preparingToken) { putBack(); return; }
   if (auto && (dialogBusy || msgs.length !== s + 1 + pendingUsers.length)) return;   // 组装期间用户先说了话
-  if (!assembled) { putBack(); if (!auto) toast('无法读取正文，先在阅读器打开这本书。', 'warning'); return; }
+  if (!assembled) { putBack(); if (!auto) toast(!coreadCompanionCharacter() ? '先选一位书友。' : !coreadPersona() ? '先选你的身份。' : '无法读取阅读内容，先在阅读器打开这本书。', 'warning'); return; }
 
   const token = ++dialogGenToken;
   dialogBusy = true;
@@ -28739,7 +28766,7 @@ async function coreadGenerateReply(isReroll = false, auto = null) {
       const kept = putBack();
       if (body) { body.innerHTML = renderReaderDialogMessages(); applyQianmuIcons(body); scrollDialogToBottom(); }
       // 主动开口失败一次，这次打开就不再自己开口，免得反复花钱
-      if (auto) { preparingView.proactiveOff = true; toast(`书友主动开口失败，这次打开不再尝试：${coreadExplainError(error)}`, 'warning'); }
+      if (auto) { preparingView.proactiveOff = true; toast(`书友主动对话失败，这次打开不再尝试：${coreadExplainError(error)}`, 'warning'); }
       else toast(`伴读对话生成失败：${coreadExplainError(error)}${kept ? '；原回复已放回' : ''}`, 'warning');
       await coreadSaveDialog();
     }
@@ -28897,7 +28924,7 @@ function coreadOpenVoicePopup(msg, speaker, btn) {
     .map((option) => `<option value="${htmlEscape(option.value)}" ${option.value === curEmotion ? 'selected' : ''}>${htmlEscape(option.label)}</option>`)
     .join('');
   const pop = document.createElement('div');
-  pop.className = `sd-tts-popup sd-theme-${THEME_KEYS.includes(settings.theme) ? settings.theme : 'light'}`;
+  pop.className = `sd-tts-popup sd-coread-voice-pop sd-theme-${THEME_KEYS.includes(settings.theme) ? settings.theme : 'light'}`;
   pop.innerHTML = `
     ${supportsSpeed ? `<div class="sd-tts-popup-row"><span>语速</span><input type="range" class="sd-tts-pop-speed" min="${speedRange.min}" max="${speedRange.max}" step="${speedRange.step}" value="${curSpeed}"><b class="sd-tts-pop-speed-val">${curSpeed.toFixed(2)}</b></div>` : ''}
     <div class="sd-tts-popup-row"><span>情绪</span><select class="sd-tts-pop-emotion">${emoOptions}</select></div>
@@ -28979,9 +29006,8 @@ function coreadCollections() {
 }
 
 // 伴读的弹窗统一穿千幕当前主题（样式在 style.css 的 .sd-coread-dialog）；外观接不上时照常能用。
-async function coreadShowPopup(popup) {
+async function coreadShowPopup(popup, shown = popup.show()) {
   popup.dlg?.classList.add('sd-coread-dialog');
-  const shown = popup.show();
   let release = null;
   try { if (popup.dlg?.isConnected) { release = appearanceSession.mountPortal(popup.dlg, { inheritTheme: true }); applyQianmuIcons(popup.dlg); } }
   catch (error) { console.warn(`[${MODULE_NAME}] reader dialog theme`, error); }
@@ -29064,7 +29090,7 @@ async function coreadRenameCollection(collectionId) {
   if (!collection) return false;
   const mutation = coreadCaptureCollectionMutation(collectionId);
   if (!mutation.isCurrent()) return false;
-  const raw = await promptInput('重命名合集', '合集名称：', collection.name);
+  const raw = await promptInput('重命名合集', '', collection.name);
   if (raw == null || !mutation.isCurrent()) return false;
   const current = mutation.currentCollection();
   if (!current) return false;
@@ -29289,7 +29315,7 @@ async function coreadRefillBook(bookId, rawText) {
   meta.charCount = charCount;
   meta.lastChapterIndex = Math.min(meta.lastChapterIndex || 0, chapters.length - 1);
   saveSettings();
-  toast(`已补全《${meta.title}》正文：${chapters.length} 章。`, 'success');
+  toast(`已补全《${meta.title}》阅读内容：${chapters.length} 章。`, 'success');
   return true;
 }
 
@@ -29451,7 +29477,7 @@ async function coreadImportLegacyFile(file, refillBookId = '', batch = null) {
       }
 
       if ((!text || text.length < 2) && batch) throw new Error('EMPTY_BOOK');
-      if (!text || text.length < 2) { toast('解析出的正文为空，可能是不支持的内部格式。', 'error'); return; }
+      if (!text || text.length < 2) { toast('解析出的内容为空，可能是不支持的内部格式。', 'error'); return; }
 
       if (refillBookId) {
         const ok = await coreadRefillBook(refillBookId, text);
@@ -29680,40 +29706,39 @@ async function coreadEditBookInfo(bookId) {
 }
 
 // 管理标签：每个标签可改名（与已有的同名就并进去）、换颜色、删除；确定后一次改完。
-async function coreadManageTags() {
-  const list = shelfTags(coread().books || []);
-  if (!list.length) return false;
-  const context = ctx(), Popup = context.Popup;
-  if (!Popup || !context.POPUP_TYPE) return false;
+// 标签弹窗：fill(wrap) 接线后返回 { read, dispose? }；确定才读回，期间书架换了主人就作罢。
+async function coreadTagDialog(markup, fill) {
+  const context = ctx(), Popup = context.Popup, owner = coread();
+  if (!Popup || !context.POPUP_TYPE) return null;
   const wrap = document.createElement('div');
-  wrap.className = 'sd-reader-tagedit';
-  wrap.innerHTML = list.map(({ tag, count }) => `<div class="sd-reader-tagedit-row" data-tag="${htmlEscape(tag)}">
-      <input type="color" class="sd-reader-tagedit-color" value="${coreadTagColor(tag)}" aria-label="颜色">
-      <input type="text" class="text_pole sd-reader-tagedit-name" maxlength="20" value="${htmlEscape(tag)}" aria-label="名字">
-      <small>${count} 本</small>
-      <button type="button" class="sd-reader-tagedit-del" title="删除" aria-label="删除" aria-pressed="false"><i class="fa-solid fa-trash"></i></button>
-    </div>`).join('');
-  wrap.querySelectorAll('.sd-reader-tagedit-del').forEach((button) => button.addEventListener('click', () => {
-    const row = button.closest('.sd-reader-tagedit-row'), removed = !row.classList.contains('is-removed');
-    row.classList.toggle('is-removed', removed); button.setAttribute('aria-pressed', String(removed));
-    button.innerHTML = `<i class="fa-solid ${removed ? 'fa-rotate-left' : 'fa-trash'}"></i>`;
-  }));
-  const before = JSON.stringify(list.map(({ tag }) => [tag, coreadTagColor(tag)]));
-  let result;
-  try { result = await coreadShowPopup(new Popup(wrap, context.POPUP_TYPE.CONFIRM, '', { okButton: '确定', cancelButton: '取消' })); }
-  catch (error) { console.warn(`[${MODULE_NAME}] tag manager failed`, error); return false; }
-  if (result !== true && String(result) !== '1') return false;
-  const edits = [...wrap.querySelectorAll('.sd-reader-tagedit-row')].map((row) => ({
-    from: row.dataset.tag, to: row.querySelector('.sd-reader-tagedit-name').value, color: row.querySelector('.sd-reader-tagedit-color').value, remove: row.classList.contains('is-removed'),
-  }));
-  const changed = edits.some((edit) => edit.remove || normalizeTags([edit.to])[0] !== edit.from) || JSON.stringify(edits.map((edit) => [edit.from, edit.color])) !== before;
-  if (!changed) return false;
-  // 只给改过颜色的记颜色；没改的仍按名字取色，改名后颜色跟着名字走。
-  const auto = new Map(list.map(({ tag }) => [tag, coreadTagColor(tag)]));
-  const picked = edits.map((edit) => ({ ...edit, color: edit.color !== auto.get(edit.from) || coread().tagColors?.[edit.from] ? edit.color : '' }));
-  coread().tagColors = applyTagEdits(coread().books || [], coread().tagColors || {}, picked);
+  wrap.className = 'sd-reader-tagdialog'; wrap.innerHTML = markup;
+  const board = fill(wrap, { esc: htmlEscape, color: coreadTagColor, icons: applyQianmuIcons });
+  try {
+    const result = await coreadShowPopup(new Popup(wrap, context.POPUP_TYPE.CONFIRM, '', { okButton: '确定', cancelButton: '取消' }));
+    return (result === true || String(result) === '1') && coread() === owner ? board.read() : null;
+  } catch (error) { console.warn(`[${MODULE_NAME}] tag dialog failed`, error); return null; }
+  finally { board.dispose?.(); }
+}
+
+async function coreadManageTags() {
+  const c = coread(), edits = await coreadTagDialog(tagBoardMarkup(), (wrap, tools) => bindTagBoard(wrap, libraryTags(c.books, c.tagExtra), tools));
+  if (!edits?.some((edit) => edit.added || edit.remove || edit.color || edit.to !== edit.from)) return false;
+  const next = applyTagBoard(c.books || [], { colors: c.tagColors || {}, extra: c.tagExtra }, edits.map((edit) => ({ ...edit, color: edit.color || c.tagColors?.[edit.from] || '' })));
+  c.tagColors = next.colors; c.tagExtra = next.extra;
+  c.libTags = (c.libTags || []).filter((tag) => allLibraryTags().includes(tag));
+  saveSettings();
+  return true;
+}
+
+async function coreadTagBooks(bookIds) {
+  const ids = [...new Set(bookIds)], books = () => ids.map(coreadBookMeta).filter(Boolean);
+  if (!books().length) return false;
+  const picked = await coreadTagDialog(tagPickMarkup(), (wrap, tools) => bindTagPick(wrap, libraryTags(coread().books, coread().tagExtra), books(), tools));
+  if (!picked || !(picked.add.length || picked.drop.length)) return false;
+  const full = applyBookTags(books(), picked);
   coread().libTags = (coread().libTags || []).filter((tag) => allLibraryTags().includes(tag));
   saveSettings();
+  toast(full ? `${full} 本书的标签已满 12 个，没有加全。` : `已更新 ${books().length} 本书的标签。`, full ? 'warning' : 'success');
   return true;
 }
 
@@ -30006,7 +30031,7 @@ function coreadCloseReader() {
   activeTab = returnTab;
   renderModal();
   // 界面已关，不拖住退出；有尾巴要总结时等它总结完再问要不要更新关联。
-  const tail = tailText ? coreadDistillReadText(coreadMemory(), { maxBatches: 1 }).then((r) => { if (r?.made > 0) toast('伴读记忆：已把这次读到的正文总结完。', 'info'); }, () => {}) : Promise.resolve();
+  const tail = tailText ? coreadDistillReadText(coreadMemory(), { maxBatches: 1, within: reader.readSpansOf(coreadBookMeta(closingBook)), minGap: COREAD_AUTO_GAP }).then((r) => { if (r?.made > 0) toast('伴读记忆：已把这次读到的内容总结完。', 'info'); }, () => {}) : Promise.resolve();
   if (linkCapture) void tail.then(() => coreadOfferLinkUpdate(linkCapture));
 }
 
@@ -30097,8 +30122,8 @@ function coreadSaveProgress({ summarize = true, flush = false } = {}) {
   meta.progress = meta.mode === 'comic' ? Math.round(((readerView.chapterIndex + 1) / total) * 100)
     : !projection.total ? Math.round(((readerView.chapterIndex + (length ? offset / length : 0)) / total) * 100)
     : Math.round((readTo / projection.total) * 100);
-  // 读到过的最远处（只增不减）：幕伴小助手的大纲、人物卡按它截，往回翻或换设备（一屏字数不同）不缩回（用户 11-30）。
-  if (meta.mode !== 'comic' && Number.isFinite(readTo)) meta.readMax = Math.max(Number(meta.readMax) || 0, readTo);
+  // 读到过的最远处（只增不减，记忆、大纲、人物卡都按它截）与翻看过的各段（边读边总结只整理这些）。
+  reader.trackReading(meta, Math.min(readTo, projection.starts[ci] + offset), readTo);
   if (readerLog?.reading === readerView.bookId) readerLog.progress(coreadReadPos(), { done: meta.progress >= 100 });
   if (readerDialog.loaded && readerDialog.bucket === coreadDialogBucket(readerView.bookId)) readerDialog.readBoundary = coreadCurrentReadBoundarySync(readerView.bookId);
   // 累计本书阅读总时长（毫秒）；分段结算，避免长时间挂着算一坨
@@ -30113,6 +30138,7 @@ function coreadSaveProgress({ summarize = true, flush = false } = {}) {
 
 // 阅读进度前进到阈值时自动蒸一条正文切片（非阻塞·失败静默·不打断阅读）。
 let coreadAutoTextInFlight = false;
+const COREAD_AUTO_GAP = 500;   // 翻看过的零碎不足这么多字时不自动总结
 async function coreadMaybeAutoDistillText() {
   const m = coreadMemory();
   if (!m.autoDistillText || coreadAutoTextInFlight) return;
@@ -30122,15 +30148,15 @@ async function coreadMaybeAutoDistillText() {
   if (coreadBookMeta(id)?.mode === 'comic') return;
   if (!readerDialog.loaded || readerDialog.bucket !== coreadDialogBucket(id)) return;
   try {
-    const readPos = coreadReadAt(id, coreadProjectionOf(id, readerContentCache.chapters));
-    const pendingChars = reader.coreadUncoveredTextRanges(readerDialog.slices || [], readPos).reduce((sum, gap) => sum + gap.to - gap.from, 0);
+    const within = reader.readSpansOf(coreadBookMeta(id));
+    const pendingChars = reader.clipRanges(reader.coreadUncoveredTextRanges(readerDialog.slices || [], Infinity), within, COREAD_AUTO_GAP).reduce((sum, gap) => sum + gap.to - gap.from, 0);
     if (pendingChars < Math.max(1000, m.distillTextEvery || 8000)) return;   // 已读而未总结的正文不足阈值（全书蒸过的部分不算）
     coreadAutoTextInFlight = true;
-    const r = await coreadDistillReadText(m, { maxBatches: 2 });
+    const r = await coreadDistillReadText(m, { maxBatches: 2, within, minGap: COREAD_AUTO_GAP });
     // 两批里先成了一批、后一批才失败时，成的那批照样提示并刷新。
-    if (r?.made > 0) { toast('伴读记忆：已按阅读进度自动总结一段正文。', 'info'); if (coreadMemory().moreTab === 'records') rerenderMoreIfOpen?.(); }
+    if (r?.made > 0) { toast('伴读记忆：已自动总结一段阅读内容。', 'info'); if (coreadMemory().moreTab === 'records') rerenderMoreIfOpen?.(); }
     // 真失败（接口报错、没返回有效总结、存不进去）：说一次原因，这次开书期间不再自动——否则每存一次阅读进度都会再发一次必然失败的请求。手动总结照常可用。
-    if (r && !r.ok && r.failed) { view.autoTextOff = true; toast(`自动总结正文失败：${r.reason}`, 'warning'); }
+    if (r && !r.ok && r.failed) { view.autoTextOff = true; toast(`自动总结阅读内容失败：${r.reason}`, 'warning'); }
   } catch (error) { console.warn(`[${MODULE_NAME}] 自动总结正文出错`, error); } finally { coreadAutoTextInFlight = false; }
 }
 
@@ -30148,7 +30174,7 @@ function detachReaderSelListener() {
 let readerAi = null;
 function coreadAi() {
   return readerAi ||= reader.createReaderAi({
-    store: blobStore, call: callCoreadAssistantModel, toast, explain: coreadExplainError, esc: htmlEscape, icons: applyQianmuIcons, ctx, zh: coreadZh,
+    store: blobStore, call: callCoreadAssistantModel, toast, explain: coreadExplainError, esc: htmlEscape, icons: applyQianmuIcons, ctx, showPopup: coreadShowPopup, zh: coreadZh,
     config: coreadAssistantConfig, save: saveSettings, repaint: () => readerBookView?.setMarks(),
     reading: () => { const id = readerView?.bookId, c = readerContentCache, meta = coreadBookMeta(id); return c?.bookId === id && c.projection && meta && meta.mode !== 'comic' ? { bookId: id, meta, chapters: c.chapters, projection: c.projection, readTo: Math.min(c.projection.total, Math.max(coreadReadAt(id, c.projection), Number(meta.readMax) || 0)) } : null; },
     slices: async (query, n, readTo) => { const pool = readerDialog.bookId === readerView?.bookId ? reader.filterCoreadSlicesAtBoundary(readerDialog.slices || [], { readTo }, true) : []; return pool.length ? (await coreadRetrieveHits(query, n, null, coreadMemory(), pool)).map((hit) => hit.slice) : []; },
@@ -30400,7 +30426,7 @@ function sortedLibraryBooks() {
 }
 
 function allLibraryTags() {
-  return shelfTags(coread().books || []).map((item) => item.tag);
+  return libraryTags(coread().books, coread().tagExtra).map((item) => item.tag);
 }
 
 const coreadTagColor = (tag) => tagColor(tag, coread().tagColors);
@@ -30454,7 +30480,7 @@ function bindSeriesStacks(root) {
   root.querySelector('.sd-reader-series-back')?.addEventListener('click', () => { shelfSeriesOpen = ''; renderModal(); });
   const all = (mutate) => { const series = shelfSeries.get(shelfSeriesOpen); for (const book of series?.books || []) { const meta = coreadBookMeta(book.id); if (meta) mutate(meta); } saveSettings(); renderModal(); };
   root.querySelector('.sd-reader-series-rename')?.addEventListener('click', async () => {
-    const series = shelfSeries.get(shelfSeriesOpen), owner = coread(), raw = series && await promptInput('重命名系列', '系列名称：', series.name), name = String(raw || '').trim().slice(0, 60);
+    const series = shelfSeries.get(shelfSeriesOpen), owner = coread(), raw = series && await promptInput('重命名系列', '', series.name), name = String(raw || '').trim().slice(0, 60);
     if (!name || name === series.name || coread() !== owner || shelfSeriesOpen !== series.key) return;
     all((meta) => { meta.series = name; shelfSeriesOpen = `m:${name.toLowerCase()}`; });
   });
@@ -30480,7 +30506,7 @@ function renderLibraryView() {
   const visibleCollections = activeCollection ? [] : collections
     .filter((collection) => !(c.libTags || []).length || collection.bookIds.some((id) => filteredBookIds.has(id)))
     .sort((a, b) => a.name.localeCompare(b.name, 'zh'));
-  const tags = allLibraryTags();
+  const tags = allLibraryTags(), usedTags = new Set(shelfTags(c.books).map((item) => item.tag));
   buildShelfSearchIndex(collections);
   const viewMode = c.libViewMode === 'list' ? 'list' : 'grid';
   let shelved = shelveSeries(books, detectSeries(c.books));
@@ -30490,17 +30516,14 @@ function renderLibraryView() {
   if (openSeries) { shelved = openSeries.books.map((book) => ({ book })); visibleCollections.length = 0; } else shelfSeriesOpen = '';
   const items = `${visibleCollections.map((collection) => renderLibraryCollectionItem(collection, viewMode)).join('')}${shelved.map(({ book, series }) => (series ? renderCoreadLibrarySeriesView(series, viewMode, htmlEscape) : renderLibraryBookItem(book, viewMode, activeCollection?.id || ''))).join('')}`;
   const curSort = parseShelfSort(c.libSort);
-  const batchControls = viewMode === 'list'
-    ? `<button type="button" class="sd-reader-batch-mode" title="多选" aria-label="多选" aria-expanded="false"><i class="fa-solid fa-check-double"></i></button>
-       <button class="sd-reader-collection-create" title="新建合集"><i class="fa-solid fa-folder-plus"></i></button>`
-    : '';
-  const batchActions = viewMode === 'list'
-    ? `<div class="sd-reader-batch-actions" role="group" aria-label="多选操作" hidden>
+  const batchControls = `<button type="button" class="sd-reader-batch-mode" title="多选" aria-label="多选" aria-expanded="false"><i class="fa-solid fa-check-double"></i></button>
+       ${viewMode === 'list' || (!activeCollection && !openSeries) ? '<button class="sd-reader-collection-create" title="新建合集"><i class="fa-solid fa-folder-plus"></i></button>' : ''}`;
+  const batchActions = `<div class="sd-reader-batch-actions" role="group" aria-label="多选操作" hidden>
          <button type="button" class="sd-reader-batch-toggle-all" title="全选/取消全选" aria-label="全选/取消全选" aria-pressed="false"><i class="fa-solid fa-check-double"></i></button>
          <button class="sd-reader-batch-collect" title="归入合集" disabled>归入合集</button>
+         <button type="button" class="sd-reader-batch-tag" title="标签" disabled>标签</button>
          <button class="sd-reader-batch-delete" title="删除已选" disabled>删除已选 (<span class="sd-reader-batch-count">0</span>)</button>
-       </div>`
-    : '';
+       </div>`;
   const draft = coreadDraftOpen();
   const draftBar = draft ? `
       <div class="sd-reader-newcol" role="group" aria-label="新建合集">
@@ -30524,7 +30547,7 @@ function renderLibraryView() {
       <button class="sd-reader-collection-dissolve" data-collection="${htmlEscape(activeCollection.id)}" title="删除合集（保留书籍）" aria-label="删除合集（保留书籍）"><i class="fa-solid fa-trash"></i></button>
     </div>` : '';
   const emptyText = activeCollection
-    ? '这个合集还是空的。可在列表视图批量归入，或从书籍信息中选择合集。'
+    ? '这个合集还是空的。可用多选批量归入，或从书籍信息中选择合集。'
     : ((c.libTags || []).length ? '没有符合当前标签的书籍。' : '书架还是空的。点右下「＋」添加第一本书，开始和角色伴读。');
   return `
     <div class="sd-reader-lib sd-reader-lib-${viewMode}${draft ? ' is-picking' : ''}">
@@ -30538,14 +30561,13 @@ function renderLibraryView() {
             <button type="button" class="sd-reader-sort-dir${curSort.dir === 'asc' ? ' is-asc' : ''}" data-dir="${curSort.dir}"><i class="fa-solid fa-arrow-down-wide-short"></i>${curSort.dir === 'asc' ? '升序' : '降序'}</button>
           </div>
         </div>
-        ${viewMode === 'grid' && !activeCollection && !openSeries ? '<button class="sd-reader-collection-create" title="新建合集"><i class="fa-solid fa-folder-plus"></i></button>' : ''}
         <input type="search" class="sd-reader-search" placeholder="搜索" />
         ${batchControls}
       </div>
       ${coreadBatchBar()}${draftBar}
       <div class="sd-reader-search-fields" role="group" aria-label="搜索范围" hidden>${SHELF_SEARCH_FIELDS.map((f) => `<button type="button" class="sd-reader-search-field${f.field === shelfSearchField ? ' active' : ''}" data-field="${f.field}">${htmlEscape(f.name)}<b>0</b></button>`).join('')}</div>
       ${batchActions}
-      ${tags.length ? `<div class="sd-reader-tags">${tags.map((t) => `<button class="sd-reader-tag ${(c.libTags || []).includes(t) ? 'active' : ''}" data-tag="${htmlEscape(t)}" style="--tag:${coreadTagColor(t)}">${htmlEscape(t)}</button>`).join('')}<button type="button" class="sd-reader-tag-manage" title="管理标签" aria-label="管理标签"><i class="fa-solid fa-tags"></i></button></div>` : ''}
+      ${c.books?.length ? `<div class="sd-reader-tags">${tags.filter((t) => usedTags.has(t) || (c.libTags || []).includes(t)).map((t) => `<button class="sd-reader-tag ${(c.libTags || []).includes(t) ? 'active' : ''}" data-tag="${htmlEscape(t)}" style="--tag:${coreadTagColor(t)}">${htmlEscape(t)}</button>`).join('')}<button type="button" class="sd-reader-tag-manage" title="管理标签" aria-label="管理标签"><i class="fa-solid fa-tags"></i></button></div>` : ''}
       ${items ? `<div class="sd-reader-grid">${items}</div>` : `<div class="sd-reader-empty"><p>${htmlEscape(emptyText)}${!activeCollection && !(c.libTags || []).length ? '<small>支持 EPUB、MOBI、TXT 与 CBZ</small>' : ''}</p></div>`}
       ${coreadStoryChatOpen() ? `<button type="button" class="sd-reader-import-fab sd-reader-import-more" title="添加" aria-label="添加书籍" aria-expanded="false"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
       <div class="sd-reader-import-menu" hidden>
@@ -30666,20 +30688,15 @@ function renderCoreadCenterStatus(m) {
   return renderCoreadCenterStatusView({meta, progress, blocked, sliceCount: allSlices.length}, htmlEscape);
 }
 
-function renderCoreadSpoilerGuard(m) {
-  const on = m.spoilerProtection !== false;
-  return renderCoreadSpoilerGuardView({on, switchHtml: renderMemSwitch('sd-reader-spoiler-filter', on)});
-}
-
 const COREAD_GUIDE_STEPS = [
   { tab: 'api', target: 'api', icon: 'fa-plug-circle-check', title: '连接模型接口', text: '先确认对话 API。可跟随 ST 当前连接、用千幕的设置或预设，也可以自定义；总结、向量与重排按需配置。' },
   { tab: 'api', target: 'assistant', icon: 'fa-lightbulb', title: '配置幕伴小助手', text: '幕伴小助手与角色书友分开。可单独选模型来源，并决定历史只留本次页面、随书保存，或关闭阅读即清空；阅读时可从对话输入框左侧切换，也可选中文字直接提问。' },
   { tab: 'api', target: 'comic', icon: 'fa-images', title: '漫画识图 API', text: '默认跟着对话 API 走，模型能看图就行。打开漫画后，在「记忆档案 · 漫画识图」里开「实时跟读」或「按批次识图并总结」；都不开就只看漫画。桌面双击发送键、触屏从发送键上滑即可发图片。' },
-  { tab: 'setup', target: 'context', icon: 'fa-link', title: '确认正文联动', text: '设置伴读参考最近多少层正文聊天。身份会自动跟随当前角色与用户，无需重复填写。' },
-  { tab: 'setup', target: 'sources', icon: 'fa-layer-group', title: '选择伴读取材', text: '按需勾选世界书和预设条目。防全知剧透会继续按阅读水位隔离尚未读到的内容。' },
-  { tab: 'records', target: 'dialog-summary', icon: 'fa-comments', title: '整理伴读记忆', text: '对话和正文都能自动总结，开关在档案卡上，频率在「总结设置」里；手动总结适合补整指定区间，重叠时会先提醒再替换。记忆攒够设定条数会自动合成阶段总结，原记忆保留。' },
-  { tab: 'records', target: 'records', icon: 'fa-box-archive', title: '管理伴读档案', text: '正文和伴读对话的记忆汇入同一份档案，在「管理记忆」里查看、修改或删除，阶段总结也在这里。' },
-  { tab: 'inject', target: 'inject', icon: 'fa-wave-square', title: '检查实际注入', text: '「上一轮」是书友回话时真正带上的记忆和原因；「现在开口」是接着聊会想起哪些；带多少在下面调。' },
+  { tab: 'setup', target: 'context', icon: 'fa-link', title: '参考主线聊天', text: '设置伴读参考最近多少层 ST 聊天。身份会自动跟随当前角色与用户，无需重复填写。' },
+  { tab: 'setup', target: 'sources', icon: 'fa-layer-group', title: '选择伴读取材', text: '按需勾选世界书和预设条目。「书友知道多少」按书选：只到读过的地方，或整本书（适合陪学）。' },
+  { tab: 'records', target: 'dialog-summary', icon: 'fa-comments', title: '整理伴读记忆', text: '对话和阅读内容都能自动总结，开关与数值都在「总结设置」里；跳过没看的章可以在「手动总结」里补，重叠时会先提醒再替换。记忆攒够设定条数会自动合成阶段总结，原记忆保留。' },
+  { tab: 'records', target: 'records', icon: 'fa-box-archive', title: '管理伴读档案', text: '阅读内容和伴读对话的记忆汇入同一份档案，在「管理记忆」里查看、修改或删除，阶段总结也在这里。' },
+  { tab: 'inject', target: 'inject', icon: 'fa-wave-square', title: '检查实际注入', text: '「上一轮」是书友回话时真正带上的记忆和原因；「主动对话」是接着聊会想起哪些；带多少在下面调。' },
   { tab: 'setup', target: 'transfer', icon: 'fa-box-open', title: '备份与跨设备迁移', text: '用伴读数据打包一次带走书籍、封面、插图、对话、记忆切片、向量和伴读语音。为安全起见，API 密钥不会写入文件。' },
 ];
 
@@ -30789,18 +30806,19 @@ function renderMemRecordsTab(m) {
   const curBook = coreadBookMeta(readerDialog.bookId), comicRecord = coreadComicRecord(readerDialog.bookId);
   const comic = curBook?.mode === 'comic';
   const promptTab = reader.COREAD_PROMPT_KINDS.includes(coreadPromptTab) ? coreadPromptTab : 'dialog';
-  const promptItems = renderCoreadSummaryItemsView((m.summaryPrompts?.[promptTab] || []).slice().sort((a, b) => a.order - b.order), htmlEscape);
-  const promptTabs = renderCoreadPromptTabsView(reader.COREAD_PROMPT_KINDS.map((kind) => [kind, reader.COREAD_PROMPT_LABELS[kind]]), promptTab, htmlEscape);
   const slices = readerDialog.slices || [];
   const msgsLen = (readerDialog.messages || []).length;
   const cursor = Number(readerDialog.cursor) || 0;
   const boundary = readerDialog.readBoundary || coreadCurrentReadBoundarySync(readerDialog.bookId);
   const blockedN = slices.length - coreadSafeSlices(slices, boundary, m).length;
   // 已读到的正文里还没有被正文切片盖住的字数（与「总结已读」同一口径）；漫画不算。
-  const pendingChars = comic ? null : reader.coreadUncoveredTextRanges(slices, Number(boundary?.readTo) || 0).reduce((sum, gap) => sum + gap.to - gap.from, 0);
+  const gaps = comic ? [] : reader.coreadUncoveredTextRanges(slices, Number(boundary?.readTo) || 0);
+  const pendingChars = comic ? null : gaps.reduce((sum, gap) => sum + gap.to - gap.from, 0);
+  const book = !comic && readerContentCache?.bookId === readerDialog.bookId ? readerContentCache.projection : null;
+  const [chFrom, chTo] = book ? reader.defaultChapterRange(book, gaps, Number(boundary?.readTo) || 0) : [1, 1], chMax = book?.starts.length || 1;
   const archiveOverview = renderCoreadMemoryOverviewView({msgsLen, cursor, memoryCount: slices.length, pendingChars, readChars: Number(boundary?.readTo) || 0, blockedN,
     linkAvailable: yimuCompanionBridge.linkAvailable(), linked: coreadLinkLinked(), targetClass: coreadGuideTargetClass('records'),
-    autoDialog: m.autoDistill, autoText: comic ? null : m.autoDistillText, stageFailure: readerDialog.stageFailure?.reason || ''}, htmlEscape);
+    stageFailure: readerDialog.stageFailure?.reason || ''}, htmlEscape);
   const open = (key) => coreadOpenCards.has(key) ? ' open' : '';
   const num = (key, label, min, disabled = false, cls = 'sd-reader-mem-num') => `<div class="sd-reader-mrow"><span class="sd-reader-mrow-lab">${label}</span><input type="number" class="sd-reader-minput sd-reader-num-narrow ${cls}" data-key="${key}" min="${min}" step="1" value="${m[key]}"${disabled ? ' disabled' : ''}></div>`;
   return `
@@ -30815,43 +30833,21 @@ function renderMemRecordsTab(m) {
         <span class="sd-reader-mrow-lab">条</span>
         <button type="button" class="sd-reader-textbtn sd-reader-manual-go"${msgsLen ? '' : ' disabled'}>开始</button>
       </div>
-      ${comic ? '' : `<div class="sd-reader-mrow sd-reader-mrow-text">
-        <span class="sd-reader-mrow-lab">正文</span>
-        <span class="sd-reader-mactions"><button type="button" class="sd-reader-mbtn sd-reader-distill-text">总结已读</button><button type="button" class="sd-reader-mbtn sd-reader-distill-fullbook">总结全书</button></span>
-      </div>`}
+      ${comic ? '' : `<div class="sd-reader-mrow sd-reader-mrow-resum">
+        <span class="sd-reader-mrow-lab">阅读内容 第</span>
+        <input type="number" class="sd-reader-minput sd-reader-num-narrow sd-reader-text-from" min="1" max="${chMax}" value="${chFrom}">
+        <span class="sd-reader-mrow-lab">到</span>
+        <input type="number" class="sd-reader-minput sd-reader-num-narrow sd-reader-text-to" min="1" max="${chMax}" value="${chTo}">
+        <span class="sd-reader-mrow-lab">章</span>
+        <button type="button" class="sd-reader-textbtn sd-reader-distill-text">开始</button>
+      </div>
+      <div class="sd-reader-mactions"><button type="button" class="sd-reader-mbtn sd-reader-distill-fullbook">总结全书</button></div>`}
     </div>
     ${comic && comicRecord ? reader.renderComicMemoryCards({ record: comicRecord, filling: coreadComicFill, config: coreadComicConfig(), switchHtml: renderMemSwitch,
       status: reader.comicStatus(comicRecord, readerView.chapterIndex, coreadComicPlanInput().hasImage) }, htmlEscape) : ''}
-    <details class="sd-reader-mcard sd-reader-setcard" data-keep-open="settings"${open('settings')}>
-      <summary class="sd-reader-mcard-head"><i class="fa-solid fa-sliders"></i> 总结设置</summary>
-      ${num('distillEvery', '对话每多少条总结一次', 2, !m.autoDistill, 'sd-reader-distill-every')}
-      ${comic ? '' : num('distillTextEvery', '正文每多少字总结一次', 1000, !m.autoDistillText, 'sd-reader-distill-textevery')}
-      ${num('sliceChars', '每条切片字数上限', 50)}
-      <div class="sd-reader-mrow"><span class="sd-reader-mrow-lab">记下日期</span>${renderMemSwitch('sd-reader-readdate-en', m.readDateInSummary)}</div>
-      <div class="sd-reader-mrow sd-reader-mrow-divide"><span class="sd-reader-mrow-lab">自动阶段总结</span>${renderMemSwitch('sd-reader-stage-en', m.stageAuto)}</div>
-      ${num('stageTrigger', '阶段总结触发（条）', 2, !m.stageAuto)}
-      ${num('stageKeep', '保留最近切片', 0, !m.stageAuto)}
-      ${num('stageChars', '每条阶段总结字数上限', 100, !m.stageAuto)}
-    </details>
-    <details class="sd-reader-mcard sd-reader-sumcard" data-keep-open="prompts"${open('prompts')}>
-      <summary class="sd-reader-mcard-head"><i class="fa-solid fa-pen-nib"></i> 总结提示词</summary>
-        <span class="sd-reader-mhead-acts" style="justify-content:flex-end">
-          <button type="button" class="sd-reader-mbtn sd-reader-sumitem-add" title="给这一组加一条自定义提示词"><i class="fa-solid fa-plus"></i></button>
-          <button type="button" class="sd-reader-mbtn sd-reader-sumitem-restore" title="恢复内置默认"><i class="fa-solid fa-rotate-left"></i></button>
-          <button type="button" class="sd-reader-mbtn sd-reader-sumitem-import" title="导入"><i class="fa-solid fa-file-import"></i></button>
-          <button type="button" class="sd-reader-mbtn sd-reader-sumitem-export" title="导出"><i class="fa-solid fa-file-export"></i></button>
-        </span>
-      <div class="sd-reader-promptpreset">
-        <select class="sd-reader-minput sd-reader-sumpreset-sel">
-          <option value="">默认方案</option>
-          ${(m.promptPresets || []).map((p) => `<option value="${htmlEscape(p.id)}"${m.promptPresetSel === p.id ? ' selected' : ''}>${htmlEscape(p.name)}</option>`).join('')}
-        </select>
-        <button type="button" class="sd-reader-mbtn sd-reader-sumpreset-save" title="把当前提示词存为预设"><i class="fa-solid fa-floppy-disk"></i>存为预设</button>
-        <button type="button" class="sd-reader-mbtn sd-reader-sumpreset-del"${m.promptPresetSel ? '' : ' disabled'} title="删除选中预设"><i class="fa-solid fa-trash"></i></button>
-      </div>
-      ${promptTabs}
-      <div class="sd-reader-sumitems" data-kind="${promptTab}">${promptItems}</div>
-    </details>
+    ${renderCoreadSummarySettingsView({ m, comic, open: open('settings') })}
+    ${renderCoreadPromptCard({ kinds: reader.COREAD_PROMPT_KINDS.map((kind) => [kind, reader.COREAD_PROMPT_LABELS[kind]]), active: promptTab,
+      items: m.summaryPrompts?.[promptTab] || [], presets: m.promptPresets || [], presetId: m.promptPresetSel, open: open('prompts') }, renderMemSwitch, htmlEscape)}
     <div class="sd-reader-memory-actions sd-reader-memory-foot">
       <button type="button" class="sd-reader-mbtn sd-reader-slice-manage"><i class="fa-solid fa-table-list"></i>管理记忆</button>
       <button type="button" class="sd-reader-mbtn sd-reader-slice-clear"${slices.length ? '' : ' disabled'}><i class="fa-solid fa-trash-can"></i>清空记忆</button>
@@ -30972,7 +30968,7 @@ function renderCoreadIdentity(role, name, avatar, icon, kind = '') {
 // 人设走「千幕已有取材注入逻辑」一种方式，无需在此重复勾选；轨道A 的对话记忆条数挪到 1C 蒸馏设置(短信体按条算·100-200 触发总结·此处版面不放)。
 function renderCompanionSetupBody() {
   const cp = coreadCompanion();
-  const m = coreadMemory();
+  const meta = coreadBookMeta(readerDialog.bookId);
   const wb = coreadChatCompanionWb();   // 世界书选择按聊天存·从 chatStore 读
   const stChar = companionCharName();
   const stUser = coreadUserName();
@@ -31092,9 +31088,9 @@ function renderCompanionSetupBody() {
         : '<span class="sd-muted" style="font-size:.82em">点「加载」读取可选预设。</span>'}
     </div>
     </section>
-    ${renderCoreadSpoilerGuard(m)}
     <section class="sd-reader-center-section">
       <div class="sd-reader-center-section-head"><span><i class="fa-solid fa-message"></i><b>对话与可见范围</b></span></div>
+    ${meta && meta.mode !== 'comic' ? reader.renderKnowsRow(reader.knowsWholeBook(meta)) : ''}
     <div class="sd-reader-setup-row">
       <label class="sd-reader-setup-lab">书友可读范围（你所读位置往前回溯全书的百分比）</label>
       <div class="sd-reader-setup-pctwrap">
@@ -31393,7 +31389,7 @@ function bindLibraryBookDrag(root) {
     const series = shelfSeries.get(source.dataset.series) || null;
     source.addEventListener('pointerdown', (downEvent) => {
       if (downEvent.button !== undefined && downEvent.button !== 0) return;
-      if (downEvent.target.closest('button, input, label')) return;
+      if (downEvent.target.closest('button, input, label') || source.closest('.is-batch')) return;
       const pointerId = downEvent.pointerId;
       const startX = downEvent.clientX;
       const startY = downEvent.clientY;
@@ -31650,26 +31646,13 @@ function bindLibraryViewEvents(root) {
     search.addEventListener('input', apply);
     fieldBar?.querySelectorAll('.sd-reader-search-field').forEach((button) => button.addEventListener('click', () => { shelfSearchField = button.dataset.field; apply(); }));
   }
-  // 网格卡（封面视图）：单击开书
-  root.querySelectorAll('.sd-reader-card').forEach((card) => {
-    card.addEventListener('click', (e) => {
-      if (card.dataset.justShelfDragged === '1' || e.target.closest('.sd-reader-book-check, .sd-reader-card-edit, .sd-reader-card-del, .sd-reader-collection-remove-book')) return;  // 工具按钮/拖放不触发开书
-      coreadOpenBook(card.dataset.book);
-    });
-  });
-  // 列表行：单击开书（勾选框与删除钮除外）
-  root.querySelectorAll('.sd-reader-row').forEach((row) => {
-    row.addEventListener('click', (e) => {
-      if (e.target.closest('.sd-reader-book-check, .sd-reader-card-edit, .sd-reader-card-del, .sd-reader-collection-remove-book')) return;
-      const check = row.querySelector('.sd-reader-book-check');
-      if (check && !check.hidden) {
-        check.checked = !check.checked;
-        check.dispatchEvent(new Event('change', { bubbles: true }));
-        return;
-      }
-      coreadOpenBook(row.dataset.book);
-    });
-  });
+  // 单击开书；多选时单击勾选（工具按钮与拖放除外）
+  root.querySelectorAll('.sd-reader-card, .sd-reader-row').forEach((item) => item.addEventListener('click', (e) => {
+    if (item.dataset.justShelfDragged === '1' || e.target.closest('.sd-reader-book-check, .sd-reader-card-edit, .sd-reader-card-del, .sd-reader-collection-remove-book')) return;
+    const check = item.querySelector('.sd-reader-book-check');
+    if (check && !check.hidden) { check.checked = !check.checked; check.dispatchEvent(new Event('change', { bubbles: true })); return; }
+    coreadOpenBook(item.dataset.book);
+  }));
   root.querySelectorAll('.sd-reader-card-edit').forEach((el) => el.addEventListener('click', async (e) => {
     e.stopPropagation();
     if (await coreadEditBookInfo(el.dataset.book)) renderModal();
@@ -31688,7 +31671,7 @@ function bindLibraryViewEvents(root) {
   }));
   // 勾选框变化：更新批量删除按钮状态
   const updateBatchBtn = () => {
-    root.querySelectorAll('.sd-reader-series-row').forEach((row) => { row.querySelector('.sd-reader-series-check').checked = [...row.querySelectorAll('.sd-reader-book-check')].every((check) => check.checked); });
+    root.querySelectorAll('.sd-reader-series-card, .sd-reader-series-row').forEach((row) => { row.querySelector('.sd-reader-series-check').checked = [...row.querySelectorAll('.sd-reader-book-check')].every((check) => check.checked); });
     const checks = root.querySelectorAll('.sd-reader-book-check:checked');
     const collections = root.querySelectorAll('.sd-reader-collection-check:checked');
     const selectedCount = checks.length + collections.length;
@@ -31699,15 +31682,17 @@ function bindLibraryViewEvents(root) {
       collectBtn.disabled = checks.length === 0 || collections.length > 0;
       collectBtn.title = collections.length ? '合集不能归入其他合集，请只选择书籍' : '归入合集';
     }
+    const tagBtn = root.querySelector('.sd-reader-batch-tag');
+    if (tagBtn) tagBtn.disabled = selectedCount === 0;
     if (batchBtn) {
       batchBtn.disabled = selectedCount === 0;
       if (countSpan) countSpan.textContent = selectedCount;
     }
-    const visibleChecks = Array.from(root.querySelectorAll('.sd-reader-book-check, .sd-reader-collection-check')).filter((check) => check.closest('.sd-reader-row, .sd-reader-collection-row')?.style.display !== 'none');
+    const visibleChecks = Array.from(root.querySelectorAll('.sd-reader-book-check, .sd-reader-collection-check')).filter((check) => check.closest('.sd-reader-card, .sd-reader-row, [data-series], [data-collection]:not(input)')?.style.display !== 'none');
     root.querySelector('.sd-reader-batch-toggle-all')?.setAttribute('aria-pressed', String(visibleChecks.length > 0 && visibleChecks.every((check) => check.checked)));
   };
   root.querySelectorAll('.sd-reader-book-check, .sd-reader-collection-check').forEach((chk) => chk.addEventListener('change', updateBatchBtn));
-  root.querySelectorAll('.sd-reader-series-check').forEach((check) => check.addEventListener('change', () => { check.closest('.sd-reader-series-row').querySelectorAll('.sd-reader-book-check').forEach((item) => { item.checked = check.checked; }); updateBatchBtn(); }));
+  root.querySelectorAll('.sd-reader-series-check').forEach((check) => check.addEventListener('change', () => { check.closest('[data-series]').querySelectorAll('.sd-reader-book-check').forEach((item) => { item.checked = check.checked; }); updateBatchBtn(); }));
   // 多选是当前书架视图的临时状态；收起/重绘即清空，不保存到书籍资料。
   root.querySelector('.sd-reader-batch-mode')?.addEventListener('click', (event) => {
     const button = event.currentTarget;
@@ -31718,6 +31703,7 @@ function bindLibraryViewEvents(root) {
     button.classList.toggle('active', expanded);
     const actions = root.querySelector('.sd-reader-batch-actions');
     if (actions) actions.hidden = !expanded;
+    button.closest('.sd-reader-lib')?.classList.toggle('is-batch', expanded);
     root.querySelectorAll('.sd-reader-series-check').forEach((check) => { check.hidden = !expanded; });
     root.querySelectorAll('.sd-reader-book-check, .sd-reader-collection-check').forEach((check) => {
       check.hidden = !expanded;
@@ -31728,7 +31714,7 @@ function bindLibraryViewEvents(root) {
   // 全选/取消全选
   const toggleAll = root.querySelector('.sd-reader-batch-toggle-all');
   toggleAll?.addEventListener('click', () => {
-    const checks = Array.from(root.querySelectorAll('.sd-reader-book-check, .sd-reader-collection-check')).filter((check) => !check.hidden && check.closest('.sd-reader-row, .sd-reader-collection-row')?.style.display !== 'none');
+    const checks = Array.from(root.querySelectorAll('.sd-reader-book-check, .sd-reader-collection-check')).filter((check) => !check.hidden && check.closest('.sd-reader-card, .sd-reader-row, [data-series], [data-collection]:not(input)')?.style.display !== 'none');
     const allChecked = Array.from(checks).every((c) => c.checked);
     checks.forEach((c) => { c.checked = !allChecked; });
     updateBatchBtn();
@@ -31737,6 +31723,11 @@ function bindLibraryViewEvents(root) {
   root.querySelector('.sd-reader-batch-collect')?.addEventListener('click', async () => {
     const ids = Array.from(root.querySelectorAll('.sd-reader-book-check:checked')).map((check) => check.dataset.book);
     if (await coreadChooseCollectionForBooks(ids)) renderModal();
+  });
+  // 统一上标签：勾了合集就是里面的每一本
+  root.querySelector('.sd-reader-batch-tag')?.addEventListener('click', async () => {
+    const inside = [...root.querySelectorAll('.sd-reader-collection-check:checked')].flatMap((check) => coreadCollections().find((item) => item.id === check.dataset.collection)?.bookIds || []);
+    if (await coreadTagBooks([...[...root.querySelectorAll('.sd-reader-book-check:checked')].map((check) => check.dataset.book), ...inside])) renderModal();
   });
   // 批量删除
   const batchDel = root.querySelector('.sd-reader-batch-delete');
@@ -32471,7 +32462,7 @@ function bindReaderStageEvents(stageRoot) {
       for (const btn of card.querySelectorAll('.sd-reader-sumtab')) { const on = btn === promptTabBtn; btn.classList.toggle('active', on); btn.setAttribute('aria-pressed', String(on)); }
       const list = card.querySelector('.sd-reader-sumitems');
       list.dataset.kind = coreadPromptTab;
-      list.innerHTML = renderCoreadSummaryItemsView((m.summaryPrompts[coreadPromptTab] || []).slice().sort((a, b) => a.order - b.order), htmlEscape);
+      list.innerHTML = renderCoreadPromptItems(m.summaryPrompts[coreadPromptTab] || [], renderMemSwitch, htmlEscape);
       applyQianmuIcons(list);
       return;
     }
@@ -32482,7 +32473,7 @@ function bindReaderStageEvents(stageRoot) {
       saveSettings(); rerenderMore(); return;
     }
     if (e.target.closest('.sd-reader-sumitem-restore')) {
-      confirmDialog('恢复默认方案', '将恢复对话总结、正文总结、阶段总结三组的内置提示词；自定义条目会保留。确定？').then((yes) => {
+      confirmDialog('恢复默认方案', '将恢复全部内置提示词；自定义条目会保留。确定？').then((yes) => {
         if (!yes) return;
         m.summaryPrompts = reader.restoreCoreadSummaryPrompts(m.summaryPrompts);
         saveSettings(); rerenderMore();
@@ -32492,19 +32483,6 @@ function bindReaderStageEvents(stageRoot) {
     // 总结提示词预设：存为预设 / 删除选中预设（切换在 change 事件里处理）
     if (e.target.closest('.sd-reader-sumpreset-save')) { coreadSaveSummaryPreset(); return; }
     if (e.target.closest('.sd-reader-sumpreset-del')) { coreadDeleteSummaryPreset(); return; }
-    const upBtn = e.target.closest('.sd-reader-sumitem-up');
-    const downBtn = e.target.closest('.sd-reader-sumitem-down');
-    if (upBtn || downBtn) {
-      const id = (upBtn || downBtn).dataset.id;
-      const arr = (coreadPromptGroupOf(m, id) || []).slice().sort((a, b) => a.order - b.order);
-      const i = arr.findIndex((it) => it.id === id);
-      const j = upBtn ? i - 1 : i + 1;
-      if (i >= 0 && j >= 0 && j < arr.length) {
-        [arr[i].order, arr[j].order] = [arr[j].order, arr[i].order];
-        saveSettings(); rerenderMore();
-      }
-      return;
-    }
     const sumDel = e.target.closest('.sd-reader-sumitem-del');
     if (sumDel) {
       const kind = reader.COREAD_PROMPT_KINDS.find((k) => m.summaryPrompts[k].some((it) => it.id === sumDel.dataset.id));
@@ -32526,26 +32504,18 @@ function bindReaderStageEvents(stageRoot) {
     }
     const castDel = e.target.closest('.sd-reader-comic-cast-del');
     if (castDel) { const card = castDel.closest('.sd-reader-comic-cast'); castDel.closest('.sd-reader-comic-castrow').remove(); void coreadComicSaveSheet(card); return; }
-    // — 蒸馏已读内容 —
+    // 阅读内容按章手动总结：只补所选章里还没总结的部分
     if (e.target.closest('.sd-reader-distill-text')) {
       if (coreadDistilling) { toast('正在总结中，请稍候。', 'info'); return; }   // 别的总结（对话自动总结、手动总结等）占着时这个按钮是可点的，得说一声
-      const card = e.target.closest('.sd-reader-mcard');
-      const btnText = card?.querySelector('.sd-reader-distill-text');
-      const btnBook = card?.querySelector('.sd-reader-distill-fullbook');
-      // 进入生成态：活跃变红「停止」，兄弟禁用
-      if (btnText) { btnText.textContent = '停止'; btnText.classList.add('sd-reader-distill-stop', 'sd-btn-danger'); }
+      const btnText = e.target.closest('.sd-reader-distill-text'), btnBook = morePage.querySelector('.sd-reader-distill-fullbook');
+      const picked = ['from', 'to'].map((end) => Number(morePage.querySelector(`.sd-reader-text-${end}`)?.value) || 1);
+      btnText.textContent = '停止'; btnText.classList.add('sd-reader-distill-stop', 'sd-btn-danger');
       if (btnBook) btnBook.disabled = true;
-      coreadDistillReadText(m).then((r) => {
+      coreadDistillReadText(m, { chapters: picked }).then((r) => {
         if (r?.aborted) toast('已停止总结。', 'info');
-        else if (r?.ok) toast(`已从正文生成 ${r.made} 条情节记忆切片${r.salvaged ? '（关键词档降级保底）' : ''}。`, 'success');
-        else toast(r?.reason || '正文总结失败。', 'warning');
-        rerenderMore();
-      }).catch((err) => toast(`正文总结失败：${coreadExplainError(err)}`, 'error'))
-        .finally(() => {
-          // 无论结果如何：重渲自然复原按钮文字/状态（rerenderMore 已触发），再多保一道
-          if (btnText) { btnText.textContent = '总结已读'; btnText.classList.remove('sd-reader-distill-stop', 'sd-btn-danger'); btnText.disabled = false; }
-          if (btnBook) btnBook.disabled = false;
-        });
+        else if (r?.ok) toast(`已总结出 ${r.made} 条记忆${r.salvaged ? '（关键词档降级保底）' : ''}。`, 'success');
+        else toast(r?.reason || '总结失败。', 'warning');
+      }).catch((err) => toast(`总结失败：${coreadExplainError(err)}`, 'error')).finally(() => rerenderMore());
       return;
     }
     // — 蒸馏全书 —
@@ -32815,7 +32785,12 @@ function bindReaderStageEvents(stageRoot) {
       }
       return;
     }
-    if (e.target.closest('.sd-reader-spoiler-filter')) { m.spoilerProtection = e.target.checked; saveSettings(); rerenderMore(); return; }
+    if (e.target.closest('.sd-reader-knows')) { const meta = coreadBookMeta(readerDialog.bookId); if (meta) { meta.knows = e.target.value === 'all' ? 'all' : 'read'; saveSettings(); rerenderMore(); } return; }
+    if (e.target.closest('.sd-reader-sumitem-on')) {
+      const row = e.target.closest('.sd-reader-sumitem'), it = coreadPromptGroupOf(m, row.dataset.id)?.find((x) => x.id === row.dataset.id);
+      if (it) { if (e.target.checked) delete it.enabled; else it.enabled = false; row.classList.toggle('is-off', !e.target.checked); saveSettings(); }
+      return;
+    }
     // 模型下拉选中 → 直接落库（向量/重排/总结通用）
     const modelPick = e.target.closest('.sd-reader-mem-modelpick');
     if (modelPick) {
@@ -32852,6 +32827,10 @@ function bindReaderStageEvents(stageRoot) {
       return;
     }
   });
+  bindCoreadPromptCard(morePage, { onMove: (id, targetId) => {
+    const group = coreadPromptGroupOf(coreadMemory(), id);
+    if (group && moveCoreadPrompt(group, id, targetId)) { saveSettings(); rerenderMore(); }
+  } });
   // 折叠卡展开与否记下来：卡内的增删、开关会重绘整页，重绘后保持展开。toggle 不冒泡，用捕获。
   morePage?.addEventListener('toggle', (e) => {
     const key = e.target?.dataset?.keepOpen;

@@ -25,6 +25,7 @@ export async function checkCollectionMutationBrowser(page) {
     class Popup {constructor(content){this.content=content;}show(){return openDialog(this.content);}}
     Popup.show={input:(title,text,value)=>openDialog(title+' '+text,value),confirm:(title,text)=>openDialog(title+' '+text)};
     window.ctx=()=>({Popup,POPUP_TYPE:{CONFIRM:1}});
+    window.coreadShowPopup??=(popup,shown=popup.show())=>shown;window.coreadOwnPopup??=(_,shown)=>shown;
     window.eval(functions);
     window.prepareCollectionMutation=()=>{
       window.coread=()=>shelfData;resetShelfFixture();window.settings={enabled:true,coread:shelfData};window.coread=()=>settings.coread;

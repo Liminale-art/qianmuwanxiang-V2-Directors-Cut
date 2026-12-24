@@ -44,7 +44,7 @@ assert.match(css, /\.sd-reader-assistant-settings \.sd-reader-assistant-history-
 // 模型必须可选择千幕已有 API 预设，且防剧透边界进入助手系统提示词。
 assert.match(source, /const coreadApiState = [^\n]*settings\.apiProfiles/);
 assert.match(source, /\$\{source\('assistant'\)\}/);
-assert.match(source, /不得透露、暗示或利用后文信息/);
+assert.match(source, /spoilerRule = reader\.assistantScopeRule\(knowsAll\)/);
 assert.match(source, /【用户选中的文字】/);
 assert.match(source, /【当前已读范围】/);
 

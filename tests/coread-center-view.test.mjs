@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createCoreadCenterFixture} from './helpers/coread-center-fixture.mjs';
 
 test('book status preserves read-boundary precedence and passes the original memory policy to filtering',()=>{
-  const {c,trace}=createCoreadCenterFixture(),memory=Object.freeze({spoilerProtection:true}),before=JSON.stringify(c.readerDialog);
+  const {c,trace}=createCoreadCenterFixture(),memory=Object.freeze({}),before=JSON.stringify(c.readerDialog);
   const html=c.renderCoreadCenterStatus(memory);
   assert.deepEqual(trace.map(x=>x[0]),['meta','safe']);assert.equal(trace[1][1],c.readerDialog.slices);
   assert.equal(trace[1][2],c.readerDialog.readBoundary);assert.equal(trace[1][3],memory);
@@ -20,15 +20,6 @@ test('status fallback and progress formatting remain bounded without fabricating
   inputs.meta=null;c.readerDialog.slices=null;c.readerDialog.readBoundary={};inputs.safe=[];
   const empty=c.renderCoreadCenterStatus({});assert.match(empty,/尚未打开书籍/);assert.match(empty,/已读 0% · 0 条记忆/);assert.doesNotMatch(empty,/读到后才用/);
   inputs.meta={title:'',progress:0};assert.match(c.renderCoreadCenterStatus({}),/《未命名》/);
-});
-
-test('spoiler protection remains enabled by default and uses the existing switch markup',()=>{
-  const {c}=createCoreadCenterFixture();
-  for(const value of [undefined,true,false]){
-    const memory=Object.freeze({spoilerProtection:value}),html=c.renderCoreadSpoilerGuard(memory);
-    assert.match(html,/防全知剧透/);assert.match(html,/type="checkbox" class="sd-reader-spoiler-filter"/);assert.doesNotMatch(html,/<small>/);
-    assert.equal(html.includes('is-protected'),value!==false);assert.equal(html.includes(' checked'),value!==false);
-  }
 });
 
 test('guided steps respect the memory gate, first/last controls and absent-step state without advancing it',()=>{

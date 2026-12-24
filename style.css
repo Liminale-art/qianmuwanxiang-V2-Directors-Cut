@@ -1,6 +1,6 @@
 @import url('./features/text-collection/qianmu-text-collection-floor.css');
-@import url('./features/creative/qianmu-creative-social.css?v=1.59.728');
-@import url('./features/font/qianmu-font-library.css?v=1.59.728');
+@import url('./features/creative/qianmu-creative-social.css?v=1.59.729');
+@import url('./features/font/qianmu-font-library.css?v=1.59.729');
 
 /* ============================================================
    千幕 (Qianmu)
@@ -6103,17 +6103,17 @@ html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm
   border: 1px solid var(--sd-border); border-radius: 9px; padding: 0 12px; font: inherit; font-size: .92em;
 }
 .sd-reader-sort-toggle, .sd-reader-view-toggle, .sd-reader-collection-create,
-.sd-reader-batch-mode, .sd-reader-batch-toggle-all, .sd-reader-batch-collect, .sd-reader-batch-delete {
+.sd-reader-batch-mode, .sd-reader-batch-toggle-all, .sd-reader-batch-collect, .sd-reader-batch-tag, .sd-reader-batch-delete {
   height: 36px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
   background: var(--sd-input-bg); color: var(--sd-text); border: 1px solid var(--sd-border);
   border-radius: 9px; padding: 0 12px; font: inherit; font-size: .9em; cursor: pointer; gap: 5px;
 }
 .sd-reader-view-toggle, .sd-reader-collection-create, .sd-reader-batch-mode, .sd-reader-batch-toggle-all { width: 36px; padding: 0; flex: 0 0 auto; }
 .sd-reader-batch-mode.active { color: var(--sd-accent); background: var(--sd-glass); }
-.sd-reader-batch-actions { display: grid; grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 8px; }
-#story-director-modal .sd-reader-batch-actions[hidden], #story-director-modal :is(.sd-reader-book-check, .sd-reader-collection-check)[hidden] { display: none !important; }
-.sd-reader-batch-collect, .sd-reader-batch-delete { font-size: calc(.9em - 1px); white-space: nowrap; padding-inline: 6px; }
-.sd-reader-batch-collect:disabled, .sd-reader-batch-delete:disabled { opacity: .38; cursor: default; }
+.sd-reader-batch-actions { display: grid; grid-template-columns: 36px repeat(3, minmax(0, 1fr)); align-items: center; gap: 8px; }
+#story-director-modal .sd-reader-batch-actions[hidden], #story-director-modal :is(.sd-reader-book-check, .sd-reader-collection-check, .sd-reader-series-check)[hidden] { display: none !important; }
+.sd-reader-batch-collect, .sd-reader-batch-tag, .sd-reader-batch-delete { font-size: calc(.9em - 1px); white-space: nowrap; padding-inline: 6px; }
+:is(.sd-reader-batch-collect, .sd-reader-batch-tag, .sd-reader-batch-delete):disabled { opacity: .38; cursor: default; }
 /* 排序：只留小图标（去文字）·下拉仿字号菜单，宽度自适应刚够 */
 .sd-reader-sort-pick { position: relative; display: inline-flex; flex: 0 0 auto; }
 .sd-reader-sort-toggle { flex: 0 0 auto; }
@@ -6227,19 +6227,29 @@ html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm
 .sd-reader-card-tags i { width: 6px; height: 6px; border-radius: 50%; background: var(--tag); }
 .sd-reader-row-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
 .sd-reader-row-tags em { font-style: normal; font-size: .74em; padding: 0 7px; border-radius: 10px; color: var(--tag); border: 1px solid color-mix(in srgb, var(--tag) 45%, transparent); }
-/* 管理标签（ST 弹窗里） */
 .sd-reader-delete-ask .checkbox_label { justify-content: center; margin-top: 8px; }
-.sd-reader-tagedit { display: flex; flex-direction: column; gap: 8px; text-align: left; max-height: 60vh; overflow: auto; }
-.sd-reader-tagedit-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto 34px; align-items: center; gap: 8px; }
-.sd-reader-tagedit-color { width: 28px; height: 28px; padding: 0; border: none; border-radius: 50%; background: none; cursor: pointer; }
-.sd-reader-tagedit-color::-webkit-color-swatch-wrapper { padding: 0; }
-.sd-reader-tagedit-color::-webkit-color-swatch { border: none; border-radius: 50%; }
-.sd-reader-tagedit-color::-moz-color-swatch { border: none; border-radius: 50%; }
-.sd-reader-tagedit-name { margin: 0 !important; min-width: 0; }
-.sd-reader-tagedit-row small { opacity: .65; white-space: nowrap; }
-.sd-reader-tagedit-del { width: 34px; height: 30px; padding: 0; border-radius: 8px; border: 1px solid rgba(127, 127, 127, .3); background: transparent; color: inherit; cursor: pointer; }
-.sd-reader-tagedit-row.is-removed .sd-reader-tagedit-name { text-decoration: line-through; opacity: .45; }
-.sd-reader-tagedit-row.is-removed .sd-reader-tagedit-color { opacity: .3; }
+/* 标签弹窗：上面一行加，中间一片标签，点中的那枚在下面改 */
+.sd-reader-tagdialog { display: flex; flex-direction: column; gap: 12px; }
+.sd-reader-tagadd, .sd-reader-tagone-line { display: flex; align-items: center; gap: 8px; }
+.sd-reader-tagadd-ok, .sd-reader-tagone-del { flex: 0 0 38px; width: 38px; height: 38px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--cd-line); border-radius: 9px; background: transparent; color: var(--sd-text); cursor: pointer; }
+.sd-reader-tagadd-ok { color: var(--sd-accent); }
+.sd-reader-tagpool { display: flex; flex-wrap: wrap; align-content: start; gap: 6px; max-height: 232px; overflow: auto; padding: 10px; box-sizing: border-box; border: 1px solid var(--cd-line); border-radius: 9px; overscroll-behavior: contain; scrollbar-width: thin; }
+.sd-reader-tagpool-chip { max-width: 100%; min-height: 30px; padding: 3px 10px; display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; border: 1px solid var(--cd-line); border-radius: 8px; background: transparent; color: var(--sd-text); font: inherit; font-size: 13px; cursor: pointer; }
+.sd-reader-tagpool-chip b { min-width: 0; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-reader-tagpool-chip small { color: var(--sd-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.sd-reader-tagpool-dot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: var(--tag); }
+.sd-reader-tagpool-chip[aria-pressed="true"] { border-color: var(--tag); background: color-mix(in srgb, var(--tag) 16%, transparent); }
+.sd-reader-tagpool-chip[aria-pressed="mixed"] { border-style: dashed; border-color: var(--tag); }
+.sd-reader-tagpool-chip.is-removed b { text-decoration: line-through; opacity: .5; }
+.sd-reader-tagone { display: flex; flex-direction: column; gap: 6px; }
+:is(.sd-reader-tagpool, .sd-reader-tagone)[hidden] { display: none; }
+.sd-reader-tagone.is-removed :is(.sd-reader-tagone-name, .sd-reader-tagswatches, .sd-theme-custom-picker) { opacity: .4; pointer-events: none; }
+.sd-reader-tagswatches { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); }
+.sd-reader-tagswatches button { min-width: 0; min-height: 36px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; cursor: pointer; }
+.sd-reader-tagswatches span { width: 18px; height: 18px; border-radius: 50%; background: var(--sd-swatch); box-shadow: inset 0 0 0 1px #8884; }
+.sd-reader-tagswatches .is-custom span { background: conic-gradient(#e87888, #eab76a, #91c778, #6bc9c5, #7da4e4, #b98bdd, #e87888); }
+.sd-reader-tagswatches [aria-pressed="true"] span { outline: 1px solid var(--sd-accent); outline-offset: 3px; }
+.sd-coread-dialog[data-qm-theme="editorial"] :is(.sd-reader-tagadd-ok, .sd-reader-tagone-del, .sd-reader-tagpool, .sd-reader-tagpool-chip, .sd-theme-custom-picker, .sd-theme-sv) { border-radius: 0; }
 
 /* 网格视图 */
 .sd-reader-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 14px; }
@@ -6249,15 +6259,15 @@ html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm
 .sd-reader-series-card { position: relative; min-width: 0; cursor: pointer; display: flex; flex-direction: column; gap: 8px; }
 .sd-reader-series-card:has(.is-moving) { z-index: 6; }
 .sd-reader-stack { position: relative; aspect-ratio: 3/4; touch-action: pan-y; user-select: none; -webkit-user-select: none; isolation: isolate; }
-.sd-reader-stack > .sd-reader-stack-card { position: absolute; top: 8%; left: 8%; width: 84%; height: 92%; box-sizing: border-box; aspect-ratio: auto; box-shadow: 0 3px 10px rgba(0,0,0,.2); transform-origin: 50% 50%; }
+.sd-reader-stack > .sd-reader-stack-card { position: absolute; top: 3%; left: 3%; width: 94%; height: 97%; box-sizing: border-box; aspect-ratio: auto; box-shadow: 0 3px 10px rgba(0,0,0,.2); transform-origin: 50% 50%; }
 .sd-reader-stack.is-moving > .sd-reader-stack-card { will-change: transform; }
 .sd-reader-stack .sd-reader-cover-img { transition: none; -webkit-user-drag: none; }
 .sd-reader-stack-card:not(.is-front) > .sd-reader-prog { opacity: 0; }
 .sd-reader-stack-arrow { position: absolute; top: 50%; z-index: 200; width: 24px; height: 24px; margin-top: -12px; padding: 0; display: none; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 10px; opacity: 0; cursor: pointer; transition: opacity .15s, background .15s; }
 .sd-reader-stack-arrow i { color: #fff !important; }
-.sd-reader-stack-arrow.is-prev { left: calc(8% - 12px); }
+.sd-reader-stack-arrow.is-prev { left: calc(3% - 12px); }
 .sd-reader-stack-arrow::before { content: ''; position: absolute; inset: -14px -6px; }
-.sd-reader-stack-arrow.is-next { right: calc(8% - 12px); }
+.sd-reader-stack-arrow.is-next { right: calc(3% - 12px); }
 .sd-reader-stack-arrow:hover { background: rgba(0,0,0,.78); }
 @media (hover: hover) and (pointer: fine) { .sd-reader-stack-arrow { display: inline-flex; } .sd-reader-stack:hover > .sd-reader-stack-arrow, .sd-reader-stack-arrow:focus-visible { opacity: 1; } }
 #story-director-modal[data-qm-theme="editorial"] .sd-reader-stack-arrow { border-radius: 0; }
@@ -6407,6 +6417,11 @@ html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm
 .is-picking .sd-reader-card-cover::after, .is-picking .sd-reader-row::before { content: ''; box-sizing: border-box; width: 22px; height: 22px; flex: 0 0 auto; border-radius: 50%; border: 1.5px solid var(--sd-muted); }
 .is-picking .sd-reader-card-cover::after { position: absolute; top: 7px; right: 7px; z-index: 3; border-color: #fff; background: rgba(0, 0, 0, .28); }
 .is-picking .is-picked .sd-reader-card-cover::after, .is-picking .sd-reader-row.is-picked::before { border-color: transparent; background: var(--sd-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center / 14px no-repeat; }
+/* 封面视图的多选：右上角一枚圆勾 */
+#story-director-modal#story-director-modal .sd-reader-lib-grid :is(.sd-reader-book-check, .sd-reader-collection-check, .sd-reader-series-check) { position: absolute; top: 7px; right: 7px; z-index: 5; box-sizing: border-box; width: 22px; min-width: 22px; height: 22px; padding: 0; border-color: #fff !important; border-radius: 50%; background: rgba(0, 0, 0, .28) !important; }
+#story-director-modal#story-director-modal .sd-reader-lib-grid :is(.sd-reader-book-check, .sd-reader-collection-check, .sd-reader-series-check):checked { border-color: transparent !important; background: var(--sd-accent) !important; }
+.is-batch .sd-reader-card-grid-tools { visibility: hidden; }
+.sd-reader-lib-grid.is-batch :is(.sd-reader-card, .sd-reader-collection-card):has(> input:checked) .sd-reader-card-cover, .is-batch .sd-reader-series-card:has(> input:checked) .is-front { outline: 2px solid var(--sd-accent); outline-offset: 2px; }
 .is-picking .is-picked .sd-reader-card-cover { outline: 2px solid var(--sd-accent); outline-offset: 2px; }
 .is-picking .is-picked .sd-reader-stack-card:not(.is-front) { outline: 0; }
 .is-picking .sd-reader-stack-card:not(.is-front)::after { opacity: 0; }
@@ -6424,10 +6439,12 @@ html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm
 .sd-reader-batchin-note { margin-top: -10px; }
 
 /* 伴读弹窗：同一副窗体、同一套字段与按钮，跟千幕当前主题 */
-:root dialog.popup.sd-coread-dialog { --cd-line: var(--qm-line, var(--sd-border, var(--sd-hairline))); box-sizing: border-box; width: min(460px, calc(100vw - 28px)); max-width: calc(100vw - 28px); padding: 22px 22px 18px; color: var(--sd-text) !important; background: var(--qm-skin-window, var(--sd-bg, var(--sd-folder-head))) !important; border: 1px solid var(--cd-line) !important; border-radius: var(--qm-card-radius, 16px) !important; box-shadow: var(--qm-skin-shadow, 0 18px 50px rgba(0, 0, 0, .26)) !important; text-shadow: none; }
+:root dialog.popup.sd-coread-dialog { --cd-line: var(--qm-line, var(--sd-border, var(--sd-hairline))); box-sizing: border-box; width: min(460px, calc(100vw - 28px)); max-width: calc(100vw - 28px); padding: 22px 22px 18px; color: var(--sd-text) !important; background: var(--qm-skin-panel, var(--qm-skin-window, var(--sd-bg, var(--sd-folder-head)))) !important; border: 1px solid var(--cd-line) !important; border-radius: var(--qm-card-radius, 16px) !important; box-shadow: var(--qm-skin-shadow, 0 18px 50px rgba(0, 0, 0, .26)) !important; text-shadow: none; }
 :root dialog.popup.sd-coread-dialog.wide_dialogue_popup { width: min(600px, calc(100vw - 28px)); }
 .sd-coread-dialog .popup-content { margin: 0; padding: 0; text-align: left; scrollbar-width: thin; }
 .sd-coread-dialog :is(h3, p, span, label, small) { text-shadow: none; }
+.sd-coread-dialog p { margin: 0 0 8px; line-height: 1.6; }
+:root .popup.sd-coread-dialog textarea.popup-input { height: 40px; min-height: 0; margin: 10px 0 0; padding: 9px 12px; line-height: 20px; resize: none; overflow: hidden; }
 .sd-coread-dialog h3 { margin: 0 0 6px; font-size: 1.08em; font-weight: 600; color: var(--sd-text); }
 :root .sd-coread-dialog :is(input[type="text"], select, textarea) { box-sizing: border-box; width: 100%; min-width: 0; height: 38px; margin: 0; padding: 0 12px; color: var(--sd-text); background: var(--sd-input-bg); border: 1px solid var(--cd-line); border-radius: 9px; box-shadow: none; outline: none; font: inherit; font-size: 14px; }
 :root .sd-coread-dialog :is(input[type="text"], select, textarea):focus { border-color: var(--sd-accent); }
@@ -7071,17 +7088,11 @@ body.sd-qm-modal-open #qr--buttons { display: none !important; }
 .sd-reader-morepage-body { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 0 24px; display: block; max-width: 760px; width: 100%; margin: 0 auto; }
 /* 伴读中心总览：书籍进度与防剧透状态始终在四个 tab 上方可见。 */
 .sd-reader-center-status { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; padding: 14px 16px 10px; }
-.sd-reader-center-book, .sd-reader-center-guard { min-width: 0; display: flex; align-items: center; gap: 10px; padding: 11px 12px; border: 1px solid var(--sd-hairline); border-radius: 13px; background: var(--sd-glass-weak); }
+.sd-reader-center-book { min-width: 0; display: flex; align-items: center; gap: 10px; padding: 11px 12px; border: 1px solid var(--sd-hairline); border-radius: 13px; background: var(--sd-glass-weak); }
 .sd-reader-center-book-icon { width: 34px; height: 34px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; color: var(--sd-accent); background: color-mix(in srgb, var(--sd-accent) 14%, transparent); }
 .sd-reader-center-book-copy { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .sd-reader-center-book-copy b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .96em; color: var(--sd-text); }
-.sd-reader-center-book-copy small, .sd-reader-center-guard small { color: var(--sd-muted); font-size: .72em; line-height: 1.35; }
-.sd-reader-center-guard { justify-content: space-between; cursor: pointer; }
-.sd-reader-center-guard > span:first-child { min-width: 0; display: inline-flex; gap: 7px; align-items: center; }
-.sd-reader-center-guard > span:first-child i { color: var(--sd-muted); }
-.sd-reader-setup-guard { margin: 0; min-height: 54px; box-sizing: border-box; padding: 13px 15px; }
-.sd-reader-setup-guard.is-protected { border-color: color-mix(in srgb, var(--sd-good, #3fae6b) 55%, var(--sd-hairline)); background: color-mix(in srgb, var(--sd-good, #3fae6b) 8%, var(--sd-glass-weak)); }
-.sd-reader-setup-guard.is-protected > span:first-child i { color: var(--sd-good, #3fae6b); }
+.sd-reader-center-book-copy small { color: var(--sd-muted); font-size: .72em; line-height: 1.35; }
 /* 数据包入口：常驻伴读中心，真实 file input 覆盖 label，iOS 也保持原生用户手势链。 */
 .sd-reader-packbar { margin: 10px 16px 0; display: flex; align-items: center; gap: 10px; padding: 9px 11px; border: 1px solid var(--sd-hairline); border-radius: 13px; background: var(--sd-glass-weak); }
 .sd-reader-packbar-icon { width: 31px; height: 31px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; color: var(--sd-accent); background: color-mix(in srgb, var(--sd-accent) 13%, transparent); }
@@ -7139,14 +7150,10 @@ body.sd-qm-modal-open #qr--buttons { display: none !important; }
 .sd-reader-memory-stats small { color: var(--sd-muted); font-size: .64em; white-space: nowrap; }
 .sd-reader-memory-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px,1fr)); gap: 6px; }
 .sd-reader-memory-actions .sd-reader-mbtn { width: 100%; }
-/* 总览里的两个自动开关；页尾「管理记忆／清空记忆」 */
-.sd-reader-memory-switches { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px,1fr)); gap: 0 14px; }
-.sd-reader-memory-switches .sd-reader-mrow { padding: 2px 0; }
+/* 页尾「管理记忆／清空记忆」 */
 .sd-reader-memory-foot { margin-top: 2px; }
 .sd-reader-stage-failure { flex-wrap: wrap; gap: 6px; }
 .sd-reader-stage-failure .sd-reader-mrow-lab { color: var(--sd-muted); font-size: .84em; }
-.sd-reader-mrow-text .sd-reader-mactions { margin-left: auto; }
-.sd-reader-mrow-divide { border-top: 1px solid var(--sd-hairline); margin-top: 6px; padding-top: 10px; }
 /* 卡片 */
 .sd-reader-mcard { background: var(--sd-glass-weak); border: 1px solid var(--sd-hairline); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
 .sd-reader-mcard-head { display: flex; align-items: center; gap: 8px; font-size: 1em; font-weight: 600; color: var(--sd-text); }
@@ -7199,8 +7206,6 @@ details.sd-reader-mcard > summary.sd-reader-mcard-head .sd-reader-inj-tag { marg
 /* ── 1C 记忆记录 tab ── */
 /* 卡头右侧操作按钮组 */
 .sd-reader-mcard-head { position: relative; }
-.sd-reader-mhead-acts { margin-left: auto; display: inline-flex; gap: 4px; }
-.sd-reader-mhead-acts .sd-reader-mbtn { padding: 5px 8px; font-size: .78em; }
 /* 三类总结提示词统一为可折叠编辑卡，不再以“内置”高亮制造视觉层级。 */
 .sd-reader-sumitems { display: flex; flex-direction: column; gap: 8px; }
 .sd-reader-sumitem { margin-top: 0; }
@@ -7256,23 +7261,37 @@ details.sd-reader-mcard > summary.sd-reader-mcard-head .sd-reader-inj-tag { marg
 /* 危险态按钮（书籍蒸馏「停止」）：红底醒目 */
 .sd-btn-danger { background: color-mix(in srgb, #d64545 82%, transparent) !important; color: #fff !important; border-color: #d64545 !important; }
 /* 提示词分块标签（伴读总结 / 蒸馏书籍 并入一卡） */
-.sd-reader-promptblock-lab { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .82em; font-weight: 600; color: var(--sd-text); }
-.sd-reader-promptblock-lab > span:first-child { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
-.sd-reader-promptblock-lab i { opacity: .8; }
-.sd-reader-promptblock-acts { margin-left: auto; display: inline-flex; gap: 4px; }
-.sd-reader-promptblock-acts .sd-reader-mbtn { padding: 3px 8px; font-size: .9em; }
 /* 三块提示词统一可折叠；展开后 textarea 可继续向下拖高。 */
-.sd-reader-promptblock { margin-top: 8px; border: 1px solid var(--sd-hairline); border-radius: 10px; background: var(--sd-glass-weak); overflow: hidden; }
-.sd-reader-promptblock > summary { list-style: none; cursor: pointer; margin: 0; padding: 9px 10px; border: 0; }
 .sd-reader-promptblock > summary::-webkit-details-marker { display: none; }
-.sd-reader-promptblock > summary::before { content: '\f105'; font-family: 'Font Awesome 6 Free'; font-weight: 900; margin-right: 4px; opacity: .6; transition: transform .15s; }
-.sd-reader-promptblock[open] > summary::before { transform: rotate(90deg); }
 .sd-reader-promptedit { display: flex; flex-direction: column; gap: 7px; padding: 0 10px 10px; }
 .sd-reader-promptedit .sd-reader-mtextarea { min-height: 150px; resize: vertical; }
 /* 总结提示词预设行（下拉 + 存为预设 + 删除） */
 .sd-reader-promptpreset { display: flex; align-items: center; gap: 6px; margin: 4px 0 10px; }
 .sd-reader-promptpreset .sd-reader-sumpreset-sel { flex: 1 1 auto; min-width: 0; }
-.sd-reader-promptpreset .sd-reader-mbtn { flex: 0 0 auto; padding: 4px 9px; font-size: .82em; display: inline-flex; align-items: center; gap: 4px; }
+/* 提示词条目：把手、标题、开关、删除、折叠箭头一行排齐（与忆幕的提示词卡同一版式） */
+.sd-reader-promptblock { border: 1px solid var(--sd-hairline); border-radius: 10px; background: var(--sd-glass-weak); overflow: hidden; }
+.sd-reader-pt-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; list-style: none; cursor: pointer; font-size: .86em; color: var(--sd-text); }
+.sd-reader-pt-head::-webkit-details-marker { display: none; }
+.sd-reader-pt-drag { flex: 0 0 18px; text-align: center; color: var(--sd-muted); cursor: grab; touch-action: none; user-select: none; }
+.sd-reader-pt-title { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.sd-reader-pt-title[hidden], .sd-reader-sumitem-title[hidden] { display: none; }
+.sd-reader-pt-head .sd-reader-sumitem-title { flex: 1 1 0; min-width: 0; padding: 4px 8px; }
+.sd-reader-pt-del { flex: 0 0 26px; width: 26px; height: 26px; padding: 0; border: 0; background: transparent; color: var(--sd-muted); cursor: pointer; }
+.sd-reader-pt-chevron { flex: 0 0 auto; color: var(--sd-muted); font-size: .8em; transition: transform .15s; }
+.sd-reader-promptblock[open] .sd-reader-pt-chevron { transform: rotate(180deg); }
+.sd-reader-sumitem.is-off .sd-reader-pt-title { color: var(--sd-muted); }
+.sd-reader-sumitem[data-dragging] { opacity: .45; }
+.sd-reader-sumitem[data-drop="before"] { box-shadow: inset 0 2px 0 var(--sd-accent); }
+.sd-reader-sumitem[data-drop="after"] { box-shadow: inset 0 -2px 0 var(--sd-accent); }
+.sd-reader-promptpreset .sd-reader-pt-icon { flex: 0 0 32px; width: 32px; height: 32px; margin: 0; padding: 0; }
+/* 总结设置：一组一块 */
+.sd-reader-setgroup { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; border-top: 1px solid var(--sd-hairline); }
+.sd-reader-setgroup .sd-reader-mrow { margin-top: 0; }
+.sd-reader-setgroup:last-child { padding-bottom: 0; }
+.sd-reader-knows-row > .sd-reader-knows { flex: 0 1 180px; width: 180px; }
+@media (max-width: 620px) { .sd-reader-knows-row > .sd-reader-knows { flex: 0 0 auto; width: 100%; } }
+.sd-reader-setgroup .sd-reader-setup-compact:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.sd-reader-promptpreset .sd-reader-sumpreset-sel { height: 32px; margin: 0; padding-block: 0; }
 /* 总结提示词的组页签：与伴读中心主页签同一套下划线写法，缩小一号 */
 .sd-reader-sumtabs { display: flex; border-bottom: 1px solid var(--sd-hairline); margin: 0 0 10px; }
 .sd-reader-sumtab { flex: 1; min-width: 0; padding: 7px 4px; background: transparent; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; color: var(--sd-muted); cursor: pointer; font: inherit; font-size: .86em; white-space: nowrap; transition: color .16s; }
@@ -7497,7 +7516,7 @@ details.sd-reader-mcard > summary.sd-reader-mcard-head .sd-reader-inj-tag { marg
   .sd-reader-subpage-head { grid-template-columns: auto auto minmax(0,1fr); padding: 8px; }
   .sd-reader-subpage-copy small { white-space: normal; line-height: 1.35; }
   .sd-reader-center-status { grid-template-columns: 1fr; padding: 10px 10px 8px; gap: 7px; }
-  .sd-reader-center-book, .sd-reader-center-guard { padding: 9px 10px; }
+  .sd-reader-center-book { padding: 9px 10px; }
   .sd-reader-mtab { flex-direction: column; gap: 3px; padding: 8px 2px; font-size: .82em; }
   .sd-reader-mtab i { font-size: 1em; }
   .sd-reader-mtab-body { padding: 10px; }
@@ -13551,7 +13570,7 @@ html body :is(#story-director-modal, #sd-reader-portal, #qianmu-notes-panel-laye
 /* 自定义强调色色盘：不用手机系统的 input[type=color] 弹层，PC 与移动端均
    使用同一块饱和度/明度面及同排 RGB/Hex 输入。原生 input 仍保留作无障碍
    与旧浏览器兜底，但点击彩色圆点优先打开这套统一控件。 */
-:is(#story-director-modal, #sd-reader-portal) .sd-theme-custom-picker {
+:is(#story-director-modal, #sd-reader-portal, .sd-coread-dialog) .sd-theme-custom-picker {
   display: grid;
   gap: 8px;
   margin: 8px 0 2px;
@@ -13560,8 +13579,8 @@ html body :is(#story-director-modal, #sd-reader-portal, #qianmu-notes-panel-laye
   border-radius: 12px;
   background: var(--sd-glass-weak);
 }
-:is(#story-director-modal, #sd-reader-portal) .sd-theme-custom-picker[hidden] { display: none !important; }
-:is(#story-director-modal, #sd-reader-portal) .sd-theme-sv {
+:is(#story-director-modal, #sd-reader-portal, .sd-coread-dialog) .sd-theme-custom-picker[hidden] { display: none !important; }
+:is(#story-director-modal, #sd-reader-portal, .sd-coread-dialog) .sd-theme-sv {
   position: relative;
   height: 126px;
   border-radius: 9px;
@@ -13570,7 +13589,7 @@ html body :is(#story-director-modal, #sd-reader-portal, #qianmu-notes-panel-laye
   touch-action: none;
   overflow: hidden;
 }
-:is(#story-director-modal, #sd-reader-portal) .sd-theme-sv > i {
+:is(#story-director-modal, #sd-reader-portal, .sd-coread-dialog) .sd-theme-sv > i {
   position: absolute;
   left: 0;
   top: 100%;
@@ -13584,7 +13603,7 @@ html body :is(#story-director-modal, #sd-reader-portal, #qianmu-notes-panel-laye
 }
 /* A native range keeps keyboard/touch handling while the fixed spectrum and
    white-rimmed thumb match the same hue control in both custom-color themes. */
-:is(#story-director-modal#story-director-modal, #sd-reader-portal#sd-reader-portal) input[type=range].sd-theme-hue {
+:is(#story-director-modal#story-director-modal, #sd-reader-portal#sd-reader-portal, .sd-coread-dialog) input[type=range].sd-theme-hue {
   appearance: none; -webkit-appearance: none;
   display: block; box-sizing: border-box;
   width: 100%; min-width: 0; height: 32px !important; min-height: 32px !important;
@@ -13595,29 +13614,29 @@ html body :is(#story-director-modal, #sd-reader-portal, #qianmu-notes-panel-laye
   filter: none !important;
   cursor: pointer; direction: ltr; touch-action: pan-y;
 }
-:is(#story-director-modal#story-director-modal, #sd-reader-portal#sd-reader-portal) input[type=range].sd-theme-hue::-webkit-slider-runnable-track {
+:is(#story-director-modal#story-director-modal, #sd-reader-portal#sd-reader-portal, .sd-coread-dialog) input[type=range].sd-theme-hue::-webkit-slider-runnable-track {
   height: 8px; border: 0; border-radius: 999px;
   background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
 }
-:is(#story-director-modal#story-director-modal, #sd-reader-portal#sd-reader-portal) input[type=range].sd-theme-hue::-moz-range-track {
+:is(#story-director-modal#story-director-modal, #sd-reader-portal#sd-reader-portal, .sd-coread-dialog) input[type=range].sd-theme-hue::-moz-range-track {
   height: 8px; border: 0; border-radius: 999px;
   background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
 }
-:is(#story-director-modal#story-director-modal, #sd-reader-portal#sd-reader-portal) input[type=range].sd-theme-hue::-webkit-slider-thumb {
+:is(#story-director-modal#story-director-modal, #sd-reader-portal#sd-reader-portal, .sd-coread-dialog) input[type=range].sd-theme-hue::-webkit-slider-thumb {
   appearance: none; -webkit-appearance: none; box-sizing: border-box;
   width: 24px; height: 24px; margin-top: -8px;
   border: 2px solid #fff; border-radius: 50%;
   background: var(--sd-hue-thumb, #f00); box-shadow: 0 0 0 1px #18202a33;
 }
-:is(#story-director-modal#story-director-modal, #sd-reader-portal#sd-reader-portal) input[type=range].sd-theme-hue::-moz-range-thumb {
+:is(#story-director-modal#story-director-modal, #sd-reader-portal#sd-reader-portal, .sd-coread-dialog) input[type=range].sd-theme-hue::-moz-range-thumb {
   box-sizing: border-box; width: 24px; height: 24px;
   border: 2px solid #fff; border-radius: 50%;
   background: var(--sd-hue-thumb, #f00); box-shadow: 0 0 0 1px #18202a33;
 }
-:is(#story-director-modal, #sd-reader-portal) .sd-theme-hue:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 2px; }
-:is(#story-director-modal, #sd-reader-portal) .sd-theme-rgb { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.8fr); gap: 4px; }
-:is(#story-director-modal, #sd-reader-portal) .sd-theme-rgb label { display: grid; min-width: 0; gap: 3px; color: var(--sd-muted); font-size: var(--qm-type-caption) !important; text-align: center; }
-:is(#story-director-modal#story-director-modal, #sd-reader-portal#sd-reader-portal) .sd-theme-rgb input {
+:is(#story-director-modal, #sd-reader-portal, .sd-coread-dialog) .sd-theme-hue:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 2px; }
+:is(#story-director-modal, #sd-reader-portal, .sd-coread-dialog) .sd-theme-rgb { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.8fr); gap: 4px; }
+:is(#story-director-modal, #sd-reader-portal, .sd-coread-dialog) .sd-theme-rgb label { display: grid; min-width: 0; gap: 3px; color: var(--sd-muted); font-size: var(--qm-type-caption) !important; text-align: center; }
+:is(#story-director-modal#story-director-modal, #sd-reader-portal#sd-reader-portal, .sd-coread-dialog) .sd-theme-rgb input {
   box-sizing: border-box;
   width: 100%; min-width: 0; min-height: 28px !important; height: 28px !important;
   margin: 0 !important; padding: 3px 4px !important;
@@ -13627,12 +13646,12 @@ html body :is(#story-director-modal, #sd-reader-portal, #qianmu-notes-panel-laye
   text-align: center; font-size: var(--qm-type-caption) !important;
   font-variant-numeric: tabular-nums;
 }
-:is(#story-director-modal, #sd-reader-portal) .sd-theme-rgb input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
-:is(#story-director-modal, #sd-reader-portal) .sd-theme-rgb input::-webkit-inner-spin-button,
-:is(#story-director-modal, #sd-reader-portal) .sd-theme-rgb input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+:is(#story-director-modal, #sd-reader-portal, .sd-coread-dialog) .sd-theme-rgb input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
+:is(#story-director-modal, #sd-reader-portal, .sd-coread-dialog) .sd-theme-rgb input::-webkit-inner-spin-button,
+:is(#story-director-modal, #sd-reader-portal, .sd-coread-dialog) .sd-theme-rgb input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 @media (max-width: 520px) {
   #story-director-modal .sd-theme-menu.is-appearance { width: min(320px, calc(100vw - 32px)); }
-  :is(#story-director-modal, #sd-reader-portal) .sd-theme-sv { height: 150px; }
+  :is(#story-director-modal, #sd-reader-portal, .sd-coread-dialog) .sd-theme-sv { height: 150px; }
 }
 
 /* Remove the old decorative dash after headings; the heading text now carries

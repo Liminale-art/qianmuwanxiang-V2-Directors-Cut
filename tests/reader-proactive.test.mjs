@@ -103,7 +103,7 @@ test('组装期间用户先说了话就作罢；失败只提示一次并停用�
   await raced.c.coreadGenerateReply(false, opener); assert.equal(raced.prompts.length, 0); assert.equal(raced.c.dialogBusy, false);
   for (const model of [async () => { throw new Error('HTTP 500'); }, async () => '']) {
     const e = replyFixture([], { model }); await e.c.coreadGenerateReply(false, opener);
-    assert.equal(e.dialog.messages.length, 0); assert.equal(e.toasts.length, 1); assert.match(e.toasts[0][0], /主动开口失败/); assert.equal(e.c.readerView.proactiveOff, true); assert.equal(e.spoke, 0); assert.equal(e.c.dialogAuto, false);
+    assert.equal(e.dialog.messages.length, 0); assert.equal(e.toasts.length, 1); assert.match(e.toasts[0][0], /主动对话失败/); assert.equal(e.c.readerView.proactiveOff, true); assert.equal(e.spoke, 0); assert.equal(e.c.dialogAuto, false);
   }
 });
 

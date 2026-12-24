@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import {htmlEscape,readerCoverPlaceholder} from '../qianmu-storyboard-utils.js';
 import {detectSeries,seriesFieldValue} from '../features/reader/qianmu-reader-series.js';
 import {bookEditMarkup,bindBookEdit,readBookEdit} from '../features/reader/qianmu-reader-bookedit-view.js';
-import {normalizeTags,shelfTags} from '../features/reader/qianmu-reader-shelf.js';
+import {normalizeTags,shelfTags,libraryTags} from '../features/reader/qianmu-reader-shelf.js';
 import {storyboardFunctionSource as section} from './helpers/storyboard-form-fixture.mjs';
 
 function fixture(mode='popup') {
@@ -13,7 +13,7 @@ function fixture(mode='popup') {
   const fields={title:{value:' New '},author:{value:' Author '},collection:{value:'folder'}};
   let answer,finish,guard;const writes=[],notices=[],saves=[];
   const c=vm.createContext({settings:{enabled:true,coread:data},MODAL_ID:'modal',RUNTIME_LOCK_KEY:'runtime',runtime:{},coreadOpenRequestId:0,
-    htmlEscape,normalizeTags,shelfTags,detectSeries,seriesFieldValue,bookEditMarkup,bindBookEdit,readBookEdit,readerCoverPlaceholder,applyQianmuIcons:()=>{},coreadTagColor:()=>'#888888',loadShelfCovers:async()=>{},MODULE_NAME:'fixture',COREAD_BOOK_ACCEPT:'.txt',coreadImportNewBook:async()=>true,console:{warn:()=>{}},toast:(...args)=>notices.push(args),saveSettings:()=>saves.push('save'),
+    htmlEscape,normalizeTags,shelfTags,libraryTags,detectSeries,seriesFieldValue,bookEditMarkup,bindBookEdit,readBookEdit,readerCoverPlaceholder,applyQianmuIcons:()=>{},coreadTagColor:()=>'#888888',loadShelfCovers:async()=>{},MODULE_NAME:'fixture',COREAD_BOOK_ACCEPT:'.txt',coreadImportNewBook:async()=>true,console:{warn:()=>{}},toast:(...args)=>notices.push(args),saveSettings:()=>saves.push('save'),
     document:{getElementById:()=>modal,createElement:()=>({querySelector:s=>fields[s.split('-').at(-1)]})},
     ctx:()=>mode==='popup'?{POPUP_TYPE:{CONFIRM:1},Popup:class{show(){return new Promise(r=>answer=r);}}}:{},
     promptInput:()=>new Promise(r=>answer=r),

@@ -103,6 +103,15 @@
     radial-gradient(circle var(--qm-glow-radius-secondary) at 85% 24%, color-mix(in srgb, var(--qm-glow-2) 58%, transparent), transparent 81%), var(--qm-bg);
 }
 
+/* 伴读的弹窗与浮在上层的面板：极简下一律强调色调出的单色，不用窗体的双色光晕。自选了阅读纸色时跟纸色。 */
+:is(#story-director-modal, [data-qm-theme])[data-qm-theme="glass"] { --qm-skin-panel: color-mix(in srgb, var(--qm-accent) 9%, var(--qm-bg)); }
+#story-director-modal[data-qm-theme="glass"] :is(.sd-reader-sort-menu, .sd-reader-import-menu),
+#sd-reader-portal[data-qm-theme="glass"] .sd-reader-stage:not([data-paper]) :is(.sd-reader-panel, .sd-reader-sheet, .sd-reader-hltools, .sd-reader-fnpop, .sd-reader-namecard, .sd-reader-noteoverlay-card, .sd-reader-sort-menu) { background: var(--qm-skin-panel); }
+#sd-reader-portal[data-qm-theme="glass"] .sd-reader-stage:not([data-paper]) .sd-reader-morepage { --sd-portal-bg: var(--qm-skin-panel); }
+#sd-reader-portal[data-qm-theme="glass"] .sd-reader-memory-overview { background: color-mix(in srgb, var(--sd-accent) 8%, var(--sd-card)); }
+.sd-reader-refill-overlay[data-qm-theme="glass"] .sd-reader-refill-card.sd-reader-refill-card,
+.sd-coread-voice-pop.sd-coread-voice-pop[data-qm-theme="glass"] { background: var(--qm-skin-panel) !important; backdrop-filter: none; -webkit-backdrop-filter: none; }
+
 /* No geometry override for the main window: retain saved/host-constrained dimensions. */
 #story-director-modal[data-qm-theme] .sd-window,
 #story-director-floor-nav[data-qm-theme] .qm-font-window {
