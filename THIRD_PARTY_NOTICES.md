@@ -111,3 +111,11 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## PDF.js
+
+伴读导入 PDF 用的解析器：npm 包 `pdfjs-dist` 5.7.284 的 legacy 版 `pdf.min.mjs`、`pdf.worker.min.mjs` 与 `cmaps`，源文件未修改；只在导入 PDF 时按需加载，不接入普通启动路径。
+
+- 上游：https://github.com/mozilla/pdf.js
+- 许可：Apache-2.0；完整许可随包保留于 `vendor/pdfjs-dist-5.7.284/LICENSE`。
+- 固定版本与各文件 SHA-256 见 `vendor/pdfjs-dist-5.7.284/VENDOR.json`。
