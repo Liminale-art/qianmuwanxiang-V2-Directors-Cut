@@ -102,6 +102,7 @@
     "features/reader/qianmu-reader-import-worker.js",
     "features/reader/qianmu-reader-import-view.js",
     "features/reader/qianmu-reader-import-flow.js",
+    "features/reader/qianmu-reader-import-batch.js",
     "features/reader/qianmu-reader-anchor.js",
     "features/reader/qianmu-reader-typography.js",
     "features/reader/qianmu-reader-fonts.js",

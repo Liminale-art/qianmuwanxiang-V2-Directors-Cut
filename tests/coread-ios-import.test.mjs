@@ -19,7 +19,7 @@ const refillChooser = source.slice(source.indexOf('function coreadShowRefillChoo
 const openBook = source.slice(source.indexOf('async function coreadOpenBook'), source.indexOf('function coreadCloseReader'));
 assert.match(refillChooser, /sd-reader-refill-pick[\s\S]*<input type="file" class="sd-reader-refill-input sd-reader-native-file"/, '跨设备补正文弹层必须内嵌原生文件控件');
 assert.match(refillChooser, /\.sd-reader-refill-input['"]\)\?\.addEventListener\(['"]change['"][\s\S]*coreadHandleImportFiles\(files, bookId\)/, '补正文文件必须进入统一电子书解析并写回原书');
-assert.doesNotMatch(shelfMarkup, /sd-reader-import-input[^>]*multiple/, '书架电子书导入不得启用多文件选择');
+assert.equal(shelfMarkup.match(/sd-reader-import-input sd-reader-native-file" multiple /g)?.length, 2, '书架的两个导入入口都能一次选多本');
 assert.doesNotMatch(refillChooser, /sd-reader-refill-input[^>]*multiple/, '跨设备补全不得启用多文件选择');
 assert.doesNotMatch(refillChooser, /\.click\(\)/, '补正文入口不得再以脚本模拟文件控件点击');
 assert.match(openBook, /coreadShowRefillChooser\(bookId\)/, '正文未缓存时必须打开 iOS 兼容的补正文选择层');

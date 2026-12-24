@@ -63,7 +63,7 @@ test('library ownership and tag filtering remain outside card rendering and do n
 
 test('full library preserves list batch controls, native import and distinct empty states',()=>{
   const {c,data}=createLibraryFixture();let html=c.renderLibraryView();assert.match(html,/书架还是空的/);assert.match(html,/支持 EPUB、MOBI、TXT 与 CBZ/);
-  assert.match(html,/<input type="file" class="sd-reader-import-input sd-reader-native-file" accept="fixture-books-only">/);assert.doesNotMatch(html,/sd-reader-batch-delete/);
+  assert.match(html,/<input type="file" class="sd-reader-import-input sd-reader-native-file" multiple accept="fixture-books-only">/);assert.doesNotMatch(html,/sd-reader-batch-delete/);
   data.libViewMode='list';html=c.renderLibraryView();assert.match(html,/sd-reader-collection-create[^]*sd-reader-batch-collect[^]*sd-reader-batch-delete/);
   assert.match(html,/sd-reader-batch-collect" title="归入合集" disabled/);
   assert.match(html,/sd-reader-batch-mode[^>]*aria-expanded="false"/);
@@ -85,7 +85,7 @@ test('empty shelf is text-only and every shelf state keeps exactly one original 
     if(empty){assert.match(empty,/<p>/);assert.doesNotMatch(empty,/<i\b|<svg\b|fa-book/);}
     assert.equal((html.match(/class="sd-reader-import sd-reader-import-fab"/g)||[]).length,1);
     assert.equal((html.match(/type="file"/g)||[]).length,1);
-    assert.match(html,/<label class="sd-reader-import sd-reader-import-fab"[^>]*aria-label="导入书籍或漫画">\s*<i class="fa-solid fa-plus" aria-hidden="true"><\/i>\s*<input type="file" class="sd-reader-import-input sd-reader-native-file" accept="fixture-books-only">\s*<\/label>/);
+    assert.match(html,/<label class="sd-reader-import sd-reader-import-fab"[^>]*aria-label="导入书籍或漫画">\s*<i class="fa-solid fa-plus" aria-hidden="true"><\/i>\s*<input type="file" class="sd-reader-import-input sd-reader-native-file" multiple accept="fixture-books-only">\s*<\/label>/);
   }
 });
 

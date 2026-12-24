@@ -1,6 +1,6 @@
 @import url('./features/text-collection/qianmu-text-collection-floor.css');
-@import url('./features/creative/qianmu-creative-social.css?v=1.59.721');
-@import url('./features/font/qianmu-font-library.css?v=1.59.721');
+@import url('./features/creative/qianmu-creative-social.css?v=1.59.722');
+@import url('./features/font/qianmu-font-library.css?v=1.59.722');
 
 /* ============================================================
    千幕 (Qianmu)
@@ -6394,6 +6394,14 @@ html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm
 .is-picking .is-picked .sd-reader-card-cover { outline: 2px solid var(--sd-accent); outline-offset: 2px; }
 #story-director-modal[data-qm-theme="editorial"] :is(.sd-reader-newcol, .sd-reader-newcol > button) { border-radius: 0; }
 @media (prefers-reduced-motion: reduce) { .sd-reader-newcol { animation: none; } }
+.sd-reader-batchin-bar { position: relative; overflow: hidden; }
+.sd-reader-batchin-bar::after { content: ''; position: absolute; left: 0; bottom: 0; width: 100%; height: 2px; background: var(--sd-accent); transform-origin: left center; transform: scaleX(var(--p, 0)); transition: transform .2s linear; }
+.sd-reader-batchin-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--sd-text); font-size: .9em; }
+.sd-reader-batchin-stop:disabled { opacity: .4; cursor: default; }
+.sd-reader-batchin-head { display: flex; align-items: baseline; gap: 10px; color: var(--sd-text); }
+.sd-reader-batchin-head strong { font-size: 1.25em; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sd-reader-batchin-head span, .sd-reader-batchin-note { color: var(--sd-muted); font-size: 12px; }
+.sd-reader-batchin-note { margin-top: -10px; }
 
 /* 伴读弹窗：同一副窗体、同一套字段与按钮，跟千幕当前主题 */
 :root dialog.popup.sd-coread-dialog { --cd-line: var(--qm-line, var(--sd-border, var(--sd-hairline))); box-sizing: border-box; width: min(460px, calc(100vw - 28px)); max-width: calc(100vw - 28px); padding: 22px 22px 18px; color: var(--sd-text) !important; background: var(--qm-skin-window, var(--sd-bg, var(--sd-folder-head))) !important; border: 1px solid var(--cd-line) !important; border-radius: var(--qm-card-radius, 16px) !important; box-shadow: var(--qm-skin-shadow, 0 18px 50px rgba(0, 0, 0, .26)) !important; text-shadow: none; }

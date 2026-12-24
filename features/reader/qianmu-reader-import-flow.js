@@ -99,6 +99,9 @@ export async function confirmImportPreview(prepared, host, popupOptions = undefi
   return form;
 }
 
+/** 书架条目上存的那一截文件指纹（认重复用）。 */
+export const fileFingerprint = async (file, host) => String(await importClient(host).run('sha256', { blob: file })).slice(0, 16);
+
 /** 原书文件、书记录的 source 字段。 */
 export async function sourceOf(file, format, sha) {
   const type = file.type || (format === 'epub' ? 'application/epub+zip' : format === 'txt' ? 'text/plain' : 'application/octet-stream');
@@ -111,15 +114,18 @@ export function importErrorText(e, format) {
 }
 
 /** 写各附属仓与书记录 → 书架条目。extra：书架条目上另加的字段。 */
-async function shelveBook(bookId, built, source, host, { extra = {}, verb = '已导入' } = {}) {
+async function shelveBook(bookId, built, source, host, { extra = {}, verb = '已导入', batch = null } = {}) {
+  batch?.check();
   await host.blobStore.writeImportedBook(bookId, { ...built, source });
   const meta = { ...shelfEntryOf(bookId, built.record, { hasCover: !!built.cover, imageCount: built.images.length }), ...extra };
+  batch?.check();
   const now = host.coread();
   now.books.unshift(meta);
-  const active = host.collections().find(collection => collection.id === now.libCollectionId);
+  const active = host.collections().find(collection => collection.id === (batch ? batch.collectionId : now.libCollectionId));
   if (active) { active.bookIds.unshift(bookId); active.updatedAt = Date.now(); }
   host.saveSettings();
   if (built.cover) host.requestCover(bookId);
+  if (batch) return;   // 多本导入：提示与重画留到最后一次做
   host.toast(`${verb}《${meta.title}》：${meta.chapterCount} 章 · ${meta.charCount.toLocaleString()} 字。`, 'success');
   host.renderModal();
 }
@@ -256,8 +262,10 @@ async function buildStoryBook(draft, host, progress) {
  * host: { blobStore, coread(), collections(), saveSettings(), renderModal(), requestCover(id), toast(msg, level), uid(prefix),
  *         popup(wrap, options) → Promise<boolean|结果>, warn(message, error), …（重新导入、补正文另见 qianmu-reader-reimport.js） }
  * opts: { refillBookId }：书目在、本机缺正文时补正文。
+ * opts.batch: { collectionId, tags, check() }：多本导入里的一本——不预览、不提示、不重画，出错直接抛出，由排队的一方汇总；返回 true 或 'duplicate'。
  */
 export async function runReaderImport(file, format, host, opts = {}) {
+  const batch = opts.batch || null;
   let detected = format;
   try {
     if (!detected || detected === 'auto') detected = await detectImportFormat(file);
@@ -266,9 +274,17 @@ export async function runReaderImport(file, format, host, opts = {}) {
     fabProgress(0);
     const bookId = host.uid('book');
     const sha = importClient(host).run('sha256', { blob: file });
+    const knownSha = batch ? await sha : '';
+    if (batch && host.coread().books.some(book => book.srcSha && book.srcSha === String(knownSha).slice(0, 16))) return 'duplicate';
     const prepared = await prepareImport(file, detected, host, bookId);
     fabProgress(null);
     if (!prepared) return false;
+    if (batch) {
+      const { title, author } = prepared.preview, source = await sourceOf(file, detected, sha);
+      const built = await prepared.build({ title, author }, { name: source.name, type: source.type, size: source.size, sha256: source.sha256 });
+      await shelveBook(bookId, built, source, host, { extra: { tags: [...batch.tags] }, batch });
+      return true;
+    }
     const form = await confirmImportPreview(prepared, host);
     if (!form) return true;
     // 书架上有同名的旧格式书：替换（重新导入、对位笔记与记忆）还是另存一本
@@ -286,6 +302,7 @@ export async function runReaderImport(file, format, host, opts = {}) {
     await shelveBook(bookId, built, source, host);
     return true;
   } catch (e) {
+    if (batch) throw e;
     host.warn('import book failed', e);
     host.toast(importErrorText(e, detected), 'error');
     return true;

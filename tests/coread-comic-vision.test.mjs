@@ -59,7 +59,7 @@ assert.deepEqual(mobiComic.images.map((image) => image.mime), ['image/jpeg', 'im
 const accept = /const COREAD_BOOK_ACCEPT = '([^']+)'/.exec(source)?.[1] || '';
 assert.match(accept, /\.epub[\s\S]*\.mobi[\s\S]*\.cbz/, '书架必须接收 EPUB、MOBI 和 CBZ 漫画容器');
 assert.doesNotMatch(accept, /image\/\*|\.jpg|\.png/, '书架不得继续接收散装单图或连续图片');
-assert.doesNotMatch(source, /sd-reader-import-input[^>]*multiple|sd-reader-refill-input[^>]*multiple/, '书籍导入与跨端补全必须一次选择一个电子书容器');
+assert.doesNotMatch(source, /sd-reader-refill-input[^>]*multiple/, '跨端补全必须一次选择一个电子书容器');
 assert.match(source, /comicPages \/ parsed\.chapters\.length >= \.8/, '图片型 EPUB 必须自动进入漫画阅读模式');
 assert.match(source, /!text && parsed\.pageCount && parsed\.images/, '图片型 MOBI 必须自动进入漫画阅读模式');
 assert.match(source, /mode:\s*'comic'[\s\S]*pageCount/, '漫画必须保存独立模式和页数');

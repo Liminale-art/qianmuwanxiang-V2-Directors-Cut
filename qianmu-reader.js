@@ -11,7 +11,8 @@ export { importFormatOf, analyzeTxtImport, resplitTxtImport, txtPreview, buildTx
 export { createReaderImportClient } from './features/reader/qianmu-reader-import-client.js';
 export { tocDisplayRows } from './features/reader/qianmu-reader-units.js';
 export { importPreviewMarkup, readImportPreview, bindImportPreview } from './features/reader/qianmu-reader-import-view.js';
-export { runReaderImport, mountStoryPage } from './features/reader/qianmu-reader-import-flow.js';
+export { runReaderImport, mountStoryPage, fileFingerprint } from './features/reader/qianmu-reader-import-flow.js';
+export { planImportBatch, confirmImportBatch, runImportBatch, importBatchSummary } from './features/reader/qianmu-reader-import-batch.js';
 // S6 重新导入（笔记、读位、记忆按原文对位）与补正文；MOBI／AZW3、FB2、DOCX、HTML、Markdown 的解析按需另载。
 export { runReaderReimport } from './features/reader/qianmu-reader-reimport.js';
 export { readerCleanupDue, cleanupReaderShelf } from './features/reader/qianmu-reader-cleanup.js';
