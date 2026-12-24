@@ -337,7 +337,7 @@ function comicFixture({ pages = 12, current = 0, pagesPerBatch = 3, stored = nul
   let id = 0, clock = 1000;
   const chapters = Array.from({ length: pages }, (_, i) => ({ content: `⟦img:${i + 1}⟧` }));
   const state = { saveOk: true, recordOk: true, failAt: -1, conn: { model: 'vision' }, review: undefined, confirm: true, reply: null, usage: { prompt_tokens: 900, completion_tokens: 120 },
-    cfg: { pagesPerBatch, autoFollow: true, reviewEachBatch: false, sendCurrentPage: false }, stored };
+    cfg: { visionApiProfileId: 'vision', pagesPerBatch, autoFollow: true, reviewEachBatch: false, sendCurrentPage: false }, stored };
   const c = vm.createContext({
     coreadScheduleStage: () => {},
     reader, console, MODULE_NAME: 'fixture', AbortController, Date: { now: () => ++clock }, Promise,
@@ -418,6 +418,17 @@ test('follow-reading describes only pages already read, one batch per trigger, a
   await e.c.coreadComicAuto();
   assert.deepEqual(pagesSent(e.calls).at(-1), [10, 11, 12]);
   assert.equal(e.c.coreadComicVisionBusy, false); assert.equal(e.c.coreadMemoryWrites, 0);
+});
+
+test('following the main API never spends on pages until the user turns the switch on', async () => {
+  const e = comicFixture({ current: 5 });
+  await e.open(); e.state.cfg.visionApiProfileId = '';
+  await e.c.coreadComicAuto();
+  assert.equal(e.calls.length, 0); assert.equal(e.toasts.length, 0);
+  e.state.cfg.autoFollowPicked = true;
+  await e.c.coreadComicAuto();
+  assert.equal(e.calls.length, 1);
+  assert.match(await read('index.js'), /cfg\.autoFollow = cfg\.autoFollowPicked = e\.target\.checked/);
 });
 
 test('follow-reading stays off when disabled, unconfigured, busy or not yet loaded', async () => {
@@ -649,7 +660,7 @@ test('wiring: progress saves trigger follow-reading, the reply can carry the cur
   assert.match(css, /\.sd-reader-dialog-input\.is-assistant \.sd-reader-dialog-page \{ display: none; \}/);
   assert.match(section('callCoreadVisionModel'), /onUsage: opts\.onUsage/); assert.match(section('callCoreadVisionModel'), /if \(state\?\.usage\) opts\.onUsage\?\.\(state\.usage\)/);
   assert.match(proxy, /if \(accumulator\.snapshot\(\)\.usage\) onUsage\?\.\(accumulator\.snapshot\(\)\.usage\)/); assert.match(proxy, /if \(result\.usage\) onUsage\?\.\(result\.usage\)/);
-  assert.match(index, /跟读时自动识图<\/span>\$\{renderMemSwitch\('sd-reader-comic-auto', comicCfg\.autoFollow\)\}/);
+  assert.match(index, /跟读时自动识图<\/span>\$\{renderMemSwitch\('sd-reader-comic-auto', reader\.comicAutoOn\(comicCfg\)\)\}/);
   assert.match(index, /每批先让我看一眼<\/span>\$\{renderMemSwitch\('sd-reader-comic-review-en', comicCfg\.reviewEachBatch\)\}/);
   assert.match(index, /class="sd-reader-mstate sd-reader-comic-stat" data-usage="1"/);
   assert.match(section('renderMemRecordsTab'), /comic && comicRecord \? reader\.renderComicMemoryCards\(/);

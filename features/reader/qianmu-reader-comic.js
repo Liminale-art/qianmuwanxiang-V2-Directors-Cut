@@ -169,6 +169,9 @@ export function planComicBatches({ record, current, pagesPerBatch = 3, hasImage 
   return batches;
 }
 
+/** 要不要自动识图：专门选过识图模型的按开关来；只是跟随千幕主 API 的，要用户亲手打开过才算，免得没选过就花钱。 */
+export const comicAutoOn = config => !!config?.autoFollow && (!!config.visionApiProfileId || config.autoFollowPicked === true);
+
 /** 跟读用：只取「不会再变」的一批——凑满的、被隔开的，或已读到全书最后一页时剩下的零头。 */
 export function nextComicAutoBatch(input = {}) {
   const atEnd = Number(input.total) > 0 && Number(input.current) >= Number(input.total) - 1;

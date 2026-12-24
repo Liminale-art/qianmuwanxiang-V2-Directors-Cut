@@ -247,7 +247,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
     comic: {
       visionApiProfileId: '',       // 漫画识图/对话图片共用的视觉模型：千幕预设 id；'custom'＝memory.vision* 里的自定义接口
       pagesPerBatch: 3,             // 每批识别几页
-      autoFollow: true,             // 跟读：读过的页自动识别
+      autoFollow: true,             // 跟读：读过的页自动识别；没专门选识图模型时，还要 autoFollowPicked（用户亲手打开过）
       reviewEachBatch: false,       // 每批保存前先弹出来给用户看一眼
       sendCurrentPage: false,       // 让书友回复时把当前页的图一并发过去
     },

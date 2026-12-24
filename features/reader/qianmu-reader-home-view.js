@@ -4,7 +4,7 @@
 // 统计＝累计与分析（总数、阅读日历、时段与星期、速度与读完用时、划线笔记、排行、印记、逐年）。两边不重复。印记只有文字。
 // 2026-12-21（用户）：首页与统计页按样图与可读性重排——表盘照收音机样图铺满卡片、月历方格与年月小窗、统计页两栏、
 // 热力格定大小、时段与星期重画、书与书友只露六行、印记排成印章。统计页的小交互由 bindReaderStats 处理。
-import { heatCells, durationText, dayKey, zoneShift } from '../usage/qianmu-usage-tracker.js?v=1.59.724';
+import { heatCells, durationText, dayKey, zoneShift } from '../usage/qianmu-usage-tracker.js?v=1.59.725';
 import { READER_MARKS } from './qianmu-reader-marks.js';
 
 export const READER_PAGES = Object.freeze([
