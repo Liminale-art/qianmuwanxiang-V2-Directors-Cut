@@ -4,11 +4,11 @@ import { renderPromptCardBody, effectiveGuides, withPromptValue, promptValue, pr
   promptFile, readPromptFile, normalizePromptPresets, normalizePromptOverrides, PROMPT_CARD_TABS } from './features/creative/qianmu-prompt-card.js';
 import { renderCreativeSocialCard, bindCreativeSocialEvents, resetCreativeSocialState } from './features/creative/qianmu-creative-social.js?v=1.59.460';
 import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity } from './features/creative/qianmu-creative-contract.js?v=1.59.484';
-import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.726';
+import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.727';
 import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOptions, recentInterludeHint } from './features/creative/qianmu-creative-runtime.js?v=1.59.484';
-import { splitPastimeReply, pastimeCustomCard, pastimeCardFromJson, pastimeFinalNote, pastimePoolEmpty, addPastimeItem, updatePastimeConfig } from './features/creative/qianmu-creative-pastime.js?v=1.59.726';
+import { splitPastimeReply, pastimeCustomCard, pastimeCardFromJson, pastimeFinalNote, pastimePoolEmpty, addPastimeItem, updatePastimeConfig } from './features/creative/qianmu-creative-pastime.js?v=1.59.727';
 import {resolveImageAccountNamespace} from './features/account/qianmu-account-identity.js';
-import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.726';
+import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.727';
 import {createYimuCompanionBridge, offerLinkUpdate, runLink, formatReadLabel} from './qianmu-yimu-companion.js';
 import './features/heart-opening/qianmu-heart-opening.js';
 import {captureForeignAccountOriginals,persistStoryboardGatewayImage,storyboardImageExtension} from './features/storyboard/qianmu-storyboard-result-inbox.js';
@@ -24,7 +24,7 @@ import {attachSettingsPersistence} from './qianmu-settings-persistence.js?v=1.59
 import {createSettingsSidecars} from './qianmu-settings-sidecars.js?v=1.59.529';
 import {createReaderChatSync} from './features/reader/qianmu-reader-chat-sync.js?v=1.59.531';
 import {createTtsFavoritesSync} from './features/tts/qianmu-tts-favorites-sync.js?v=1.59.531';
-import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.726';
+import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.727';
 import {createReaderNotesSync} from './features/reader/qianmu-reader-notes-sync.js';
 import {readerBookTraces, readerDeletePrompt} from './features/reader/qianmu-reader-delete.js';
 import {scheduleQianmuIdlePreload} from './qianmu-idle-preload.js?v=1.59.484';
@@ -37,15 +37,15 @@ import {readBuiltinFont} from './features/font/qianmu-font-builtins.js';
 import {scanTtsFloor,followTextOrder} from './features/tts/qianmu-tts-floor-ui.js?v=1.59.484';
 import {clearRichProseRuns,proseLayoutTargets,prepareRichProseRuns,clearProseBreakMarks,changedProseRoots,syncDropCap,markProseBreaks,markDropCaps,clearDropCapInk,syncProseInk} from './features/prose/qianmu-prose-rich-compat.js?v=1.59.414';
 import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from './features/quick-wheel/qianmu-hive-commands.js?v=1.59.477';
-import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.726';
-import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.726';
-import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.726';
-import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.726';
-import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.726';
-import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.726';
-import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.726';
+import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.727';
+import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.727';
+import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.727';
+import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.727';
+import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.727';
+import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.727';
+import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.727';
 import { modelCacheText } from './features/model/qianmu-model-response.js?v=1.59.452';
-import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.726';
+import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.727';
 import {renderQianmuStMenuEntry} from './qianmu-st-menu-entry.js?v=1.59.484';
 import {QIANMU_DETACHED_OWNED_SELECTOR,isQianmuOwnedDockDescriptor} from './features/quick-wheel/qianmu-hive-ownership.js';
 import {watchDockCompanions} from './features/quick-wheel/qianmu-quick-dock-companion.js';
@@ -77,21 +77,21 @@ import { createDirectorNavigation } from './features/director/qianmu-director-na
 import { createDirectorHostState } from './features/director/qianmu-director-host-state.js';
 import { createDirectorAutoRefresh } from './features/director/qianmu-director-auto-refresh.js';
 import { captureDirectorSaveSnapshot, confirmDirectorSave } from './features/director/qianmu-director-save-confirmation.js';
-import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair, ledgerUserPatch, normalizeLedger, storyRows, currentLedger, ledgerAnchor } from './features/director/qianmu-director-ledger.js?v=1.59.726';
-import { currentLongLine, longLineDue, longLineStageDue, parseLongLine, recordLongLine, longLineMarkStale, longLineVolumeText, longLinePromptSegment, longLineMessages, renderLongLineRow, personLongLine, LONGLINE_EVERY } from './features/director/qianmu-director-longline.js?v=1.59.726';
-import { ledgerWindow, renderLedgerGroups } from './features/director/qianmu-director-window.js?v=1.59.726';
-import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.726';
-import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.726';
+import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair, ledgerUserPatch, normalizeLedger, storyRows, currentLedger, ledgerAnchor } from './features/director/qianmu-director-ledger.js?v=1.59.727';
+import { currentLongLine, longLineDue, longLineStageDue, parseLongLine, recordLongLine, longLineMarkStale, longLineVolumeText, longLinePromptSegment, longLineMessages, renderLongLineRow, personLongLine, LONGLINE_EVERY } from './features/director/qianmu-director-longline.js?v=1.59.727';
+import { ledgerWindow, renderLedgerGroups } from './features/director/qianmu-director-window.js?v=1.59.727';
+import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.727';
+import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.727';
 import { createChatWriteGuard } from './features/chat/qianmu-chat-write-guard.js?v=1.59.477';
 import { forgetChatSettings, renameChatSettings } from './features/chat/qianmu-chat-scoped-settings.js?v=1.59.527';
 import { createChatSaveFollowup } from './features/chat/qianmu-chat-save-followup.js?v=1.59.521';
-import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.726';
+import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.727';
 import { createApiQuick } from './features/api-quick/qianmu-api-quick.js';
 import { sceneTurns, canContinue, buildContinueMessages, flattenContinueMessages, renderTheaterTurns, lengthLine, normalizeWordCount, THEATER_TURN_INPUT_LIMIT } from './features/theater/qianmu-theater-continue.js';
 import { ensureToastLiquid } from './qianmu-toast-liquid.js';
-import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.726';
-import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.726';
-import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.726';
+import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.727';
+import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.727';
+import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.727';
 // Refresh only pure world labels; stateful helpers (notably uid) retain their shared module identity.
 import { heatTier, geoRelationLabel } from './qianmu-storyboard-utils.js?v=1.59.456';
 import { stCurrentPresetName, stCurrentPresetEntries, stPresetNames, stPresetEntries, stWorldBookEntries, stWorldBookNames, groupPresetNames } from './qianmu-st-context-sources.js?v=1.59.450';
@@ -122,7 +122,7 @@ import { createConfigUndoAction } from './features/config/qianmu-config-undo-act
 import { preserveCapturedPlanArchives, preserveCapturedSnapshotArchives } from './qianmu-plan-archive-write.js';
 import {migrateGallerySnapshots} from './features/gallery/qianmu-gallery-snapshot-migration.js';
 import {createGalleryShotReader} from './features/gallery/qianmu-gallery-shot-reader.js';
-import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.726';
+import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.727';
 import { createStorageCleanupSession } from './features/storage/qianmu-storage-cleanup-session.js';
 import { readQianmuLatestRelease, showQianmuUpdateGuide } from './qianmu-release-version.js';
 import { storyboardTagContent, storyboardTagText, validateStoryboardTagContent, createStoryboardTagIndex, searchStoryboardTags } from './features/storyboard/qianmu-tags.js';
@@ -237,8 +237,8 @@ import {
   ttsProviderHasCredentials,
   ttsProviderSupports,
 } from './features/tts/qianmu-tts-providers.js';
-import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.726';
-import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.726';
+import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.727';
+import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.727';
 import * as blobStore from './qianmu-blobstore.js';
 import {
   clearTemporaryQianmuNotes,
@@ -277,7 +277,7 @@ import {
 import { createStModelProxy } from './features/model/qianmu-st-model-proxy.js?v=1.59.484';
 import { ownFetch } from './features/model/qianmu-own-fetch.js'; // at load: keeps the fetch from before later extensions wrap it
 import { resolveApiRoot } from './features/model/qianmu-model-compat.js?v=1.59.484';
-import { embedTexts, rerankDocuments, createRetrievalRelay, rerankEndpoint } from './features/model/qianmu-retrieval-compat.js?v=1.59.726';
+import { embedTexts, rerankDocuments, createRetrievalRelay, rerankEndpoint } from './features/model/qianmu-retrieval-compat.js?v=1.59.727';
 import {
   normalizeOpenAIImageCompatibility,
   parseOpenAICompatibleHeaders,
@@ -373,7 +373,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.726';
+const VERSION = '1.59.727';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -627,7 +627,7 @@ const featureRuntime = createFeatureRuntime({
   },
   notesLiveEditor: {
     label: '便笺编辑器', intent: '.sd-detached-notes-entry, .sd-note-select, .sd-note-new',
-    load: () => import('./features/notes/qianmu-notes-live-editor.js?v=1.59.726'),
+    load: () => import('./features/notes/qianmu-notes-live-editor.js?v=1.59.727'),
   },
   readerCore: {
     label: '伴读解析器', intent: '.sd-coread-shortcut',
@@ -25033,7 +25033,8 @@ function coreadComicConfig() {
   const comic = c.comic;
   if (typeof comic.visionApiProfileId !== 'string') comic.visionApiProfileId = '';
   comic.pagesPerBatch = Math.max(1, Math.min(8, Math.round(Number(comic.pagesPerBatch) || 3)));
-  comic.autoFollow = comic.autoFollow !== false;
+  comic.batchSummary = comic.batchSummary === true;
+  comic.liveFollow = comic.liveFollow === true;
   return comic;
 }
 
@@ -27721,6 +27722,8 @@ let coreadComicFill = null;                    // 「补齐」进行中：{ stop
 let coreadComicWrite = Promise.resolve();      // 漫画页稿的写入队列
 let dialogBusy = false;          // 伴读对话忙碌态（独立 lane）
 let dialogAbort = null;          // 伴读对话中止句柄
+let dialogAuto = false;          // 这次生成是书友主动开口
+let readerProactive = null;      // 书友主动开口的计时（开书时建，关书时停）
 let dialogGenToken = 0;          // 生成令牌：切书/关阅读使旧回调失效
 
 // 从 IndexedDB 载入当前「聊天×书」的会话到缓存（缺则空）。coreadOpenBook 后异步调用。
@@ -27848,7 +27851,8 @@ function lastFriendBatchRange(msgs) {
   while (end >= 0 && msgs[end].role !== 'friend') end--;   // 跳过尾部非 friend（正常不该有，防御）
   if (end < 0) return null;
   let start = end;
-  while (start - 1 >= 0 && msgs[start - 1].role === 'friend') start--;
+  // 主动开口的那批自成一批，不和紧挨着的上一批并在一起
+  while (start - 1 >= 0 && msgs[start - 1].role === 'friend' && msgs[start - 1].opener?.id === msgs[start].opener?.id) start--;
   return { start, end };
 }
 
@@ -28088,6 +28092,7 @@ function coreadRefreshAssistantPanel() {
   const portal = document.getElementById('sd-reader-portal');
   if (!portal || !readerView) return;
   const assistantMode = !!readerView.assistantOpen;
+  coreadSyncUnread();
   const body = portal.querySelector('.sd-reader-dtab-chat');
   if (body) {
     body.classList.toggle('sd-reader-assistant-body', assistantMode);
@@ -28164,6 +28169,7 @@ function coreadSetReaderActivePanel(panelName = '', { keepBar = false } = {}) {
     if (stage.dataset.readerPanel !== (active || 'none')) stage.dataset.readerPanel = active || 'none';
     stage.classList.toggle('sd-reader-bar-hidden', readerView.barHidden);
   }
+  coreadSyncUnread();
   portal?.querySelectorAll('.sd-reader-panel[data-reader-panel]').forEach((panel) => {
     const isActive = panel.dataset.readerPanel === active;
     panel.classList.toggle('open', isActive);
@@ -28188,6 +28194,7 @@ function coreadSetReaderActivePanel(panelName = '', { keepBar = false } = {}) {
 
 function coreadOpenAssistant(quote = '') {
   if (!readerView) return;
+  if (dialogBusy && dialogAuto) coreadStopDialog();   // 两边共用一块对话区：主动开口让位
   readerView.assistantOpen = true;
   readerView.dialogTab = 'chat';
   // 移动端选区工具消失后的合成 click 可能落到底栏；短锁只拦这一次幽灵点击。
@@ -28383,26 +28390,6 @@ function coreadComicPageImageNumber(chapter) {
   return match ? Number(match[1]) : 0;
 }
 
-async function coreadConfirmComicSummary(label, summary, keywords) {
-  const context = ctx();
-  const Popup = context.Popup;
-  if (Popup && context.POPUP_TYPE) {
-    try {
-      const wrap = document.createElement('div');
-      wrap.className = 'sd-reader-comic-review';
-      wrap.innerHTML = `<h3>${htmlEscape(label)}</h3><textarea class="sd-reader-comic-review-text" rows="10">${htmlEscape(summary)}</textarea><label>关键词<input class="sd-reader-comic-review-keys" value="${htmlEscape((keywords || []).join('、'))}"></label>`;
-      const popup = new Popup(wrap, context.POPUP_TYPE.CONFIRM, '', { okButton: '保存文字稿', cancelButton: '取消' });
-      const result = await popup.show();
-      if (result !== true && String(result) !== '1') return null;
-      const text = String(wrap.querySelector('.sd-reader-comic-review-text')?.value || '').trim();
-      const keys = uniqueClean(String(wrap.querySelector('.sd-reader-comic-review-keys')?.value || '').split(/[,，、\s]+/).filter(Boolean)).slice(0, 8);
-      return text ? { summary: text, keywords: keys } : null;
-    } catch (_) {}
-  }
-  const text = await coreadPromptText(label, '确认或修改这段漫画视觉文字稿', summary);
-  return text ? { summary: text, keywords: keywords || [] } : null;
-}
-
 // ── 漫画识图 ──
 // 逐页画面稿、分段总结、人物表按书存一份（键 comic::书，与伴读对话同仓、随账户同步）；记忆切片仍按书友×人设分桶。
 // 识图花钱：页稿先落盘，存住才算数；各书友的切片一律由存好的分段总结补建，不再调模型。
@@ -28502,7 +28489,7 @@ async function coreadComicBackfill({ final = false } = {}) {
 
 // 识别一批（from–to 为页下标，闭区间，调用方保证不越过当前页）。
 // redo＝覆盖已有的那一段：页稿整段替换，本书友原有的那条切片跟着改写。
-async function coreadComicDescribe(batch, { review = coreadComicConfig().reviewEachBatch, redo = false } = {}) {
+async function coreadComicDescribe(batch, { redo = false } = {}) {
   const view = readerView, cache = readerContentCache, bookId = view?.bookId, meta = coreadBookMeta(bookId) || {};
   if (!cache?.comic || coreadComicVisionBusy) return { ok: false, reason: COREAD_MEMORY_BUSY };
   const stale = () => readerView?.bookId !== bookId || readerContentCache !== cache;
@@ -28523,13 +28510,8 @@ async function coreadComicDescribe(batch, { review = coreadComicConfig().reviewE
     if (stale() || controller.signal.aborted) return { ok: false, aborted: true };
     let parsed = null;
     try { parsed = extractJson(reply); } catch (_) {}
-    let result = reader.parseComicVisionReply(parsed, { from: batch.from, to: batch.to, title: meta.title, salvaged: parsed ? '' : coreadSalvageSummary(reply) });
+    const result = reader.parseComicVisionReply(parsed, { from: batch.from, to: batch.to, title: meta.title, salvaged: parsed ? '' : coreadSalvageSummary(reply) });
     if (!result) return { ok: false, reason: '识图模型没有返回有效内容' };
-    if (review) {
-      const reviewed = await coreadConfirmComicSummary(`第 ${batch.from + 1}${batch.to > batch.from ? `–${batch.to + 1}` : ''} 页`, result.summary, result.keywords);
-      if (!reviewed || stale()) return { ok: false, aborted: true, cancelled: !reviewed };
-      result = { ...result, ...reviewed };
-    }
     const now = Date.now();
     if (!await coreadComicCommit((record) => reader.applyComicBatch(record, batch, result, { now, images: imageUrls.length, usage }))) return { ok: false, reason: COREAD_SAVE_FAILED };
     if (stale()) return { ok: false, aborted: true };
@@ -28554,7 +28536,7 @@ async function coreadComicDescribe(batch, { review = coreadComicConfig().reviewE
   }
 }
 
-// 跟读：每次存阅读进度时触发，最多识别一批已读而未建稿的页，绝不看当前页之后。
+// 按批次识图并总结：每次存阅读进度时触发，最多识别一批已读而未建稿的页，绝不看当前页之后。
 // 自动识别失败一次后，本次打开不再自动重试（避免反复花钱），手动按钮照常可用。
 async function coreadComicAuto() {
   const view = readerView;
@@ -28563,14 +28545,12 @@ async function coreadComicAuto() {
     if (readerView === view && !view.comicSaveWarned) { view.comicSaveWarned = true; toast('漫画记忆没能存进本机，已读页的记忆这次没补上；请重新打开这本书。', 'warning'); }
     return;
   }
-  if (readerView !== view || view.comicAutoOff || !reader.comicAutoOn(coreadComicConfig())) return;
+  if (readerView !== view || view.comicAutoOff || !coreadComicConfig().batchSummary) return;
   const batch = reader.nextComicAutoBatch(coreadComicPlanInput());
   if (!batch || coreadDistilling || coreadMemoryWrites || coreadComicVisionBusy) return;
   if (!coreadVisionApiConn()) return;   // 没选识图模型就只看漫画，不提示
   const result = await coreadComicDescribe(batch);
   if (!result.ok && !result.aborted) { view.comicAutoOff = true; toast(`漫画识图失败：${result.reason}`, 'warning'); }
-  // 校对时点了取消：本次打开不再自动识别，免得下次存进度又对同一批发请求（每次都要花钱）；手动「补齐」照常可用。
-  else if (result.cancelled) { view.comicAutoOff = true; toast('已跳过这一批，本次打开不再自动识图；需要时用「补齐」继续。', 'info'); }
 }
 
 // 把读到当前页为止还没建稿的页逐批补齐：遇到第一批失败就停，已成功的保留；可随时停止。
@@ -28666,7 +28646,7 @@ async function coreadAppendUserMessage(text, imageIds = []) {
 
 // 生成：把「末尾连续的 user 消息」（本轮攒的）作为语境，让书友回复一整批气泡（逐条浮现·去引号·[min,max] 条）。
 // isReroll=true：重生成模式，先把最新 friend 批删掉，再用其之前的末尾 user 群重新生成。
-async function coreadGenerateReply(isReroll = false) {
+async function coreadGenerateReply(isReroll = false, auto = null) {
   if (dialogBusy || !readerView) return;
   if (!readerDialog.loaded || readerDialog.bucket !== coreadDialogBucket(readerView.bookId)) { toast('伴读档案正在载入，请稍候。', 'info'); return; }
   const preparingView = readerView, preparingDialog = readerDialog, preparingToken = dialogGenToken;
@@ -28697,19 +28677,22 @@ async function coreadGenerateReply(isReroll = false) {
   let s = msgs.length - 1;
   while (s >= 0 && msgs[s].role === 'user') s--;
   const pendingUsers = msgs.slice(s + 1);   // 末尾连续 user 群
-  if (!pendingUsers.length) { putBack(); toast(isReroll ? '这批回复前没有你的消息，无法重新生成。' : '先发一句话，再点生成让书友回复。', 'info'); return; }
+  const opener = auto || rerolled?.removed[0]?.opener || null;   // 书友主动开口（或重新生成那一批）：没有用户的话也能说
+  if (!pendingUsers.length && !opener) { putBack(); toast(isReroll ? '这批回复前没有你的消息，无法重新生成。' : '先发一句话，再点生成让书友回复。', 'info'); return; }
 
   // 组装上下文（防剧透滑窗 + 取材 + 身份人设 + 记忆召回）
   // 召回查询＝本轮 user 消息 + 用户设定数量的近期对话（伴读/主线共用同一扫描窗口）。
   const recallScanN = Math.max(1, Number(coreadMemory().recallScanMessages) || 8);
   // 按时间先后拼：向量与重排的查询过长时只取末尾，刚说的话必须在最后。
-  const recallQuery = [...msgs.slice(Math.max(0, s + 1 - recallScanN), s + 1), ...pendingUsers].map((x) => x.text || '').join(' ');
+  const recallQuery = [...msgs.slice(Math.max(0, s + 1 - recallScanN), s + 1), ...pendingUsers].map((x) => x.text || '').concat(opener?.label || []).join(' ');
   const assembled = await buildCompanionContext(bookId, recallQuery);
   if (readerView !== preparingView || readerDialog !== preparingDialog || dialogGenToken !== preparingToken) { putBack(); return; }
-  if (!assembled) { putBack(); toast('无法读取正文，先在阅读器打开这本书。', 'warning'); return; }
+  if (auto && (dialogBusy || msgs.length !== s + 1 + pendingUsers.length)) return;   // 组装期间用户先说了话
+  if (!assembled) { putBack(); if (!auto) toast('无法读取正文，先在阅读器打开这本书。', 'warning'); return; }
 
   const token = ++dialogGenToken;
   dialogBusy = true;
+  dialogAuto = !!auto;
   dialogAbort = new AbortController();
   coreadSyncDialogButtons();
 
@@ -28733,8 +28716,8 @@ async function coreadGenerateReply(isReroll = false) {
   const dialogSystemPrompt = `${assembled.systemPrompt}\n\n${COREAD_DIALOG_OUTPUT_PROTOCOL}`;
   const userPrompt = [
     transcript ? `【最近的对话】\n${transcript}` : '',
-    `【${names.user}刚说（可能是分几句一起说的，一并回应）】\n${pendingText}`,
-    `\n（就着上面的话接下去，随口、直接，别兜圈子问「你觉得呢」「还想说啥」。用${rangeHint}句话回，一句一行，就是你本人在发消息。真人聊天不会每轮都抛问号回来。`,
+    ...(!pendingUsers.length ? [reader.proactiveCue(opener, names.user, rangeHint)] : [`【${names.user}刚说（可能是分几句一起说的，一并回应）】\n${pendingText}`,
+    `\n（就着上面的话接下去，随口、直接，别兜圈子问「你觉得呢」「还想说啥」。用${rangeHint}句话回，一句一行，就是你本人在发消息。真人聊天不会每轮都抛问号回来。`]),
     `【聊天体·铁律】这是即时消息，不是写文章：绝对不要用破折号（——、—）、引号（「」『』""''）、书名号以外的书面符号，也不要省略号连用成文艺腔；不要旁白、不要动作神态描写。就像发微信一样短句、口语、直给，一句一行。）`,
   ].filter(Boolean).join('\n');
 
@@ -28761,22 +28744,26 @@ async function coreadGenerateReply(isReroll = false) {
       const blob = await blobStore.getReaderImage(bookId, n);
       if (blob) imageUrls.push(await coreadVisionDataUrl(blob));
     }
-    // 「带上当前页」：把正在看的这页图一并发给书友，并说明最后一张图就是当前页；没有识图模型时说一次，照常只发文字。
-    let pageAttached = false;
-    if (coreadBookMeta(bookId)?.mode === 'comic' && coreadComicConfig().sendCurrentPage && imageUrls.length < 8) {
+    // 实时跟读：开口这一刻把正在看的页（和紧挨着、还没识别的前几页）一并发给书友，翻得多快都不用追。没有识图模型时说一次，照常只发文字。
+    let pageNote = '';
+    if (coreadBookMeta(bookId)?.mode === 'comic' && coreadComicConfig().liveFollow) {
       if (coreadVisionApiConn()) {
-        const page = await blobStore.getReaderImage(bookId, coreadComicPageImageNumber(readerContentCache?.chapters?.[preparingView.chapterIndex]));
-        if (page) { imageUrls.push(await coreadVisionDataUrl(page)); pageAttached = true; }
+        const plan = coreadComicPlanInput(), sent = [];
+        for (const index of reader.comicLivePages(plan, 8 - imageUrls.length)) {
+          const page = await blobStore.getReaderImage(bookId, coreadComicPageImageNumber(readerContentCache?.chapters?.[index]));
+          if (page) { imageUrls.push(await coreadVisionDataUrl(page)); sent.push(index + 1); }
+        }
+        if (token !== dialogGenToken) return;
+        pageNote = reader.comicLiveNote(sent, plan.current + 1);
       } else if (!preparingView.comicPageHinted) { preparingView.comicPageHinted = true; toast('没有可用的识图模型，这次只发文字。', 'info'); }
     }
     const reply = imageUrls.length
-      ? await callCoreadVisionModel(dialogSystemPrompt, pageAttached ? `${userPrompt}
-
-（最后一张图是你们正在看的这一页。）` : userPrompt, imageUrls, { onDelta, controller: dialogAbort })
+      ? await callCoreadVisionModel(dialogSystemPrompt, `${userPrompt}${pageNote}`, imageUrls, { onDelta, controller: dialogAbort })
       : await callCoreadDialogModel(dialogSystemPrompt, userPrompt, { onDelta, onReasoning, controller: dialogAbort });
     if (token !== dialogGenToken) return;   // 已切书/关阅读/停止 → 丢弃
     const parsed = parseCoreadDialogOutput(reply, false);
     const thought = [...new Set([providerThought, parsed.thought].map(coreadCleanThoughtText).filter(Boolean))].join('\n\n').slice(0, 16000);
+    if (auto && !parsed.lines.length && !stripDialogQuotes(parsed.reply)) throw new Error('模型没有返回内容');
     const finalText = stripDialogQuotes(parsed.reply) || '（书友没有回应）';
     // 拆句成多条气泡（按句号/问号/感叹号/省略号/分号/换行 拆），每句再去引号
     const sentences = parsed.lines.length
@@ -28803,7 +28790,8 @@ async function coreadGenerateReply(isReroll = false) {
       await new Promise((r) => setTimeout(r, Math.min(1100, 520 + finalSentences[i].trim().length * 14)));
       if (token !== dialogGenToken) { clearTyping(); return; }
       clearTyping();
-      readerDialog.messages.push({ id: uid('rdm'), role: 'friend', text: finalSentences[i].trim(), thought: i === 0 ? thought : '', ts: Date.now() });
+      readerDialog.messages.push({ id: uid('rdm'), role: 'friend', text: finalSentences[i].trim(), thought: i === 0 ? thought : '', ts: Date.now(), ...(opener ? { opener } : {}) });
+      if (auto && i === 0) coreadFriendSpoke();
       rerolled = null;   // 新回复已经出来了，旧的不再放回
       if (body) { body.innerHTML = renderReaderDialogMessages(); applyQianmuIcons(body); scrollDialogToBottom(); }   // 新气泡为 :last-child → CSS 单独淡入上滑
       await coreadSaveDialog();
@@ -28814,7 +28802,9 @@ async function coreadGenerateReply(isReroll = false) {
       readerDialog.messages = readerDialog.messages.filter((m) => m.id !== friendMsg.id);
       const kept = putBack();
       if (body) { body.innerHTML = renderReaderDialogMessages(); applyQianmuIcons(body); scrollDialogToBottom(); }
-      toast(`伴读对话生成失败：${coreadExplainError(error)}${kept ? '；原回复已放回' : ''}`, 'warning');
+      // 主动开口失败一次，这次打开就不再自己开口，免得反复花钱
+      if (auto) { preparingView.proactiveOff = true; toast(`书友主动开口失败，这次打开不再尝试：${coreadExplainError(error)}`, 'warning'); }
+      else toast(`伴读对话生成失败：${coreadExplainError(error)}${kept ? '；原回复已放回' : ''}`, 'warning');
       await coreadSaveDialog();
     }
   } finally {
@@ -28824,7 +28814,7 @@ async function coreadGenerateReply(isReroll = false) {
       if (putBack()) void coreadSaveDialog();
     }
     if (token === dialogGenToken) {
-      dialogBusy = false;
+      dialogBusy = dialogAuto = false;
       dialogAbort = null;
       coreadSyncDialogButtons();
       // 自动蒸馏：本批回复落定后后台尝试（够阈值才真跑·不阻塞对话·失败静默）
@@ -28838,6 +28828,47 @@ async function coreadGenerateReply(isReroll = false) {
   }
 }
 
+// ── 书友主动开口（时机、间隔、提示语与设定卡在 features/reader/qianmu-reader-proactive.js）──
+function coreadProactiveConfig() {
+  const cp = coreadCompanion();
+  return cp.proactive = reader.normalizeProactive(cp.proactive);
+}
+
+// 此刻能不能开口：'later'＝过会再看（页面没露面、正在打字、开着伴读中心或小助手），'no'＝这次作罢。
+function coreadProactiveReady() {
+  const view = readerView, portal = document.getElementById('sd-reader-portal');
+  if (!view || view.proactiveOff || !portal || !coreadCompanionCharacter()) return 'no';
+  if (coreadBookMeta(view.bookId)?.mode === 'comic' && !coreadComicConfig().liveFollow
+    && !(readerContentCache?.comic && reader.comicStatus(readerContentCache.comic, view.chapterIndex).described)) return 'no';   // 书友什么都没看到，无话可说
+  const morePage = portal.querySelector('.sd-reader-morepage');
+  return document.hidden || dialogBusy || coreadIdentitySwitchBusy || view.assistantOpen || coreadPendingChatImages().length || (morePage && !morePage.hidden)
+    || portal.querySelector('.sd-reader-dialog-ta')?.value?.trim() || !readerDialog.loaded || readerDialog.bucket !== coreadDialogBucket(view.bookId) ? 'later' : 'yes';
+}
+
+function coreadStartProactive() {
+  readerProactive?.stop();
+  readerProactive = reader.createProactive({
+    config: coreadProactiveConfig, messages: () => readerDialog.messages, ready: coreadProactiveReady,
+    speak: (opener) => coreadGenerateReply(false, opener),
+  });
+}
+
+// 书友主动说了第一句：没在看对话就亮起来，选了提示音就响一声。
+function coreadFriendSpoke() {
+  if (!readerView) return;
+  readerView.friendUnread = true;
+  coreadSyncUnread();
+  const cfg = coreadProactiveConfig();
+  if (cfg.sound) void chatRingtone.playChoice(cfg.sound, cfg.volume);
+}
+
+function coreadSyncUnread() {
+  if (!readerView) return;
+  if (readerView.activePanel === 'dialog' && !readerView.assistantOpen && readerView.dialogTab !== 'voice') readerView.friendUnread = false;
+  const stage = document.querySelector('#sd-reader-portal .sd-reader-stage'), on = !!readerView.friendUnread;
+  if (stage && stage.classList.contains('sd-reader-unread') !== on) stage.classList.toggle('sd-reader-unread', on);
+}
+
 // 若伴读记忆面板正开在「记忆记录」tab，重渲（自动蒸馏出新切片后刷新列表）。
 function refreshMoreIfRecords() {
   if (coreadMemory().moreTab === 'records') rerenderMoreIfOpen();
@@ -28847,7 +28878,7 @@ function refreshMoreIfRecords() {
 function coreadStopDialog() {
   dialogGenToken++;   // 使旧回调与 finally 失效
   try { dialogAbort?.abort(); } catch (_) {}
-  dialogBusy = false;
+  dialogBusy = dialogAuto = false;
   dialogAbort = null;
   // 清占位：等模型时的空 friend 气泡（渲染成三点动态）+ 逐条浮现时插入的 typing 气泡。
   // 停止后 token 已自增·原 catch/finally 的 token 相等判定不成立不会清·故此处主动清，暂停即消失（不必重开对话框）。
@@ -29988,6 +30019,7 @@ async function coreadOpenBook(bookId, { isCurrent = () => true } = {}) {
     sessionStart: nowMs(), assistantOpen: false, pendingChatImages: [], panelInputBlockedUntil: 0, returnTab,
     notes: null, notesLoaded: false,
   };
+  coreadStartProactive();
   saveSettings();
   void coreadLoadReaderNotes(readerView);
   readerLog?.open(bookId, { pal: ch && avatar ? { key: avatar, name: ch.name || ch.data?.name || '' } : null, pos: coreadReadPos() });
@@ -30009,6 +30041,7 @@ function coreadCloseReader() {
   focusClockPauseForReadingExit();
   coreadOpenRequestId++;
   const returnTab = readerView?.returnTab === 'focus' ? 'focus' : 'coread';
+  readerProactive?.stop();
   coreadStopDialog();     // 中止在途生成，弃旧回调
   coreadStopAssistant(false);
   coreadClearPendingChatImages();
@@ -30313,6 +30346,7 @@ function coreadCreateBookView() {
 // 翻页跨进相邻单元、滚动接上下一章时 start.ch 会变：外壳原地换章名与目录。末字可能已在下一单元（seenCh）。
 function coreadReaderLocated(loc) {
   if (!readerView) return;
+  readerProactive?.moved(reader.finishedChapter({ cache: readerContentCache, comic: coreadBookMeta(readerView.bookId)?.mode === 'comic', prev: { ch: readerView.chapterIndex, seenCh: readerView.seenCh, seenTo: readerView.seenTo }, loc }));
   if (loc.start.ch !== readerView.chapterIndex) { readerView.chapterIndex = loc.start.ch; coreadPaintReaderShell(); }
   readerView.offset = loc.start.off; readerView.seenTo = loc.end.off; readerView.seenCh = loc.end.ch;
   const pages = document.querySelector('#sd-reader-portal .sd-reader-prog-pages'); if (pages) pages.textContent = loc.pages > 1 ? `${loc.page + 1} / ${loc.pages}` : '';
@@ -30611,11 +30645,11 @@ function buildReaderStage() {
   const focusLinked = focusState.activity === 'reading' && (focusState.status === 'idle' ? focusState.bookId === meta.id : focusState.sessionBookId === meta.id);
   const focusRunning = focusLinked && focusState.status !== 'idle', widthRem = coreadReaderType().contentWidthRem;
   return reader.renderReaderStageView({
-    activePanel, barHidden: !!(readerView.barHidden || activePanel), pinned: !!readerView.dialogPinned, comicMode,
+    activePanel, unread: !!readerView.friendUnread, barHidden: !!(readerView.barHidden || activePanel), pinned: !!readerView.dialogPinned, comicMode,
     paperId: paperTone?.id || '', paperVars: readerPaperVars(c, meta), drawerH: Math.max(180, Math.min(520, c.dialogHeight || 300)), listDrawerH: Math.max(220, Math.min(620, c.drawerHeight || 320)),
     bookmarked: notesSource.notes.some((n) => n.kind === 'bookmark' && n.ch === ci), title: coreadZh(cache.chapters[ci]?.title || meta.title),
     focusLinked, focusRunning, focusMiniText: focusRunning ? focusClockFormat(focusClockRemainingMs(focusState)) : '专注',
-    comicPageAnalyzed: comicMode && !!cache.comic && reader.comicStatus(cache.comic, ci).currentDescribed, comicBusy: coreadComicVisionBusy, comicSendPage: comicMode && coreadComicConfig().sendCurrentPage,
+    comicPageAnalyzed: comicMode && !!cache.comic && reader.comicStatus(cache.comic, ci).currentDescribed, comicBusy: coreadComicVisionBusy,
     bodyPad: widthToPad(widthRem), widthRem, ci, total, hlColor: sanitizeHexColor(c.hlColor) || '#d8a657',
     dTab: readerView.dialogTab === 'voice' ? 'voice' : 'chat', assistantMode, assistantBusy: readerAssistantBusy, dialogBusy, tipSeen: !!c.dialogTipSeen, quote: readerAssistant.quote || '',
     pct: Math.max(0, Math.min(100, meta.progress || 0)), duration: formatReadDuration(meta.readMs),
@@ -30684,7 +30718,7 @@ function renderSummaryApiCard(m) {
     </div>`;
 }
 
-// 识图模型的自定义接口：与向量／重排卡同一套行，嵌在「漫画与图片」卡里。
+// 识图模型的自定义接口：与向量／重排卡同一套行，嵌在「漫画·自动识图」卡里。
 function renderVisionApiFields(m) {
   return `<div class="sd-reader-vision-api">
           ${renderMemProfileRow('vision', m)}
@@ -30713,7 +30747,7 @@ function renderCoreadSpoilerGuard(m) {
 const COREAD_GUIDE_STEPS = [
   { tab: 'api', target: 'api', icon: 'fa-plug-circle-check', title: '连接模型接口', text: '先确认对话 API。可直接跟随 SillyTavern 当前连接，也可选择千幕预设方案；总结、向量与重排按需配置。' },
   { tab: 'api', target: 'assistant', icon: 'fa-lightbulb', title: '配置幕伴小助手', text: '幕伴小助手与角色书友分开。可从千幕 API 预设中单独选模型，并决定历史只留本次页面、随书保存，或关闭阅读即清空；阅读时可从对话输入框左侧切换，也可选中文字直接提问。' },
-  { tab: 'api', target: 'comic', icon: 'fa-images', title: '启用漫画与图片', text: '选择支持看图的识图模型。读漫画时，读过的页会自动识别并记入伴读档案。桌面双击发送键、触屏从发送键上滑即可发图片。' },
+  { tab: 'api', target: 'comic', icon: 'fa-images', title: '漫画·自动识图', text: '选择支持看图的识图模型，再打开「按批次识图并总结」或「实时跟读」；都不开就只看漫画。桌面双击发送键、触屏从发送键上滑即可发图片。' },
   { tab: 'setup', target: 'context', icon: 'fa-link', title: '确认正文联动', text: '设置伴读参考最近多少层正文聊天。身份会自动跟随当前角色与用户，无需重复填写。' },
   { tab: 'setup', target: 'sources', icon: 'fa-layer-group', title: '选择伴读取材', text: '按需勾选世界书和预设条目。防全知剧透会继续按阅读水位隔离尚未读到的内容。' },
   { tab: 'records', target: 'dialog-summary', icon: 'fa-comments', title: '整理伴读记忆', text: '对话和正文都能自动总结，开关在档案卡上，频率在「总结设置」里；手动总结适合补整指定区间，重叠时会先提醒再替换。记忆攒够设定条数会自动合成阶段总结，原记忆保留。' },
@@ -30813,7 +30847,7 @@ function renderCompanionMoreBody() {
         </div>
       </details>
       <details class="sd-reader-mcard sd-reader-comic-settings${coreadGuideTargetClass('comic')}" data-keep-open="comic"${guide?.target === 'comic' || coreadOpenCards.has('comic') ? ' open' : ''}>
-        <summary class="sd-reader-mcard-head"><i class="fa-solid fa-images"></i> 漫画与图片</summary>
+        <summary class="sd-reader-mcard-head"><i class="fa-solid fa-images"></i> 漫画·自动识图</summary>
         <label class="sd-reader-mlab">识图模型</label>
         <select class="sd-reader-minput sd-reader-comic-profile">
           <option value="">跟随千幕当前API设置</option>
@@ -30821,10 +30855,10 @@ function renderCompanionMoreBody() {
           <option value="${COREAD_VISION_CUSTOM}"${comicCfg.visionApiProfileId === COREAD_VISION_CUSTOM ? ' selected' : ''}>自定义</option>
         </select>
         ${comicCfg.visionApiProfileId === COREAD_VISION_CUSTOM ? renderVisionApiFields(m) : ''}
-        <label class="sd-reader-mlab">每批连续识别页数</label>
+        <div class="sd-reader-mrow"><span class="sd-reader-mrow-lab">按批次识图并总结</span>${renderMemSwitch('sd-reader-comic-batch', comicCfg.batchSummary)}</div>
+        <label class="sd-reader-mlab">每批页数</label>
         <input type="number" class="sd-reader-minput sd-reader-comic-pages" min="1" max="8" step="1" value="${comicCfg.pagesPerBatch}">
-        <div class="sd-reader-mrow"><span class="sd-reader-mrow-lab">跟读时自动识图</span>${renderMemSwitch('sd-reader-comic-auto', reader.comicAutoOn(comicCfg))}</div>
-        <div class="sd-reader-mrow"><span class="sd-reader-mrow-lab">每批先让我看一眼</span>${renderMemSwitch('sd-reader-comic-review-en', comicCfg.reviewEachBatch)}</div>
+        <div class="sd-reader-mrow"><span class="sd-reader-mrow-lab">实时跟读</span>${renderMemSwitch('sd-reader-comic-live', comicCfg.liveFollow)}</div>
         ${comicRecord ? `<div class="sd-reader-mstate sd-reader-comic-stat" data-usage="1">${reader.renderComicStat(reader.comicStatus(comicRecord, readerView.chapterIndex, coreadComicPlanInput().hasImage), { lastBatch: comicRecord.lastBatch, withUsage: true })}</div>` : ''}
       </details>
       ${renderSummaryApiCard(m)}
@@ -31179,6 +31213,7 @@ function renderCompanionSetupBody() {
       <label class="sd-reader-setup-compact"><span>语音条缓存上限</span><input type="number" class="sd-reader-setup-num sd-reader-setup-voicelimit" min="10" step="10" value="${coread().voiceCacheLimit || 100}"></label>
     </div>
     </section>
+    ${reader.renderProactiveCard(coreadProactiveConfig(), chatRingtone.choices(), renderMemSwitch, htmlEscape)}
     ${renderCoreadPackBar()}`;
 }
 
@@ -31842,11 +31877,6 @@ function bindReaderStageEvents(stageRoot) {
   };
   q('.sd-reader-back')?.addEventListener('click', () => coreadCloseReader());
   q('.sd-reader-comic-scan')?.addEventListener('click', () => void coreadAnalyzeComicPages());
-  q('.sd-reader-dialog-page')?.addEventListener('click', (event) => {
-    const cfg = coreadComicConfig();
-    cfg.sendCurrentPage = !cfg.sendCurrentPage; saveSettings();
-    event.currentTarget.classList.toggle('active', cfg.sendCurrentPage);
-  });
 
   // 底栏四抽屉互斥开合（语音条并入对话抽屉做 tab）
   q('.sd-reader-toc-btn')?.addEventListener('click', () => togglePanel('.sd-reader-toc'));
@@ -31971,6 +32001,7 @@ function bindReaderStageEvents(stageRoot) {
   });
   // 对话抽屉：开合 + 拖拽调高 + 图钉固定（占位·1B 接入对话内容）
   q('.sd-reader-dialog-btn')?.addEventListener('click', () => togglePanel('.sd-reader-dialog'));
+  q('.sd-reader-unread-dot')?.addEventListener('click', (e) => { e.stopPropagation(); togglePanel('.sd-reader-dialog'); });
   bindDialogGrip(q('.sd-reader-dialog'), q('.sd-reader-dialog-grip'));
   q('.sd-reader-dialog-pin')?.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -31997,7 +32028,7 @@ function bindReaderStageEvents(stageRoot) {
     }   // 切进语音条即取最新 friend 气泡
     if (input) input.hidden = tab !== 'chat';
     dialogPanel?.classList.toggle('sd-reader-dialog-voicing', tab === 'voice');
-    if (tab === 'chat') scrollDialogToBottom();
+    if (tab === 'chat') { scrollDialogToBottom(); coreadSyncUnread(); }
   }));
   // 语音条播放（事件委托·重渲后仍生效）：单击播放·双击弹语速/情绪/重生成小面板
   const voiceBodyEl = q('.sd-reader-dtab-voice');
@@ -32028,8 +32059,9 @@ function bindReaderStageEvents(stageRoot) {
     if (readerView.assistantOpen) {
       if (readerAssistantBusy) { coreadStopAssistant(); return false; }
     }
-    if (dialogBusy) { coreadStopDialog(); return false; }
     const text = dialogTa?.value || '';
+    // 书友正主动开口时用户先发话：停下它，照常发送；其余情况这个键是「停止」
+    if (dialogBusy) { const giveWay = dialogAuto && text.trim(); coreadStopDialog(); if (!giveWay) return false; }
     if (!text.trim() && !coreadPendingChatImages().length) return false;
     if (chatSendBusy) return false;
     const assistantMode = !!readerView.assistantOpen, sendingView = readerView, sendingDialog = readerDialog;
@@ -32054,7 +32086,7 @@ function bindReaderStageEvents(stageRoot) {
   };
   const doReply = async () => {
     if (readerView.assistantOpen && readerAssistantBusy) { coreadStopAssistant(); return; }
-    if (!readerView.assistantOpen && dialogBusy) { coreadStopDialog(); return; }
+    if (!readerView.assistantOpen && dialogBusy && !(dialogAuto && (dialogTa?.value || '').trim())) { coreadStopDialog(); return; }
     if (chatSendBusy) return;
     if ((dialogTa?.value || '').trim() || coreadPendingChatImages().length) await doSend();
     if (readerView.assistantOpen) await coreadGenerateAssistantReply();
@@ -32838,8 +32870,12 @@ function bindReaderStageEvents(stageRoot) {
     if (e.target.closest('.sd-reader-assistant-profile')) { coreadAssistantConfig().apiProfileId = e.target.value || ''; saveSettings(); return; }
     if (e.target.closest('.sd-reader-comic-profile')) { coreadComicConfig().visionApiProfileId = e.target.value || ''; saveSettings(); rerenderMore(); return; }
     if (e.target.closest('.sd-reader-comic-pages')) { coreadComicConfig().pagesPerBatch = Math.max(1, Math.min(8, Math.round(Number(e.target.value) || 3))); saveSettings(); return; }
-    if (e.target.closest('.sd-reader-comic-auto')) { const cfg = coreadComicConfig(); cfg.autoFollow = cfg.autoFollowPicked = e.target.checked; saveSettings(); return; }
-    if (e.target.closest('.sd-reader-comic-review-en')) { coreadComicConfig().reviewEachBatch = e.target.checked; saveSettings(); return; }
+    const comicSwitch = e.target.closest('.sd-reader-comic-batch, .sd-reader-comic-live');
+    if (comicSwitch) {
+      coreadComicConfig()[comicSwitch.matches('.sd-reader-comic-live') ? 'liveFollow' : 'batchSummary'] = comicSwitch.checked; saveSettings();
+      if (comicSwitch.checked && !coreadVisionApiConn()) toast('还没有可用的识图模型，请先在上面选一个。', 'info');
+      return;
+    }
     const comicSheet = e.target.closest('.sd-reader-comic-direction, .sd-reader-comic-castrow');
     if (comicSheet) { if (comicSheet.dataset.note !== undefined) comicSheet.dataset.edited = '1'; void coreadComicSaveSheet(comicSheet); return; }
     if (e.target.closest('.sd-reader-assistant-history-mode')) {
@@ -33010,6 +33046,14 @@ function bindReaderStageEvents(stageRoot) {
   });
   // 勾选委托：世界书 书级/条目级 + 预设 预设级/条目级
   setupOverlay?.addEventListener('change', async (e) => {
+    const proactive = reader.readProactiveField(e.target, coreadProactiveConfig());
+    if (proactive) {
+      coreadCompanion().proactive = proactive.config; saveSettings();
+      if (proactive.key === 'enabled') { if (readerView) readerView.proactiveOff = false; rerenderSetup(); }
+      if (proactive.key === 'sound' || proactive.key === 'volume') void chatRingtone.playChoice(proactive.config.sound, proactive.config.volume);   // 选中就试听
+      else readerProactive?.rearm();
+      return;
+    }
     const ctxEn = e.target.closest('.sd-reader-setup-chatctx-en');
     if (ctxEn) {
       coreadCompanion().chatCtxEnabled = !!ctxEn.checked;

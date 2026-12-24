@@ -247,9 +247,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
     comic: {
       visionApiProfileId: '',       // 漫画识图/对话图片共用的视觉模型：千幕预设 id；'custom'＝memory.vision* 里的自定义接口
       pagesPerBatch: 3,             // 每批识别几页
-      autoFollow: true,             // 跟读：读过的页自动识别；没专门选识图模型时，还要 autoFollowPicked（用户亲手打开过）
-      reviewEachBatch: false,       // 每批保存前先弹出来给用户看一眼
-      sendCurrentPage: false,       // 让书友回复时把当前页的图一并发过去
+      batchSummary: false,          // 按批次识图并总结：读过的页凑满一批就自动识别、记入伴读档案
+      liveFollow: false,            // 实时跟读：对话时书友直接看到当前页（两个都关＝只看漫画，不识图）
     },
     // 伴读设定层（1B·复用取材的拉取/呈现·选择独立·身份/人设默认跟随 ST 当前选择+千幕注入逻辑）
     companion: {
@@ -268,6 +267,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
       foldItemsOpen: true,          // 设定浮层：世界书条目列展开态（持久·跨重开书）
       foldPresetOpen: true,         // 设定浮层：预设下拉展开态（持久·跨重开书）
       foldPresetItemsOpen: true,    // 设定浮层：预设条目列展开态（持久·跨重开书）
+      proactive: { enabled: false, chapterEnd: true, pause: true, gapMinutes: 15, sound: '', volume: 80 },   // 书友主动开口：总开关、两种时机、与上一条对话的间隔、提示音（与聊天通知各选各的）
     },
     // 伴读中心配置容器：伴读设定 / 记忆档案 / 注入状态 / 模型与接口。
     memory: {
@@ -296,7 +296,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
       summaryModel: '',
       summaryModels: [],            // 拉取到的候选模型
       summaryProfiles: [],          // 总结接口预设 [{id,name,apiUrl,apiKey,model}]
-      // 识图接口：漫画与图片卡里选「自定义」时用（comic.visionApiProfileId === 'custom'）
+      // 识图接口：漫画·自动识图卡里选「自定义」时用（comic.visionApiProfileId === 'custom'）
       visionApiUrl: '',
       visionApiKey: '',
       visionModel: '',

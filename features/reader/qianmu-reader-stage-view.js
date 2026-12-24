@@ -27,7 +27,7 @@ export function renderReaderStageView(m, parts, esc) {
   const panel = m.activePanel;
   const busy = m.assistantMode ? m.assistantBusy : m.dialogBusy;
   return `
-    <div class="sd-reader-stage${m.barHidden ? ' sd-reader-bar-hidden' : ''}${m.pinned ? ' sd-reader-dialog-pinned' : ''}${m.comicMode ? ' sd-reader-comic-mode' : ''}" data-reader-panel="${panel || 'none'}"${m.paperId ? ` data-paper="${m.paperId}"` : ''} style="--sd-rd-dialogh:${m.drawerH}px;${m.paperVars}">
+    <div class="sd-reader-stage${m.barHidden ? ' sd-reader-bar-hidden' : ''}${m.pinned ? ' sd-reader-dialog-pinned' : ''}${m.comicMode ? ' sd-reader-comic-mode' : ''}${m.unread ? ' sd-reader-unread' : ''}" data-reader-panel="${panel || 'none'}"${m.paperId ? ` data-paper="${m.paperId}"` : ''} style="--sd-rd-dialogh:${m.drawerH}px;${m.paperVars}">
       <!-- 顶栏（固定不抽回）：书签 / 书名 / 返回(右) -->
       <div class="sd-reader-topbar">
         <button class="sd-reader-mark-btn ${m.bookmarked ? 'active' : ''}" title="书签"><i class="fa-${m.bookmarked ? 'solid' : 'regular'} fa-bookmark" data-qm-icon="${m.bookmarked ? 'bookmarks' : 'qm-regular-bookmark'}"></i></button>
@@ -80,6 +80,9 @@ export function renderReaderStageView(m, parts, esc) {
         <button class="sd-reader-bb sd-reader-typo-btn" title="设置"><i class="fa-solid fa-gear"></i></button>
       </div>
 
+      <!-- 书友主动开口、底栏又收着时的小亮点 -->
+      <button class="sd-reader-unread-dot" title="书友说话了" aria-label="书友说话了"></button>
+
       <!-- 目录 / 笔记 / 书签 抽屉（笔记编辑直接在「笔记」页内切换·不再独立抽屉） -->
       <div class="sd-reader-panel sd-reader-toc${panel === 'toc' ? ' open' : ''}" data-reader-panel="toc"${hidden(panel === 'toc')} style="height:${m.listDrawerH}px">
         <div class="sd-reader-panel-grip sd-reader-toc-grip" title="拖动调整高度"></div>
@@ -120,7 +123,6 @@ export function renderReaderStageView(m, parts, esc) {
           ${parts.pendingImages}
           <button class="sd-reader-inbtn sd-reader-assistant-switch${m.assistantMode ? ' active' : ''}" title="${m.assistantMode ? '返回书友对话' : '切换至幕伴小助手'}"><i class="fa-solid ${m.assistantMode ? 'fa-user' : 'fa-lightbulb'}"></i></button>
           ${m.comicMode ? '' : '<button class="sd-reader-inbtn sd-reader-assistant-plot" title="按情节问" aria-pressed="false"><i class="fa-solid fa-magnifying-glass"></i></button>'}
-          ${m.comicMode ? `<button class="sd-reader-inbtn sd-reader-dialog-page${m.comicSendPage ? ' active' : ''}" title="带上当前页"><i class="fa-solid fa-image"></i></button>` : ''}
           <textarea class="sd-reader-dialog-ta" placeholder="${m.assistantMode ? '问当前选文，或聊一个衍生问题……' : '但愿你能不期而然地同我一起'}" rows="1"></textarea>
           <button class="sd-reader-inbtn sd-reader-dialog-send${busy ? ' is-stop' : ''}" title="${busy ? '停止回答' : '单击发送；长按让 AI 回复；桌面双击或触屏上滑添加图片'}"><i class="fa-solid ${busy ? 'fa-stop' : 'fa-arrow-up'}"></i></button>
           <input type="file" class="sd-reader-dialog-image-input sd-reader-native-file" accept="image/*" multiple aria-label="选择并发送图片">

@@ -349,6 +349,8 @@ export function createChatRingtone({ getOwner, save, getContext, resolveNamespac
   const player = createRingPlayer({ Audio });
   // 列表里点选试听用另一个：点按本身就是用户操作，能把网页音频叫醒，音频条跟着真实播放走：idle / loading / playing。
   const audition = createRingPlayer({ Audio, AudioContext: AudioContextClass, onChange: next => mounted?.view?.setAudio?.(next) });
+  // 别处（伴读书友开口）借用铃声库响一声：自己的播放器，选哪个、多大声由那边存，不动聊天通知的设置。
+  const guest = createRingPlayer({ Audio });
   const alert = createTabAlert({ document, setInterval: setIntervalFn, clearInterval: clearIntervalFn });
   alert.setClock(now);
   const store = createLocalSoundStore({ indexedDB, resolveNamespace });
@@ -437,7 +439,7 @@ export function createChatRingtone({ getOwner, save, getContext, resolveNamespac
   }
   function dropLocalUrl(id) {
     if (id) { const url = localUrls.get(id); if (url) { URLClass.revokeObjectURL(url); localUrls.delete(id); } return; }
-    player.stop(); audition.stop();
+    player.stop(); audition.stop(); guest.stop();
     for (const url of localUrls.values()) URLClass.revokeObjectURL(url);
     localUrls.clear();
   }
@@ -447,6 +449,14 @@ export function createChatRingtone({ getOwner, save, getContext, resolveNamespac
     const preset = RINGTONE_PRESETS.find(item => item.id === s.soundPreset) || RINGTONE_PRESETS[0];
     return presetSource(preset.id, preset.url).catch(() => preset.url);
   }
+  // choice：'preset:编号'｜'local:编号'｜'url'。不走预设缓存（那里只留聊天通知选中的一个）。找不到就不响。
+  async function playChoice(choice, volume) {
+    const [kind, id] = String(choice || '').split(':');
+    const url = kind === 'url' ? safeSoundUrl(state().soundUrl) : kind === 'local' ? await localSource(id)
+      : kind === 'preset' ? presetUrls.get(id) || RINGTONE_PRESETS.find(item => item.id === id)?.url : '';
+    return url && !disposed ? guest.play(url, volume) : false;
+  }
+  const choices = () => ({ presets: RINGTONE_PRESETS, localSounds: state().localSounds, hasUrl: Boolean(safeSoundUrl(state().soundUrl)) });
   const iconFrames = (s = state()) => {
     if (s.iconSource !== 'custom') return [...RINGTONE_TAB_ICONS];
     const custom = s.customIcons.filter(Boolean);
@@ -604,8 +614,8 @@ export function createChatRingtone({ getOwner, save, getContext, resolveNamespac
   function activate() { skinActive = true; syncToast(); syncTabIcon(); }
   // Re-reads the Qianmu theme after a theme/day-night change so the default card follows it.
   function refreshLook() { syncToast(); syncTabIcon(); }
-  function dispose() { alert.stop(); restoreTabIcon(); disposed = true; skinActive = false; applyToastSkin(document, null); applyToastTiming(toastLibrary(), null); unmount(); listen(false); alert.stop(); player.dispose(); audition.dispose(); dropLocalUrl(); dropPresetUrls(null); armed = false; }
+  function dispose() { alert.stop(); restoreTabIcon(); disposed = true; skinActive = false; applyToastSkin(document, null); applyToastTiming(toastLibrary(), null); unmount(); listen(false); alert.stop(); player.dispose(); audition.dispose(); guest.dispose(); dropLocalUrl(); dropPresetUrls(null); armed = false; }
   // Warms the view module only (no mount, no audio, no data read).
   const preload = () => loadView().then(() => true, () => false);
-  return Object.freeze({ events, mount, unmount, activate, refreshLook, dispose, actions, state, preload });
+  return Object.freeze({ events, mount, unmount, activate, refreshLook, dispose, actions, state, preload, playChoice, choices });
 }

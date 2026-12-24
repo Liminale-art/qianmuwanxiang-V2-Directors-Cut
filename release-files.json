@@ -478,6 +478,7 @@
     "features/reader/qianmu-reader-series.js",
     "features/reader/qianmu-reader-series-stack.js",
     "features/reader/qianmu-reader-vector-size.js",
+    "features/reader/qianmu-reader-proactive.js",
     "features/reader/qianmu-reader-package.js",
     "features/character/qianmu-user-identity.js",
     "features/character/qianmu-user-alias.js",

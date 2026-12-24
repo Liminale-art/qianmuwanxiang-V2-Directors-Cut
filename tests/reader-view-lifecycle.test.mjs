@@ -50,7 +50,7 @@ function fixture() {
   const context = vm.createContext({
     document, reader, console, resolveReaderType, readerView: { bookId: 'b', chapterIndex: 0, offset: 0, activePanel: '' },
     readerContentCache: { bookId: 'b', chapters, projection: model.createProjection(chapters) },
-    readerBookView: null, readerTools: null, readerLocationTimer: null, readerZh: null, coreadZh: s => s, readerPortalNode: null, readerPanelObserver: null, readerPanelObservedPortal: null, readerPanelRepairQueued: false,
+    readerBookView: null, readerProactive: null, readerTools: null, readerLocationTimer: null, readerZh: null, coreadZh: s => s, readerPortalNode: null, readerPanelObserver: null, readerPanelObservedPortal: null, readerPanelRepairQueued: false,
     inlineImageUrls: new Map(), URL, clearTimeout() {}, setTimeout() { return 0; }, requestAnimationFrame() { return 0; }, cancelAnimationFrame() {},
     focusClockLockGuard: null, MODULE_NAME: 'fixture', blobStore: {}, coreadBookMeta: () => ({ id: 'b', title: '书', progress: 3 }), coread: () => ({}),
     coreadChapterMarks: () => [], coreadSetReaderActivePanel() {}, loadInlineImages() {}, buildReaderStage: () => '<div></div>',
@@ -132,7 +132,7 @@ test('the real stage binding hangs the tools on the shell once and the old reade
 test('a middle tap hides the bar and the panel watcher keeps it hidden; opening a drawer hides it, closing one shows it again', () => {
   const stage = fakeElement('stage'); stage.dataset = {};
   const portal = { querySelector: sel => (sel === '.sd-reader-stage' ? stage : null), querySelectorAll: () => [] };
-  const context = vm.createContext({ readerView: { activePanel: '', barHidden: false }, currentReaderPortal: () => portal, readerPanelObservedPortal: portal, watchReaderPanelInvariant() {}, COREAD_READER_PANELS: new Set(['toc', 'progress', 'dialog', 'typo']) });
+  const context = vm.createContext({ coreadSyncUnread() {}, readerView: { activePanel: '', barHidden: false }, currentReaderPortal: () => portal, readerPanelObservedPortal: portal, watchReaderPanelInvariant() {}, COREAD_READER_PANELS: new Set(['toc', 'progress', 'dialog', 'typo']) });
   vm.runInContext(section('coreadSetReaderActivePanel'), context);
   context.readerView.barHidden = true; stage.classList.add('sd-reader-bar-hidden');   // 点中间收起底栏
   context.coreadSetReaderActivePanel('', { keepBar: true });   // 监听到 class 变动后的校正

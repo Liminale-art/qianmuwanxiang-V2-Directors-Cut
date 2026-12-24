@@ -169,10 +169,26 @@ export function planComicBatches({ record, current, pagesPerBatch = 3, hasImage 
   return batches;
 }
 
-/** 要不要自动识图：专门选过识图模型的按开关来；只是跟随千幕主 API 的，要用户亲手打开过才算，免得没选过就花钱。 */
-export const comicAutoOn = config => !!config?.autoFollow && (!!config.visionApiProfileId || config.autoFollowPicked === true);
+/**
+ * 实时跟读：开口这一刻要附给书友的页（页下标，从前往后，最后一个是当前页）。
+ * 当前页总要带；往前只补紧挨着、还没识别过的，合起来不超过每批页数，也不超过还能放下的张数。
+ */
+export function comicLivePages({ record, current, pagesPerBatch = 3, hasImage = () => true } = {}, room = 8) {
+  const at = Math.max(0, Math.floor(Number(current) || 0)), limit = Math.min(Math.max(1, Number(pagesPerBatch) || 1), room);
+  if (limit < 1 || !hasImage(at)) return [];
+  const set = describedSet(record), pages = [at];
+  for (let index = at - 1; index >= 0 && pages.length < limit && !set.has(index + 1) && hasImage(index); index--) pages.unshift(index);
+  return pages;
+}
 
-/** 跟读用：只取「不会再变」的一批——凑满的、被隔开的，或已读到全书最后一页时剩下的零头。 */
+/** 告诉书友末尾几张图是哪几页；sent、current 为页码。当前页的图没读出来就不说「正在看」。 */
+export function comicLiveNote(sent, current) {
+  if (!sent?.length) return '';
+  const which = sent.length > 1 ? `最后 ${sent.length} 张图依次是漫画第 ${sent.join('、')} 页` : `最后一张图是漫画第 ${sent[0]} 页`;
+  return `\n\n（${which}${sent.at(-1) === current ? `，${sent.length > 1 ? '其中最后一张' : '也'}就是你们正在看的这一页` : ''}。）`;
+}
+
+/** 按批次自动识图用：只取「不会再变」的一批——凑满的、被隔开的，或已读到全书最后一页时剩下的零头。 */
 export function nextComicAutoBatch(input = {}) {
   const atEnd = Number(input.total) > 0 && Number(input.current) >= Number(input.total) - 1;
   return planComicBatches(input).find(batch => batch.closed || atEnd) || null;

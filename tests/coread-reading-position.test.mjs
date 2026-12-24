@@ -6,12 +6,13 @@ import {storyboardFunctionSource as section} from './helpers/storyboard-form-fix
 // S3：读位由书视图报来（页首那个字、看到的最后一个字），不再是滚动比例。lastOffset 是真源，
 // S6 起不再写派生的 lastScrollRatio，旧书留着的比例由收尾清理折进 lastOffset。
 import * as model from '../features/reader/qianmu-reader-model.js';
+import {finishedChapter} from '../features/reader/qianmu-reader-proactive.js';
 function fixture({meta={id:'b',lastChapterIndex:1,lastOffset:0}}={}){
   const timers=new Map(),saved=[],painted=[];let id=0;const pagesEl={textContent:''};
   const chapters=[{content:'a'.repeat(100)},{content:'b'.repeat(200)},{content:'c'.repeat(50)}];
   const projection=model.createProjection(chapters);
   const context=vm.createContext({readerView:{bookId:'b',chapterIndex:1,offset:40,seenTo:null},readerLocationTimer:null,readerContentCache:{bookId:'b',chapters,projection},
-    reader:model,coreadBookMeta:()=>meta,coread:()=>({}),readerLog:null,readerDialog:{loaded:false},nowMs:()=>1,Date,
+    reader:{...model,finishedChapter},readerProactive:null,coreadBookMeta:()=>meta,coread:()=>({}),readerLog:null,readerDialog:{loaded:false},nowMs:()=>1,Date,
     clearTimeout:key=>timers.delete(key),setTimeout:cb=>{timers.set(++id,cb);return id;},
     coreadQueueSave:()=>saved.push('queue'),coreadFlushSave:()=>saved.push('flush'),coreadMaybeAutoDistillText:()=>{},coreadComicAuto:async()=>{},
     coreadPaintReaderShell:()=>painted.push(context.readerView.chapterIndex),document:{querySelector:sel=>(sel.endsWith('.sd-reader-prog-pages')?pagesEl:null)}});

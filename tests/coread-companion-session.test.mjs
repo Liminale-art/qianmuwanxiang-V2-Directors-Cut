@@ -18,7 +18,7 @@ function fixture(){
     reader,coreadVectorStates:new Map(),coreadVecCache:null,MODULE_NAME:'fixture',coreadMaybeAutoDistillText:()=>{},coreadComicLoad:()=>{},coreadComicStop:()=>{},coreadComicAuto:()=>{},
     focusClockActiveLock:()=>null,focusClockBlockExit:()=>false,readerLog:null,coreadNoteTalk:()=>{},focusClockRememberLockedReader:()=>{},focusClockResumeReading:()=>{},focusClockPauseForReadingExit:()=>{},
     toast:text=>notices.push(text),saveSettings:()=>{},renderModal:()=>{},refreshReaderPortal:()=>{},nowMs:()=>1,
-    coreadStopDialog:()=>{},coreadStopAssistant:()=>{},ttsStopPlayback:()=>{},coreadPendingChatImages:()=>[],coreadSaveProgress:()=>{},coreadShowRefillChooser:id=>notices.push('refill:'+id),
+    coreadStopDialog:()=>{},coreadStartProactive:()=>{},readerProactive:null,coreadStopAssistant:()=>{},ttsStopPlayback:()=>{},coreadPendingChatImages:()=>[],coreadSaveProgress:()=>{},coreadShowRefillChooser:id=>notices.push('refill:'+id),
     coreadLoadDialog:()=>{},coreadLoadReaderNotes:()=>{},document:{querySelector:()=>null},applyQianmuIcons:()=>{},scrollDialogToBottom:()=>{},coreadRefreshAssistantPanel:()=>{},coreadSyncDialogButtons:()=>{},
     coreadCurrentReadBoundarySync:bookId=>({bookId,readTo:100,chapterIndex:1,progress:10}),coreadAssistantConfig:()=>({historyMode:'session'}),repairLegacyCoreadDialogMessages:messages=>({messages,changed:false}),
     coreadNormalizeSlices:rows=>rows,coreadSummaryProgressFromRecord:()=>({cursor:0,summaryFloor:0,migrated:false}),

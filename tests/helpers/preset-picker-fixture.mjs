@@ -43,6 +43,7 @@ export function installPresetPickerFixture(target) {
     companionCharName: () => '书友', coreadUserName: () => '读者', coreadIdentityAvatar: () => '',
     detectBoundWorldBookNames: () => [], coreadGuideTargetClass: () => '', renderCoreadIdentity: () => '',
     renderMemSwitch: () => '', renderCoreadSpoilerGuard: () => '', renderCoreadPackBar: () => '',
+    reader: { renderProactiveCard: () => '', readProactiveField: () => null }, coreadProactiveConfig: () => ({}), chatRingtone: { choices: () => ({}) },
     coread: () => ({ voiceCacheLimit: 100 }), applyQianmuIcons: () => {},
     refreshPresets: async () => {
       calls.scans++; target.contextScanCache.presetNames = [...target.fixtureNames]; target.contextScanCache.presets = {};

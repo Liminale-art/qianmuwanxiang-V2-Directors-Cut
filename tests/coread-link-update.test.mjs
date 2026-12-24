@@ -117,7 +117,7 @@ function host({linked = true, busy = false, autoText = false} = {}) {
   const c = vm.createContext({trace, prompts, toasts, formatReadLabel, Number, Date,
     focusClockBlockExit: () => false, readerLog: null, focusClockCancelEntry() {}, focusClockPauseForReadingExit() {},
     coreadMemoryWrites: busy ? 1 : 0, coreadIdentitySwitchBusy: false, coreadDistilling: false, coreadAutoTextInFlight: false, coreadOpenRequestId: 0,
-    coreadStopDialog() {}, coreadStopAssistant() {}, coreadClearPendingChatImages() {}, coreadComicStop() {}, coreadComicVisionAbort: null, coreadComicVisionBusy: false,
+    coreadStopDialog() {}, readerProactive: null, coreadStopAssistant() {}, coreadClearPendingChatImages() {}, coreadComicStop() {}, coreadComicVisionAbort: null, coreadComicVisionBusy: false,
     coreadAssistantConfig: () => ({historyMode: 'session'}), coreadStoreAssistantHistory: async () => {}, coreadSaveProgress: () => trace.push('saved'), coreadFlushSave: () => {},
     unmountReaderPortal: () => trace.push('unmounted'), renderModal: () => trace.push('rendered'), rerenderMoreIfOpen: () => trace.push('rerender'),
     readerView: {bookId: 'book', companionScope: 'scope', chapterIndex: 2, returnTab: 'coread'}, readerContentCache: {bookId: 'book', chapters: []}, readerDialog: {bookId: 'book'}, activeTab: 'coread',

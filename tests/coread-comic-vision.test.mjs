@@ -68,13 +68,12 @@ assert.match(await readFile(new URL('../features/reader/qianmu-reader-stage-view
 assert.match(await readFile(new URL('../features/reader/qianmu-reader-comic-view.js', import.meta.url), 'utf8'), /\.qm-cv-pg img,\.qm-wt-pg img\{position:absolute/, '漫画图片必须使用独立阅读样式');
 assert.match(source, /if \(meta\?\.mode === 'comic'\) return reader\.createComicView\(/, '漫画开书走漫画视图');
 
-// 视觉识别严格止于当前页；默认直接保存，开了「每批先让我看一眼」才弹校对。行为测试见 coread-comic-memory.test.mjs。
+// 视觉识别严格止于当前页；识别完直接保存。行为测试见 coread-comic-memory.test.mjs。
 const analyze = source.slice(source.indexOf('// ── 漫画识图 ──'), source.indexOf('// 发送/生成分离'));
 assert.match(analyze, /current: readerView\?\.chapterIndex \|\| 0/, '漫画识图终点必须是当前页');
 assert.match(analyze, /reader\.nextComicAutoBatch\(coreadComicPlanInput\(\)\)/, '跟读批次必须由只看已读页的规划函数给出');
 assert.doesNotMatch(analyze, /chapterIndex\s*\+\s*(?:cfg\.|coreadComicConfig\(\)\.)pagesPerBatch/, '漫画识图不得向未来页面扩展');
-assert.match(analyze, /review = coreadComicConfig\(\)\.reviewEachBatch/, '校对弹窗由设置决定，默认关闭');
-assert.match(analyze, /coreadConfirmComicSummary[\s\S]*coreadComicCommit[\s\S]*coreadComicBackfill/, '开启校对时必须先校对再保存页稿与记忆切片');
+assert.match(analyze, /coreadComicCommit[\s\S]*coreadComicBackfill/, '先存页稿再补记忆切片');
 assert.match(source, /if \(meta\.mode === 'comic'\) return \{ ok: false, reason: '漫画不走正文总结' \};/, '漫画不得误走正文占位符蒸馏');
 assert.match(source, /if \(coreadBookMeta\(id\)\?\.mode === 'comic'\) return;/, '漫画不得触发自动正文蒸馏');
 

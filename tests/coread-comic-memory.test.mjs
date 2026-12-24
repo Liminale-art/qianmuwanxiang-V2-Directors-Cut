@@ -327,17 +327,17 @@ test('a per-book record is not listed under any chat, survives "keep memory" del
   assert.doesNotMatch(index.slice(index.indexOf('// ── 漫画识图 ──'), index.indexOf('// 发送/生成分离')), /putBook|comicDescriptions\[/, 'descriptions are no longer written onto the book record');
 });
 
-// ── 真实函数：跟读、补齐、看一眼、回退、按书友补建 ──
+// ── 真实函数：跟读、补齐、回退、按书友补建 ──
 const COMIC_FUNCTIONS = ['coreadExplainError', 'coreadMemorySnapshot', 'coreadMemoryRestore', 'coreadNextBatch', 'coreadRenumberSlices', 'coreadRecalculateDialogCursor', 'coreadPersistSlice',
   'coreadDeleteSlice', 'coreadClearAllSlices', 'coreadUpdateComicDescriptionForSlice', 'coreadSaveSliceEdit', 'coreadComicPageImageNumber', 'coreadComicRecord', 'coreadComicPlanInput', 'coreadComicLoad',
   'coreadComicCommit', 'coreadComicSyncStatus', 'coreadComicBackfill', 'coreadComicDescribe', 'coreadComicAuto', 'coreadComicFillMissing', 'coreadComicStop', 'coreadAnalyzeComicPages', 'coreadComicVisibleText'];
 
 function comicFixture({ pages = 12, current = 0, pagesPerBatch = 3, stored = null, legacy = {} } = {}) {
-  const calls = [], toasts = [], reviews = [], saves = [], puts = [];
+  const calls = [], toasts = [], saves = [], puts = [];
   let id = 0, clock = 1000;
   const chapters = Array.from({ length: pages }, (_, i) => ({ content: `⟦img:${i + 1}⟧` }));
-  const state = { saveOk: true, recordOk: true, failAt: -1, conn: { model: 'vision' }, review: undefined, confirm: true, reply: null, usage: { prompt_tokens: 900, completion_tokens: 120 },
-    cfg: { visionApiProfileId: 'vision', pagesPerBatch, autoFollow: true, reviewEachBatch: false, sendCurrentPage: false }, stored };
+  const state = { saveOk: true, recordOk: true, failAt: -1, conn: { model: 'vision' }, confirm: true, reply: null, usage: { prompt_tokens: 900, completion_tokens: 120 },
+    cfg: { visionApiProfileId: 'vision', pagesPerBatch, batchSummary: true, liveFollow: false }, stored };
   const c = vm.createContext({
     coreadScheduleStage: () => {},
     reader, console, MODULE_NAME: 'fixture', AbortController, Date: { now: () => ++clock }, Promise,
@@ -357,7 +357,6 @@ function comicFixture({ pages = 12, current = 0, pagesPerBatch = 3, stored = nul
     extractJson: JSON.parse, coreadSalvageSummary: () => '', coreadComicConfig: () => state.cfg, coreadVisionApiConn: () => state.conn,
     toast: (message, level) => toasts.push({ message, level }), confirmDialog: async () => state.confirm,
     coreadSaveDialog: async () => { saves.push(c.readerDialog.slices.length); return state.saveOk; },
-    coreadConfirmComicSummary: async (label, summary, keywords) => { reviews.push({ label, summary, keywords }); return state.review; },
     coreadVisionDataUrl: async (blob) => `data:${blob.page}`,
     blobStore: { getReaderImage: async (bookId, n) => ({ page: n }), getReaderChat: async () => state.stored },
     readerChatSync: {
@@ -374,7 +373,7 @@ function comicFixture({ pages = 12, current = 0, pagesPerBatch = 3, stored = nul
     },
   });
   vm.runInContext(COMIC_FUNCTIONS.map(section).join('\n'), c);
-  return { c, calls, toasts, reviews, saves, puts, state, record: () => c.readerContentCache.comic, dialog: () => c.readerDialog,
+  return { c, calls, toasts, saves, puts, state, record: () => c.readerContentCache.comic, dialog: () => c.readerDialog,
     go: (page) => { c.readerView.chapterIndex = page; },
     // 载入完成后真实代码会自己触发一次跟读；测试里先按住，由各用例在布置好条件后显式触发。
     open: async () => { const auto = c.coreadComicAuto; c.coreadComicAuto = async () => {}; try { await c.coreadComicLoad('book'); } finally { c.coreadComicAuto = auto; } } };
@@ -390,7 +389,6 @@ test('follow-reading describes only pages already read, one batch per trigger, a
   e.go(2);
   await e.c.coreadComicAuto();
   assert.deepEqual(pagesSent(e.calls), [[1, 2, 3]]);
-  assert.equal(e.reviews.length, 0, 'no review dialog by default');
   assert.deepEqual(Object.keys(e.record().pages), ['1', '2', '3']);
   assert.deepEqual(e.record().segments.map((item) => [item.fromPage, item.toPage, item.summary]), [[1, 3, '总结1-3']]);
   assert.deepEqual(e.record().cast, [{ name: '甲', look: '黑色短发' }]);
@@ -420,20 +418,30 @@ test('follow-reading describes only pages already read, one batch per trigger, a
   assert.equal(e.c.coreadComicVisionBusy, false); assert.equal(e.c.coreadMemoryWrites, 0);
 });
 
-test('following the main API never spends on pages until the user turns the switch on', async () => {
+test('both switches are off by default, and live follow alone never describes pages in the background', async () => {
   const e = comicFixture({ current: 5 });
-  await e.open(); e.state.cfg.visionApiProfileId = '';
+  await e.open(); Object.assign(e.state.cfg, { batchSummary: false, liveFollow: true });
   await e.c.coreadComicAuto();
   assert.equal(e.calls.length, 0); assert.equal(e.toasts.length, 0);
-  e.state.cfg.autoFollowPicked = true;
-  await e.c.coreadComicAuto();
-  assert.equal(e.calls.length, 1);
-  assert.match(await read('index.js'), /cfg\.autoFollow = cfg\.autoFollowPicked = e\.target\.checked/);
+  const c = vm.createContext({ store: {}, coread: () => c.store, isPlainObject: (v) => !!v && typeof v === 'object', clone: structuredClone, DEFAULT_SETTINGS: { coread: { comic: { pagesPerBatch: 3 } } } });
+  vm.runInContext(section('coreadComicConfig'), c);
+  assert.equal(c.coreadComicConfig().batchSummary, false); assert.equal(c.coreadComicConfig().liveFollow, false);
+});
+
+test('live follow sends the page being read plus the adjacent unread-by-model pages, however fast the pages turn', () => {
+  const record = described([0, 2]);
+  assert.deepEqual(comic.comicLivePages({ record, current: 2, pagesPerBatch: 3 }), [2], 'a described page is still shown, earlier ones are already text');
+  assert.deepEqual(comic.comicLivePages({ record, current: 4, pagesPerBatch: 3 }), [3, 4]);
+  assert.deepEqual(comic.comicLivePages({ record, current: 40, pagesPerBatch: 3 }), [38, 39, 40], 'a long jump does not pile up a backlog');
+  assert.deepEqual(comic.comicLivePages({ record, current: 40, pagesPerBatch: 8 }, 2), [39, 40]); assert.deepEqual(comic.comicLivePages({ record, current: 40 }, 0), []);
+  assert.deepEqual(comic.comicLivePages({ record, current: 9, hasImage: (i) => i !== 9 }), []); assert.deepEqual(comic.comicLivePages({ current: 0 }), [0]);
+  assert.equal(comic.comicLiveNote([], 3), ''); assert.match(comic.comicLiveNote([5], 5), /最后一张图是漫画第 5 页，也就是你们正在看的这一页/);
+  assert.match(comic.comicLiveNote([3, 4, 5], 5), /最后 3 张图依次是漫画第 3、4、5 页，其中最后一张就是你们正在看的这一页/); assert.doesNotMatch(comic.comicLiveNote([3], 5), /正在看/);
 });
 
 test('follow-reading stays off when disabled, unconfigured, busy or not yet loaded', async () => {
   const off = comicFixture({ current: 5 });
-  await off.open(); off.state.cfg.autoFollow = false;
+  await off.open(); off.state.cfg.batchSummary = false;
   await off.c.coreadComicAuto();
   assert.equal(off.calls.length, 0);
   const none = comicFixture({ current: 5 });
@@ -467,22 +475,6 @@ test('a failed automatic batch is reported once and not retried on every page tu
   // 手动按钮照常可用。
   await e.c.coreadAnalyzeComicPages();
   assert.equal(e.record().segments.length, 3);
-});
-
-test('with the review switch on, each batch goes through the dialog before anything is saved', async () => {
-  const e = comicFixture({ current: 2 });
-  await e.open(); e.state.cfg.reviewEachBatch = true; e.state.review = null;
-  await e.c.coreadComicAuto();
-  assert.equal(e.calls.length, 1); assert.equal(e.reviews.length, 1); assert.equal(e.reviews[0].label, '第 1–3 页'); assert.equal(e.reviews[0].summary, '总结1-3');
-  assert.deepEqual(e.record().segments, [], 'cancelled: nothing saved'); assert.equal(e.dialog().slices.length, 0); assert.equal(e.puts.length, 0);
-  // 取消校对不算失败，但本次打开不再自动识图：不然下次存进度又对同一批发请求，每次都花钱。
-  assert.equal(e.toasts.length, 1);assert.equal(e.toasts[0].level ?? e.toasts[0][1], 'info');assert.match(String(e.toasts[0].message ?? e.toasts[0][0]), /不再自动识图/);
-  await e.c.coreadComicAuto();
-  assert.equal(e.calls.length, 1, 'no second request for the same batch after a cancel');
-  e.state.review = { summary: '我改过的', keywords: ['改'] };
-  await e.c.coreadComicFillMissing();
-  assert.equal(e.record().segments[0].summary, '我改过的'); assert.deepEqual(e.record().segments[0].keywords, ['改']);
-  assert.equal(e.dialog().slices[0].summary, '我改过的'); assert.deepEqual(Object.keys(e.record().pages), ['1', '2', '3'], 'page detail is kept as transcribed');
 });
 
 test('an empty or unusable reply is never saved as a description', async () => {
@@ -650,18 +642,14 @@ test('wiring: progress saves trigger follow-reading, the reply can carry the cur
   assert.match(section('coreadSaveProgress'), /if \(summarize\) \{ coreadMaybeAutoDistillText\(\); void coreadComicAuto\(\); \}/);
   assert.match(section('coreadOpenBook'), /coreadComicStop\(\);[\s\S]*void coreadComicLoad\(bookId\);/);
   assert.match(section('coreadCloseReader'), /coreadComicStop\(\);/);
-  assert.match(section('coreadComicConfig'), /comic\.autoFollow = comic\.autoFollow !== false;/);
-  assert.match(await read('qianmu-default-settings.js'), /autoFollow: true,[^\n]*\n\s*reviewEachBatch: false,[^\n]*\n\s*sendCurrentPage: false,/);
-  const replyBlock = index.slice(index.indexOf('// 「带上当前页」'), index.indexOf('// 「带上当前页」') + 900);
-  assert.match(replyBlock, /coreadComicConfig\(\)\.sendCurrentPage && imageUrls\.length < 8/);
-  assert.match(replyBlock, /coreadVisionApiConn\(\)[\s\S]*preparingView\.chapterIndex[\s\S]*pageAttached = true[\s\S]*comicPageHinted[\s\S]*callCoreadVisionModel\(dialogSystemPrompt, pageAttached \? `\$\{userPrompt\}[\s\S]{0,40}最后一张图是你们正在看的这一页/);
-  assert.match(await read('features/reader/qianmu-reader-stage-view.js'), /class="sd-reader-inbtn sd-reader-dialog-page\$\{m\.comicSendPage \? ' active' : ''\}" title="带上当前页"/);
-  assert.match(section('buildReaderStage'), /comicSendPage: comicMode && coreadComicConfig\(\)\.sendCurrentPage/);
-  assert.match(css, /\.sd-reader-dialog-input\.is-assistant \.sd-reader-dialog-page \{ display: none; \}/);
+  assert.match(await read('qianmu-default-settings.js'), /batchSummary: false,[^\n]*\n\s*liveFollow: false,/);
+  assert.match(section('coreadGenerateReply'), /liveFollow\) \{\s*if \(coreadVisionApiConn\(\)\)[\s\S]*comicLivePages\(plan, 8 - imageUrls\.length\)[\s\S]*comicPageHinted[\s\S]*`\$\{userPrompt\}\$\{pageNote\}`, imageUrls/);
+  assert.doesNotMatch(index + css + await read('features/reader/qianmu-reader-stage-view.js'), /带上当前页|sd-reader-dialog-page|sendCurrentPage|reviewEachBatch|autoFollow/);
   assert.match(section('callCoreadVisionModel'), /onUsage: opts\.onUsage/); assert.match(section('callCoreadVisionModel'), /if \(state\?\.usage\) opts\.onUsage\?\.\(state\.usage\)/);
   assert.match(proxy, /if \(accumulator\.snapshot\(\)\.usage\) onUsage\?\.\(accumulator\.snapshot\(\)\.usage\)/); assert.match(proxy, /if \(result\.usage\) onUsage\?\.\(result\.usage\)/);
-  assert.match(index, /跟读时自动识图<\/span>\$\{renderMemSwitch\('sd-reader-comic-auto', reader\.comicAutoOn\(comicCfg\)\)\}/);
-  assert.match(index, /每批先让我看一眼<\/span>\$\{renderMemSwitch\('sd-reader-comic-review-en', comicCfg\.reviewEachBatch\)\}/);
+  assert.match(index, /漫画·自动识图<\/summary>/);
+  assert.match(index, /按批次识图并总结<\/span>\$\{renderMemSwitch\('sd-reader-comic-batch', comicCfg\.batchSummary\)\}/);
+  assert.match(index, /实时跟读<\/span>\$\{renderMemSwitch\('sd-reader-comic-live', comicCfg\.liveFollow\)\}/);
   assert.match(index, /class="sd-reader-mstate sd-reader-comic-stat" data-usage="1"/);
   assert.match(section('renderMemRecordsTab'), /comic && comicRecord \? reader\.renderComicMemoryCards\(/);
 });

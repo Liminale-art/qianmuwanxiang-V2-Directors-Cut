@@ -6,6 +6,7 @@ import { sniffImageType } from './features/reader/qianmu-reader-media.js';
 export * from './features/reader/qianmu-reader-comic.js';
 export * from './features/reader/qianmu-reader-model.js';
 export * from './features/reader/qianmu-reader-notes.js';
+export * from './features/reader/qianmu-reader-proactive.js';
 // S2 新导入：EPUB／TXT → 预览 → 书记录 v2 与各附属仓条目；目录抽屉的行；导入预览表单。
 export { importFormatOf, analyzeTxtImport, resplitTxtImport, txtPreview, buildTxtBook, analyzeEpubImport, epubPreview, buildEpubBook, shelfEntryOf, projectionSignature } from './features/reader/qianmu-reader-import.js';
 export { createReaderImportClient } from './features/reader/qianmu-reader-import-client.js';

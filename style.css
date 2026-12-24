@@ -1,6 +1,6 @@
 @import url('./features/text-collection/qianmu-text-collection-floor.css');
-@import url('./features/creative/qianmu-creative-social.css?v=1.59.726');
-@import url('./features/font/qianmu-font-library.css?v=1.59.726');
+@import url('./features/creative/qianmu-creative-social.css?v=1.59.727');
+@import url('./features/font/qianmu-font-library.css?v=1.59.727');
 
 /* ============================================================
    千幕 (Qianmu)
@@ -6619,6 +6619,19 @@ body.sd-qm-modal-open #qr--buttons { display: none !important; }
 
 /* 底栏抽回态（顶栏永不动） */
 .sd-reader-bar-hidden .sd-reader-bottombar { opacity: 0; transform: translateY(110%); pointer-events: none; }
+/* 书友主动开口：对话钮上的亮点；底栏收着时在同一位置单独亮一点，点它开对话 */
+.sd-reader-dialog-btn { position: relative; }
+.sd-reader-unread .sd-reader-dialog-btn { color: var(--sd-accent); }
+.sd-reader-unread .sd-reader-dialog-btn::after, .sd-reader-unread-dot::after {
+  content: ''; position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--sd-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sd-accent) 24%, transparent); animation: sd-reader-unread-breathe 2.4s ease-in-out infinite;
+}
+.sd-reader-unread .sd-reader-dialog-btn::after { top: 7px; left: calc(50% + 9px); }
+.sd-reader-stage .sd-reader-unread-dot { display: none; position: absolute; z-index: 5; left: 62.5%; bottom: max(2px, env(safe-area-inset-bottom)); width: 36px; height: 36px; margin-left: -18px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.sd-reader-unread-dot::after { left: 14px; top: 14px; }
+.sd-reader-stage.sd-reader-unread.sd-reader-bar-hidden[data-reader-panel="none"] .sd-reader-unread-dot { display: block; }
+@keyframes sd-reader-unread-breathe { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .sd-reader-unread .sd-reader-dialog-btn::after, .sd-reader-unread-dot::after { animation: none; } }
 
 /* 划线工具浮窗：跟随选区/划线定位（JS 设 left/top）·父级 划线|笔记，展开样式级 + 取色 + 返回 */
 .sd-reader-hltools {
@@ -7206,21 +7219,13 @@ details.sd-reader-mcard > summary.sd-reader-mcard-head .sd-reader-inj-tag { marg
 .sd-reader-assistant-clear-row { display: flex; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--sd-hairline); }
 .sd-reader-assistant-settings .sd-reader-assistant-history-clear { width: 100%; min-height: 38px; display: inline-flex; align-items: center; justify-content: center; padding: 8px 12px; border: 1px solid var(--sd-border); border-radius: 10px; background: var(--sd-glass-weak); color: var(--sd-text); cursor: pointer; font: inherit; font-size: .8em; line-height: 1.2; }
 .sd-reader-assistant-settings .sd-reader-assistant-history-clear:hover { color: var(--sd-accent); border-color: color-mix(in srgb, var(--sd-accent) 55%, var(--sd-border)); background: var(--sd-glass); }
-.sd-reader-comic-review { display: flex; flex-direction: column; gap: 10px; min-width: min(520px, 82vw); text-align: left; }
-.sd-reader-comic-review h3 { margin: 0; }
-/* 漫画识图：对话框「带上当前页」开关（样式同幕伴小助手开关）、记忆档案里的阅读方向与人物表 */
-.sd-reader-dialog-page { width: 36px; min-width: 36px; padding: 0; color: var(--sd-muted); }
-.sd-reader-dialog-page.active { color: var(--sd-accent); border-color: color-mix(in srgb, var(--sd-accent) 45%, var(--sd-border)); background: color-mix(in srgb, var(--sd-accent) 9%, var(--sd-glass-weak)); }
-.sd-reader-dialog-input.is-assistant .sd-reader-dialog-page { display: none; }
+/* 漫画识图：记忆档案里的阅读方向与人物表 */
 .sd-reader-mrow .sd-reader-comic-direction { width: auto; margin-left: auto; }
 .sd-reader-comic-castrow { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
 .sd-reader-comic-castrow .sd-reader-comic-cast-name { flex: 0 0 32%; min-width: 0; }
 .sd-reader-comic-castrow .sd-reader-comic-cast-look { flex: 1 1 0; min-width: 0; }
 .sd-reader-comic-castrow .sd-reader-mbtn { flex: 0 0 auto; padding: 5px 9px; }
 .sd-reader-comic-cast-add { margin-top: 8px; }
-.sd-reader-comic-review textarea, .sd-reader-comic-review input { width: 100%; box-sizing: border-box; border: 1px solid var(--sd-border); border-radius: 10px; background: var(--sd-input-bg); color: var(--sd-text); padding: 9px 11px; font: inherit; }
-.sd-reader-comic-review textarea { min-height: 190px; resize: vertical; line-height: 1.6; }
-.sd-reader-comic-review label { display: flex; flex-direction: column; gap: 5px; color: var(--sd-muted); font-size: .8em; }
 .sd-reader-mlab-inline {
   flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px;
   font-size: .8em; color: var(--sd-muted);
@@ -7448,6 +7453,10 @@ details.sd-reader-mcard > summary.sd-reader-mcard-head .sd-reader-inj-tag { marg
 .sd-reader-setup-range { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
 .sd-reader-setup-range .sd-reader-setup-num { width: 48px; }
 .sd-reader-setup-range b { color: var(--sd-muted); font-weight: 400; }
+.sd-reader-proactive-soundrow { grid-column: 1 / -1; }
+.sd-reader-proactive .sd-reader-center-section-head { flex-direction: row; align-items: center; }
+.sd-reader-proactive .sd-reader-center-section-head:last-child { padding-bottom: 0; border-bottom: 0; }
+.sd-reader-setup-compact > .sd-reader-proactive-sound { flex: 0 1 220px; width: 220px; min-width: 0; }
 /* 身份联动：头像在上、角色标签在下，两侧等宽居中。 */
 .sd-reader-setup-tags { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; width: 100%; }
 .sd-reader-setup-identity { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 7px; text-align: center; }
@@ -7516,6 +7525,7 @@ details.sd-reader-mcard > summary.sd-reader-mcard-head .sd-reader-inj-tag { marg
   .sd-reader-setup-compact-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .sd-reader-setup-compact { align-items: stretch; flex-direction: column; gap: 6px; }
   .sd-reader-setup-compact > .sd-reader-setup-num { width: 100%; flex-basis: auto; }
+  .sd-reader-setup-compact > .sd-reader-proactive-sound { width: 100%; flex: 0 0 auto; }
   .sd-reader-setup-range { width: 100%; }
   .sd-reader-setup-range .sd-reader-setup-num { width: 0; flex: 1 1 0; }
   .sd-reader-setup-numrow { align-items: flex-start; flex-direction: column; }
