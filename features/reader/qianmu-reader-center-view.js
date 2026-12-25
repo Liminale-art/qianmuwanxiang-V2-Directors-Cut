@@ -130,7 +130,7 @@ export function renderCoreadLastInjectionView({last, injected, targetClass}, car
   const steps = [Number.isFinite(flow.total) ? step(flow.total, '全部记忆') : '', Number.isFinite(flow.usable) && flow.usable !== flow.total ? step(flow.usable, '读到这里可用') : '',
     Number.isFinite(flow.matched) ? step(flow.matched, '和话题有关') : '', step(injected.length, '带给书友', ' is-final')].filter(Boolean);
   const note = [flow.vectorNote ? `向量没有参与：${flow.vectorNote}` : '', flow.rerankNote ? `重排没有参与：${flow.rerankNote}` : ''].filter(Boolean);
-  const facts = [chars ? `约 ${chars} 字` : '', flow.vector ? '向量已参与' : '', flow.rerank ? '已重排' : '', Number.isFinite(flow.ms) ? `准备用了 ${(flow.ms / 1000).toFixed(1)} 秒` : ''].filter(Boolean);
+  const facts = [chars ? `约 ${chars} 字` : '', flow.spoken ? `${flow.spoken} 条原话还在对话里，没重复带` : '', flow.vector ? '向量已参与' : '', flow.rerank ? '已重排' : '', Number.isFinite(flow.ms) ? `准备用了 ${(flow.ms / 1000).toFixed(1)} 秒` : ''].filter(Boolean);
   const why = (h) => h.recent ? '<span class="sd-reader-inj-why">最近的记忆，每次都带</span>'
     : `<span class="sd-reader-inj-why">${h.hits.length ? '提到了' : '内容相近'}</span>${wordChips(h.hits, htmlEscape)}${[Number.isFinite(h.near) ? `相似 ${h.near.toFixed(2)}` : '', Number.isFinite(h.rerank) ? `重排 ${h.rerank.toFixed(2)}` : ''].filter(Boolean).map((t) => `<span class="sd-reader-inj-why">${t}</span>`).join('')}`;
   return `

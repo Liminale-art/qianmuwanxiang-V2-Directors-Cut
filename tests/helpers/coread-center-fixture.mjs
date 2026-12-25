@@ -2,7 +2,7 @@ import vm from 'node:vm';
 import * as centerView from '../../features/reader/qianmu-reader-center-view.js';
 import * as promptsView from '../../features/reader/qianmu-reader-prompts-view.js';
 import {defaultChapterRange} from '../../features/reader/qianmu-reader-scope.js';
-import {normalizeCoreadSource,coreadUncoveredTextRanges,COREAD_PROMPT_KINDS,COREAD_PROMPT_LABELS} from '../../qianmu-reader.js';
+import {spokenWindow,withoutSpoken,normalizeCoreadSource,coreadUncoveredTextRanges,COREAD_PROMPT_KINDS,COREAD_PROMPT_LABELS} from '../../qianmu-reader.js';
 import {uniqueClean} from '../../qianmu-storyboard-utils.js';
 import {storyboardFunctionSource as section} from './storyboard-form-fixture.mjs';
 
@@ -40,7 +40,7 @@ export function createCoreadApiFixture(){
 export const coreadInjectFunctions=['coreadSliceSourceLabel','coreadSliceSourceClass','renderMemInjectTab'].map(section).join('\n');
 export function createCoreadInjectFixture(){
   const f=createCoreadCenterFixture(),{c,trace,inputs}=f;
-  c.reader={normalizeCoreadSource};c.coreadComicRecord=()=>null;c.uniqueClean=uniqueClean;c.COREAD_DEFAULT_DICT='default';c.coreadCurrentDictId='';c.coreadOpenCards=new Set();
+  c.reader={normalizeCoreadSource,spokenWindow,withoutSpoken};c.coreadCompanion=()=>({recentDialogueCount:inputs.window||200});c.coreadComicRecord=()=>null;c.uniqueClean=uniqueClean;c.COREAD_DEFAULT_DICT='default';c.coreadCurrentDictId='';c.coreadOpenCards=new Set();
   Object.assign(inputs,{recent:[],recall:[],dict:{},bound:[]});
   // 检索池（阶段顶替细切片）的组装在 qianmu-reader.js 另有测试；这里只记调用顺序，池默认等于可见切片。
   c.coreadRecallPoolFor=(boundary,memory)=>{trace.push(['pool',boundary,memory]);return inputs.pool||inputs.safe;};

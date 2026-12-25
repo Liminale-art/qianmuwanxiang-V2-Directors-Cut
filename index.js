@@ -4,11 +4,11 @@ import { renderPromptCardBody, effectiveGuides, withPromptValue, promptValue, pr
   promptFile, readPromptFile, normalizePromptPresets, normalizePromptOverrides, PROMPT_CARD_TABS } from './features/creative/qianmu-prompt-card.js';
 import { renderCreativeSocialCard, bindCreativeSocialEvents, resetCreativeSocialState } from './features/creative/qianmu-creative-social.js?v=1.59.460';
 import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity } from './features/creative/qianmu-creative-contract.js?v=1.59.484';
-import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.737';
+import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.738';
 import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOptions, recentInterludeHint } from './features/creative/qianmu-creative-runtime.js?v=1.59.484';
-import { splitPastimeReply, pastimeCustomCard, pastimeCardFromJson, pastimeFinalNote, pastimePoolEmpty, addPastimeItem, updatePastimeConfig } from './features/creative/qianmu-creative-pastime.js?v=1.59.737';
+import { splitPastimeReply, pastimeCustomCard, pastimeCardFromJson, pastimeFinalNote, pastimePoolEmpty, addPastimeItem, updatePastimeConfig } from './features/creative/qianmu-creative-pastime.js?v=1.59.738';
 import {resolveImageAccountNamespace} from './features/account/qianmu-account-identity.js';
-import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.737';
+import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.738';
 import {createYimuCompanionBridge, syncLink, runLink, formatReadLabel} from './qianmu-yimu-companion.js';
 import './features/heart-opening/qianmu-heart-opening.js';
 import {captureForeignAccountOriginals,persistStoryboardGatewayImage,storyboardImageExtension} from './features/storyboard/qianmu-storyboard-result-inbox.js';
@@ -24,7 +24,7 @@ import {attachSettingsPersistence} from './qianmu-settings-persistence.js?v=1.59
 import {createSettingsSidecars} from './qianmu-settings-sidecars.js?v=1.59.529';
 import {createReaderChatSync} from './features/reader/qianmu-reader-chat-sync.js?v=1.59.531';
 import {createTtsFavoritesSync} from './features/tts/qianmu-tts-favorites-sync.js?v=1.59.531';
-import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.737';
+import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.738';
 import {createReaderNotesSync} from './features/reader/qianmu-reader-notes-sync.js';
 import {createReaderShelfSync,strayBookIds,shelfEntryFromRecord} from './features/reader/qianmu-reader-shelf-sync.js';
 import {readerBookTraces, readerDeletePrompt} from './features/reader/qianmu-reader-delete.js';
@@ -38,15 +38,15 @@ import {readBuiltinFont} from './features/font/qianmu-font-builtins.js';
 import {scanTtsFloor,followTextOrder} from './features/tts/qianmu-tts-floor-ui.js?v=1.59.484';
 import {clearRichProseRuns,proseLayoutTargets,prepareRichProseRuns,clearProseBreakMarks,changedProseRoots,syncDropCap,markProseBreaks,markDropCaps,clearDropCapInk,syncProseInk} from './features/prose/qianmu-prose-rich-compat.js?v=1.59.414';
 import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from './features/quick-wheel/qianmu-hive-commands.js?v=1.59.477';
-import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.737';
-import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.737';
-import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.737';
-import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.737';
-import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.737';
-import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.737';
-import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.737';
+import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.738';
+import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.738';
+import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.738';
+import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.738';
+import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.738';
+import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.738';
+import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.738';
 import { modelCacheText } from './features/model/qianmu-model-response.js?v=1.59.452';
-import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.737';
+import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.738';
 import {renderQianmuStMenuEntry} from './qianmu-st-menu-entry.js?v=1.59.484';
 import {QIANMU_DETACHED_OWNED_SELECTOR,isQianmuOwnedDockDescriptor} from './features/quick-wheel/qianmu-hive-ownership.js';
 import {watchDockCompanions} from './features/quick-wheel/qianmu-quick-dock-companion.js';
@@ -79,21 +79,21 @@ import { createDirectorNavigation } from './features/director/qianmu-director-na
 import { createDirectorHostState } from './features/director/qianmu-director-host-state.js';
 import { createDirectorAutoRefresh } from './features/director/qianmu-director-auto-refresh.js';
 import { captureDirectorSaveSnapshot, confirmDirectorSave } from './features/director/qianmu-director-save-confirmation.js';
-import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair, ledgerUserPatch, normalizeLedger, storyRows, currentLedger, ledgerAnchor } from './features/director/qianmu-director-ledger.js?v=1.59.737';
-import { currentLongLine, longLineDue, longLineStageDue, parseLongLine, recordLongLine, longLineMarkStale, longLineVolumeText, longLinePromptSegment, longLineMessages, renderLongLineRow, personLongLine, LONGLINE_EVERY } from './features/director/qianmu-director-longline.js?v=1.59.737';
-import { ledgerWindow, renderLedgerGroups } from './features/director/qianmu-director-window.js?v=1.59.737';
-import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.737';
-import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.737';
+import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair, ledgerUserPatch, normalizeLedger, storyRows, currentLedger, ledgerAnchor } from './features/director/qianmu-director-ledger.js?v=1.59.738';
+import { currentLongLine, longLineDue, longLineStageDue, parseLongLine, recordLongLine, longLineMarkStale, longLineVolumeText, longLinePromptSegment, longLineMessages, renderLongLineRow, personLongLine, LONGLINE_EVERY } from './features/director/qianmu-director-longline.js?v=1.59.738';
+import { ledgerWindow, renderLedgerGroups } from './features/director/qianmu-director-window.js?v=1.59.738';
+import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.738';
+import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.738';
 import { createChatWriteGuard } from './features/chat/qianmu-chat-write-guard.js?v=1.59.477';
 import { forgetChatSettings, renameChatSettings } from './features/chat/qianmu-chat-scoped-settings.js?v=1.59.527';
 import { createChatSaveFollowup } from './features/chat/qianmu-chat-save-followup.js?v=1.59.521';
-import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.737';
+import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.738';
 import { createApiQuick } from './features/api-quick/qianmu-api-quick.js';
 import { sceneTurns, canContinue, buildContinueMessages, flattenContinueMessages, renderTheaterTurns, lengthLine, normalizeWordCount, THEATER_TURN_INPUT_LIMIT } from './features/theater/qianmu-theater-continue.js';
 import { ensureToastLiquid } from './qianmu-toast-liquid.js';
-import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.737';
-import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.737';
-import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.737';
+import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.738';
+import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.738';
+import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.738';
 // Refresh only pure world labels; stateful helpers (notably uid) retain their shared module identity.
 import { heatTier, geoRelationLabel } from './qianmu-storyboard-utils.js?v=1.59.456';
 import { stCurrentPresetName, stCurrentPresetEntries, stPresetNames, stPresetEntries, stWorldBookEntries, stWorldBookNames, groupPresetNames } from './qianmu-st-context-sources.js?v=1.59.450';
@@ -124,7 +124,7 @@ import { createConfigUndoAction } from './features/config/qianmu-config-undo-act
 import { preserveCapturedPlanArchives, preserveCapturedSnapshotArchives } from './qianmu-plan-archive-write.js';
 import {migrateGallerySnapshots} from './features/gallery/qianmu-gallery-snapshot-migration.js';
 import {createGalleryShotReader} from './features/gallery/qianmu-gallery-shot-reader.js';
-import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.737';
+import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.738';
 import { createStorageCleanupSession } from './features/storage/qianmu-storage-cleanup-session.js';
 import { readQianmuLatestRelease, showQianmuUpdateGuide } from './qianmu-release-version.js';
 import { storyboardTagContent, storyboardTagText, validateStoryboardTagContent, createStoryboardTagIndex, searchStoryboardTags } from './features/storyboard/qianmu-tags.js';
@@ -242,8 +242,8 @@ import {
   ttsProviderHasCredentials,
   ttsProviderSupports,
 } from './features/tts/qianmu-tts-providers.js';
-import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.737';
-import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.737';
+import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.738';
+import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.738';
 import * as blobStore from './qianmu-blobstore.js';
 import {
   clearTemporaryQianmuNotes,
@@ -282,7 +282,7 @@ import {
 import { createStModelProxy } from './features/model/qianmu-st-model-proxy.js?v=1.59.484';
 import { ownFetch } from './features/model/qianmu-own-fetch.js'; // at load: keeps the fetch from before later extensions wrap it
 import { resolveApiRoot } from './features/model/qianmu-model-compat.js?v=1.59.484';
-import { embedTexts, rerankDocuments, createRetrievalRelay, rerankEndpoint } from './features/model/qianmu-retrieval-compat.js?v=1.59.737';
+import { embedTexts, rerankDocuments, createRetrievalRelay, rerankEndpoint } from './features/model/qianmu-retrieval-compat.js?v=1.59.738';
 import {
   normalizeOpenAIImageCompatibility,
   parseOpenAICompatibleHeaders,
@@ -378,7 +378,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.737';
+const VERSION = '1.59.738';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -633,7 +633,7 @@ const featureRuntime = createFeatureRuntime({
   },
   notesLiveEditor: {
     label: '便笺编辑器', intent: '.sd-detached-notes-entry, .sd-note-select, .sd-note-new',
-    load: () => import('./features/notes/qianmu-notes-live-editor.js?v=1.59.737'),
+    load: () => import('./features/notes/qianmu-notes-live-editor.js?v=1.59.738'),
   },
   readerCore: {
     label: '伴读解析器', intent: '.sd-coread-shortcut',
@@ -25549,7 +25549,8 @@ function getMainlineCharContext(floors) {
 
 // 组装伴读书友上下文（异步：世界书条目需拉取·预设条目宏解析）。
 // bookId 省略时取当前 readerView 的书。recallQuery=本轮查询文本（用于记忆召回）。返回 null 表示书不存在/无正文。
-async function buildCompanionContext(bookId, recallQuery = '') {
+// spoken：这次会一并发出的原话窗口（reader.spokenWindow），原话还在里面的对谈记忆不再带。
+async function buildCompanionContext(bookId, recallQuery = '', spoken = null) {
   const cp = coreadCompanion();
   const character = coreadCompanionCharacter();
   const persona = coreadPersona();
@@ -25645,10 +25646,11 @@ async function buildCompanionContext(bookId, recallQuery = '') {
     const boundary = coreadBoundaryAt(id, projection, coreadReadMax(id, projection), chapterIndex);
     if (readerDialog.bookId === id) readerDialog.readBoundary = boundary;
     // 检索池：有效阶段顶替它盖住的细切片；近景仍取最近的细切片。
-    const recallPool = coreadRecallPoolFor(boundary, mem);
+    const recallPool = reader.withoutSpoken(coreadRecallPoolFor(boundary, mem), spoken);
     // 近景保底：最近 N 条无条件带上，且从检索候选剔除（防重复）
     const usable = coreadSafeSlices(readerDialog.slices || [], boundary, mem), trace = {}, total = (readerDialog.slices || []).length;
-    const recent = coreadRecentSlices(mem.recentInject || 0, usable);
+    const fresh = reader.withoutSpoken(usable, spoken);
+    const recent = coreadRecentSlices(mem.recentInject || 0, fresh);
     const excludeIds = new Set(recent.map((h) => h.slice.id));
     let hits = [];
     if ((mem.recallCount || 0) > 0) {
@@ -25659,7 +25661,7 @@ async function buildCompanionContext(bookId, recallQuery = '') {
       }
     }
     // 组装顺序：近景在前（最近的先），检索命中在后
-    found = { all: [...recent, ...hits], hits, trace, total, usable: usable.length };
+    found = { all: [...recent, ...hits], hits, trace, total, usable: usable.length, spoken: usable.length - fresh.length };
   }
   const linked = await linkedWork;
   if (linked.active && linked.text) seg.push(`【主动关联的故事记忆（来源与知情边界保持不变）】\n${linked.text}`);
@@ -25667,10 +25669,10 @@ async function buildCompanionContext(bookId, recallQuery = '') {
     coreadEchoTick(found.hits);   // 真实注入路径：衰减旧回响 + 登记本轮检索命中（近景每轮都带·无需回响）
     if (found.all.length) {
       recallCount = found.all.length;
-      seg.push(`【你们以前聊过的（记忆·供你保持连贯·别照搬原话）】\n${found.all.map((h, i) => `${i + 1}. ${h.slice.summary}`).join('\n')}`);
+      seg.push(...reader.memorySections(found.all, { projection, comic: meta.mode === 'comic' }));
     }
     // #7：登记「最近一次真实注入」——注入状态页只回放此记录，不做实时预览。
-    coreadRecordInjection('companion', found.all, recallQuery, { ...found.trace, total: found.total, usable: found.usable, ms: budget.spent(), story: reader.storyTrace(linked) });
+    coreadRecordInjection('companion', found.all, recallQuery, { ...found.trace, total: found.total, usable: found.usable, spoken: found.spoken, ms: budget.spent(), story: reader.storyTrace(linked) });
   }
   if (knowsAll) {
     const whole = reader.wholeBookContext({ projection, chapters, query: recallQuery, readTo: coreadReadMax(id, projection), exclude: { from: win.start, to: win.readPos } });
@@ -26677,7 +26679,7 @@ async function coreadRegenSlice(sliceId) {
         const res = await coreadDistillSegment(seg, m, meta, names);
         if (!res) return { ok: false, reason: '该切片对应的对话已不存在或模型无返回' };
         const snapshot = coreadMemorySnapshot();
-        slice.summary = res.summary; slice.keywords = res.keywords; slice.synonyms = res.synonyms || {}; slice.ts = Date.now();
+        slice.summary = res.summary; slice.keywords = res.keywords; slice.synonyms = res.synonyms || {}; slice.ts = Date.now(); delete slice.edited;
         coreadVectorStates.set(slice.id, { state: 'pending', attempt: 0, fingerprint: coreadSliceFingerprint(slice), updatedAt: Date.now() });
         coreadPipelineCircuits.delete(`vector:${slice.id}`);
         if (coreadVecCache?.vecs) { delete coreadVecCache.vecs[slice.id]; delete coreadVecCache.fps[slice.id]; delete coreadVecCache.errors?.[slice.id]; }
@@ -26708,7 +26710,7 @@ async function coreadSaveSliceEdit(sliceId, summary, keywordsStr, options = {}) 
     const cleanSummary = String(summary || '').trim();
     if (!cleanSummary) return { ok: false, reason: '记忆内容不能为空' };
     const snapshot = coreadMemorySnapshot();
-    slice.summary = cleanSummary;
+    slice.summary = cleanSummary; slice.edited = true;
     slice.keywords = uniqueClean(String(keywordsStr || '').split(/[,，、\s]+/).map((k) => k.trim()).filter(Boolean)).slice(0, 8);
     slice.ts = Date.now();
     coreadVectorStates.set(slice.id, { state: 'pending', attempt: 0, fingerprint: coreadSliceFingerprint(slice), updatedAt: Date.now() });
@@ -28694,7 +28696,9 @@ async function coreadGenerateReply(isReroll = false, auto = null) {
   const recallScanN = Math.max(1, Number(coreadMemory().recallScanMessages) || 8);
   // 按时间先后拼：向量与重排的查询过长时只取末尾，刚说的话必须在最后。
   const recallQuery = [...msgs.slice(Math.max(0, s + 1 - recallScanN), s + 1), ...pendingUsers].map((x) => x.text || '').concat(opener?.label || []).join(' ');
-  const assembled = await buildCompanionContext(bookId, recallQuery);
+  // 最近对话回带（不含本轮 pending user）：条数由伴读设定「参考近期对话条数」控制（双方气泡合计）
+  const spoken = reader.spokenWindow(msgs, coreadCompanion().recentDialogueCount || 20);
+  const assembled = await buildCompanionContext(bookId, recallQuery, spoken);
   if (readerView !== preparingView || readerDialog !== preparingDialog || dialogGenToken !== preparingToken) { putBack(); return; }
   if (auto && (dialogBusy || msgs.length !== s + 1 + pendingUsers.length)) return;   // 组装期间用户先说了话
   if (!assembled) { putBack(); if (!auto) toast(!coreadCompanionCharacter() ? '先选一位书友。' : !coreadPersona() ? '先选你的身份。' : '无法读取书籍内容，先在阅读器打开这本书。', 'warning'); return; }
@@ -28711,12 +28715,8 @@ async function coreadGenerateReply(isReroll = false, auto = null) {
   if (body) { body.innerHTML = renderReaderDialogMessages(); applyQianmuIcons(body); scrollDialogToBottom(); }
   const friendBubble = () => portal?.querySelector(`.sd-reader-msg[data-msg="${friendMsg.id}"] .sd-reader-msg-bubble`);
 
-  // 最近对话回带（不含本轮 pending user 与占位 friend）；本轮 user 群单独整理进 userPrompt
-  // 参考条数由伴读设定「参考近期对话条数」控制（双方气泡合计）
-  const RECENT = coreadCompanion().recentDialogueCount || 20;
   const names = { char: companionCharName(), user: coreadUserName() };
-  const priorHistory = msgs.slice(0, s + 1).slice(-RECENT);   // pending 之前的历史
-  const transcript = priorHistory.map((m) => `${m.role === 'user' ? names.user : names.char}：${m.text}`).join('\n');
+  const transcript = spoken.history.map((m) => `${m.role === 'user' ? names.user : names.char}：${m.text}`).join('\n');
   const pendingText = pendingUsers.map((m) => m.text).join('\n');
   const pendingImageIds = pendingUsers.flatMap((message) => Array.isArray(message.images) ? message.images : []).map(Number).filter((n) => Number.isFinite(n) && n > 0).slice(0, 8);
   const cp = coreadCompanion();
@@ -30936,12 +30936,13 @@ function renderMemInjectTab(m) {
   const allSlices = readerDialog.slices || [];
   const boundary = readerDialog.readBoundary || coreadCurrentReadBoundarySync(readerDialog.bookId);
   const visible = coreadSafeSlices(allSlices, boundary, m);
+  const spoken = reader.spokenWindow(readerDialog.messages, coreadCompanion().recentDialogueCount || 20);
   const slices = coreadRecallPoolFor(boundary, m);   // 与生成时同一个检索池（阶段顶替细切片）
   const scanN = Math.max(1, Number(m.recallScanMessages) || 8);
   const scanText = (readerDialog.messages || []).slice(-scanN).map((x) => x.text || '').join('\n').trim();
   // 预估：与生成时同样先留最近几条、再从其余里按关键词找。还没有对话就没有可找的。
-  const recent = coreadRecentSlices(m.recentInject || 0, visible);
-  const recall = scanText ? coreadRecallSlices(scanText, Math.max(slices.length, 1), new Set(recent.map((h) => h.slice.id)), slices) : [];
+  const recent = coreadRecentSlices(m.recentInject || 0, reader.withoutSpoken(visible, spoken));
+  const recall = scanText ? coreadRecallSlices(scanText, Math.max(slices.length, 1), new Set(recent.map((h) => h.slice.id)), reader.withoutSpoken(slices, spoken)) : [];
 
   // 上一轮：只回放真实生成时带上的那几条（存的是编号，按编号取最新全文；已删或读位外的不显示），绝不用预估冒充。
   const byId = new Map([...visible, ...slices].map((s) => [s.id, s]));

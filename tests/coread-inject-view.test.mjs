@@ -16,11 +16,19 @@ test('the preview keeps safety filtering before recent exclusion and never rewri
   assert.deepEqual(trace.map(x=>x[0]),['safe','pool','recent','recall','dict','bound']);
   assert.equal(trace[0][1],c.readerDialog.slices);assert.equal(trace[0][2],c.readerDialog.readBoundary);assert.equal(trace[0][3],m);
   assert.equal(trace[1][2],m,'the same recall pool as generation');
-  assert.equal(trace[2][1],1);assert.equal(trace[2][2],safe,'recent memories come from the visible fine slices');
-  assert.equal(trace[3][1],'one\ntwo');assert.equal(trace[3][2],2);assert.deepEqual(Array.from(trace[3][3]),['recent']);assert.equal(trace[3][4],safe);
+  assert.equal(trace[2][1],1);assert.deepEqual([...trace[2][2]],safe,'recent memories come from the visible fine slices');
+  assert.equal(trace[3][1],'one\ntwo');assert.equal(trace[3][2],2);assert.deepEqual(Array.from(trace[3][3]),['recent']);assert.deepEqual([...trace[3][4]],safe);
   assert.equal(JSON.stringify(c.readerDialog),before);
   trace.length=0;c.readerDialog.readBoundary=null;c.renderMemInjectTab(m);
   assert.equal(trace[0][0],'boundary');assert.equal(trace[1][2],inputs.fallback);
+});
+
+test('the preview leaves out memories whose words are still in the conversation, as the reply does',()=>{
+  const {c,m,inputs,trace}=createCoreadInjectFixture();
+  const talk=(id,from,to)=>({id,summary:id,provenance:{source:'dialog',sources:['dialog'],dialogFrom:from,dialogTo:to,dialogMessageIds:[]}});
+  inputs.safe=[talk('old',0,1),talk('new',2,3)];inputs.window=2;c.readerDialog.messages=['a','b','c','d'].map((text,i)=>({id:'m'+i,role:'friend',text}));
+  c.renderMemInjectTab(m);const seen=k=>[...trace.find(x=>x[0]===k).at(-1)].map(x=>x.id);
+  assert.deepEqual(seen('recent'),['old']);assert.deepEqual(seen('recall'),['old']);
 });
 
 test('without any dialogue nothing is searched, so placeholder words can never match a memory',()=>{

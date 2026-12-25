@@ -3,7 +3,7 @@
 // 经参考脚本 minimax_single_tts_v1_2 验证：ST 环境浏览器直连 MiniMax 不被 CORS 拦。
 // 故默认直连；保留选填 proxyBase 以兼容个别需自建反代的环境。
 
-import { ttsRequest, ttsFailureDetail } from './qianmu-tts-request.js?v=1.59.737';
+import { ttsRequest, ttsFailureDetail } from './qianmu-tts-request.js?v=1.59.738';
 
 // 官方端点（以本地权威版 minimax相关说明 为准）
 export const MINIMAX_ENDPOINTS = Object.freeze({

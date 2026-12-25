@@ -1,0 +1,84 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import * as reader from '../qianmu-reader.js';
+import { stripDialogQuotes } from '../qianmu-storyboard-utils.js';
+import { isSpokenMemory, memoryPlace } from '../features/reader/qianmu-reader-memory-context.js';
+import { storyboardFunctionSource as section } from './helpers/storyboard-form-fixture.mjs';
+
+const chapters = [['雨夜', 100], ['', 100], ['站台', 100]].map(([title, n]) => ({ title, content: '字'.repeat(n) }));
+const projection = reader.createProjection(chapters);
+const slice = (id, source, provenance, extra = {}) => reader.normalizeCoreadSlice({ id, src: source === 'book' ? 'text' : source, summary: `${id}的内容`, keywords: ['车站'], ts: 1, ...extra, provenance: { source, readTo: 50, ...provenance } });
+const talk = (id, from, to, extra = {}, provenance = {}) => slice(id, 'dialog', { dialogFrom: from, dialogTo: to, dialogMessageIds: Array.from({ length: to - from + 1 }, (_, i) => `m${from + i}`), ...provenance }, extra);
+const messages = (n) => Array.from({ length: n }, (_, i) => ({ id: `m${i}`, role: i % 2 ? 'friend' : 'user', text: `话${i}` }));
+
+test('the window is the words sent with the reply: before the pending messages, at most the chosen count', () => {
+  const list = [...messages(6), { id: 'p1', role: 'user', text: '问' }, { id: 'p2', role: 'user', text: '再问' }];
+  const spoken = reader.spokenWindow(list, 3);
+  assert.equal(spoken.from, 3); assert.deepEqual(spoken.history.map((m) => m.id), ['m3', 'm4', 'm5']);
+  assert.ok(spoken.ids.has('p2')); assert.equal(reader.spokenWindow([], 5).from, 0); assert.equal(reader.spokenWindow(null, 0).length, 0);
+});
+
+test('only a conversation memory wholly inside the window is dropped', () => {
+  const spoken = reader.spokenWindow(messages(10), 6), inside = (s) => isSpokenMemory(s, spoken);   // m4–m9
+  assert.equal(inside(talk('a', 4, 9)), true); assert.equal(inside(talk('b', 3, 6)), false, 'one line is already out');
+  assert.equal(inside(talk('c', 4, 10)), false); assert.equal(inside(talk('d', 4, 6, { edited: true })), false, 'the reader changed it');
+  assert.equal(inside(talk('e', 4, 6, {}, { dialogArchived: true })), false); assert.equal(inside(talk('f', 4, 6, {}, { dialogMessageIds: ['gone'] })), false, 'the words were replaced');
+  assert.equal(inside(slice('g', 'book', { charFrom: 4, charTo: 9 })), false); assert.equal(inside(slice('h', 'mixed', { sources: ['dialog', 'book'], dialogFrom: 4, dialogTo: 6 })), false);
+  assert.equal(isSpokenMemory(talk('a', 4, 9), null), false);
+  const stage = reader.buildCoreadStage([talk('p', 4, 5), talk('q', 6, 7)], { summary: 's' }, { id: 'st' }); assert.equal(inside(stage), true);
+  assert.equal(inside(reader.buildCoreadStage([talk('p', 2, 3), talk('q', 4, 7)], { summary: 's' }, { id: 'st' })), false);
+});
+
+test('places come from character positions, so an edited table of contents cannot mislabel them', () => {
+  const at = (s, extra) => memoryPlace(s, { projection, ...extra });
+  assert.equal(at(slice('a', 'book', { charFrom: 0, charTo: 100, chapterFrom: 2, chapterTo: 2 })), '雨夜');
+  assert.equal(at(slice('b', 'book', { charFrom: 50, charTo: 250 })), '雨夜 到 站台'); assert.equal(at(slice('c', 'book', { charFrom: 120, charTo: 180 })), '第 2 章');
+  assert.equal(at(talk('d', 0, 1, {}, { readTo: 230 })), '读到 站台 时'); assert.equal(at(talk('d', 0, 1, {}, { readTo: 0 })), '读到 雨夜 时');
+  assert.equal(at(slice('e', 'book', { chapterFrom: 0, chapterTo: 1 }), { comic: true }), '第 1 页 到 第 2 页'); assert.equal(at(slice('f', 'mixed', {})), '');
+  assert.equal(memoryPlace(talk('d', 0, 1), {}), '');
+});
+
+test('book and conversation are written apart, in reading and time order, with no empty heading', () => {
+  const hits = [talk('后聊', 4, 5, { ts: 9 }, { createdAt: 9 }), slice('后文', 'book', { charFrom: 200, charTo: 260 }), talk('先聊', 0, 1, {}, { createdAt: 2 }), slice('前文', 'book', { charFrom: 0, charTo: 90 }), slice('旧', 'mixed', {})].map((s) => ({ slice: s }));
+  const [book, dialog, other] = reader.memorySections(hits, { projection });
+  assert.match(book, /^【书里读到的.*\n1\. 〔雨夜〕前文的内容\n2\. 〔站台〕后文的内容$/); assert.match(dialog, /^【你们以前聊过的.*\n1\. 〔读到 雨夜 时〕先聊的内容\n2\. .*后聊的内容$/);
+  assert.match(other, /^【其他记忆.*\n1\. 旧的内容$/);
+  assert.equal(reader.memorySections(hits.slice(1, 2), { projection }).length, 1); assert.deepEqual(reader.memorySections([], {}), []);
+});
+
+// 真实的 coreadGenerateReply → buildCompanionContext → 发给模型的提示词
+function replyFixture({ slices, count }) {
+  const sent = [], view = { bookId: 'book', chapterIndex: 2, offset: 50, companionScope: 'A' };
+  const dialog = { bucket: 'A::book', bookId: 'book', loaded: true, slices, stages: [], messages: [...messages(10), { id: 'p', role: 'user', text: '车站后来呢' }] };
+  const memory = { recallScanMessages: 8, recentInject: 1, recallCount: 2, autoDistill: false };
+  const c = vm.createContext({
+    reader, console, MODULE_NAME: 'fixture', AbortController, setTimeout, stripDialogQuotes, readerView: view, readerDialog: dialog, dialogBusy: false, dialogAbort: null, dialogGenToken: 0, settings: {},
+    document: { getElementById: () => null }, coreadDialogBucket: () => 'A::book', coreadMemory: () => memory, coread: () => ({}), COREAD_DIALOG_OUTPUT_PROTOCOL: '',
+    coreadCompanion: () => ({ recentDialogueCount: count, replyLinesMin: 1, replyLinesMax: 3, presets: [], visiblePercent: 15, visibleCharsBefore: 6000 }),
+    coreadCompanionCharacter: () => ({ name: '友' }), coreadPersona: () => ({ key: 'u', name: '我' }), coreadResolveCompanionMacro: async (t) => t || '', coreadBookMeta: () => ({ title: '书', mode: 'text' }),
+    readerContentCache: { bookId: 'book', chapters }, coreadProjectionOf: () => projection, coreadReadAt: () => 250, coreadReadMax: () => 250, coreadBoundaryAt: () => ({ bookId: 'book', readTo: 250 }), coreadKnowsAll: () => false,
+    coreadChatCompanionWb: () => ({ worldBooks: [] }), cleanContextText: (t) => t, coreadSharedQueryVector: () => null, coreadEchoTick() {}, coreadPipelineFailed() {},
+    coreadRetrieveHits: async (q, n, exclude, m, pool) => pool.filter((s) => !exclude.has(s.id)).slice(0, n).map((s) => ({ slice: s, hits: ['车站'], score: 1 })),
+    yimuCompanionBridge: { consume: async () => ({ active: false, text: '' }) },
+    companionCharName: () => '友', coreadUserName: () => '我', uid: (() => { let n = 0; return (p) => `${p}-${++n}`; })(), coreadSyncDialogButtons() {}, coreadPrepareStory() {}, renderReaderDialogMessages: () => '',
+    applyQianmuIcons() {}, scrollDialogToBottom() {}, coreadComicConfig: () => ({}), blobStore: {}, parseCoreadDialogOutput: (t) => ({ lines: [t], reply: t, thought: '' }), coreadCleanThoughtText: (t) => t,
+    coreadExplainError: (e) => e.message, refreshMoreIfRecords() {}, coreadDistill: async () => ({}), toast() {}, coreadSaveDialog: async () => true, confirmDialog: async () => true,
+    callCoreadDialogModel: async (system, user) => { sent.push({ system, user }); return '嗯'; },
+  });
+  vm.runInContext(['lastFriendBatchRange', 'coreadGenerateReply', 'buildCompanionContext', 'coreadSafeSlices', 'coreadRecallPoolFor', 'coreadRecentSlices', 'coreadRecordInjection'].map(section).join('\n'), c);
+  return { c, dialog, sent };
+}
+
+test('the prompt really sent: words still in the conversation give their places to other memories', async () => {
+  const slices = [talk('旧谈', 0, 3, {}, { createdAt: 1 }), talk('新谈', 4, 9, {}, { createdAt: 5 }), slice('书事', 'book', { charFrom: 0, charTo: 90, createdAt: 2 }, { coveredFrom: 0, coveredTo: 90 })];
+  const near = replyFixture({ slices, count: 6 }); await near.c.coreadGenerateReply(false);
+  const { system, user } = near.sent[0];
+  assert.match(user, /【最近的对话】\n我：话4\n[\s\S]*友：话9\n/); assert.doesNotMatch(user, /话3/); assert.match(user, /车站后来呢/);
+  assert.doesNotMatch(system, /新谈的内容/); assert.match(system, /【书里读到的[^\n]*\n1\. 〔雨夜〕书事的内容\n\n【你们以前聊过的[^\n]*\n1\. 〔读到 雨夜 时〕旧谈的内容/);
+  assert.equal(near.dialog.lastInjected.flow.spoken, 1); assert.deepEqual(Array.from(near.dialog.lastInjected.items, (x) => x.id), ['书事', '旧谈']);
+  const far = replyFixture({ slices, count: 2 }); await far.c.coreadGenerateReply(false);
+  assert.match(far.sent[0].system, /新谈的内容/, 'once its words are out of the window the memory comes back'); assert.equal(far.dialog.lastInjected.flow.spoken, 0);
+  const all = replyFixture({ slices: slices.slice(0, 2), count: 200 }); await all.c.coreadGenerateReply(false);
+  assert.doesNotMatch(all.sent[0].system, /聊过的（|书里读到的（/, 'nothing left to carry: no empty heading');
+});
