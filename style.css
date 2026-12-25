@@ -1,6 +1,6 @@
 @import url('./features/text-collection/qianmu-text-collection-floor.css');
-@import url('./features/creative/qianmu-creative-social.css?v=1.59.743');
-@import url('./features/font/qianmu-font-library.css?v=1.59.743');
+@import url('./features/creative/qianmu-creative-social.css?v=1.59.744');
+@import url('./features/font/qianmu-font-library.css?v=1.59.744');
 
 /* ============================================================
    千幕 (Qianmu)
@@ -6482,6 +6482,7 @@ html body.sd-minimal-reading #send_textarea:focus {
 .sd-reader-bookedit-suggest button[hidden] { display: none; }
 .sd-reader-bookedit-reimport { position: relative; align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; min-height: 30px; margin: 0; color: var(--sd-muted); font-size: 13px; cursor: pointer; }
 .sd-reader-bookedit-reimport:hover { color: var(--sd-accent); }
+button.sd-reader-bookedit-continue { padding: 0; border: 0; background: transparent; font-family: inherit; }
 @media (max-width: 420px) { .sd-reader-bookedit-top { grid-template-columns: 88px minmax(0, 1fr); gap: 14px; } .sd-reader-bookedit-cover { width: 88px; } }
 
 .sd-reader-reimport { text-align: left; }

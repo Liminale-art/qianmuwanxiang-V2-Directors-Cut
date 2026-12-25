@@ -23,7 +23,7 @@ export const parseHtmlDocument = text => (text == null ? null : new DOMParser().
 
 // 书架「＋」外圈的进度：只在百分数变了时碰 DOM（大书有几百个文件）。
 let fabShown = null, fabEl = null;
-function fabProgress(ratio) {
+export function fabProgress(ratio) {
   const shown = ratio == null ? null : Math.round(Math.max(0, Math.min(1, ratio)) * 100);
   if (shown === fabShown) return;
   fabShown = shown;
@@ -256,22 +256,33 @@ async function buildStoryBook(draft, host, progress) {
   if (!story.isCurrent()) { host.toast('聊天已经换了，没有成书。', 'warning'); host.closeStory(); host.renderModal(); return true; }
   const options = storyOptions(data, draft.form.story), chapters = storyChapters(floors, options), marks = normalizeStoryMarks(draft.marks).filter(rule => rule.start);
   if (!chapters.length) { host.toast('选的楼层里没有正文。', 'warning'); return false; }
-  const title = draft.form.title || story.title, author = draft.form.author, bookId = host.uid('book');
+  const bookId = host.uid('book');
+  const { built, source, recipe, missed } = await assembleStory(bookId, story, { floors, pics: draft.pics || [], options, chapters, marks, title: draft.form.title || story.title, author: draft.form.author, withCover: true }, host, progress);
+  host.coread().storyMarks = marks;   // 状态栏规则跟账户走：下次成书不用再填
+  host.closeStory();
+  await shelveBook(bookId, built, source, host, { extra: { tags: [STORY_TAG], story: recipe }, verb: '已成书' });
+  tellMissedPictures(missed, host);
+  return true;
+}
+export const tellMissedPictures = (missed, host) => { if (missed) host.toast(`有 ${missed} 张图没有取到，书里没有收。`, 'warning'); };
+
+/**
+ * 分好的章 → 书记录与原稿。recipe＝来源与成书选项，书记录与书架条目各存一份（书架那份随账户同步，别的设备照它从聊天补正文）。
+ * imageBase：续写时书内图接着旧书的号往后编。
+ */
+export async function assembleStory(bookId, story, { floors, pics, options, chapters, marks, title, author, withCover = false, imageBase = 0 }, host, progress = () => {}) {
   let cover = null;
-  try { const blob = await story.cover(); if (blob) cover = { data: new Uint8Array(await blob.arrayBuffer()), type: blob.type }; }
+  if (withCover) try { const blob = await story.cover(); if (blob) cover = { data: new Uint8Array(await blob.arrayBuffer()), type: blob.type }; }
   catch (error) { host.warn('story book cover unavailable', error); }
-  const art = options.pics ? await fetchStoryPictures(storyPicsUsed(chapters), draft.pics || [], { warn: host.warn, onProgress: ({ done, total }) => progress(done / total) }) : null;
+  const art = options.pics ? await fetchStoryPictures(storyPicsUsed(chapters), pics, { warn: host.warn, onProgress: ({ done, total }) => progress(done / total) }) : null;
   const parsed = await parseEpubBook(null, { container: storyVirtualEpub(chapters, { title, author, group: story.group, cover, pics: art?.pics }), parseXml: parseXmlDocument, parseHtml: parseHtmlDocument,
-    rasterizeSvg: rasterizeSvgImage, fontPrefix: `qmf-${bookId.slice(-8)}`, onProgress: ({ done, total }) => progress(total ? done / total : 0) });
+    rasterizeSvg: rasterizeSvgImage, fontPrefix: `qmf-${bookId.slice(-8)}`, imageBase, onProgress: ({ done, total }) => progress(total ? done / total : 0) });
   parsed.parser = { name: 'story', version: STORY_PARSER_VERSION };
   const file = new File([JSON.stringify({ v: 1, title, author, group: story.group === true, origin: story.origin, options, marks, floors: floors.filter(floor => floor.chars).map(({ text, chars, ...floor }) => ({ ...floor, xhtml: storyFloorParts(floor).map(part => part.xhtml).join('') })) })], `${title}.json`, { type: 'application/json' });
   const source = await sourceOf(file, 'story', importClient(host).run('sha256', { blob: file }));
-  const built = await buildEpubBook(parsed, bookId, { title, author, source: { name: source.name, type: source.type, size: source.size, sha256: source.sha256, story: { ...story.origin, ...options, marks } } });
-  host.coread().storyMarks = marks;   // 状态栏规则跟账户走：下次成书不用再填
-  host.closeStory();
-  await shelveBook(bookId, built, source, host, { extra: { tags: [STORY_TAG], story: story.origin }, verb: '已成书' });
-  if (art?.missed) host.toast(`有 ${art.missed} 张图没有取到，书里没有收。`, 'warning');
-  return true;
+  const recipe = { ...story.origin, ...options, marks };
+  const built = await buildEpubBook(parsed, bookId, { title, author, source: { name: source.name, type: source.type, size: source.size, sha256: source.sha256, story: recipe } });
+  return { built, source, recipe, missed: art?.missed || 0 };
 }
 
 /**

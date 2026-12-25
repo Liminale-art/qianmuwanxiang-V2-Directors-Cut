@@ -4,7 +4,7 @@ import { normalizeTags } from './qianmu-reader-shelf.js';
 const SUGGEST_LIMIT = 8;
 const chip = (tag, { esc, color }) => `<span class="sd-reader-tagchip" data-tag="${esc(tag)}" style="--tag:${esc(color(tag))}">${esc(tag)}<button type="button" class="sd-reader-tagchip-drop" aria-label="去掉标签 ${esc(tag)}"><i class="fa-solid fa-xmark"></i></button></span>`;
 
-/** model: { id, title, author, hasCover, stat, tags, allTags, collections: [{id,name}], collectionId, comicInfo, accept }；tools: { esc, color(tag), placeholder(title, author) } */
+/** model: { id, title, author, hasCover, stat, tags, allTags, collections: [{id,name}], collectionId, comicInfo, accept, story（故事书：续写代替重新导入） }；tools: { esc, color(tag), placeholder(title, author) } */
 export function bookEditMarkup(model, tools) {
   const { esc } = tools, rest = model.allTags.filter(tag => !model.tags.includes(tag)).slice(0, SUGGEST_LIMIT);
   return `
@@ -23,7 +23,7 @@ export function bookEditMarkup(model, tools) {
       ${rest.length ? `<div class="sd-reader-bookedit-suggest">${rest.map(tag => `<button type="button" data-tag="${esc(tag)}">${esc(tag)}</button>`).join('')}</div>` : ''}
     </div>
     ${model.comicInfo || ''}
-    ${model.accept ? `<label class="sd-reader-bookedit-reimport"><i class="fa-solid fa-rotate"></i>重新导入<input type="file" class="sd-reader-native-file" accept="${esc(model.accept)}"></label>` : ''}`;
+    ${model.story ? '<button type="button" class="sd-reader-bookedit-reimport sd-reader-bookedit-continue"><i class="fa-solid fa-rotate"></i>续写到最新</button>' : model.accept ? `<label class="sd-reader-bookedit-reimport"><i class="fa-solid fa-rotate"></i>重新导入<input type="file" class="sd-reader-native-file" accept="${esc(model.accept)}"></label>` : ''}`;
 }
 
 const chipsOf = root => [...root.querySelectorAll('.sd-reader-tagchip')].map(el => el.dataset.tag);

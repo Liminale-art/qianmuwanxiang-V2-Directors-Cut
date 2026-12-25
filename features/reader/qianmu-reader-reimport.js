@@ -11,6 +11,7 @@ import { createProjection, positionAt } from './qianmu-reader-model.js';
 import { normalizeNotesRecord, convertLegacyNotes, NOTES_RECORD_VERSION } from './qianmu-reader-notes.js';
 import { normalizeForAlign } from './qianmu-reader-reanchor.js';
 import { shelfEntryOf } from './qianmu-reader-import.js';
+import { readSpansOf } from './qianmu-reader-scope.js';
 import { prepareImport, confirmImportPreview, sourceOf, importErrorText, importClient, detectImportFormat } from './qianmu-reader-import-flow.js';
 
 export const NOTE_SEARCH_RADIUS = 5000;
@@ -172,7 +173,7 @@ export function alignerFromQueries(queries, result) {
 }
 
 /** 要换算的全部位置（去重）。 */
-export function reanchorQueries({ notes = [], chats = [], readPos = null, linkReadTo = null, oldProjection }) {
+export function reanchorQueries({ notes = [], chats = [], readPos = null, linkReadTo = null, spans = [], oldProjection }) {
   const set = new Map();
   const add = (p, end = false) => { const v = num(p); if (v == null) return; const k = `${v}:${end ? 1 : 0}`; if (!set.has(k)) set.set(k, { p: v, end }); };
   for (const s of oldProjection.starts) add(s);
@@ -191,6 +192,7 @@ export function reanchorQueries({ notes = [], chats = [], readPos = null, linkRe
     add(record?.readBoundary?.readTo);
   }
   add(readPos); add(linkReadTo);
+  for (const p of spans.flat()) add(p);
   return [...set.values()];
 }
 
@@ -201,13 +203,20 @@ export function metaReadPos(meta, projection) {
   return positionAt(projection, ci, off);
 }
 
-/** 新读位写回书架条目（章号、章内偏移、按字数的百分比）。 */
-function applyReadPos(meta, projection, pos) {
+/** 读到过的最远处与真正翻看过的各段换到新书：对不上的往回收，不把没看过的算成看过。 */
+export function reanchorReach(reach, aligner) {
+  const back = p => aligner.map(p) ?? aligner.before(p);
+  return { readMax: back(reach.readMax), readSpans: reach.readSpans.map(([from, to]) => [aligner.map(from) ?? aligner.after(from), back(to)]).filter(([from, to]) => to > from) };
+}
+
+/** 新读位写回书架条目（章号、章内偏移、按字数的百分比）。reach：换算好的「读到过的最远处」，不给就作废重记。 */
+function applyReadPos(meta, projection, pos, reach = null) {
   const p = Math.max(0, Math.min(projection.total, pos));
   const ch = Math.min(unitAt(projection, p), Math.max(0, projection.starts.length - 1));
   const len = projection.lengthOf(ch), off = Math.max(0, Math.min(len, p - projection.starts[ch]));
   meta.lastChapterIndex = ch; meta.lastOffset = off;
-  delete meta.readMax; delete meta.readSpans; // 读到过的最远处按旧书的字算，重新导入后作废，下次读时重记
+  delete meta.readMax; delete meta.readSpans; // 读到过的最远处按旧书的字算，换了文件就作废，下次读时重记
+  if (reach) Object.assign(meta, reach);
   meta.progress = projection.total ? Math.round((p / projection.total) * 100) : 0;
 }
 
@@ -245,6 +254,12 @@ async function loadChats(bookId, host) {
   return out;
 }
 
+/** 新一版书内图从哪个号之后编：不与现在这版、也不与留着的上一版撞号。 */
+export async function nextImageBase(bookId, old, host) {
+  const previous = await host.blobStore.getReaderDoc(`${bookId}::legacy`);
+  return [...recordImageNumbers(old), ...recordImageNumbers(previous?.record), ...(Array.isArray(previous?.images) ? previous.images : [])].reduce((max, n) => Math.max(max, Number(n) || 0), 0);
+}
+
 /**
  * 重新导入。host 在导入的基础上另有：blobStore（getBook、getReaderDoc、getReaderNotes、listReaderChatKeys、writeReimportedBook）、
  * notesSync {refresh, put}、chatSync {get, put}、isOpen(bookId)、captureLink(bookId)、linkStatus(selection)、offerLink(captured, status)、
@@ -261,9 +276,7 @@ export async function runReaderReimport(file, bookId, host, opts = {}) {
     if (!Array.isArray(old?.chapters) || !old.chapters.length) { host.toast('这本书在本机没有正文，请用「补正文」。', 'warning'); return true; }
     if (!format) format = await detectImportFormat(file);
     if (format === 'legacy') { host.toast('不支持的格式。', 'warning'); return true; }
-    const previous = await host.blobStore.getReaderDoc(`${bookId}::legacy`);
-    const oldImages = recordImageNumbers(old);
-    const imageBase = Math.max(0, ...oldImages, ...recordImageNumbers(previous?.record), ...(Array.isArray(previous?.images) ? previous.images : []));
+    const imageBase = await nextImageBase(bookId, old, host);
     const sha = importClient(host).run('sha256', { blob: file });
     const prepared = await prepareImport(file, format, host, bookId, { imageBase });
     if (!prepared) { host.toast('漫画不支持重新导入。', 'warning'); return true; }
@@ -271,64 +284,86 @@ export async function runReaderReimport(file, bookId, host, opts = {}) {
     if (!form) return true;
     const source = await sourceOf(file, format, sha);
     const built = await prepared.build(form, { name: source.name, type: source.type, size: source.size, sha256: source.sha256 });
-    const oldProjection = createProjection(old.chapters), newProjection = createProjection(built.record.chapters);
-
-    // ── 要换算的东西 ──
-    const notesRecord = await loadNotes(bookId, meta, oldProjection, host);
-    const chats = await loadChats(bookId, host);
-    const readPos = metaReadPos(meta, oldProjection);
-    const captured = host.captureLink(bookId);
-    let link = null;
-    if (captured) {
-      try { link = await host.linkStatus(captured.selection); }
-      catch (error) { host.warn('reader reimport: link status unavailable', error); }
-    }
-    const linkReadTo = link?.linked && Number.isSafeInteger(link.confirmedReadTo) ? link.confirmedReadTo : null;
-    const queries = reanchorQueries({ notes: notesRecord?.notes || [], chats, readPos, linkReadTo, oldProjection });
-    const result = await importClient(host).run('align', { old: oldProjection.slice(0, oldProjection.total), next: newProjection.slice(0, newProjection.total), queries });
-    if (result.overlap < 0.6) {
-      if (!accepted(await host.popup(textWrap('内容差别较大，仍要替换吗？'), { okButton: '继续', cancelButton: '取消', wide: false, raw: true }))) return true;
-    }
-    const aligner = alignerFromQueries(queries, result);
-    const notes = notesRecord ? reanchorNotes(notesRecord.notes, aligner, { oldProjection, newProjection }) : { notes: [], highlights: 0, bookmarks: 0, unmatched: [] };
-    const convertedChats = chats.map(({ key, record }) => ({ key, ...reanchorChatRecord(record, aligner, { newTotal: newProjection.total }) }));
-    const chapterAt = pos => old.chapters[unitAt(oldProjection, pos)]?.title || '';
-    const unmatched = [
-      ...notes.unmatched.map(u => ({ text: u.text, chapter: old.chapters[u.ch]?.title || '' })),
-      ...convertedChats.flatMap(c => c.snapped.map(s => ({ text: s.text, chapter: chapterAt(s.at) }))),
-    ];
-    const memories = convertedChats.reduce((s, c) => s + c.memories, 0);
-    const report = document.createElement('div');
-    report.innerHTML = reimportReportMarkup({ highlights: notes.highlights, bookmarks: notes.bookmarks, memories, unmatched });
-    if (!accepted(await host.popup(report, { okButton: '替换', cancelButton: '取消', wide: false, raw: true }))) return true;
-
-    // ── 提交：附属仓 → 旧记录拷贝＋新书记录 → 笔记 → 对话桶 → 设置。任一步失败就停 ──
-    await host.blobStore.writeReimportedBook(bookId, { ...built, source }, { legacy: { v: 1, savedAt: Date.now(), record: old, images: oldImages }, expectSavedAt: old.savedAt ?? null });
-    if (notesRecord) await host.notesSync.put(bookId, { v: NOTES_RECORD_VERSION, notes: notes.notes, updatedAt: Date.now() });
-    for (const { key, record } of convertedChats) await host.chatSync.put(key, record);
-    host.dropDialog(bookId);
-    const now = host.coread().books.find(b => b.id === bookId);
-    if (now) {
-      shelfPatch(now, bookId, built.record, built);
-      applyReadPos(now, newProjection, aligner.map(readPos) ?? aligner.before(readPos));
-      if (notesRecord) now.noteCount = notes.notes.length;
-    }
-    host.saveSettings();
-    if (built.cover) host.requestCover(bookId);
+    if (!await replaceBook(bookId, { old, built, source }, host)) return true;
     host.toast(`已重新导入《${meta.title}》：${built.record.units.length} 章。`, 'success');
-    host.renderModal();
-    // 忆幕：用换算后的读位问一次要不要更新关联（关联里记的旧水位也换到新坐标、取后面的锚点）
-    if (captured && link?.linked) {
-      const readTo = aligner.map(readPos) ?? aligner.before(readPos);
-      const status = { ...link, ...(linkReadTo != null ? { confirmedReadTo: aligner.map(linkReadTo) ?? aligner.after(linkReadTo) } : {}) };
-      void host.offerLink({ ...captured, confirmedReadTo: Math.max(0, Math.min(newProjection.total, readTo)) }, status);
-    }
     return true;
   } catch (e) {
     host.warn('reimport book failed', e);
     host.toast(importErrorText(e, format), 'error');
     return true;
   }
+}
+
+/**
+ * 书换成新的一版（重新导入、故事书续写共用）：对位 → 预览 → 依次写。返回换没换成。
+ * opts: { okButton, quiet（全对得上就不出预览）, keepReach（读到过的最远处一起换算，不作废）,
+ *   settled（账户里的笔记与读位已经是新这一版的：别的设备先换过，这里只换正文）, base（笔记与读位所在的那一版，与本机旧正文不同时给）, extra（书架条目上另改的字段） }
+ */
+export async function replaceBook(bookId, { old, built, source }, host, { okButton = '替换', quiet = false, keepReach = false, settled = false, base = old, extra = {} } = {}) {
+  const meta = host.coread().books.find(b => b.id === bookId);
+  if (!meta) return false;
+  const oldImages = recordImageNumbers(old);
+  const swap = () => host.blobStore.writeReimportedBook(bookId, { ...built, source }, { legacy: { v: 1, savedAt: Date.now(), record: old, images: oldImages }, expectSavedAt: old.savedAt ?? null });
+  const finish = change => {
+    const now = host.coread().books.find(b => b.id === bookId);
+    if (now) { shelfPatch(now, bookId, built.record, built); Object.assign(now, extra); change?.(now); }
+    host.saveSettings();
+    if (built.cover) host.requestCover(bookId);
+    host.renderModal();
+  };
+  const closed = () => { if (!host.isOpen(bookId)) return true; host.toast('请先关上这本书。', 'warning'); return false; };
+  if (settled) { if (!closed()) return false; await swap(); finish(); return true; }
+  const oldProjection = createProjection(base.chapters), newProjection = createProjection(built.record.chapters);
+
+  // ── 要换算的东西 ──
+  const notesRecord = await loadNotes(bookId, meta, oldProjection, host);
+  const chats = await loadChats(bookId, host);
+  const readPos = metaReadPos(meta, oldProjection);
+  const captured = host.captureLink(bookId);
+  let link = null;
+  if (captured) {
+    try { link = await host.linkStatus(captured.selection); }
+    catch (error) { host.warn('reader reimport: link status unavailable', error); }
+  }
+  const linkReadTo = link?.linked && Number.isSafeInteger(link.confirmedReadTo) ? link.confirmedReadTo : null;
+  const reach = keepReach && Number(meta.readMax) > 0 ? { readMax: Number(meta.readMax), readSpans: readSpansOf(meta) } : null;
+  const queries = reanchorQueries({ notes: notesRecord?.notes || [], chats, readPos, linkReadTo, spans: reach ? [[reach.readMax], ...reach.readSpans] : [], oldProjection });
+  const result = await importClient(host).run('align', { old: oldProjection.slice(0, oldProjection.total), next: newProjection.slice(0, newProjection.total), queries });
+  if (result.overlap < 0.6) {
+    if (!accepted(await host.popup(textWrap('内容差别较大，仍要替换吗？'), { okButton: '继续', cancelButton: '取消', wide: false, raw: true }))) return false;
+  }
+  const aligner = alignerFromQueries(queries, result);
+  const notes = notesRecord ? reanchorNotes(notesRecord.notes, aligner, { oldProjection, newProjection }) : { notes: [], highlights: 0, bookmarks: 0, unmatched: [] };
+  const convertedChats = chats.map(({ key, record }) => ({ key, ...reanchorChatRecord(record, aligner, { newTotal: newProjection.total }) }));
+  const chapterAt = pos => base.chapters[unitAt(oldProjection, pos)]?.title || '';
+  const unmatched = [
+    ...notes.unmatched.map(u => ({ text: u.text, chapter: base.chapters[u.ch]?.title || '' })),
+    ...convertedChats.flatMap(c => c.snapped.map(s => ({ text: s.text, chapter: chapterAt(s.at) }))),
+  ];
+  const memories = convertedChats.reduce((s, c) => s + c.memories, 0);
+  if (!quiet || unmatched.length) {
+    const report = document.createElement('div');
+    report.innerHTML = reimportReportMarkup({ highlights: notes.highlights, bookmarks: notes.bookmarks, memories, unmatched });
+    if (!accepted(await host.popup(report, { okButton, cancelButton: '取消', wide: false, raw: true }))) return false;
+  }
+  if (!closed()) return false;
+
+  // ── 提交：附属仓 → 旧记录拷贝＋新书记录 → 笔记 → 对话桶 → 设置。任一步失败就停 ──
+  await swap();
+  if (notesRecord) await host.notesSync.put(bookId, { v: NOTES_RECORD_VERSION, notes: notes.notes, updatedAt: Date.now() });
+  for (const { key, record } of convertedChats) await host.chatSync.put(key, record);
+  host.dropDialog(bookId);
+  finish(now => {
+    applyReadPos(now, newProjection, aligner.map(readPos) ?? aligner.before(readPos), reach && reanchorReach(reach, aligner));
+    if (notesRecord) now.noteCount = notes.notes.length;
+  });
+  // 忆幕：用换算后的读位问一次要不要更新关联（关联里记的旧水位也换到新坐标、取后面的锚点）
+  if (captured && link?.linked) {
+    const readTo = aligner.map(readPos) ?? aligner.before(readPos);
+    const status = { ...link, ...(linkReadTo != null ? { confirmedReadTo: aligner.map(linkReadTo) ?? aligner.after(linkReadTo) } : {}) };
+    void host.offerLink({ ...captured, confirmedReadTo: Math.max(0, Math.min(newProjection.total, readTo)) }, status);
+  }
+  return true;
 }
 
 /**
@@ -343,6 +378,13 @@ export async function runReaderRefill(file, format, bookId, host) {
   if (!prepared) return false;
   const source = await sourceOf(file, format, sha);
   const built = await prepared.build({ title: meta.title, author: meta.author }, { name: source.name, type: source.type, size: source.size, sha256: source.sha256 });
+  return refillBook(bookId, { built, source }, host);
+}
+
+/** 解析好的正文写回只有书目的那本书，写完打开（从文件补、从聊天补共用）。extra：书架条目上另改的字段。 */
+export async function refillBook(bookId, { built, source }, host, { extra = {} } = {}) {
+  const meta = host.coread().books.find(b => b.id === bookId);
+  if (!meta) return true;
   const record = { ...built.record, meta: { ...built.record.meta, title: meta.title, author: meta.author || '' } };
   const identical = !!meta.projSig && record.sig === meta.projSig;
   const newProjection = createProjection(record.chapters);
@@ -364,6 +406,7 @@ export async function runReaderRefill(file, format, bookId, host) {
     const ch = Math.min(Number(now.lastChapterIndex) || 0, Math.max(0, newProjection.starts.length - 1));
     const off = Number.isFinite(now.lastOffset) ? now.lastOffset : 0;
     shelfPatch(now, bookId, record, built);
+    Object.assign(now, extra);
     if (!identical) applyReadPos(now, newProjection, Math.min(newProjection.starts[ch] + newProjection.lengthOf(ch), newProjection.starts[ch] + Math.ceil(off * (oldTotal > 0 ? newProjection.total / oldTotal : 1))));
     else now.lastChapterIndex = ch;
     if (notes) now.noteCount = notes.notes.length;
