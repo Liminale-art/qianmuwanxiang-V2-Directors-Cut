@@ -48,7 +48,7 @@ test('book and conversation are written apart, in reading and time order, with n
 });
 
 // 真实的 coreadGenerateReply → buildCompanionContext → 发给模型的提示词
-function replyFixture({ slices, count }) {
+function replyFixture({ slices, count, notes = [] }) {
   const sent = [], view = { bookId: 'book', chapterIndex: 2, offset: 50, companionScope: 'A' };
   const dialog = { bucket: 'A::book', bookId: 'book', loaded: true, slices, stages: [], messages: [...messages(10), { id: 'p', role: 'user', text: '车站后来呢' }] };
   const memory = { recallScanMessages: 8, recentInject: 1, recallCount: 2, autoDistill: false };
@@ -58,7 +58,7 @@ function replyFixture({ slices, count }) {
     coreadCompanion: () => ({ recentDialogueCount: count, replyLinesMin: 1, replyLinesMax: 3, presets: [], visiblePercent: 15, visibleCharsBefore: 6000 }),
     coreadCompanionCharacter: () => ({ name: '友' }), coreadPersona: () => ({ key: 'u', name: '我' }), coreadResolveCompanionMacro: async (t) => t || '', coreadBookMeta: () => ({ title: '书', mode: 'text' }),
     readerContentCache: { bookId: 'book', chapters }, coreadProjectionOf: () => projection, coreadReadAt: () => 250, coreadReadMax: () => 250, coreadBoundaryAt: () => ({ bookId: 'book', readTo: 250 }), coreadKnowsAll: () => false,
-    coreadChatCompanionWb: () => ({ worldBooks: [] }), cleanContextText: (t) => t, coreadSharedQueryVector: () => null, coreadEchoTick() {}, coreadPipelineFailed() {},
+    coreadChatCompanionWb: () => ({ worldBooks: [] }), cleanContextText: (t) => t, coreadSharedQueryVector: () => null, coreadEchoTick() {}, coreadPipelineFailed() {}, coreadReaderNotes: () => ({ notes }),
     coreadRetrieveHits: async (q, n, exclude, m, pool) => pool.filter((s) => !exclude.has(s.id)).slice(0, n).map((s) => ({ slice: s, hits: ['车站'], score: 1 })),
     yimuCompanionBridge: { consume: async () => ({ active: false, text: '' }) },
     companionCharName: () => '友', coreadUserName: () => '我', uid: (() => { let n = 0; return (p) => `${p}-${++n}`; })(), coreadSyncDialogButtons() {}, coreadPrepareStory() {}, renderReaderDialogMessages: () => '',
@@ -81,4 +81,23 @@ test('the prompt really sent: words still in the conversation give their places 
   assert.match(far.sent[0].system, /新谈的内容/, 'once its words are out of the window the memory comes back'); assert.equal(far.dialog.lastInjected.flow.spoken, 0);
   const all = replyFixture({ slices: slices.slice(0, 2), count: 200 }); await all.c.coreadGenerateReply(false);
   assert.doesNotMatch(all.sent[0].system, /聊过的（|书里读到的（/, 'nothing left to carry: no empty heading');
+});
+
+const line = (id, from, to, extra = {}) => ({ id, kind: 'highlight', from, to, text: `${id}原文`, annotation: '', ...extra });
+
+test('nearby highlights: never past the reading position, near ones first, notes preferred, written in book order', () => {
+  const of = (notes, readTo = 250) => reader.nearbyNotes(notes, { projection, readTo, userName: '我' });
+  const one = of([line('甲', 10, 20), line('后', 240, 251), line('未定位', null, null), { id: 'b', kind: 'bookmark', from: 30, text: '书签' }, line('乙', 210, 230, { annotation: ' 这里\n很妙 ' })]);
+  assert.equal(one.count, 2); assert.equal(one.text.split('】\n')[1], '1. 〔雨夜〕原文：甲原文\n2. 〔站台〕原文：乙原文\n   我写的批注：这里 很妙');
+  const many = of([line('批', 1, 5, { annotation: '想法' }), ...Array.from({ length: 8 }, (_, i) => line(`n${i}`, 100 + i * 10, 105 + i * 10))]);
+  assert.equal(many.count, 5); assert.match(many.text, /批原文[\s\S]*n4[\s\S]*n7/); assert.doesNotMatch(many.text, /n3原文/);
+  assert.equal(of([line('远', 0, 5)], 7000).count, 0, 'too far back'); assert.deepEqual(of([]), { text: '', count: 0 }); assert.equal(of(null).count, 0);
+  assert.equal(of([line('图', 1, 9, { text: '⟦img:3⟧' })]).count, 0); assert.match(of([line('长', 1, 200, { text: '字'.repeat(500) })]).text, /原文：字{200}…$/);
+});
+
+test('the prompt really sent carries nearby highlights before the current passage, and none from later pages', async () => {
+  const e = replyFixture({ slices: [], count: 20, notes: [line('甲', 210, 220, { annotation: '舍不得' }), line('后文', 260, 270)] }); await e.c.coreadGenerateReply(false);
+  assert.match(e.sent[0].system, /【我在附近划过的句子[^\n]*\n1\. 〔站台〕原文：甲原文\n   我写的批注：舍不得\n\n【当前读到的段落/); assert.doesNotMatch(e.sent[0].system, /后文原文/);
+  assert.equal(e.dialog.lastInjected.flow.notes, 1);
+  const none = replyFixture({ slices: [], count: 20 }); await none.c.coreadGenerateReply(false); assert.doesNotMatch(none.sent[0].system, /划过的句子/);
 });
