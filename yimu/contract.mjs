@@ -11,14 +11,15 @@ import { validateHeart, applyHeartOperation, HEART_OPERATIONS, citedTraces } fro
 import { validateVariables, applyVariableOperation, VARIABLE_OPERATIONS, TEMP_FLOORS } from './variable-contract.mjs';
 import { validateRecollect, applyRecollectOperation, RECOLLECT_OPERATIONS, RECOLLECT_KEEP } from './recollect-contract.mjs';
 import { validateDays, applyDayOperation, DAY_OPERATIONS } from './day-contract.mjs';
+import { validateLetters, applyLetterOperation, LETTER_OPERATIONS } from './letter-contract.mjs';
 export {sourceRanges, stageDependenciesValid, stageSourceFromParents, validateStageSource} from './stage-contract.mjs';
 export {recallBlockReason, excerptDependenciesValid} from './recall-contract.mjs';
 // Frontend assets and the server plugin are released independently.  The
 // Shared contract file is copied to both sides. Keep VERSION as the legacy
 // service alias for existing data/tests; UI and packaging use the explicit
 // FRONTEND_VERSION/SERVICE_VERSION names below.
-export const FRONTEND_VERSION = '0.8.122';
-export const SERVICE_VERSION = '0.8.51';
+export const FRONTEND_VERSION = '0.8.123';
+export const SERVICE_VERSION = '0.8.52';
 export const VERSION = SERVICE_VERSION;
 // Floors are 1-based internally and in storage (floor N = messages[N - 1]); ST numbers
 // its messages from #0. Every floor number shown to the user goes through shownFloor so
@@ -40,6 +41,8 @@ export const DEFAULTS = Object.freeze({ recent: 5, trigger: 50000, triggerFloors
     // recollectFloors（用户 2026-12-02）：0＝跟着切片总结一起拾（默认）；填了就每隔这么多层单独存录一次。
     // recollectKeep、recollectCooldown（用户 2026-12-11）：最多保留多少条（满了按非主角、难忘程度低的先删）；带入过的这么多层内不再带（0＝不冷却）。
     recollect: false, recollectMax: 3, recollectFloors: 0, recollectKeep: RECOLLECT_KEEP.fallback, recollectCooldown: 6,
+    // 来信（用户 2026-12-25）：默认关。letterChars 一封信的字数上限；letterCatchup 补写前几天错过的（0＝不补）。写信用的连接存在 ST 设置里（yimu.letterApi），不在这里。
+    letters: false, letterChars: 800, letterMemory: false, letterEach: false, letterCatchup: 0,
     contextRules: DEFAULT_CONTEXT_RULES });
 const clone = value => structuredClone(value);
 // 召回冷却有自己的开关（用户 2026-11-26，默认关）：关着时间隔层数照存不用，一律按 0 算。
@@ -62,17 +65,17 @@ export function validateSettings(input, partial = true) {
     requireThat(input && typeof input === 'object' && !Array.isArray(input), '设置格式无效');
     const result = {};
     const bounds = { recent: [1, 2000], trigger: [256, 1000000], triggerFloors: [1, 2000], batch: [256, 100000], budget: [0, 1000000], maxSlices: [0, 2000], recallCooldown: [0, 2000], summarySlices: [0, 2000], stageThreshold: [1, 1000000],
-        stageRecent: [0, 2000], sliceChars: [1, 100000], stageChars: [1, 100000], diaryChars: [10, 400], chronicleChars: [20, 600], thoughtChars: [20, 2000], thoughtCooldown: [1, 2000], variableTemp: [1, 2000], recollectMax: [1, 12], recollectFloors: [1, 2000], recollectKeep: [RECOLLECT_KEEP.min, RECOLLECT_KEEP.max], recollectCooldown: [1, 2000] };
+        stageRecent: [0, 2000], sliceChars: [1, 100000], stageChars: [1, 100000], diaryChars: [10, 400], chronicleChars: [20, 600], thoughtChars: [20, 2000], thoughtCooldown: [1, 2000], variableTemp: [1, 2000], recollectMax: [1, 12], recollectFloors: [1, 2000], recollectKeep: [RECOLLECT_KEEP.min, RECOLLECT_KEEP.max], recollectCooldown: [1, 2000], letterChars: [50, 5000], letterCatchup: [1, 30] };
     for (const [key, value] of Object.entries(input)) {
         requireThat(Object.hasOwn(DEFAULTS, key), '未知的忆幕设置');
         if (value === null && partial) { result[key] = null; continue; }
-        if (['stageAuto', 'recall', 'recallCooldownEnabled', 'companionShareCustom', 'vectorEnabled', 'rerankEnabled', 'diary', 'diaryAuto', 'chronicle', 'diaryInject', 'thoughts', 'thoughtInject', 'variables', 'recollect'].includes(key)) requireThat(typeof value === 'boolean', '忆幕开关设置无效');
+        if (['stageAuto', 'recall', 'recallCooldownEnabled', 'companionShareCustom', 'vectorEnabled', 'rerankEnabled', 'diary', 'diaryAuto', 'chronicle', 'diaryInject', 'thoughts', 'thoughtInject', 'variables', 'recollect', 'letters', 'letterMemory', 'letterEach'].includes(key)) requireThat(typeof value === 'boolean', '忆幕开关设置无效');
         else if (key === 'stageBasis') requireThat(['tokens', 'floors', 'slices'].includes(value), '阶段整理依据无效');
         else if (key === 'variableBy') requireThat(['yimu', 'main'].includes(value), '变量记录方式无效');
         else if (key === 'prompts') { result[key] = validatePromptConfig(value); continue; }
         else if (key === 'contextRules') { result[key] = validateContextRules(value); continue; }
         else if (bounds[key]) {
-            requireThat(Number.isSafeInteger(value) && (value === 0 && !['sliceChars', 'stageChars', 'diaryChars', 'chronicleChars', 'thoughtChars', 'thoughtCooldown', 'variableTemp', 'recollectMax', 'recollectKeep'].includes(key) || value >= bounds[key][0]) && value <= bounds[key][1], '设置数值超出范围');
+            requireThat(Number.isSafeInteger(value) && (value === 0 && !['sliceChars', 'stageChars', 'diaryChars', 'chronicleChars', 'thoughtChars', 'thoughtCooldown', 'variableTemp', 'recollectMax', 'recollectKeep', 'letterChars'].includes(key) || value >= bounds[key][0]) && value <= bounds[key][1], '设置数值超出范围');
         } else requireThat(typeof value === 'string' && value.length <= (key === 'preference' ? 12000 : 300), '设置文字过长或无效');
         result[key] = value;
     }
@@ -204,6 +207,7 @@ export function validateDocument(raw) {
     if (raw.variables !== undefined) raw.variables = validateVariables(raw.variables);
     if (raw.recollect !== undefined) raw.recollect = validateRecollect(raw.recollect);
     if (raw.days !== undefined) raw.days = validateDays(raw.days);
+    if (raw.letters !== undefined) raw.letters = validateLetters(raw.letters);
     const ids = new Set();
     for (const entry of raw.entries) {
         identifier(entry.id); requireThat(!ids.has(entry.id), '记忆条目标识重复'); ids.add(entry.id);
@@ -523,6 +527,8 @@ export function applyOperation(current, operation, {excerpt = null} = {}) {
         applyRecollectOperation(doc, op, id);
     } else if (DAY_OPERATIONS.includes(op.type)) {
         applyDayOperation(doc, op, id);
+    } else if (LETTER_OPERATIONS.includes(op.type)) {
+        applyLetterOperation(doc, op, id);
     } else if (op.type === 'adopt') {
         // 把另一份记忆文件（别的聊天、或原文对不上的备份）带进当前聊天。
         // 那些记忆描述的不是这个聊天的楼层，所以一律落成自定义切片：照常注入，
@@ -545,7 +551,7 @@ export function applyOperation(current, operation, {excerpt = null} = {}) {
         requireThat(['all', 'traces'].includes(op.scope), '清理范围无效');
         requireThat(op.expectedRevision === doc.revision, '记忆已在别处变化，请刷新后再清理');
         if (op.scope === 'all') {
-            delete doc.observations; delete doc.heart; delete doc.variables; delete doc.recollect; // 痕迹、印象、心迹、年表、变量记录与角色记忆跟着记忆一起清
+            delete doc.observations; delete doc.heart; delete doc.variables; delete doc.recollect; delete doc.letters; // 痕迹、印象、心迹、年表、变量记录与角色记忆跟着记忆一起清
             if (op.keepManual !== true) delete doc.days; // 日子表多是用户自己写的：留自定义切片时一并留下
             const kept = op.keepManual === true ? doc.entries.filter(entry => entry.kind === 'manual' && entry.status !== 'deleted' && !entry.origin) : [];
             // 留下的自定义切片不能再指向已清掉的条目。

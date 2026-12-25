@@ -124,6 +124,7 @@ export function createHost({
     let generating = false, opening = null, recentStory = null;
     const sessions = new WeakMap(), promoteFinalListeners = new Set();
     const connectionApi = createApiSettings({ getContext, fetchImpl: fetcher });
+    const letterApi = createApiSettings({ getContext, fetchImpl: fetcher, slot: 'letterApi' });
 
     function context() {
         const ctx = getContext();
@@ -355,6 +356,8 @@ export function createHost({
         return true;
     }
 
+    /** 写信要用的设定：ST 按当前角色与人设解析好的那几栏。 */
+    function cardFields() { try { return context().getCharacterCardFields?.() || {}; } catch { return {}; } }
     function profiles() {
         return connectionApi.qianmuProfiles();
     }
@@ -408,13 +411,13 @@ export function createHost({
     }
 
     // onRequest 收到这次实际发出的消息，onReply 收到渠道给的思考与用量：只给日志用，各条连接路线都报。
-    async function generate(prompt, { profileId = '', model = '', connection, signal, systemPrompt = SUMMARY_SYSTEM, maxTokens, onChunk, onRequest, onReply } = {}) {
+    async function generate(prompt, { profileId = '', model = '', connection, signal, systemPrompt = SUMMARY_SYSTEM, maxTokens, onChunk, onRequest, onReply, route = connectionApi } = {}) {
         aborted(signal);
         if (typeof prompt !== 'string' || !prompt.trim()) throw new Error('没有可整理的聊天原文');
         const ctx = context();
-        const selected = connection || connectionApi.effectiveConnection({ profileId, model });
-        connectionApi.assertCurrent(selected);
-        if (selected.mode === 'external' || selected.mode === 'qianmu') return connectionApi.generate(prompt, { connection: selected, signal, systemPrompt, maxTokens, onChunk, onRequest, onReply });
+        const selected = connection || route.effectiveConnection({ profileId, model });
+        route.assertCurrent(selected);
+        if (selected.mode === 'external' || selected.mode === 'qianmu') return route.generate(prompt, { connection: selected, signal, systemPrompt, maxTokens, onChunk, onRequest, onReply });
         if (selected.mode === 'st' && selected.contextTokens > 0 && summaryRequestBudget(prompt, systemPrompt)
             + selected.maxTokens > selected.contextTokens) throw new Error('整理内容超出此连接的上下文容量，请缩小整理范围或选择容量足够的连接');
         if (selected.mode === 'profile' && !selected.profileId) throw new Error('请选择 ST 连接预设');
@@ -437,7 +440,7 @@ export function createHost({
             onReply?.({ reasoning: typeof result?.reasoning === 'string' ? result.reasoning : '' });
         } else {
             if (text(model)) throw new Error('单独选择忆幕模型时，请同时选择连接');
-            if (connectionApi.hostAvailable()) result = await connectionApi.hostGenerate(prompt, { signal, systemPrompt, onRequest, onReply });
+            if (route.hostAvailable()) result = await route.hostGenerate(prompt, { signal, systemPrompt, onRequest, onReply });
             else {
                 if (typeof ctx.generateRaw !== 'function') throw new Error('当前 ST 不支持后台整理接口');
                 // 文本补全连接只有 generateRaw 一条路。ST owns its cancellation. Never call global stopGeneration:
@@ -447,7 +450,7 @@ export function createHost({
             }
         }
         aborted(signal);
-        connectionApi.assertCurrent(selected);
+        route.assertCurrent(selected);
         const content = typeof result === 'string' ? result : result?.content;
         if (typeof content !== 'string' || !content.trim()) throw new Error('忆幕没有收到可用的整理结果');
         onChunk?.(content, content);
@@ -609,8 +612,10 @@ export function createHost({
         return body?.dataset ? body.dataset.generating === 'true' : null;
     }
 
-    return { floors, snapshot, generate, profiles, busyGenerating, characters, clear, offer, offerHeart, lastReply, rewriteReply, veilHeart, stopHeartVeil, prepare, applyPrepared, setHidden, applyHidden, subscribe, openStory, openBackup, confirmStoryBoundary, branchOrigin, confirmBranch,
-        connectionApi,
+    return { floors, snapshot, generate, profiles, cardFields, busyGenerating, characters, clear, offer, offerHeart, lastReply, rewriteReply, veilHeart, stopHeartVeil, prepare, applyPrepared, setHidden, applyHidden, subscribe, openStory, openBackup, confirmStoryBoundary, branchOrigin, confirmBranch,
+        connectionApi, letterApi,
+        letterConnection: () => letterApi.effectiveConnection(),
+        generateLetter: (prompt, options) => generate(prompt, { ...options, route: letterApi }),
         // 最终请求的 token 数量用 ST 自己的分词器算，取不到时由调用方退回估算。
         countTokens: value => {
             try {

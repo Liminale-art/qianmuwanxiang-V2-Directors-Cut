@@ -42,6 +42,7 @@ function validateRecord(value) {
         need(result.when.cal === 'solar' && result.when.y, '周期要写明从哪一天起');
         result.cycle = whole(value.cycle, 2, 400, '间隔天数'); result.length = whole(value.length, 1, result.cycle - 1, '持续天数');
     } else if (value.once === true) { need(['solar', 'lunar'].includes(result.when.cal) && result.when.y, '只有一次的日子要写明年份'); result.once = true; }
+    if (value.letter === true) { result.letter = true; if (value.unsent === true) result.unsent = true; }   // 这一天来信；unsent：写了没寄出
     if (value.event !== undefined) result.event = idOf(value.event);       // 从年表里认下的那一条
     if (value.floor !== undefined) result.floor = whole(value.floor, 0, Number.MAX_SAFE_INTEGER, '楼层');
     return result;

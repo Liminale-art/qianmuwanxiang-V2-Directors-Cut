@@ -278,7 +278,7 @@ test('surface CSS remains scoped, preserves hidden pages and supports three fami
 });
 
 test('functional icons preserve Qianmu artwork, including the save-2 save glyph', async () => {
-    const names = { edit: 'pencil-simple', check: 'check', close: 'x', expand: 'caret-down', trash: 'trash', refresh: 'arrows-clockwise', play: 'play', back: 'arrow-left', settings: 'gear', eye: 'eye', plus: 'plus', download: 'download-simple', upload: 'upload-simple', book: 'book-open', link: 'link', more: 'dots-three', drag: 'list', up: 'caret-up', down: 'caret-down', 'eye-off': null, save: 'floppy-disk', help: 'question', stop: 'stop', pause: 'pause', layers: 'stack', filter: 'funnel', select: 'list-checks', undo: null, quill: 'feather', loveletter: 'envelope-heart', pin: 'push-pin', rebuild: 'hammer' };
+    const names = { edit: 'pencil-simple', check: 'check', close: 'x', expand: 'caret-down', trash: 'trash', refresh: 'arrows-clockwise', play: 'play', back: 'arrow-left', settings: 'gear', eye: 'eye', plus: 'plus', download: 'download-simple', upload: 'upload-simple', book: 'book-open', link: 'link', more: 'dots-three', drag: 'list', up: 'caret-up', down: 'caret-down', 'eye-off': null, save: 'floppy-disk', help: 'question', stop: 'stop', pause: 'pause', layers: 'stack', filter: 'funnel', select: 'list-checks', undo: null, quill: 'feather', loveletter: 'envelope-heart', pin: 'push-pin', rebuild: 'hammer', mail: null };
     assert.deepEqual(YIMU_ICON_NAMES, Object.keys(names));
     const document = { createElement(tag) { return { tagName: tag, attributes: {}, setAttribute(key, value) { this.attributes[key] = value; } }; } };
     for (const [name, upstream] of Object.entries(names)) {
@@ -305,6 +305,11 @@ test('functional icons preserve Qianmu artwork, including the save-2 save glyph'
         if (name === 'rebuild') {
             // 锤子（重建向量）：Lucide hammer 轮廓，与同步的循环箭头分得开。
             assert.match(element.innerHTML, /m18 15 4-4/); assert.match(element.innerHTML, /stroke-width="2\.5"/);
+            continue;
+        }
+        if (name === 'mail') {
+            // 信封（来信）：Iconsax sms 轮廓，统一 2.5px 描边。
+            assert.match(element.innerHTML, /M17 9L13\.87 11\.5/); assert.match(element.innerHTML, /stroke-width="2\.5"/);
             continue;
         }
         if (name === 'pin') {
@@ -335,7 +340,7 @@ test('functional icons preserve Qianmu artwork, including the save-2 save glyph'
 });
 
 test('all literal view icon consumers resolve to registered local artwork', async () => {
-    for (const file of ['view.mjs', 'api-view.mjs', 'prompt-view.mjs', 'scene-view.mjs']) {
+    for (const file of ['view.mjs', 'api-view.mjs', 'prompt-view.mjs', 'scene-view.mjs', 'letter-scene.mjs']) {
         const source = await readFile(new URL(`../yimu/${file}`, import.meta.url), 'utf8');
         const names = [
             ...[...source.matchAll(/\bcreateYimuIcon\(\s*['"]([^'"]+)['"]/g)].map(match => match[1]),

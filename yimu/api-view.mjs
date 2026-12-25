@@ -2,7 +2,8 @@ import { createYimuIcon } from './icons.mjs';
 
 /** Companion-style controls; secrets remain in the account API adapter, not view state/backup actions. */
 export function mountApiView(container, { api, document = container?.ownerDocument || globalThis.document,
-    onError = () => {}, onNotice = () => {}, onChange = () => {}, getLegacy = () => ({}), getProfiles = () => [], onLegacyChange, accountOnly = false } = {}) {
+    onError = () => {}, onNotice = () => {}, onChange = () => {}, getLegacy = () => ({}), getProfiles = () => [], onLegacyChange, accountOnly = false, title: heading = 'API设置', subject = '整理',
+    modes = [['st', '跟随SillyTavern当前API'], ['qianmu', '千幕API预设'], ['external', '自定义API']] } = {}) {
     if (!container || !api?.read || !document?.createElement) throw new TypeError('忆幕 API 卡缺少连接接口');
     let disposed = false, busy = false, supplied = null;
     let scope = '', operation = 0, activeKind = '';
@@ -28,12 +29,12 @@ export function mountApiView(container, { api, document = container?.ownerDocume
     const legacy = () => supplied?.settings || getLegacy() || {};
     const profiles = () => api.qianmuProfiles?.() || supplied?.profiles || [];
     const card = el('section', 'ym-card ym-api-card');
-    const header = el('div', 'ym-api-heading'), title = el('h3', '', 'API设置');
-    const stream = input('流式接收整理结果', 'checkbox'); stream.className = 'ym-switch';
+    const header = el('div', 'ym-api-heading'), title = el('h3', '', heading);
+    const stream = input(`流式接收${subject}结果`, 'checkbox'); stream.className = 'ym-switch';
     const streamRow = el('label', 'ym-switch-row ym-api-stream'); streamRow.append(el('span', '', '流式'), stream);
     header.append(title, streamRow);
-    const mode = select('整理连接方式');
-    options(mode, [['st', '跟随SillyTavern当前API'], ['qianmu', '千幕API预设'], ['external', '自定义API']], 'st');
+    const mode = select(`${subject}连接方式`);
+    options(mode, modes, 'st');
     const profileArea = el('div', 'ym-api-profile-area');
     const profile = select('千幕 API 预设');
     profileArea.append(field('选择预设', profile));
@@ -53,9 +54,9 @@ export function mountApiView(container, { api, document = container?.ownerDocume
         keyVisibility.title = keyVisibility.getAttribute('aria-label');
     });
     const keyControl = el('div', 'ym-password-control'); keyControl.append(key, keyVisibility);
-    const model = select('整理模型');
+    const model = select(`${subject}模型`);
     const params = el('div', 'ym-api-params');
-    const temperature = input('整理温度', 'number'); temperature.min = '0'; temperature.max = '2'; temperature.step = '0.05';
+    const temperature = input(`${subject}温度`, 'number'); temperature.min = '0'; temperature.max = '2'; temperature.step = '0.05';
     const maxTokens = input('最大输出 Token', 'number'); maxTokens.min = '1'; maxTokens.max = '10000000'; maxTokens.step = '1';
     const contextTokens = input('上下文 Token', 'number'); contextTokens.min = '256'; contextTokens.max = '10000000'; contextTokens.step = '1';
     params.append(field('温度', temperature), field('最大输出', maxTokens), field('上下文', contextTokens));

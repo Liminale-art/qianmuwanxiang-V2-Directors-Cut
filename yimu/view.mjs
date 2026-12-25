@@ -19,6 +19,7 @@ import { mountManageView } from './manage-view.mjs';
 import { mountHeartView, heartEmpty } from './heart-view.mjs';
 import { mountVariableView } from './variable-view.mjs';
 import { mountDayView } from './day-view.mjs';
+import { mountLetterView } from './letter-view.mjs';
 import { mountRecollectView } from './recollect-view.mjs';
 import { memoryWarmth, FADING, SUNKEN } from './decay.mjs';
 import { sourceRanges } from './budget.mjs';
@@ -54,6 +55,11 @@ const SETTINGS = [
     ['recollectMax', '每次最多带入片段', 'number', 1],
     ['recollectKeep', '最多保留片段', 'number', 100],
     ['recollectCooldown', '带入后冷却层数', 'number', 0],
+    ['letters', '来信', 'checkbox'],
+    ['letterChars', '信件字数上限', 'number', 50],
+    ['letterCatchup', '补写前几天的信', 'number', 0],
+    ['letterMemory', '角色记得来信', 'checkbox'],
+    ['letterEach', '每条故事线各写一封', 'checkbox'],
     ['companionShareCustom', '允许伴读使用自定义切片', 'checkbox'],
 ];
 // 私忆「每几层存录一次」留空（0）＝跟着自动总结一起存录。
@@ -127,7 +133,7 @@ export function shortcutStatus(state = {}) {
     return { tone: 'ready', message: state.busy ? '正在处理' : '正常' };
 }
 
-export function createView({ onAction, connectionApi, journal = null, floors = () => null, document = globalThis.document, saveDelayMs = 300,
+export function createView({ onAction, connectionApi, letterApi = null, onReadLetter = () => false, journal = null, floors = () => null, document = globalThis.document, saveDelayMs = 300,
     onNotice = (message, tone = 'success') => (document.defaultView?.toastr || globalThis.toastr)?.[tone]?.(message) } = {}) {
     const el = (tag, className, text) => {
         const node = document.createElement(tag);
@@ -204,7 +210,8 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
     const heart = mountHeartView({ document, getFloors: floors, getState: () => state, onAction: (type, payload) => dispatch(type, payload), onNotice });
     const heartEntry = iconButton('心迹与心间存照', 'loveletter', () => heart.enter(), 'ym-heart-entry');
     const headerActions = el('div', 'ym-actions ym-header-actions');
-    headerActions.append(backButton, heartEntry, closeButton);
+    const letterEntry = iconButton('来信', 'mail', () => showLetters(), 'ym-letter-entry'); letterEntry.hidden = true;
+    headerActions.append(backButton, letterEntry, heartEntry, closeButton);
     header.append(heading, headerActions);
     const nav = el('nav', 'ym-nav-shell'); nav.setAttribute('aria-label', '忆幕页面');
     const navigation = mountYimuNavigation(nav, { document, tabs: ['overview', 'memory', 'state', 'retrieval', 'manage', 'settings'].map(name => [name, pageTitles[name]]), onNavigate: navigate });
@@ -394,6 +401,7 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
         ['heart', '心迹脉络', ['diary', 'diaryChars', 'diaryInject', 'chronicle', 'chronicleChars', 'thoughts', 'thoughtChars', 'thoughtCooldown', 'thoughtInject']],
         ['variables', '变量记录', ['variables', 'variableBy']],
         ['recollect', '私忆存录', ['recollect', 'recollectFloors', 'recollectMax', 'recollectKeep', 'recollectCooldown']],
+        ['letters', '来信', ['letters', 'letterChars', 'letterCatchup', 'letterMemory', 'letterEach']],
         ['extra', '附加功能', ['companionShareCustom']],
     ]) {
         const group = el('section', `ym-card ym-settings-group${name === 'budget' ? ' ym-budget-group' : ''}${name === 'extra' ? ' ym-extra-settings' : ''}`);
@@ -474,6 +482,10 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
         onLegacyChange: values => dispatch('settings', { global: false, values, expectedRevision: state.document?.configRevision ?? 0 }),
     }) : null;
     apiSection.hidden = !connectionApi;
+    // 写信用的连接自成一卡（用户 2026-12-25）：跟随 ST 当前 API，或自定义。
+    const letterApiSection = el('section', 'ym-connection-settings');
+    const letterApiView = letterApi ? mountApiView(letterApiSection, { api: letterApi, document, accountOnly: true, onNotice, title: '信件API', subject: '写信', modes: [['st', '跟随SillyTavern当前API'], ['external', '自定义API']] }) : null;
+    letterApiSection.hidden = !letterApi;
 
     const controlsRow = el('div', 'ym-actions');
     const retry = button('重新总结失败部分', () => dispatch('retry', {}, retry));
@@ -698,16 +710,20 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
     const recollectView = mountRecollectView({ document, onAction: (type, payload) => dispatch(type, payload) });
     // 日子表：故事里的与现实里的（用户 2026-12-10 采纳）。
     const daysView = mountDayView({ document, onAction: (type, payload) => dispatch(type, payload) });
-    const stateViews = { variables: variablesView, recollect: recollectView, days: daysView }, stateQuery = { variables: '', recollect: '', days: '' };
+    const lettersView = mountLetterView({ document, onRead: item => onReadLetter(item.id), onAction: (type, payload) => dispatch(type, payload) });
+    const stateViews = { variables: variablesView, recollect: recollectView, days: daysView, letters: lettersView }, stateQuery = { variables: '', recollect: '', days: '', letters: '' };
     let stateShown = 'recollect';
     const stateBar = el('div', 'ym-memory-toolbar ym-state-toolbar');
     const stateSeg = el('div', 'ym-state-seg'); stateSeg.setAttribute('role', 'tablist'); stateSeg.setAttribute('aria-label', '状态页');
     const stateSearch = el('input'); stateSearch.type = 'search';
     const stateAdd = iconButton('补记', 'plus', () => stateViews[stateShown].add());
     const syncStateBar = () => {
-        const label = { variables: '搜索变量', recollect: '搜索私忆', days: '搜索日子' }[stateShown];
+        const label = { variables: '搜索变量', recollect: '搜索私忆', days: '搜索日子', letters: '搜索来信' }[stateShown];
         stateSearch.placeholder = label; stateSearch.setAttribute('aria-label', label); stateSearch.value = stateQuery[stateShown];
-        stateAdd.disabled = !stateViews[stateShown].canAdd();
+        stateAdd.disabled = !stateViews[stateShown].canAdd(); stateAdd.hidden = stateShown === 'letters';
+        const waiting = lettersView.unread() > 0;
+        if (waiting) letterEntry.dataset.unread = 'true'; else delete letterEntry.dataset.unread;
+        for (const tab of stateSeg.children) if (tab.dataset.view === 'letters') { if (waiting) tab.dataset.unread = 'true'; else delete tab.dataset.unread; }
     };
     const showState = name => {
         stateShown = name;
@@ -715,16 +731,16 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
         for (const tab of stateSeg.children) tab.setAttribute('aria-selected', String(tab.dataset.view === name));
         syncStateBar();
     };
-    for (const [name, label] of [['recollect', '私忆'], ['variables', '变量'], ['days', '日子']]) {
+    for (const [name, label] of [['recollect', '私忆'], ['variables', '变量'], ['days', '日子'], ['letters', '来信']]) {
         const tab = el('button', 'ym-state-seg-tab', label); tab.type = 'button'; tab.dataset.view = name; tab.setAttribute('role', 'tab');
         tab.addEventListener('click', () => { showState(name); stateViews[name].shown?.(); }); stateSeg.append(tab);
     }
     stateSearch.addEventListener('input', () => { stateQuery[stateShown] = stateSearch.value; stateViews[stateShown].setQuery(stateSearch.value); });
     stateBar.append(stateSeg, stateSearch, stateAdd);
-    pages.get('state').append(stateBar, recollectView.element, variablesView.element, daysView.element); showState('recollect');
+    pages.get('state').append(stateBar, recollectView.element, variablesView.element, daysView.element, lettersView.element); showState('recollect');
     const manage = mountManageView({ document, journal, describeSkip, backup, onNotice, onAction: (type, payload) => dispatch(type, payload) });
     pages.get('manage').append(manage.element);
-    pages.get('settings').append(apiSection, interfaceCard, settings, serviceStatus);
+    pages.get('settings').append(apiSection, letterApiSection, interfaceCard, settings, serviceStatus);
     pages.get('manual').append(manualForm);
 
     // 记忆卡上的「从这里关联伴读」：到总览打开关联伴读一卡，列出伴读记录，这次关联记在那一层之后。
@@ -739,6 +755,7 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
     function setToolOpen(card, open) {
         card.open = open; card.panel.hidden = !open; card.button.setAttribute('aria-expanded', String(open)); card.setAttribute('data-open', String(open));
     }
+    function showLetters() { navigate('state'); showState('letters'); lettersView.shown(); }
     function navigate(name) {
         if (!pages.has(name) || name === currentPage) return;
         pageScroll.set(currentPage, scroller.scrollTop || 0);
@@ -903,6 +920,7 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
         // 心迹入口：读到了记忆、而这个聊天还没有存照、印象、心迹、年表时不显示（第一次有了才出现）；
         // 读不到记忆（服务端待更新等）时照常显示，入口不跟着消失。
         search.disabled = filter.disabled = !available; heartEntry.hidden = !state.snapshot || heartEmpty(state);
+        letterEntry.hidden = !state.snapshot || !(currentSettings().letters === true || state.document?.letters?.items.length);
         selectToggle.disabled = !available || Boolean(state.busy) && !selecting;
         // 冷却开关关着时，间隔层数那一格变灰（值照存）。
         for (const [key, control] of controls) control.input.disabled = !available || key === 'recallCooldown' && settingValue('recallCooldownEnabled') !== true;
@@ -1420,7 +1438,7 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
         story.render(state);
         companion.render(state);
         backup.render(state);
-        updateStatus(); updateControls(); updateSettings(); renderEntries(); updateOverview(); retrieval.render(state); variablesView.render(state); recollectView.render(state); daysView.render(state); syncStateBar(); updateNavigation();
+        updateStatus(); updateControls(); updateSettings(); renderEntries(); updateOverview(); retrieval.render(state); variablesView.render(state); recollectView.render(state); daysView.render(state); lettersView.render(state); syncStateBar(); updateNavigation();
         if (!stageForm.hidden) updateStageRange();
         updateUsed(); updateSelection(); syncFilter(); manage.render(state); heart.update();
     }
@@ -1469,8 +1487,8 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
         }
     });
     return {
-        render, open, close, isOpen: () => opened, heart,
-        destroy() { if (destroyed) return; close(); destroyed = true; scopeGeneration++; clearTimeout(settingsTimer); clearTimeout(deleteTimer); manage.destroy(); heart.destroy(); variablesView.destroy(); recollectView.destroy(); daysView.destroy(); unsubscribeRetrieval(); theme.destroy(); navigation.destroy(); versionBadge.destroy(); promptView.destroy(); contextRulesView.destroy(); apiView?.destroy(); story.destroy(); backup.destroy(); retrieval.destroy(); backdrop.remove(); dialog.remove(); cards.clear(); edits.clear(); groups.clear(); },
+        render, open, close, isOpen: () => opened, showLetters, heart,
+        destroy() { if (destroyed) return; close(); destroyed = true; scopeGeneration++; clearTimeout(settingsTimer); clearTimeout(deleteTimer); letterApiView?.destroy(); manage.destroy(); heart.destroy(); variablesView.destroy(); recollectView.destroy(); daysView.destroy(); lettersView.destroy(); unsubscribeRetrieval(); theme.destroy(); navigation.destroy(); versionBadge.destroy(); promptView.destroy(); contextRulesView.destroy(); apiView?.destroy(); story.destroy(); backup.destroy(); retrieval.destroy(); backdrop.remove(); dialog.remove(); cards.clear(); edits.clear(); groups.clear(); },
     };
 }
 

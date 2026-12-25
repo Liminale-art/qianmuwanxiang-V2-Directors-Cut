@@ -12,6 +12,7 @@ import {validateGeneratedLength} from './scene-contract.mjs';
 import {carryHeart} from './heart-contract.mjs';
 import {carryVariables} from './variable-contract.mjs';
 import {carryDays, createDaybook, validateDaybook, applyDaybookOperation} from './day-contract.mjs';
+import {carryLetters} from './letter-contract.mjs';
 import {CALENDAR_BATCH, inRange, parseYearTable, tableUrl, validateYear} from './calendar.mjs';
 import {carryRecollect} from './recollect-contract.mjs';
 
@@ -704,6 +705,23 @@ export function createYimuStore({hostCwd = process.cwd(), io = fs, lockTimeoutMs
         });
     }
 
+    // 信箱：一个角色在各个聊天里的信、写过哪些日子、钉在哪个聊天。
+    async function letters(request, avatar) {
+        if (typeof avatar !== 'string' || !avatar || avatar.length > 240) fail('letters', '角色无效', 400);
+        const ctx = context(request), items = [], chats = [];
+        await prepare(ctx);
+        for (const name of (await io.readdir(ctx.folder)).sort()) {
+            if (!/^chat-[a-f0-9]{64}\.json$/.test(name)) continue;
+            ctx.guard();
+            let value = null;
+            try { ({value} = await readFile(ctx, name, contract.validateDocument, () => null)); } catch { continue; }
+            if (!value?.letters || value.movedTo || value.binding.avatar !== avatar) continue;
+            chats.push({binding: value.binding, done: value.letters.done, pin: value.letters.pin === true});
+            for (const item of value.letters.items) items.push({...item, binding: value.binding});
+        }
+        return {avatar, items, chats};
+    }
+
     // 历法：只取要用的年份，取到的存在账户里，以后不再联网。地址固定，只有年份随请求变。
     const validateCalendar = value => {
         if (value?.schema !== 1 || !value.years || typeof value.years !== 'object' || Array.isArray(value.years)) throw new Error('历法数据无效');
@@ -878,7 +896,7 @@ export function createYimuStore({hostCwd = process.cwd(), io = fs, lockTimeoutMs
             document.entryOrder = (from.entryOrder || []).filter(id => kept.has(id));
             const observations = (from.observations || []).filter(item => item.floor <= cutoff);
             if (observations.length) document.observations = clone(observations); else delete document.observations;
-            for (const [key, carry] of [['heart', carryHeart], ['variables', carryVariables], ['recollect', carryRecollect], ['days', carryDays]]) {
+            for (const [key, carry] of [['heart', carryHeart], ['variables', carryVariables], ['recollect', carryRecollect], ['days', carryDays], ['letters', carryLetters]]) {
                 const value = carry(from[key], cutoff);
                 if (value) document[key] = value; else delete document[key];
             }
@@ -937,6 +955,6 @@ export function createYimuStore({hostCwd = process.cwd(), io = fs, lockTimeoutMs
         }
     }
 
-    return Object.freeze({read, change, defaults, days, rename, recallSource, manageList, manageDelete, manageAssign, manageFollow, manageBranch, calendar, ...stories, ...backups,
+    return Object.freeze({read, change, defaults, days, rename, recallSource, manageList, manageDelete, manageAssign, manageFollow, manageBranch, calendar, letters, ...stories, ...backups,
         vectorsRead: vectors.vectorsRead, vectorsWrite: vectors.vectorsWrite});
 }

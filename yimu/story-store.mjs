@@ -5,6 +5,7 @@ import {normalizeEntryOrder} from './timeline.mjs';
 import {unknownScenes, validateGeneratedLength} from './scene-contract.mjs';
 import {carryHeart} from './heart-contract.mjs';
 import {carryVariables} from './variable-contract.mjs';
+import {carryLetters} from './letter-contract.mjs';
 import {carryRecollect} from './recollect-contract.mjs';
 import {carryDays} from './day-contract.mjs';
 const clone = value => structuredClone(value);
@@ -176,6 +177,8 @@ export function createStoryHandlers({io, context, prepare, exclusive, documentRe
         if (recollect) document.recollect = recollect;
         const days = carryDays(prepared.document.days, value.cutoff);
         if (days) document.days = days;
+        const letters = carryLetters(prepared.document.letters, value.cutoff);
+        if (letters) document.letters = letters;
         document.entryOrder = normalizeEntryOrder(document);
         document.creation = {id: operation.id, requestHash, planId: value.planId, status: 'pending',
             sourceFingerprint: value.sourceFingerprint, sourceRevision: value.sourceRevision, defaultsRevision: value.defaultsRevision};

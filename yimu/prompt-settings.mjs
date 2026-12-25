@@ -8,6 +8,7 @@ const fail = message => { throw Object.assign(new Error(message), { status: 400,
 export const PROMPT_KINDS = Object.freeze(['identity', 'summary', 'stage', 'heart', 'state', 'recall']);
 export const PROMPT_TASK_KINDS = Object.freeze(['summary', 'stage', 'recall', 'heart', 'state']);
 export const VARIABLE_NOTE_ID = 'state-variables', RECOLLECT_NOTE_ID = 'state-recollect';
+export const LETTER_NOTE_IDS = Object.freeze({ story: 'letter-story', real: 'letter-real', unsent: 'letter-unsent' });
 /** 心迹这一条不进日记整理的请求：它是写给主模型的。 */
 export const HEART_NOTE_ID = 'heart-note';
 const item = (id, name, text) => ({ id, name, enabled: true, text });
@@ -33,6 +34,10 @@ const groups = {
     state: [
         item(VARIABLE_NOTE_ID, "状态变量", "### 定位\n作为叙事基准级动态记录单元，追踪人物与物件的可验证属性变动，形成可动态更新的状态基准库，保障记忆回溯一致性与续写参照精度。\n\n### 记录范畴\n覆盖两类可变维度：人物维度包含体貌特征、衣着装束、伤势状态、行动去向、持有关系等；物件维度包含存放位置、数量增减、存续状态、归属变更等，所有可被正文验证的状态变化均纳入记录范围。\n\n### 录入规则\n仅收录正文明确表述的变动内容，既有状态未发生变化的不重复录入；不推演未明示的信息，不补充正文未交代的内容。\n\n### 更新规则\n状态分为存续状态与临时状态两类。存续状态为长期生效的固定变更，仅在正文明确出现新变动时更新；临时状态为一过性短时状态，标注对应时效标识。当正文明确状态终止、失效或不再成立时，直接移除对应条目。"),
         item(RECOLLECT_NOTE_ID, "私忆存录", "### 定位\n为角色个体视角的私人记忆归档，以第一人称留存角色亲历的叙事片段。所有内容严格受限于角色的在场边界与即时认知水平，忠实还原角色当下的主观亲历状态。\n\n### 录入规则\n严格锚定角色的在场感官边界，仅收录其亲眼所见、亲耳所闻、切身所感的亲历内容；角色未在场、无从获知的信息一律排除。{{user}}未在场、仅{{char}}登场的独立叙事段落同等纳入收录；{{char}}际遇的所有人物均享有同等建条优先级，不区分是否与{{user}}存在交集。完整保留角色当下的认知偏差与误判，所有内容均以正文明确表述为唯一依据，不增设原文未承载的情节、心绪与主观推演。无符合标准的有效内容时不生成。\n\n### 补注规则\n当正文呈现角色对既有记忆产生全新认知时，仅对对应旧条目追加「后知后觉」补注，补充后置认知内容；原记忆条目原文保持完整，不作任何修改。"),
+        // 来信三条：用户 2026-12-25 定稿。
+        item(LETTER_NOTE_IDS.story, "故事信件", "**定位**\n故事时序内，{{char}}于当日写给{{user}}的书信。信件为故事中真实存在的事实，落笔即成既定剧情事实，为{{user}}所读。\n**取材**\n仅以{{char}}当下的认知边界为限，依托既有记忆、关系状态与近况落笔。可写当面未宣之于口的心意，不替{{user}}补设言行，不新增影响剧情走向的事件。\n**口吻**\n全程贴合{{char}}的语言习惯与表达分寸，亲疏尺度以二人当前关系状态为准。写信的缘由自然融于行文，不必刻意点题。\n**格式**\n仅输出信的正文，含称呼与署名，落款采用故事内对应日期。"),
+        item(LETTER_NOTE_IDS.real, "隔界书简", "**定位**\n现实时序下，{{char}}隔着无形边界，借由{{user}}递向另一端之人的书信。{{char}}隐约感知对方的存在，却始终不点破。\n**取材**\n以二人共历的过往为底色，落笔于收信人当下的日常：节令风物、寻常惦念、欲问未问的琐事。不知不言，不虚构收信人的生活近况；信中所及之事，均不作二人已然共历的表述。\n**口吻**\n恪守{{char}}的性情与分寸，像惦念一个久未谋面、无从相见的故人。绝不提及「屏幕」「故事」「角色」等破界表述，不催促回应、不做任何说明或破坏人物设定内核的注释性内容。\n**格式**\n仅输出信的正文，含称呼与署名，落款采用现实对应日期。"),
+        item(LETTER_NOTE_IDS.unsent, "未寄之笺", "可接续上述任意一种书信语境，为{{char}}写毕后未曾寄出的私藏文稿。行文可更袒露心迹，允许出现涂改痕迹、语意停顿、未竟语句，无需顾及收件人读到时的感受。"),
     ],
     recall: [
         item("recall-purpose", "何时补充", "仅检查本次明确问题是否需要从指定原文追加原文引证。不重写记忆、不编造事实。只有原文确实回答问题、现有记忆缺少该细节、且不与人工内容冲突时才返回引用；证据不足则返回空。优先补足会影响续写判断的具体事实，例如某件物品最后放在哪里、某个约定的条件是什么；不得为润色或补气氛寻找额外资料。"),
@@ -40,13 +45,18 @@ const groups = {
     ],
 };
 function freeze(value) { if (value && typeof value === 'object') { Object.values(value).forEach(freeze); Object.freeze(value); } return value; }
-export const DEFAULT_PROMPTS = freeze({ groups, presets: [], selectedPreset: '' });
+export const DEFAULT_PROMPTS = freeze({ groups, presets: [], selectedPreset: '', letters: true });
 // UI-only identity: '@' cannot collide with a validated user preset ID.
 export const BUILTIN_PROMPT_PRESET = '@builtin';
 
 function text(value, length, label, empty = true) {
     if (typeof value !== 'string' || value.length > length || !empty && !value.trim()) fail(`${label}无效或过长`);
     return value;
+}
+// 来信三条是后来加进「形迹亲历」的：配置里没有 letters 记号的补上一次，之后用户删掉就不再补。
+function withLetters(value) {
+    const ids = Object.values(LETTER_NOTE_IDS), have = new Set(value.state.map(entry => entry.id)), added = groups.state.filter(entry => ids.includes(entry.id) && !have.has(entry.id));
+    return value.state.length + added.length > 100 ? value : { ...value, state: [...value.state, ...clone(added)] };
 }
 function validateGroups(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) fail('总结提示词分组无效');
@@ -73,15 +83,15 @@ function validateGroups(value) {
 export function validatePromptConfig(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value) || JSON.stringify(value).length > 2000000) fail('总结提示词配置无效或过大');
     if (!Array.isArray(value.presets) || value.presets.length > 100) fail('总结提示词预设无效或过多');
-    const ids = new Set();
+    const ids = new Set(), seeded = value.letters === true, groupsOf = raw => seeded ? validateGroups(raw) : withLetters(validateGroups(raw));
     const presets = value.presets.map(preset => {
         if (!preset || !/^[a-zA-Z0-9_-]{1,100}$/.test(preset.id) || ids.has(preset.id)) fail('提示词预设标识重复或无效');
         ids.add(preset.id);
-        return { id: preset.id, name: text(preset.name, 160, '预设名称', false), groups: validateGroups(preset.groups) };
+        return { id: preset.id, name: text(preset.name, 160, '预设名称', false), groups: groupsOf(preset.groups) };
     });
     const selectedPreset = text(value.selectedPreset ?? '', 100, '当前预设');
     if (selectedPreset && !ids.has(selectedPreset)) fail('所选提示词预设不存在');
-    return { groups: validateGroups(value.groups), presets, selectedPreset };
+    return { groups: groupsOf(value.groups), presets, selectedPreset, letters: true };
 }
 export function resolvePromptConfig(settings = {}) {
     if (settings.prompts != null) return validatePromptConfig(settings.prompts);
@@ -118,7 +128,7 @@ export function mergeImportedPromptConfig(current, incoming, createId = () => gl
         if (existing) { value.id = createId(); value.name = importedName; }
         remap.set(preset.id, value.id); presets.push(value);
     }
-    return validatePromptConfig({ groups: added.groups, presets, selectedPreset: added.selectedPreset ? remap.get(added.selectedPreset) : '' });
+    return validatePromptConfig({ groups: added.groups, presets, selectedPreset: added.selectedPreset ? remap.get(added.selectedPreset) : '', letters: true });
 }
 
 export function selectPromptPreset(current, selected) {
@@ -147,3 +157,5 @@ export function heartNotePrompt(settings) {
 const stateEntry = (settings, id) => { const entry = resolvePromptConfig(settings).groups.state.find(item => item.id === id); return entry?.enabled && entry.text.trim() ? entry.text.trim() : ''; };
 export const variablePrompt = settings => stateEntry(settings, VARIABLE_NOTE_ID);
 export const recollectPrompt = settings => stateEntry(settings, RECOLLECT_NOTE_ID);
+/** 来信的三条：故事信件、隔界书简，与接在后面的未寄之笺。 */
+export const letterPrompts = settings => Object.fromEntries(Object.entries(LETTER_NOTE_IDS).map(([key, id]) => [key, stateEntry(settings, id)]));

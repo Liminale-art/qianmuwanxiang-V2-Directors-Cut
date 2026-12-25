@@ -5,6 +5,7 @@ import { readYimuServiceRelease } from './release-version.mjs';
 import { createView, mountEntries } from './view.mjs';
 import { COMPANION_READY } from './companion-runtime.mjs';
 import { createJournal } from './journal.mjs';
+import { mountLetterScene } from './letter-scene.mjs';
 import { mountHeartOpening } from './heart-opening.mjs';
 
 let instance = null;
@@ -15,7 +16,7 @@ export function boot() {
         const saved = globalThis.SillyTavern.getContext().extensionSettings?.yimu;
         return { showShortcut: saved?.showShortcut === true, ...(Number.isSafeInteger(saved?.manualBatchFloors) ? { manualBatchFloors: saved.manualBatchFloors } : {}) };
     };
-    let removeEntries = null, settledService = null, pending = null, opening = null;
+    let removeEntries = null, settledService = null, pending = null, opening = null, letters = null;
     const host = createHost();
     // 日志只在本机浏览器里：整理与每轮生成各记一笔，供「管理」页查看。
     const journal = createJournal();
@@ -24,12 +25,12 @@ export function boot() {
         const ui = getUi(), status = state.service?.status;
         if (status && status !== 'checking') settledService = state.service;
         const shown = status === 'checking' && !state.loading && settledService ? { ...state, service: settledService } : state;
-        removeEntries?.update(ui, shown);
+        removeEntries?.update(ui, shown); letters?.update(shown);
         // 面板关着时不整页重画（一轮生成会报好几次状态，每次都要重排全部记忆卡片）：只记下最新状态，打开时画一次。
         if (view.isOpen?.() === false) { pending = { ...shown, ui }; view.heart?.update(); return; }
         pending = null; view.render({ ...shown, ui });
     };
-    const view = createView({ connectionApi: host.connectionApi, journal, onNotice: notify, floors: onUpdate => host.floors(onUpdate), onAction: async (type, payload) => {
+    const view = createView({ connectionApi: host.connectionApi, letterApi: host.letterApi, onReadLetter: id => letters?.read(id), journal, onNotice: notify, floors: onUpdate => host.floors(onUpdate), onAction: async (type, payload) => {
         if (type !== 'uiSettings') return controller.action(type, payload);
         const ctx = globalThis.SillyTavern.getContext();
         if (!ctx.extensionSettings || typeof ctx.saveSettingsDebounced !== 'function') throw new Error('当前 ST 尚不能保存界面设置，请稍后重试。');
@@ -58,6 +59,7 @@ export function boot() {
         void controller.refresh(warm ? { quiet: true, auto: false } : {});
     };
     removeEntries = mountEntries(open);
+    letters = mountLetterScene({ onAction: (type, payload) => controller.action(type, payload), onNotice: notify, onMailbox: () => { open(); view.showLetters(); } });
     opening = mountHeartOpening({ heart: view.heart, getState: () => controller.state });
     render(controller.state);
     const unsubscribe = host.subscribe((name, args) => controller.event(name, args));
@@ -67,7 +69,7 @@ export function boot() {
     const interceptor = (...args) => controller.intercept(...args);
     globalThis.yimuGenerationInterceptor = interceptor;
     const dispose = () => {
-        opening.destroy(); controller.destroy(); unsubscribe(); removeEntries(); view.destroy();
+        opening.destroy(); letters.destroy(); controller.destroy(); unsubscribe(); removeEntries(); view.destroy();
         globalThis.removeEventListener('focus', focus);
         globalThis.removeEventListener(COMPANION_READY, focus);
         globalThis.removeEventListener('pagehide', dispose);

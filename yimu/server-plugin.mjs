@@ -31,6 +31,7 @@ export function registerYimuRoutes(router, {store = createYimuStore({hostCwd: pr
     router.post('/defaults', route(request => store.defaults(request, request.body?.operation)));
     router.get('/defaults', route(request => store.defaults(request)));
     router.post('/days', route(request => store.days(request, request.body?.operation)));
+    router.post('/letters', route(request => store.letters(request, request.body?.avatar)));
     router.post('/calendar', route(request => store.calendar(request, request.body?.years)));
     router.post('/rename', route(request => store.rename(request, request.body?.binding, request.body?.newBinding)));
     router.post('/manage/list', route(request => store.manageList(request)));

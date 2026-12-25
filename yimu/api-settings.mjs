@@ -144,8 +144,8 @@ function validate(patch) {
     return out;
 }
 
-function savedConfig(ctx) {
-    const raw = ctx?.extensionSettings?.yimu?.api;
+function savedConfig(ctx, slot = 'api') {
+    const raw = ctx?.extensionSettings?.yimu?.[slot];
     if (!object(raw)) return clone(DEFAULTS);
     const settings = { ...clone(DEFAULTS), ...validate(Object.fromEntries(Object.entries(raw).filter(([key]) => CONNECTION_FIELDS.includes(key)))) };
     settings.models = Array.isArray(raw.models) ? [...new Set(raw.models.filter(value => typeof value === 'string' && value.length <= 2048))] : [];
@@ -176,13 +176,13 @@ function summaryFailure(error, config) {
 }
 
 export function createApiSettings({ getContext = () => globalThis.SillyTavern?.getContext?.(), fetchImpl = ownFetch,
-    createId = () => globalThis.crypto.randomUUID(), statusTimeoutMs = 20000, retrievalTimeoutMs = undefined, relay = undefined } = {}) {
+    createId = () => globalThis.crypto.randomUUID(), statusTimeoutMs = 20000, retrievalTimeoutMs = undefined, relay = undefined, slot = 'api' } = {}) {
     // 直连向量／重排连不上（网络或跨域）时改经千幕同源服务中转；没装千幕或版本旧时中转报不可用，按直连的失败说。
     relay ??= createRetrievalRelay({ fetchImpl, headers: () => getContext()?.getRequestHeaders?.() || {} });
     const fixedCandidateTimeout = Number.isFinite(retrievalTimeoutMs) ? Math.max(1, Math.trunc(retrievalTimeoutMs)) : null;
     const listeners = new Set(); let saving = Promise.resolve();
     const context = () => getContext() || fail('ST 尚未准备好连接设置');
-    const read = () => savedConfig(context());
+    const read = () => savedConfig(context(), slot);   // slot：整理用 api，写信用 letterApi，各存各的
     const vectorRead = () => savedVector(context());
     const rerankRead = () => savedRerank(context());
     const retrievalTimeoutRead = () => savedRetrievalTimeout(context());
@@ -206,11 +206,11 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
             if (!object(ctx.extensionSettings) || typeof ctx.saveSettingsDebounced !== 'function') fail('当前 ST 无法保存连接设置');
             const before = ctx.extensionSettings.yimu;
             const previous = object(before) ? before : {};
-            const current = savedConfig(ctx), next = transform(current);
+            const current = savedConfig(ctx, slot), next = transform(current);
             if (!next) return read();
             // Model discovery and saving a preset do not change the active connection.
             next.revision = current.revision + Number(CONNECTION_FIELDS.some(key => next[key] !== current[key]));
-            const owned = { ...previous, api: next }; ctx.extensionSettings.yimu = owned;
+            const owned = { ...previous, [slot]: next }; ctx.extensionSettings.yimu = owned;
             try { await ctx.saveSettingsDebounced(); }
             catch { if (ctx.extensionSettings.yimu === owned) ctx.extensionSettings.yimu = before; fail('连接设置未保存，请重试'); }
             notify(); return read();

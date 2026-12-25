@@ -52,31 +52,31 @@ export function mountDayView({ document = globalThis.document, onAction = async 
     const pair = (...fields) => { const wrap = el('div', 'ym-rec-pair'); wrap.append(...fields.map(field => field.wrap)); return { wrap }; };
     const realm = choose('归属', [['story', '故事里'], ['real', '现实里']]), kind = choose('类型', DAY_KINDS), preset = choose('常见节日', [['', '自己写'], ...FESTIVALS.map(([name], index) => [index, name])]);
     const title = text('名称', DAY_LIMITS.title), who = text('谁的', DAY_LIMITS.who), note = text('备注', DAY_LIMITS.note);
-    const cal = choose('历法', DAY_CALENDARS), year = number('年', 100, 9999), month = number('月', 1, 12), day = number('日', 1, 31), leap = tick('闰月'), once = tick('只有一次');
+    const cal = choose('历法', DAY_CALENDARS), year = number('年', 100, 9999), month = number('月', 1, 12), day = number('日', 1, 31), leap = tick('闰月'), once = tick('只有一次'), letter = tick('来信'), unsent = tick('未寄出');
     const term = choose('节气', TERMS.map(name => [name, name])), nth = choose('第几个', [[1, '第一个'], [2, '第二个'], [3, '第三个'], [4, '第四个'], [5, '最后一个']]), weekday = choose('星期', WEEK.map((name, index) => [index, `星期${name}`]));
     const cycle = number('间隔天数', 2, 400), length = number('持续天数', 1, 399);
     const top = pair(realm, kind), names = pair(title, who), date = pair(year, month, day), weekRow = pair(nth, weekday), turns = pair(cycle, length);
     const save = el('button', 'ym-button ym-primary ym-small', '存下'); save.type = 'submit';
     const foot = el('div', 'ym-actions ym-var-form-foot'); foot.append(button('算了', () => hideForm()), save);
-    form.append(top.wrap, preset.wrap, names.wrap, cal.wrap, date.wrap, weekRow.wrap, term.wrap, leap.wrap, turns.wrap, once.wrap, note.wrap, foot);
+    form.append(top.wrap, preset.wrap, names.wrap, cal.wrap, date.wrap, weekRow.wrap, term.wrap, leap.wrap, turns.wrap, once.wrap, letter.wrap, unsent.wrap, note.wrap, foot);
     const layout = () => {
         const period = kind.input.value === 'period', c = period ? 'solar' : cal.input.value, dated = c === 'solar' || c === 'lunar';
         preset.wrap.hidden = kind.input.value !== 'festival'; cal.wrap.hidden = period; turns.wrap.hidden = !period;
         date.wrap.hidden = c === 'term'; year.wrap.hidden = day.wrap.hidden = !dated; weekRow.wrap.hidden = c !== 'week'; term.wrap.hidden = c !== 'term';
-        leap.wrap.hidden = c !== 'lunar'; once.wrap.hidden = period || !dated;
+        leap.wrap.hidden = c !== 'lunar'; once.wrap.hidden = period || !dated; unsent.wrap.hidden = !letter.input.checked;
     };
     const fillWhen = when => {
         cal.input.value = when.cal; year.input.value = when.y ?? ''; month.input.value = when.m ?? ''; day.input.value = when.d ?? '';
         leap.input.checked = when.leap === true; term.input.value = when.name || TERMS[0]; nth.input.value = String(when.n ?? 1); weekday.input.value = String(when.w ?? 0);
     };
-    for (const input of [kind.input, cal.input]) input.addEventListener('change', layout);
+    for (const input of [kind.input, cal.input, letter.input]) input.addEventListener('change', layout);
     preset.input.addEventListener('change', () => { const found = FESTIVALS[preset.input.value]; if (preset.input.value === '' || !found) return; title.input.value = found[0]; fillWhen(found[1]); layout(); });
     function showForm(where, record, event = null) {
         editing = record?.id || null; seed = event;
         realm.input.value = where; realm.input.disabled = Boolean(editing || event);
         kind.input.value = record?.kind || 'birthday'; preset.input.value = '';
         title.input.value = record?.title || ''; who.input.value = record?.who || ''; note.input.value = record?.note || '';
-        fillWhen(record?.when || { cal: 'solar' }); cycle.input.value = record?.cycle ?? 28; length.input.value = record?.length ?? 5; once.input.checked = record?.once === true;
+        fillWhen(record?.when || { cal: 'solar' }); cycle.input.value = record?.cycle ?? 28; length.input.value = record?.length ?? 5; once.input.checked = record?.once === true; letter.input.checked = record?.letter === true; unsent.input.checked = record?.unsent === true;
         delete form.dataset.shake; form.hidden = false; layout(); form.scrollIntoView?.({ block: 'nearest' }); title.input.focus?.();
     }
     function hideForm() { form.hidden = true; editing = seed = null; }
@@ -86,7 +86,7 @@ export function mountDayView({ document = globalThis.document, onAction = async 
         const when = c === 'term' ? { cal: c, name: term.input.value } : c === 'week' ? { cal: c, m, n: Number(nth.input.value), w: Number(weekday.input.value) }
             : { cal: c, ...(y === undefined ? {} : { y }), m, d, ...(c === 'lunar' && leap.input.checked ? { leap: true } : {}) };
         return { kind: kind.input.value, title: title.input.value.trim(), who: who.input.value.trim(), note: note.input.value.trim(), when,
-            ...(period ? { cycle: int(cycle.input), length: int(length.input) } : once.input.checked && ['solar', 'lunar'].includes(c) ? { once: true } : {}), ...(seed || {}) };
+            ...(period ? { cycle: int(cycle.input), length: int(length.input) } : once.input.checked && ['solar', 'lunar'].includes(c) ? { once: true } : {}), ...(letter.input.checked ? { letter: true, ...(unsent.input.checked ? { unsent: true } : {}) } : {}), ...(seed || {}) };
     }
     form.addEventListener('submit', async event => {
         event.preventDefault();
@@ -119,7 +119,7 @@ export function mountDayView({ document = globalThis.document, onAction = async 
         const node = el('div', `ym-var-row ym-day-row${item.next && item.next.left >= 0 ? '' : ' is-faded'}`); node.dataset.id = item.id;
         const main = el('div', 'ym-var-main'), body = el('div', 'ym-day-body'), acts = el('div', 'ym-actions ym-var-acts');
         const name = el('div', 'ym-day-title', item.title), meta = el('div', 'ym-rec-meta');
-        meta.textContent = [KIND[item.kind], item.who, item.kind === 'period' ? `每 ${item.cycle} 天，${item.length} 天` : whenText(item.when), item.next?.nth ? `第 ${item.next.nth} 年` : '', item.note].filter(Boolean).join(' · ');
+        meta.textContent = [KIND[item.kind], item.who, item.kind === 'period' ? `每 ${item.cycle} 天，${item.length} 天` : whenText(item.when), item.next?.nth ? `第 ${item.next.nth} 年` : '', item.letter ? item.unsent ? '来信（未寄出）' : '来信' : '', item.note].filter(Boolean).join(' · ');
         body.append(name, meta);
         const left = leftText(item.next);
         main.append(body, ...(left ? [el('span', `ym-day-left${item.next.left === 0 ? ' is-now' : ''}`, left)] : []));

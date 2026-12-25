@@ -19,8 +19,10 @@ import { discoverVectorCandidates, discoverRerankCandidates } from './vector-con
 import { completedSlices } from './stream-slices.mjs';
 import { modelUsageFacts } from './model-response.mjs';
 import { DAY_OPERATIONS } from './day-contract.mjs';
-import { CALENDAR_BATCH, learnYears } from './calendar.mjs';
+import { CALENDAR_BATCH, learnYears, wantedYears } from './calendar.mjs';
 import { variableDue, variableRequest, variableState, variableBy, variableTaskPrompt, parseVariableLines, takeVariables, settleVariables, VARIABLE_TAG } from './variable-core.mjs';
+import { LETTER_LIMITS, LETTER_OPERATIONS } from './letter-contract.mjs';
+import { letterInjection, letterRequest, letterSystem, letterText, realLettersDue, storyLetterDue, wantsLetter } from './letter-core.mjs';
 import { recollectAsk, parseRecollect, recollectInjection, recollectEvery, recollectDue, recollectTask, recollectCaps, recollectPeople } from './recollect-core.mjs';
 // 存录与补记都带上「最多保留片段」与主角名字：超出时按非主角、难忘程度低的先删（规则在 recollect-contract.mjs）。
 const keeping = (settings, names) => ({ keep: settings.recollectKeep, main: [names?.char, names?.user].map(name => String(name || '').trim()).filter(Boolean) });
@@ -41,7 +43,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         await new Promise(resolve => setTimeout(resolve, sourceRetryMs));
         return api.read(binding);
     }
-    const state = { vectorIndex: { status: 'idle', total: 0, indexed: 0 }, loading: false, error: '', errorPage: '', status: '', streamPreview: '', streamSlices: [], snapshot: null, document: null, defaults: null, daybook: null, busy: false, profiles: [], lastUsed: null, lastSkip: null, retrieval: { mode: 'lexical', vector: { status: 'planned' }, rerank: { status: 'planned' }, candidates: [], lastRun: null }, failedWork: null, backlogAsk: null, sourceAvailable: false, invalidSourceIds: [], manage: { items: null, loading: false, error: '' },
+    const state = { vectorIndex: { status: 'idle', total: 0, indexed: 0 }, loading: false, error: '', errorPage: '', status: '', streamPreview: '', streamSlices: [], snapshot: null, document: null, defaults: null, daybook: null, letterBox: null, letterWork: {}, busy: false, profiles: [], lastUsed: null, lastSkip: null, retrieval: { mode: 'lexical', vector: { status: 'planned' }, rerank: { status: 'planned' }, candidates: [], lastRun: null }, failedWork: null, backlogAsk: null, sourceAvailable: false, invalidSourceIds: [], manage: { items: null, loading: false, error: '' },
         service: { status: 'unknown', version: '', requiredVersion: SERVICE_VERSION } };
     let sequence = 0, serviceSequence = 0, disposed = false, generation = 0, generating = false, prepared = null, refreshing = null, skipSeq = 0, offered = false;
     const jobs = new Map(), localStops = new Set(), failedJobs = new Map(), failures = new Map();
@@ -511,6 +513,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 // 隐藏随原文一起核对：删层、改层、停用之后边界可能变了，这里只做核对与还原。
                 // 生成进行中绝不改聊天——ST 已经装配好本轮消息，这时改会让两边对不上、本轮丢掉记忆。
                 if (!generating) void syncHidden(state.document, effectiveSettings(state.document, state.defaults)).catch(reportHideFailure);
+                queueLetters();
                 if (auto && !disposed) deferFor(snapshot.binding, () => start().catch(() => {}), refreshGeneration);
             } catch (error) {
                 if (ticket !== sequence || disposed) return;
@@ -1128,7 +1131,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
     let variableQueue = Promise.resolve(), variableWarned = false;
     function queueVariables(binding, floor) {
         const target = clone(binding);
-        variableQueue = variableQueue.then(() => recordVariables(target, floor)).catch(error => {
+        variableQueue = variableQueue.then(() => recordVariables(target, floor)).then(() => queueLetters()).catch(error => {
             if (!variableWarned) { variableWarned = true; notice(`这一层的变量没有记上：${error?.message || '未知错误'}`, 'warning'); }
         });
     }
@@ -1218,6 +1221,72 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         catch { await new Promise(resolve => setTimeout(resolve, 400)); if (disposed || !isCurrent(binding)) return; await change(binding, operation); }
         closeLog(log, { status: 'success', ...(read.items.length ? { memories: read.items.length } : {}) });
         recollectWarned = false;
+    }
+    // 来信（用户 2026-12-25）：打开聊天、回复落定时看一眼有没有该写的信。一封一次请求；没写成的这次打开里不自动再发，由用户点重写。
+    let letterJob = null;
+    const lettersFailed = new Set(), calendarAsked = new Set();
+    const letterMark = (binding, due) => `${bindingKey(binding)}|${due.key}`;
+    async function loadLetters(avatar) {
+        const box = await api.letters(avatar);
+        if (!disposed) { state.letterBox = box; emit(); }
+        return box;
+    }
+    function queueLetters() {
+        const doc = state.document, binding = state.snapshot?.binding;
+        if (letterJob || disposed || generating || !binding || !doc?.enabled || !state.sourceAvailable || typeof api.letters !== 'function' || effectiveSettings(doc, state.defaults).letters !== true) return;
+        const controller = new AbortController(); letterJob = controller;
+        void writeLetters(clone(binding), controller.signal).catch(error => { if (!controller.signal.aborted) console.warn('[忆幕] 来信没有核对：', error?.message || error); })
+            .finally(() => { letterJob = null; if (state.letterWork.writing) { state.letterWork = { ...state.letterWork, writing: false }; emit(); } });
+    }
+    async function dueLetters(binding, settings) {
+        if (!state.daybook) { const { daybook } = await api.days(); if (!state.daybook) state.daybook = daybook; }
+        const list = done => [storyLetterDue(state.document), ...realLettersDue(state.daybook, { catchup: settings.letterCatchup, done })].filter(Boolean);
+        if (!wantsLetter(state.document).length && !wantsLetter(state.daybook).length) return [];
+        const own = state.document.letters?.done || [];
+        let due = list(own);
+        const years = wantedYears().filter(y => !calendarAsked.has(y)).slice(0, CALENDAR_BATCH);
+        if (years.length) { for (const y of years) calendarAsked.add(y); learnYears((await api.calendar(years)).years); if (!isCurrent(binding)) return []; due = list(own); }
+        if (!due.some(item => item.realm === 'real')) return due;
+        // 隔界书简：一个角色一天只来一封；钉了别的聊天就不在这里写。
+        const { chats } = await loadLetters(binding.avatar);
+        if (!isCurrent(binding)) return [];
+        const elsewhere = settings.letterEach !== true && chats.some(chat => chat.pin) && !chats.some(chat => chat.pin && equalBinding(chat.binding, binding));
+        const done = new Set(settings.letterEach === true ? own : chats.flatMap(chat => chat.done));
+        return due.filter(item => item.realm === 'story' || !elsewhere && !done.has(item.key));
+    }
+    async function writeLetters(binding, signal) {
+        const settings = effectiveSettings(state.document, state.defaults);
+        for (const due of await dueLetters(binding, settings)) {
+            const mark = letterMark(binding, due);
+            if (signal.aborted || !isCurrent(binding) || !state.document?.enabled) return;
+            if (lettersFailed.has(mark)) continue;
+            const snapshot = await host.snapshot();
+            if (!equalBinding(snapshot?.binding, binding)) return;
+            const names = { char: String(snapshot.name || '').trim(), user: String(snapshot.userName || '').trim() || '用户' }, system = letterSystem(settings, due, names);
+            if (!system || !names.char) continue;
+            let log = null, response = '';
+            try {
+                if ((state.document.letters?.items.length || 0) >= LETTER_LIMITS.items) throw new Error('信箱满了，请先删掉一些');
+                state.letterWork = { ...state.letterWork, writing: true }; emit();
+                const connection = host.letterConnection?.() || null, output = connection?.maxTokens || snapshot.maxResponse || 2048, room = (connection?.contextTokens || snapshot.maxContext || 8192) - output - 512;
+                const prompt = letterRequest({ due, document: state.document, snapshot, settings, names, card: host.cardFields?.(), invalid: state.invalidSourceIds, fits: text => summaryRequestBudget(text, system) <= room });
+                log = openLog({ kind: 'letter', chat: chatLabel(binding), prompt });
+                response = await (host.generateLetter || host.generate)(prompt, { ...(connection ? { connection } : {}), systemPrompt: system, signal, ...logHooks(log) });
+                const text = letterText(response);
+                if (!text) throw new Error('没有收到信的正文');
+                const operation = { id: id(), type: 'letterAdd', at: Date.now(), item: { realm: due.realm, key: due.key, date: due.date, days: due.days.map(item => item.title), text: text.slice(0, LETTER_LIMITS.text), floor: snapshot.messages.length, ...(due.unsent ? { unsent: true } : {}) } };
+                // 正在生成正文时先不写入：记忆文件的修订号一变，那一轮就带不上记忆了。
+                while (generating && !disposed) await new Promise(resolve => setTimeout(resolve, 300));
+                // 信已经写好：途中换了聊天也存回它所依据的那个聊天。
+                try { await change(binding, operation); } catch { await new Promise(resolve => setTimeout(resolve, 400)); await change(binding, operation); }
+                closeLog(log, { status: 'success', raw: response, responseTokens: estimateTokens(response) });
+            } catch (error) {
+                if (signal.aborted) { closeLog(log, { status: 'cancelled' }); return; }
+                closeLog(log, { status: 'error', error: error?.message || '未知错误', ...(response ? { raw: response } : failedReply(log, error)) });
+                lettersFailed.add(mark); state.letterWork = { ...state.letterWork, failed: true }; emit();
+                notice(`信没有写成：${error?.message || '未知错误'}`, 'warning');
+            }
+        }
     }
     // 存照记在哪一天：最近一条带剧情日期的切片里，离它末尾最近、此刻正在发生的那一场的日期；没有就用今天。
     const storyDay = document => {
@@ -1520,6 +1589,16 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             await change(binding, { id: id(), type: 'varEdit', ...(itemId ? { itemId } : {}), entity, key: name, value, temp: temp === true, floor: snapshot.messages.length, at: Date.now() });
             return true;
         }
+        if (type === 'letterLoad') { await loadLetters(binding.avatar); return true; }
+        if (type === 'letterRetry') { lettersFailed.clear(); state.letterWork = {}; emit(); queueLetters(); return true; }
+        if (LETTER_OPERATIONS.includes(type) && type !== 'letterAdd') {
+            const target = type !== 'letterPin' && payload.binding ? clone(payload.binding) : binding, here = equalBinding(target, binding);
+            // 在别的聊天里拆故事信件时，算在那个聊天写这封信的那一层收到。
+            const floor = here ? snapshot.messages.length : state.letterBox?.items.find(item => item.id === payload.itemId)?.floor ?? 0;
+            await change(target, { id: id(), type, at: Date.now(), ...(type === 'letterPin' ? { pin: payload.pin === true } : { itemId: payload.itemId }), ...(type === 'letterOpen' ? { floor } : {}) });
+            if (!here || type === 'letterPin') await loadLetters(binding.avatar);
+            return true;
+        }
         if (DAY_OPERATIONS.includes(type)) { await change(binding, { id: id(), type, at: Date.now(), ...dayFields(type, payload) }); return true; }
         if (type === 'varLock') { await change(binding, { id: id(), type: 'varLock', itemId: payload.itemId, lock: payload.lock === true, at: Date.now() }); return true; }
         if (type === 'varRemove') { await change(binding, { id: id(), type: 'varRemove', itemId: payload.itemId, at: Date.now() }); return true; }
@@ -1661,7 +1740,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         const stamp = generation, binding = state.snapshot?.binding ? clone(state.snapshot.binding) : null;
         const page = payload.errorPage || (type === 'settings' ? payload.values?.prompts ? 'overview' : 'settings'
             : /^(story|companion|backup)/.test(type) ? type.match(/^(story|companion|backup)/)[0]
-            : /^day/.test(type) ? 'state' : /^(manage|purge|clearLocal)/.test(type) ? 'manage' : /^heart/.test(type) ? 'settings'
+            : /^(day|letter)/.test(type) ? 'state' : /^(manage|purge|clearLocal)/.test(type) ? 'manage' : /^heart/.test(type) ? 'settings'
             : ['enable', 'autoSummary', 'history', 'summarizeRange', 'summarize', 'backlogChoice'].includes(type) ? 'overview' : 'memory');
         try {
             const done = await executeAction(type, payload);
@@ -1793,7 +1872,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             const askVariables = byMain ? variableRequest(doc, settings, snapshot, type) : '';
             const varState = varDue && !byMain ? variableState(doc, settings, snapshot, type) : '';
             const askedVariables = Boolean(askVariables) && askVariables.includes(`<${VARIABLE_TAG}>`);
-            const text = [carried.text, recalled.text, ask, askImpressions, askVariables || varState].filter(Boolean).join('\n\n');
+            const text = [carried.text, recalled.text, letterInjection(doc, { char: names.char, user: names.user || '用户' }, snapshot.messages.length), ask, askImpressions, askVariables || varState].filter(Boolean).join('\n\n');
             // 状态与要求都没有（还没记着什么、又不由主模型写）也要在回复落定后去记一次。
             if (!text) { if (varDue && !byMain) thoughtAsk = { binding: clone(snapshot.binding), floor: snapshot.messages.length + (type === 'swipe' ? 0 : 1), names, generation: ticket, thought: false, impressions: false, notes: [], variables: false, variablesByYimu: true }; return; }
             if (!host.offerHeart(text)) return;
@@ -1895,7 +1974,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
 
     return {
         get state() { return snapshotState(); }, refresh, action, start, startStage, intercept, event,
-        destroy() { disposed = true; sequence++; generation++; clearTimeout(vectorTimer); vectorJob?.abort(); stopVectorWatch(); vectorIndex?.flush(); clearTimeout(refreshTimer); clearTimeout(settleTimer); clearTimeout(saveTimer); for (const job of jobs.values()) job.abort(); companionActions.destroy(); backupActions.destroy(); host.clear(); },
+        destroy() { disposed = true; letterJob?.abort(); sequence++; generation++; clearTimeout(vectorTimer); vectorJob?.abort(); stopVectorWatch(); vectorIndex?.flush(); clearTimeout(refreshTimer); clearTimeout(settleTimer); clearTimeout(saveTimer); for (const job of jobs.values()) job.abort(); companionActions.destroy(); backupActions.destroy(); host.clear(); },
         async settled() { await refreshing; },
     };
 }

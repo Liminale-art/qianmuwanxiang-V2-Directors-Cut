@@ -9,6 +9,7 @@ import {validateScenes} from './scene-contract.mjs';
 import {mergeHeart} from './heart-contract.mjs';
 import {mergeVariables} from './variable-contract.mjs';
 import {mergeDays} from './day-contract.mjs';
+import {mergeLetters} from './letter-contract.mjs';
 import {mergeRecollect} from './recollect-contract.mjs';
 
 const clone = value => structuredClone(value);
@@ -144,6 +145,7 @@ export function mergeBackupDocument(current, incoming, {operationId, packageId} 
     if (imported.variables) { const merged = mergeVariables(document.variables, imported.variables); if (merged) document.variables = merged; }
     if (imported.recollect) { const merged = mergeRecollect(document.recollect, imported.recollect); if (merged) document.recollect = merged; }
     if (imported.days) document.days = mergeDays(document.days, imported.days);
+    if (imported.letters) document.letters = mergeLetters(document.letters, imported.letters);
     if (same(document, receiver)) return {document: receiver, outcome: 'duplicate', counts};
     pruneDeletedEntries(document);
     invalidateDependentStages(document);

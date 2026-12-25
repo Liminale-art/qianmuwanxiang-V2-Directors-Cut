@@ -860,6 +860,17 @@
 .ym-day-title { overflow-wrap: anywhere; }
 .ym-day-row.is-faded .ym-day-title { color: var(--ym-muted); }
 .ym-day-left { flex: none; color: var(--ym-muted); font-size: var(--ym-type-caption); font-variant-numeric: tabular-nums; }
+.ym-letter-bar { justify-content: flex-end; align-items: center; }
+.ym-letter-bar [aria-pressed="true"] { color: var(--ym-accent); }
+.ym-letter-face { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; align-items: flex-start; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ym-letter-face:focus-visible { outline: 2px solid var(--ym-accent); outline-offset: 2px; }
+.ym-letter-face .ym-rec-meta { overflow-wrap: anywhere; }
+.ym-letter.is-sealed .ym-day-title { color: var(--ym-accent); font-weight: 600; }
+.ym-letter-peek { margin: 6px 0 0; color: var(--ym-muted); font-size: var(--ym-type-caption); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ym-letter-entry { position: relative; }
+.ym-letter-entry[data-unread]::after { content: ''; position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--ym-accent); }
+.ym-state-seg-tab { position: relative; }
+.ym-state-seg-tab[data-unread]::after { content: ''; position: absolute; top: 4px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: var(--ym-accent); }
 .ym-day-left.is-now { color: var(--ym-accent); font-weight: 600; }
 /* 状态页顶上的「变量／亲历」两个页签。 */
 /* 状态页页顶一行：最前是「变量｜亲历」两段（与搜索框同高、连成一块），然后搜索、补记。 */
@@ -868,6 +879,8 @@
 .ym-state-seg-tab { min-height: 0; margin: 0; padding: 0 10px; border: 0; border-radius: calc(var(--ym-control-radius) - 2px); background: transparent; color: var(--ym-muted); font: inherit; font-size: var(--ym-type-caption); letter-spacing: .06em; cursor: pointer; }
 .ym-state-seg-tab[aria-selected="true"] { background: color-mix(in srgb, var(--ym-accent) 14%, transparent); color: var(--ym-accent); font-weight: 600; }
 .ym-state-seg-tab:focus-visible { outline: 2px solid var(--ym-accent); outline-offset: 1px; }
+/* 窄屏：四个页签自成一行，搜索与添加在下一行（用户 2026-12-25）。 */
+@media (max-width: 600px) { .ym-state-toolbar { flex-wrap: wrap; row-gap: 8px; } .ym-state-seg { flex: 1 0 100%; } .ym-state-seg-tab { flex: 1 1 0; min-height: 32px; padding: 0 4px; } }
 /* 亲历：每个人一张卡，卡首名字、记不记、常驻／不记、补记；片段下一行是难忘程度与勾起它的细节，再下面是后知后觉。 */
 /* 亲历：每人一张与记忆页同样的卡，收起时一行。 */
 .ym-rec-list { display: grid; gap: 8px; min-width: 0; }
@@ -899,3 +912,48 @@
 .ym-rec-feel-pick { position: relative; min-width: 30px; }
 .ym-rec-feel-pick[aria-pressed="true"] { border-color: var(--ym-accent); color: var(--ym-accent); background: color-mix(in srgb, var(--ym-accent) 13%, transparent); }
 .ym-rec-feel-pick[data-order]:not([data-order=""])::after { content: attr(data-order); position: absolute; top: -5px; right: -4px; font-size: 9px; line-height: 1; color: var(--ym-accent); }
+
+/* 来信（初稿 2026-12-25）：小信封落在输入框右上方；拆信与读信是盖住全屏的一层。信纸自带颜色，不跟面板主题走。 */
+.ym-envelope { --paper: #efe6d3; --edge: #cdbfa4; --seal: #9f3a32; position: relative; display: block; width: var(--w, 54px); height: calc(var(--w, 54px) * .66); perspective: calc(var(--w, 54px) * 5); filter: drop-shadow(0 calc(var(--w, 54px) * .05) calc(var(--w, 54px) * .09) rgba(20, 16, 10, .38)); }
+.ym-envelope[data-realm="real"] { --paper: #dfe4e6; --edge: #b3bec3; --seal: #42606f; }
+.ym-envelope > span { position: absolute; inset: 0; display: block; }
+.ym-envelope-back { background: color-mix(in srgb, var(--paper) 84%, #000); border-radius: 3px; }
+.ym-envelope > .ym-envelope-note { inset: 7% 6% 10%; background: #fbf7ee; border-radius: 2px; }
+/* V 形开口用渐变画：动画进行中，浏览器会漏掉这一层的 clip-path。 */
+.ym-envelope-front { background: linear-gradient(to bottom right, transparent 49.4%, var(--edge) 49.8% 50.2%, transparent 50.6%) left bottom / 50% 46% no-repeat, linear-gradient(to bottom left, transparent 49.4%, var(--edge) 49.8% 50.2%, transparent 50.6%) right bottom / 50% 46% no-repeat, linear-gradient(var(--paper), var(--paper)) bottom / 100% 45.5% no-repeat, linear-gradient(to top right, var(--paper) 49.8%, transparent 50.2%) left top / 50.2% 55% no-repeat, linear-gradient(to top left, var(--paper) 49.8%, transparent 50.2%) right top / 50.2% 55% no-repeat; border-radius: 3px; }
+.ym-envelope > .ym-envelope-flap { bottom: auto; height: 62%; background: linear-gradient(color-mix(in srgb, var(--paper) 97%, #000), color-mix(in srgb, var(--paper) 86%, #000)); clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: 50% 0; }
+.ym-envelope > .ym-envelope-seal { inset: auto; left: 50%; top: 58%; width: 19%; aspect-ratio: 1; border-radius: 47% 53% 51% 49% / 52% 48% 53% 47%; background: radial-gradient(circle at 38% 34%, color-mix(in srgb, var(--seal) 72%, #fff), var(--seal) 46%, color-mix(in srgb, var(--seal) 76%, #000)); transform: translate(-50%, -50%); }
+.ym-mail-float { position: fixed; left: 0; top: 0; z-index: 29000; animation: ym-mail-fall 1.5s cubic-bezier(.33, .02, .3, 1) both; }
+.ym-mail-float[hidden] { display: none; }
+.ym-mail-float-face { display: block; margin: 0; padding: 4px; border: 0; background: transparent; cursor: pointer; }
+.ym-mail-float[data-count]:not([data-count=""])::after { content: attr(data-count); position: absolute; left: -2px; top: -4px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: #9f3a32; color: #fff; font-size: 10px; line-height: 16px; text-align: center; pointer-events: none; }
+.ym-mail-button { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: rgba(28, 25, 21, .55); color: #f3ecdf; cursor: pointer; }
+.ym-mail-button:disabled { opacity: .3; cursor: default; }
+.ym-mail-button svg { display: block; width: 18px; height: 18px; }
+.ym-mail-button .ym-icon-bold, .ym-mail-button .ym-icon-twotone { display: none; }
+.ym-mail-float .ym-mail-float-close { position: absolute; right: -9px; top: -11px; width: 24px; height: 24px; }
+.ym-mail-float-close svg { width: 11px; height: 11px; }
+.ym-mail-button:focus-visible, .ym-mail-float-face:focus-visible, .ym-mail-sealed:focus-visible { outline: 2px solid #d8b98a; outline-offset: 3px; }
+.ym-mail-layer { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 2147483003; outline: 0; background: rgba(18, 16, 13, .8); color: #35302a; font-family: var(--qm-interface-font, var(--sd-font, var(--mainFontFamily, serif))); animation: ym-mail-in .35s ease both; }
+.ym-mail-layer * { box-sizing: border-box; }
+.ym-mail-stage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: calc(env(safe-area-inset-top, 0px) + 60px) 16px calc(env(safe-area-inset-bottom, 0px) + 18px); }
+.ym-mail-close { position: absolute; right: 14px; top: calc(env(safe-area-inset-top, 0px) + 12px); }
+.ym-mail-sealed { --w: min(340px, 78vw); display: grid; justify-items: center; gap: 22px; margin: 0; padding: 0; border: 0; background: transparent; color: #e9dfcc; font: inherit; cursor: pointer; }
+.ym-mail-label { font-size: 13px; letter-spacing: .08em; }
+.ym-mail-sealed .ym-envelope-flap { transition: transform .5s cubic-bezier(.4, 0, .3, 1) .18s, z-index 0s .45s; }
+.ym-mail-sealed .ym-envelope-seal { transition: opacity .2s ease; }
+.ym-mail-sealed .ym-envelope-note { transition: transform .5s cubic-bezier(.3, 0, .3, 1) .62s; }
+.ym-mail-sealed[data-open] .ym-envelope-seal, .ym-mail-sealed[data-open] .ym-mail-label { opacity: 0; }
+.ym-mail-sealed[data-open] .ym-envelope-flap { transform: rotateX(180deg); z-index: -1; }
+.ym-mail-sealed[data-open] .ym-envelope-note { transform: translateY(-46%); }
+.ym-mail-paper { flex: 0 1 auto; min-height: 0; width: min(560px, 100%); display: flex; border-radius: 2px; background: #f8f2e5; box-shadow: 0 16px 46px rgba(0, 0, 0, .42); animation: ym-mail-unfold .45s cubic-bezier(.2, .7, .3, 1) both; }
+.ym-mail-paper[data-realm="real"] { background: #eef1f1; color: #2c3438; }
+.ym-mail-paper[data-unsent] { background: #f3eee2; }
+.ym-mail-paper[data-unsent] .ym-mail-text { line-height: 32px; background: repeating-linear-gradient(transparent 0 31px, #ddd5c4 31px 32px) 0 28px local; }
+.ym-mail-text { flex: 1 1 auto; min-width: 0; max-height: 100%; overflow: auto; padding: 34px clamp(22px, 7vw, 46px) 38px; outline: 0; font-size: 15px; line-height: 2; white-space: pre-wrap; overflow-wrap: anywhere; scrollbar-width: none; }
+.ym-mail-bar { flex: none; display: flex; gap: 14px; }
+.ym-mail-older svg, .ym-mail-newer svg { transform: rotate(-90deg); }
+@keyframes ym-mail-in { from { opacity: 0; } }
+@keyframes ym-mail-unfold { from { opacity: 0; transform: translateY(26px); } }
+@keyframes ym-mail-fall { 0% { opacity: 0; transform: translate(-16px, -130px) rotate(-11deg); } 30% { opacity: 1; transform: translate(11px, -84px) rotate(8deg); } 62% { transform: translate(-7px, -34px) rotate(-5deg); } 100% { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ym-mail-float, .ym-mail-layer, .ym-mail-paper { animation: none; } .ym-mail-sealed * { transition: none !important; } }
