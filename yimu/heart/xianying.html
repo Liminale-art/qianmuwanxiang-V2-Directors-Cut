@@ -24,37 +24,43 @@ body::before { content: ''; position: fixed; inset: 0; pointer-events: none; z-i
 .wrap { max-width: 560px; margin: 0 auto; position: relative; }
 .sans { font-family: var(--label); }
 /* ---- 片头 ---- */
-.title { position: relative; height: 62vh; min-height: 380px; overflow: hidden; }
-.title .big { position: absolute; font-size: min(40vw, 230px); line-height: .86; letter-spacing: -.04em; color: transparent; -webkit-text-stroke: 1px var(--dim); user-select: none; }
-.title .big.a { left: -4%; top: 4%; }
-.title .big.b { right: -6%; bottom: -4%; color: var(--bone); -webkit-text-stroke: 0; mix-blend-mode: difference; }
-.title .slit { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--red); box-shadow: 0 0 18px 1px var(--red); transform-origin: top; animation: open 1.8s cubic-bezier(.7,0,.2,1) both; }
+/* 一段横放的底片：上下两排齿孔，中间两格，一格负片一格正片；红线是正在看的那一格的片缝。 */
+.title { position: relative; margin: 26px 0 10px; padding: 30px 0; overflow: hidden; background: #050404; --hole: 9px; --step: 21px; }
+.title::before, .title::after { content: ''; position: absolute; left: 0; right: 0; height: 12px; background: var(--fold); animation: feed 1.8s cubic-bezier(.2,.7,.2,1) both;
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 var(--hole), transparent var(--hole) var(--step)); mask: repeating-linear-gradient(90deg, #000 0 var(--hole), transparent var(--hole) var(--step)); }
+.title::before { top: 9px; } .title::after { bottom: 9px; }
+@keyframes feed { from { transform: translateX(calc(var(--step) * 6)); } to { transform: none; } }
+.title .frames { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 -14px; }
+.title .big { display: grid; place-items: center; height: clamp(120px, 34vw, 176px); font-size: clamp(58px, 17vw, 88px); line-height: 1; user-select: none; }
+.title .big.a { color: var(--bone); background: var(--cloth); }
+.title .big.b { color: var(--black); background: var(--bone); }
+.title .slit { position: absolute; left: 50%; top: 30px; bottom: 30px; width: 1px; background: var(--red); transform-origin: top; animation: open 1.8s cubic-bezier(.7,0,.2,1) both; }
 @keyframes open { from { transform: scaleY(0); } to { transform: scaleY(1); } }
-.title p { position: absolute; left: 22px; bottom: 26px; margin: 0; font-size: 12px; letter-spacing: .34em; color: var(--dim); writing-mode: vertical-rl; }
 .pin { position: sticky; top: calc(42px + var(--ym-safe-top, 0px)); z-index: 6; background: linear-gradient(var(--black) 82%, transparent); font-family: var(--label); }
 .jump { display: flex; gap: 22px; padding: 12px 22px 4px; font-size: 12px; letter-spacing: .3em; }
 .jump button { all: unset; cursor: pointer; color: var(--dim); padding-bottom: 2px; border-bottom: 1px solid transparent; }
 .jump button.on { color: var(--bone); border-bottom-color: var(--red); }
-h2 { margin: 0; padding: 70px 22px 8px; font-weight: normal; font-size: 13px; letter-spacing: .5em; color: var(--red); }
-h2 + .lead { padding: 0 22px 34px; margin: 0; font-size: 12px; color: var(--dim); letter-spacing: .1em; line-height: 1.8; }
+h2 { margin: 0; padding: 56px 22px 24px; font-weight: normal; font-size: 13px; letter-spacing: .5em; color: var(--red); }
 /* ---- 显影：多重曝光 ---- */
 .plate { position: relative; padding: 34px 22px 44px; cursor: pointer; border-top: 1px solid var(--fold); }
-.plate .meta { display: flex; justify-content: space-between; font-size: 11px; letter-spacing: .26em; color: var(--dim); }
+.plate .meta { display: flex; justify-content: space-between; gap: 12px; padding-right: 54px; font-size: 11px; letter-spacing: .26em; color: var(--dim); }
 .plate .meta b { font-weight: normal; color: var(--red); }
-.expo { position: relative; margin-top: 20px; font-size: clamp(26px, 8.4vw, 44px); line-height: 1.3; min-height: 2.6em; }
-.expo .layer { position: absolute; left: 0; top: 0; width: 100%; transition: transform .9s cubic-bezier(.2,.8,.2,1), opacity .9s, filter .9s, font-size .9s; will-change: transform; }
-.expo .layer .proof { display: none; font-size: 15px; line-height: 1.7; color: var(--bone); }
+.expo { position: relative; margin-top: 16px; font-size: 18px; line-height: 1.75; }
+/* 头一层在文流里，占住这句话真正的高度；其余几层叠在它上面。 */
+.expo .layer { position: absolute; left: 0; top: 0; width: 100%; transition: transform .9s cubic-bezier(.2,.8,.2,1), opacity .9s, filter .9s; }
+.expo .layer:first-child { position: relative; }
+.expo .layer .proof { display: none; font-size: 14px; line-height: 1.7; color: var(--bone); }
 .expo .layer .proof { position: relative; padding-right: 52px; }
 .expo .layer .proof .ym-acts { top: 0; right: 0; }
 /* 日子与这一条写在同一行，日子不折行 */
 .expo .layer .proof i { font-style: normal; display: inline-block; margin-right: .8em; white-space: nowrap; font-size: 11px; letter-spacing: .2em; color: var(--red); font-family: var(--label); }
-.plate.open .expo .layer { filter: none !important; opacity: 1 !important; }
+.plate.open .expo .layer { position: relative; margin-bottom: 10px; transform: none !important; filter: none !important; opacity: 1 !important; }
 .plate.open .expo .layer .same { display: none; }
 .plate.open .expo .layer .proof { display: block; }
-.plate .bar { margin-top: 18px; height: 2px; background: var(--fold); position: relative; }
-.plate .bar::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: var(--sure, 30%); background: var(--bone); transition: width 1.2s cubic-bezier(.2,.8,.2,1); }
-.plate[data-sure="3"] .bar::after { background: var(--red); }
-.plate .hint { margin-top: 10px; font-size: 11px; letter-spacing: .16em; color: var(--dim); }
+/* 偶尔有一张，用红蜡笔在底下短短划一道：看片时圈选的记号。 */
+.plate.marked .expo::after { content: ''; display: block; width: 58px; height: 5px; margin-top: 8px; border-top: 1.5px solid var(--red); border-radius: 60% 40% 0 0; transform: rotate(-1.2deg); opacity: .8; }
+.plate.open .expo::after { display: none; }
+.plate:focus-visible { outline: 1px solid var(--dim); outline-offset: -4px; }
 .plate .was { margin-top: 12px; font-size: 14px; color: var(--dim); }
 .plate .was s { text-decoration-color: var(--red); }
 /* 还没显影的：一条慢慢走的胶片，两头渐隐，字有大有小 */
@@ -69,13 +75,13 @@ h2 + .lead { padding: 0 22px 34px; margin: 0; font-size: 12px; color: var(--dim)
 @keyframes under { 0%, 100% { opacity: .18; } 50% { opacity: .7; } }
 .strip-label { padding: 14px 22px 0; font-size: 11px; letter-spacing: .3em; color: var(--dim); }
 /* ---- 幕间 ---- */
-.act { position: relative; height: 92vh; min-height: 520px; overflow: hidden; border-top: 1px solid var(--fold); }
+.act { position: relative; height: 78vh; min-height: 460px; overflow: hidden; border-top: 1px solid var(--fold); }
 .act .inner { position: absolute; inset: 0; display: flex; flex-direction: row-reverse; justify-content: center; align-items: center; gap: 22px; padding: 40px 34px; }
-.act .say { writing-mode: vertical-rl; font-size: clamp(20px, 5.6vw, 28px); line-height: 2; letter-spacing: .12em; max-height: 76%; }
-.act .say::first-letter { color: var(--red); font-size: 1.9em; }
+.act .say { writing-mode: vertical-rl; font-size: 17px; line-height: 2.1; letter-spacing: .12em; max-height: 76%; }
+.act .say::first-letter { color: var(--red); font-size: 1.5em; }
 .act .no { position: absolute; left: 14px; top: 16px; z-index: 4; font-size: 11px; letter-spacing: .4em; color: var(--dim); writing-mode: vertical-rl; }
 .act .no b { font-weight: normal; color: var(--red); }
-.act .ghostno { position: absolute; right: -10px; bottom: -30px; font-size: 210px; line-height: 1; font-family: Georgia, serif; font-style: italic; color: transparent; -webkit-text-stroke: 1px var(--fold); user-select: none; }
+.act .ghostno { position: absolute; right: -10px; bottom: -30px; font-size: 130px; line-height: 1; font-family: Georgia, serif; font-style: italic; color: transparent; -webkit-text-stroke: 1px var(--fold); user-select: none; }
 .curtain { position: absolute; top: 0; bottom: 0; width: 50.5%; z-index: 3; will-change: transform;
   background: repeating-linear-gradient(90deg, var(--cloth) 0 14px, var(--fold) 14px 16px, var(--cloth) 16px 34px, #0f0d0a 34px 36px); box-shadow: 0 0 60px 10px #000 inset; }
 .curtain.l { left: 0; transform: translateX(calc(var(--open, 0) * -92%)); }
@@ -86,10 +92,10 @@ h2 + .lead { padding: 0 22px 34px; margin: 0; font-size: 12px; color: var(--dim)
 @keyframes beat { from { stroke-dashoffset: 630; } to { stroke-dashoffset: 0; } }
 /* ---- 年表：印样 ---- */
 .sheet { padding: 0 22px; counter-reset: cell; }
-.cell { position: relative; display: grid; grid-template-columns: 54px 1fr; gap: 0 16px; padding: 22px 0 24px; border-top: 1px solid var(--fold); counter-increment: cell -1; }
-.cell::before { content: counter(cell, decimal-leading-zero); grid-row: 1 / span 3; font: italic 30px/1 Georgia, serif; color: transparent; -webkit-text-stroke: 1px var(--dim); }
+.cell { position: relative; display: grid; grid-template-columns: 40px 1fr; gap: 0 16px; padding: 22px 0 24px; border-top: 1px solid var(--fold); counter-increment: cell -1; }
+.cell::before { content: counter(cell, decimal-leading-zero); grid-row: 1 / span 3; font: italic 22px/1 Georgia, serif; color: transparent; -webkit-text-stroke: 1px var(--dim); }
 .cell .on { font-size: 11px; letter-spacing: .24em; color: var(--dim); font-family: var(--label); }
-.cell h3 { margin: 6px 0 6px; font-weight: normal; font-size: 22px; letter-spacing: .06em; }
+.cell h3 { margin: 6px 0 6px; font-weight: normal; font-size: 17px; letter-spacing: .06em; }
 .cell p { margin: 0; font-size: 14px; line-height: 1.8; color: var(--dim); }
 .cell h3 { color: var(--bone); } .cell .on { color: var(--red); }
 .act .ym-stale-note { position: absolute; left: 34px; top: 14px; z-index: 4; }
@@ -106,7 +112,7 @@ body { padding-top: calc(42px + var(--ym-safe-top, 0px)); }
 /*@@HEART_SHARED_CSS@@*/
 /* 删除单条：暗底上的一点灰，待确认时转红。 */
 .ym-rm { font-family: var(--label); letter-spacing: .2em; }
-.plate :is(.ym-acts, .ym-rm) { top: 6px; right: 14px; }
+.plate :is(.ym-acts, .ym-rm) { top: 29px; right: 14px; }
 .act :is(.ym-acts, .ym-rm) { top: 10px; right: 10px; }
 .cell :is(.ym-acts, .ym-rm) { top: 8px; }
 </style>
@@ -115,8 +121,7 @@ body { padding-top: calc(42px + var(--ym-safe-top, 0px)); }
 <div class="ymbar"><button id="ym-exit" aria-label="退出">幕 落</button><span class="ymbar-r"><button id="ym-export" aria-label="导出为网页">冲 印</button><button id="ym-theme" aria-label="切换主题">换 景</button></span></div>
 <div class="wrap">
   <header class="title">
-    <div class="big a">忆</div><div class="big b">幕</div><span class="slit"></span>
-    <p>心 迹 ／ 心 间 存 照 ／ 年 表</p>
+    <div class="frames"><div class="big a">忆</div><div class="big b">幕</div></div><span class="slit"></span>
   </header>
   <div class="pin">
     <nav class="jump" aria-label="版块"><button type="button" data-to="develop" class="on">显影</button><button type="button" data-to="acts">幕间</button><button type="button" data-to="chron">年表</button></nav>
@@ -125,7 +130,6 @@ body { padding-top: calc(42px + var(--ym-safe-top, 0px)); }
 
   <section id="develop">
     <h2>显 影</h2>
-    <p class="lead sans">一处细节，只是底片上很淡的一层。<br>引作依据的细节多了，存照才一层一层叠清楚。</p>
     <div id="plates"></div>
     <p class="strip-label sans">印 象</p>
     <div class="strip"><div class="reel" id="reel"></div></div>
@@ -133,13 +137,11 @@ body { padding-top: calc(42px + var(--ym-safe-top, 0px)); }
 
   <section id="acts">
     <h2>幕 间</h2>
-    <p class="lead sans">没说出口的话，写在两道幕之间。</p>
     <div id="stage"></div>
   </section>
 
   <section id="chron">
     <h2>年 表</h2>
-    <p class="lead sans">一格一格，最新的在上。</p>
     <div class="sheet" id="sheet"></div>
     <p class="fin">幕 落</p>
   </section>
@@ -168,25 +170,23 @@ addEventListener('resize', pull);
 window.yimuPaint = D => {
   plateHost.innerHTML = '';
   for (const [index, item] of D.impressions.entries()) {
-    const node = document.createElement('article'); node.className = `plate${staleClass(item)}`; node.dataset.sure = item.sure; node.dataset.ymKey = `impression:${item.id}`; node.style.setProperty('--sure', `${Math.min(100, item.days.length / 6 * 100)}%`);
-    const blur = [0, 5.5, 2.4, 0][item.sure], spread = [0, 13, 6, 1.2][item.sure];
+    const node = document.createElement('article'); node.className = `plate${staleClass(item)}${item.sure === 3 && [...String(item.id)].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 4 === 0 ? ' marked' : ''}`; node.dataset.sure = item.sure; node.dataset.ymKey = `impression:${item.id}`;
+    const blur = [0, 2.4, 1.1, 0][item.sure], spread = [0, 6, 3, .6][item.sure];
     const layers = item.days.map(([day, text, trace], i) => {
       const angle = i * 2.4 + index, dx = Math.cos(angle) * spread, dy = Math.sin(angle * 1.7) * spread * .7;
-      return `<div class="layer" style="transform:translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px);opacity:${(item.sure === 3 ? .9 : .5 / Math.sqrt(item.days.length) + .16).toFixed(2)};filter:blur(${(blur * (i ? 1 : .35)).toFixed(1)}px)" data-closed="translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)"><span class="same">${item.say}</span><span class="proof"><i>${day}</i>${text}${trace ? rm('trace', trace) : ''}</span></div>`;
+      return `<div class="layer" style="transform:translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px);opacity:${(item.sure === 3 ? .9 : .5 / Math.sqrt(item.days.length) + .16).toFixed(2)};filter:blur(${(blur * (i ? 1 : .35)).toFixed(1)}px)"><span class="same">${item.say}</span><span class="proof"><i>${day}</i>${text}${trace ? rm('trace', trace) : ''}</span></div>`;
     }).join('');
-    node.innerHTML = `${rm('impression', item.id)}<div class="meta sans"><span>${item.about}${item.story ? ` · ${item.story}` : ''}</span><b>${item.word} · ${item.days.length} 次曝光</b></div>${staleNote('impression', item)}<div class="expo">${layers}</div><div class="bar"></div>${item.was ? `<div class="was">以前以为：<s>${item.was}</s></div>` : ''}<div class="hint sans">点开 · 看每一次</div>`;
-    node.addEventListener('click', () => {
-      const open = node.classList.toggle('open'), expo = node.querySelector('.expo');
-      node.querySelectorAll('.layer').forEach((layer, i) => { layer.style.transform = open ? `translate(${i % 2 ? 18 : 0}px, ${i * 62}px)` : layer.dataset.closed; });
-      expo.style.minHeight = open ? `${item.days.length * 62 + 10}px` : '';
-      node.querySelector('.hint').textContent = open ? '收起 · 叠回一张' : '点开 · 看每一次';
-    });
+    node.innerHTML = `${rm('impression', item.id)}<div class="meta sans"><span>${item.about}${item.story ? ` · ${item.story}` : ''}</span><b>${item.word} · ${item.days.length} 次曝光</b></div>${staleNote('impression', item)}<div class="expo">${layers}</div>${item.was ? `<div class="was">以前以为：<s>${item.was}</s></div>` : ''}`;
+    node.tabIndex = 0; node.setAttribute('role', 'button'); node.setAttribute('aria-expanded', 'false');
+    const flip = () => node.setAttribute('aria-expanded', String(node.classList.toggle('open')));
+    node.addEventListener('click', flip);
+    node.addEventListener('keydown', event => { if (event.target === node && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); flip(); } });
     plateHost.append(node);
   }
   if (!D.impressions.length) plateHost.innerHTML = '<p class="empty">这段日子，底片上还没有叠清楚的东西。</p>';
   else plateHost.insertAdjacentHTML('beforeend', more('impressions'));
   const loose = D.loose.map(item => item.text + rmq(item.kind, item.id));
-  document.getElementById('reel').innerHTML = [...loose, ...loose].map((text, i) => `<span class="ym-loose" style="font-size:${[13, 24, 16, 30, 12, 20][i % 6]}px;animation-delay:-${(i * 1.3).toFixed(1)}s;animation-duration:${6 + i % 4}s">${text}</span>`).join('');
+  document.getElementById('reel').innerHTML = [...loose, ...loose].map((text, i) => `<span class="ym-loose" style="font-size:${[12, 16, 13, 18, 12, 15][i % 6]}px;animation-delay:-${(i * 1.3).toFixed(1)}s;animation-duration:${6 + i % 4}s">${text}</span>`).join('');
   document.querySelector('.strip').hidden = document.querySelector('.strip-label').hidden = !loose.length;
 
   stage.innerHTML = '';

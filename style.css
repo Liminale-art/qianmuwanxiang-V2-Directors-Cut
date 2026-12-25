@@ -1,6 +1,6 @@
 @import url('./features/text-collection/qianmu-text-collection-floor.css');
-@import url('./features/creative/qianmu-creative-social.css?v=1.59.732');
-@import url('./features/font/qianmu-font-library.css?v=1.59.732');
+@import url('./features/creative/qianmu-creative-social.css?v=1.59.733');
+@import url('./features/font/qianmu-font-library.css?v=1.59.733');
 
 /* ============================================================
    千幕 (Qianmu)
@@ -6560,7 +6560,7 @@ body.sd-qm-modal-open #qr--buttons { display: none !important; }
 /* 顶栏：固定不抽回 */
 .sd-reader-topbar {
   display: flex; align-items: center; gap: 4px; padding: 10px 12px; flex: 0 0 auto; z-index: 4;
-  background: color-mix(in srgb, var(--rd-bar, var(--sd-folder-head)) var(--rd-bar-keep, 100%), transparent); border-bottom: 1px solid var(--sd-hairline);
+  background: color-mix(in srgb, var(--rd-bar, var(--sd-folder-head)) var(--rd-bar-keep, 100%), transparent);
   padding-top: max(10px, env(safe-area-inset-top));
 }
 .sd-reader-topbar button { background: transparent; border: 0; color: var(--sd-muted); cursor: pointer; font-size: 1em; padding: 6px 9px; border-radius: 8px; flex: 0 0 auto; }
@@ -6628,7 +6628,7 @@ body.sd-qm-modal-open #qr--buttons { display: none !important; }
 .sd-reader-bottombar {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
   display: flex; align-items: stretch; padding: 6px 8px;
-  background: color-mix(in srgb, var(--rd-bar, var(--sd-folder-head)) var(--rd-bar-keep, 100%), transparent); border-top: 1px solid var(--sd-hairline);
+  background: color-mix(in srgb, var(--rd-bar, var(--sd-folder-head)) var(--rd-bar-keep, 100%), transparent);
   transition: transform .2s, opacity .2s;
   padding-bottom: max(6px, env(safe-area-inset-bottom));
 }
