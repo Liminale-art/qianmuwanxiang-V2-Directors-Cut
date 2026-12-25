@@ -217,6 +217,18 @@ export function createYimuCompanionBridge({getState, resolveAccount, listKeys, r
             ]);
         } finally { clearTimeout(timer); }
     }
+    // 故事成书按阶段分章：当前聊天的阶段 [{title, start, end}]（楼层从 1 数，按先后排，互不重叠）。没装、没开、超时或不是同一个聊天都给空。
+    async function storyStages() {
+        const callback = consumer, story = getState()?.story;
+        if (!callback || !sameStory(story, story)) return [];
+        let timer;
+        const result = await Promise.race([Promise.resolve().then(() => callback({version: 2, purpose: 'stages'})).catch(() => null),
+            new Promise(resolve => {timer = setTimeout(() => resolve(null), 3500);})]).finally(() => clearTimeout(timer));
+        if (callback !== consumer || result?.active !== true || !sameStory(story, result.story) || !sameStory(story, getState()?.story)) return [];
+        const list = (Array.isArray(result.stages) ? result.stages : []).filter(item => integer(item?.start) && item.start >= 1 && integer(item.end) && item.end >= item.start)
+            .map(item => ({title: text(item.title).slice(0, 60), start: item.start, end: item.end})).sort((a, b) => a.start - b.start || b.end - a.end);
+        return list.reduce((kept, item) => (kept.length && kept[kept.length - 1].end >= item.start ? kept : [...kept, item]), []);
+    }
     // 忆幕 registers how to look up and change the open story's link. The reader
     // never writes a story document itself.
     function setLink(handlers) {
@@ -298,7 +310,7 @@ export function createYimuCompanionBridge({getState, resolveAccount, listKeys, r
         summaryHandlers.add(handler); return () => summaryHandlers.delete(handler);
     }
     const api = Object.freeze({version: 2, list, readSnapshot, setConsumer, clearConsumer, setLink, clearLink, summarized});
-    return Object.freeze({api, consume, prepare, consumeStory, onSummary, linkAvailable: () => !!link, linkStatus, snapshot, linkUpdate, unlink,
+    return Object.freeze({api, consume, prepare, consumeStory, storyStages, onSummary, linkAvailable: () => !!link, linkStatus, snapshot, linkUpdate, unlink,
         mount(target = globalThis) {
             if (target[YIMU_COMPANION_KEY] && target[YIMU_COMPANION_KEY] !== api) return false;
             mounted = target; target[YIMU_COMPANION_KEY] = api;

@@ -575,6 +575,18 @@ test('theater story read: off without a consumer, reads the open story like inje
     assert.deepEqual(await lone.consumeStory({}),{active:false,text:''});
 });
 
+test('story book stages: titles and floors only, own live stages whose ends still match the chat, in order, without a server read',async t=>{
+    const f=await fixture(t),stage=(id,start,end,patch={})=>entry(id,'不该带出去的总结文字',{ranges:[{start,end,hashes:f.hashes.slice(start-1,end)}],parents:[{id:`p_${id}`,revision:1}]},{kind:'stage',edited:false,title:id,...patch});
+    f.state.document.entries=[stage('后段',5,6),stage('前段',1,2,{status:'excluded'}),stage('叠着',2,5),stage('删掉',3,4,{status:'deleted'}),stage('旧的',3,4,{replacedBy:'x'}),stage('继承',3,4,{origin:{}}),stage('没名',3,4,{title:undefined}),entry('slice','切片',{start:7,end:8,hashes:f.hashes.slice(6)})];
+    const reads=f.apiReads,writes=f.writes;
+    assert.deepEqual(await f.bridge.storyStages(),[{title:'前段',start:1,end:2},{title:'',start:3,end:4},{title:'后段',start:5,end:6}]);
+    assert.deepEqual([f.apiReads,f.writes],[reads,writes]);
+    f.state.snapshot.messages[5].mes='后来改过的一层';assert.deepEqual((await f.bridge.storyStages()).map(item=>item.title),['前段','']);
+    f.sourceState.story={...f.sourceState.story,file:'另一个聊天'};assert.deepEqual(await f.bridge.storyStages(),[]);
+    f.sourceState.story=clone(f.binding);f.state.document.enabled=false;assert.deepEqual(await f.bridge.storyStages(),[]);
+    f.state.document.enabled=true;f.attached(null);assert.deepEqual(await f.bridge.storyStages(),[]);
+});
+
 test('a finished summary round reaches Qianmu as a bare signal for this story chat, never memory content', async t => {
     const f = await fixture(t), seen = [];
     const off = f.bridge.onSummary(event => seen.push(event));

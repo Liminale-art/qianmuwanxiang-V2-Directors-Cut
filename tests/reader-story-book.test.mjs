@@ -2,7 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { collectStoryFloors, normalizeStoryMarks, splitStoryMarks, storyChapters, storyDay, storyFloorXhtml, storyOptions, storyPreview, storySplits, storyVirtualEpub } from '../features/reader/qianmu-reader-story-book.js';
-import { storyPageMarkup, storyTocMarkup } from '../features/reader/qianmu-reader-story-view.js';
+import { floorMedia, storyPicsUsed } from '../features/reader/qianmu-reader-story-book.js';
+import { fetchStoryPictures } from '../features/reader/qianmu-reader-story-pictures.js';
+import { makeElement, setAttr } from '../features/reader/qianmu-reader-tree.js';
+import { storyPageMarkup, storyPreviewMarkup, storyStatsText, storyTocMarkup } from '../features/reader/qianmu-reader-story-view.js';
 import { parseEpubBook } from '../features/reader/qianmu-reader-epub.js';
 import { buildEpubBook } from '../features/reader/qianmu-reader-import.js';
 import { createYimuCompanionBridge } from '../qianmu-yimu-companion.js';
@@ -97,6 +100,46 @@ test('成书走现成的管线：目录、正文、样式齐全，单聊不写�
   assert.match(built.record.chapters.map(chapter => chapter.content).join(''), /^三月四日\n一 < 二\n我说/);
   assert.match(built.docs[0][1].xhtml, /class="st-you"/); assert.match(built.assets[0][1].text, /opacity/);
   assert.match((await parse(true)).chapters.map(chapter => chapter.content).join(''), /甲\n一 < 二\n乙\n我说/);
+});
+
+test('按阶段分章：默认就按阶段；漏掉的几层跟前一章，开头自成一章，末尾是待续；没标题的写第几章；章名可改，清空就回原名', () => {
+  const floors = Array.from({ length: 12 }, (_, index) => ({ floor: index + 1, user: false, day: { y: 2026, m: 1, d: 1 }, chars: 1, xhtml: '<p>一</p>', text: '' }));
+  const story = { floors, lastFloor: 12, stages: [{ title: '初见', start: 3, end: 5 }, { title: '', start: 8, end: 9 }] };
+  const shape = options => storyChapters(floors, options).map(chapter => [chapter.title, chapter.floors.map(floor => floor.floor)]);
+  assert.deepEqual(shape(storyOptions(story)), [['第一章', [1, 2]], ['初见', [3, 4, 5, 6, 7]], ['第三章', [8, 9]], ['待续', [10, 11, 12]]]);
+  assert.deepEqual(shape(storyOptions(story, { from: 4, to: 8 })), [['初见', [4, 5, 6, 7]], ['第二章', [8]]]);
+  assert.deepEqual(storySplits(story).map(([key]) => key), ['stage', 'day', 'custom']);
+  assert.equal(storyOptions(story, { split: 'day' }).split, 'day'); assert.equal(storyOptions(story, { split: 'custom' }).split, '20');
+  assert.equal(storyOptions({ ...story, stages: [] }, { split: 'stage' }).split, 'day', '没有阶段时按日子');
+  const renamed = storyPreview(story, storyOptions(story, { titles: { s3: ' 雨夜 ', tail: '  ' } }), 1);
+  assert.deepEqual(renamed.rows.map(row => row.title), ['第一章', '雨夜', '第三章', '待续']);
+  assert.match(storyPreviewMarkup(renamed), /data-key="s3" value="雨夜" placeholder="初见"/);
+  for (const split of ['day', 'custom']) { const keys = storyChapters(floors, storyOptions(story, { split, step: '5' })).map(chapter => chapter.key); assert.equal(new Set(keys).size, keys.length); }
+});
+
+test('楼层里的图：插在段落间的、正文里的、附带的都收；不收时书与从前一样；取不到的略过；只发图的楼层不收画图用的词', async () => {
+  const docOf = html => { const doc = parseHtml(html); doc.createElement = name => { const el = makeElement(name); el.setAttribute = (key, value) => setAttr(el, key, value); return el; }; return doc; };
+  const media = (items, extra = {}) => ({ extra: { media: items, ...extra } });
+  assert.deepEqual(floorMedia(media([{ url: 'a', type: 'image' }, { url: 'v', type: 'video' }, { url: 'b' }])), ['a', 'b']);
+  assert.deepEqual(floorMedia(media([{ url: 'a' }, { url: 'b' }], { media_index: 1, media_display: 'gallery' })), ['b']);
+  const chat = [say('<p>一</p><p>二<img src="/mid.png"/>三</p><img src="javascript:x"/>', { is_user: true }), say('画图用的词', { is_system: true, ...media([{ url: '/only.png' }], { inline_image: false }) }), say('<p>四</p>')];
+  const pics = [], place = (root, img) => { const find = node => node.localName === 'body' ? node : (node.childNodes || []).map(find).find(Boolean); find(root).childNodes.splice(1, 0, img); return true; };
+  const pictures = (message, index) => ({ placed: index ? [] : [{ src: '/shot.png', place }, { src: '/lost.png', place: () => false }], after: floorMedia(message) });
+  const floors = await collectStoryFloors(chat, { tagRules: [], format: raw => raw, parseHtml: docOf, pause, pics, pictures });
+  assert.deepEqual(pics, ['/shot.png', '/mid.png', '/lost.png', '/only.png']);
+  assert.deepEqual(floors.map(floor => [floor.floor, floor.chars > 0]), [[1, true], [2, false], [3, true]]);
+  const story = { floors, pics, lastFloor: 3 }, on = storyOptions(story, { split: 'custom', pics: true }), off = storyOptions(story, { split: 'custom' });
+  const shown = storyPreview(story, on), hidden = storyPreview(story, off);
+  assert.deepEqual(shown.sample.map(part => [part.user, /img src="([^"]+)"/.exec(part.xhtml)?.[1] || part.xhtml]), [[true, '<p>一</p>'], [false, '/shot.png'], [true, '<p>二</p>'], [false, '/mid.png'], [true, '<p>三</p>'], [false, '/lost.png'], [false, '/only.png'], [false, '<p>四</p>']]);
+  assert.equal(storyStatsText(shown), `1 章 · ${hidden.charCount} 字 · 4 图`); assert.doesNotMatch(storyStatsText(hidden), /图/);
+  assert.deepEqual(hidden.sample.map(part => part.xhtml), ['<p>一</p><p>二</p><p>三</p>', '<p>四</p>']);
+  const png = new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0]), chapters = storyChapters(floors, on);
+  const art = await fetchStoryPictures(storyPicsUsed(chapters), pics, { fetch: async src => (src === '/lost.png' ? new Response('', { status: 404 }) : new Response(src === '/only.png' ? '<html>' : png)) });
+  assert.deepEqual([[...art.pics.keys()].sort(), art.missed], [[0, 1], 2]);
+  const parsed = await parseEpubBook(null, { container: storyVirtualEpub(chapters, { title: '占位', pics: art.pics }), parseXml: parseXmlOrNull, pause });
+  assert.equal(parsed.kind, 'book'); assert.equal(parsed.images.length, 2);
+  const plainBook = await parseEpubBook(null, { container: storyVirtualEpub(storyChapters(floors, off), { title: '占位' }), parseXml: parseXmlOrNull, pause });
+  assert.equal(plainBook.images.length, 0); assert.doesNotMatch(plainBook.chapters.map(chapter => chapter.content).join(''), /画图用的词/);
 });
 
 test('这个聊天自己成的书不进「关联伴读」的书单，别的聊天成的照列', async t => {

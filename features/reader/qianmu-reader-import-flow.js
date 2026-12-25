@@ -7,8 +7,9 @@ import { createReaderImportClient } from './qianmu-reader-import-client.js';
 import { importPreviewMarkup, readImportPreview, bindImportPreview } from './qianmu-reader-import-view.js';
 import { rasterizeSvgImage } from './qianmu-reader-media.js';
 import { parseEpubBook } from './qianmu-reader-epub.js';
-import { collectStoryFloors, normalizeStoryMarks, storyChapters, storyOptions, storyPreview, storySplits, storyVirtualEpub, STORY_MARK_LIMIT, STORY_STEP_RANGE, STORY_PARSER_VERSION, STORY_TAG } from './qianmu-reader-story-book.js';
+import { collectStoryFloors, normalizeStoryMarks, storyChapters, storyFloorParts, storyOptions, storyPicsUsed, storyPreview, storySplits, storyVirtualEpub, STORY_MARK_LIMIT, STORY_STEP_RANGE, STORY_PARSER_VERSION, STORY_TAG } from './qianmu-reader-story-book.js';
 import { readStoryPage, storyMarksMarkup, storyPageMarkup, storyPreviewMarkup, storyStatsText, storyTocMarkup } from './qianmu-reader-story-view.js';
+import { fetchStoryPictures, storyPictureSource } from './qianmu-reader-story-pictures.js';
 import { createSlicer } from './qianmu-reader-tree.js';
 import { runReaderReimport, runReaderRefill, findSameNameBook } from './qianmu-reader-reimport.js';
 
@@ -136,7 +137,8 @@ async function shelveBook(bookId, built, source, host, { extra = {}, verb = '已
 
 /**
  * 当前聊天 → 书的设置页，画在书架里（root 是宿主留的空位；宿主重画时拿同一份 draft 再调一次，收好的楼层与填过的都在 draft 上）。
- * draft: { story: { chat, title, author, group, origin: {avatar, file, integrity}, tagRules, format(raw, message, index), cover() → Blob|null, isCurrent() } }
+ * draft: { story: { chat, title, author, group, origin: {avatar, file, integrity}, tagRules, format(raw, message, index), cover() → Blob|null, isCurrent(),
+ *   stages() → 忆幕的阶段 [{title, start, end}]，没有给空, pictures: 取图的原料（见 qianmu-reader-story-pictures.js） } }
  * host 另需 closeStory()。原书文件存的是整理后的楼层（JSON），与别的书的原文件同一个位置。
  */
 export function mountStoryPage(root, draft, host) {
@@ -146,7 +148,7 @@ export function mountStoryPage(root, draft, host) {
   draft.marks ||= normalizeStoryMarks(host.coread().storyMarks);
   draft.form ||= { title: story.title, author: story.author, story: {} };
   let seq = 0, timer = 0, busy = false;
-  const data = () => ({ ...story, floors: draft.floors || [], lastFloor: story.chat.length });
+  const data = () => ({ ...story, floors: draft.floors || [], pics: draft.pics || [], stages: draft.stages || [], lastFloor: story.chat.length });
   const options = () => storyOptions(data(), draft.form.story);
   const marksKey = () => JSON.stringify(normalizeStoryMarks(draft.marks).filter(rule => rule.start));
   const bar = ratio => { const el = root.querySelector('.sd-reader-story-bar'); if (el) el.style.setProperty('--p', ratio == null ? '0' : String(Math.max(0, Math.min(1, ratio)))); };
@@ -166,7 +168,7 @@ export function mountStoryPage(root, draft, host) {
   };
   const paint = () => {
     const d = data();
-    root.innerHTML = storyPageMarkup({ title: draft.form.title, author: draft.form.author, you: story.you, options: options(), step: draft.form.story.step, range: STORY_STEP_RANGE, last: d.lastFloor, splits: storySplits(d), marks: draft.marks,
+    root.innerHTML = storyPageMarkup({ title: draft.form.title, author: draft.form.author, you: story.you, options: options(), step: draft.form.story.step, range: STORY_STEP_RANGE, last: d.lastFloor, splits: storySplits(d), hasPics: d.pics.length > 0, marks: draft.marks,
       preview: draft.floors ? storyPreview(d, options(), draft.at) : null });
     refresh();
   };
@@ -174,11 +176,13 @@ export function mountStoryPage(root, draft, host) {
     const mine = ++seq, key = marksKey(), slice = createSlicer();
     root.dataset.busy = 'true';
     try {
-      const floors = await collectStoryFloors(story.chat, { tagRules: story.tagRules, marks: draft.marks, format: story.format, parseHtml: parseHtmlDocument,
+      const pics = [], stages = draft.stages || Promise.resolve(story.stages?.() ?? []).catch(error => { host.warn('story stages unavailable', error); return []; });
+      const floors = await collectStoryFloors(story.chat, { pics, pictures: story.pictures ? storyPictureSource(story.pictures) : null, tagRules: story.tagRules, marks: draft.marks, format: story.format, parseHtml: parseHtmlDocument,
         pause: async () => { await slice(); if (mine !== seq || !root.isConnected) throw STALE; }, onProgress: ({ done, total }) => bar(done / total) });
+      const staged = await stages;
       if (mine !== seq) return;
       const first = !draft.floors;
-      draft.floors = floors; draft.marksKey = key;
+      draft.floors = floors; draft.pics = pics; draft.stages = staged; draft.marksKey = key;
       if (first) paint(); else refresh();   // 头一回才知道有没有日子，分章那一排要重画
     } catch (error) {
       if (error !== STALE) { host.warn('story floors failed', error); host.toast('整理聊天失败。', 'error'); }
@@ -186,12 +190,18 @@ export function mountStoryPage(root, draft, host) {
       if (mine === seq) { delete root.dataset.busy; bar(null); }
     }
   };
-  const read = () => { const form = readStoryPage(root); draft.form = { title: form.title, author: form.author, story: form.story }; draft.marks = form.marks; };
+  const read = () => { const form = readStoryPage(root); draft.form = { title: form.title, author: form.author, story: { ...form.story, titles: draft.form.story.titles } }; draft.marks = form.marks; };
   const changed = () => { read(); if (marksKey() !== draft.marksKey) void collect(); else refresh(); };
   const soon = () => { clearTimeout(timer); timer = setTimeout(changed, 400); };
   const repaintMarks = () => { root.querySelector('.sd-reader-story-markbox').innerHTML = storyMarksMarkup(draft.marks); };
 
-  root.addEventListener('input', event => { if (event.target.closest('.sd-reader-story-title, .sd-reader-story-author')) read(); else soon(); });
+  // 改章名：只换章目与上面那一条里的字，正文不重画
+  const rename = input => {
+    draft.form.story.titles = { ...draft.form.story.titles, [input.dataset.key]: input.value };
+    const name = input.value.trim() || input.placeholder;
+    for (const el of root.querySelectorAll('.sd-reader-story-toc [aria-current] > span, .sd-reader-story-now > span')) el.textContent = name;
+  };
+  root.addEventListener('input', event => { if (event.target.matches('.sd-reader-story-name')) rename(event.target); else if (event.target.closest('.sd-reader-story-title, .sd-reader-story-author')) read(); else soon(); });
   root.addEventListener('click', event => {
     const option = event.target.closest('.sd-reader-story-seg > button');
     if (option) {
@@ -242,7 +252,7 @@ export function mountStoryPage(root, draft, host) {
 }
 
 async function buildStoryBook(draft, host, progress) {
-  const story = draft.story, floors = draft.floors || [], data = { ...story, floors, lastFloor: story.chat.length };
+  const story = draft.story, floors = draft.floors || [], data = { ...story, floors, stages: draft.stages || [], lastFloor: story.chat.length };
   if (!story.isCurrent()) { host.toast('聊天已经换了，没有成书。', 'warning'); host.closeStory(); host.renderModal(); return true; }
   const options = storyOptions(data, draft.form.story), chapters = storyChapters(floors, options), marks = normalizeStoryMarks(draft.marks).filter(rule => rule.start);
   if (!chapters.length) { host.toast('选的楼层里没有正文。', 'warning'); return false; }
@@ -250,15 +260,17 @@ async function buildStoryBook(draft, host, progress) {
   let cover = null;
   try { const blob = await story.cover(); if (blob) cover = { data: new Uint8Array(await blob.arrayBuffer()), type: blob.type }; }
   catch (error) { host.warn('story book cover unavailable', error); }
-  const parsed = await parseEpubBook(null, { container: storyVirtualEpub(chapters, { title, author, group: story.group, cover }), parseXml: parseXmlDocument, parseHtml: parseHtmlDocument,
+  const art = options.pics ? await fetchStoryPictures(storyPicsUsed(chapters), draft.pics || [], { warn: host.warn, onProgress: ({ done, total }) => progress(done / total) }) : null;
+  const parsed = await parseEpubBook(null, { container: storyVirtualEpub(chapters, { title, author, group: story.group, cover, pics: art?.pics }), parseXml: parseXmlDocument, parseHtml: parseHtmlDocument,
     rasterizeSvg: rasterizeSvgImage, fontPrefix: `qmf-${bookId.slice(-8)}`, onProgress: ({ done, total }) => progress(total ? done / total : 0) });
   parsed.parser = { name: 'story', version: STORY_PARSER_VERSION };
-  const file = new File([JSON.stringify({ v: 1, title, author, group: story.group === true, origin: story.origin, options, marks, floors: floors.map(({ text, chars, ...floor }) => floor) })], `${title}.json`, { type: 'application/json' });
+  const file = new File([JSON.stringify({ v: 1, title, author, group: story.group === true, origin: story.origin, options, marks, floors: floors.filter(floor => floor.chars).map(({ text, chars, ...floor }) => ({ ...floor, xhtml: storyFloorParts(floor).map(part => part.xhtml).join('') })) })], `${title}.json`, { type: 'application/json' });
   const source = await sourceOf(file, 'story', importClient(host).run('sha256', { blob: file }));
   const built = await buildEpubBook(parsed, bookId, { title, author, source: { name: source.name, type: source.type, size: source.size, sha256: source.sha256, story: { ...story.origin, ...options, marks } } });
   host.coread().storyMarks = marks;   // 状态栏规则跟账户走：下次成书不用再填
   host.closeStory();
   await shelveBook(bookId, built, source, host, { extra: { tags: [STORY_TAG], story: story.origin }, verb: '已成书' });
+  if (art?.missed) host.toast(`有 ${art.missed} 张图没有取到，书里没有收。`, 'warning');
   return true;
 }
 

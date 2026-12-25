@@ -1,6 +1,6 @@
 @import url('./features/text-collection/qianmu-text-collection-floor.css');
-@import url('./features/creative/qianmu-creative-social.css?v=1.59.742');
-@import url('./features/font/qianmu-font-library.css?v=1.59.742');
+@import url('./features/creative/qianmu-creative-social.css?v=1.59.743');
+@import url('./features/font/qianmu-font-library.css?v=1.59.743');
 
 /* ============================================================
    千幕 (Qianmu)
@@ -6896,6 +6896,10 @@ body.sd-qm-modal-open #qr--buttons { display: none !important; }
 .sd-reader-story-now > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sd-reader-story-now > i { display: none; font-size: 10px; color: var(--sd-muted); }
 .sd-reader-story-sample { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 24px clamp(20px, 5cqw, 56px); box-sizing: border-box; border: 1px solid var(--sd-hairline); border-radius: 13px; background: var(--sd-card); color: var(--sd-text); font-size: .95em; line-height: 1.85; overflow-wrap: anywhere; }
+#story-director-modal .sd-reader-story-name { display: block; width: 100%; margin: 0 0 1.2em; padding: 4px 0; box-sizing: border-box; border: 0; border-bottom: 1px solid transparent; border-radius: 0 !important; background: transparent; box-shadow: none; color: inherit; font: inherit; font-size: 1.25em; font-weight: 600; text-align: center; }
+#story-director-modal .sd-reader-story-name:is(:hover, :focus) { border-bottom-color: var(--sd-border); outline: none; }
+.sd-reader-story-sample .st-pic { margin: 1.2em 0; text-align: center; }
+.sd-reader-story-sample .st-pic img { max-width: 100%; max-height: 70vh; border-radius: 4px; }
 .sd-reader-story-sample p { margin: 0 0 .5em; text-indent: 2em; }
 .sd-reader-story-sample blockquote { margin: .6em 0; padding-inline-start: 1em; border-inline-start: 2px solid var(--sd-hairline); }
 .sd-reader-story-sample .st-you { opacity: .68; margin-block: 1em; padding-inline-start: 1.5em; }

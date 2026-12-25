@@ -141,12 +141,31 @@ export function createCompanionActions({ state, api, change, emit, lifecycle, ho
         }
         return { active: true, text: kept.length ? renderMemoryPrompt(kept, { entryOrder: document.entryOrder }) : '', consumedSliceIds: [] };
     };
+    // 故事成书按阶段分章：只给这个聊天自己的阶段的标题与起止楼层（从 1 数），不带总结文字，不请求服务端，不写入。
+    // 首尾两层还对得上现在的聊天才给；屏蔽或待核对的阶段仍是故事的一段，照给。
+    const stages = async () => {
+        if (blockedStages()) return empty();
+        const binding = structuredClone(state.snapshot.binding), messages = state.snapshot.messages, document = state.document;
+        const hashes = await fingerprintMessages(messages);
+        if (blockedStages() || state.document !== document || bindingKey(state.snapshot.binding) !== bindingKey(binding)) return empty('changed');
+        const list = [];
+        for (const entry of document.entries) {
+            if (entry.kind !== 'stage' || entry.origin || entry.replacedBy || entry.discarded || entry.status === 'deleted') continue;
+            const ranges = sourceRanges(entry), first = ranges[0], last = ranges.at(-1);
+            if (!first || hashes[first.start - 1] !== first.hashes[0] || hashes[last.end - 1] !== last.hashes.at(-1)) continue;
+            list.push({ title: typeof entry.title === 'string' ? entry.title.trim() : '', start: first.start, end: last.end });
+        }
+        return { active: true, text: '', consumedSliceIds: [], stages: list, story: { avatar: binding.avatar, file: binding.file, integrity: binding.integrity } };
+    };
+    const blockedStages = () => destroyed || lifecycle().disposed || !state.document?.enabled || !state.sourceAvailable || !state.snapshot?.binding
+        || !!state.document.movedTo || bindingKey(state.document.binding) !== bindingKey(state.snapshot.binding);
     // Bound the entire optional read/selection step, not only its server read.
     // A late result has no write or publication path after the caller continues.
     const consumer = async context => {
         const purpose = context?.purpose;
         if (purpose === 'prepare') return prepare(context).catch(() => empty());
         if (purpose === 'story') return within(story(context).catch(() => empty()), 3000, empty);
+        if (purpose === 'stages') return within(stages().catch(() => empty()), 3000, empty);
         const deadline = Number.isFinite(context?.deadline) ? context.deadline : Date.now() + 3000;
         const owner = attached, again = result => result.reason === 'changed' && attached === owner && deadline - Date.now() > 500;
         // 途中只是忆幕存了新内容（聊天没换）：剩下的时间够就按新的再挑一次，不整段丢掉。

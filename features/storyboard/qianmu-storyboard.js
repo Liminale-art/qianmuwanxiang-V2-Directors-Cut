@@ -2335,6 +2335,12 @@ export function scoreStoryboardParagraphAnchor(anchor, candidate, index, previou
 export function normalizeStoryboardParagraphAnchor(value) { const anchor = obj(value) ? value : {}; return { version: 1, chatKey: str(anchor.chatKey, 512), floor: Number.isInteger(anchor.floor) ? anchor.floor : null, swipeId: int(anchor.swipeId, 0, Number.MAX_SAFE_INTEGER, 0), messageHash: str(anchor.messageHash, 32), paragraphIndex: int(anchor.paragraphIndex, 0, Number.MAX_SAFE_INTEGER, 0), paragraphHash: str(anchor.paragraphHash, 32), paragraphText: str(anchor.paragraphText, 1200), previousHash: str(anchor.previousHash, 32), nextHash: str(anchor.nextHash, 32), createdAt: pos(anchor.createdAt) }; }
 
 function messageRole(message) { return message?.is_system ? 'system' : message?.is_user ? 'user' : 'assistant'; }
+// Hiding a floor (by Yimu after summarising it, or by the user) only flips is_system; it is still the same message.
+// A stored reference therefore reads the floor in the role it was saved under, whichever side of the hiding that was.
+function roleSeenBy(reference, message) {
+  const role = messageRole(message), shown = message?.is_user ? 'user' : 'assistant';
+  return role === 'system' ? (reference.role === shown ? shown : role) : reference.role === 'system' ? 'system' : role;
+}
 function timestamp(value) { return value instanceof Date ? value.toISOString() : str(value, 160); }
 
 // Shared pre-hash inputs, not an identity or ownership proof. Keeping this
@@ -2358,16 +2364,19 @@ export function storyboardMessageIdentityInputs(message = {}) {
 // reused only while every identity input is unchanged, so an edit, swipe or regenerate recomputes it.
 const IDENTITY_FIELDS = ['role','name','baseSendDate','baseGenerationId','activeSwipe','activeSendDate','activeGenerationId','baseText','revisionText'];
 const identityMemo = new WeakMap();
-function storyboardMessageIdentity(message) {
+function storyboardMessageIdentity(message, seenAs = '') {
   const inputs = storyboardMessageIdentityInputs(message);
-  const known = identityMemo.get(message);
+  if (seenAs) inputs.role = seenAs;
+  let memo = identityMemo.get(message);
+  if (!memo) identityMemo.set(message, memo = {});
+  const known = memo[inputs.role];
   if (known && IDENTITY_FIELDS.every(field => known[field] === inputs[field])) return known;
   const revisionHash = hash(inputs.revisionText);
   const fallbackIdentity = !inputs.baseSendDate && !inputs.baseGenerationId ? hash(inputs.baseText) : '';
   const messageKey = hash([inputs.role, inputs.name, inputs.baseSendDate, inputs.baseGenerationId, fallbackIdentity].join('\u241f'));
   const revisionId = hash([messageKey, inputs.activeSwipe, inputs.activeSendDate, inputs.activeGenerationId, revisionHash].join('\u241f'));
   const identity = { ...inputs, revisionHash, messageKey, revisionId };
-  identityMemo.set(message, identity);
+  memo[inputs.role] = identity;
   return identity;
 }
 
@@ -2379,7 +2388,7 @@ function storyboardMessageIdentity(message) {
  */
 export function createStoryboardMessageReference(input = {}) {
   const message = obj(input.message) ? input.message : input;
-  const {role,name,baseSendDate,baseGenerationId,activeSwipe,revisionHash,messageKey,revisionId} = storyboardMessageIdentity(message);
+  const {role,name,baseSendDate,baseGenerationId,activeSwipe,revisionHash,messageKey,revisionId} = storyboardMessageIdentity(message, input.seenAs);
   const now = pos(input.now) || Date.now();
   return normalizeStoryboardMessageReference({
     version: 1, chatKey: input.chatKey, messageKey, role, name,
@@ -2402,10 +2411,11 @@ export function normalizeStoryboardMessageReference(value) {
   };
 }
 
+const referenceSeenBy = reference => input => createStoryboardMessageReference({ ...input, seenAs: roleSeenBy(reference, input.message) });
 export function resolveStoryboardOrdinaryMessageContinuation(value,chat,options={}) {
   const reference=normalizeStoryboardMessageReference(value);
   if(reference.chatKey&&options.chatKey&&reference.chatKey!==options.chatKey)return {state:'foreign'};
-  return resolveStoryboardOrdinaryContinuation(reference,Array.isArray(chat)?chat:[],createStoryboardMessageReference,
+  return resolveStoryboardOrdinaryContinuation(reference,Array.isArray(chat)?chat:[],referenceSeenBy(reference),
     {...options,continuationLinks:Object.hasOwn(options,'continuationLinks')?options.continuationLinks:readStoryboardContinuationLinks(options.metadata?.story_director_liminale)});
 }
 
@@ -2416,14 +2426,14 @@ export function resolveStoryboardMessageReference(value, chat, options = {}) {
     return { state: 'foreign', floor: null, message: null, reference, relocated: false };
   }
   const messages = Array.isArray(chat) ? chat : [];
-  if(hasStoryboardStreamReference(reference))return resolveStoryboardStreamReference(reference,messages,createStoryboardMessageReference,
+  if(hasStoryboardStreamReference(reference))return resolveStoryboardStreamReference(reference,messages,referenceSeenBy(reference),
     {...options,continuationLinks:Object.hasOwn(options,'continuationLinks')?options.continuationLinks:readStoryboardContinuationLinks(options.metadata?.story_director_liminale)});
   const continued=resolveStoryboardOrdinaryMessageContinuation(reference,messages,options);
   if(continued)return continued;
   const candidates = [];
   messages.forEach((message, floor) => {
     if (!obj(message)) return;
-    const current = createStoryboardMessageReference({ message, chatKey: currentChatKey || reference.chatKey, floor, now: reference.updatedAt || Date.now() });
+    const current = createStoryboardMessageReference({ message, seenAs: roleSeenBy(reference, message), chatKey: currentChatKey || reference.chatKey, floor, now: reference.updatedAt || Date.now() });
     if (reference.messageKey && current.messageKey === reference.messageKey) candidates.push({ message, floor, current, strength: 3 });
     else if (reference.baseSendDate && current.baseSendDate === reference.baseSendDate && current.role === reference.role && current.name === reference.name) candidates.push({ message, floor, current, strength: 2 });
     else if (reference.revisionHash && current.revisionHash === reference.revisionHash && current.role === reference.role && current.name === reference.name) candidates.push({ message, floor, current, strength: 1 });
