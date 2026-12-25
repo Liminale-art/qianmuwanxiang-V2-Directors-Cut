@@ -23,7 +23,7 @@ import {
   pickReaderTheme, setThemeColor, resetThemeColors, createReaderTheme, renameReaderTheme, deleteReaderTheme,
   setThemeLook, setThemePicture, readerLookOf, readerStageVars, addReaderTheme, resetBuiltinTheme, exportableTheme, usedThemeImages, spacingPresetOf, SPACING_PRESETS, TYPE_ITEMS, THEME_LIMIT, READER_PAPERS, typeItem, typeRange, typeValueText,
 } from './qianmu-reader-theme.js';
-import { LOOK_COLORS, LOOK_VARS, LOOK_IMAGES, PIC_SLOTS, lookPicture, attachLookPictures, lookImageKeys, THEME_TEMPLATES, themeFileText, parseThemeFile, THEME_FILE_BYTES } from './qianmu-reader-theme-look.js';
+import { LOOK_COLORS, LOOK_VARS, LOOK_IMAGES, PIC_SLOTS, slotEdge, lookPicture, attachLookPictures, lookImageKeys, THEME_TEMPLATES, themeFileText, parseThemeFile, THEME_FILE_BYTES } from './qianmu-reader-theme-look.js';
 import { sanitizeSkinCss } from './qianmu-reader-skin.js';
 import { noteMode } from './qianmu-reader-page-notes.js';
 import { normalizeReaderRules, RULE_TEMPLATES, ruleError } from './qianmu-reader-rules.js';
@@ -170,7 +170,7 @@ export function bindReaderSettings(stageRoot, host) {
     const keys = () => Object.keys(PIC_SLOTS).map(slot => lookPicture(readerLookOf(c(), meta()), slot)?.key || ''), at = keys(), slots = Object.keys(PIC_SLOTS);
     const urls = await Promise.all(slots.map((slot, i) => themeImageUrl(host.images, at[i], slot).catch(error => { host.warn('reader theme image', error); return ''; })));
     if (!stageRoot.isConnected || keys().join() !== at.join()) return;
-    const look = readerLookOf(c(), meta()), units = { slice: v => `${v}%`, pad: v => `${v / 10}em`, size: v => String(v / 100) };
+    const look = readerLookOf(c(), meta()), units = { slice: v => `${v}%`, pad: v => `${v / 10}em`, size: v => String(v / 100), alpha: v => String(v / 100) };
     for (const [i, slot] of slots.entries()) {
       if (urls[i]) stage.style.setProperty(`--rd-pic-${slot}`, `url("${urls[i]}")`); else stage.style.removeProperty(`--rd-pic-${slot}`);
       for (const name of Object.keys(PIC_SLOTS[slot])) if (urls[i]) stage.style.setProperty(`--rd-${slot}-${name}`, units[name](look.pics[slot][name])); else stage.style.removeProperty(`--rd-${slot}-${name}`);
@@ -342,7 +342,7 @@ export function bindReaderSettings(stageRoot, host) {
     ui.newOpen = false; commit();
   }
   async function pickBackground(file, slot = 'bg') {
-    const blob = await prepareThemeImage(file);
+    const blob = await prepareThemeImage(file, slotEdge(slot));
     if (!blob) { host.toast('这张图片读不出来，换一张试试。', 'warning'); return; }
     const key = await saveThemeImage(host.images, blob), old = lookPicture(readerLookOf(c(), meta()), slot);
     setThemePicture(c(), meta(), slot, { ...(slot === 'bg' ? { opacity: 35, blur: 0, fit: 'cover' } : {}), ...old, key });
@@ -358,7 +358,7 @@ export function bindReaderSettings(stageRoot, host) {
     const parsed = file.size <= THEME_FILE_BYTES * 1.5 ? parseThemeFile(await file.text()) : null;
     if (!parsed) { host.toast('这不是千幕的阅读主题文件。', 'warning'); return; }
     const { theme, pictures } = parsed, keys = {};
-    for (const [slot, url] of Object.entries(pictures)) { const blob = await prepareThemeImage(dataUrlToBlob(url)); if (blob) keys[slot] = await saveThemeImage(host.images, blob); }
+    for (const [slot, url] of Object.entries(pictures)) { const blob = await prepareThemeImage(dataUrlToBlob(url), slotEdge(slot)); if (blob) keys[slot] = await saveThemeImage(host.images, blob); }
     if (!addReaderTheme(c(), { ...theme, look: attachLookPictures(theme.look, keys) })) { host.toast(`主题最多 ${THEME_LIMIT} 套。`, 'warning'); Object.values(keys).forEach(dropImage); return; }
     commit();
   }
@@ -461,7 +461,7 @@ export function bindReaderSettings(stageRoot, host) {
       commit({ paint: false, live: true });
     } else if (el.dataset.act === 'look-range') {
       const key = el.dataset.key, value = Number(el.value);
-      if (key === 'radius' || key === 'barClear') setThemeLook(cc, m, key, value);
+      if (['radius', 'barClear', 'iconSize'].includes(key)) setThemeLook(cc, m, key, value);
       else { const [slot, name] = key.includes('.') ? key.split('.') : [key === 'slice' || key === 'pad' ? 'plate' : 'bg', key]; setThemePicture(cc, m, slot, { ...lookPicture(readerLookOf(cc, m), slot), [name]: value }); }
       body.querySelector(`[data-look-val="${key}"]`).textContent = String(value);
       commit({ paint: false, live: true });

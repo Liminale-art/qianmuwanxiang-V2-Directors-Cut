@@ -1,6 +1,6 @@
 @import url('./features/text-collection/qianmu-text-collection-floor.css');
-@import url('./features/creative/qianmu-creative-social.css?v=1.59.735');
-@import url('./features/font/qianmu-font-library.css?v=1.59.735');
+@import url('./features/creative/qianmu-creative-social.css?v=1.59.736');
+@import url('./features/font/qianmu-font-library.css?v=1.59.736');
 
 /* ============================================================
    千幕 (Qianmu)
@@ -14471,3 +14471,38 @@ html[data-qm-launcher="dial"] .sd-detached-notes-entry > :is(i, .qm-glyph-icon) 
 @keyframes sd-coread-boot-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sd-coread-boot-leaf { 0%, 6% { transform: rotateY(0) skewY(0); } 28% { transform: rotateY(-90deg) skewY(-3deg); } 50%, 100% { transform: rotateY(-180deg) skewY(0); } }
 @media (prefers-reduced-motion: reduce) { #story-director-modal .sd-coread-boot-book > i { display: none; } }
+
+/* 主题的图标：图垫在原来图标的位置上，原图标藏起来。书签没加时淡一些；发送键变「停止」时仍用原来的图标 */
+.sd-reader-stage[data-pics~="imark"] .sd-reader-mark-btn { --rd-icon: var(--rd-pic-imark); }
+.sd-reader-stage[data-pics~="iback"] .sd-reader-back { --rd-icon: var(--rd-pic-iback); }
+.sd-reader-stage[data-pics~="itoc"] .sd-reader-toc-btn { --rd-icon: var(--rd-pic-itoc); }
+.sd-reader-stage[data-pics~="iprog"] .sd-reader-progress-btn { --rd-icon: var(--rd-pic-iprog); }
+.sd-reader-stage[data-pics~="ichat"] .sd-reader-dialog-btn { --rd-icon: var(--rd-pic-ichat); }
+.sd-reader-stage[data-pics~="iset"] .sd-reader-typo-btn { --rd-icon: var(--rd-pic-iset); }
+.sd-reader-stage[data-pics~="isend"] .sd-reader-dialog-send:not(.is-stop) { --rd-icon: var(--rd-pic-isend); }
+.sd-reader-stage[data-pics~="imark"] .sd-reader-mark-btn > i,
+.sd-reader-stage[data-pics~="iback"] .sd-reader-back > i,
+.sd-reader-stage[data-pics~="itoc"] .sd-reader-toc-btn > i,
+.sd-reader-stage[data-pics~="iprog"] .sd-reader-progress-btn > i,
+.sd-reader-stage[data-pics~="ichat"] .sd-reader-dialog-btn > i,
+.sd-reader-stage[data-pics~="iset"] .sd-reader-typo-btn > i,
+.sd-reader-stage[data-pics~="isend"] .sd-reader-dialog-send:not(.is-stop) > i { background: var(--rd-icon) center / contain no-repeat; transform: scale(var(--rd-icon-size, 1)); }
+.sd-reader-stage[data-pics~="imark"] .sd-reader-mark-btn > i > svg,
+.sd-reader-stage[data-pics~="iback"] .sd-reader-back > i > svg,
+.sd-reader-stage[data-pics~="itoc"] .sd-reader-toc-btn > i > svg,
+.sd-reader-stage[data-pics~="iprog"] .sd-reader-progress-btn > i > svg,
+.sd-reader-stage[data-pics~="ichat"] .sd-reader-dialog-btn > i > svg,
+.sd-reader-stage[data-pics~="iset"] .sd-reader-typo-btn > i > svg,
+.sd-reader-stage[data-pics~="isend"] .sd-reader-dialog-send:not(.is-stop) > i > svg { visibility: hidden; }
+.sd-reader-stage[data-pics~="imark"] .sd-reader-mark-btn:not(.active) > i { opacity: .5; }
+.sd-reader-pic-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.sd-reader-pic-cell { position: relative; display: flex; min-width: 0; }
+.sd-reader-pic-thumb { flex: 0 0 auto; width: 18px; height: 18px; background: center / contain no-repeat; }
+.sd-reader-pic-clear { position: absolute; top: 1px; right: 1px; width: 14px; height: 14px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; color: var(--sd-muted); font-size: 9px; cursor: pointer; }
+.sd-reader-pic-clear::before { content: ""; position: absolute; inset: -5px; }
+/* 主题的书架底图、默认封面、启动图（伴读面板） */
+#story-director-modal .sd-coread-shelf-pic { position: absolute; inset: 0; z-index: 0; pointer-events: none; border-radius: inherit; background: var(--rd-pic-shelf, none) center / cover no-repeat; }
+#story-director-modal .sd-coread-shelf-pic ~ :is(.sd-coread-nav, .sd-coread-main) { position: relative; z-index: 1; }
+#story-director-modal#story-director-modal .sd-window[data-cover-pic] :is(.sd-reader-cover-ph, .sd-reader-collection-tile-ph) { background: linear-gradient(rgba(16, 18, 22, .34), rgba(16, 18, 22, .34)), var(--rd-pic-cover) center / cover no-repeat; color: #fff; }
+#story-director-modal .sd-coread-boot.has-pic { background: var(--rd-pic-boot, none) center / contain no-repeat; }
+#story-director-modal .sd-coread-boot.has-pic > * { display: none; }

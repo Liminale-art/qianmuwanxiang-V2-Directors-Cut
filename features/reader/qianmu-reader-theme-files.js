@@ -4,8 +4,8 @@ import { safeImageBlob } from './qianmu-reader-media.js';
 const MAX_SOURCE = 40 * 1048576, MAX_EDGE = 2560;
 const newKey = () => `reader-theme::${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
-/** 选来的图：认类型、缩到长边 2560 以内，返回可存的 Blob；不是图片返回 null。 */
-export async function prepareThemeImage(file) {
+/** 选来的图：认类型、缩到长边 edge 以内，返回可存的 Blob；不是图片返回 null。 */
+export async function prepareThemeImage(file, edge = MAX_EDGE) {
   if (!file || file.size > MAX_SOURCE) return null;
   const blob = await safeImageBlob(file);
   if (!blob) return null;
@@ -13,7 +13,7 @@ export async function prepareThemeImage(file) {
   try { bitmap = await createImageBitmap(blob); }
   catch (error) { console.warn('[qianmu] reader theme image: decode', error); return null; }
   try {
-    const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+    const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height));
     if (scale === 1 && blob.size < 1500000) return blob;
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(bitmap.width * scale)); canvas.height = Math.max(1, Math.round(bitmap.height * scale));

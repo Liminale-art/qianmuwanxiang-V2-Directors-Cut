@@ -81,6 +81,7 @@
     "features/reader/qianmu-reader-skin.js",
     "features/reader/qianmu-reader-theme-look.js",
     "features/reader/qianmu-reader-theme-files.js",
+    "features/reader/qianmu-reader-shelf-theme.js",
     "features/reader/qianmu-reader-rules.js",
     "features/appearance/qianmu-color-picker.js",
     "features/reader/qianmu-reader-settings.js",

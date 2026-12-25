@@ -1,7 +1,7 @@
 // 阅读主题的外观（强调色、气泡、背景图、版头、正文样式）与整套导出导入。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { attachLookPictures, lookImageKeys, headPlateCss, normalizeThemeLook, patchThemeLook, themeLookVars, headStyleCss, themeFileText, parseThemeFile, HEAD_STYLES, CSS_LIMIT, THEME_TEMPLATES, readableInk, contrastRatio } from '../features/reader/qianmu-reader-theme-look.js';
+import { slotEdge, attachLookPictures, lookImageKeys, headPlateCss, normalizeThemeLook, patchThemeLook, themeLookVars, headStyleCss, themeFileText, parseThemeFile, HEAD_STYLES, CSS_LIMIT, THEME_TEMPLATES, readableInk, contrastRatio } from '../features/reader/qianmu-reader-theme-look.js';
 import { TYPE_DEFAULTS, setThemePicture, setThemeLook, readerLookOf, readerPaperVars, createReaderTheme, addReaderTheme, resetBuiltinTheme, usedThemeImages, currentTheme, writeReaderType, setTypeScope, readerThemeList } from '../features/reader/qianmu-reader-theme.js';
 
 const settings = (extra = {}) => ({ ...TYPE_DEFAULTS, readerPaper: 'cream', readerThemes: [], readerThemeTweaks: {}, books: [], ...extra });
@@ -102,4 +102,17 @@ test('both bubble text colours can be chosen and travel with the theme file; a p
   const { look } = parseThemeFile(themeFileText(currentTheme(c, null))).theme;
   assert.equal(look.mineInk, '#123456'); assert.equal(look.friendInk, '#654321');
   assert.equal(Object.fromEntries(themeLookVars({ mine: '#000000' }))['--rd-mine-own'], undefined);
+});
+
+test('icons, shelf background, default cover and opening picture are theme pictures too', () => {
+  const c = settings();
+  for (const slot of ['itoc', 'cover', 'boot']) setThemePicture(c, null, slot, { key: `reader-theme::${slot}` });
+  setThemePicture(c, null, 'shelf', { key: 'reader-theme::shelf', alpha: 400 }); setThemeLook(c, null, 'iconSize', 150);
+  const look = readerLookOf(c, null);
+  assert.deepEqual(look.pics.shelf, { key: 'reader-theme::shelf', alpha: 100 });
+  assert.deepEqual(themeLookVars(look), [['--rd-icon-size', '1.5']]);
+  const file = parseThemeFile(themeFileText(currentTheme(c, null), { itoc: PNG, shelf: PNG, cover: PNG, boot: PNG }));
+  assert.deepEqual(Object.keys(file.pictures).sort(), ['boot', 'cover', 'itoc', 'shelf']);
+  assert.deepEqual(attachLookPictures(file.theme.look, { shelf: 'reader-theme::x' }), { iconSize: 150, pics: { shelf: { key: 'reader-theme::x', alpha: 100 } } });
+  assert.deepEqual(['itoc', 'myframe', 'cover', 'shelf'].map(slotEdge), [256, 512, 1024, 2560]);
 });

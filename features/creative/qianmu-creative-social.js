@@ -2,7 +2,7 @@
 // no host draft, account, storage, network or generation operation belongs here.
 import { htmlEscape } from '../../qianmu-storyboard-utils.js?v=1.59.456';
 import { qianmuIconMarkup } from '../../qianmu-icon-renderer.js?v=1.59.478';
-import { pastimeFrameDocument } from './qianmu-creative-pastime.js?v=1.59.735';
+import { pastimeFrameDocument } from './qianmu-creative-pastime.js?v=1.59.736';
 
 const SESSION_LIMIT = 48;
 const sessions = new Map();

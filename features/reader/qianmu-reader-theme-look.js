@@ -33,7 +33,12 @@ export const BG_SPOTS = Object.freeze([['', '居中'], ['top', '靠上'], ['bott
 export const BG_KEY = /^reader-theme::[\w-]{1,60}$/;
 export const RADIUS_DEFAULT = 14, CSS_LIMIT = 20000;
 // 界面上的图（look.pics）：栏的底图；气泡底图按九宫格拉（slice＝边角占图的百分之几，pad＝边框宽，十分之一字）；头像框（size＝头像的百分之几）。
-export const PIC_SLOTS = Object.freeze({ top: {}, bottom: {}, mine: { slice: [5, 45, 30], pad: [4, 40, 14] }, friend: { slice: [5, 45, 30], pad: [4, 40, 14] }, myframe: { size: [100, 180, 130] }, palframe: { size: [100, 180, 130] } });
+// i 开头的是阅读页的图标（大小共用 look.iconSize）；shelf、cover、boot 在伴读面板上（-shelf-theme.js），alpha＝浓淡。
+export const PIC_SLOTS = Object.freeze({ top: {}, bottom: {}, mine: { slice: [5, 45, 30], pad: [4, 40, 14] }, friend: { slice: [5, 45, 30], pad: [4, 40, 14] }, myframe: { size: [100, 180, 130] }, palframe: { size: [100, 180, 130] },
+  imark: {}, iback: {}, itoc: {}, iprog: {}, ichat: {}, iset: {}, isend: {}, shelf: { alpha: [5, 100, 35] }, cover: {}, boot: {} });
+export const ICON_SLOTS = Object.freeze([['imark', '书签', 'fa-bookmark'], ['iback', '返回', 'fa-xmark'], ['itoc', '目录', 'fa-list-ul'], ['iprog', '进度', 'fa-gauge-simple'], ['ichat', '对话', 'fa-comments'], ['iset', '设置', 'fa-gear'], ['isend', '发送', 'fa-arrow-up']]);
+/** 这一项的图最长边留多少：图标、头像框用不着大图，主题文件也小些。 */
+export const slotEdge = slot => (ICON_SLOTS.some(([id]) => id === slot) ? 256 : /frame$/.test(slot) ? 512 : slot === 'cover' ? 1024 : 2560);
 function normalizePics(value) {
   const out = {};
   if (plain(value)) for (const [slot, ranges] of Object.entries(PIC_SLOTS)) {
@@ -60,6 +65,7 @@ export function normalizeThemeLook(value) {
   // 章名底图：slice＝边角占图的百分之几（九宫格：四角不变形，中间拉开；0＝整张拉伸），pad＝四周留白（十分之一字）
   if (plain(value.plate) && typeof value.plate.key === 'string' && BG_KEY.test(value.plate.key)) out.plate = { key: value.plate.key, slice: whole(value.plate.slice, 0, 45, 0), pad: whole(value.plate.pad, 0, 60, 20) };
   const clear = whole(value.barClear, 0, 100, 0); if (clear) out.barClear = clear;
+  const iconSize = whole(value.iconSize, 60, 200, 100); if (iconSize !== 100) out.iconSize = iconSize;
   const pics = normalizePics(value.pics); if (pics) out.pics = pics;
   if (value.faces === true) out.faces = true;   // 对话里显示头像
   for (const key of ['css', 'skin']) if (typeof value[key] === 'string' && value[key].trim()) out[key] = value[key].slice(0, CSS_LIMIT);   // 正文样式、界面样式
@@ -72,7 +78,7 @@ export function patchThemeLook(look, key, value) {
   return normalizeThemeLook(next);
 }
 
-export const LOOK_VARS = Object.freeze(['--sd-accent', '--sd-primary', '--sd-primary-text', '--rd-bar', '--rd-bar-ink', '--rd-mine', '--rd-mine-ink', '--rd-friend', '--rd-friend-ink', '--rd-mine-own', '--rd-friend-own', '--rd-radius', '--rd-bar-keep']);
+export const LOOK_VARS = Object.freeze(['--sd-accent', '--sd-primary', '--sd-primary-text', '--rd-bar', '--rd-bar-ink', '--rd-mine', '--rd-mine-ink', '--rd-friend', '--rd-friend-ink', '--rd-mine-own', '--rd-friend-own', '--rd-radius', '--rd-bar-keep', '--rd-icon-size']);
 /** 阅读层根节点上的变量：[[名, 值]]，没改过的不写。底色换了而没挑字色时，字色自动调到看得清。 */
 export function themeLookVars(look, ink = '') {
   const v = normalizeThemeLook(look) || {}, out = [], on = (paper, base) => readableInk(paper, base || '#000000');
@@ -85,6 +91,7 @@ export function themeLookVars(look, ink = '') {
   // 气泡用图时看不见底色，字色只认自己挑的，没挑就跟正文
   for (const who of ['mine', 'friend']) if (v[`${who}Ink`]) out.push([`--rd-${who}-own`, v[`${who}Ink`]]);
   if (v.radius !== undefined) out.push(['--rd-radius', `${v.radius}px`]);
+  if (v.iconSize) out.push(['--rd-icon-size', String(v.iconSize / 100)]);
   if (v.barClear) out.push(['--rd-bar-keep', `${100 - v.barClear}%`]);
   return out;
 }

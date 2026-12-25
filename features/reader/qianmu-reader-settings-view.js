@@ -2,7 +2,7 @@
 // 纯函数：m 由 qianmu-reader-settings.js 的 settingsModel() 算好，esc 是转义函数。控件靠 data-act／data-item 认，事件在那边委托。
 
 import { TYPE_ITEMS, SPACING_PRESETS, typeRange, typeValueText } from './qianmu-reader-theme.js';
-import { LOOK_COLORS, HEAD_STYLES, BG_FITS, BG_SPOTS, THEME_TEMPLATES, RADIUS_DEFAULT, PIC_SLOTS } from './qianmu-reader-theme-look.js';
+import { LOOK_COLORS, HEAD_STYLES, BG_FITS, BG_SPOTS, THEME_TEMPLATES, RADIUS_DEFAULT, PIC_SLOTS, ICON_SLOTS } from './qianmu-reader-theme-look.js';
 import { SKIN_PARTS } from './qianmu-reader-skin.js';
 import { RULE_STYLES, RULE_TEMPLATES, RULE_LIMIT, ruleError } from './qianmu-reader-rules.js';
 import { COLOR_PICKER_INNER } from '../appearance/qianmu-color-picker.js';
@@ -74,10 +74,18 @@ const tool = (act, fa, label, { disabled = false, armed = false } = {}) => `<but
 const fileTool = (act, fa, label, accept, disabled = false) => `<label class="sd-reader-tool${disabled ? ' is-disabled' : ''}">${icon(fa)}<span>${label}</span><input type="file" class="sd-reader-native-file" data-act="${act}" data-k="t-${act}" accept="${accept}"${disabled ? ' disabled' : ''}></label>`;
 
 // 一张界面图：选图、换图、移除，有图时露出它的几个滑杆
-const PIC_RANGES = { slice: '边角', pad: '留白', size: '大小' };
+const PIC_RANGES = { slice: '边角', pad: '留白', size: '大小', alpha: '浓淡' };
 function picRows(look, slot, label) {
   const pic = look.pics?.[slot];
   return `<div class="sd-reader-sheet-tools"><label class="sd-reader-tool">${icon('fa-image')}<span>${label}</span><input type="file" class="sd-reader-native-file" data-act="pic-file" data-slot="${slot}" data-k="pf-${slot}" accept="image/*"></label>${pic ? `<button type="button" class="sd-reader-tool" data-act="pic-clear" data-v="${slot}" data-k="pc-${slot}" aria-label="移除${label}">${icon('fa-trash')}<span>移除</span></button>` : ''}</div>${pic ? Object.entries(PIC_SLOTS[slot]).map(([name, [min, max]]) => lookRange(`${slot}.${name}`, PIC_RANGES[name], min, max, pic[name])).join('') : ''}`;
+}
+// 图标：一格一个，点格子换图，换过的右上角有叉
+function iconRows(look) {
+  const cells = ICON_SLOTS.map(([slot, label, fa]) => {
+    const set = !!look.pics?.[slot];
+    return `<div class="sd-reader-pic-cell"><label class="sd-reader-tool">${set ? `<b class="sd-reader-pic-thumb" style="background-image:var(--rd-pic-${slot}, none)"></b>` : icon(fa)}<span>${label}</span><input type="file" class="sd-reader-native-file" data-act="pic-file" data-slot="${slot}" data-k="pf-${slot}" accept="image/*" aria-label="${label}图标"></label>${set ? `<button type="button" class="sd-reader-pic-clear" data-act="pic-clear" data-v="${slot}" data-k="pc-${slot}" title="移除" aria-label="移除${label}图标">${icon('fa-xmark')}</button>` : ''}</div>`;
+  }).join('');
+  return `<div class="sd-reader-pic-grid">${cells}</div>${ICON_SLOTS.some(([slot]) => look.pics?.[slot]) ? lookRange('iconSize', '大小', 60, 200, look.iconSize || 100) : ''}`;
 }
 const styleBox = (key, act, title, label, value, open, hint, esc) => `<details class="sd-reader-css"${open ? ' open' : ''}><summary data-act="css-open" data-v="${key}" data-k="${key}-open">${title}</summary><textarea data-act="${act}" data-k="${act}" spellcheck="false" rows="7" aria-label="${label}" placeholder="${hint}">${esc(value || '')}</textarea></details>`;
 
@@ -97,6 +105,8 @@ function themePage(m, esc) {
     ${group('版头', `<div class="sd-reader-typo-row">${seg(HEAD_STYLES, look.head || '', v => `data-act="look-head" data-v="${v}" data-k="lh-${v || 'book'}"`)}</div>${headImage}`)}
     ${group('对话气泡', LOOK_COLORS.slice(3).map(([key, label]) => colorRow(m, key, label)).join('') + lookRange('radius', '圆角', 0, 24, look.radius ?? RADIUS_DEFAULT) + picRows(look, 'mine', '我的气泡图') + picRows(look, 'friend', '书友气泡图'))}
     ${group('头像', look.faces ? picRows(look, 'myframe', '我的头像框') + picRows(look, 'palframe', '书友头像框') : '', `<label class="sd-reader-group-check"><input type="checkbox" data-act="look-faces" data-k="look-faces"${look.faces ? ' checked' : ''}> <span>显示</span></label>`)}
+    ${group('图标', iconRows(look))}
+    ${group('书架', picRows(look, 'shelf', '书架底图') + picRows(look, 'cover', '默认封面') + picRows(look, 'boot', '启动图'))}
     ${styleBox('css', 'look-css', '正文样式', '正文 CSS', look.css, m.cssOpen, 'p { }&#10;h1, h2 { }&#10;blockquote { }', esc)}
     ${styleBox('skin', 'look-skin', '界面样式', '界面 CSS', look.skin, m.skinOpen, Object.keys(SKIN_PARTS).map(name => `.${name} { }`).join('&#10;'), esc)}`;
 }
