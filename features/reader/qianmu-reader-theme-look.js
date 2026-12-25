@@ -26,7 +26,7 @@ export function readableInk(paper, ink, min = MIN_CONTRAST) {
   return toward;
 }
 
-export const LOOK_COLORS = Object.freeze([['accent', '强调色'], ['bar', '顶栏底栏'], ['headInk', '标题色'], ['mine', '我的气泡'], ['mineInk', '我的字色'], ['friend', '书友气泡'], ['friendInk', '书友字色']]);
+export const LOOK_COLORS = Object.freeze([['accent', '强调色'], ['bar', '顶栏底栏'], ['headInk', '标题色'], ['mine', '我的气泡'], ['mineInk', '我的字色'], ['friend', '书友气泡'], ['friendInk', '书友字色'], ['nightPaper', '夜间纸色'], ['nightInk', '夜间字色']]);
 export const HEAD_STYLES = Object.freeze([['', '跟随书'], ['line', '下划线'], ['rules', '双线'], ['side', '侧线'], ['dots', '圆点']]);
 export const BG_FITS = Object.freeze([['cover', '铺满'], ['contain', '完整'], ['tile', '平铺']]);
 export const BG_SPOTS = Object.freeze([['', '居中'], ['top', '靠上'], ['bottom', '靠下']]);
@@ -34,8 +34,9 @@ export const BG_KEY = /^reader-theme::[\w-]{1,60}$/;
 export const RADIUS_DEFAULT = 14, CSS_LIMIT = 20000;
 // 界面上的图（look.pics）：栏的底图；气泡底图按九宫格拉（slice＝边角占图的百分之几，pad＝边框宽，十分之一字）；头像框（size＝头像的百分之几）。
 // i 开头的是阅读页的图标（大小共用 look.iconSize）；shelf、cover、boot 在伴读面板上（-shelf-theme.js），alpha＝浓淡。
+// bgdark、shelfdark 是背景图与书架底图的夜间版：千幕在夜间时换上（样式表里切，经典外观的「夜间」也算），铺法与浓淡同日间那张；日间那张没了它也不留。
 export const PIC_SLOTS = Object.freeze({ top: {}, bottom: {}, mine: { slice: [5, 45, 30], pad: [4, 40, 14] }, friend: { slice: [5, 45, 30], pad: [4, 40, 14] }, myframe: { size: [100, 180, 130] }, palframe: { size: [100, 180, 130] },
-  imark: {}, iback: {}, itoc: {}, iprog: {}, ichat: {}, iset: {}, isend: {}, shelf: { alpha: [5, 100, 35] }, cover: {}, boot: {} });
+  imark: {}, iback: {}, itoc: {}, iprog: {}, ichat: {}, iset: {}, isend: {}, shelf: { alpha: [5, 100, 35] }, cover: {}, boot: {}, bgdark: {}, shelfdark: {} });
 export const ICON_SLOTS = Object.freeze([['imark', '书签', 'fa-bookmark'], ['iback', '返回', 'fa-xmark'], ['itoc', '目录', 'fa-list-ul'], ['iprog', '进度', 'fa-gauge-simple'], ['ichat', '对话', 'fa-comments'], ['iset', '设置', 'fa-gear'], ['isend', '发送', 'fa-arrow-up']]);
 /** 这一项的图最长边留多少：图标、头像框用不着大图，主题文件也小些。 */
 export const slotEdge = slot => (ICON_SLOTS.some(([id]) => id === slot) ? 256 : /frame$/.test(slot) ? 512 : slot === 'cover' ? 1024 : 2560);
@@ -47,6 +48,7 @@ function normalizePics(value) {
     out[slot] = { key: pic.key };
     for (const [name, [min, max, def]] of Object.entries(ranges)) out[slot][name] = whole(pic[name], min, max, def);
   }
+  if (!out.shelf) delete out.shelfdark;
   return Object.keys(out).length ? out : null;
 }
 
@@ -55,6 +57,7 @@ export function normalizeThemeLook(value) {
   if (!plain(value)) return null;
   const out = {};
   for (const [key] of LOOK_COLORS) { const color = hex(value[key]); if (color) out[key] = color; }
+  if (!out.nightPaper) delete out.nightInk;
   const radius = whole(value.radius, 0, 24, RADIUS_DEFAULT);
   if (radius !== RADIUS_DEFAULT) out.radius = radius;
   if (value.head && HEAD_STYLES.some(([id]) => id === value.head)) out.head = value.head;
@@ -66,7 +69,9 @@ export function normalizeThemeLook(value) {
   if (plain(value.plate) && typeof value.plate.key === 'string' && BG_KEY.test(value.plate.key)) out.plate = { key: value.plate.key, slice: whole(value.plate.slice, 0, 45, 0), pad: whole(value.plate.pad, 0, 60, 20) };
   const clear = whole(value.barClear, 0, 100, 0); if (clear) out.barClear = clear;
   const iconSize = whole(value.iconSize, 60, 200, 100); if (iconSize !== 100) out.iconSize = iconSize;
-  const pics = normalizePics(value.pics); if (pics) out.pics = pics;
+  const pics = normalizePics(value.pics);
+  if (pics && !out.bg) delete pics.bgdark;
+  if (pics && Object.keys(pics).length) out.pics = pics;
   if (value.faces === true) out.faces = true;   // 对话里显示头像
   for (const key of ['css', 'skin']) if (typeof value[key] === 'string' && value[key].trim()) out[key] = value[key].slice(0, CSS_LIMIT);   // 正文样式、界面样式
   return Object.keys(out).length ? out : null;
@@ -78,8 +83,8 @@ export function patchThemeLook(look, key, value) {
   return normalizeThemeLook(next);
 }
 
-export const LOOK_VARS = Object.freeze(['--sd-accent', '--sd-primary', '--sd-primary-text', '--rd-bar', '--rd-bar-ink', '--rd-mine', '--rd-mine-ink', '--rd-friend', '--rd-friend-ink', '--rd-mine-own', '--rd-friend-own', '--rd-radius', '--rd-bar-keep', '--rd-icon-size']);
-/** 阅读层根节点上的变量：[[名, 值]]，没改过的不写。底色换了而没挑字色时，字色自动调到看得清。 */
+export const LOOK_VARS = Object.freeze(['--sd-accent', '--sd-primary', '--sd-primary-text', '--rd-bar', '--rd-bar-ink', '--rd-mine', '--rd-mine-ink', '--rd-friend', '--rd-friend-ink', '--rd-mine-own', '--rd-friend-own', '--rd-radius', '--rd-bar-keep', '--rd-icon-size', '--rd-night-paper', '--rd-night-ink']);
+/** 阅读层根节点上的变量：[[名, 值]]，没改过的不写。底色换了而没挑字色时，字色自动调到看得清；夜间整页读，对比留得更足。 */
 export function themeLookVars(look, ink = '') {
   const v = normalizeThemeLook(look) || {}, out = [], on = (paper, base) => readableInk(paper, base || '#000000');
   if (v.accent) out.push(['--sd-accent', v.accent], ['--sd-primary', v.accent], ['--sd-primary-text', on(v.accent, '#ffffff')]);
@@ -92,6 +97,7 @@ export function themeLookVars(look, ink = '') {
   for (const who of ['mine', 'friend']) if (v[`${who}Ink`]) out.push([`--rd-${who}-own`, v[`${who}Ink`]]);
   if (v.radius !== undefined) out.push(['--rd-radius', `${v.radius}px`]);
   if (v.iconSize) out.push(['--rd-icon-size', String(v.iconSize / 100)]);
+  if (v.nightPaper) out.push(['--rd-night-paper', v.nightPaper], ['--rd-night-ink', v.nightInk || readableInk(v.nightPaper, ink, 9)]);
   if (v.barClear) out.push(['--rd-bar-keep', `${100 - v.barClear}%`]);
   return out;
 }
@@ -139,15 +145,20 @@ export const THEME_TEMPLATES = Object.freeze([
 
 /* ── 导出导入 ── */
 
-export const THEME_FILE_KIND = 'qianmu-reader-theme', THEME_FILE_BYTES = 24 * 1048576;
+export const THEME_FILE_KIND = 'qianmu-reader-theme', THEME_FONT_BYTES = 64 * 1048576, THEME_FILE_BYTES = 24 * 1048576 + THEME_FONT_BYTES;
 const IMAGE_DATA = /^data:image\/(?:jpeg|png|gif|webp|avif|bmp);base64,[A-Za-z0-9+/=]+$/;
+export const FONT_DATA = 'data:application/octet-stream;base64,';
 const fileField = slot => (slot === 'bg' ? 'image' : slot);   // 文件里背景图叫 image，其余与槽位同名
-/** 主题写成一份文件；pictures：{ 槽位: data: 地址 }，没有图的那一项不写。本机的图片键不带出去。 */
-export function themeFileText(theme, pictures = {}) {
-  let look = normalizeThemeLook(theme.look);
+/**
+ * 主题写成一份文件；pictures：{ 槽位: data: 地址 }，没有图的那一项不写。本机的图片键不带出去。
+ * rules：[{ rule, image }] 高亮规则与它的底图；fonts：[{ id, record, data }] 主题用到的字体库字体，data 是本地字体的原件。
+ */
+export function themeFileText(theme, pictures = {}, { rules = [], fonts = [] } = {}) {
+  const source = normalizeThemeLook(theme.look);
+  let look = source;
   const files = {}, params = {};
   for (const slot of LOOK_IMAGES) {
-    const pic = lookPicture(look, slot);
+    const pic = lookPicture(source, slot);
     if (!pic) continue;
     look = patchLookPicture(look, slot, null);
     if (!pictures[slot]) continue;
@@ -157,9 +168,10 @@ export function themeFileText(theme, pictures = {}) {
   const { bg, plate, ...pics } = params, extra = { ...(bg ? { bg } : {}), ...(plate ? { plate } : {}), ...(Object.keys(pics).length ? { pics } : {}) };
   const body = { name: theme.name, paper: theme.paper || '', ink: theme.ink || '', type: theme.type || {}, own: theme.own || [] };
   if (look || Object.keys(extra).length) body.look = { ...look, ...extra };
-  return JSON.stringify({ kind: THEME_FILE_KIND, v: 1, theme: body, ...files }, null, 2);
+  const marks = rules.map(({ rule: { id: _id, theme: _theme, pic, ...rest }, image }) => ({ ...rest, ...(pic && image ? { pic: { slice: pic.slice, pad: pic.pad, image } } : {}) }));
+  return JSON.stringify({ kind: THEME_FILE_KIND, v: 1, theme: body, ...files, ...(marks.length ? { rules: marks } : {}), ...(fonts.length ? { fonts } : {}) }, null, 2);
 }
-/** 读一份主题文件 → { theme, pictures }；不是千幕主题返回 null。各项的值由主题那边再规整一遍。 */
+/** 读一份主题文件 → { theme, pictures, rules, fonts }；不是千幕主题返回 null。各项的值由主题那边再规整一遍。 */
 export function parseThemeFile(text) {
   if (typeof text !== 'string' || text.length > THEME_FILE_BYTES * 1.5) return null;
   let data;
@@ -167,7 +179,14 @@ export function parseThemeFile(text) {
   if (data?.kind !== THEME_FILE_KIND || data.v !== 1 || !plain(data.theme)) return null;
   const pictures = {};
   for (const slot of LOOK_IMAGES) { const value = data[fileField(slot)]; if (typeof value === 'string' && IMAGE_DATA.test(value)) pictures[slot] = value; }
-  return { theme: data.theme, pictures };
+  const rules = (Array.isArray(data.rules) ? data.rules : []).filter(plain).slice(0, 40).map(({ pic, ...rule }) => {
+    const image = plain(pic) && typeof pic.image === 'string' && IMAGE_DATA.test(pic.image) ? pic.image : '';
+    return { rule: { ...rule, ...(image ? { pic: { slice: pic.slice, pad: pic.pad } } : { pic: null }) }, image };
+  });
+  // 字体的资料与原件由字体库那边逐款校验，这里只看形状
+  const fonts = (Array.isArray(data.fonts) ? data.fonts : []).filter(f => plain(f) && typeof f.id === 'string' && plain(f.record)).slice(0, 3)
+    .map(f => ({ id: f.id, record: f.record, data: typeof f.data === 'string' && f.data.startsWith(FONT_DATA) ? f.data : '' }));
+  return { theme: data.theme, pictures, rules, fonts };
 }
 /** 导入时把存好的图接回 look：keys＝{ 槽位: 本机键 }，没有图的那一项去掉。 */
 export function attachLookPictures(look, keys) {

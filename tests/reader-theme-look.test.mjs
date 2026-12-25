@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { slotEdge, attachLookPictures, lookImageKeys, headPlateCss, normalizeThemeLook, patchThemeLook, themeLookVars, headStyleCss, themeFileText, parseThemeFile, HEAD_STYLES, CSS_LIMIT, THEME_TEMPLATES, readableInk, contrastRatio } from '../features/reader/qianmu-reader-theme-look.js';
-import { TYPE_DEFAULTS, setThemePicture, setThemeLook, readerLookOf, readerPaperVars, createReaderTheme, addReaderTheme, resetBuiltinTheme, usedThemeImages, currentTheme, writeReaderType, setTypeScope, readerThemeList } from '../features/reader/qianmu-reader-theme.js';
+import { TYPE_DEFAULTS, setThemePicture, setThemeLook, readerLookOf, readerPaperVars, createReaderTheme, addReaderTheme, resetBuiltinTheme, usedThemeImages, libraryFontsOf, mapThemeFonts, exportableTheme, currentTheme, writeReaderType, setTypeScope, readerThemeList } from '../features/reader/qianmu-reader-theme.js';
 
 const settings = (extra = {}) => ({ ...TYPE_DEFAULTS, readerPaper: 'cream', readerThemes: [], readerThemeTweaks: {}, books: [], ...extra });
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
@@ -115,4 +115,39 @@ test('icons, shelf background, default cover and opening picture are theme pictu
   assert.deepEqual(Object.keys(file.pictures).sort(), ['boot', 'cover', 'itoc', 'shelf']);
   assert.deepEqual(attachLookPictures(file.theme.look, { shelf: 'reader-theme::x' }), { iconSize: 150, pics: { shelf: { key: 'reader-theme::x', alpha: 100 } } });
   assert.deepEqual(['itoc', 'myframe', 'cover', 'shelf'].map(slotEdge), [256, 512, 1024, 2560]);
+});
+
+test('night pictures and colours go with their day ones', () => {
+  const c = settings();
+  setThemePicture(c, null, 'bg', { key: 'reader-theme::d' }); setThemePicture(c, null, 'bgdark', { key: 'reader-theme::n' }); setThemePicture(c, null, 'shelfdark', { key: 'reader-theme::s' });
+  assert.deepEqual(readerLookOf(c, null).pics, { bgdark: { key: 'reader-theme::n' } }, 'no night shelf without a day one');
+  const file = parseThemeFile(themeFileText(currentTheme(c, null), { bg: PNG, bgdark: PNG }));
+  assert.deepEqual(attachLookPictures(file.theme.look, { bg: 'reader-theme::1', bgdark: 'reader-theme::2' }).pics, { bgdark: { key: 'reader-theme::2' } });
+  setThemePicture(c, null, 'bg', null); assert.equal(readerLookOf(c, null), null);
+  setThemeLook(c, null, 'nightInk', '#eeeeee'); assert.equal(readerLookOf(c, null), null);
+  setThemeLook(c, null, 'nightPaper', '#101010');
+  const night = Object.fromEntries(themeLookVars(readerLookOf(c, null), '#222222'));
+  assert.equal(night['--rd-night-paper'], '#101010'); assert.ok(contrastRatio('#101010', night['--rd-night-ink']) >= 9);
+});
+
+test('a theme file carries highlight rules with pictures and the library fonts it uses', () => {
+  const c = settings({ bodyFont: 'local_a', quoteFont: 'kai', headFont: 'web_b' });
+  assert.deepEqual(libraryFontsOf(c), ['local_a', 'web_b']);
+  assert.deepEqual(['bodyFont', 'quoteFont', 'headFont'].map(id => exportableTheme(c, null, ['local_a']).type[id]), ['local_a', 'kai', '']);
+  const rule = { id: 'r1', theme: 'mine', name: '书名', kind: 'regex', pattern: '《.+?》', style: 'pic', color: '', on: true, pic: { key: 'reader-theme::x', slice: 20, pad: 5 } };
+  const text = themeFileText(exportableTheme(c, null, ['local_a']), {}, { rules: [{ rule, image: PNG }], fonts: [{ id: 'local_a', record: { name: 'A' }, data: 'data:application/octet-stream;base64,AAAA' }] });
+  assert.doesNotMatch(text, /reader-theme::|"r1"|"mine"/);
+  const file = parseThemeFile(text);
+  assert.equal(file.rules[0].image, PNG); assert.deepEqual(file.rules[0].rule.pic, { slice: 20, pad: 5 }); assert.equal(file.fonts[0].id, 'local_a');
+  assert.deepEqual(mapThemeFonts({ bodyFont: 'local_a', quoteFont: 'kai', headFont: 'gone' }, new Map([['local_a', 'local_z']])), { bodyFont: 'local_z', quoteFont: 'kai', headFont: '' });
+  const bad = parseThemeFile(JSON.stringify({ kind: 'qianmu-reader-theme', v: 1, theme: {}, rules: [null, { kind: 'quote', pic: { image: 'https://x/a.png' } }], fonts: [1, { id: 'x', record: {}, data: 'https://x/f.ttf' }] }));
+  assert.deepEqual([bad.rules.length, bad.rules[0].image, bad.rules[0].rule.pic, bad.fonts.length, bad.fonts[0].data], [1, '', null, 1, '']);
+});
+
+test('night pictures switch for the classic night theme as well as for the skins’ dark mode', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const css = await readFile(new URL('../style.css', import.meta.url), 'utf8'), index = await readFile(new URL('../index.js', import.meta.url), 'utf8');
+  assert.equal(css.split('#sd-reader-portal:is([data-qm-mode="dark"], [data-qm-classic="dark"]:not([data-qm-mode])) .sd-reader-stage').length, 3);
+  assert.match(css, /#story-director-modal:is\(\[data-qm-mode="dark"\], \.sd-theme-dark:not\(\[data-qm-mode\]\)\) \.sd-coread-shelf-pic/);
+  assert.match(index, /portal\.dataset\.qmClassic = themeKey;/);
 });

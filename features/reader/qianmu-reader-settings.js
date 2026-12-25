@@ -21,12 +21,12 @@ import {
   readerThemeList, currentTheme, currentThemeId, readerPaperOf, resolveReaderType, typeSource, normalizeTypeScope,
   writeReaderType, writeReaderTypes, setTypeScopeDefault, setTypeScope, toggleThemeOwn,
   pickReaderTheme, setThemeColor, resetThemeColors, createReaderTheme, renameReaderTheme, deleteReaderTheme,
-  setThemeLook, setThemePicture, readerLookOf, readerStageVars, addReaderTheme, resetBuiltinTheme, exportableTheme, usedThemeImages, spacingPresetOf, SPACING_PRESETS, TYPE_ITEMS, THEME_LIMIT, READER_PAPERS, typeItem, typeRange, typeValueText,
+  setThemeLook, setThemePicture, readerLookOf, readerStageVars, addReaderTheme, resetBuiltinTheme, exportableTheme, usedThemeImages, libraryFontsOf, mapThemeFonts, spacingPresetOf, SPACING_PRESETS, TYPE_ITEMS, THEME_LIMIT, READER_PAPERS, typeItem, typeRange, typeValueText,
 } from './qianmu-reader-theme.js';
-import { LOOK_COLORS, LOOK_VARS, LOOK_IMAGES, PIC_SLOTS, slotEdge, lookPicture, attachLookPictures, lookImageKeys, THEME_TEMPLATES, themeFileText, parseThemeFile, THEME_FILE_BYTES } from './qianmu-reader-theme-look.js';
+import { LOOK_COLORS, LOOK_VARS, LOOK_IMAGES, PIC_SLOTS, slotEdge, lookPicture, attachLookPictures, lookImageKeys, THEME_TEMPLATES, themeFileText, parseThemeFile, THEME_FILE_BYTES, THEME_FONT_BYTES, FONT_DATA } from './qianmu-reader-theme-look.js';
 import { sanitizeSkinCss } from './qianmu-reader-skin.js';
 import { noteMode } from './qianmu-reader-page-notes.js';
-import { normalizeReaderRules, RULE_TEMPLATES, ruleError } from './qianmu-reader-rules.js';
+import { normalizeReaderRules, rulesFor, ruleImageKeys, ruleVar, RULE_TEMPLATES, RULE_LIMIT, ruleError } from './qianmu-reader-rules.js';
 import { prepareThemeImage, saveThemeImage, blobToDataUrl, dataUrlToBlob, themeImageUrl } from './qianmu-reader-theme-files.js';
 import { renderReaderQuick, renderReaderSheet, renderReaderSheetPage, SHEET_PAGES } from './qianmu-reader-settings-view.js';
 import { bindColorPicker } from '../appearance/qianmu-color-picker.js';
@@ -37,7 +37,7 @@ const PAGE_IDS = new Set(SHEET_PAGES.map(([id]) => id));
 // 字体库的字体来源：整个页面共用一份（每次重建外壳都会重新绑定，不每次另取一份）。
 let sharedFonts = null;
 // 外观的几种颜色此刻实际是什么（没改过的从界面上量）
-const SHOWN_VARS = { accent: 'var(--sd-accent)', bar: 'var(--rd-bar, var(--sd-folder-head))', headInk: 'currentColor', mine: 'var(--rd-mine, var(--sd-accent))', mineInk: 'var(--rd-mine-ink, var(--sd-primary-text))', friend: 'var(--rd-friend, var(--sd-card))', friendInk: 'var(--rd-friend-ink, var(--sd-text))' };
+const SHOWN_VARS = { accent: 'var(--sd-accent)', bar: 'var(--rd-bar, var(--sd-folder-head))', headInk: 'currentColor', mine: 'var(--rd-mine, var(--sd-accent))', mineInk: 'var(--rd-mine-ink, var(--sd-primary-text))', friend: 'var(--rd-friend, var(--sd-card))', friendInk: 'var(--rd-friend-ink, var(--sd-text))', nightPaper: 'var(--rd-night-paper, var(--rd-paper))', nightInk: 'var(--rd-night-ink, var(--rd-ink))' };
 const LOOK_KEYS = new Set(LOOK_COLORS.map(([key]) => key));
 const SHEET_W = 360, PHONE = '(max-width: 640px)';
 /** 设置窗的位置与不透明度（coread.readerSheet，很小）：{ opacity, x?, y? }，拖过才有位置。 */
@@ -69,7 +69,7 @@ export function settingsModel(c, meta, { ui = {}, info = {}, shown = null, armed
     opacity: sheet.opacity, pos: { x: sheet.x ?? 0, y: sheet.y ?? 64 },
     shown: shown || { paper: theme.paper || '#ffffff', ink: theme.ink || '#000000' },
     fontOptions: ui.sheetOpen && ui.sheetPage === 'color' ? readerFontOptions(fonts) : null, fontStack: readerFontStack, fontOpen: ui.fontOpen || '', colorOpen: ui.colorOpen || '',
-    look: theme.look || {}, rules: normalizeReaderRules(c.readerRules), ruleOpen: ui.ruleOpen || '', ruleNew: !!ui.ruleNew,
+    look: theme.look || {}, rules: rulesFor(c.readerRules, theme.id), ruleOpen: ui.ruleOpen || '', ruleNew: !!ui.ruleNew,
     newOpen: !!ui.newOpen, cssOpen: !!ui.cssOpen, skinOpen: !!ui.skinOpen,
   };
 }
@@ -93,12 +93,21 @@ export function bindReaderSettings(stageRoot, host) {
   let fonts = sharedFonts;
   const fontsReady = (sharedFonts ? Promise.resolve(sharedFonts) : Promise.resolve(host.fonts?.()))
     .then(provider => { fonts = sharedFonts = provider || null; return fonts; }, error => { host.warn('reader fonts: provider', error); return null; });
-  void fontsReady.then(provider => {
-    if (!provider) return;
-    const t = resolveReaderType(c(), meta()), keys = [t.bodyFont, t.quoteFont, t.headFont].filter(key => key && !fontLoaded(key));
-    if (!keys.length) { if (ui.sheetOpen) repaint(); return; }
-    void Promise.all(keys.map(key => loadReaderFont(key, provider))).then(done => { if (done.some(Boolean)) host.apply({ type: true }); if (ui.sheetOpen) repaint(); });
-  });
+  // 换到别的主题、导入主题后也走这里：主题带着的字体没注册过就现取
+  const fontTried = new Set();
+  async function useFonts() {
+    const provider = await fontsReady;
+    if (!provider || !stageRoot.isConnected) return false;
+    const keys = libraryFontsOf(resolveReaderType(c(), meta())).filter(key => !fontLoaded(key) && !fontTried.has(key));
+    if (!keys.length) return false;
+    keys.forEach(key => fontTried.add(key));
+    const done = await Promise.all(keys.map(key => loadReaderFont(key, provider)));
+    if (!stageRoot.isConnected) return false;
+    if (done.some(Boolean)) host.apply({ type: true });
+    if (ui.sheetOpen) repaint();
+    return true;
+  }
+  void fontsReady.then(async provider => { if (provider && !await useFonts() && ui.sheetOpen && stageRoot.isConnected) repaint(); });
   // 字体列表里还没注册的那几款，滚到看得见才取，取到了换上它自己的字。
   let fontSeen = null;
   function watchFontList() {
@@ -137,7 +146,7 @@ export function bindReaderSettings(stageRoot, host) {
 
   function snapshot() {
     const t = resolveReaderType(c(), meta()), look = readerLookOf(c(), meta());
-    return { type: JSON.stringify({ ...t, contentWidthRem: 0, writingMode: 0, padTop: 0, padBottom: 0, head: look?.head, css: look?.css, headInk: look?.headInk, plate: look?.plate }), layout: `${c().readerMode}|${t.writingMode}`, width: t.contentWidthRem, paper: `${currentThemeId(c(), meta())}|${JSON.stringify(readerStageVars(c(), meta()))}|${JSON.stringify([look?.bg, look?.plate?.key, look?.pics, look?.faces, look?.skin])}` };
+    return { type: JSON.stringify({ ...t, contentWidthRem: 0, writingMode: 0, padTop: 0, padBottom: 0, head: look?.head, css: look?.css, headInk: look?.headInk, plate: look?.plate }), layout: `${c().readerMode}|${t.writingMode}`, width: t.contentWidthRem, paper: `${currentThemeId(c(), meta())}|${JSON.stringify(readerStageVars(c(), meta()))}|${JSON.stringify([look?.bg, look?.plate?.key, look?.pics, look?.faces, look?.skin])}`, rules: JSON.stringify(rulesFor(c().readerRules, currentThemeId(c(), meta()))) };
   }
   function applyPaper() {
     const tone = readerPaperOf(c(), meta());
@@ -177,6 +186,25 @@ export function bindReaderSettings(stageRoot, host) {
     }
     stage.dataset.pics = slots.filter((_, i) => urls[i]).join(' ');
   }
+  // 高亮规则的底图：地址与宽高比挂在阅读层上，正文里的框自己来取
+  const ruleSlots = new Map();   // 规则 id → 图片键
+  async function applyRulePics() {
+    const want = new Map(rulesFor(c().readerRules, currentThemeId(c(), meta())).filter(rule => rule.style === 'pic' && rule.pic).map(rule => [rule.id, rule.pic.key]));
+    for (const id of ruleSlots.keys()) if (!want.has(id)) want.set(id, '');
+    await Promise.all([...want].map(async ([id, key]) => {
+      if (ruleSlots.get(id) === key) return;
+      if (key) ruleSlots.set(id, key); else ruleSlots.delete(id);
+      let url = '', ratio = 1;
+      try {
+        url = await themeImageUrl(host.images, key, `rule:${id}`);
+        if (url) { const img = new Image(); img.src = url; await img.decode(); ratio = img.naturalWidth / img.naturalHeight || 1; }
+      } catch (error) { host.warn('reader rule image', error); }
+      if (!stageRoot.isConnected || (ruleSlots.get(id) || '') !== key) return;
+      if (url) { stage.style.setProperty(ruleVar(id), `url("${url}")`); stage.style.setProperty(`${ruleVar(id)}-ar`, String(Math.round(ratio * 1000) / 1000)); }
+      else { stage.style.removeProperty(ruleVar(id)); stage.style.removeProperty(`${ruleVar(id)}-ar`); }
+    }));
+  }
+  void applyRulePics();
   // 界面样式放在阅读层自己的一张 <style> 里；头像地址给样式画，不进消息的标记
   function applySkin() {
     const look = readerLookOf(c(), meta()), css = look?.skin ? sanitizeSkinCss(look.skin).css : '';
@@ -204,6 +232,7 @@ export function bindReaderSettings(stageRoot, host) {
     const now = snapshot(), type = now.type !== last.type, layout = now.layout !== last.layout, t0 = performance.now();
     if (now.width !== last.width) applyWidth(now.width);
     if (type || layout) host.apply({ type, layout });
+    if (now.rules !== last.rules) { void applyRulePics(); host.apply({ rules: true }); }
     if (type || layout) applyCost = performance.now() - t0;
     last = now;
   }
@@ -215,7 +244,7 @@ export function bindReaderSettings(stageRoot, host) {
   }
   /** 设置改完：存、换上，再按需重画控件；live：还在拖。 */
   function commit({ paint = true, live = false } = {}) {
-    host.save();
+    host.save(); void useFonts();
     if (live) flushSoon();
     else {   // 点选：颜色与按钮先画出来，下一帧再重排正文
       applyColors();
@@ -233,7 +262,7 @@ export function bindReaderSettings(stageRoot, host) {
     if (!root) return;
     const part = root.dataset.picker;
     const pick = (value, live) => {
-      if (part.startsWith('rule:')) { patchRule(part.slice(5), { color: value }, { paint: false, live }); body.querySelector(`.sd-reader-swatch[data-v="${CSS.escape(part)}"]`)?.style.setProperty('--sw', value); return; }
+      if (part.startsWith('rule:')) { patchRule(part.slice(5), { color: value }, { paint: false, live }); body.querySelector(`.sd-reader-swatch[data-v="${CSS.escape(part)}"]`)?.style.setProperty('--sw', value); if (!live && ruleOf(part.slice(5))?.style === 'pic') repaint(); return; }
       const look = LOOK_KEYS.has(part);
       if (look) setThemeLook(c(), meta(), part, value);
       const colors = look ? { [part]: value } : setThemeColor(c(), meta(), part, value, shownColors());
@@ -246,7 +275,7 @@ export function bindReaderSettings(stageRoot, host) {
       // 头一回挑这种颜色：松手后重画一次，露出「恢复跟随」
       if (!live && look && !body.querySelector(`[data-act="look-clear"][data-v="${part}"]`)) repaint();
     };
-    picker = bindColorPicker(root, { value: part.startsWith('rule:') ? m.rules.find(rule => rule.id === part.slice(5))?.color || m.shown.accent : m.shown[part], onInput: value => pick(value, true), onChange: value => pick(value, false) });
+    picker = bindColorPicker(root, { value: part.startsWith('rule:') ? (rule => rule?.color || (rule?.style === 'pic' ? m.shown.ink : m.shown.accent))(m.rules.find(rule => rule.id === part.slice(5))) : m.shown[part], onInput: value => pick(value, true), onChange: value => pick(value, false) });
   }
 
   // 重画抽屉与设置窗当前页；焦点与滚动位置照旧
@@ -334,11 +363,13 @@ export function bindReaderSettings(stageRoot, host) {
   }
   // 换掉、移除后没有别的主题还在用的图才删
   function dropImage(key) {
-    if (key && !usedThemeImages(c()).has(key)) Promise.resolve(host.images.drop(key)).catch(error => host.warn('reader theme image: drop', error));
+    if (key && !usedThemeImages(c()).has(key) && !ruleImageKeys(c().readerRules).includes(key)) Promise.resolve(host.images.drop(key)).catch(error => host.warn('reader theme image: drop', error));
   }
   function newTheme(templateId) {
-    const from = THEME_TEMPLATES.find(t => t.id === templateId);
-    if (!(from ? addReaderTheme(c(), from) : createReaderTheme(c(), meta()))) { host.toast(`主题最多 ${THEME_LIMIT} 套。`, 'warning'); return; }
+    const from = THEME_TEMPLATES.find(t => t.id === templateId), old = currentThemeId(c(), meta()), id = from ? addReaderTheme(c(), from) : createReaderTheme(c(), meta());
+    if (!id) { host.toast(`主题最多 ${THEME_LIMIT} 套。`, 'warning'); return; }
+    // 照当前复制时，只属于那套主题的高亮也抄一份
+    if (!from) c().readerRules = normalizeReaderRules([...normalizeReaderRules(c().readerRules), ...normalizeReaderRules(c().readerRules).filter(rule => rule.theme === old).map(rule => ({ ...rule, id: ruleId(), theme: id }))]);
     ui.newOpen = false; commit();
   }
   async function pickBackground(file, slot = 'bg') {
@@ -349,18 +380,58 @@ export function bindReaderSettings(stageRoot, host) {
     commit(); dropImage(old?.key);
   }
   async function exportTheme() {
-    const theme = exportableTheme(c(), meta()), pictures = {};
+    const wanted = libraryFontsOf(resolveReaderType(c(), meta())), provider = wanted.length ? await fontsReady : null, packed = [];
+    let room = THEME_FONT_BYTES;
+    for (const id of wanted) {
+      const font = await provider?.original?.(id);
+      if (!font || (font.record.source.kind === 'local' && (!font.blob || font.blob.size > room))) continue;
+      room -= font.blob?.size || 0;
+      packed.push({ id, record: font.record, ...(font.blob ? { data: (await blobToDataUrl(new Blob([font.blob], { type: 'application/octet-stream' }))) } : {}) });
+    }
+    if (packed.length < wanted.length) host.toast(`有 ${wanted.length - packed.length} 款字体没能随主题带上。`, 'warning');
+    const theme = exportableTheme(c(), meta(), packed.map(font => font.id)), pictures = {}, rules = [];
+    // 此刻看到的高亮都带上，只属于这套主题的排在前面
+    for (const rule of rulesFor(c().readerRules, theme.id).sort((a, b) => !!b.theme - !!a.theme)) { const blob = rule.pic ? await host.images.get(rule.pic.key) : null; rules.push({ rule, image: blob ? await blobToDataUrl(blob) : '' }); }
     for (const slot of LOOK_IMAGES) { const key = lookPicture(theme.look, slot)?.key, blob = key ? await host.images.get(key) : null; if (blob) pictures[slot] = await blobToDataUrl(blob); }
-    const text = themeFileText(theme, pictures);
+    const text = themeFileText(theme, pictures, { rules, fonts: packed });
     host.download(new Blob([text], { type: 'application/json' }), `千幕阅读主题-${theme.name.replace(/[\\/:*?"<>|]/g, '_')}.json`);
   }
   async function importTheme(file) {
     const parsed = file.size <= THEME_FILE_BYTES * 1.5 ? parseThemeFile(await file.text()) : null;
     if (!parsed) { host.toast('这不是千幕的阅读主题文件。', 'warning'); return; }
-    const { theme, pictures } = parsed, keys = {};
+    const { theme, pictures, rules, fonts: packed } = parsed, keys = {}, saved = [];
+    if (readerThemeList(c()).length - READER_PAPERS.length >= THEME_LIMIT) { host.toast(`主题最多 ${THEME_LIMIT} 套。`, 'warning'); return; }
+    const fontIds = await importFonts(packed);
     for (const [slot, url] of Object.entries(pictures)) { const blob = await prepareThemeImage(dataUrlToBlob(url), slotEdge(slot)); if (blob) keys[slot] = await saveThemeImage(host.images, blob); }
-    if (!addReaderTheme(c(), { ...theme, look: attachLookPictures(theme.look, keys) })) { host.toast(`主题最多 ${THEME_LIMIT} 套。`, 'warning'); Object.values(keys).forEach(dropImage); return; }
-    commit();
+    const id = addReaderTheme(c(), { ...theme, type: mapThemeFonts(theme.type, fontIds), look: attachLookPictures(theme.look, keys) });
+    if (!id) { host.toast(`主题最多 ${THEME_LIMIT} 套。`, 'warning'); Object.values(keys).forEach(dropImage); return; }
+    // 文件里的高亮只归这套主题，不动自己原来的
+    const marks = [];
+    for (const { rule, image } of rules.slice(0, RULE_LIMIT)) {
+      const blob = image ? await prepareThemeImage(dataUrlToBlob(image), 1024) : null, key = blob ? await saveThemeImage(host.images, blob) : '';
+      if (key) saved.push(key);
+      marks.push({ ...rule, id: ruleId(), theme: id, pic: key ? { ...rule.pic, key } : null });
+    }
+    if (rules.length > RULE_LIMIT) host.toast(`高亮最多 ${RULE_LIMIT} 条，多出的没有带进来。`, 'warning');
+    c().readerRules = normalizeReaderRules([...normalizeReaderRules(c().readerRules), ...marks]);
+    commit(); [...Object.values(keys), ...saved].forEach(dropImage);   // 没用上的图不留
+  }
+  // 主题带来的字体：先问过再加进字体库；不加、加不进的那几项跟随千幕
+  async function importFonts(packed) {
+    const provider = packed.length ? await fontsReady : null;
+    if (!provider?.add) return new Map();
+    const names = packed.map(font => host.esc(String(font.record.name || '').slice(0, 40))).join('、');
+    if (!await host.confirm('主题带了字体', `把「${names}」加进字体库？`)) return new Map();
+    try {
+      const list = [];
+      for (const { id, record, data } of packed) {
+        try { list.push({ id, record, blob: data ? dataUrlToBlob(data) : null }); } catch (error) { host.warn('reader theme font', error); }
+      }
+      const ids = await provider.add(list);
+      if (ids.size < packed.length) host.toast(`有 ${packed.length - ids.size} 款字体没能加入。`, 'warning');
+      refreshReaderFontOptions();
+      return ids;
+    } catch (error) { host.warn('reader theme font', error); host.toast('字体没能加入。', 'warning'); return new Map(); }
   }
   const run = (job, message) => { void job.catch(error => { host.warn('reader theme', error); host.toast(message, 'error'); }); };
   async function themeAction(act) {
@@ -380,23 +451,39 @@ export function bindReaderSettings(stageRoot, host) {
     }
     if (act === 'delete') {
       if (!arm(theme.id)) return;
+      const mine = normalizeReaderRules(cc.readerRules).filter(rule => rule.theme === theme.id);
       deleteReaderTheme(cc, theme.id);
-      commit(); lookImageKeys(theme.look).forEach(dropImage);
+      cc.readerRules = normalizeReaderRules(cc.readerRules).filter(rule => rule.theme !== theme.id);
+      commit(); [...lookImageKeys(theme.look), ...ruleImageKeys(mine)].forEach(dropImage);
     }
   }
 
+  const ruleId = () => `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
   function changeRules(change, { paint = true, live = false } = {}) {
     const next = change(normalizeReaderRules(c().readerRules));
     c().readerRules = normalizeReaderRules(next);
-    commit({ paint, live }); host.apply({ rules: true });
+    commit({ paint, live });
   }
   const patchRule = (id, patch, options) => changeRules(list => list.map(rule => (rule.id === id ? { ...rule, ...patch } : rule)), options);
   function addRule(templateId) {
-    const from = RULE_TEMPLATES.find(t => t.id === templateId), id = `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+    const from = RULE_TEMPLATES.find(t => t.id === templateId), id = ruleId();
     if (!from) return;
     ui.ruleNew = false; ui.ruleOpen = from.pattern === '' ? id : '';
     changeRules(list => [...list, { ...from, id, on: true }]);
     if (ui.ruleOpen) body.querySelector(`[data-act="rule-pattern"][data-id="${id}"]`)?.focus();
+  }
+
+  const ruleOf = id => normalizeReaderRules(c().readerRules).find(rule => rule.id === id);
+  async function pickRuleImage(file, id) {
+    const blob = await prepareThemeImage(file, 1024);
+    if (!blob) { host.toast('这张图片读不出来，换一张试试。', 'warning'); return; }
+    const old = ruleOf(id)?.pic, key = await saveThemeImage(host.images, blob);
+    patchRule(id, { pic: { ...old, key } }); [old?.key, key].forEach(dropImage);
+  }
+  function scopeRule(id, themed) {
+    const theme = themed ? currentThemeId(c(), meta()) : '';
+    if (normalizeReaderRules(c().readerRules).filter(rule => (rule.theme || '') === theme).length >= RULE_LIMIT) { host.toast(`高亮最多 ${RULE_LIMIT} 条。`, 'warning'); repaint(); return; }
+    patchRule(id, { theme });
   }
 
   const inScope = el => !!el && ((quick && quick.contains(el)) || (sheet && sheet.contains(el)));
@@ -429,15 +516,16 @@ export function bindReaderSettings(stageRoot, host) {
       case 'rule-add': addRule(v); break;
       case 'rule-open': ui.ruleOpen = ui.ruleOpen === el.dataset.id ? '' : el.dataset.id; repaint(); break;
       case 'rule-style': patchRule(el.dataset.id, { style: v }); break;
-      case 'rule-delete': changeRules(list => list.filter(rule => rule.id !== el.dataset.id)); break;
+      case 'rule-delete': { const key = ruleOf(el.dataset.id)?.pic?.key; changeRules(list => list.filter(rule => rule.id !== el.dataset.id)); dropImage(key); break; }
+      case 'rule-plain': patchRule(el.dataset.id, { color: '' }); break;
       case 'theme-export': run(exportTheme(), '主题没能导出。'); break;
       case 'look-head': setThemeLook(cc, m, 'head', v); commit(); break;
       case 'look-clear': setThemeLook(cc, m, v, ''); ui.colorOpen = ''; commit(); break;
       case 'bg-fit': setThemeLook(cc, m, 'bg', { ...readerLookOf(cc, m)?.bg, fit: v }); commit(); break;
       case 'bg-at': setThemeLook(cc, m, 'bg', { ...readerLookOf(cc, m)?.bg, at: v }); commit(); break;
       case 'plate-clear': { const key = readerLookOf(cc, m)?.plate?.key; setThemeLook(cc, m, 'plate', ''); commit(); dropImage(key); break; }
-      case 'bg-clear': { const key = readerLookOf(cc, m)?.bg?.key; setThemeLook(cc, m, 'bg', ''); commit(); dropImage(key); break; }
-      case 'pic-clear': { const key = lookPicture(readerLookOf(cc, m), v)?.key; setThemePicture(cc, m, v, null); commit(); dropImage(key); break; }
+      // 日间那张没了，夜间那张跟着去掉
+      case 'bg-clear': case 'pic-clear': { const keys = lookImageKeys(readerLookOf(cc, m)); setThemePicture(cc, m, act === 'bg-clear' ? 'bg' : v, null); commit(); keys.forEach(dropImage); break; }
       case 'css-open': ui[v === 'skin' ? 'skinOpen' : 'cssOpen'] = !el.parentElement.open; break;
       case 'color-open': ui.colorOpen = ui.colorOpen === v ? '' : v; repaint(); break;
       case 'color-reset': if (resetThemeColors(cc, m)) commit(); break;
@@ -465,6 +553,10 @@ export function bindReaderSettings(stageRoot, host) {
       else { const [slot, name] = key.includes('.') ? key.split('.') : [key === 'slice' || key === 'pad' ? 'plate' : 'bg', key]; setThemePicture(cc, m, slot, { ...lookPicture(readerLookOf(cc, m), slot), [name]: value }); }
       body.querySelector(`[data-look-val="${key}"]`).textContent = String(value);
       commit({ paint: false, live: true });
+    } else if (el.dataset.act === 'rule-range') {
+      const { id, name } = el.dataset, pic = ruleOf(id)?.pic;
+      if (pic) patchRule(id, { pic: { ...pic, [name]: Number(el.value) } }, { paint: false, live: true });
+      body.querySelector(`[data-look-val="${id}.${name}"]`).textContent = el.value;
     } else if (el.dataset.act === 'comic-range') {
       host.comic?.(el.dataset.key, el.value);
       stageRoot.querySelectorAll(`[data-comic-val="${el.dataset.key}"]`).forEach(b => { b.textContent = el.value; });
@@ -485,8 +577,10 @@ export function bindReaderSettings(stageRoot, host) {
       if (file && el.dataset.act === 'bg-file') run(pickBackground(file), '图片没能存下。');
       else if (file && el.dataset.act === 'plate-file') run(pickBackground(file, 'plate'), '图片没能存下。');
       else if (file && el.dataset.act === 'pic-file') run(pickBackground(file, el.dataset.slot), '图片没能存下。');
+      else if (file && el.dataset.act === 'rule-file') run(pickRuleImage(file, el.dataset.id), '图片没能存下。');
       else if (file && el.dataset.act === 'theme-file') run(importTheme(file), '主题没能导入。');
     } else if (el.dataset.act === 'rule-on') patchRule(el.dataset.id, { on: el.checked }, { paint: false });
+    else if (el.dataset.act === 'rule-theme') scopeRule(el.dataset.id, el.checked);
     else if (el.dataset.act === 'rule-name') patchRule(el.dataset.id, { name: el.value });
     else if (el.dataset.act === 'rule-pattern') {
       patchRule(el.dataset.id, { pattern: el.value });

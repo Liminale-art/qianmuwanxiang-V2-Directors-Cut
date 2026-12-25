@@ -112,6 +112,8 @@ export function baseCss() {
     + '.qm-q{font-family:var(--qm-quote-ff,inherit);font-weight:var(--qm-quote-fw,inherit);font-style:var(--qm-quote-fst,inherit);}'
     + '.qm-hl-layer{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;}'
     + '.qm-hl-box{position:absolute;pointer-events:none;border-radius:2px;}'
+    + '.qm-unit{isolation:isolate;}.qm-scroll>.qm-unit{position:relative;}'
+    + '.qm-pic-layer{position:absolute;left:0;top:0;width:0;height:0;z-index:-1;pointer-events:none;}.qm-hl-pic{position:absolute;box-sizing:border-box;}'
     + '.qm-end{display:block;height:0;margin:0;padding:0;}'
     + '.qm-endnotes{display:block;margin-top:2.4em;padding-top:.8em;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent);font-size:.9em;}'    // 滚动：单元依次往下排，章与章之间空出一段
     + '.qm-scroll>.qm-unit+.qm-unit{margin-top:3em;}'
@@ -134,6 +136,7 @@ const hexOf = c => (/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(c || '')) ? St
 /** 一条划线落到哪一组（样式×颜色）。pick：旧划线待挑的位置，只画虚线。 */
 export function highlightGroup(mark, fallbackColor = '#d8a657') {
   if (Number.isInteger(mark?.pick)) return { style: 'pick', color: '' , key: 'pick' };
+  if (mark?.rule && mark.pic) return { style: 'pic', color: hexOf(mark.color), key: `rule-${mark.rule}`, order: mark.rule };   // 底图另画（-hl-pics.js），这里只管字色
   if (mark?.rule) { const color = hexOf(mark.color); return { style: mark.hlStyle, color: color || 'var(--sd-accent,#d8a657)', key: `rule-${mark.rule}`, order: mark.rule }; }   // 高亮规则：排在用户划线下面，后面的规则盖住前面的
   if (mark?.name) return { style: 'name', color: '', key: 'name' };   // 人物名（R5）：点了看人物卡，只画细点线
   const style = HIGHLIGHT_STYLES.has(mark?.hlStyle) ? mark.hlStyle : 'mark';
@@ -145,7 +148,7 @@ export function highlightGroup(mark, fallbackColor = '#d8a657') {
 export function highlightPaint(group) {
   if (group.style === 'pick') return { decoration: 'underline dashed var(--sd-muted,#888)', background: '' };
   if (group.style === 'name') return { decoration: 'underline dotted var(--sd-muted,#888)', background: '' };
-  if (group.style === 'color') return { decoration: '', background: '', color: group.color };
+  if (group.style === 'color' || group.style === 'pic') return { decoration: '', background: '', color: group.color };
   if (group.style === 'wavy') return { decoration: `underline wavy ${group.color}`, background: '' };
   if (group.style === 'underline') return { decoration: `underline solid ${group.color}`, background: '' };
   return { decoration: '', background: `color-mix(in srgb, ${group.color} 32%, transparent)` };

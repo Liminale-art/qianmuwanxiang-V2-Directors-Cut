@@ -1,6 +1,6 @@
 @import url('./features/text-collection/qianmu-text-collection-floor.css');
-@import url('./features/creative/qianmu-creative-social.css?v=1.59.736');
-@import url('./features/font/qianmu-font-library.css?v=1.59.736');
+@import url('./features/creative/qianmu-creative-social.css?v=1.59.737');
+@import url('./features/font/qianmu-font-library.css?v=1.59.737');
 
 /* ============================================================
    千幕 (Qianmu)
@@ -6536,6 +6536,9 @@ body.sd-qm-modal-open #qr--buttons { display: none !important; }
 }
 .sd-reader-stage[data-bg="contain"]::before { background-size: contain; }
 .sd-reader-stage[data-bg="tile"]::before { background-size: auto; background-repeat: repeat; }
+/* 千幕在夜间：主题另配了夜间的图与配色就换上。经典外观的夜间没有 data-qm-mode，按主题名认 */
+#sd-reader-portal:is([data-qm-mode="dark"], [data-qm-classic="dark"]:not([data-qm-mode])) .sd-reader-stage[data-bg][data-pics~="bgdark"]::before { background-image: var(--rd-pic-bgdark); }
+#sd-reader-portal:is([data-qm-mode="dark"], [data-qm-classic="dark"]:not([data-qm-mode])) .sd-reader-stage[data-paper][style*="--rd-night-paper:"] { --rd-paper: var(--rd-night-paper) !important; --rd-ink: var(--rd-night-ink) !important; }
 
 /* 阅读器按钮：portal 挂在 body 上、不在 #story-director-modal 作用域内，故 .sd-btn 那套主样式够不着→
    会回落浏览器默认(浅字浅底/看不清)。这里把同款规则镜像到 portal 作用域，复用 portal 已复制的主题变量，
@@ -14502,6 +14505,7 @@ html[data-qm-launcher="dial"] .sd-detached-notes-entry > :is(i, .qm-glyph-icon) 
 .sd-reader-pic-clear::before { content: ""; position: absolute; inset: -5px; }
 /* 主题的书架底图、默认封面、启动图（伴读面板） */
 #story-director-modal .sd-coread-shelf-pic { position: absolute; inset: 0; z-index: 0; pointer-events: none; border-radius: inherit; background: var(--rd-pic-shelf, none) center / cover no-repeat; }
+#story-director-modal:is([data-qm-mode="dark"], .sd-theme-dark:not([data-qm-mode])) .sd-coread-shelf-pic { background-image: var(--rd-pic-shelfdark, var(--rd-pic-shelf, none)); }
 #story-director-modal .sd-coread-shelf-pic ~ :is(.sd-coread-nav, .sd-coread-main) { position: relative; z-index: 1; }
 #story-director-modal#story-director-modal .sd-window[data-cover-pic] :is(.sd-reader-cover-ph, .sd-reader-collection-tile-ph) { background: linear-gradient(rgba(16, 18, 22, .34), rgba(16, 18, 22, .34)), var(--rd-pic-cover) center / cover no-repeat; color: #fff; }
 #story-director-modal .sd-coread-boot.has-pic { background: var(--rd-pic-boot, none) center / contain no-repeat; }

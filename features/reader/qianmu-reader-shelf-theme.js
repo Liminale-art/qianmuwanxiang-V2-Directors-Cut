@@ -1,9 +1,9 @@
-// 当前阅读主题在伴读面板上的三张图：书架底图、默认封面、启动图。面板每次重画都是新的节点，重画后调一次 paint。
+// 当前阅读主题在伴读面板上的几张图：书架底图（可另配夜间的）、默认封面、启动图。面板每次重画都是新的节点，重画后调一次 paint。
 // 启动图要在伴读主体载入前就能显示，所以这里只依赖主题数据与取图，不碰阅读页。
 import { readerLookOf } from './qianmu-reader-theme.js';
 import { themeImageUrl } from './qianmu-reader-theme-files.js';
 
-const SLOTS = ['shelf', 'cover', 'boot'];
+const SLOTS = ['shelf', 'shelfdark', 'cover', 'boot'];
 /** host：{ coread(), images, warn(message, error) }。 */
 export function createShelfTheme(host) {
   const pics = () => readerLookOf(host.coread())?.pics || {};

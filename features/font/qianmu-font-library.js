@@ -223,7 +223,7 @@ export function createFontLibrary({ getOwner, save, resolveNamespace, isCurrent,
       const guard = () => { assertCurrent(token); if (owner.fontLibrary !== original) throw new Error('字体库已变化，未覆盖新的选择'); };
       // 进度记在模块里并报给当前打开的那个界面：导入途中关掉面板再打开，新界面接着显示同一条进度。
       const progress = (phase, value) => { if (!current(token)) return; liveProgress = value ? { phase, ...value } : null; view?.setProgress?.(liveProgress); };
-      let next, revealFontId = '', editedFontId = '', imported = false, matchResult = null, localFailures = null;
+      let next, fontIds = null, revealFontId = '', editedFontId = '', imported = false, matchResult = null, localFailures = null;
       if (type === 'add-web' || type === 'edit-web') {
         const tags = payload.tags === undefined ? undefined : fontLibraryTags(payload.tags);
         const name = fontInputName(payload.name);
@@ -282,6 +282,24 @@ export function createFontLibrary({ getOwner, save, resolveNamespace, isCurrent,
         if (failed.length === files.length) throw new Error(failed.join('\n'));
         if (failed.length) localFailures = failed;
         revealFontId = next.fonts.find(font => !read().fonts.some(previous => previous.id === font.id))?.id || '';
+      } else if (type === 'add-themed') {
+        // 阅读主题文件带来的字体：[{ id, record, blob }]。本地的照选文件那样逐款校验，加不进的跳过；fontIds 是文件里的 id → 库里的 id。
+        next = read(); fontIds = new Map();
+        for (const { id: sourceId, record, blob } of payload.fonts || []) {
+          try {
+            const { id: _id, folder: _folder, tags: _tags, ...clean } = validateFontRecord(record);
+            if (clean.source.kind === 'local') {
+              if (!blob) continue;
+              const item = await localReader({ size: blob.size, name: clean.source.fileName, arrayBuffer: () => blob.arrayBuffer() }, { FontFace }); guard();
+              next = await stageLocal({ ...item.record, name: clean.name }, item.bytes, next, guard);
+              fontIds.set(sourceId, await localId(item.bytes)); guard();
+            } else {
+              const id = makeId(), merged = mergeFontLibraryRecords(next, [{ ...clean, id }], makeId);
+              next = merged.state; fontIds.set(sourceId, merged.mapping.get(id));
+            }
+          } catch (error) { guard(); console.warn('[qianmu] theme font skipped', error); }
+          await yieldTask(); guard();
+        }
       } else if (type === 'match-local') {
         // C-15: a local font's id is the SHA-256 of its bytes, so a file chosen
         // on device B that was already added on device A (the account catalog
@@ -407,7 +425,7 @@ export function createFontLibrary({ getOwner, save, resolveNamespace, isCurrent,
           }
         } else { view?.render(); await sync(); }
       }
-      return { ...(revealFontId ? { revealFontId } : {}), ...(editedFontId ? { editedFontId } : {}), ...(matchResult ? { matchResult } : {}), ...(localFailures ? { localFailures } : {}) };
+      return { ...(revealFontId ? { revealFontId } : {}), ...(editedFontId ? { editedFontId } : {}), ...(fontIds ? { fontIds } : {}), ...(matchResult ? { matchResult } : {}), ...(localFailures ? { localFailures } : {}) };
     } catch (error) {
       error.userMessage ||= error.message || '字体操作未完成，请保留原资料后重试';
       throw error;
@@ -474,6 +492,15 @@ export function createFontLibrary({ getOwner, save, resolveNamespace, isCurrent,
         if (!used.has(id) && !(await this.family(id))) return [];
         return runtime?.exportFaces(id) || [];
       },
+      /** 一款字体的资料与原件（带进主题文件用）；网络字体没有原件，本机没存着原件时 blob 也是 null。 */
+      async original(id) {
+        const token = await ensure(), font = fontOf(id);
+        if (!font || !current(token)) return null;
+        const { id: _id, folder: _folder, tags: _tags, ...record } = font;
+        return { record, blob: font.source.kind === 'local' ? await store.get(id) : null };
+      },
+      /** 加入主题文件带来的字体，返回 文件里的 id → 库里的 id。 */
+      async add(list) { return (await action('add-themed', { fonts: list })).fontIds; },
       release() { used.clear(); holders.delete(used); holdAll(); if (runtime && !disposed) void sync().catch(() => {}); },
     });
   }

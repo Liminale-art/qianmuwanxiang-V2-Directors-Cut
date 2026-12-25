@@ -12,6 +12,7 @@ import { topBlocks } from './qianmu-reader-model.js';
 import { makeElement } from './qianmu-reader-tree.js';
 import { mapBlocks, legacyUnitTree, remapNodes, wrapQuotes, toDom, offsetToPoint, pointToOffset } from './qianmu-reader-anchor.js';
 import { baseCss, typographyCss, highlightCss, highlightGroup, highlightPaint, needsAligned } from './qianmu-reader-typography.js';
+import { drawHighlightPictures } from './qianmu-reader-hl-pics.js';
 import { imageNaturalSize, safeImageBlob } from './qianmu-reader-media.js';
 import { sameLayout, pageGeometry, sameGeometry, pageCount, pageOf, pageTransform, pageRange, tapTurn, keyTurn, swipeTurn, wheelTurn, windowPlan, layoutCss, releasableImages } from './qianmu-reader-paginator.js';
 import { createFootnotePop, noteBody } from './qianmu-reader-footnote-pop.js';
@@ -787,7 +788,7 @@ export function createBookView(opts) {
     resizeFrame = requestAnimationFrame(() => {
       resizeFrame = 0;
       if (destroyed || !cur || !scroller || pending) return;
-      if (!paged() && lastSize) { const s = sizeNow(); if (s.h === lastSize.h && s.sw === lastSize.sw && s.sh === lastSize.sh) return; }
+      if (!paged() && lastSize) { const s = sizeNow(); if (s.h === lastSize.h && s.sw === lastSize.sw && s.sh === lastSize.sh) { paintPictures(); return; } }
       const before = geo;
       setPageVars();
       if (paged() && before && geo && !sameGeometry(before, geo)) dropNeighbors();
@@ -901,22 +902,32 @@ export function createBookView(opts) {
     }
   }
   // 页底注释重排以后，注释上的高亮要跟着新的节点画
-  const repaintNotes = () => (footing() ? paint() : repaintFallback());
+  const repaintNotes = () => { if (footing()) paint(); else { repaintFallback(); paintPictures(); } };
+  // 带底图的高亮：只画看得见的单元；层在单元里，翻页与滚动不用重画
+  function paintPictures() {
+    const shown = visibleUnits();
+    for (const unit of units) if (unit.pictures?.length || unit.picLayer) drawHighlightPictures(unit, shown.includes(unit) ? unit.pictures : null, !!geo?.vertical);
+  }
   function paint() {
     clearPaint();
     const groups = new Map();
     const put = (group, r) => { if (!groups.has(group.key)) groups.set(group.key, { group, ranges: [] }); groups.get(group.key).ranges.push(r); };
     for (const unit of units) {
-      unit.painted = [];
+      unit.painted = []; unit.pictures = [];
       const list = marksFor ? marksFor(unit.ch) : unit === cur ? marks : [];
       for (const mark of Array.isArray(list) ? list : []) {
         if (mark.element) {   // 按元素认的规则（注号、章末注释）
-          if (hlApi) for (const node of unit.el.querySelectorAll(mark.element)) { const r = range(); r.selectNodeContents(node); put(highlightGroup(mark), r); }
+          if (hlApi || mark.pic) for (const node of unit.el.querySelectorAll(mark.element)) {
+            const r = range(); r.selectNodeContents(node);
+            if (mark.pic) unit.pictures.push({ range: r, pic: mark.pic });
+            if (hlApi && !(mark.pic && !mark.color)) put(highlightGroup(mark), r);
+          }
           continue;
         }
         const r = markRange(unit, mark.from, mark.to);
         if (!r) continue;
         const group = highlightGroup(mark);
+        if (mark.pic) { unit.pictures.push({ range: r, pic: mark.pic }); if (hlApi && group.color) put(group, r); continue; }
         if (mark.rule) { if (hlApi) put(group, r); else if (group.style !== 'color') unit.painted.push({ rule: true, from: mark.from, to: mark.to, range: r, group }); continue; }
         unit.painted.push({ id: mark.id, pick: mark.pick, name: !!mark.name, from: mark.from, to: mark.to, range: r, group });
         put(group, r);
@@ -934,6 +945,7 @@ export function createBookView(opts) {
       }
       hlSheet.set(highlightCss(rules));
     } else repaintFallback();
+    paintPictures();
   }
 
   /* ── 选区 ── */

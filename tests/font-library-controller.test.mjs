@@ -1088,3 +1088,17 @@ test('C-15: a same-file-name but different-content local font only pre-fills the
   assert.equal(f.binaries.size, 0); assert.deepEqual(f.owner.fontLibrary, before);
   f.stop();
 });
+
+test('a reading theme can take fonts out of the library and bring them into another one', async () => {
+  const from = setup({ localReader: async file => ({ record: (await createLocalFontRecord(fontFile().file)).record, bytes: new Uint8Array(await file.arrayBuffer()) }) });
+  await from.library.action('add-local', { files: [fontFile().file], metadata: [{ name: '楷', tags: ['私人'] }] });
+  const id = from.owner.fontLibrary.fonts[0].id, packed = await from.library.excerptFonts().original(id);
+  assert.equal(packed.record.tags, undefined, 'tags stay at home'); assert.equal(packed.blob.size, 32);
+  assert.equal(await from.library.excerptFonts().original('nope'), null);
+  const to = setup(), provider = to.library.excerptFonts();
+  const ids = await provider.add([{ id: 'bad', record: { name: 'x', source: { kind: 'local', fileName: 'x.ttf', format: 'truetype' }, faces: [{ urls: [] }] }, blob: new Blob(['not a font']) }, { id, record: packed.record, blob: packed.blob }, { id: 'w', record: webFont, blob: null }]);
+  assert.deepEqual([...ids.keys()], [id, 'w'], 'a broken font is skipped, the rest still come in');
+  assert.equal(ids.get(id), id); assert.deepEqual(to.owner.fontLibrary.fonts.map(font => font.name), ['楷', 'Web']);
+  const again = await provider.add([{ id: 'w', record: webFont, blob: null }]);
+  assert.equal(again.get('w'), ids.get('w')); assert.equal(to.owner.fontLibrary.fonts.length, 2, 'no duplicates');
+});

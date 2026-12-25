@@ -300,11 +300,16 @@ export function resetBuiltinTheme(c, meta) {
   for (const item of TYPE_ITEMS) if (typeSource(c, meta, item.id) === 'global') c[item.id] = item.def;
   return true;
 }
-/** 导出用的整套主题：排版写此刻看到的全部值；本机字体库的字体别处没有，不带。 */
-export function exportableTheme(c, meta) {
+export const FONT_ITEMS = Object.freeze(['bodyFont', 'quoteFont', 'headFont']);
+const PLAIN_FONTS = new Set(['', 'serif', 'sans', 'kai']);
+/** 这份排版用到的字体库字体（去重）。 */
+export const libraryFontsOf = type => [...new Set(FONT_ITEMS.map(id => String(type?.[id] || '')).filter(key => !PLAIN_FONTS.has(key)))];
+/** 字体库的字体换成另一台设备上的 id；没有对应的那一项回到跟随。 */
+export const mapThemeFonts = (type, ids) => ({ ...type, ...Object.fromEntries(FONT_ITEMS.map(id => [id, String(type?.[id] || '')]).filter(([, key]) => !PLAIN_FONTS.has(key)).map(([id, key]) => [id, ids.get(key) || ''])) });
+/** 导出用的整套主题：排版写此刻看到的全部值；字体库的字体只留 carried 里（随文件带走）的。 */
+export function exportableTheme(c, meta, carried = []) {
   const type = resolveReaderType(c, meta);
-  for (const id of ['bodyFont', 'quoteFont', 'headFont']) if (!['serif', 'sans', 'kai'].includes(type[id])) type[id] = '';
-  return { ...currentTheme(c, meta), type, own: TYPE_ITEMS.map(item => item.id) };
+  return { ...currentTheme(c, meta), type: mapThemeFonts(type, new Map(carried.map(id => [id, id]))), own: TYPE_ITEMS.map(item => item.id) };
 }
 /** 所有主题里还用着的图片键（删主题、换图后据此清掉没人用的）。 */
 export const usedThemeImages = c => new Set(readerThemeList(c).flatMap(t => lookImageKeys(t.look)));

@@ -46,7 +46,8 @@ test('layer order is declared once in the base sheet; the base styles images, no
   assert.match(css, /img\.qm-glyph\{height:1em;width:auto;vertical-align:-0\.12em;\}/, 'an inline glyph image is one character high unless the book sizes it');
   assert.doesNotMatch(css, /qm-comic/, 'comics have their own view (-comic-view.js)');
   assert.match(css, /\.qm-q\{font-family:var\(--qm-quote-ff,inherit\)/, 'the quote font of the font library is carried in by variables');
-  assert.doesNotMatch(css, /url\(|@import|position:fixed|z-index/);
+  assert.match(css, /\.qm-unit\{isolation:isolate;\}/, 'the picture layer stays inside its own unit');
+  assert.doesNotMatch(css.replace('.qm-pic-layer{position:absolute;left:0;top:0;width:0;height:0;z-index:-1;', ''), /url\(|@import|position:fixed|z-index/, 'only the highlight picture layer goes below the text');
 });
 
 test('highlights are grouped by style and colour; the paint is the same for ::highlight() and the fallback boxes', () => {
