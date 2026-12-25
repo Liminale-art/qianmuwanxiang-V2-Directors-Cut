@@ -667,6 +667,7 @@
     "features/reader/qianmu-reader-recall-budget.js",
     "features/reader/qianmu-reader-memory-context.js",
     "features/reader/qianmu-reader-recap.js",
+    "features/reader/qianmu-reader-series-memory.js",
     "features/reader/qianmu-reader-link-sync.js",
     "features/reader/qianmu-reader-package.js",
     "features/character/qianmu-user-identity.js",

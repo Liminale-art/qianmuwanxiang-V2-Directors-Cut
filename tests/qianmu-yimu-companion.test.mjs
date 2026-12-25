@@ -189,7 +189,7 @@ test('native companion generation consumes an optional link but never persists i
         coreadResolveCompanionMacro:async text=>text||'',coreadBookMeta:()=>({title:'Book'}),readerContentCache:{bookId:'book',chapters:[]},
         readerView:{bookId:'book',chapterIndex:0,offset:0,companionScope:'scope'},reader,coread:()=>({}),
         coreadChatCompanionWb:()=>({worldBooks:[]}),cleanContextText:text=>text,coreadMemory:()=>({}),coreadSharedQueryVector:()=>null,coreadDialogBucket:()=> 'scope::book',
-        readerDialog:{bookId:'book',slices:[]},coreadBoundaryAt:()=>({}),coreadRecallPoolFor:()=>[],coreadSafeSlices:()=>[],coreadRecentSlices:()=>[],coreadEchoTick(){},coreadReaderNotes:()=>({notes:[]}),
+        readerDialog:{bookId:'book',slices:[]},coreadBoundaryAt:()=>({}),coreadRecallPoolFor:()=>[],coreadSafeSlices:()=>[],coreadRecentSlices:()=>[],coreadEchoTick(){},coreadReaderNotes:()=>({notes:[]}),coreadSeriesVolumes:async()=>[],
         coreadRecordInjection:(channel,items,query,flow)=>recorded.push([items.length,flow.story.chars]),
         yimuCompanionBridge:{consume:async(request,...rest)=>{calls.push(request);extra.push(rest);return {active:true,text:'Bound story memory'};}},
         blobStore:{putReaderChat(){throw Error('a consumed link cannot create companion memories');},getBook(){throw Error('unexpected book read');}}});

@@ -48,15 +48,15 @@ test('book and conversation are written apart, in reading and time order, with n
 });
 
 // 真实的 coreadGenerateReply → buildCompanionContext → 发给模型的提示词
-function replyFixture({ slices, count, notes = [], away = 0 }) {
+function replyFixture({ slices, count, notes = [], away = 0, shelf = [], archives = {} }) {
   const sent = [], view = { bookId: 'book', chapterIndex: 2, offset: 50, companionScope: 'A', awayDays: away, sessionStart: 1000 };
   const dialog = { bucket: 'A::book', bookId: 'book', loaded: true, slices, stages: [], messages: [...messages(10), { id: 'p', role: 'user', text: '车站后来呢' }] };
   const memory = { recallScanMessages: 8, recentInject: 1, recallCount: 2, autoDistill: false };
   const c = vm.createContext({
     reader, console, MODULE_NAME: 'fixture', AbortController, setTimeout, stripDialogQuotes, readerView: view, readerDialog: dialog, dialogBusy: false, dialogAbort: null, dialogGenToken: 0, settings: {},
-    document: { getElementById: () => null }, coreadDialogBucket: () => 'A::book', coreadMemory: () => memory, coread: () => ({}), COREAD_DIALOG_OUTPUT_PROTOCOL: '',
+    document: { getElementById: () => null }, coreadDialogBucket: () => 'A::book', coreadMemory: () => memory, coread: () => ({ books: shelf }), readerChatSync: { get: async (key) => { if (archives[key] === 'bad') throw new Error('disk'); return archives[key]; } }, COREAD_DIALOG_OUTPUT_PROTOCOL: '',
     coreadCompanion: () => ({ recentDialogueCount: count, replyLinesMin: 1, replyLinesMax: 3, presets: [], visiblePercent: 15, visibleCharsBefore: 6000 }),
-    coreadCompanionCharacter: () => ({ name: '友' }), coreadPersona: () => ({ key: 'u', name: '我' }), coreadResolveCompanionMacro: async (t) => t || '', coreadBookMeta: () => ({ title: '书', mode: 'text' }),
+    coreadCompanionCharacter: () => ({ name: '友' }), coreadPersona: () => ({ key: 'u', name: '我' }), coreadResolveCompanionMacro: async (t) => t || '', coreadBookMeta: (id) => (id && id !== 'book' ? shelf.find((b) => b.id === id) : { title: '书', mode: 'text' }),
     readerContentCache: { bookId: 'book', chapters }, coreadProjectionOf: () => projection, coreadReadAt: () => 250, coreadReadMax: () => 250, coreadBoundaryAt: () => ({ bookId: 'book', readTo: 250 }), coreadKnowsAll: () => false,
     coreadChatCompanionWb: () => ({ worldBooks: [] }), cleanContextText: (t) => t, coreadSharedQueryVector: () => null, coreadEchoTick() {}, coreadPipelineFailed() {}, coreadReaderNotes: () => ({ notes }),
     coreadRetrieveHits: async (q, n, exclude, m, pool) => pool.filter((s) => !exclude.has(s.id)).slice(0, n).map((s) => ({ slice: s, hits: ['车站'], score: 1 })),
@@ -66,7 +66,8 @@ function replyFixture({ slices, count, notes = [], away = 0 }) {
     coreadExplainError: (e) => e.message, refreshMoreIfRecords() {}, coreadDistill: async () => ({}), toast() {}, coreadSaveDialog: async () => true, confirmDialog: async () => true,
     callCoreadDialogModel: async (system, user) => { sent.push({ system, user }); return '嗯'; },
   });
-  vm.runInContext(['lastFriendBatchRange', 'coreadGenerateReply', 'buildCompanionContext', 'coreadSafeSlices', 'coreadRecallPoolFor', 'coreadRecentSlices', 'coreadRecordInjection'].map(section).join('\n'), c);
+  vm.runInContext(['lastFriendBatchRange', 'coreadGenerateReply', 'buildCompanionContext', 'coreadSafeSlices', 'coreadRecallPoolFor', 'coreadRecentSlices', 'coreadRecordInjection', 'coreadNormalizeSlices', 'coreadSeriesVolumes'].map(section).join('\n') + "\nvar coreadSeriesCache = { bucket: '', volumes: null };", c);
+  c.coreadRecallSlices = (q, n, exclude, pool) => pool.filter((s) => (s.keywords || []).some((k) => q.includes(k))).slice(0, n).map((s) => ({ slice: s, hits: [], score: 1 }));
   return { c, dialog, sent };
 }
 
@@ -106,4 +107,17 @@ test('after days away the first prompt says so, the next one does not', async ()
   const e = replyFixture({ slices: [], count: 20, away: 6 }); await e.c.coreadGenerateReply(false);
   e.dialog.messages.push({ id: 'p9', role: 'user', text: '再问' }); await e.c.coreadGenerateReply(false);
   assert.match(e.sent[0].system, /已有 6 天[^\n]*\n\n【当前读到的段落/); assert.doesNotMatch(e.sent[1].system, /隔了些日子/);
+});
+
+test('a later volume carries what was read and said in earlier ones, up to where each was read', async () => {
+  const shelf = [{ id: 'v1', title: '山中来信1', readMax: 200 }, { id: 'v2', title: '山中来信2', readMax: 90 }, { id: 'book', title: '山中来信3' }, { id: 'v4', title: '山中来信4', readMax: 300 }, { id: 'x', title: '别的书', readMax: 300 }];
+  const part = (id, from, to) => slice(id, 'book', { charFrom: from, charTo: to }, { coveredFrom: from, coveredTo: to, keywords: [] });
+  const archives = { 'A::v1': { slices: [part('一头', 0, 90), part('一尾', 90, 200), talk('一谈', 0, 3, {}, { readTo: 100 })] }, 'A::v2': { slices: [part('二头', 0, 80), part('二后', 80, 300)] }, 'A::v4': { slices: [part('四', 0, 90)] }, 'A::x': { slices: [part('别', 0, 90)] }, 'B::v1': { slices: [part('旁人', 0, 90)] } };
+  const e = replyFixture({ slices: [], count: 20, shelf, archives }); await e.c.coreadGenerateReply(false); const { system } = e.sent[0];
+  assert.match(system, /【同系列前几卷的内容[^\n]*\n1\. 〔《山中来信1》〕一尾的内容\n2\. 〔《山中来信2》〕二头的内容\n\n【读前几卷时你们聊过的[^\n]*\n1\. 〔《山中来信1》〕一谈的内容/);
+  assert.doesNotMatch(system, /二后|四的|别的内容|旁人/); assert.equal(e.dialog.lastInjected.flow.series, 3);
+  const broken = replyFixture({ slices: [], count: 20, shelf, archives: { ...archives, 'A::v1': 'bad' } }); const warn = console.warn; console.warn = () => {};
+  try { await broken.c.coreadGenerateReply(false); } finally { console.warn = warn; }
+  assert.match(broken.sent[0].system, /二头的内容/, 'one unreadable archive does not stop the reply'); assert.doesNotMatch(broken.sent[0].system, /一尾/);
+  const alone = replyFixture({ slices: [], count: 20, shelf: shelf.slice(2, 3) }); await alone.c.coreadGenerateReply(false); assert.doesNotMatch(alone.sent[0].system, /前几卷/);
 });
