@@ -10,14 +10,15 @@ import { DEFAULT_CONTEXT_RULES, validateContextRules } from './context-filter.mj
 import { validateHeart, applyHeartOperation, HEART_OPERATIONS, citedTraces } from './heart-contract.mjs';
 import { validateVariables, applyVariableOperation, VARIABLE_OPERATIONS, TEMP_FLOORS } from './variable-contract.mjs';
 import { validateRecollect, applyRecollectOperation, RECOLLECT_OPERATIONS, RECOLLECT_KEEP } from './recollect-contract.mjs';
+import { validateDays, applyDayOperation, DAY_OPERATIONS } from './day-contract.mjs';
 export {sourceRanges, stageDependenciesValid, stageSourceFromParents, validateStageSource} from './stage-contract.mjs';
 export {recallBlockReason, excerptDependenciesValid} from './recall-contract.mjs';
 // Frontend assets and the server plugin are released independently.  The
 // Shared contract file is copied to both sides. Keep VERSION as the legacy
 // service alias for existing data/tests; UI and packaging use the explicit
 // FRONTEND_VERSION/SERVICE_VERSION names below.
-export const FRONTEND_VERSION = '0.8.121';
-export const SERVICE_VERSION = '0.8.50';
+export const FRONTEND_VERSION = '0.8.122';
+export const SERVICE_VERSION = '0.8.51';
 export const VERSION = SERVICE_VERSION;
 // Floors are 1-based internally and in storage (floor N = messages[N - 1]); ST numbers
 // its messages from #0. Every floor number shown to the user goes through shownFloor so
@@ -202,6 +203,7 @@ export function validateDocument(raw) {
     if (raw.heart !== undefined) raw.heart = validateHeart(raw.heart);
     if (raw.variables !== undefined) raw.variables = validateVariables(raw.variables);
     if (raw.recollect !== undefined) raw.recollect = validateRecollect(raw.recollect);
+    if (raw.days !== undefined) raw.days = validateDays(raw.days);
     const ids = new Set();
     for (const entry of raw.entries) {
         identifier(entry.id); requireThat(!ids.has(entry.id), '记忆条目标识重复'); ids.add(entry.id);
@@ -519,6 +521,8 @@ export function applyOperation(current, operation, {excerpt = null} = {}) {
         applyVariableOperation(doc, op, id);
     } else if (RECOLLECT_OPERATIONS.includes(op.type)) {
         applyRecollectOperation(doc, op, id);
+    } else if (DAY_OPERATIONS.includes(op.type)) {
+        applyDayOperation(doc, op, id);
     } else if (op.type === 'adopt') {
         // 把另一份记忆文件（别的聊天、或原文对不上的备份）带进当前聊天。
         // 那些记忆描述的不是这个聊天的楼层，所以一律落成自定义切片：照常注入，
@@ -542,6 +546,7 @@ export function applyOperation(current, operation, {excerpt = null} = {}) {
         requireThat(op.expectedRevision === doc.revision, '记忆已在别处变化，请刷新后再清理');
         if (op.scope === 'all') {
             delete doc.observations; delete doc.heart; delete doc.variables; delete doc.recollect; // 痕迹、印象、心迹、年表、变量记录与角色记忆跟着记忆一起清
+            if (op.keepManual !== true) delete doc.days; // 日子表多是用户自己写的：留自定义切片时一并留下
             const kept = op.keepManual === true ? doc.entries.filter(entry => entry.kind === 'manual' && entry.status !== 'deleted' && !entry.origin) : [];
             // 留下的自定义切片不能再指向已清掉的条目。
             for (const entry of kept) for (const scene of entry.scenes || []) if (scene.evidence?.inheritedFrom) delete scene.evidence.inheritedFrom;

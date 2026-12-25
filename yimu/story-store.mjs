@@ -6,6 +6,7 @@ import {unknownScenes, validateGeneratedLength} from './scene-contract.mjs';
 import {carryHeart} from './heart-contract.mjs';
 import {carryVariables} from './variable-contract.mjs';
 import {carryRecollect} from './recollect-contract.mjs';
+import {carryDays} from './day-contract.mjs';
 const clone = value => structuredClone(value);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const requestId = value => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(value);
@@ -173,6 +174,8 @@ export function createStoryHandlers({io, context, prepare, exclusive, documentRe
         // 角色记忆只带续接点之前的片段。
         const recollect = carryRecollect(prepared.document.recollect, value.cutoff);
         if (recollect) document.recollect = recollect;
+        const days = carryDays(prepared.document.days, value.cutoff);
+        if (days) document.days = days;
         document.entryOrder = normalizeEntryOrder(document);
         document.creation = {id: operation.id, requestHash, planId: value.planId, status: 'pending',
             sourceFingerprint: value.sourceFingerprint, sourceRevision: value.sourceRevision, defaultsRevision: value.defaultsRevision};

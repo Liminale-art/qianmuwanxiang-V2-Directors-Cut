@@ -18,6 +18,8 @@ import { buildRetrievalCandidates, retrievalContext } from './retrieval-contract
 import { discoverVectorCandidates, discoverRerankCandidates } from './vector-contract.mjs';
 import { completedSlices } from './stream-slices.mjs';
 import { modelUsageFacts } from './model-response.mjs';
+import { DAY_OPERATIONS } from './day-contract.mjs';
+import { CALENDAR_BATCH, learnYears } from './calendar.mjs';
 import { variableDue, variableRequest, variableState, variableBy, variableTaskPrompt, parseVariableLines, takeVariables, settleVariables, VARIABLE_TAG } from './variable-core.mjs';
 import { recollectAsk, parseRecollect, recollectInjection, recollectEvery, recollectDue, recollectTask, recollectCaps, recollectPeople } from './recollect-core.mjs';
 // 存录与补记都带上「最多保留片段」与主角名字：超出时按非主角、难忘程度低的先删（规则在 recollect-contract.mjs）。
@@ -39,7 +41,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         await new Promise(resolve => setTimeout(resolve, sourceRetryMs));
         return api.read(binding);
     }
-    const state = { vectorIndex: { status: 'idle', total: 0, indexed: 0 }, loading: false, error: '', errorPage: '', status: '', streamPreview: '', streamSlices: [], snapshot: null, document: null, defaults: null, busy: false, profiles: [], lastUsed: null, lastSkip: null, retrieval: { mode: 'lexical', vector: { status: 'planned' }, rerank: { status: 'planned' }, candidates: [], lastRun: null }, failedWork: null, backlogAsk: null, sourceAvailable: false, invalidSourceIds: [], manage: { items: null, loading: false, error: '' },
+    const state = { vectorIndex: { status: 'idle', total: 0, indexed: 0 }, loading: false, error: '', errorPage: '', status: '', streamPreview: '', streamSlices: [], snapshot: null, document: null, defaults: null, daybook: null, busy: false, profiles: [], lastUsed: null, lastSkip: null, retrieval: { mode: 'lexical', vector: { status: 'planned' }, rerank: { status: 'planned' }, candidates: [], lastRun: null }, failedWork: null, backlogAsk: null, sourceAvailable: false, invalidSourceIds: [], manage: { items: null, loading: false, error: '' },
         service: { status: 'unknown', version: '', requiredVersion: SERVICE_VERSION } };
     let sequence = 0, serviceSequence = 0, disposed = false, generation = 0, generating = false, prepared = null, refreshing = null, skipSeq = 0, offered = false;
     const jobs = new Map(), localStops = new Set(), failedJobs = new Map(), failures = new Map();
@@ -1275,6 +1277,26 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             if (state.service.status !== 'ok') await checkService();
             return backupActions.action(type, payload);
         }
+        if (type === 'dayYears') {
+            if (state.service.status !== 'ok') await checkService();
+            for (let at = 0; at < payload.years.length; at += CALENDAR_BATCH) learnYears((await api.calendar(payload.years.slice(at, at + CALENDAR_BATCH))).years);
+            if (!disposed) emit();
+            return true;
+        }
+        // 日子表：现实里的那一份跟着账户，没打开聊天也能看能改。
+        if (type === 'dayLoad' || type === 'dayZone' || type.startsWith('day') && payload.realm === 'real') {
+            if (state.service.status !== 'ok') await checkService();
+            const operation = type === 'dayLoad' ? undefined : { id: id(), type, at: Date.now(), ...dayFields(type, payload) };
+            let result;
+            try { result = await api.days(operation); }
+            catch (error) {
+                const confirmed = operation && await api.days().catch(() => null);
+                if (!confirmed?.daybook?.operations?.includes(operation.id)) throw error;
+                result = confirmed;
+            }
+            if (!disposed && (!state.daybook || result.daybook.revision >= state.daybook.revision)) { state.daybook = result.daybook; emit(); }
+            return true;
+        }
         if (type === 'settings' && payload.global) {
             const stamp = generation, target = state.snapshot?.binding ? clone(state.snapshot.binding) : null;
             const current = () => !disposed && stamp === generation && (target ? isCurrent(target) : !state.snapshot);
@@ -1498,6 +1520,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             await change(binding, { id: id(), type: 'varEdit', ...(itemId ? { itemId } : {}), entity, key: name, value, temp: temp === true, floor: snapshot.messages.length, at: Date.now() });
             return true;
         }
+        if (DAY_OPERATIONS.includes(type)) { await change(binding, { id: id(), type, at: Date.now(), ...dayFields(type, payload) }); return true; }
         if (type === 'varLock') { await change(binding, { id: id(), type: 'varLock', itemId: payload.itemId, lock: payload.lock === true, at: Date.now() }); return true; }
         if (type === 'varRemove') { await change(binding, { id: id(), type: 'varRemove', itemId: payload.itemId, at: Date.now() }); return true; }
         // 角色记忆：改或补记一条（记为用户写的）、删一条、名单里设常驻或不记。补记没给楼层的算在最新一层。
@@ -1632,11 +1655,13 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         if (still()) emit();
     }
 
+    const dayFields = (type, { itemId, item, event, zone }) => type === 'dayZone' ? { zone } : type === 'dayIgnore' ? { event } : { ...(itemId ? { itemId } : {}), ...(type === 'daySet' ? { item } : {}) };
+
     async function action(type, payload = {}) {
         const stamp = generation, binding = state.snapshot?.binding ? clone(state.snapshot.binding) : null;
         const page = payload.errorPage || (type === 'settings' ? payload.values?.prompts ? 'overview' : 'settings'
             : /^(story|companion|backup)/.test(type) ? type.match(/^(story|companion|backup)/)[0]
-            : /^(manage|purge|clearLocal)/.test(type) ? 'manage' : /^heart/.test(type) ? 'settings'
+            : /^day/.test(type) ? 'state' : /^(manage|purge|clearLocal)/.test(type) ? 'manage' : /^heart/.test(type) ? 'settings'
             : ['enable', 'autoSummary', 'history', 'summarizeRange', 'summarize', 'backlogChoice'].includes(type) ? 'overview' : 'memory');
         try {
             const done = await executeAction(type, payload);

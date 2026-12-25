@@ -847,6 +847,20 @@
 .ym-var-remove[data-armed] { color: var(--ym-danger, var(--ym-accent)); border-color: currentColor; }
 .ym-var-history { margin: 4px 0 2px; padding-left: 1.4em; color: var(--ym-muted); font-size: var(--ym-type-caption); line-height: 1.7; white-space: pre-wrap; }
 @media (max-width: 520px) { .ym-var-key { max-width: 40%; } .ym-var-acts .ym-button { padding: 3px 4px; } }
+/* 日子：一行里名称与日期在左，还有几天在右。 */
+.ym-day-page [hidden] { display: none !important; }
+.ym-day-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ym-day-head > .ym-rec-name { flex: none; }
+.ym-day-today { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--ym-muted); font-size: var(--ym-type-caption); }
+.ym-day-today:has(+ .ym-day-zone) { flex-shrink: 0; }
+.ym-dialog select.ym-day-zone { flex: 0 1 auto; width: auto; min-width: 0; max-width: 46%; text-overflow: ellipsis; min-height: 0; padding: 3px 6px; font-size: var(--ym-type-caption); }
+.ym-day-row { cursor: default; }
+.ym-day-head + .ym-day-row { margin-top: 6px; }
+.ym-day-body { flex: 1 1 auto; min-width: 0; }
+.ym-day-title { overflow-wrap: anywhere; }
+.ym-day-row.is-faded .ym-day-title { color: var(--ym-muted); }
+.ym-day-left { flex: none; color: var(--ym-muted); font-size: var(--ym-type-caption); font-variant-numeric: tabular-nums; }
+.ym-day-left.is-now { color: var(--ym-accent); font-weight: 600; }
 /* 状态页顶上的「变量／亲历」两个页签。 */
 /* 状态页页顶一行：最前是「变量｜亲历」两段（与搜索框同高、连成一块），然后搜索、补记。 */
 .ym-state-toolbar { align-items: center; margin-bottom: 10px; }

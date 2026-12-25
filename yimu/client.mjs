@@ -50,6 +50,8 @@ export function createApi({ fetcher = globalThis.fetch.bind(globalThis), headers
         storyResult: (binding, query) => request('story/result', { binding, request: query }),
         change: (binding, operation) => request('change', { binding, operation }),
         defaults: operation => operation === undefined ? request('defaults') : request('defaults', { operation }),
+        days: operation => request('days', operation === undefined ? {} : { operation }),
+        calendar: years => request('calendar', { years }, 40000),
         rename: (binding, newBinding) => request('rename', { binding, newBinding }),
         vectorsRead: (binding, query = {}) => request('vectors/read', { binding, request: query }, transferTimeout),
         vectorsWrite: (binding, body) => request('vectors/write', { binding, request: body }, transferTimeout),

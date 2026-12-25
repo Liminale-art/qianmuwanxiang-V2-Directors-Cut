@@ -2,7 +2,7 @@ import {readModelResponse} from '../model/qianmu-model-response.js?v=1.59.452';
 import {resolveApiRoot,sendWithAuthFallback,stProxyBody,proxyPayloadError,stBlockedPrivateAddress,redactSecrets} from '../model/qianmu-model-compat.js?v=1.59.484';
 import {assertPortableConnectionUrl} from '../../qianmu-portable-connection.js';
 import {ownFetch} from '../model/qianmu-own-fetch.js';
-import {providerMessage} from '../model/qianmu-retrieval-compat.js?v=1.59.744';
+import {providerMessage} from '../model/qianmu-retrieval-compat.js?v=1.59.745';
 
 const failure=(code,message)=>Object.assign(new Error(message),{code});
 const fail=message=>{throw failure('prose_assistant_connection',message);};

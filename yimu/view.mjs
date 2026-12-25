@@ -18,6 +18,7 @@ import { mountRetrievalView } from './retrieval-view.mjs';
 import { mountManageView } from './manage-view.mjs';
 import { mountHeartView, heartEmpty } from './heart-view.mjs';
 import { mountVariableView } from './variable-view.mjs';
+import { mountDayView } from './day-view.mjs';
 import { mountRecollectView } from './recollect-view.mjs';
 import { memoryWarmth, FADING, SUNKEN } from './decay.mjs';
 import { sourceRanges } from './budget.mjs';
@@ -695,14 +696,16 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
     // 同一页里还有「亲历」（角色记忆）。页顶一行与记忆页同样：最前是「私忆｜变量」两段切换（用户 2026-12-24：私忆在前），然后搜索、补记（对当前那一段）；
     // 两段各记各的搜索词；停在哪一段只在这次打开里记着。
     const recollectView = mountRecollectView({ document, onAction: (type, payload) => dispatch(type, payload) });
-    const stateViews = { variables: variablesView, recollect: recollectView }, stateQuery = { variables: '', recollect: '' };
+    // 日子表：故事里的与现实里的（用户 2026-12-10 采纳）。
+    const daysView = mountDayView({ document, onAction: (type, payload) => dispatch(type, payload) });
+    const stateViews = { variables: variablesView, recollect: recollectView, days: daysView }, stateQuery = { variables: '', recollect: '', days: '' };
     let stateShown = 'recollect';
     const stateBar = el('div', 'ym-memory-toolbar ym-state-toolbar');
     const stateSeg = el('div', 'ym-state-seg'); stateSeg.setAttribute('role', 'tablist'); stateSeg.setAttribute('aria-label', '状态页');
     const stateSearch = el('input'); stateSearch.type = 'search';
     const stateAdd = iconButton('补记', 'plus', () => stateViews[stateShown].add());
     const syncStateBar = () => {
-        const label = stateShown === 'variables' ? '搜索变量' : '搜索私忆';
+        const label = { variables: '搜索变量', recollect: '搜索私忆', days: '搜索日子' }[stateShown];
         stateSearch.placeholder = label; stateSearch.setAttribute('aria-label', label); stateSearch.value = stateQuery[stateShown];
         stateAdd.disabled = !stateViews[stateShown].canAdd();
     };
@@ -712,13 +715,13 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
         for (const tab of stateSeg.children) tab.setAttribute('aria-selected', String(tab.dataset.view === name));
         syncStateBar();
     };
-    for (const [name, label] of [['recollect', '私忆'], ['variables', '变量']]) {
+    for (const [name, label] of [['recollect', '私忆'], ['variables', '变量'], ['days', '日子']]) {
         const tab = el('button', 'ym-state-seg-tab', label); tab.type = 'button'; tab.dataset.view = name; tab.setAttribute('role', 'tab');
-        tab.addEventListener('click', () => showState(name)); stateSeg.append(tab);
+        tab.addEventListener('click', () => { showState(name); stateViews[name].shown?.(); }); stateSeg.append(tab);
     }
     stateSearch.addEventListener('input', () => { stateQuery[stateShown] = stateSearch.value; stateViews[stateShown].setQuery(stateSearch.value); });
     stateBar.append(stateSeg, stateSearch, stateAdd);
-    pages.get('state').append(stateBar, recollectView.element, variablesView.element); showState('recollect');
+    pages.get('state').append(stateBar, recollectView.element, variablesView.element, daysView.element); showState('recollect');
     const manage = mountManageView({ document, journal, describeSkip, backup, onNotice, onAction: (type, payload) => dispatch(type, payload) });
     pages.get('manage').append(manage.element);
     pages.get('settings').append(apiSection, interfaceCard, settings, serviceStatus);
@@ -1417,7 +1420,7 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
         story.render(state);
         companion.render(state);
         backup.render(state);
-        updateStatus(); updateControls(); updateSettings(); renderEntries(); updateOverview(); retrieval.render(state); variablesView.render(state); recollectView.render(state); syncStateBar(); updateNavigation();
+        updateStatus(); updateControls(); updateSettings(); renderEntries(); updateOverview(); retrieval.render(state); variablesView.render(state); recollectView.render(state); daysView.render(state); syncStateBar(); updateNavigation();
         if (!stageForm.hidden) updateStageRange();
         updateUsed(); updateSelection(); syncFilter(); manage.render(state); heart.update();
     }
@@ -1467,7 +1470,7 @@ export function createView({ onAction, connectionApi, journal = null, floors = (
     });
     return {
         render, open, close, isOpen: () => opened, heart,
-        destroy() { if (destroyed) return; close(); destroyed = true; scopeGeneration++; clearTimeout(settingsTimer); clearTimeout(deleteTimer); manage.destroy(); heart.destroy(); variablesView.destroy(); recollectView.destroy(); unsubscribeRetrieval(); theme.destroy(); navigation.destroy(); versionBadge.destroy(); promptView.destroy(); contextRulesView.destroy(); apiView?.destroy(); story.destroy(); backup.destroy(); retrieval.destroy(); backdrop.remove(); dialog.remove(); cards.clear(); edits.clear(); groups.clear(); },
+        destroy() { if (destroyed) return; close(); destroyed = true; scopeGeneration++; clearTimeout(settingsTimer); clearTimeout(deleteTimer); manage.destroy(); heart.destroy(); variablesView.destroy(); recollectView.destroy(); daysView.destroy(); unsubscribeRetrieval(); theme.destroy(); navigation.destroy(); versionBadge.destroy(); promptView.destroy(); contextRulesView.destroy(); apiView?.destroy(); story.destroy(); backup.destroy(); retrieval.destroy(); backdrop.remove(); dialog.remove(); cards.clear(); edits.clear(); groups.clear(); },
     };
 }
 

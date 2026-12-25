@@ -11,6 +11,8 @@ import {createVectorHandlers} from './vector-store.mjs';
 import {validateGeneratedLength} from './scene-contract.mjs';
 import {carryHeart} from './heart-contract.mjs';
 import {carryVariables} from './variable-contract.mjs';
+import {carryDays, createDaybook, validateDaybook, applyDaybookOperation} from './day-contract.mjs';
+import {CALENDAR_BATCH, inRange, parseYearTable, tableUrl, validateYear} from './calendar.mjs';
 import {carryRecollect} from './recollect-contract.mjs';
 
 const STORE_DIRECTORY = '.yimu';
@@ -65,7 +67,7 @@ function trustedPath(value, hostCwd) {
 export const chatStorageName = binding => `chat-${digest(JSON.stringify([binding.avatar, binding.file]))}.json`;
 
 // The only truth is the authenticated ST account directory. No raw chat is copied.
-export function createYimuStore({hostCwd = process.cwd(), io = fs, lockTimeoutMs = 1500} = {}) {
+export function createYimuStore({hostCwd = process.cwd(), io = fs, lockTimeoutMs = 1500, fetcher = globalThis.fetch} = {}) {
     if (!path.isAbsolute(hostCwd) || !Number.isSafeInteger(lockTimeoutMs) || lockTimeoutMs < 0 || lockTimeoutMs > 10000) {
         throw new TypeError('Invalid Yimu storage configuration');
     }
@@ -689,6 +691,49 @@ export function createYimuStore({hostCwd = process.cwd(), io = fs, lockTimeoutMs
         });
     }
 
+    // 现实里的日子与时区：账户一份，所有聊天共用。
+    async function days(request, operation) {
+        const ctx = context(request);
+        await prepare(ctx);
+        return exclusive(ctx, 'days.json', async () => {
+            const current = await readFile(ctx, 'days.json', validateDaybook, createDaybook);
+            if (operation === undefined) return {daybook: current.value};
+            const result = applyDaybookOperation(current.value, withReceipt(operation));
+            if (!equal(result.daybook, current.value)) await writeFile(ctx, 'days.json', result.daybook, current.fingerprint, validateDaybook);
+            return result;
+        });
+    }
+
+    // 历法：只取要用的年份，取到的存在账户里，以后不再联网。地址固定，只有年份随请求变。
+    const validateCalendar = value => {
+        if (value?.schema !== 1 || !value.years || typeof value.years !== 'object' || Array.isArray(value.years)) throw new Error('历法数据无效');
+        return {schema: 1, years: Object.fromEntries(Object.entries(value.years).map(([y, table]) => [y, validateYear(Number(y), table)]))};
+    };
+    const calendarRead = ctx => readFile(ctx, 'calendar.json', validateCalendar, () => ({schema: 1, years: {}}));
+    async function fetchYear(y) {
+        const response = await fetcher(tableUrl(y), {signal: AbortSignal.timeout(15000), redirect: 'error'});
+        if (!response.ok) throw new Error(`历法 ${response.status}`);
+        const bytes = await response.arrayBuffer();
+        if (bytes.byteLength > 200000) throw new Error('历法数据过大');
+        let text;
+        try { text = new TextDecoder('utf-8', {fatal: true}).decode(bytes); } catch { text = new TextDecoder('big5').decode(bytes); }
+        return parseYearTable(y, text);
+    }
+    async function calendar(request, rawYears) {
+        if (!Array.isArray(rawYears) || !rawYears.length || rawYears.length > CALENDAR_BATCH || !rawYears.every(inRange)) fail('calendar', '历法年份无效', 400);
+        const years = [...new Set(rawYears)], ctx = context(request);
+        await prepare(ctx);
+        const have = (await exclusive(ctx, 'calendar.json', () => calendarRead(ctx))).value.years;
+        const missing = years.filter(y => !have[y]), fetched = {};
+        const results = await Promise.allSettled(missing.map(async y => { fetched[y] = await fetchYear(y); }));
+        if (Object.keys(fetched).length) await exclusive(ctx, 'calendar.json', async () => {
+            const current = await calendarRead(ctx);
+            await writeFile(ctx, 'calendar.json', {schema: 1, years: {...current.value.years, ...fetched}}, current.fingerprint, validateCalendar);
+        });
+        if (results.some(item => item.status === 'rejected')) fail('calendar', '农历与节气没有取到，请稍后再试', 502);
+        return {years: Object.fromEntries(years.map(y => [y, have[y] || fetched[y]]))};
+    }
+
     async function rename(request, rawBinding, rawNewBinding) {
         const binding = normalizeStoreBinding(rawBinding), newBinding = normalizeStoreBinding(rawNewBinding), ctx = context(request);
         if (binding.avatar !== newBinding.avatar || binding.integrity !== newBinding.integrity || binding.file === newBinding.file) {
@@ -833,7 +878,7 @@ export function createYimuStore({hostCwd = process.cwd(), io = fs, lockTimeoutMs
             document.entryOrder = (from.entryOrder || []).filter(id => kept.has(id));
             const observations = (from.observations || []).filter(item => item.floor <= cutoff);
             if (observations.length) document.observations = clone(observations); else delete document.observations;
-            for (const [key, carry] of [['heart', carryHeart], ['variables', carryVariables], ['recollect', carryRecollect]]) {
+            for (const [key, carry] of [['heart', carryHeart], ['variables', carryVariables], ['recollect', carryRecollect], ['days', carryDays]]) {
                 const value = carry(from[key], cutoff);
                 if (value) document[key] = value; else delete document[key];
             }
@@ -892,6 +937,6 @@ export function createYimuStore({hostCwd = process.cwd(), io = fs, lockTimeoutMs
         }
     }
 
-    return Object.freeze({read, change, defaults, rename, recallSource, manageList, manageDelete, manageAssign, manageFollow, manageBranch, ...stories, ...backups,
+    return Object.freeze({read, change, defaults, days, rename, recallSource, manageList, manageDelete, manageAssign, manageFollow, manageBranch, calendar, ...stories, ...backups,
         vectorsRead: vectors.vectorsRead, vectorsWrite: vectors.vectorsWrite});
 }

@@ -1,8 +1,8 @@
 // Pure output contract. It checks structure and explicit empty/duplicate items,
 // not narrative truth or literary quality; those remain in the creative guidance.
 import { CREATIVE_COUNTS, CREATIVE_DETAIL_COUNTS, CREATIVE_SECTION_LABELS } from './qianmu-creative-prompts.js?v=1.59.484';
-import { ledgerItemProblem, LEDGER_INITIAL_MIN, LEDGER_STEPS_PER_RUN } from '../director/qianmu-director-ledger.js?v=1.59.744';
-import { PASTIME_CARD_TAG } from './qianmu-creative-pastime.js?v=1.59.744';
+import { ledgerItemProblem, LEDGER_INITIAL_MIN, LEDGER_STEPS_PER_RUN } from '../director/qianmu-director-ledger.js?v=1.59.745';
+import { PASTIME_CARD_TAG } from './qianmu-creative-pastime.js?v=1.59.745';
 
 // 人物的事（原此间一人／各自人间／关系暗涌）改由幕后账本 affairs 交回增量，不再是每轮重写的栏目。
 const CORE_ARRAYS = ['quests', 'chain_reactions', 'affairs'];
