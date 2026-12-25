@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
 import {storyboardFunctionSource as section} from './storyboard-form-fixture.mjs';
 
-export async function checkBookEditBrowser(page) {
-  const source=await readFile(new URL('../../qianmu-blobstore.js',import.meta.url),'utf8');
-  await page.evaluate(async({source,functions})=>{
-    window.nativeBooks=await import('data:text/javascript,'+encodeURIComponent(source));
+export async function checkBookEditBrowser(page,run=true) {
+  await page.evaluate(async({functions})=>{
+    window.nativeBooks=await import('/qianmu-blobstore.js');Object.assign(window,await import('/features/reader/qianmu-reader-bookedit-view.js'));
     window.MODULE_NAME='isolated-book-edit';window.eval(functions);
     window.prepareBookEdit=async scenario=>{
       prepareCollectionMutation();window.editScenario=scenario;window.editEntered=false;window.editResult=null;window.editFinished=false;
@@ -23,7 +21,8 @@ export async function checkBookEditBrowser(page) {
     };
     const edit=window.coreadEditBookInfo;
     window.coreadEditBookInfo=async(...args)=>{try{return await edit(...args);}finally{editFinished=true;}};
-  },{source,functions:['coreadCollectionForBook','coreadEditBookInfo'].map(section).join('\n')});
+  },{functions:['coreadCollectionForBook','coreadEditBookInfo'].map(section).join('\n')});
+  if(!run)return null;
   const results=[];
   for(const width of [320,360,430,1100])for(const scenario of ['normal','cancel','empty','missing','popup-owner','popup-page','popup-target','wait-owner','wait-delete','wait-body','failure','committed-owner']){
     await page.setViewportSize({width,height:898});await page.evaluate(s=>prepareBookEdit(s),scenario);

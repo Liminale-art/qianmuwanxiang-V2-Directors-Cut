@@ -1,6 +1,6 @@
 // 千幕 · 配音请求的共同边界：等待上限（含读完音频）、调用方取消、服务商错误原文。
 // 三家适配器（MiniMax、豆包、ElevenLabs）共用；不读写设置与界面。
-import { providerMessage } from '../model/qianmu-retrieval-compat.js?v=1.59.741';
+import { providerMessage } from '../model/qianmu-retrieval-compat.js?v=1.59.742';
 
 export const TTS_TIMEOUT_MS = 90000;
 

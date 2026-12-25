@@ -70,7 +70,9 @@ export function createQianmuAppearanceRuntime({ readSettings, readCoverAccent = 
             // Finish preference/cover reads before changing any existing surface.
             const next = current(); prune();
             const entries = [...references].map(ref => roots.get(ref.deref())).filter(Boolean);
-            const restoreScroll = captureScroll(entries);
+            // A new accent only recolours. Reading offsets would force two style passes per drag frame.
+            const recolour = preferences?.family === next.preferences.family && preferences.mode === next.preferences.mode;
+            const restoreScroll = recolour ? () => {} : captureScroll(entries);
             try { for (const entry of entries) entry.controller.setTheme(next.options); }
             finally { restoreScroll(); }
             preferences = next.preferences;

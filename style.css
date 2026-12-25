@@ -1,6 +1,6 @@
 @import url('./features/text-collection/qianmu-text-collection-floor.css');
-@import url('./features/creative/qianmu-creative-social.css?v=1.59.741');
-@import url('./features/font/qianmu-font-library.css?v=1.59.741');
+@import url('./features/creative/qianmu-creative-social.css?v=1.59.742');
+@import url('./features/font/qianmu-font-library.css?v=1.59.742');
 
 /* ============================================================
    千幕 (Qianmu)
@@ -2161,14 +2161,14 @@ html body.sd-minimal-reading #send_textarea:focus {
   color: var(--sd-text) !important;
 }
 /* 主题/强调色切换期间临时关闭千幕自绘界面的颜色过渡，避免一次切换触发约 50 处过渡动画造成的延迟感。
-   仅作用于带 [data-qm-theme] 的千幕根及其子树，ST 原生界面不受影响；属性由外观会话在 sync 和新面板挂上时置两帧。
+   仅作用于千幕根及其子树，ST 原生界面不受影响；属性由外观会话在 sync 和新面板挂上时置两帧，挂在各面板自己身上；挂 <html> 会让整页楼层重算样式。
    :is() 里那个不存在的三重 id 只为抬高优先级：胶囊开关等规则用双 id 加 !important 写了自己的过渡，低了压不住。 */
-html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm-switching),
-html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm-switching)::before,
-html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm-switching)::after,
-html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm-switching) *,
-html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm-switching) *::before,
-html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm-switching) *::after {
+:is([data-qm-theme-switching], #qm-switching#qm-switching#qm-switching),
+:is([data-qm-theme-switching], #qm-switching#qm-switching#qm-switching)::before,
+:is([data-qm-theme-switching], #qm-switching#qm-switching#qm-switching)::after,
+:is([data-qm-theme-switching], #qm-switching#qm-switching#qm-switching) *,
+:is([data-qm-theme-switching], #qm-switching#qm-switching#qm-switching) *::before,
+:is([data-qm-theme-switching], #qm-switching#qm-switching#qm-switching) *::after {
   transition: none !important;
 }
 #story-director-modal[data-qm-theme="glass"] .sd-header h2,
@@ -2341,6 +2341,7 @@ html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm
 #story-director-modal .sd-theme-custom-color > span { background: conic-gradient(#e87888, #eab76a, #91c778, #6bc9c5, #7da4e4, #b98bdd, #e87888); pointer-events: none; }
 /* Keep the native picker itself as the full hit target, including keyboard use. */
 #story-director-modal .sd-theme-menu .sd-theme-color { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0 !important; border: 0 !important; opacity: 0; cursor: pointer; }
+#story-director-modal .sd-theme-custom-color.active > span { background: var(--sd-swatch); }
 #story-director-modal .sd-theme-custom-color:focus-within > span { outline: 2px solid var(--sd-accent); outline-offset: 3px; }
 #story-director-modal .sd-theme-feedback { padding: 8px 6px 2px; font-size: .82em; color: var(--sd-text); }
 #story-director-modal .sd-theme-retry { justify-content: center; margin-top: 5px; border: 1px solid var(--sd-border) !important; }
@@ -6120,6 +6121,7 @@ html[data-qm-theme-switching] :is([data-qm-theme], #qm-switching#qm-switching#qm
 #story-director-modal .sd-reader-batch-actions[hidden], #story-director-modal :is(.sd-reader-book-check, .sd-reader-collection-check, .sd-reader-series-check)[hidden] { display: none !important; }
 .sd-reader-batch-collect, .sd-reader-batch-tag, .sd-reader-batch-delete { font-size: calc(.9em - 1px); white-space: nowrap; padding-inline: 6px; }
 :is(.sd-reader-batch-collect, .sd-reader-batch-tag, .sd-reader-batch-delete):disabled { opacity: .38; cursor: default; }
+@media (max-width: 360px) { .sd-reader-batch-actions { grid-template-columns: 36px 1fr auto 1.5fr; gap: 5px; } .sd-reader-batch-collect, .sd-reader-batch-tag, .sd-reader-batch-delete { padding-inline: 4px; } }
 /* 排序：只留小图标（去文字）·下拉仿字号菜单，宽度自适应刚够 */
 .sd-reader-sort-pick { position: relative; display: inline-flex; flex: 0 0 auto; }
 .sd-reader-sort-toggle { flex: 0 0 auto; }

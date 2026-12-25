@@ -145,15 +145,27 @@ test('scroll targets are resolved anew by the owner, so rerendered containers do
     assert.equal(scroller.scrollTop, 42); assert.equal(old.scrollTop, 60); runtime.dispose();
 });
 
+test('a new accent recolours without reading scroll offsets; a new mode keeps them', () => {
+    let value = appearance({ accent: '#123456' }), reads = 0;
+    const root = element(), runtime = createQianmuAppearanceRuntime({ readSettings: () => ({ appearance: value }) });
+    runtime.register(root, { scrollTargets: () => { reads++; return []; } }); reads = 0;
+    const before = root.style.getPropertyValue('--sd-accent');
+    value = appearance({ accent: '#b86773' }); runtime.sync();
+    assert.equal(reads, 0); assert.notEqual(root.style.getPropertyValue('--sd-accent'), before);
+    value = appearance({ accent: '#b86773', mode: value.mode === 'dark' ? 'light' : 'dark' }); runtime.sync(); assert.equal(reads, 1);
+    runtime.dispose();
+});
+
 test('host or detached scroll targets are rejected before mutating existing surfaces', () => {
     const root = element(), alien = { isConnected: true, scrollTop: 0, scrollLeft: 0 };
-    const runtime = createQianmuAppearanceRuntime({ readSettings: () => ({ appearance: appearance({}) }) });
+    let mode = 'light';
+    const runtime = createQianmuAppearanceRuntime({ readSettings: () => ({ appearance: appearance({ mode }) }) });
     assert.throws(() => runtime.register(root, { scrollTargets: [] }), TypeError);
     assert.throws(() => runtime.register(root, { scrollTargets: () => [alien] }), /belong/);
     assert.equal(root.writes, 0); assert.equal(runtime.size, 0);
     let targets = [];
     runtime.register(root, { scrollTargets: () => targets }); const writes = root.writes;
-    targets = [alien]; assert.throws(() => runtime.sync(), /belong/); assert.equal(root.writes, writes);
+    targets = [alien]; mode = 'dark'; assert.throws(() => runtime.sync(), /belong/); assert.equal(root.writes, writes);
     runtime.dispose();
 });
 

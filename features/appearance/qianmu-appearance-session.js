@@ -27,13 +27,17 @@ export function loadQianmuAppearanceStyles(document, url, { timeoutMs = 8000, sc
 }
 
 /** App-owned mount boundaries, not a document observer. Never renders or saves. */
+const SWITCHING = 'data-qm-theme-switching';
 const REPAINTED_ROLES = new Set(['hive-main', 'hive-entry', 'notes-entry']);
 export function createQianmuAppearanceSession({ readSettings, styleUrl, document = globalThis.document,
     readCoverAccent, loadStyles = () => loadQianmuAppearanceStyles(document, styleUrl),
     loadFont = family => loadQianmuAppearanceStyles(document, THEME_FONT_URLS[family], { external: true }),
     onError = () => {}, WeakReference = globalThis.WeakRef } = {}) {
     if (typeof readSettings !== 'function' || typeof loadStyles !== 'function' || typeof onError !== 'function') throw new TypeError('Appearance session callbacks are required.');
-    let ready = false, loading = null, fontLoading = null, fontFamily = '', failed = false, epoch = 0, mounted = new WeakMap();
+    let ready = false, loading = null, failed = false, epoch = 0, mounted = new WeakMap();
+    // Each family's font stylesheet stays once loaded: adding or removing @font-face rules makes the
+    // browser lay out every chat floor again, so switching back and forth must not touch them.
+    const fonts = new Map();
     // Weak ownership preserves the existing detached-portal collection behavior.
     const roots = new Set();
     const createRuntime = () => createQianmuAppearanceRuntime({
@@ -42,18 +46,18 @@ export function createQianmuAppearanceSession({ readSettings, styleUrl, document
     let runtime = createRuntime();
     // Suppress Qianmu's own color/background transitions for a couple of frames
     // around a theme/accent write, so a switch repaints in one step instead of
-    // animating ~50 properties. Scoped to <html> via an attribute; ST is untouched
-    // because the CSS rule only matches Qianmu roots. App-owned, no observer.
+    // animating ~50 properties. The flag sits on each Qianmu root, never on <html>:
+    // there it made the browser restyle every chat floor, twice per switch.
     let switchFrame = null, switchTimer = null;
-    function suppressTransitions() {
-        const node = document?.documentElement; if (!node?.setAttribute) return;
-        const view = document.defaultView;
+    const switching = new Set();
+    const clearSwitching = () => { switchFrame = null; switchTimer = null; for (const node of switching) node.removeAttribute(SWITCHING); switching.clear(); };
+    function suppressTransitions(nodes = [...roots].map(reference => reference.deref())) {
+        const view = document?.defaultView;
+        for (const node of nodes) if (node?.isConnected && !switching.has(node)) { node.setAttribute(SWITCHING, ''); switching.add(node); }
         if (switchFrame !== null) view?.cancelAnimationFrame?.(switchFrame);
         if (switchTimer !== null) clearTimeout(switchTimer);
-        node.setAttribute('data-qm-theme-switching', '');
-        const clear = () => { switchFrame = null; switchTimer = null; try { node.removeAttribute('data-qm-theme-switching'); } catch { /* detached */ } };
-        if (view?.requestAnimationFrame) switchFrame = view.requestAnimationFrame(() => { switchFrame = view.requestAnimationFrame(clear); });
-        else switchTimer = setTimeout(clear, 48);
+        if (view?.requestAnimationFrame) switchFrame = view.requestAnimationFrame(() => { switchFrame = view.requestAnimationFrame(clearSwitching); });
+        else switchTimer = setTimeout(clearSwitching, 48);
     }
     // C-28 L2: "nothing left to load" — the skin stylesheet is in, failed for good, unsupported, or the
     // family is classic (which never loads one). runtime.register() already applies the current theme to a
@@ -63,15 +67,13 @@ export function createQianmuAppearanceSession({ readSettings, styleUrl, document
     const settled = () => ready || failed || !runtime.supported || readAppearancePreferences(readSettings()).family === 'classic';
     function syncFont() {
         const family = readAppearancePreferences(readSettings()).family;
-        if (!ready || !runtime.supported || !Object.hasOwn(THEME_FONT_URLS, family)) {
-            fontLoading?.cancel(); fontLoading = null; fontFamily = ''; return;
-        }
-        if (fontLoading && fontFamily === family) return;
-        fontLoading?.cancel(); fontLoading = null; fontFamily = family;
+        for (const [name, font] of fonts) if (font.failed && name !== family) fonts.delete(name);   // a failed one is tried again on the next visit
+        if (!ready || !runtime.supported || !Object.hasOwn(THEME_FONT_URLS, family) || fonts.has(family)) return;
         // Decorative network dependency only: never delay/roll back a usable skin,
         // retry on every mount, or turn a font outage into an appearance error.
-        try { fontLoading = loadFont(family); void Promise.resolve(fontLoading.promise).catch(() => {}); }
-        catch { fontLoading = { cancel() {} }; }
+        const entry = { failed: false, cancel() {} }; fonts.set(family, entry);
+        try { const font = loadFont(family); entry.cancel = () => font.cancel(); void Promise.resolve(font.promise).then(loaded => { entry.failed = loaded !== true; }, () => { entry.failed = true; }); }
+        catch { entry.failed = true; }
     }
     function sync() {
         for (const reference of roots) {
@@ -79,8 +81,8 @@ export function createQianmuAppearanceSession({ readSettings, styleUrl, document
             if (!root) roots.delete(reference);
             else if (!root.isConnected) mounted.get(root)?.off();
         }
+        suppressTransitions();   // before the write: restoring scroll positions already forces a style pass
         runtime.sync();
-        suppressTransitions();
         syncFont();
         if (!runtime.supported || ready || failed || readAppearancePreferences(readSettings()).family === 'classic') return Promise.resolve(ready);
         if (!loading) {
@@ -115,7 +117,7 @@ export function createQianmuAppearanceSession({ readSettings, styleUrl, document
         // A new panel is styled once with its classic class tokens and its markup's default states before
         // register() writes the skin (the scroll capture alone forces that pass); without suppression its
         // colours, borders and tab weights then animate from those values for a moment on every open.
-        if (ready && readAppearancePreferences(readSettings()).family !== 'classic') suppressTransitions();
+        if (ready && readAppearancePreferences(readSettings()).family !== 'classic') suppressTransitions([root]);
         const release = runtime.register(root, { role, tone, edgeIndex,
             scrollTargets: () => [root, ...root.querySelectorAll(SCROLL_TARGETS)],
         });
@@ -164,13 +166,12 @@ export function createQianmuAppearanceSession({ readSettings, styleUrl, document
         retry() { if (failed) { failed = false; loading?.cancel(); loading = null; } return sync(); },
         reset() {
             epoch++;
-            const node = document?.documentElement, view = document?.defaultView;
+            const view = document?.defaultView;
             if (switchFrame !== null) view?.cancelAnimationFrame?.(switchFrame);
             if (switchTimer !== null) clearTimeout(switchTimer);
-            switchFrame = null; switchTimer = null;
-            try { node?.removeAttribute?.('data-qm-theme-switching'); } catch { /* detached */ }
+            clearSwitching();
             for (const reference of roots) { const root = reference.deref(); if (root) mounted.get(root)?.off(); }
-            roots.clear(); runtime.dispose(); loading?.cancel(); fontLoading?.cancel(); loading = null; fontLoading = null; fontFamily = ''; ready = false; failed = false; mounted = new WeakMap(); runtime = createRuntime();
+            roots.clear(); runtime.dispose(); loading?.cancel(); for (const font of fonts.values()) font.cancel(); fonts.clear(); loading = null; ready = false; failed = false; mounted = new WeakMap(); runtime = createRuntime();
         },
     });
 }

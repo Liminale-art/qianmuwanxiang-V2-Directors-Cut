@@ -2,6 +2,7 @@ import { readAppearancePreferences } from './qianmu-appearance-settings.js';
 import { clamp, hexRgb, rgbHex, rgbHsv, hsvRgb, COLOR_PICKER_INNER } from './qianmu-color-picker.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+const PICKER_REST_MS = 90;
 const accents = Object.freeze([['#5c79d3', '鸢蓝'], ['#7b65a7', '烟紫'], ['#527c69', '松绿'], ['#ad7950', '赭金'], ['#b86773', '蔷薇'], ['#8b584a', '陶棕']]);
 const modeIcon = mode => mode === 'dark'
     ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14a8 8 0 0 1-10-10A8.5 8.5 0 1 0 20 14Z"/></svg>'
@@ -23,7 +24,7 @@ export function renderQianmuThemeMenu(themes, selected, { settings, supported = 
         <div id="qianmu-theme-details" class="sd-theme-details" role="group" aria-label="主题颜色">
           <div class="sd-theme-classic-options" role="group" aria-label="经典颜色"${preference.family === 'classic' ? '' : ' hidden'}>${classic}</div>
           <div class="sd-theme-accent-options" role="group" aria-label="强调色"${preference.family === 'classic' ? ' hidden' : ''}>
-            <div class="sd-theme-swatches"><button type="button" class="sd-theme-opt sd-theme-mode-toggle" role="menuitem" data-appearance-mode-toggle aria-label="切换至${preference.mode === 'dark' ? '日间' : '夜间'}" title="切换至${preference.mode === 'dark' ? '日间' : '夜间'}">${modeIcon(preference.mode)}</button>${swatches}<label class="sd-theme-custom-color sd-theme-swatch${accents.some(([accent]) => accent === preference.accent) ? '' : ' active'}" title="自定强调色"><span aria-hidden="true"></span><input class="sd-theme-color" type="color" value="${preference.accent}" aria-label="自定强调色"></label></div>
+            <div class="sd-theme-swatches"><button type="button" class="sd-theme-opt sd-theme-mode-toggle" role="menuitem" data-appearance-mode-toggle aria-label="切换至${preference.mode === 'dark' ? '日间' : '夜间'}" title="切换至${preference.mode === 'dark' ? '日间' : '夜间'}">${modeIcon(preference.mode)}</button>${swatches}<label class="sd-theme-custom-color sd-theme-swatch${accents.some(([accent]) => accent === preference.accent) ? '' : ' active'}" style="--sd-swatch:${preference.accent}" title="自定强调色"><span aria-hidden="true"></span><input class="sd-theme-color" type="color" value="${preference.accent}" aria-label="自定强调色"></label></div>
             <div class="sd-theme-custom-picker" hidden aria-label="自定义强调色编辑器">
               ${COLOR_PICKER_INNER}
             </div>
@@ -47,8 +48,8 @@ export function bindQianmuThemeMenu(root, onSelect, appearance = null) {
     let disposed = false, listening = false, actionError = '', sequence = 0;
     let boundsObserver = null;
     let pickerHsv = { h: 0, s: 0, v: 1 };
-    let pickerHex = '', committedPicker = null, pendingHsv = null, pickerFrame = null, svPointer = null, svBounds = null;
-    let colorFrame = null, pendingColor = null;
+    let pickerHex = '', committedPicker = null, pendingHsv = null, pickerFrame = null, pickerTimer = null, svPointer = null, svBounds = null;
+    let colorFrame = null, pendingColor = null, menuShape = '';
     function positionMenu() {
         if (disposed || menu.hidden || !menu.style || !view || !menu.getBoundingClientRect) return;
         const shell = pick.closest?.('.sd-window') || root;
@@ -91,9 +92,15 @@ export function bindQianmuThemeMenu(root, onSelect, appearance = null) {
         view?.visualViewport?.removeEventListener('scroll', reposition);
         boundsObserver?.disconnect(); boundsObserver = null;
     }
+    // 自选圆点：选的不是现成色时就是选中的颜色，拖动中也跟着变
+    function paintCustom(hex) {
+        if (!customColor) return;
+        customColor.style.setProperty('--sd-swatch', hex);
+        customColor.classList[accents.some(([accent]) => accent === hex) ? 'remove' : 'add']('active');
+    }
     function syncPicker(hex, hsv = null) {
         if (!customPicker) return;
-        hex = hex.toLowerCase();
+        hex = hex.toLowerCase(); paintCustom(hex);
         if (hsv) pickerHsv = { ...hsv };
         else if (hex !== pickerHex) {
             const next = rgbHsv(hexRgb(hex));
@@ -140,9 +147,13 @@ export function bindQianmuThemeMenu(root, onSelect, appearance = null) {
             actionError = '颜色切换未完成，已保留原设置。'; refresh();
         }
     }
-    function flushPicker() {
+    function dropPickerWait() {
         if (pickerFrame !== null) view?.cancelAnimationFrame?.(pickerFrame);
-        pickerFrame = null;
+        if (pickerTimer !== null) view?.clearTimeout?.(pickerTimer);
+        pickerFrame = null; pickerTimer = null;
+    }
+    function flushPicker() {
+        dropPickerWait();
         const hsv = pendingHsv; pendingHsv = null;
         if (!hsv || disposed || menu.hidden || customPicker?.hidden || appearance?.read().family === 'classic') return;
         applyCustomHex(rgbHex(hsvRgb(hsv)), hsv);
@@ -150,8 +161,10 @@ export function bindQianmuThemeMenu(root, onSelect, appearance = null) {
     function updatePickerFromHsv() {
         syncPicker(rgbHex(hsvRgb(pickerHsv)), pickerHsv);
         pendingHsv = { ...pickerHsv };
-        // Immediate local feedback, at most one settings update per paint.
-        if (pickerFrame === null) {
+        // The picker and its dot follow the finger; recolouring every panel costs several frames,
+        // so that waits until the finger rests. Release flushes at once.
+        if (view?.setTimeout) { view.clearTimeout(pickerTimer); pickerTimer = view.setTimeout(flushPicker, PICKER_REST_MS); }
+        else if (pickerFrame === null) {
             if (view?.requestAnimationFrame) pickerFrame = view.requestAnimationFrame(flushPicker);
             else flushPicker();
         }
@@ -162,8 +175,7 @@ export function bindQianmuThemeMenu(root, onSelect, appearance = null) {
     }
     function cancelPicker() {
         cancelColorFrame();
-        if (pickerFrame !== null) view?.cancelAnimationFrame?.(pickerFrame);
-        pickerFrame = null; pendingHsv = null; releaseSv();
+        dropPickerWait(); pendingHsv = null; releaseSv();
         if (committedPicker) syncPicker(committedPicker.hex, committedPicker.hsv);
     }
     function updateHue() {
@@ -227,9 +239,7 @@ export function bindQianmuThemeMenu(root, onSelect, appearance = null) {
             syncPicker(preference.accent);
             committedPicker = { hex: preference.accent, hsv: { ...pickerHsv } };
         }
-        if (customColor) {
-            customColor.classList[accents.some(([accent]) => accent === preference.accent) ? 'remove' : 'add']('active');
-        }
+        if (!pendingHsv) paintCustom(preference.accent);
         if (mode) {
             const title = `切换至${preference.mode === 'dark' ? '日间' : '夜间'}`;
             mode.setAttribute('aria-label', title); mode.setAttribute('title', title);
@@ -246,7 +256,9 @@ export function bindQianmuThemeMenu(root, onSelect, appearance = null) {
         trigger.setAttribute('title', message ? `外观主题 · ${message}` : '外观主题');
         trigger.setAttribute('aria-label', message ? `外观主题：${message}` : '外观主题');
         trigger.classList[failed || actionError ? 'add' : 'remove']('has-appearance-error');
-        positionMenu();
+        // Only what changes the menu's size needs a new measurement; a colour does not.
+        const shape = JSON.stringify([preference.family, message, customPicker?.hidden]);
+        if (shape !== menuShape) { menuShape = shape; positionMenu(); }
     }
     function settle(result, request = sequence) {
         Promise.resolve(result).then(() => { if (request === sequence) refresh(true); }, () => {

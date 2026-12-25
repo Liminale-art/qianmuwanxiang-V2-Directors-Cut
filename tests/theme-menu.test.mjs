@@ -431,3 +431,15 @@ test('production rerender, allowed close and extension disposal all release menu
     const module = await readFile(new URL('../features/appearance/qianmu-theme-menu.js', import.meta.url), 'utf8');
     assert.doesNotMatch(module, /localStorage|indexedDB|fetch\(|renderModal|saveSettings|MutationObserver/);
 });
+
+test('dragging the hue moves the picker and its dot at once; the whole theme follows when the finger rests or lifts',()=>{
+    const f=colorFixture({accent:'#ff0000',source:'manual'}),timers=new Map();let id=0;const view=f.document.defaultView;
+    view.setTimeout=(fn)=>{timers.set(++id,fn);return id;};view.clearTimeout=key=>timers.delete(key);
+    for(const value of [60,120,240]){f.hue.value=String(value);f.hue.emit('input');f.frame();}
+    assert.equal(f.hex.value,'#0000ff');assert.equal(f.custom.style['--sd-swatch'],'#0000ff');assert.equal(f.custom.classList.contains('active'),true);
+    assert.equal(f.changes.length,0);assert.equal(timers.size,1,'one wait, restarted by every step');
+    [...timers.values()][0]();assert.deepEqual(f.changes.map(x=>x.accent),['#0000ff']);
+    f.hue.value='300';f.hue.emit('input');f.hue.emit('change');assert.equal(f.changes.at(-1).accent,'#ff00ff');assert.equal(timers.size,0);
+    f.menu.emit('click',{target:f.accentButton});
+    assert.equal(f.custom.classList.contains('active'),false,'a preset colour gives the rainbow back');f.dispose();
+});

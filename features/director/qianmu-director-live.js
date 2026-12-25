@@ -1,5 +1,5 @@
 import { extractJson } from '../../qianmu-storyboard-utils.js?v=1.59.456';
-import { PASTIME_CARD_TAG, splitPastimeReply, pastimeCustomCard } from '../creative/qianmu-creative-pastime.js?v=1.59.741';
+import { PASTIME_CARD_TAG, splitPastimeReply, pastimeCustomCard } from '../creative/qianmu-creative-pastime.js?v=1.59.742';
 
 const FIELDS = {
   story_status: ['命运之脉', ['title', 'summary', 'current_arc']],

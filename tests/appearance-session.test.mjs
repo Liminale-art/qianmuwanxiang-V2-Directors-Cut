@@ -28,36 +28,37 @@ function fixture(document) {
     return { session, loads, fontLoads, errors, set: value => settings = value };
 }
 
-test('a theme/accent sync flags html for two frames so Qianmu transitions are suppressed, not ST', () => {
+test('a theme/accent sync flags its own roots for two frames so Qianmu transitions are suppressed, not ST', () => {
     const html = element(), frames = []; let frameId = 0;
     const view = { requestAnimationFrame: fn => { frames.push([++frameId, fn]); return frameId; }, cancelAnimationFrame: id => { const i = frames.findIndex(([f]) => f === id); if (i >= 0) frames.splice(i, 1); } };
     const runFrame = () => { const next = frames.shift(); next?.[1](); };
     const document = { documentElement: html, defaultView: view, createElement: () => element(), head: { appendChild() {} } };
     const f = fixture(document), root = element(); f.session.mount(root);
     f.session.sync();
-    assert.equal(html.getAttribute('data-qm-theme-switching'), '', 'attribute set immediately on sync');
-    runFrame(); assert.equal(html.getAttribute('data-qm-theme-switching'), '', 'still held after one frame');
-    runFrame(); assert.equal(html.getAttribute('data-qm-theme-switching'), null, 'cleared on the second frame');
+    assert.equal(root.getAttribute('data-qm-theme-switching'), '', 'attribute set immediately on sync');
+    assert.equal(html.getAttribute('data-qm-theme-switching'), null, 'never on <html>: that restyles every chat floor');
+    runFrame(); assert.equal(root.getAttribute('data-qm-theme-switching'), '', 'still held after one frame');
+    runFrame(); assert.equal(root.getAttribute('data-qm-theme-switching'), null, 'cleared on the second frame');
     // A fresh sync re-arms and a reset clears a pending attribute.
-    f.session.sync(); assert.equal(html.getAttribute('data-qm-theme-switching'), '');
-    f.session.reset(); assert.equal(html.getAttribute('data-qm-theme-switching'), null, 'reset clears a pending switch flag');
+    f.session.sync(); assert.equal(root.getAttribute('data-qm-theme-switching'), '');
+    f.session.reset(); assert.equal(root.getAttribute('data-qm-theme-switching'), null, 'reset clears a pending switch flag');
 });
 
 test('paper and minimal fonts are opt-in, nonblocking and shared by owned portals, with local fallback on failure', async () => {
-    const f = fixture(), root = element(); f.session.mount(root); await f.session.sync();
+    const f = fixture(), root = element(), settle = () => new Promise(resolve => setImmediate(resolve)); f.session.mount(root); await f.session.sync();
     assert.equal(f.fontLoads.length, 0);
     f.set({ appearance: { ...preference, family: 'editorial' } }); const paper = f.session.sync();
-    f.loads[0].resolve(true); await paper; assert.equal(f.fontLoads.length, 1); assert.equal(f.fontLoads[0].family, 'editorial');
+    f.loads[0].resolve(true); await paper; f.fontLoads[0].resolve(true); await settle(); assert.equal(f.fontLoads.length, 1); assert.equal(f.fontLoads[0].family, 'editorial');
     f.set({ appearance: preference }); assert.equal(await f.session.sync(), true);
-    assert.equal(f.fontLoads[0].cancelled, 1); assert.equal(f.fontLoads[1].family, 'glass');
+    assert.equal(f.fontLoads[0].cancelled, 0, 'a loaded face stays: dropping it relays out every chat floor'); assert.equal(f.fontLoads[1].family, 'glass');
     assert.equal(f.fontLoads.length, 2); assert.equal(root.getAttribute('data-qm-theme'), 'glass');
     f.session.mountPortal(element()); await f.session.sync(); assert.equal(f.fontLoads.length, 2);
-    f.fontLoads[1].resolve(false); await f.session.sync(); await f.session.sync();
+    f.fontLoads[1].resolve(false); await settle(); await f.session.sync(); await f.session.sync();
     assert.equal(f.session.status, 'ready'); assert.equal(f.fontLoads.length, 2); assert.deepEqual(f.errors, []);
     f.set({ appearance: { ...preference, family: 'editorial' } }); await f.session.sync();
-    assert.equal(f.fontLoads[1].cancelled, 1); assert.equal(f.fontLoads[2].family, 'editorial'); assert.equal(root.getAttribute('data-qm-theme'), 'editorial');
-    f.set({ appearance: preference }); await f.session.sync(); assert.equal(f.fontLoads.length, 4); assert.equal(f.fontLoads[2].cancelled, 1);
-    f.session.reset(); assert.equal(f.fontLoads[3].cancelled, 1); assert.equal(root.getAttribute('data-qm-theme'), null);
+    assert.equal(f.fontLoads.length, 2, 'the paper face is still loaded'); assert.equal(root.getAttribute('data-qm-theme'), 'editorial');
+    f.set({ appearance: preference }); await f.session.sync(); assert.equal(f.fontLoads.length, 3, 'a failed face is retried on return'); assert.equal(f.fontLoads[2].family, 'glass');
+    f.session.reset(); assert.deepEqual([f.fontLoads[0].cancelled, f.fontLoads[2].cancelled], [1, 1]); assert.equal(root.getAttribute('data-qm-theme'), null);
 });
 
 test('paper stays usable through font failures and font-library disable', async () => {
@@ -69,8 +70,8 @@ test('paper stays usable through font failures and font-library disable', async 
     assert.equal(f.fontLoads.length, 1); assert.equal(pendingFont.cancelled, 0, 'font-library state does not own the paper face');
     assert.deepEqual(f.errors, []);
     f.set({ theme: 'light' }); await f.session.sync(); pendingFont.resolve(true); await Promise.resolve();
-    assert.equal(root.getAttribute('data-qm-theme'), null); assert.equal(pendingFont.cancelled, 1);
-    f.session.reset();
+    assert.equal(root.getAttribute('data-qm-theme'), null);
+    f.session.reset(); assert.equal(root.getAttribute('data-qm-theme'), null);
 });
 
 test('a late theme-font completion cannot reinstall a released theme', async () => {
@@ -82,8 +83,8 @@ test('a late theme-font completion cannot reinstall a released theme', async () 
         // stylesheet and theme attributes can make its face visible.
         pending.cancel = () => { pending.cancelled++; };
         f.set({ theme: 'light' }); await f.session.sync(); pending.resolve(true); await Promise.resolve();
-        assert.equal(pending.cancelled, 1); assert.equal(root.getAttribute('data-qm-theme'), null);
-        assert.equal(f.fontLoads.length, 1); assert.deepEqual(f.errors, []); f.session.reset();
+        assert.equal(root.getAttribute('data-qm-theme'), null);
+        assert.equal(f.fontLoads.length, 1); assert.deepEqual(f.errors, []); f.session.reset(); assert.equal(pending.cancelled, 1);
     }
 });
 
@@ -95,14 +96,14 @@ test('abandoned or failed skin loading never starts the optional minimal font', 
     }
 });
 
-test('the existing classic repaint action releases the font and can restore it after action rollback', async () => {
+test('the existing classic repaint action keeps the loaded font and can restore it after action rollback', async () => {
     const document = { createElement: () => ({ ...element(), remove() {} }), body: { appendChild() {} }, defaultView: { getComputedStyle: () => ({ getPropertyValue: () => '' }) } };
     const f = fixture(document), root = element(); root.classList = { contains: () => false };
     f.set({ appearance: preference }); f.session.mount(root); const ready = f.session.sync(); f.loads[0].resolve(true); await ready;
     f.set({ theme: 'light' }); f.session.repaintClassic();
-    assert.equal(f.fontLoads[0].cancelled, 1); assert.equal(root.getAttribute('data-qm-theme'), null);
+    assert.equal(f.fontLoads[0].cancelled, 0); assert.equal(root.getAttribute('data-qm-theme'), null);
     f.set({ appearance: preference }); f.session.repaintClassic();
-    assert.equal(f.fontLoads.length, 2); assert.equal(root.getAttribute('data-qm-theme'), 'glass'); f.session.reset();
+    assert.equal(f.fontLoads.length, 1); assert.equal(root.getAttribute('data-qm-theme'), 'glass'); f.session.reset();
 });
 
 test('font-loader exceptions and rejection never turn a usable minimal theme into an error', async () => {
@@ -420,13 +421,13 @@ test('C-28: with the classic family, mounting a root does not run a full appeara
     const f = fixture(document), first = element(), second = element();
     f.set({ theme: 'light' });   // no appearance preference → classic family
     f.session.mount(first);
-    assert.equal(html.getAttribute('data-qm-theme-switching'), null, 'registering a root: no full sync');
+    assert.equal(first.getAttribute('data-qm-theme-switching'), null, 'registering a root: no full sync');
     f.session.mount(second); f.session.mount(first);
-    assert.equal(html.getAttribute('data-qm-theme-switching'), null, 'another root / a same-signature remount: no full sync');
+    assert.equal(first.getAttribute('data-qm-theme-switching'), null, 'another root / a same-signature remount: no full sync');
     assert.equal(f.loads.length, 0, 'classic loads no stylesheet');
     // An explicit sync (theme switch) still does the full pass.
     f.session.sync();
-    assert.equal(html.getAttribute('data-qm-theme-switching'), '');
+    assert.equal(first.getAttribute('data-qm-theme-switching'), '');
     f.session.reset();
 });
 
@@ -440,12 +441,12 @@ test('a new root under a loaded skin suppresses transitions for two frames; a re
     const f = fixture(document), first = element(), second = element();
     f.set({ theme: 'light', appearance: { ...preference, family: 'editorial' } });
     const loading = f.session.mount(first) && f.session.sync(); f.loads[0].resolve(true); await loading;
-    runFrames(); assert.equal(html.getAttribute('data-qm-theme-switching'), null);
+    runFrames(); assert.equal(second.getAttribute('data-qm-theme-switching'), null);
     f.session.mount(first);
-    assert.equal(html.getAttribute('data-qm-theme-switching'), null, 'same-signature remount: nothing to repaint');
+    assert.equal(first.getAttribute('data-qm-theme-switching'), null, 'same-signature remount: nothing to repaint');
     f.session.mount(second);
     assert.equal(second.getAttribute('data-qm-theme'), 'editorial');
-    assert.equal(html.getAttribute('data-qm-theme-switching'), '', 'new root: flag set before its first themed paint');
-    runFrames(); assert.equal(html.getAttribute('data-qm-theme-switching'), null, 'cleared after two frames');
+    assert.equal(second.getAttribute('data-qm-theme-switching'), '', 'new root: flag set before its first themed paint');
+    runFrames(); assert.equal(second.getAttribute('data-qm-theme-switching'), null, 'cleared after two frames');
     f.session.reset();
 });

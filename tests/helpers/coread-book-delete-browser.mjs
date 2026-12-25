@@ -4,9 +4,9 @@ import {storyboardFunctionSource as section} from './storyboard-form-fixture.mjs
 const traces=(await readFile(new URL('../../features/reader/qianmu-reader-delete.js',import.meta.url),'utf8')).replace(/^export /gm,'').replace(/^const /gm,'var ');
 
 // Used after the shelf editor fixture creates nativeBooks in a fresh intercepted origin.
-export async function checkBookDeleteBrowser(page) {
+export async function checkBookDeleteBrowser(page,run=true) {
   await page.evaluate(functions=>{
-    window.eval(functions);
+    window.eval(functions);window.realConfirmDialog??=confirmDialog;
     const request=coreadRequestDeleteBooks;
     window.coreadRequestDeleteBooks=async(...args)=>{try{return await request(...args);}finally{deleteFinished=true;}};
     window.prepareBookDelete=async scenario=>{
@@ -21,6 +21,7 @@ export async function checkBookDeleteBrowser(page) {
       window.reader={COREAD_SLICE_SCHEMA_VERSION:3};window.coreadArchiveDialogSlices=s=>s;window.focusClockActiveLock=()=>null;
       window.accountCalls=[];window.readerChatSync={remove:async keys=>{accountCalls.push(['chat-remove',[...keys]]);return {registered:true,synced:[...keys],pending:[]};},request:()=>accountCalls.push(['chat-request'])};
       window.readerCoverSync={remove:async ids=>{accountCalls.push(['cover-remove',[...ids]]);return {registered:true,synced:[...ids],pending:[]};}};
+      window.readerNotesSync={remove:async ids=>{accountCalls.push(['notes-remove',[...ids]]);return {registered:true,synced:[...ids],pending:[]};}};
       window.coreadDropExcerptDrafts=()=>{};
       window.readerContentCache=null;window.readerAssistant=null;window.readerAssistantSessions=new Map();window.dialogGenToken=0;window.dialogAbort=null;
       for(const id of ['a','b'])await nativeBooks.putBook(id,{meta:{title:id},fullText:'Synthetic body',chapters:[{}]});
@@ -32,6 +33,7 @@ export async function checkBookDeleteBrowser(page) {
       window.deleteBefore={data:JSON.stringify(settings.coread),renders:shelfRenders};
     };
   },['coreadConfirmDelete','coreadCanDeleteBooks','coreadRequestDeleteBooks','coreadReportAccountRemoval','coreadDeleteBook'].map(section).join('\n')+'\n'+traces);
+  if(!run)return null;
   const results=[];
   const scenarios=['single-keep','single-purge','batch','cancel','confirm-owner','confirm-page','confirm-replaced','confirm-busy','save-failed','save-owner','save-dialogue','next-book'];
   for(const width of [320,360,430,1100])for(const scenario of scenarios){
@@ -61,10 +63,11 @@ export async function checkBookDeleteBrowser(page) {
     const label=width+':'+scenario,admitted=['single-keep','single-purge','batch','next-book'].includes(scenario);
     if(admitted){
       assert.equal(result.bodyA,false,label);assert.equal(result.bodyB,scenario!=='batch',label);assert.equal(result.ids.includes('a'),false,label);
-      assert.ok(result.calls.every(c=>c==='preserve'||c==='unmount'),label);
+      assert.deepEqual(result.calls,['preserve','body:a',...(scenario==='batch'?['body:b']:[])],label+' saves the open dialogue before clearing');
       assert.equal(result.saves,scenario==='batch'?2:1,label);assert.equal(result.renders,result.before.renders+1,label);
       if(scenario==='next-book')assert.match(result.notices.at(-1)[0],/1\/2.*停止/,label);
       assert.equal(result.account.filter(c=>c[0]==='cover-remove').length,scenario==='batch'?2:1,label);
+      assert.equal(result.account.filter(c=>c[0]==='notes-remove').length,scenario==='batch'?2:1,label);
       assert.equal(result.account.some(c=>c[0]==='chat-remove'),scenario==='single-purge',label);assert.equal(result.account.some(c=>c[0]==='chat-request'),scenario!=='single-purge',label);
     }else{
       assert.equal(result.data,result.before.data,label);assert.equal(result.bodyA,true,label);assert.equal(result.bodyB,true,label);

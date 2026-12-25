@@ -9,13 +9,13 @@ export async function checkCollectionDeleteBrowser(page) {
   await page.evaluate(async()=>{
     const [{createQianmuAppearanceSession},{updateAppearancePreferences}]=await Promise.all([
       import('/features/appearance/qianmu-appearance-session.js'),import('/features/appearance/qianmu-appearance-settings.js')]);
-    window.collectionDeleteAppearance=createQianmuAppearanceSession({readSettings:()=>settings,
+    prepareCollectionMutation();window.collectionDeleteAppearance=createQianmuAppearanceSession({readSettings:()=>settings,
       loadStyles:()=>({promise:Promise.resolve(true),cancel(){}}),loadFont:()=>({promise:Promise.resolve(true),cancel(){}})});
     collectionDeleteAppearance.mount(document.getElementById(MODAL_ID));
     const dissolve=coreadDissolveCollection;
     window.coreadDissolveCollection=async(...args)=>{try{return await dissolve(...args);}finally{deleteFinished=true;}};
     window.prepareCollectionDelete=async({family,mode,scenario})=>{
-      await prepareBookDelete('collection-fixture');
+      await prepareBookDelete('collection-fixture');window.confirmDialog=realConfirmDialog;
       shelfData.books.find(book=>book.id==='a').title='孤岛来信';
       shelfData.books.find(book=>book.id==='f').title='合集内书籍';
       shelfData.collections[0].name='旅途';
@@ -52,10 +52,10 @@ export async function checkCollectionDeleteBrowser(page) {
       if(family==='glass'&&mode==='light'&&width===393&&scenario==='mixed')await page.screenshot({path:fileURLToPath(new URL('glass-light-393-mixed-selection.png',qa))});
       await page.locator('.sd-reader-batch-delete').click();
     }
-    await page.locator('#shelf-popup-fixture').waitFor();
+    await page.locator('#shelf-popup-fixture').waitFor().catch(error=>{throw Error(label+' no confirmation: '+error.message);});
     const prompt=await page.locator('#shelf-popup-fixture').innerText();
-    ok(prompt.includes('确定删除')&&prompt.includes('书籍保留在书架中'),label+' same confirmation explicitly preserves collection contents');
-    if(mixed)ok(prompt.includes('孤岛来信')&&prompt.includes('正文、阅读进度和伴读对话'),label+' mixed confirmation distinguishes explicit books');
+    ok(prompt.includes('删除')&&/书籍保留在书架中|没勾选的书留在书架/.test(prompt),label+' same confirmation explicitly preserves collection contents');
+    if(mixed)ok(prompt.includes('孤岛来信')&&prompt.includes('1 条记忆')&&prompt.includes('保留记忆'),label+' mixed confirmation names the explicit book and what goes with it');
     if(family==='glass'&&mode==='light'&&width===393&&scenario==='mixed')await page.locator('#shelf-popup-fixture').screenshot({path:fileURLToPath(new URL('glass-light-393-mixed-delete-confirm.png',qa))});
     await page.evaluate(scenario=>{
       if(scenario==='mixed-profile')settings={...settings,coread:structuredClone(settings.coread)};
@@ -64,15 +64,9 @@ export async function checkCollectionDeleteBrowser(page) {
       if(scenario==='mixed-folder-change')settings.coread.collections.find(c=>c.id==='folder').name='Changed while confirming';
       window.expectedAfterInterruption=JSON.stringify(settings.coread);
     },scenario);
+    if(scenario==='mixed')await page.locator('#shelf-popup-fixture .sd-reader-delete-ask input').check();   // 保留记忆
+    if(scenario==='mixed-memory-change')await page.evaluate(()=>{settings.coread.collections.find(c=>c.id==='folder').bookIds.push('b');window.expectedAfterInterruption=JSON.stringify(settings.coread);});
     await page.locator(scenario.endsWith('-cancel')?'#shelf-popup-cancel':'#shelf-popup-ok').click();
-    if(scenario==='mixed'||scenario==='mixed-memory-change'){
-      await page.locator('#shelf-popup-fixture h3').waitFor();
-      if(scenario==='mixed-memory-change')await page.evaluate(()=>{
-        settings.coread.collections.find(c=>c.id==='folder').bookIds.push('b');
-        window.expectedAfterInterruption=JSON.stringify(settings.coread);
-      });
-      await page.locator('#shelf-popup-cancel').click(); // Explicit "保留记忆" action, not canceling the deletion.
-    }
     await page.waitForFunction(()=>deleteFinished);
     const state=await page.evaluate(async()=>({data:JSON.stringify(settings.coread),expected:expectedAfterInterruption,
       ids:settings.coread.books.map(b=>b.id),folders:settings.coread.collections.map(c=>c.id),
@@ -94,7 +88,7 @@ export async function checkCollectionDeleteBrowser(page) {
   }
   // Explicitly selecting an inner book remains distinct from implicitly selecting its collection.
   await page.evaluate(async()=>{await prepareCollectionDelete({family:'glass',mode:'light',scenario:'mixed'});window.overlapResult=null;void coreadRequestDeleteBooks(['f'],['folder']).then(result=>overlapResult=result);});
-  await page.locator('#shelf-popup-ok').click();await page.locator('#shelf-popup-fixture h3').waitFor();await page.locator('#shelf-popup-cancel').click();
+  await page.locator('#shelf-popup-ok').click();
   await page.waitForFunction(()=>overlapResult!==null);
   ok(await page.evaluate(async()=>overlapResult&&!coreadBookMeta('f')&&!shelfData.collections.some(c=>c.id==='folder')&&!await nativeBooks.getBook('f')&&!!await nativeBooks.getBook('a')),'explicit inner book deletion updates own collection guard without clearing unrelated books');
   await page.evaluate(()=>collectionDeleteAppearance.reset());
