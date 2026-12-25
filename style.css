@@ -1,6 +1,6 @@
 @import url('./features/text-collection/qianmu-text-collection-floor.css');
-@import url('./features/creative/qianmu-creative-social.css?v=1.59.734');
-@import url('./features/font/qianmu-font-library.css?v=1.59.734');
+@import url('./features/creative/qianmu-creative-social.css?v=1.59.735');
+@import url('./features/font/qianmu-font-library.css?v=1.59.735');
 
 /* ============================================================
    千幕 (Qianmu)
@@ -6560,7 +6560,7 @@ body.sd-qm-modal-open #qr--buttons { display: none !important; }
 /* 顶栏：固定不抽回 */
 .sd-reader-topbar {
   display: flex; align-items: center; gap: 4px; padding: 10px 12px; flex: 0 0 auto; z-index: 4;
-  background: color-mix(in srgb, var(--rd-bar, var(--sd-folder-head)) var(--rd-bar-keep, 100%), transparent);
+  background: var(--rd-pic-top, none) center / cover no-repeat, color-mix(in srgb, var(--rd-bar, var(--sd-folder-head)) var(--rd-bar-keep, 100%), transparent);
   padding-top: max(10px, env(safe-area-inset-top));
 }
 .sd-reader-topbar button { background: transparent; border: 0; color: var(--sd-muted); cursor: pointer; font-size: 1em; padding: 6px 9px; border-radius: 8px; flex: 0 0 auto; }
@@ -6628,7 +6628,7 @@ body.sd-qm-modal-open #qr--buttons { display: none !important; }
 .sd-reader-bottombar {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
   display: flex; align-items: stretch; padding: 6px 8px;
-  background: color-mix(in srgb, var(--rd-bar, var(--sd-folder-head)) var(--rd-bar-keep, 100%), transparent);
+  background: var(--rd-pic-bottom, none) center / cover no-repeat, color-mix(in srgb, var(--rd-bar, var(--sd-folder-head)) var(--rd-bar-keep, 100%), transparent);
   transition: transform .2s, opacity .2s;
   padding-bottom: max(6px, env(safe-area-inset-bottom));
 }
@@ -6991,6 +6991,15 @@ body.sd-qm-modal-open #qr--buttons { display: none !important; }
 .sd-reader-msg-bubble { max-width: 82%; padding: 9px 13px; border-radius: var(--rd-radius, 14px); font-size: .9em; line-height: 1.65; white-space: pre-wrap; word-break: break-word; }
 .sd-reader-msg-user .sd-reader-msg-bubble { background: var(--rd-mine, var(--sd-accent)); color: var(--rd-mine-ink, var(--sd-primary-text)); border-bottom-right-radius: min(5px, var(--rd-radius, 14px)); }
 .sd-reader-msg-friend .sd-reader-msg-bubble { background: var(--rd-friend, var(--sd-glass-weak)); color: var(--rd-friend-ink, var(--sd-text)); border: 1px solid var(--sd-hairline); border-bottom-left-radius: min(5px, var(--rd-radius, 14px)); }
+/* 主题的气泡图（九宫格：四角不变形，中间拉开）、头像与头像框。头像由样式画，地址在阅读层的 --rd-face-* 上 */
+.sd-reader-stage[data-pics~="mine"] .sd-reader-msg-user:not(.sd-reader-msg-editing) .sd-reader-msg-bubble { padding: 0; border: var(--rd-mine-pad) solid transparent; border-radius: 0; background: none; border-image: var(--rd-pic-mine) var(--rd-mine-slice) fill stretch; color: var(--rd-mine-own, var(--sd-text)); }
+.sd-reader-stage[data-pics~="friend"] .sd-reader-msg-friend:not(.sd-reader-msg-editing) .sd-reader-msg-bubble { padding: 0; border: var(--rd-friend-pad) solid transparent; border-radius: 0; background: none; border-image: var(--rd-pic-friend) var(--rd-friend-slice) fill stretch; color: var(--rd-friend-own, var(--sd-text)); }
+.sd-reader-stage[data-faces] .sd-reader-msg { --face: var(--rd-face-friend, none); --frame: var(--rd-pic-palframe, none); --frame-size: var(--rd-palframe-size, 1.3); position: relative; min-height: 38px; padding-left: 50px; }
+.sd-reader-stage[data-faces] .sd-reader-msg-user { --face: var(--rd-face-mine, none); --frame: var(--rd-pic-myframe, none); --frame-size: var(--rd-myframe-size, 1.3); padding-left: 0; padding-right: 50px; }
+.sd-reader-stage[data-faces] .sd-reader-msg::before, .sd-reader-stage[data-faces] .sd-reader-msg::after { content: ""; position: absolute; top: 0; left: 0; width: 38px; height: 38px; pointer-events: none; }
+.sd-reader-stage[data-faces] .sd-reader-msg-user::before, .sd-reader-stage[data-faces] .sd-reader-msg-user::after { left: auto; right: 0; }
+.sd-reader-stage[data-faces] .sd-reader-msg::before { border-radius: 50%; background: var(--face) center / cover no-repeat, var(--sd-glass); }
+.sd-reader-stage[data-faces] .sd-reader-msg::after { background: var(--frame) center / contain no-repeat; transform: scale(var(--frame-size)); }
 .sd-reader-chat-images { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin-bottom: 7px; }
 .sd-reader-chat-images.one { grid-template-columns: minmax(0, 1fr); }
 .sd-reader-chat-image-wrap { display: block; min-width: 0; overflow: hidden; border-radius: 9px; background: var(--sd-glass-weak); }

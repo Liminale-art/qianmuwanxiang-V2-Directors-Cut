@@ -1,4 +1,4 @@
-// 阅读主题的外观部分：强调色、栏色、对话气泡、背景图、版头、进阶样式，以及整套主题的导出导入。纯数据，不碰界面与存储。
+// 阅读主题的外观部分：强调色、栏色、对话气泡、背景图、版头、正文样式，以及整套主题的导出导入。纯数据，不碰界面与存储。
 // 主题上记成 look：只留改过的项，什么都没改就没有这个字段（默认极简）。背景图本身在本机附属仓里，这里只记它的键。
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -32,6 +32,18 @@ export const BG_FITS = Object.freeze([['cover', '铺满'], ['contain', '完整']
 export const BG_SPOTS = Object.freeze([['', '居中'], ['top', '靠上'], ['bottom', '靠下']]);
 export const BG_KEY = /^reader-theme::[\w-]{1,60}$/;
 export const RADIUS_DEFAULT = 14, CSS_LIMIT = 20000;
+// 界面上的图（look.pics）：栏的底图；气泡底图按九宫格拉（slice＝边角占图的百分之几，pad＝边框宽，十分之一字）；头像框（size＝头像的百分之几）。
+export const PIC_SLOTS = Object.freeze({ top: {}, bottom: {}, mine: { slice: [5, 45, 30], pad: [4, 40, 14] }, friend: { slice: [5, 45, 30], pad: [4, 40, 14] }, myframe: { size: [100, 180, 130] }, palframe: { size: [100, 180, 130] } });
+function normalizePics(value) {
+  const out = {};
+  if (plain(value)) for (const [slot, ranges] of Object.entries(PIC_SLOTS)) {
+    const pic = value[slot];
+    if (!plain(pic) || typeof pic.key !== 'string' || !BG_KEY.test(pic.key)) continue;
+    out[slot] = { key: pic.key };
+    for (const [name, [min, max, def]] of Object.entries(ranges)) out[slot][name] = whole(pic[name], min, max, def);
+  }
+  return Object.keys(out).length ? out : null;
+}
 
 /** 只留认得且与默认不同的项；空的返回 null。 */
 export function normalizeThemeLook(value) {
@@ -48,7 +60,9 @@ export function normalizeThemeLook(value) {
   // 章名底图：slice＝边角占图的百分之几（九宫格：四角不变形，中间拉开；0＝整张拉伸），pad＝四周留白（十分之一字）
   if (plain(value.plate) && typeof value.plate.key === 'string' && BG_KEY.test(value.plate.key)) out.plate = { key: value.plate.key, slice: whole(value.plate.slice, 0, 45, 0), pad: whole(value.plate.pad, 0, 60, 20) };
   const clear = whole(value.barClear, 0, 100, 0); if (clear) out.barClear = clear;
-  if (typeof value.css === 'string' && value.css.trim()) out.css = value.css.slice(0, CSS_LIMIT);
+  const pics = normalizePics(value.pics); if (pics) out.pics = pics;
+  if (value.faces === true) out.faces = true;   // 对话里显示头像
+  for (const key of ['css', 'skin']) if (typeof value[key] === 'string' && value[key].trim()) out[key] = value[key].slice(0, CSS_LIMIT);   // 正文样式、界面样式
   return Object.keys(out).length ? out : null;
 }
 /** 改一项；value 为空就去掉这一项。返回新的 look（可能是 null）。 */
@@ -58,7 +72,7 @@ export function patchThemeLook(look, key, value) {
   return normalizeThemeLook(next);
 }
 
-export const LOOK_VARS = Object.freeze(['--sd-accent', '--sd-primary', '--sd-primary-text', '--rd-bar', '--rd-bar-ink', '--rd-mine', '--rd-mine-ink', '--rd-friend', '--rd-friend-ink', '--rd-radius', '--rd-bar-keep']);
+export const LOOK_VARS = Object.freeze(['--sd-accent', '--sd-primary', '--sd-primary-text', '--rd-bar', '--rd-bar-ink', '--rd-mine', '--rd-mine-ink', '--rd-friend', '--rd-friend-ink', '--rd-mine-own', '--rd-friend-own', '--rd-radius', '--rd-bar-keep']);
 /** 阅读层根节点上的变量：[[名, 值]]，没改过的不写。底色换了而没挑字色时，字色自动调到看得清。 */
 export function themeLookVars(look, ink = '') {
   const v = normalizeThemeLook(look) || {}, out = [], on = (paper, base) => readableInk(paper, base || '#000000');
@@ -68,14 +82,19 @@ export function themeLookVars(look, ink = '') {
   if (v.mine || v.mineInk) out.push(['--rd-mine-ink', v.mineInk || on(v.mine, '#ffffff')]);
   if (v.friend) out.push(['--rd-friend', v.friend]);
   if (v.friend || v.friendInk) out.push(['--rd-friend-ink', v.friendInk || on(v.friend, ink)]);
+  // 气泡用图时看不见底色，字色只认自己挑的，没挑就跟正文
+  for (const who of ['mine', 'friend']) if (v[`${who}Ink`]) out.push([`--rd-${who}-own`, v[`${who}Ink`]]);
   if (v.radius !== undefined) out.push(['--rd-radius', `${v.radius}px`]);
   if (v.barClear) out.push(['--rd-bar-keep', `${100 - v.barClear}%`]);
   return out;
 }
 
-/** 主题里用到的图：[项, 键]。 */
-export const LOOK_IMAGES = Object.freeze(['bg', 'plate']);
-export const lookImageKeys = look => LOOK_IMAGES.map(slot => look?.[slot]?.key).filter(Boolean);
+/** 主题里用到的图：背景与章名底图是 look 上单独的一项，其余在 look.pics 里。 */
+export const LOOK_IMAGES = Object.freeze(['bg', 'plate', ...Object.keys(PIC_SLOTS)]);
+export const lookPicture = (look, slot) => (Object.hasOwn(PIC_SLOTS, slot) ? look?.pics?.[slot] : look?.[slot]) || null;
+/** 换一张图（或改它的几个数）；value 为空＝移除。返回新的 look。 */
+export const patchLookPicture = (look, slot, value) => (Object.hasOwn(PIC_SLOTS, slot) ? patchThemeLook(look, 'pics', { ...look?.pics, [slot]: value || null }) : patchThemeLook(look, slot, value));
+export const lookImageKeys = look => LOOK_IMAGES.map(slot => lookPicture(look, slot)?.key).filter(Boolean);
 
 /** 章名的颜色与底图，进正文的用户层。底图的地址在阅读层的 --rd-plate 上，这台设备没有这张图时只留白。 */
 export function headPlateCss(look) {
@@ -113,21 +132,40 @@ export const THEME_TEMPLATES = Object.freeze([
 
 /* ── 导出导入 ── */
 
-export const THEME_FILE_KIND = 'qianmu-reader-theme', THEME_FILE_BYTES = 12 * 1048576;
+export const THEME_FILE_KIND = 'qianmu-reader-theme', THEME_FILE_BYTES = 24 * 1048576;
 const IMAGE_DATA = /^data:image\/(?:jpeg|png|gif|webp|avif|bmp);base64,[A-Za-z0-9+/=]+$/;
-/** 主题写成一份文件；image、plate 是背景图与章名底图的 data: 地址（没有就不写）。本机的图片键不带出去。 */
-export function themeFileText(theme, image = '', plate = '') {
-  const look = normalizeThemeLook(theme.look), { key: _key, ...bg } = look?.bg || {}, { key: _plate, ...plateLook } = look?.plate || {};
+const fileField = slot => (slot === 'bg' ? 'image' : slot);   // 文件里背景图叫 image，其余与槽位同名
+/** 主题写成一份文件；pictures：{ 槽位: data: 地址 }，没有图的那一项不写。本机的图片键不带出去。 */
+export function themeFileText(theme, pictures = {}) {
+  let look = normalizeThemeLook(theme.look);
+  const files = {}, params = {};
+  for (const slot of LOOK_IMAGES) {
+    const pic = lookPicture(look, slot);
+    if (!pic) continue;
+    look = patchLookPicture(look, slot, null);
+    if (!pictures[slot]) continue;
+    const { key: _key, ...rest } = pic;
+    files[fileField(slot)] = pictures[slot]; params[slot] = rest;
+  }
+  const { bg, plate, ...pics } = params, extra = { ...(bg ? { bg } : {}), ...(plate ? { plate } : {}), ...(Object.keys(pics).length ? { pics } : {}) };
   const body = { name: theme.name, paper: theme.paper || '', ink: theme.ink || '', type: theme.type || {}, own: theme.own || [] };
-  if (look) { body.look = { ...look }; if (look.bg) { if (image) body.look.bg = bg; else delete body.look.bg; } if (look.plate) { if (plate) body.look.plate = plateLook; else delete body.look.plate; } }
-  return JSON.stringify({ kind: THEME_FILE_KIND, v: 1, theme: body, ...(look?.bg && image ? { image } : {}), ...(look?.plate && plate ? { plate } : {}) }, null, 2);
+  if (look || Object.keys(extra).length) body.look = { ...look, ...extra };
+  return JSON.stringify({ kind: THEME_FILE_KIND, v: 1, theme: body, ...files }, null, 2);
 }
-/** 读一份主题文件 → { theme, image, plate }；不是千幕主题返回 null。各项的值由主题那边再规整一遍。 */
+/** 读一份主题文件 → { theme, pictures }；不是千幕主题返回 null。各项的值由主题那边再规整一遍。 */
 export function parseThemeFile(text) {
   if (typeof text !== 'string' || text.length > THEME_FILE_BYTES * 1.5) return null;
   let data;
   try { data = JSON.parse(text); } catch (error) { if (error instanceof SyntaxError) return null; throw error; }
   if (data?.kind !== THEME_FILE_KIND || data.v !== 1 || !plain(data.theme)) return null;
-  const picture = value => (typeof value === 'string' && IMAGE_DATA.test(value) ? value : '');
-  return { theme: data.theme, image: picture(data.image), plate: picture(data.plate) };
+  const pictures = {};
+  for (const slot of LOOK_IMAGES) { const value = data[fileField(slot)]; if (typeof value === 'string' && IMAGE_DATA.test(value)) pictures[slot] = value; }
+  return { theme: data.theme, pictures };
+}
+/** 导入时把存好的图接回 look：keys＝{ 槽位: 本机键 }，没有图的那一项去掉。 */
+export function attachLookPictures(look, keys) {
+  const source = plain(look) ? look : {}, pics = {};
+  for (const slot of Object.keys(PIC_SLOTS)) if (keys[slot]) pics[slot] = { ...(plain(source.pics) ? source.pics[slot] : null), key: keys[slot] };
+  const one = slot => (keys[slot] ? { ...source[slot], key: keys[slot] } : null);
+  return normalizeThemeLook({ ...source, bg: one('bg'), plate: one('plate'), pics });
 }

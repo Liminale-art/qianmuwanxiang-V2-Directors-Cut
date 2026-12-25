@@ -11,7 +11,7 @@
 // 一项排版值从哪里读、写到哪里：主题自己带着（own 里有）→ 一律在主题上；否则看生效范围（逐项的，没有就用默认）。
 // 「主题」时取主题上的值，主题上还没有就退回全局值；写入时写到主题上。
 
-import { normalizeThemeLook, patchThemeLook, themeLookVars, readableInk, lookImageKeys } from './qianmu-reader-theme-look.js';
+import { normalizeThemeLook, patchThemeLook, patchLookPicture, themeLookVars, readableInk, lookImageKeys } from './qianmu-reader-theme-look.js';
 export { contrastRatio, readableInk, MIN_CONTRAST } from './qianmu-reader-theme-look.js';
 
 export const READER_PAPERS = Object.freeze([
@@ -278,6 +278,15 @@ export function setThemeLook(c, meta, key, value) {
   const rec = themeRecord(c, currentThemeId(c, meta));
   if (!rec) return false;
   const look = patchThemeLook(rec.look, key, value);
+  if (look) rec.look = look; else delete rec.look;
+  tidyTweaks(c);
+  return true;
+}
+/** 换当前主题的一张图，或改它的几个数；value 为空＝移除。 */
+export function setThemePicture(c, meta, slot, value) {
+  const rec = themeRecord(c, currentThemeId(c, meta));
+  if (!rec) return false;
+  const look = patchLookPicture(normalizeThemeLook(rec.look), slot, value);
   if (look) rec.look = look; else delete rec.look;
   tidyTweaks(c);
   return true;

@@ -13,7 +13,7 @@ const HEAD_ALIGNS = new Set(['start', 'center']);
 const pick = (v, ok, d) => (ok(v) ? v : d);
 /**
  * 当前生效的排版值。R3 的设置面板先按「排版生效范围」算出用户值（resolveReaderType），再从这里过一遍。
- * book：{ styled, comic, look }，styled＝新书有自己的样式；look＝主题的外观（版头与进阶样式进用户层）。
+ * book：{ styled, comic, look }，styled＝新书有自己的样式；look＝主题的外观（版头与正文样式进用户层）。
  * indent：'book'（跟随书；旧书与 TXT 是两字）或 0–4 字；headAlign：'book'｜start｜center；headSize：'book' 或正文字号的倍数。
  */
 export function readerTypography(coread = {}, book = {}) {
@@ -57,7 +57,7 @@ function fontCss(t) {
     + (head ? ['.qm-legacy :is(.qm-title,.qm-head)', '.qm-body :is(h1,h2,h3,h4,h5,h6,.qm-head)'].map(at => `${at}{font-family:${head};}${at} :where(*){font-family:inherit;}`).join('') : '');
 }
 
-// 主题的版头与进阶样式。进阶样式可能来自别人的主题文件，与书的样式过同一道净化：没有外链，够不着千幕自己的节点。
+// 主题的版头与正文样式。正文样式可能来自别人的主题文件，与书的样式过同一道净化：没有外链，够不着千幕自己的节点。
 let cleaned = { from: '', css: '' };
 function themeCss(t) {
   if (t.css && cleaned.from !== t.css) cleaned = { from: t.css, css: sanitizeBookCss(t.css) };

@@ -2,7 +2,8 @@
 // 纯函数：m 由 qianmu-reader-settings.js 的 settingsModel() 算好，esc 是转义函数。控件靠 data-act／data-item 认，事件在那边委托。
 
 import { TYPE_ITEMS, SPACING_PRESETS, typeRange, typeValueText } from './qianmu-reader-theme.js';
-import { LOOK_COLORS, HEAD_STYLES, BG_FITS, BG_SPOTS, THEME_TEMPLATES, RADIUS_DEFAULT } from './qianmu-reader-theme-look.js';
+import { LOOK_COLORS, HEAD_STYLES, BG_FITS, BG_SPOTS, THEME_TEMPLATES, RADIUS_DEFAULT, PIC_SLOTS } from './qianmu-reader-theme-look.js';
+import { SKIN_PARTS } from './qianmu-reader-skin.js';
 import { RULE_STYLES, RULE_TEMPLATES, RULE_LIMIT, ruleError } from './qianmu-reader-rules.js';
 import { COLOR_PICKER_INNER } from '../appearance/qianmu-color-picker.js';
 import { rangeFill } from '../../qianmu-touch-range.js';
@@ -72,6 +73,14 @@ const group = (title, html, extra = '') => `<section class="sd-reader-sheet-grou
 const tool = (act, fa, label, { disabled = false, armed = false } = {}) => `<button type="button" class="sd-reader-tool${armed ? ' is-armed' : ''}" data-act="${act}" data-k="t-${act}"${disabled ? ' disabled' : ''}>${icon(fa)}<span>${label}</span></button>`;
 const fileTool = (act, fa, label, accept, disabled = false) => `<label class="sd-reader-tool${disabled ? ' is-disabled' : ''}">${icon(fa)}<span>${label}</span><input type="file" class="sd-reader-native-file" data-act="${act}" data-k="t-${act}" accept="${accept}"${disabled ? ' disabled' : ''}></label>`;
 
+// 一张界面图：选图、换图、移除，有图时露出它的几个滑杆
+const PIC_RANGES = { slice: '边角', pad: '留白', size: '大小' };
+function picRows(look, slot, label) {
+  const pic = look.pics?.[slot];
+  return `<div class="sd-reader-sheet-tools"><label class="sd-reader-tool">${icon('fa-image')}<span>${label}</span><input type="file" class="sd-reader-native-file" data-act="pic-file" data-slot="${slot}" data-k="pf-${slot}" accept="image/*"></label>${pic ? `<button type="button" class="sd-reader-tool" data-act="pic-clear" data-v="${slot}" data-k="pc-${slot}" aria-label="移除${label}">${icon('fa-trash')}<span>移除</span></button>` : ''}</div>${pic ? Object.entries(PIC_SLOTS[slot]).map(([name, [min, max]]) => lookRange(`${slot}.${name}`, PIC_RANGES[name], min, max, pic[name])).join('') : ''}`;
+}
+const styleBox = (key, act, title, label, value, open, hint, esc) => `<details class="sd-reader-css"${open ? ' open' : ''}><summary data-act="css-open" data-v="${key}" data-k="${key}-open">${title}</summary><textarea data-act="${act}" data-k="${act}" spellcheck="false" rows="7" aria-label="${label}" placeholder="${hint}">${esc(value || '')}</textarea></details>`;
+
 function themePage(m, esc) {
   const t = m.theme, armed = m.armed === t.id, full = m.themes.length - m.builtinCount >= m.limit, look = m.look, bg = look.bg;
   const templates = m.newOpen && !full ? `<div class="sd-reader-tgrid sd-reader-templates">
@@ -79,14 +88,17 @@ function themePage(m, esc) {
       ${THEME_TEMPLATES.map(x => `<button type="button" class="sd-reader-tcard" data-act="new-from" data-v="${x.id}" data-k="tn-${x.id}" style="--tc-paper:${x.paper};--tc-ink:${x.ink}"><span class="sd-reader-tcard-face">文</span><small>${x.name}</small></button>`).join('')}</div>` : '';
   const own = t.builtin ? tool('reset', 'fa-rotate-left', armed ? '确认恢复' : '恢复原样', { armed })
     : tool('rename', 'fa-pen', '改名') + tool('delete', 'fa-trash', armed ? '确认删除' : '删除', { armed });
-  const background = `<div class="sd-reader-sheet-tools">${fileTool('bg-file', 'fa-image', bg ? '换一张' : '选图片', 'image/*')}${bg ? tool('bg-clear', 'fa-trash', '移除') : ''}</div>${bg ? `<div class="sd-reader-typo-row"><span>铺法</span>${seg(BG_FITS, bg.fit, v => `data-act="bg-fit" data-v="${v}" data-k="bf-${v}"`)}</div><div class="sd-reader-typo-row"><span>位置</span>${seg(BG_SPOTS, bg.at || '', v => `data-act="bg-at" data-v="${v}" data-k="ba-${v || 'mid'}"`)}</div>${lookRange('opacity', '浓淡', 5, 100, bg.opacity)}${lookRange('blur', '模糊', 0, 20, bg.blur)}` : ''}${lookRange('barClear', '栏透明', 0, 100, look.barClear || 0)}`;
+  const background = `<div class="sd-reader-sheet-tools">${fileTool('bg-file', 'fa-image', bg ? '换一张' : '选图片', 'image/*')}${bg ? tool('bg-clear', 'fa-trash', '移除') : ''}</div>${bg ? `<div class="sd-reader-typo-row"><span>铺法</span>${seg(BG_FITS, bg.fit, v => `data-act="bg-fit" data-v="${v}" data-k="bf-${v}"`)}</div><div class="sd-reader-typo-row"><span>位置</span>${seg(BG_SPOTS, bg.at || '', v => `data-act="bg-at" data-v="${v}" data-k="ba-${v || 'mid'}"`)}</div>${lookRange('opacity', '浓淡', 5, 100, bg.opacity)}${lookRange('blur', '模糊', 0, 20, bg.blur)}` : ''}`;
   const plate = look.plate, headImage = `<div class="sd-reader-sheet-tools">${fileTool('plate-file', 'fa-image', plate ? '换一张' : '章名底图', 'image/*')}${plate ? tool('plate-clear', 'fa-trash', '移除') : ''}</div>${plate ? lookRange('slice', '边角', 0, 45, plate.slice) + lookRange('pad', '留白', 0, 60, plate.pad) : ''}`;
   return `<div class="sd-reader-tgrid">${m.themes.map(x => themeCard(x, m, esc)).join('')}</div>
     <div class="sd-reader-sheet-tools">${tool('new', 'fa-plus', '新建', { disabled: full })}${own}${fileTool('theme-file', 'fa-file-import', '导入', 'application/json,.json', full)}${tool('theme-export', 'fa-file-export', '导出')}</div>${templates}
     ${group('背景', background)}
+    ${group('顶栏底栏', picRows(look, 'top', '顶栏图') + picRows(look, 'bottom', '底栏图') + lookRange('barClear', '透明', 0, 100, look.barClear || 0))}
     ${group('版头', `<div class="sd-reader-typo-row">${seg(HEAD_STYLES, look.head || '', v => `data-act="look-head" data-v="${v}" data-k="lh-${v || 'book'}"`)}</div>${headImage}`)}
-    ${group('对话气泡', LOOK_COLORS.slice(3).map(([key, label]) => colorRow(m, key, label)).join('') + lookRange('radius', '圆角', 0, 24, look.radius ?? RADIUS_DEFAULT))}
-    <details class="sd-reader-css"${m.cssOpen ? ' open' : ''}><summary data-act="css-open" data-k="css-open">进阶样式</summary><textarea data-act="look-css" data-k="look-css" spellcheck="false" rows="7" aria-label="正文 CSS" placeholder="p { }&#10;h1, h2 { }&#10;blockquote { }">${esc(look.css || '')}</textarea></details>`;
+    ${group('对话气泡', LOOK_COLORS.slice(3).map(([key, label]) => colorRow(m, key, label)).join('') + lookRange('radius', '圆角', 0, 24, look.radius ?? RADIUS_DEFAULT) + picRows(look, 'mine', '我的气泡图') + picRows(look, 'friend', '书友气泡图'))}
+    ${group('头像', look.faces ? picRows(look, 'myframe', '我的头像框') + picRows(look, 'palframe', '书友头像框') : '', `<label class="sd-reader-group-check"><input type="checkbox" data-act="look-faces" data-k="look-faces"${look.faces ? ' checked' : ''}> <span>显示</span></label>`)}
+    ${styleBox('css', 'look-css', '正文样式', '正文 CSS', look.css, m.cssOpen, 'p { }&#10;h1, h2 { }&#10;blockquote { }', esc)}
+    ${styleBox('skin', 'look-skin', '界面样式', '界面 CSS', look.skin, m.skinOpen, Object.keys(SKIN_PARTS).map(name => `.${name} { }`).join('&#10;'), esc)}`;
 }
 
 // 高亮：一条规则一行（开关、名字、颜色），点开改样式与写法

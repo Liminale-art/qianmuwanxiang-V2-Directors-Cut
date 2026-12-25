@@ -78,6 +78,7 @@
     "features/reader/qianmu-reader-marks.js",
     "features/reader/qianmu-reader-shelf.js",
     "features/reader/qianmu-reader-theme.js",
+    "features/reader/qianmu-reader-skin.js",
     "features/reader/qianmu-reader-theme-look.js",
     "features/reader/qianmu-reader-theme-files.js",
     "features/reader/qianmu-reader-rules.js",

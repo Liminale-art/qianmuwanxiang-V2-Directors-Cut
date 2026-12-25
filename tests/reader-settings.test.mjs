@@ -77,7 +77,7 @@ test('theme page and the combined colour and font page', () => {
   assert.doesNotMatch(themes, /data-act="(?:rename|delete)"/, 'built-ins cannot be renamed or deleted, only put back');
   assert.match(themes, /data-act="reset"/);
   assert.match(themes, /data-act="theme-file"[\s\S]*data-act="theme-export"/);
-  assert.match(themes, /<h4>背景<\/h4>[\s\S]*<h4>版头<\/h4>[\s\S]*<h4>对话气泡<\/h4>[\s\S]*进阶样式/);
+  assert.match(themes, /<h4>背景<\/h4>[\s\S]*<h4>顶栏底栏<\/h4>[\s\S]*<h4>版头<\/h4>[\s\S]*<h4>对话气泡<\/h4>[\s\S]*<h4>头像<\/h4>[\s\S]*正文样式[\s\S]*界面样式/);
   assert.doesNotMatch(themes, /data-act="bg-fit"|data-act="new-from"/, 'picture options and templates wait until asked');
   assert.equal((page(c, null, { sheetPage: 'theme', newOpen: true }).match(/data-act="new-from"/g) || []).length, 7, 'a copy of the current one, or six templates');
   const pictured = settings({ readerThemeTweaks: { cream: { look: { bg: { key: 'reader-theme::a', opacity: 40 }, css: '</textarea><b>' } } } });

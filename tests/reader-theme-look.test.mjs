@@ -1,8 +1,8 @@
-// 阅读主题的外观（强调色、气泡、背景图、版头、进阶样式）与整套导出导入。
+// 阅读主题的外观（强调色、气泡、背景图、版头、正文样式）与整套导出导入。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { headPlateCss, normalizeThemeLook, patchThemeLook, themeLookVars, headStyleCss, themeFileText, parseThemeFile, HEAD_STYLES, CSS_LIMIT, THEME_TEMPLATES, readableInk, contrastRatio } from '../features/reader/qianmu-reader-theme-look.js';
-import { TYPE_DEFAULTS, setThemeLook, readerLookOf, readerPaperVars, createReaderTheme, addReaderTheme, resetBuiltinTheme, usedThemeImages, currentTheme, writeReaderType, setTypeScope, readerThemeList } from '../features/reader/qianmu-reader-theme.js';
+import { attachLookPictures, lookImageKeys, headPlateCss, normalizeThemeLook, patchThemeLook, themeLookVars, headStyleCss, themeFileText, parseThemeFile, HEAD_STYLES, CSS_LIMIT, THEME_TEMPLATES, readableInk, contrastRatio } from '../features/reader/qianmu-reader-theme-look.js';
+import { TYPE_DEFAULTS, setThemePicture, setThemeLook, readerLookOf, readerPaperVars, createReaderTheme, addReaderTheme, resetBuiltinTheme, usedThemeImages, currentTheme, writeReaderType, setTypeScope, readerThemeList } from '../features/reader/qianmu-reader-theme.js';
 
 const settings = (extra = {}) => ({ ...TYPE_DEFAULTS, readerPaper: 'cream', readerThemes: [], readerThemeTweaks: {}, books: [], ...extra });
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
@@ -46,10 +46,10 @@ test('a new theme carries the look of the current one; resetting a built-in clea
 test('export and import carry the whole theme, not the local picture key; foreign files are refused', () => {
   const c = settings();
   setThemeLook(c, null, 'accent', '#445566'); setThemeLook(c, null, 'bg', { key: 'reader-theme::pic', blur: 3 });
-  const text = themeFileText(currentTheme(c, null), PNG);
+  const text = themeFileText(currentTheme(c, null), { bg: PNG });
   assert.doesNotMatch(text, /reader-theme::/);
-  const { theme, image } = parseThemeFile(text);
-  assert.equal(image, PNG);
+  const { theme, pictures } = parseThemeFile(text);
+  assert.deepEqual(pictures, { bg: PNG });
   assert.equal(theme.look.bg.blur, 3);
   const d = settings({ readerPaper: 'white' });
   assert.equal(addReaderTheme(d, { ...theme, look: { ...theme.look, bg: { ...theme.look.bg, key: 'reader-theme::new' } } }, 'in'), 'in');
@@ -58,7 +58,7 @@ test('export and import carry the whole theme, not the local picture key; foreig
   assert.equal(readerThemeList(d).at(-1).name, '米黄 2', 'a clashing name gets a number');
   assert.equal(parseThemeFile(themeFileText(currentTheme(c, null))).theme.look.bg, undefined, 'no picture, no background');
   for (const bad of ['', '{', '[]', 'null', '{"kind":"other","v":1,"theme":{}}', JSON.stringify({ kind: 'qianmu-reader-theme', v: 1 })]) assert.equal(parseThemeFile(bad), null);
-  assert.equal(parseThemeFile(JSON.stringify({ kind: 'qianmu-reader-theme', v: 1, theme: {}, image: 'data:image/svg+xml;base64,AAAA' })).image, '');
+  assert.equal(parseThemeFile(JSON.stringify({ kind: 'qianmu-reader-theme', v: 1, theme: {}, image: 'data:image/svg+xml;base64,AAAA' })).pictures.bg, undefined);
 });
 
 test('chapter plate, title colour, bar transparency and picture position are part of a theme and travel with its file', () => {
@@ -72,8 +72,34 @@ test('chapter plate, title colour, bar transparency and picture position are par
   assert.match(headPlateCss({ plate: { key: 'reader-theme::p' } }), /100% 100% no-repeat/); assert.equal(headPlateCss(null), '');
   assert.match(readerPaperVars(c, null), /--rd-bar-keep:60%/);
   assert.deepEqual([...usedThemeImages(c)].sort(), ['reader-theme::b', 'reader-theme::p']);
-  const text = themeFileText(currentTheme(c, null), PNG, PNG); assert.doesNotMatch(text, /reader-theme::/);
-  const file = parseThemeFile(text); assert.equal(file.plate, PNG); assert.deepEqual(file.theme.look.plate, { slice: 45, pad: 25 });
-  assert.equal(parseThemeFile(themeFileText(currentTheme(c, null), PNG)).theme.look.plate, undefined);
+  const text = themeFileText(currentTheme(c, null), { bg: PNG, plate: PNG }); assert.doesNotMatch(text, /reader-theme::/);
+  const file = parseThemeFile(text); assert.equal(file.pictures.plate, PNG); assert.deepEqual(file.theme.look.plate, { slice: 45, pad: 25 });
+  assert.equal(parseThemeFile(themeFileText(currentTheme(c, null), { bg: PNG })).theme.look.plate, undefined);
   writeReaderType(c, null, 'padTop', 12); assert.match(readerPaperVars(c, null), /--rd-pad-top:12vh/);
+});
+
+test('bar, bubble and avatar-frame pictures, faces and interface CSS belong to a theme and come back from its file', () => {
+  const c = settings();
+  setThemePicture(c, null, 'mine', { key: 'reader-theme::m', slice: 99 }); setThemePicture(c, null, 'top', { key: 'reader-theme::t' }); setThemePicture(c, null, 'palframe', { key: 'https://x' });
+  setThemeLook(c, null, 'faces', true); setThemeLook(c, null, 'skin', '.topbar{color:#123456}');
+  const look = readerLookOf(c, null);
+  assert.deepEqual(look, { pics: { top: { key: 'reader-theme::t' }, mine: { key: 'reader-theme::m', slice: 45, pad: 14 } }, faces: true, skin: '.topbar{color:#123456}' });
+  assert.deepEqual([...usedThemeImages(c)].sort(), ['reader-theme::m', 'reader-theme::t']);
+  const text = themeFileText(currentTheme(c, null), { mine: PNG }); assert.doesNotMatch(text, /reader-theme::/);
+  const file = parseThemeFile(text); assert.deepEqual(file.pictures, { mine: PNG });
+  const back = attachLookPictures(file.theme.look, { mine: 'reader-theme::n' });
+  assert.deepEqual(back, { pics: { mine: { key: 'reader-theme::n', slice: 45, pad: 14 } }, faces: true, skin: '.topbar{color:#123456}' }, 'a picture missing from the file is simply absent');
+  assert.deepEqual(lookImageKeys(back), ['reader-theme::n']);
+  assert.equal(attachLookPictures({ pics: { mine: { slice: 9 } } }, {}), null);
+  setThemePicture(c, null, 'mine', null); setThemePicture(c, null, 'top', null); assert.equal(readerLookOf(c, null).pics, undefined);
+});
+
+test('both bubble text colours can be chosen and travel with the theme file; a picture bubble only follows a chosen one', () => {
+  const c = settings();
+  setThemeLook(c, null, 'mineInk', '#123456'); setThemeLook(c, null, 'friendInk', '#654321');
+  const vars = Object.fromEntries(themeLookVars(readerLookOf(c, null)));
+  assert.equal(vars['--rd-mine-ink'], '#123456'); assert.equal(vars['--rd-mine-own'], '#123456'); assert.equal(vars['--rd-friend-ink'], '#654321'); assert.equal(vars['--rd-friend-own'], '#654321');
+  const { look } = parseThemeFile(themeFileText(currentTheme(c, null))).theme;
+  assert.equal(look.mineInk, '#123456'); assert.equal(look.friendInk, '#654321');
+  assert.equal(Object.fromEntries(themeLookVars({ mine: '#000000' }))['--rd-mine-own'], undefined);
 });
