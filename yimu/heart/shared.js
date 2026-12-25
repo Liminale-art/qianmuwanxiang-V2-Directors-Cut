@@ -61,7 +61,8 @@ function busyEntry(entry) {
 function busyMark(rmButton) {
     rmButton.disabled = true; rmButton.setAttribute?.('data-busy', ''); rmButton.setAttribute?.('aria-label', '处理中');
     const box = rmButton.parentElement;
-    busyEntry(box?.classList?.contains('ym-acts') ? box.parentElement : box);
+    const holder = box?.classList?.contains('ym-acts') ? box.parentElement : box;
+    busyEntry(holder?.classList?.contains('basis') ? holder.parentElement : holder);
 }
 function busyPaint() {
     if (typeof document.querySelectorAll !== 'function') return;
@@ -408,11 +409,11 @@ window.yimuRender = raw => {
     for (const lane of Object.values(YM.lanes)) if (!lane.anchor) { lane.anchor = dayStart(Date.now()); lane.month = lane.anchor; }
     repaint();
 };
-// 从心脏开场接过来时：停在最近写下心迹（kind 为 impressions 时是最近有动静的存照）的那一天
+// 从心脏开场接过来时：停在最近写下心迹（kind 为 impressions 时是最近有动静的存照）的那个月
 window.yimuFocusLatest = (kind = 'thoughts') => {
     const at = Math.max(...(YM.raw[kind] || []).map(item => item.at).filter(Number.isFinite));
     if (!Number.isFinite(at)) return;
-    const lane = YM.lanes.notes; lane.mode = 'day'; lane.anchor = dayStart(at); lane.month = lane.anchor; YM.open = false; resetLimits('notes'); repaint();
+    const lane = YM.lanes.notes; lane.mode = 'month'; lane.anchor = dayStart(at); lane.month = lane.anchor; YM.open = false; resetLimits('notes'); repaint();
 };
 // 告诉外面可以交数据了（不等字体文件下完）
 tell('ready');

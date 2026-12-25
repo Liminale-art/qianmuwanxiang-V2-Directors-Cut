@@ -1,7 +1,7 @@
 // 阅读主题的外观（强调色、气泡、背景图、版头、进阶样式）与整套导出导入。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeThemeLook, patchThemeLook, themeLookVars, headStyleCss, themeFileText, parseThemeFile, HEAD_STYLES, CSS_LIMIT, THEME_TEMPLATES, readableInk, contrastRatio } from '../features/reader/qianmu-reader-theme-look.js';
+import { headPlateCss, normalizeThemeLook, patchThemeLook, themeLookVars, headStyleCss, themeFileText, parseThemeFile, HEAD_STYLES, CSS_LIMIT, THEME_TEMPLATES, readableInk, contrastRatio } from '../features/reader/qianmu-reader-theme-look.js';
 import { TYPE_DEFAULTS, setThemeLook, readerLookOf, readerPaperVars, createReaderTheme, addReaderTheme, resetBuiltinTheme, usedThemeImages, currentTheme, writeReaderType, setTypeScope, readerThemeList } from '../features/reader/qianmu-reader-theme.js';
 
 const settings = (extra = {}) => ({ ...TYPE_DEFAULTS, readerPaper: 'cream', readerThemes: [], readerThemeTweaks: {}, books: [], ...extra });
@@ -59,4 +59,21 @@ test('export and import carry the whole theme, not the local picture key; foreig
   assert.equal(parseThemeFile(themeFileText(currentTheme(c, null))).theme.look.bg, undefined, 'no picture, no background');
   for (const bad of ['', '{', '[]', 'null', '{"kind":"other","v":1,"theme":{}}', JSON.stringify({ kind: 'qianmu-reader-theme', v: 1 })]) assert.equal(parseThemeFile(bad), null);
   assert.equal(parseThemeFile(JSON.stringify({ kind: 'qianmu-reader-theme', v: 1, theme: {}, image: 'data:image/svg+xml;base64,AAAA' })).image, '');
+});
+
+test('chapter plate, title colour, bar transparency and picture position are part of a theme and travel with its file', () => {
+  const c = settings();
+  setThemeLook(c, null, 'plate', { key: 'reader-theme::p', slice: 90, pad: 25 }); setThemeLook(c, null, 'headInk', '#334455'); setThemeLook(c, null, 'barClear', 40);
+  setThemeLook(c, null, 'bg', { key: 'reader-theme::b', at: 'top' });
+  const look = readerLookOf(c, null);
+  assert.deepEqual(look.plate, { key: 'reader-theme::p', slice: 45, pad: 25 }); assert.equal(look.bg.at, 'top');
+  assert.equal(normalizeThemeLook({ bg: { key: 'reader-theme::b', at: 'left;}' } }).bg.at, undefined); assert.equal(normalizeThemeLook({ plate: { key: 'http://x' }, barClear: 0 }), null);
+  assert.match(headPlateCss(look), /color:#334455 !important/); assert.match(headPlateCss(look), /border:2\.5em solid transparent;border-image:var\(--rd-plate,none\) 45% fill/);
+  assert.match(headPlateCss({ plate: { key: 'reader-theme::p' } }), /100% 100% no-repeat/); assert.equal(headPlateCss(null), '');
+  assert.match(readerPaperVars(c, null), /--rd-bar-keep:60%/);
+  assert.deepEqual([...usedThemeImages(c)].sort(), ['reader-theme::b', 'reader-theme::p']);
+  const text = themeFileText(currentTheme(c, null), PNG, PNG); assert.doesNotMatch(text, /reader-theme::/);
+  const file = parseThemeFile(text); assert.equal(file.plate, PNG); assert.deepEqual(file.theme.look.plate, { slice: 45, pad: 25 });
+  assert.equal(parseThemeFile(themeFileText(currentTheme(c, null), PNG)).theme.look.plate, undefined);
+  writeReaderType(c, null, 'padTop', 12); assert.match(readerPaperVars(c, null), /--rd-pad-top:12vh/);
 });

@@ -22,7 +22,7 @@ import {
   pickReaderTheme, setThemeColor, resetThemeColors, createReaderTheme, renameReaderTheme, deleteReaderTheme,
   setThemeLook, readerLookOf, readerStageVars, addReaderTheme, resetBuiltinTheme, exportableTheme, usedThemeImages, spacingPresetOf, SPACING_PRESETS, TYPE_ITEMS, THEME_LIMIT, READER_PAPERS, typeItem, typeRange, typeValueText,
 } from './qianmu-reader-theme.js';
-import { LOOK_COLORS, LOOK_VARS, THEME_TEMPLATES, themeFileText, parseThemeFile, THEME_FILE_BYTES } from './qianmu-reader-theme-look.js';
+import { LOOK_COLORS, LOOK_VARS, LOOK_IMAGES, lookImageKeys, THEME_TEMPLATES, themeFileText, parseThemeFile, THEME_FILE_BYTES } from './qianmu-reader-theme-look.js';
 import { noteMode } from './qianmu-reader-page-notes.js';
 import { normalizeReaderRules, RULE_TEMPLATES, ruleError } from './qianmu-reader-rules.js';
 import { prepareThemeImage, saveThemeImage, blobToDataUrl, dataUrlToBlob, themeImageUrl } from './qianmu-reader-theme-files.js';
@@ -35,7 +35,7 @@ const PAGE_IDS = new Set(SHEET_PAGES.map(([id]) => id));
 // 字体库的字体来源：整个页面共用一份（每次重建外壳都会重新绑定，不每次另取一份）。
 let sharedFonts = null;
 // 外观的几种颜色此刻实际是什么（没改过的从界面上量）
-const SHOWN_VARS = { accent: 'var(--sd-accent)', bar: 'var(--rd-bar, var(--sd-folder-head))', mine: 'var(--rd-mine, var(--sd-accent))', mineInk: 'var(--rd-mine-ink, var(--sd-primary-text))', friend: 'var(--rd-friend, var(--sd-card))', friendInk: 'var(--rd-friend-ink, var(--sd-text))' };
+const SHOWN_VARS = { accent: 'var(--sd-accent)', bar: 'var(--rd-bar, var(--sd-folder-head))', headInk: 'currentColor', mine: 'var(--rd-mine, var(--sd-accent))', mineInk: 'var(--rd-mine-ink, var(--sd-primary-text))', friend: 'var(--rd-friend, var(--sd-card))', friendInk: 'var(--rd-friend-ink, var(--sd-text))' };
 const LOOK_KEYS = new Set(LOOK_COLORS.map(([key]) => key));
 const SHEET_W = 360, PHONE = '(max-width: 640px)';
 /** 设置窗的位置与不透明度（coread.readerSheet，很小）：{ opacity, x?, y? }，拖过才有位置。 */
@@ -93,7 +93,7 @@ export function bindReaderSettings(stageRoot, host) {
     .then(provider => { fonts = sharedFonts = provider || null; return fonts; }, error => { host.warn('reader fonts: provider', error); return null; });
   void fontsReady.then(provider => {
     if (!provider) return;
-    const t = resolveReaderType(c(), meta()), keys = [t.bodyFont, t.quoteFont].filter(key => key && !fontLoaded(key));
+    const t = resolveReaderType(c(), meta()), keys = [t.bodyFont, t.quoteFont, t.headFont].filter(key => key && !fontLoaded(key));
     if (!keys.length) { if (ui.sheetOpen) repaint(); return; }
     void Promise.all(keys.map(key => loadReaderFont(key, provider))).then(done => { if (done.some(Boolean)) host.apply({ type: true }); if (ui.sheetOpen) repaint(); });
   });
@@ -134,14 +134,14 @@ export function bindReaderSettings(stageRoot, host) {
 
   function snapshot() {
     const t = resolveReaderType(c(), meta()), look = readerLookOf(c(), meta());
-    return { type: JSON.stringify({ ...t, contentWidthRem: 0, writingMode: 0, head: look?.head, css: look?.css }), layout: `${c().readerMode}|${t.writingMode}`, width: t.contentWidthRem, paper: `${currentThemeId(c(), meta())}|${JSON.stringify(readerStageVars(c(), meta()))}|${JSON.stringify(look?.bg || '')}` };
+    return { type: JSON.stringify({ ...t, contentWidthRem: 0, writingMode: 0, padTop: 0, padBottom: 0, head: look?.head, css: look?.css, headInk: look?.headInk, plate: look?.plate }), layout: `${c().readerMode}|${t.writingMode}`, width: t.contentWidthRem, paper: `${currentThemeId(c(), meta())}|${JSON.stringify(readerStageVars(c(), meta()))}|${JSON.stringify([look?.bg, look?.plate?.key])}` };
   }
   function applyPaper() {
     const tone = readerPaperOf(c(), meta());
     if (tone) stage.dataset.paper = tone.id; else delete stage.dataset.paper;
-    for (const name of ['--rd-paper', '--rd-ink', ...LOOK_VARS]) stage.style.removeProperty(name);
+    for (const name of ['--rd-paper', '--rd-ink', '--rd-pad-top', '--rd-pad-bottom', ...LOOK_VARS]) stage.style.removeProperty(name);
     for (const [name, value] of readerStageVars(c(), meta())) stage.style.setProperty(name, value);
-    void applyBackground();
+    void applyBackground(); void applyPlate();
   }
   // 背景图垫在正文下面；这台设备上没有这张图就只剩纸色
   async function applyBackground() {
@@ -150,10 +150,19 @@ export function bindReaderSettings(stageRoot, host) {
     try { url = await themeImageUrl(host.images, bg?.key || ''); } catch (error) { host.warn('reader theme image', error); }
     if (!stageRoot.isConnected || (readerLookOf(c(), meta())?.bg?.key || '') !== (bg?.key || '')) return;
     if (!url) { delete stage.dataset.bg; stage.style.removeProperty('--rd-bg'); return; }
-    stage.dataset.bg = bg.fit;
+    stage.dataset.bg = bg.fit; stage.style.setProperty('--rd-bg-at', bg.at || 'center');
     stage.style.setProperty('--rd-bg', `url("${url}")`); stage.style.setProperty('--rd-bg-alpha', String(bg.opacity / 100)); stage.style.setProperty('--rd-bg-blur', `${bg.blur}px`);
   }
+  // 章名底图：地址挂在阅读层上，正文的样式自己来取
+  async function applyPlate() {
+    const now = () => readerLookOf(c(), meta())?.plate?.key || '', key = now();
+    let url = '';
+    try { url = await themeImageUrl(host.images, key, 'plate'); } catch (error) { host.warn('reader theme image', error); }
+    if (!stageRoot.isConnected || now() !== key) return;
+    if (url) stage.style.setProperty('--rd-plate', `url("${url}")`); else stage.style.removeProperty('--rd-plate');
+  }
   if (readerLookOf(c(), meta())?.bg) void applyBackground();
+  if (readerLookOf(c(), meta())?.plate) void applyPlate();
   function applyWidth(w) {
     const article = stageRoot.querySelector('.sd-reader-article'), bodyEl = stageRoot.querySelector('.sd-reader-body');
     if (article) article.style.maxWidth = `${w}rem`;
@@ -305,25 +314,26 @@ export function bindReaderSettings(stageRoot, host) {
     if (!(from ? addReaderTheme(c(), from) : createReaderTheme(c(), meta()))) { host.toast(`主题最多 ${THEME_LIMIT} 套。`, 'warning'); return; }
     ui.newOpen = false; commit();
   }
-  async function pickBackground(file) {
+  async function pickBackground(file, slot = 'bg') {
     const blob = await prepareThemeImage(file);
     if (!blob) { host.toast('这张图片读不出来，换一张试试。', 'warning'); return; }
-    const key = await saveThemeImage(host.images, blob), old = readerLookOf(c(), meta())?.bg;
-    setThemeLook(c(), meta(), 'bg', { opacity: 35, blur: 0, fit: 'cover', ...old, key });
+    const key = await saveThemeImage(host.images, blob), old = readerLookOf(c(), meta())?.[slot];
+    setThemeLook(c(), meta(), slot, { ...(slot === 'bg' ? { opacity: 35, blur: 0, fit: 'cover' } : {}), ...old, key });
     commit(); dropImage(old?.key);
   }
   async function exportTheme() {
-    const theme = exportableTheme(c(), meta()), blob = theme.look?.bg ? await host.images.get(theme.look.bg.key) : null;
-    const text = themeFileText(theme, blob ? await blobToDataUrl(blob) : '');
+    const theme = exportableTheme(c(), meta()), pictures = [];
+    for (const slot of LOOK_IMAGES) { const key = theme.look?.[slot]?.key, blob = key ? await host.images.get(key) : null; pictures.push(blob ? await blobToDataUrl(blob) : ''); }
+    const text = themeFileText(theme, ...pictures);
     host.download(new Blob([text], { type: 'application/json' }), `千幕阅读主题-${theme.name.replace(/[\\/:*?"<>|]/g, '_')}.json`);
   }
   async function importTheme(file) {
     const parsed = file.size <= THEME_FILE_BYTES * 1.5 ? parseThemeFile(await file.text()) : null;
     if (!parsed) { host.toast('这不是千幕的阅读主题文件。', 'warning'); return; }
-    const { theme, image } = parsed, blob = image ? await prepareThemeImage(dataUrlToBlob(image)) : null;
-    const key = blob ? await saveThemeImage(host.images, blob) : '';
-    const look = theme.look && typeof theme.look === 'object' ? { ...theme.look, bg: key ? { ...theme.look.bg, key } : null } : null;
-    if (!addReaderTheme(c(), { ...theme, look })) { host.toast(`主题最多 ${THEME_LIMIT} 套。`, 'warning'); dropImage(key); return; }
+    const { theme, image, plate } = parsed, keep = async url => { const blob = url ? await prepareThemeImage(dataUrlToBlob(url)) : null; return blob ? saveThemeImage(host.images, blob) : ''; };
+    const key = await keep(image), plateKey = await keep(plate);
+    const look = theme.look && typeof theme.look === 'object' ? { ...theme.look, bg: key ? { ...theme.look.bg, key } : null, plate: plateKey ? { ...theme.look.plate, key: plateKey } : null } : null;
+    if (!addReaderTheme(c(), { ...theme, look })) { host.toast(`主题最多 ${THEME_LIMIT} 套。`, 'warning'); dropImage(key); dropImage(plateKey); return; }
     commit();
   }
   const run = (job, message) => { void job.catch(error => { host.warn('reader theme', error); host.toast(message, 'error'); }); };
@@ -331,9 +341,8 @@ export function bindReaderSettings(stageRoot, host) {
     const cc = c(), m = meta(), theme = currentTheme(cc, m);
     if (act === 'reset') {
       if (!arm(theme.id)) return;
-      const key = theme.look?.bg?.key;
       resetBuiltinTheme(cc, m);
-      commit(); dropImage(key);
+      commit(); lookImageKeys(theme.look).forEach(dropImage);
       return;
     }
     if (theme.builtin) return;
@@ -345,9 +354,8 @@ export function bindReaderSettings(stageRoot, host) {
     }
     if (act === 'delete') {
       if (!arm(theme.id)) return;
-      const key = theme.look?.bg?.key;
       deleteReaderTheme(cc, theme.id);
-      commit(); dropImage(key);
+      commit(); lookImageKeys(theme.look).forEach(dropImage);
     }
   }
 
@@ -400,6 +408,8 @@ export function bindReaderSettings(stageRoot, host) {
       case 'look-head': setThemeLook(cc, m, 'head', v); commit(); break;
       case 'look-clear': setThemeLook(cc, m, v, ''); ui.colorOpen = ''; commit(); break;
       case 'bg-fit': setThemeLook(cc, m, 'bg', { ...readerLookOf(cc, m)?.bg, fit: v }); commit(); break;
+      case 'bg-at': setThemeLook(cc, m, 'bg', { ...readerLookOf(cc, m)?.bg, at: v }); commit(); break;
+      case 'plate-clear': { const key = readerLookOf(cc, m)?.plate?.key; setThemeLook(cc, m, 'plate', ''); commit(); dropImage(key); break; }
       case 'bg-clear': { const key = readerLookOf(cc, m)?.bg?.key; setThemeLook(cc, m, 'bg', ''); commit(); dropImage(key); break; }
       case 'css-open': ui.cssOpen = !el.parentElement.open; break;
       case 'color-open': ui.colorOpen = ui.colorOpen === v ? '' : v; repaint(); break;
@@ -424,7 +434,8 @@ export function bindReaderSettings(stageRoot, host) {
       commit({ paint: false, live: true });
     } else if (el.dataset.act === 'look-range') {
       const key = el.dataset.key, value = Number(el.value);
-      if (key === 'radius') setThemeLook(cc, m, 'radius', value); else setThemeLook(cc, m, 'bg', { ...readerLookOf(cc, m)?.bg, [key]: value });
+      if (key === 'radius' || key === 'barClear') setThemeLook(cc, m, key, value);
+      else { const slot = key === 'slice' || key === 'pad' ? 'plate' : 'bg'; setThemeLook(cc, m, slot, { ...readerLookOf(cc, m)?.[slot], [key]: value }); }
       body.querySelector(`[data-look-val="${key}"]`).textContent = String(value);
       commit({ paint: false, live: true });
     } else if (el.dataset.act === 'comic-range') {
@@ -445,6 +456,7 @@ export function bindReaderSettings(stageRoot, host) {
     if (el.type === 'file') {
       const file = el.files?.[0]; el.value = '';
       if (file && el.dataset.act === 'bg-file') run(pickBackground(file), '图片没能存下。');
+      else if (file && el.dataset.act === 'plate-file') run(pickBackground(file, 'plate'), '图片没能存下。');
       else if (file && el.dataset.act === 'theme-file') run(importTheme(file), '主题没能导入。');
     } else if (el.dataset.act === 'rule-on') patchRule(el.dataset.id, { on: el.checked }, { paint: false });
     else if (el.dataset.act === 'rule-name') patchRule(el.dataset.id, { name: el.value });

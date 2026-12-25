@@ -26,9 +26,10 @@ export function readableInk(paper, ink, min = MIN_CONTRAST) {
   return toward;
 }
 
-export const LOOK_COLORS = Object.freeze([['accent', '强调色'], ['bar', '顶栏底栏'], ['mine', '我的气泡'], ['mineInk', '我的字色'], ['friend', '书友气泡'], ['friendInk', '书友字色']]);
+export const LOOK_COLORS = Object.freeze([['accent', '强调色'], ['bar', '顶栏底栏'], ['headInk', '标题色'], ['mine', '我的气泡'], ['mineInk', '我的字色'], ['friend', '书友气泡'], ['friendInk', '书友字色']]);
 export const HEAD_STYLES = Object.freeze([['', '跟随书'], ['line', '下划线'], ['rules', '双线'], ['side', '侧线'], ['dots', '圆点']]);
 export const BG_FITS = Object.freeze([['cover', '铺满'], ['contain', '完整'], ['tile', '平铺']]);
+export const BG_SPOTS = Object.freeze([['', '居中'], ['top', '靠上'], ['bottom', '靠下']]);
 export const BG_KEY = /^reader-theme::[\w-]{1,60}$/;
 export const RADIUS_DEFAULT = 14, CSS_LIMIT = 20000;
 
@@ -42,7 +43,11 @@ export function normalizeThemeLook(value) {
   if (value.head && HEAD_STYLES.some(([id]) => id === value.head)) out.head = value.head;
   if (plain(value.bg) && typeof value.bg.key === 'string' && BG_KEY.test(value.bg.key)) {
     out.bg = { key: value.bg.key, opacity: whole(value.bg.opacity, 5, 100, 100), blur: whole(value.bg.blur, 0, 20, 0), fit: BG_FITS.some(([id]) => id === value.bg.fit) ? value.bg.fit : 'cover' };
+    if (BG_SPOTS.some(([id]) => id && id === value.bg.at)) out.bg.at = value.bg.at;
   }
+  // 章名底图：slice＝边角占图的百分之几（九宫格：四角不变形，中间拉开；0＝整张拉伸），pad＝四周留白（十分之一字）
+  if (plain(value.plate) && typeof value.plate.key === 'string' && BG_KEY.test(value.plate.key)) out.plate = { key: value.plate.key, slice: whole(value.plate.slice, 0, 45, 0), pad: whole(value.plate.pad, 0, 60, 20) };
+  const clear = whole(value.barClear, 0, 100, 0); if (clear) out.barClear = clear;
   if (typeof value.css === 'string' && value.css.trim()) out.css = value.css.slice(0, CSS_LIMIT);
   return Object.keys(out).length ? out : null;
 }
@@ -53,7 +58,7 @@ export function patchThemeLook(look, key, value) {
   return normalizeThemeLook(next);
 }
 
-export const LOOK_VARS = Object.freeze(['--sd-accent', '--sd-primary', '--sd-primary-text', '--rd-bar', '--rd-bar-ink', '--rd-mine', '--rd-mine-ink', '--rd-friend', '--rd-friend-ink', '--rd-radius']);
+export const LOOK_VARS = Object.freeze(['--sd-accent', '--sd-primary', '--sd-primary-text', '--rd-bar', '--rd-bar-ink', '--rd-mine', '--rd-mine-ink', '--rd-friend', '--rd-friend-ink', '--rd-radius', '--rd-bar-keep']);
 /** 阅读层根节点上的变量：[[名, 值]]，没改过的不写。底色换了而没挑字色时，字色自动调到看得清。 */
 export function themeLookVars(look, ink = '') {
   const v = normalizeThemeLook(look) || {}, out = [], on = (paper, base) => readableInk(paper, base || '#000000');
@@ -64,12 +69,28 @@ export function themeLookVars(look, ink = '') {
   if (v.friend) out.push(['--rd-friend', v.friend]);
   if (v.friend || v.friendInk) out.push(['--rd-friend-ink', v.friendInk || on(v.friend, ink)]);
   if (v.radius !== undefined) out.push(['--rd-radius', `${v.radius}px`]);
+  if (v.barClear) out.push(['--rd-bar-keep', `${100 - v.barClear}%`]);
   return out;
+}
+
+/** 主题里用到的图：[项, 键]。 */
+export const LOOK_IMAGES = Object.freeze(['bg', 'plate']);
+export const lookImageKeys = look => LOOK_IMAGES.map(slot => look?.[slot]?.key).filter(Boolean);
+
+/** 章名的颜色与底图，进正文的用户层。底图的地址在阅读层的 --rd-plate 上，这台设备没有这张图时只留白。 */
+export function headPlateCss(look) {
+  const target = ':is(.qm-legacy :is(.qm-title,.qm-head),.qm-body :where(h1,h2,.qm-head))', v = normalizeThemeLook(look) || {};
+  let css = v.headInk ? `${target}{color:${v.headInk} !important;}` : '';
+  if (v.plate) {
+    const pad = `${v.plate.pad / 10}em`;
+    css += `${target}{box-sizing:border-box;text-indent:0;${v.plate.slice ? `border:${pad} solid transparent;border-image:var(--rd-plate,none) ${v.plate.slice}% fill stretch;` : `padding:${pad};background:var(--rd-plate,none) center/100% 100% no-repeat !important;`}}`;
+  }
+  return css;
 }
 
 /** 版头（章名）的样子，进正文的用户层。跟随书时为空串。 */
 export function headStyleCss(head) {
-  const target = ':is(.qm-legacy .qm-title,.qm-body :where(h1,h2,.qm-head))', line = 'color-mix(in srgb,currentColor 32%,transparent)';
+  const target = ':is(.qm-legacy :is(.qm-title,.qm-head),.qm-body :where(h1,h2,.qm-head))', line = 'color-mix(in srgb,currentColor 32%,transparent)';
   if (head === 'line') return `${target}{padding-bottom:.5em;border-bottom:1px solid ${line};}`;
   if (head === 'rules') return `${target}{padding-block:.5em;border-block:1px solid ${line};}`;
   if (head === 'side') return `${target}{padding-inline-start:.6em;border-inline-start:3px solid var(--sd-accent,currentColor);}`;
@@ -94,18 +115,19 @@ export const THEME_TEMPLATES = Object.freeze([
 
 export const THEME_FILE_KIND = 'qianmu-reader-theme', THEME_FILE_BYTES = 12 * 1048576;
 const IMAGE_DATA = /^data:image\/(?:jpeg|png|gif|webp|avif|bmp);base64,[A-Za-z0-9+/=]+$/;
-/** 主题写成一份文件；image 是背景图的 data: 地址（没有就不写）。本机的图片键不带出去。 */
-export function themeFileText(theme, image = '') {
-  const look = normalizeThemeLook(theme.look), { key: _key, ...bg } = look?.bg || {};
+/** 主题写成一份文件；image、plate 是背景图与章名底图的 data: 地址（没有就不写）。本机的图片键不带出去。 */
+export function themeFileText(theme, image = '', plate = '') {
+  const look = normalizeThemeLook(theme.look), { key: _key, ...bg } = look?.bg || {}, { key: _plate, ...plateLook } = look?.plate || {};
   const body = { name: theme.name, paper: theme.paper || '', ink: theme.ink || '', type: theme.type || {}, own: theme.own || [] };
-  if (look) { body.look = { ...look }; if (look.bg) { if (image) body.look.bg = bg; else delete body.look.bg; } }
-  return JSON.stringify({ kind: THEME_FILE_KIND, v: 1, theme: body, ...(look?.bg && image ? { image } : {}) }, null, 2);
+  if (look) { body.look = { ...look }; if (look.bg) { if (image) body.look.bg = bg; else delete body.look.bg; } if (look.plate) { if (plate) body.look.plate = plateLook; else delete body.look.plate; } }
+  return JSON.stringify({ kind: THEME_FILE_KIND, v: 1, theme: body, ...(look?.bg && image ? { image } : {}), ...(look?.plate && plate ? { plate } : {}) }, null, 2);
 }
-/** 读一份主题文件 → { theme, image }；不是千幕主题返回 null。各项的值由主题那边再规整一遍。 */
+/** 读一份主题文件 → { theme, image, plate }；不是千幕主题返回 null。各项的值由主题那边再规整一遍。 */
 export function parseThemeFile(text) {
   if (typeof text !== 'string' || text.length > THEME_FILE_BYTES * 1.5) return null;
   let data;
   try { data = JSON.parse(text); } catch (error) { if (error instanceof SyntaxError) return null; throw error; }
   if (data?.kind !== THEME_FILE_KIND || data.v !== 1 || !plain(data.theme)) return null;
-  return { theme: data.theme, image: typeof data.image === 'string' && IMAGE_DATA.test(data.image) ? data.image : '' };
+  const picture = value => (typeof value === 'string' && IMAGE_DATA.test(value) ? value : '');
+  return { theme: data.theme, image: picture(data.image), plate: picture(data.plate) };
 }

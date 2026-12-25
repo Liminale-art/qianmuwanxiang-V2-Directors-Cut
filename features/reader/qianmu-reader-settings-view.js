@@ -2,7 +2,7 @@
 // 纯函数：m 由 qianmu-reader-settings.js 的 settingsModel() 算好，esc 是转义函数。控件靠 data-act／data-item 认，事件在那边委托。
 
 import { TYPE_ITEMS, SPACING_PRESETS, typeRange, typeValueText } from './qianmu-reader-theme.js';
-import { LOOK_COLORS, HEAD_STYLES, BG_FITS, THEME_TEMPLATES, RADIUS_DEFAULT } from './qianmu-reader-theme-look.js';
+import { LOOK_COLORS, HEAD_STYLES, BG_FITS, BG_SPOTS, THEME_TEMPLATES, RADIUS_DEFAULT } from './qianmu-reader-theme-look.js';
 import { RULE_STYLES, RULE_TEMPLATES, RULE_LIMIT, ruleError } from './qianmu-reader-rules.js';
 import { COLOR_PICKER_INNER } from '../appearance/qianmu-color-picker.js';
 import { rangeFill } from '../../qianmu-touch-range.js';
@@ -79,12 +79,13 @@ function themePage(m, esc) {
       ${THEME_TEMPLATES.map(x => `<button type="button" class="sd-reader-tcard" data-act="new-from" data-v="${x.id}" data-k="tn-${x.id}" style="--tc-paper:${x.paper};--tc-ink:${x.ink}"><span class="sd-reader-tcard-face">文</span><small>${x.name}</small></button>`).join('')}</div>` : '';
   const own = t.builtin ? tool('reset', 'fa-rotate-left', armed ? '确认恢复' : '恢复原样', { armed })
     : tool('rename', 'fa-pen', '改名') + tool('delete', 'fa-trash', armed ? '确认删除' : '删除', { armed });
-  const background = `<div class="sd-reader-sheet-tools">${fileTool('bg-file', 'fa-image', bg ? '换一张' : '选图片', 'image/*')}${bg ? tool('bg-clear', 'fa-trash', '移除') : ''}</div>${bg ? `<div class="sd-reader-typo-row"><span>铺法</span>${seg(BG_FITS, bg.fit, v => `data-act="bg-fit" data-v="${v}" data-k="bf-${v}"`)}</div>${lookRange('opacity', '浓淡', 5, 100, bg.opacity)}${lookRange('blur', '模糊', 0, 20, bg.blur)}` : ''}`;
+  const background = `<div class="sd-reader-sheet-tools">${fileTool('bg-file', 'fa-image', bg ? '换一张' : '选图片', 'image/*')}${bg ? tool('bg-clear', 'fa-trash', '移除') : ''}</div>${bg ? `<div class="sd-reader-typo-row"><span>铺法</span>${seg(BG_FITS, bg.fit, v => `data-act="bg-fit" data-v="${v}" data-k="bf-${v}"`)}</div><div class="sd-reader-typo-row"><span>位置</span>${seg(BG_SPOTS, bg.at || '', v => `data-act="bg-at" data-v="${v}" data-k="ba-${v || 'mid'}"`)}</div>${lookRange('opacity', '浓淡', 5, 100, bg.opacity)}${lookRange('blur', '模糊', 0, 20, bg.blur)}` : ''}${lookRange('barClear', '栏透明', 0, 100, look.barClear || 0)}`;
+  const plate = look.plate, headImage = `<div class="sd-reader-sheet-tools">${fileTool('plate-file', 'fa-image', plate ? '换一张' : '章名底图', 'image/*')}${plate ? tool('plate-clear', 'fa-trash', '移除') : ''}</div>${plate ? lookRange('slice', '边角', 0, 45, plate.slice) + lookRange('pad', '留白', 0, 60, plate.pad) : ''}`;
   return `<div class="sd-reader-tgrid">${m.themes.map(x => themeCard(x, m, esc)).join('')}</div>
     <div class="sd-reader-sheet-tools">${tool('new', 'fa-plus', '新建', { disabled: full })}${own}${fileTool('theme-file', 'fa-file-import', '导入', 'application/json,.json', full)}${tool('theme-export', 'fa-file-export', '导出')}</div>${templates}
     ${group('背景', background)}
-    ${group('版头', `<div class="sd-reader-typo-row">${seg(HEAD_STYLES, look.head || '', v => `data-act="look-head" data-v="${v}" data-k="lh-${v || 'book'}"`)}</div>`)}
-    ${group('对话气泡', LOOK_COLORS.slice(2).map(([key, label]) => colorRow(m, key, label)).join('') + lookRange('radius', '圆角', 0, 24, look.radius ?? RADIUS_DEFAULT))}
+    ${group('版头', `<div class="sd-reader-typo-row">${seg(HEAD_STYLES, look.head || '', v => `data-act="look-head" data-v="${v}" data-k="lh-${v || 'book'}"`)}</div>${headImage}`)}
+    ${group('对话气泡', LOOK_COLORS.slice(3).map(([key, label]) => colorRow(m, key, label)).join('') + lookRange('radius', '圆角', 0, 24, look.radius ?? RADIUS_DEFAULT))}
     <details class="sd-reader-css"${m.cssOpen ? ' open' : ''}><summary data-act="css-open" data-k="css-open">进阶样式</summary><textarea data-act="look-css" data-k="look-css" spellcheck="false" rows="7" aria-label="正文 CSS" placeholder="p { }&#10;h1, h2 { }&#10;blockquote { }">${esc(look.css || '')}</textarea></details>`;
 }
 
@@ -107,8 +108,8 @@ function rulesGroup(m, esc) {
 
 function colorPage(m, esc) {
   const reset = m.theme.builtin && m.theme.tweaked ? `<button type="button" class="sd-reader-preset-custom" data-act="color-reset" data-k="k-reset" title="恢复原色" aria-label="恢复原色">${icon('fa-rotate-left')}</button>` : '';
-  return `${group(`配色 · ${esc(m.theme.name)}`, colorRow(m, 'paper', '纸色') + colorRow(m, 'ink', '字色') + LOOK_COLORS.slice(0, 2).map(([key, label]) => colorRow(m, key, label)).join(''), reset)}
-    ${group('字体', fontRow(m, esc, 'bodyFont') + fontRow(m, esc, 'quoteFont'))}
+  return `${group(`配色 · ${esc(m.theme.name)}`, colorRow(m, 'paper', '纸色') + colorRow(m, 'ink', '字色') + LOOK_COLORS.slice(0, 3).map(([key, label]) => colorRow(m, key, label)).join(''), reset)}
+    ${group('字体', fontRow(m, esc, 'bodyFont') + fontRow(m, esc, 'quoteFont') + fontRow(m, esc, 'headFont'))}
     ${rulesGroup(m, esc)}`;
 }
 

@@ -273,7 +273,7 @@ test('whole chain: the summary picks 印象 and the chronicle; the main model wr
     // 同一层重新生成：再要一次；这一层上一次写下的那条先撤回，只认最后留下的回复（编号指向的正是被撤回的那条，所以记成新的一条）。
     const id = doc.heart.impressions[0].id;
     const again = await f.round('swipe', `她只是点了点头。\n<忆幕之存照 对象="小满" 把握="渐朗" 沿用="${id}">她不是不饿，是在等我。</忆幕之存照>`);
-    assert.ok(again.includes('<忆幕之存照 对象=') && again.includes(id), '已有印象带着编号给主模型');
+    assert.ok(again.includes('<忆幕之存照 对象=') && again.includes('她嘴上说不饿，其实一直在等我先动筷子。') && !again.includes(id) && !again.includes('沿用='), '已有存照给主模型看，但不给编号、不让改写');
     doc = await f.read();
     assert.deepEqual(doc.heart.impressions.map(item => [item.text, item.sure, item.traces]), [['她不是不饿，是在等我。', 2, undefined]], '重随：上一次的那条撤回（连同它引的印象），只留这一次的');
     assert.equal(heartData(f.controller.state).loose.length, 1, '撤回后那条印象回到印象一栏');

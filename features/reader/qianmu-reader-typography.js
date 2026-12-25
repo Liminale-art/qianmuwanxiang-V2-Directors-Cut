@@ -4,7 +4,7 @@
 
 import { PAGE_NOTES_CSS } from './qianmu-reader-page-notes.js';
 import { readerFontStack } from './qianmu-reader-fonts.js';
-import { headStyleCss } from './qianmu-reader-theme-look.js';
+import { headStyleCss, headPlateCss } from './qianmu-reader-theme-look.js';
 import { sanitizeBookCss } from './qianmu-reader-css.js';
 
 const clamp = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
@@ -29,10 +29,12 @@ export function readerTypography(coread = {}, book = {}) {
     headSize: coread.headSize !== 'book' && coread.headSize != null && Number.isFinite(headSize) ? clamp(headSize, 1, 3, 1.5) : 'book',
     bodyFont: typeof coread.bodyFont === 'string' ? coread.bodyFont : '',
     quoteFont: typeof coread.quoteFont === 'string' ? coread.quoteFont : '',
+    headFont: typeof coread.headFont === 'string' ? coread.headFont : '',
     styled: !!book.styled,
     comic: !!book.comic,
     head: book.look?.head || '',
     css: book.look?.css || '',
+    plate: headPlateCss(book.look),
   };
 }
 
@@ -49,16 +51,17 @@ export const needsAligned = t => !!t && (!!t.justify || t.indent !== 'book');
  * 跟随千幕（空）时不写：外层的字体（字体库或界面字体）照常传进来，书自带的字体照常用。字体库的字体还没注册好时也先不写。
  */
 function fontCss(t) {
-  const body = readerFontStack(t.bodyFont), quote = readerFontStack(t.quoteFont);
+  const body = readerFontStack(t.bodyFont), quote = readerFontStack(t.quoteFont), head = readerFontStack(t.headFont);
   return (body ? `.qm-book-root{font-family:${body};}.qm-html,.qm-body,.qm-body :where(*):not(.qm-q, .qm-q *){font-family:inherit;}` : '')
-    + (quote ? `.qm-q{font-family:${quote};}.qm-q :where(*){font-family:inherit;}` : '');
+    + (quote ? `.qm-q{font-family:${quote};}.qm-q :where(*){font-family:inherit;}` : '')
+    + (head ? ['.qm-legacy :is(.qm-title,.qm-head)', '.qm-body :is(h1,h2,h3,h4,h5,h6,.qm-head)'].map(at => `${at}{font-family:${head};}${at} :where(*){font-family:inherit;}`).join('') : '');
 }
 
 // 主题的版头与进阶样式。进阶样式可能来自别人的主题文件，与书的样式过同一道净化：没有外链，够不着千幕自己的节点。
 let cleaned = { from: '', css: '' };
 function themeCss(t) {
   if (t.css && cleaned.from !== t.css) cleaned = { from: t.css, css: sanitizeBookCss(t.css) };
-  return headStyleCss(t.head) + (t.css ? cleaned.css : '');
+  return headStyleCss(t.head) + (t.plate || '') + (t.css ? cleaned.css : '');
 }
 
 /** 用户覆盖层（qm-user）。 */
@@ -69,7 +72,7 @@ export function typographyCss(t) {
   const vars = `.qm-book-root{--qm-fs:${fs};--qm-lh:${lh};--qm-para:${para};}`;
   // 旧书、TXT 与新书里排不出原样的单元（.qm-legacy）：没有书的样式，每一项直接用用户值（与从前的阅读页相同）
   const legacy = `.qm-legacy p{margin:0 0 var(--qm-para);text-indent:${indent === 'book' ? 2 : indent}em;line-height:var(--qm-lh);text-align:${t.justify ? 'justify' : 'left'};${ls ? `letter-spacing:${ls}em;` : ''}}`
-    + (headAlign || headSize ? `.qm-legacy .qm-title{${headAlign ? `text-align:${headAlign};` : ''}${headSize ? `font-size:calc(var(--qm-fs) * ${headSize});` : ''}}` : '');
+    + (headAlign || headSize ? `.qm-legacy :is(.qm-title,.qm-head){${headAlign ? `text-align:${headAlign};text-indent:0;` : ''}${headSize ? `font-size:calc(var(--qm-fs) * ${headSize});` : ''}}` : '');
   if (!t.styled) return `@layer qm-user{${vars}${legacy}${fontCss(t)}${themeCss(t)}}`;
   return `@layer qm-user{${vars}${legacy}`
     + '.qm-body{font-size:var(--qm-fs);}'

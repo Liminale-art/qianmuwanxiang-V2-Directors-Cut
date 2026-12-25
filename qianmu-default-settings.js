@@ -217,7 +217,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
     indent: 'book',                 // 缩进：book（跟随书）| 0–4 字
     headAlign: 'book',              // 标题对齐：book | start | center
     headSize: 'book',               // 标题字号：book | 正文字号的倍数
-    bodyFont: '', quoteFont: '',    // 阅读页字体：空＝跟随千幕
+    bodyFont: '', quoteFont: '', headFont: '',    // 阅读页字体：空＝跟随千幕
+    padTop: 0, padBottom: 0,        // 给主题底图让出的上下留白（屏高的百分之几）
     contentWidthRem: 42,            // 正文宽度（rem，滑动条 28–66）
     justify: false,                 // 两端对齐
     readerMode: 'paged',            // 阅读方式：paged（分页，点两侧翻页）| scroll

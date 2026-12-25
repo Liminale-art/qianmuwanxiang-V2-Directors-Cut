@@ -33,14 +33,18 @@ export function dataUrlToBlob(url) {
   return new Blob([bytes], { type: url.slice(5, url.indexOf(';')) });
 }
 
-// 正在显示的那张背景图：外壳重建时沿用同一个地址，换图才释放旧的。
-let shown = { key: '', url: '' };
-/** 背景图的显示地址；这台设备上没有这张图时是空串。 */
-export async function themeImageUrl(images, key) {
+// 正在显示的背景图与章名底图（按项各一张）：外壳重建时沿用同一个地址，换图才释放旧的。
+const showing = new Map();
+/** 一张主题图的显示地址；这台设备上没有这张图时是空串。 */
+export async function themeImageUrl(images, key, slot = 'bg') {
+  if (!showing.has(slot)) showing.set(slot, { key: '', url: '' });
+  let shown = showing.get(slot);
   if (shown.key === key) return shown.url;
   const blob = key ? await safeImageBlob(await images.get(key)) : null;
+  shown = showing.get(slot);
   if (shown.key === key) return shown.url;
   if (shown.url) URL.revokeObjectURL(shown.url);
   shown = { key, url: blob ? URL.createObjectURL(blob) : '' };
+  showing.set(slot, shown);
   return shown.url;
 }

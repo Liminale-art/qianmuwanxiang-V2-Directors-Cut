@@ -38,7 +38,7 @@ section[hidden] { display: none; }
 .slip.in { opacity: 1; transform: none; }
 .slip .no { position: absolute; right: -8px; top: -14px; font-size: 96px; line-height: 1; color: var(--wash); font-family: Georgia, "Times New Roman", serif; font-style: italic; user-select: none; z-index: 0; }
 .slip .who { font-family: var(--hand); font-size: 11px; letter-spacing: .3em; color: var(--faint); position: relative; }
-.slip p.say { position: relative; margin: 10px 0 14px; font-size: 22px; line-height: 1.55; max-width: 13em; }
+.slip p.say { position: relative; margin: 10px 0 14px; font-size: 16px; line-height: 1.85; max-width: 18em; }
 .slip:nth-child(even) p.say { margin-left: auto; text-align: right; }
 .slip p.say em { font-style: normal; background: linear-gradient(transparent 62%, color-mix(in srgb, var(--red) 28%, transparent) 62%); }
 .sure { display: inline-block; font-size: 13px; padding: 3px 9px; border: 1px solid currentColor; transform: rotate(-4deg); letter-spacing: .2em; }
@@ -49,6 +49,9 @@ section[hidden] { display: none; }
 .days i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--faint); }
 .days i.on { background: var(--ink); border-color: var(--ink); }
 .slip button.why { all: unset; cursor: pointer; display: block; margin-top: 12px; font-family: var(--hand); font-size: 11px; color: var(--faint); letter-spacing: .12em; }
+.slip .ym-stale-note { display: flex; position: relative; }
+.slip .basis { position: relative; display: flex; align-items: center; }
+.slip .basis > .ym-acts { position: static; margin-left: auto; }
 .slip:nth-child(even) button.why { text-align: right; }
 .proof { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .6s cubic-bezier(.2,.7,.2,1); }
 .proof > div { overflow: hidden; }
@@ -83,8 +86,9 @@ body.ym-arriving :is(.ymbar, .pin, .chips, .end, .slip .no, .slip .sure, .slip .
 .knot:nth-of-type(odd) { margin-left: 26%; }
 .knot .about { font-family: var(--hand); font-size: 11px; letter-spacing: .3em; color: var(--red); }
 .knot .when { font-family: var(--hand); font-size: 11px; color: var(--faint); margin-left: 8px; }
-.knot p { margin: 8px 0 0; font-size: 18px; line-height: 1.85; }
-.knot p.first::first-letter { font-size: 2.4em; float: left; line-height: .95; padding-right: 6px; color: var(--red); }
+.knot p { margin: 8px 0 0; font-size: 16px; line-height: 1.85; }
+/* 首字占满两行：字框高＝两行行高（3.7em），字号＝两行字面的总高（1.85em 行距＋1em 字面），上下都与正文字面对齐 */
+.knot p.first::first-letter { font-size: 2.85em; float: left; line-height: 1.295; margin: 0; padding: 0 .12em 0 0; color: var(--red); }
 .knot .before { margin-top: 12px; padding-left: 12px; border-left: 1px solid var(--red); font-size: 14px; color: var(--faint); line-height: 1.7; }
 .knot .before s { text-decoration-color: var(--red); }
 .chips { margin-bottom: 120px !important; }
@@ -232,9 +236,9 @@ document.fonts?.addEventListener?.('loadingdone', relayout);
 // —— 心脏开场 ——
 // 开场放着的时候，这一页先在底下备好：停在心迹、最近写下心迹的那天、页顶；每排一次就把屏幕上每条心迹（谁、何时、每个字的中心与字号）
 // 和红线的位置交给开场，点开后的字就落在这里它们真正的位置。开场落定后接过来：心迹已经在了，两股的相位接着开场那一刻走。
-// 一段字里每个字在屏幕上的中心与字号（首字下沉的那个字大 2.4 倍）；屏幕下缘以下的不要
+// 一段字里每个字在屏幕上的中心与字号（首字下沉的那个字按它自己的字号）；屏幕下缘以下的不要
 function charsOf(say, cap) {
-  const H = innerHeight, size = parseFloat(getComputedStyle(say).fontSize) || 18, chars = [], range = document.createRange(), walk = document.createTreeWalker(say, NodeFilter.SHOW_TEXT);
+  const H = innerHeight, size = parseFloat(getComputedStyle(say).fontSize) || 16, capSize = parseFloat(getComputedStyle(say, '::first-letter').fontSize) || size * 2.85, chars = [], range = document.createRange(), walk = document.createTreeWalker(say, NodeFilter.SHOW_TEXT);
   let first = cap;
   for (let node = walk.nextNode(); node; node = walk.nextNode()) for (let i = 0; i < node.data.length;) {
     const ch = String.fromCodePoint(node.data.codePointAt(i)), next = i + ch.length;
@@ -242,7 +246,7 @@ function charsOf(say, cap) {
     if (!ch.trim()) continue;
     const r = range.getBoundingClientRect();
     if (!r.width || r.top + r.height / 2 > H + 40) { first = false; continue; }
-    chars.push({ ch, x: +(r.left + r.width / 2).toFixed(1), y: +(r.top + r.height / 2).toFixed(1), size: first ? size * 2.4 : size, ...(first ? { cap: true } : {}) });
+    chars.push({ ch, x: +(r.left + r.width / 2).toFixed(1), y: +(r.top + r.height / 2).toFixed(1), size: first ? capSize : size, ...(first ? { cap: true } : {}) });
     first = false;
   }
   return chars;
@@ -302,8 +306,8 @@ function applyAbout() {
 chips.forEach(chip => chip.addEventListener('click', () => { about = chip.dataset.about; applyAbout(); }));
 
 window.yimuPaint = D => {
-  views.diary.innerHTML = (D.impressions.length ? D.impressions.map((it, i) => `<article class="slip${staleClass(it)}"${key('impression', it.id)}>${rm('impression', it.id)}<span class="no">${String(i + 1).padStart(2, '0')}</span><span class="who">${it.about}${it.story ? ` · ${it.story}` : ''}</span>
-      <p class="say">${it.say}</p>${staleNote('impression', it)}<span class="sure" data-level="${it.sure}">${it.word}</span><span class="days">${Array.from({ length: 6 }, (_, n) => `<i class="${n < it.days.length ? 'on' : ''}"></i>`).join('')}</span>
+  views.diary.innerHTML = (D.impressions.length ? D.impressions.map((it, i) => `<article class="slip${staleClass(it)}"${key('impression', it.id)}><span class="no">${String(i + 1).padStart(2, '0')}</span><span class="who">${it.about}${it.story ? ` · ${it.story}` : ''}</span>${staleNote('impression', it)}
+      <p class="say">${it.say}</p><div class="basis"><span class="sure" data-level="${it.sure}">${it.word}</span><span class="days">${Array.from({ length: 6 }, (_, n) => `<i class="${n < it.days.length ? 'on' : ''}"></i>`).join('')}</span>${rm('impression', it.id)}</div>
       <button class="why">依据 · ${it.was ? '改过一次口' : it.days.length + (it.basis === 'notes' ? ' 条印象' : ' 个不同的日子')}</button>
       <div class="proof"><div><ul>${it.was ? `<li><b>以前以为</b><span class="was">${it.was}</span></li>` : ''}${it.days.map(([day, text, trace]) => `<li${trace ? ' data-ym-trace' : ''}><b>${day}</b>${text}${trace ? rm('trace', trace) : ''}</li>`).join('')}</ul></div></div></article>`).join('') + more('impressions')
     : '<p class="empty">这段日子还没有存照。</p>')

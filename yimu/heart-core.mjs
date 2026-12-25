@@ -128,6 +128,9 @@ function readImpressions(parsed, work) {
         });
         const id = typeof item.id === 'string' && known.has(item.id) ? item.id : undefined;
         if (!id && !traces.length) return [];
+        // 已成存照的只添依据，不改说法；还没成存照的印象可以更新。
+        const settled = id ? work.heart.impressions.find(entry => entry.id === id && gradeOf(entry) >= 1) : null;
+        if (settled) return traces.length ? [{ id, about: settled.about, text: settled.text, traces }] : [];
         const was = id && typeof item.was === 'string' && item.was.trim() ? item.was.trim().slice(0, 400) : undefined;
         return [{ ...(id ? { id } : {}), about, text, traces, ...(was ? { was } : {}) }];
     }).slice(0, HEART_LIMITS.batch);
@@ -175,7 +178,7 @@ export function impressionDue(document, settings, snapshot, type = '') {
     if (last && floor === last) return { floor };
     return floor - last < (settings.thoughtCooldown || 10) ? null : { floor };
 }
-/** 给主模型的要求：用户可编辑的「心间存照」提示词，接一段固定的格式与已有印象（好让它延展或改口，而不是另起一条重复的）。
+/** 给主模型的要求：用户可编辑的「心间存照」提示词，接一段固定的格式与已有印象（只给它看，免得写重；写下的不再改）。
  *  衔接语是用户 2026-11-25 的修订稿（已定稿）。 */
 /** 主模型写存照时可以引作依据的印象：还没被哪条存照引过的痕迹，新的在后，最多 30 条。请求与摘取用同一份顺序。 */
 export const IMPRESSION_NOTES = 30;
@@ -187,10 +190,10 @@ export function impressionRequest(settings, names, document, notes = impressionN
     const base = heartDiaryPrompt(settings);
     if (!base) return '';
     const limit = settings.diaryChars || 30;
-    const existing = heartOf(document).impressions.slice(-40).map(item => ({ 编号: item.id, 对象: item.about, 存照: item.text }));
+    const existing = heartOf(document).impressions.slice(-40).map(item => ({ 对象: item.about, 存照: item.text }));
     // 衔接语以用户 2026-11-25 定稿为底；2026-11-30 按「印象是存照的依据」加了依据与日期两个属性，把握换成新三档，已有的那份改称存照。
     const cite = notes.length ? ` 依据="引用下面近来留意到的细节的序号，可多个，用逗号隔开；没有则不填"` : '';
-    return fill(`${base}\n本轮正文完成后，可追加0–${IMPRESSIONS_PER_ROUND}条以{{char}}内心对{{user}}或其他角色的印象，单条独立成段：<${IMPRESSION_TAG} 对象="对应人物" 把握体察确信层级="${SURE_WORDS.slice(1).join('、').replace(/、([^、]*)$/, '或$1')}" 沿用="延展或修正已有存照时填写对应编号，新存照不填"${cite} 日期="故事里的日期，不明确则留空">不超过 ${limit} 字</${IMPRESSION_TAG}>。本轮无全新体察则整段省略。与已有存照同源同指的内容，沿用原编号延展表述，不重复增设独立条目。\n已有存照：${JSON.stringify(existing)}`
+    return fill(`${base}\n本轮正文完成后，可追加0–${IMPRESSIONS_PER_ROUND}条以{{char}}内心对{{user}}或其他角色的印象，单条独立成段：<${IMPRESSION_TAG} 对象="对应人物" 把握体察确信层级="${SURE_WORDS.slice(1).join('、').replace(/、([^、]*)$/, '或$1')}"${cite} 日期="故事里的日期，不明确则留空">不超过 ${limit} 字</${IMPRESSION_TAG}>。本轮无全新体察则整段省略。已有存照保持原样，不改写、不复述；看法有了延展或转变时，另写一条新的。\n已有存照：${JSON.stringify(existing)}`
         + (notes.length ? `\n近来留意到的细节：${JSON.stringify(notes.map((item, index) => ({ 序号: index + 1, 对象: item.about, 细节: item.text })))}` : ''), names);
 }
 const IMPRESSION_BLOCK = new RegExp(`<${IMPRESSION_TAG}([^>]*)>([\\s\\S]*?)(?:</${IMPRESSION_TAG}>|$)`, 'g');
@@ -199,19 +202,19 @@ const SURE_OF_WORD = Object.fromEntries(SURE_WORDS.slice(1).map((word, index) =>
 const attribute = (raw, name) => (raw.match(new RegExp(`${name}[^=\\s"“']*\\s*=\\s*["“']([^"”']*)["”']`))?.[1] || '').trim();
 // 模型不知道日期时常写「不明」「未知」之类：当作没写。
 const storyDateOf = raw => { const value = attribute(raw, '日期').slice(0, 60); return /^(?:无|不明|不明确|未知|不详|空|留空|none|unknown|n\/a)?$/i.test(value) ? '' : value; };
-/** 从回复里摘出存照。返回 { items, cleaned }：items 为空表示这次没写；cleaned 是去掉这些段后的正文。
+/** 每一段都另起一条：写下的存照不再被后来的改写（用户 2026-12-25；先前认「沿用」编号，旧存照的正文会被整句换掉）。
+ *  模型仍写了「沿用」也不理会。
+ *  从回复里摘出存照。返回 { items, cleaned }：items 为空表示这次没写；cleaned 是去掉这些段后的正文。
  *  notes：这一轮请求里给出的那份细节（按序号对回痕迹标识）。 */
 export function takeImpressions(message, names, document, { day = '', notes = [] } = {}) {
-    const source = String(message || ''), known = new Set(heartOf(document).impressions.map(item => item.id)), items = [], used = new Set(), taken = new Set();
+    const source = String(message || ''), items = [], taken = new Set();
     const cleaned = source.replace(IMPRESSION_BLOCK, (whole, raw, body) => {
         const text = String(body || '').trim(), about = attribute(raw, '对象').slice(0, 120) || String(names.user || '').trim();
         if (!whole.includes(`</${IMPRESSION_TAG}>`)) return ''; // 截断在半句：不收
-        const keep = attribute(raw, '沿用'), sure = SURE_OF_WORD[attribute(raw, '把握')], date = storyDateOf(raw);
+        const sure = SURE_OF_WORD[attribute(raw, '把握')], date = storyDateOf(raw);
         const cites = (attribute(raw, '依据').match(/\d+/g) || []).map(Number).flatMap(n => { const ref = notes[n - 1]; if (!ref || taken.has(ref)) return []; taken.add(ref); return [ref]; });
         if (text && text.length <= 400 && about && items.length < IMPRESSIONS_PER_ROUND) {
-            const id = known.has(keep) && !used.has(keep) ? keep : undefined;
-            if (id) used.add(id);
-            items.push({ ...(id ? { id } : {}), about, text, ...(sure ? { sure } : {}), ...(cites.length ? { cites } : {}), ...(date ? { date } : {}), direct: { day: String(day || '').slice(0, 60) } });
+            items.push({ about, text, ...(sure ? { sure } : {}), ...(cites.length ? { cites } : {}), ...(date ? { date } : {}), direct: { day: String(day || '').slice(0, 60) } });
         }
         return '';
     }).replace(/\s+$/, '');

@@ -121,3 +121,25 @@ test('the page marks entries whose reply changed, keeps them, and injection leav
     applyHeartOperation(forgot, { type: 'heartSettle', moves: [], drops: [], forget: [{ kind: 'impression', itemId: 'i' }], at: 9 }, 'f');
     assert.equal(forgot.heart.impressions[0].src, undefined);
 });
+
+test('a new 存照 never rewrites an older one, even when the reply still names an old id', async () => {
+    const { takeImpressions } = await import('../yimu/heart-core.mjs');
+    const doc = { observations: [] }, names = { char: '阿澈', user: '小满' };
+    const round = (floor, body) => {
+        const { items } = takeImpressions(body, names, doc, { day: `第${floor}日` });
+        applyHeartOperation(doc, { type: 'heartDiary', at: floor, impressions: items, events: [], used: [], impressionFloor: floor, replaceFloor: floor }, `f${floor}`);
+    };
+    round(10, '<忆幕之存照 对象="小满" 把握="微茫">第一条</忆幕之存照><忆幕之存照 对象="小满" 把握="微茫">第二条</忆幕之存照>');
+    const [first, second] = doc.heart.impressions.map(item => item.id);
+    round(20, `<忆幕之存照 对象="小满" 把握="渐朗" 沿用="${first}">第三条</忆幕之存照>`);
+    round(30, `<忆幕之存照 对象="小满" 把握="渐朗" 沿用="${second}">第四条</忆幕之存照>`);
+    assert.deepEqual(doc.heart.impressions.map(item => item.text), ['第一条', '第二条', '第三条', '第四条']);
+});
+
+test('手动凝成存照 only adds evidence to a settled 存照; its wording stays', async () => {
+    const { parseDiary } = await import('../yimu/heart-core.mjs');
+    const settled = { id: 'i1', about: '小满', text: '原来的话。', sure: 2, days: [{ day: '一', text: '甲', at: 1 }], at: 1, updatedAt: 1 };
+    const work = { heart: { impressions: [settled] }, traces: [{ id: 't1', about: '小满', text: '新细节', at: 2 }], slices: [] };
+    const { impressions } = parseDiary(JSON.stringify({ impressions: [{ id: 'i1', about: '小满', text: '换掉的话。', traces: [1], was: '原来的话。' }] }), work);
+    assert.deepEqual(impressions.map(item => [item.id, item.text, item.traces.length, item.was]), [['i1', '原来的话。', 1, undefined]]);
+});

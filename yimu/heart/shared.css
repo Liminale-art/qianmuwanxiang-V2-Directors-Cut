@@ -106,11 +106,9 @@ body[data-standalone] .ym-bind { display: none !important; }
 .ym-more:hover, .ym-more:focus-visible { color: var(--ymd-accent); }
 .ym-more:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
 body[data-standalone] .ym-more { display: none !important; }
-/* 出处对不上（正文改过、出自另一页、原文已不在）：左边一道琥珀色，和记忆切片「正文发生变化」同一个意思；小字后面一个保留的小勾。 */
-.ym-stale { box-shadow: inset 3px 0 0 var(--ymd-warn, #c98a1b); padding-left: 12px; }
+/* 出处对不上（正文改过、出自另一页、原文已不在）：一行琥珀色小字，后面一个保留的小勾。 */
 .ym-stale-note { display: inline-flex; align-items: center; gap: 4px; margin: 6px 0 0; font-size: 11px; letter-spacing: .2em; color: var(--ymd-warn, #c98a1b); font-family: inherit; }
 .ym-accept { all: unset; cursor: pointer; padding: 2px 6px; font-size: 12px; line-height: 1; color: var(--ymd-warn, #c98a1b); border: 1px solid currentColor; border-radius: 2px; }
 .ym-accept:hover, .ym-accept:focus-visible { background: var(--ymd-warn, #c98a1b); color: var(--ymd-paper); }
 .ym-accept[disabled] { opacity: .4; cursor: default; }
 body[data-standalone] :is(.ym-stale-note, .ym-accept) { display: none !important; }
-body[data-standalone] .ym-stale { box-shadow: none; padding-left: 0; }

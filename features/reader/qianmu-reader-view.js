@@ -212,11 +212,13 @@ export function createBookView(opts) {
     for (const img of el.querySelectorAll('[data-qm-noteref] img[data-qm-img]')) map.images.push({ node: img, solo: false, ref: true });
     await inlineStyleImages(el);
     // 章名只写成一段普通文字的书：第一段就是章名时认作标题，标题的对齐、字号与版头照样作用
-    if (!el.querySelector('h1, h2, h3')) {
-      const flat = value => String(value || '').replace(/\s+/g, ''), first = [...el.querySelectorAll('p')].find(p => flat(p.textContent)), title = flat(chapters[ch]?.title);
-      if (first && title && flat(first.textContent) === title) first.classList.add('qm-head');
-    }
+    if (!el.querySelector('h1, h2, h3')) markHead(el, ch);
     return { ch, el, map, styled: true };
+  }
+
+  function markHead(el, ch) {
+    const flat = value => String(value || '').replace(/\s+/g, ''), first = [...el.querySelectorAll('p')].find(p => flat(p.textContent)), title = flat(chapters[ch]?.title);
+    if (first && title && flat(first.textContent) === title) first.classList.add('qm-head');
   }
 
   function buildLegacy(ch) {
@@ -226,6 +228,7 @@ export function createBookView(opts) {
     el.className = 'qm-unit qm-legacy';
     const pairs = new Map();
     for (const node of nodes) { const dom = toDom(node, document, pairs); if (dom) el.appendChild(dom); }
+    if (book.format === 2) markHead(el, ch);   // TXT：章名就是正文第一行
     return { ch, el, map: remapNodes(map, pairs), styled: false };
   }
 

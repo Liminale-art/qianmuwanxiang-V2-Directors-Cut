@@ -4,11 +4,11 @@ import { renderPromptCardBody, effectiveGuides, withPromptValue, promptValue, pr
   promptFile, readPromptFile, normalizePromptPresets, normalizePromptOverrides, PROMPT_CARD_TABS } from './features/creative/qianmu-prompt-card.js';
 import { renderCreativeSocialCard, bindCreativeSocialEvents, resetCreativeSocialState } from './features/creative/qianmu-creative-social.js?v=1.59.460';
 import { createCreativeSchema, normalizeCreativeSections, validateCreativePlan, pruneInvalidCreativeItems, projectCreativeContinuity } from './features/creative/qianmu-creative-contract.js?v=1.59.484';
-import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.731';
+import { DEFAULT_SETTINGS, DEFAULT_BLUEPRINT, DEFAULT_SYSTEM_PROMPT, JSON_SCHEMA_TEXT, FACTION_RELATION_KINDS, PROSE_LAYOUT_DEFAULTS } from './qianmu-default-settings.js?v=1.59.732';
 import { upgradeCreativeDefaults, upgradeCreativeBlueprint, selectCreativeOptions, recentInterludeHint } from './features/creative/qianmu-creative-runtime.js?v=1.59.484';
-import { splitPastimeReply, pastimeCustomCard, pastimeCardFromJson, pastimeFinalNote, pastimePoolEmpty, addPastimeItem, updatePastimeConfig } from './features/creative/qianmu-creative-pastime.js?v=1.59.731';
+import { splitPastimeReply, pastimeCustomCard, pastimeCardFromJson, pastimeFinalNote, pastimePoolEmpty, addPastimeItem, updatePastimeConfig } from './features/creative/qianmu-creative-pastime.js?v=1.59.732';
 import {resolveImageAccountNamespace} from './features/account/qianmu-account-identity.js';
-import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.731';
+import { inspectAccountFiles, cleanAccountFiles } from './features/account/qianmu-account-file-cleanup.js?v=1.59.732';
 import {createYimuCompanionBridge, syncLink, runLink, formatReadLabel} from './qianmu-yimu-companion.js';
 import './features/heart-opening/qianmu-heart-opening.js';
 import {captureForeignAccountOriginals,persistStoryboardGatewayImage,storyboardImageExtension} from './features/storyboard/qianmu-storyboard-result-inbox.js';
@@ -24,8 +24,9 @@ import {attachSettingsPersistence} from './qianmu-settings-persistence.js?v=1.59
 import {createSettingsSidecars} from './qianmu-settings-sidecars.js?v=1.59.529';
 import {createReaderChatSync} from './features/reader/qianmu-reader-chat-sync.js?v=1.59.531';
 import {createTtsFavoritesSync} from './features/tts/qianmu-tts-favorites-sync.js?v=1.59.531';
-import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.731';
+import {createReaderCoverSync} from './features/reader/qianmu-reader-cover-sync.js?v=1.59.732';
 import {createReaderNotesSync} from './features/reader/qianmu-reader-notes-sync.js';
+import {createReaderShelfSync,strayBookIds,shelfEntryFromRecord} from './features/reader/qianmu-reader-shelf-sync.js';
 import {readerBookTraces, readerDeletePrompt} from './features/reader/qianmu-reader-delete.js';
 import {scheduleQianmuIdlePreload} from './qianmu-idle-preload.js?v=1.59.484';
 globalThis.qianmuPerf ||= createPerfProbe();
@@ -37,15 +38,15 @@ import {readBuiltinFont} from './features/font/qianmu-font-builtins.js';
 import {scanTtsFloor,followTextOrder} from './features/tts/qianmu-tts-floor-ui.js?v=1.59.484';
 import {clearRichProseRuns,proseLayoutTargets,prepareRichProseRuns,clearProseBreakMarks,changedProseRoots,syncDropCap,markProseBreaks,markDropCaps,clearDropCapInk,syncProseInk} from './features/prose/qianmu-prose-rich-compat.js?v=1.59.414';
 import {QIANMU_HIVE_COMMANDS,upgradeProseHiveCommands} from './features/quick-wheel/qianmu-hive-commands.js?v=1.59.477';
-import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.731';
-import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.731';
-import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.731';
-import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.731';
-import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.731';
-import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.731';
-import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.731';
+import { createUsageTracker, startUsageTracking, createTokenMeter, windowFocused } from './features/usage/qianmu-usage-tracker.js?v=1.59.732';
+import { openUsagePanel } from './features/usage/qianmu-usage-view.js?v=1.59.732';
+import { startSharpAvatars } from './qianmu-sharp-avatars.js?v=1.59.732';
+import { createFloorCounter, floorRanking } from './qianmu-floor-count.js?v=1.59.732';
+import { createQuickDial, bindQuickDialReorder, bindQuickCellLayout } from './features/quick-wheel/qianmu-quick-dial.js?v=1.59.732';
+import { renderStorageCard, paintStorageCard, exportItemsFile, readItemsFile } from './features/storage/qianmu-storage-card.js?v=1.59.732';
+import { createStorageDialogs, runStorageExport, runStorageImport } from './features/storage/qianmu-storage-transfer.js?v=1.59.732';
 import { modelCacheText } from './features/model/qianmu-model-response.js?v=1.59.452';
-import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.731';
+import { createStorageLibraryTransfer } from './features/storage/qianmu-storage-library-transfer.js?v=1.59.732';
 import {renderQianmuStMenuEntry} from './qianmu-st-menu-entry.js?v=1.59.484';
 import {QIANMU_DETACHED_OWNED_SELECTOR,isQianmuOwnedDockDescriptor} from './features/quick-wheel/qianmu-hive-ownership.js';
 import {watchDockCompanions} from './features/quick-wheel/qianmu-quick-dock-companion.js';
@@ -77,21 +78,21 @@ import { createDirectorNavigation } from './features/director/qianmu-director-na
 import { createDirectorHostState } from './features/director/qianmu-director-host-state.js';
 import { createDirectorAutoRefresh } from './features/director/qianmu-director-auto-refresh.js';
 import { captureDirectorSaveSnapshot, confirmDirectorSave } from './features/director/qianmu-director-save-confirmation.js';
-import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair, ledgerUserPatch, normalizeLedger, storyRows, currentLedger, ledgerAnchor } from './features/director/qianmu-director-ledger.js?v=1.59.731';
-import { currentLongLine, longLineDue, longLineStageDue, parseLongLine, recordLongLine, longLineMarkStale, longLineVolumeText, longLinePromptSegment, longLineMessages, renderLongLineRow, personLongLine, LONGLINE_EVERY } from './features/director/qianmu-director-longline.js?v=1.59.731';
-import { ledgerWindow, renderLedgerGroups } from './features/director/qianmu-director-window.js?v=1.59.731';
-import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.731';
-import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.731';
+import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair, ledgerUserPatch, normalizeLedger, storyRows, currentLedger, ledgerAnchor } from './features/director/qianmu-director-ledger.js?v=1.59.732';
+import { currentLongLine, longLineDue, longLineStageDue, parseLongLine, recordLongLine, longLineMarkStale, longLineVolumeText, longLinePromptSegment, longLineMessages, renderLongLineRow, personLongLine, LONGLINE_EVERY } from './features/director/qianmu-director-longline.js?v=1.59.732';
+import { ledgerWindow, renderLedgerGroups } from './features/director/qianmu-director-window.js?v=1.59.732';
+import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.732';
+import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.732';
 import { createChatWriteGuard } from './features/chat/qianmu-chat-write-guard.js?v=1.59.477';
 import { forgetChatSettings, renameChatSettings } from './features/chat/qianmu-chat-scoped-settings.js?v=1.59.527';
 import { createChatSaveFollowup } from './features/chat/qianmu-chat-save-followup.js?v=1.59.521';
-import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.731';
+import { createChatRingtone, toastCallOptions } from './features/chat/qianmu-chat-ringtone.js?v=1.59.732';
 import { createApiQuick } from './features/api-quick/qianmu-api-quick.js';
 import { sceneTurns, canContinue, buildContinueMessages, flattenContinueMessages, renderTheaterTurns, lengthLine, normalizeWordCount, THEATER_TURN_INPUT_LIMIT } from './features/theater/qianmu-theater-continue.js';
 import { ensureToastLiquid } from './qianmu-toast-liquid.js';
-import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.731';
-import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.731';
-import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.731';
+import { createChatRegex } from './features/chat/qianmu-chat-regex.js?v=1.59.732';
+import { createChatRedact } from './features/chat/qianmu-chat-redact.js?v=1.59.732';
+import { createChatWorld, createStWorldHost } from './features/chat/qianmu-chat-world.js?v=1.59.732';
 // Refresh only pure world labels; stateful helpers (notably uid) retain their shared module identity.
 import { heatTier, geoRelationLabel } from './qianmu-storyboard-utils.js?v=1.59.456';
 import { stCurrentPresetName, stCurrentPresetEntries, stPresetNames, stPresetEntries, stWorldBookEntries, stWorldBookNames, groupPresetNames } from './qianmu-st-context-sources.js?v=1.59.450';
@@ -122,7 +123,7 @@ import { createConfigUndoAction } from './features/config/qianmu-config-undo-act
 import { preserveCapturedPlanArchives, preserveCapturedSnapshotArchives } from './qianmu-plan-archive-write.js';
 import {migrateGallerySnapshots} from './features/gallery/qianmu-gallery-snapshot-migration.js';
 import {createGalleryShotReader} from './features/gallery/qianmu-gallery-shot-reader.js';
-import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.731';
+import { bindStorageCleanupLifetime, storageCleanupOptions, storageDiagnosticSnapshot, storageSettingsSnapshotWithoutDiagnostics, runStorageInventoryJobs } from './features/storage/qianmu-storage-backup-view.js?v=1.59.732';
 import { createStorageCleanupSession } from './features/storage/qianmu-storage-cleanup-session.js';
 import { readQianmuLatestRelease, showQianmuUpdateGuide } from './qianmu-release-version.js';
 import { storyboardTagContent, storyboardTagText, validateStoryboardTagContent, createStoryboardTagIndex, searchStoryboardTags } from './features/storyboard/qianmu-tags.js';
@@ -240,8 +241,8 @@ import {
   ttsProviderHasCredentials,
   ttsProviderSupports,
 } from './features/tts/qianmu-tts-providers.js';
-import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.731';
-import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.731';
+import { createTtsInlineIcons } from './features/tts/qianmu-tts-inline-icons.js?v=1.59.732';
+import { TTS_EXTRACT_SYSTEM, TTS_EXTRACT_DOUBAO, TTS_EXTRACT_ELEVENLABS } from './features/tts/qianmu-tts-extract-prompts.js?v=1.59.732';
 import * as blobStore from './qianmu-blobstore.js';
 import {
   clearTemporaryQianmuNotes,
@@ -280,7 +281,7 @@ import {
 import { createStModelProxy } from './features/model/qianmu-st-model-proxy.js?v=1.59.484';
 import { ownFetch } from './features/model/qianmu-own-fetch.js'; // at load: keeps the fetch from before later extensions wrap it
 import { resolveApiRoot } from './features/model/qianmu-model-compat.js?v=1.59.484';
-import { embedTexts, rerankDocuments, createRetrievalRelay, rerankEndpoint } from './features/model/qianmu-retrieval-compat.js?v=1.59.731';
+import { embedTexts, rerankDocuments, createRetrievalRelay, rerankEndpoint } from './features/model/qianmu-retrieval-compat.js?v=1.59.732';
 import {
   normalizeOpenAIImageCompatibility,
   parseOpenAICompatibleHeaders,
@@ -376,7 +377,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.731';
+const VERSION = '1.59.732';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -433,6 +434,7 @@ const chatRingtone=createChatRingtone({getOwner:()=>settings,save:()=>saveSettin
 const readerChatSync=createReaderChatSync({store:{listKeys:()=>blobStore.listReaderChatKeys(),get:key=>blobStore.getReaderChat(key),put:(key,record)=>blobStore.putReaderChat(key,record),delete:async key=>{await blobStore.deleteReaderChat(key);await blobStore.deleteReaderVectors(key);}},onRemoved:keys=>coreadAccountRemovedChats(keys),resolveNamespace:resolveImageAccountNamespace,isCurrent:()=>initialized&&isRuntimeOwner()});
 const readerCoverSync=createReaderCoverSync({blobStore,onDownloaded:ids=>coreadAccountCovers(ids,true),onRemoved:ids=>coreadAccountCovers(ids,false),resolveNamespace:resolveImageAccountNamespace,isCurrent:()=>initialized&&isRuntimeOwner()});
 const readerNotesSync=createReaderNotesSync({store:{listKeys:()=>blobStore.listReaderNoteKeys(),get:key=>blobStore.getReaderNotes(key),put:(key,record)=>blobStore.putReaderNotes(key,record),delete:key=>blobStore.deleteReaderNotes(key)},onDownloaded:ids=>coreadAccountNotes(ids),onRemoved:ids=>coreadAccountNotes(ids),resolveNamespace:resolveImageAccountNamespace,isCurrent:()=>initialized&&isRuntimeOwner()});
+const readerShelfSync=createReaderShelfSync({getCoread:()=>initialized&&isRuntimeOwner()?settings?.coread||null:null,save:()=>saveSettings(),onChanged:()=>{if(activeTab==='coread'&&!readerView)rerenderIfOpen();},keepPlace:id=>readerView?.bookId===id,isCurrent:()=>initialized&&isRuntimeOwner()});
 const ttsFavoritesSync=createTtsFavoritesSync({blobStore,resolveNamespace:resolveImageAccountNamespace,isCurrent:()=>initialized&&isRuntimeOwner()});
 const sidecars=createSettingsSidecars({resolveNamespace:resolveImageAccountNamespace,requestSave:()=>saveSettings(),notify:message=>toast(message,'info'),onRestored:()=>rerenderIfOpen()}),fontFaces=sidecars.fontFaces;
 const fontLibrary=fontFaces.gate(createFontLibrary({getOwner:()=>settings,save:()=>saveSettings(),resolveNamespace:resolveImageAccountNamespace,isCurrent:()=>initialized&&isRuntimeOwner(),builtinReader:readBuiltinFont,notify:toast,download:ttsDownloadBlob,confirm:confirmDialog,closePanel:()=>closeFloorNavigator(),beforeApply:()=>initialized?proseLayoutCaptureViewport():null,afterApply:snapshot=>{if(initialized)proseLayoutScheduleViewportRestore(snapshot);}}),()=>settings);
@@ -630,7 +632,7 @@ const featureRuntime = createFeatureRuntime({
   },
   notesLiveEditor: {
     label: '便笺编辑器', intent: '.sd-detached-notes-entry, .sd-note-select, .sd-note-new',
-    load: () => import('./features/notes/qianmu-notes-live-editor.js?v=1.59.731'),
+    load: () => import('./features/notes/qianmu-notes-live-editor.js?v=1.59.732'),
   },
   readerCore: {
     label: '伴读解析器', intent: '.sd-coread-shortcut',
@@ -1633,6 +1635,7 @@ function pushLog(entry) {
 
 function saveSettings() {
   ctx().saveSettingsDebounced?.();
+  readerShelfSync.notice();
 }
 
 async function saveMetadata() {
@@ -5450,6 +5453,7 @@ function scheduleExtraPreload() {
       quiet(() => COREAD_ENABLED ? readerChatSync.run() : null),
       quiet(() => COREAD_ENABLED ? readerCoverSync.run() : null),
       quiet(() => COREAD_ENABLED ? readerNotesSync.run() : null),
+      quiet(() => COREAD_ENABLED ? readerShelfSync.run() : null),
       quiet(() => ttsFavoritesSync.run()),
       // 正文收藏：首开要现场下载 7 个脚本（3 层）＋4 个样式（2 层），全部到齐才出面板——这里提前暖好。
       quiet(async () => {
@@ -7178,9 +7182,10 @@ function renderCoreadRuntimeGate() {
   const failed = runtime.status === 'error';
   const exhausted = failed && runtime.error?.exhausted === true;
   if (['idle','loading'].includes(runtime.status)) void ensureCoreadReaderRuntime({ rerender: true }).catch(() => {});
+  if (!failed) return '<section class="sd-coread-boot" role="status" aria-label="伴读正在准备"><div class="sd-coread-boot-book" aria-hidden="true"><b></b><b></b><i></i><i></i></div><strong class="sd-coread-boot-name" aria-hidden="true">伴读</strong></section>';
   return `<section class="sd-card sd-coread-runtime-gate">
     <div class="sd-section-title"><h3>伴读中心</h3></div>
-    <p class="sd-muted">${exhausted ? '伴读暂未载入，请刷新 ST 页面。' : failed ? '伴读暂未载入，请重试。' : '正在准备书架与阅读器…'}</p>
+    <p class="sd-muted">${exhausted ? '伴读暂未载入，请刷新 ST 页面。' : '伴读暂未载入，请重试。'}</p>
     ${failed && !exhausted ? '<button type="button" class="sd-btn sd-coread-runtime-retry">重试</button>' : ''}
   </section>`;
 }
@@ -31415,6 +31420,7 @@ function bindCoreadTabEvents(root) {
   }
   unmountReaderPortal();
   void coreadCleanupShelf();
+  readerShelfSync.glance(); void coreadOfferStrayBooks();
   if (coreadPage() === 'shelf') bindLibraryViewEvents(root);
   else {
     loadShelfCovers(root);
@@ -33345,6 +33351,27 @@ async function coreadCleanupShelf() {
     if (result.changed) saveSettings();
   } catch (error) { console.warn(`[${MODULE_NAME}] reader cleanup`, error); }
 }
+// 本机有正文、书架上却没有的书（书目曾被别的设备的旧设置盖掉）：先与账户对过，再问一次要不要放回。每次载入页面最多问一次；不放回的记下，以后不再问。
+async function coreadOfferStrayBooks() {
+  if (coreadOfferStrayBooks.ran || !blobStore.blobStoreAvailable()) return;
+  coreadOfferStrayBooks.ran = true;
+  try {
+    const outcome = await readerShelfSync.run(), c = coread();
+    if (outcome.skipped || outcome.failed) { coreadOfferStrayBooks.ran = false; return; }
+    const ids = strayBookIds(c, await blobStore.listBookIds());
+    if (!ids.length) return;
+    const covers = new Set(await blobStore.listCoverKeys()), found = [];
+    for (const id of ids) { const record = await blobStore.getBook(id); if (record?.chapters?.length) found.push(shelfEntryFromRecord(id, record, { hasCover: covers.has(id) })); }
+    if (!found.length || coread() !== c || activeTab !== 'coread' || readerView || !isModalOpen()) { coreadOfferStrayBooks.ran = !found.length; return; }
+    const names = found.slice(0, 12).map((book) => `《${book.title}》`).join('') + (found.length > 12 ? '…' : '');
+    const back = await confirmDialog(`${found.length} 本书不在书架上，放回去吗？`, htmlEscape(names), { okButton: '放回', cancelButton: '不放回' });
+    if (coread() !== c) return;
+    const still = new Set(strayBookIds(c, found.map((book) => book.id)));
+    if (back) c.books.push(...found.filter((book) => still.has(book.id))); else for (const id of still) c.shelfStamps.goneBooks[id] = Date.now();
+    saveSettings(); readerShelfSync.request();
+    if (back) rerenderIfOpen();
+  } catch (error) { console.warn(`[${MODULE_NAME}] stray books`, error); }
+}
 // 一本书冻结的旧笔记：账户里已有就用那份，没有就用本机正文换算并送上账户；账户确认后才算完成（之后删旧的）。
 async function coreadMigrateLegacyNotes(bookId, meta, model) {
   let record = model.normalizeNotesRecord(await blobStore.getReaderNotes(bookId));
@@ -34771,7 +34798,7 @@ function bindEvents() {
     storyboardResetAutomaticCapture();
     storyboardCloseVideoDraftEditor();
     resetDirectorNarrativeBridge();
-    settings = getSettings();
+    settings = getSettings(); readerShelfSync.adopt(settings.coread);
     if (isPlainObject(settings.imagegen)) normalizeStoryboardState(settings.imagegen);
     storyboardScheduleInlineRender(0);
     injectSelection.clear();   // 切换聊天后旧写入勾选失效
@@ -34795,7 +34822,7 @@ function bindEvents() {
   // 此时读到的 floatPosition 仍是默认 → 悬浮球落默认中位。注水后重读 settings 并按保存位重绘，根治「重载后球回默认位」偶发。
   const appReadyHandler = async () => {
     observeChatWriteBaseline();
-    settings = getSettings();
+    settings = getSettings(); readerShelfSync.adopt(settings.coread);
     void fontLibrary.sync().catch(error => console.warn('[千幕] 字体尚未恢复', error.message));
     if (isPlainObject(settings.imagegen)) normalizeStoryboardState(settings.imagegen);
     focusClockState();
@@ -34908,7 +34935,7 @@ function init() {
   if (initialized || !acquireRuntimeOwnership()) return;
   try {
     const initStartedAt = globalThis.performance?.now?.() ?? Date.now();
-    settings = getSettings();
+    settings = getSettings(); readerShelfSync.adopt(settings.coread);
     startUsage();
     stopSharpAvatars ||= startSharpAvatars();   // 头像清晰化：酒馆与千幕各处的头像都取原图
     installChatWriteGuard();

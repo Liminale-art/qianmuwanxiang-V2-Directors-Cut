@@ -812,36 +812,37 @@ test('a newer published yimu service shows a soft update notice while the runnin
 });
 
 test('the recent request view uses saved entry snapshots, only labels a request context, and marks token estimates', t => {
-    const f = fixture({ lastUsed: { entries: [entry({ text: '请求当时的版本' })], tokens: 134 }, document: { enabled: true, settings: {}, entries: [entry({ text: '后来编辑的版本' })] } }); t.after(() => f.view.destroy());
+    const f = fixture({ lastUsed: { entries: [entry({ title: '雨夜归来', text: '请求当时的版本' })], tokens: 134 }, document: { enabled: true, settings: {}, entries: [entry({ text: '后来编辑的版本' })] } }); t.after(() => f.view.destroy());
     assert.doesNotMatch(f.get('展开记忆调阅').textContent,/token|134/);
     const used = f.get('忆幕').querySelector('.ym-last-used');
-    assert.equal(used.open, false); assert.match(used.textContent, /请求当时的版本/); assert.doesNotMatch(used.textContent, /后来编辑的版本/);
+    assert.equal(used.open, false); assert.match(used.textContent, /# \d+-\d+/); assert.doesNotMatch(used.textContent, /请求当时的版本|后来编辑的版本/, '只写楼层号与切片名，不写正文');
     assert.match(used.textContent, /本次注入约 134 token/);
 });
 
 test('the recent request view keeps only the injected token total and never re-hydrates a newer version', t => {
-    const lastUsed = { entries: [entry({ text: '请求核对时的记忆' })], tokens: 134, removedFloors: [1, 2, 3], recentFloors: [10, 11, 12, 13, 14],
+    const lastUsed = { entries: [entry({ title: '雨夜归来', text: '请求核对时的记忆' })], tokens: 134, removedFloors: [1, 2, 3], recentFloors: [10, 11, 12, 13, 14],
         requestTokens: 1234, responseTokens: 2000, contextTokens: 8192 };
     const before = structuredClone(lastUsed), f = fixture({ lastUsed }); t.after(() => f.view.destroy());
     const used = f.get('忆幕').querySelector('.ym-last-used');
     assert.match(used.textContent, /本次注入约 134 token/);
     assert.doesNotMatch(used.textContent, /替换原文|保留近期|请求保守估算|回复预留|上下文/);
     f.render({ document: { enabled: true, settings: {}, entries: [entry({ text: '后续人工修改' })] } });
-    assert.match(used.textContent, /请求核对时的记忆/); assert.doesNotMatch(used.textContent, /后续人工修改/);
+    assert.match(used.textContent, /# \d+-\d+/); assert.doesNotMatch(used.textContent, /请求核对时的记忆|后续人工修改/);
     assert.deepEqual(lastUsed, before); assert.equal(f.calls.length, 0);
 });
 
-test('a long injected slice is cut at 300 characters and offers a jump to its own memory card', async t => {
+test('an injected slice shows only its floors and name, with an arrow to its own memory card', async t => {
     const long = '长'.repeat(420);
-    const saved = entry({ id: 'slice-long', text: long });
+    const saved = entry({ id: 'slice-long', title: '雨夜归来', text: long });
     const f = fixture({ lastUsed: { entries: [saved], tokens: 900 }, document: { enabled: true, settings: {}, entries: [saved] } });
     t.after(() => f.view.destroy());
     const used = f.get('忆幕').querySelector('.ym-last-used');
-    const body = used.querySelector('.ym-memory-text');
-    assert.equal(Array.from(body.textContent).length, 301, '300 字 + 省略号');
-    assert.ok(body.textContent.endsWith('…'));
+    assert.equal(used.querySelector('.ym-memory-text'), null, '不出现总结内容');
+    assert.match(used.querySelector('.ym-entry-range').textContent, /^# \d+-\d+$/);
+    assert.equal(used.querySelector('.ym-entry-name').textContent, '雨夜归来');
+    assert.ok(used.querySelector('.ym-jump').querySelector('.ym-icon')?.getAttribute('data-ym-icon') === 'back', '箭头（样式里镜像成向右）');
     const jump = used.querySelector('.ym-jump');
-    assert.ok(jump, '超长条目带一个跳转按钮');
+    assert.ok(jump, '每条带一个跳转按钮');
     jump.click(); await f.flush();
     assert.equal(f.calls.length, 0, '跳转只是面板内导航，不触发任何操作');
 });
@@ -864,12 +865,12 @@ test('a fully reverted round explains why nothing was rewritten, a 保底 round 
     assert.doesNotMatch(o.textContent, /回退到 ST 原上下文/);
 });
 
-test('the recent request shows an excerpt quotation from its saved snapshot, not a pointer marker or a newer hydration', t => {
+test('the recent request names an excerpt by its floor and never shows or changes its quotation', t => {
     const usedQuote = excerpt({ quoteText: '请求当时原文仍是秘密。', quoteSpeaker: '乙' });
     const f = fixture({ lastUsed: { entries: [usedQuote], tokens: 100 }, document: { enabled: true, settings: {}, entries: [excerpt({ quoteText: '之后重新读取的内容。' })] } }); t.after(() => f.view.destroy());
     const used = f.get('忆幕').querySelector('.ym-last-used');
-    assert.match(used.textContent, /回查补充 · 第 1 层/); assert.match(used.textContent, /请求当时原文仍是秘密/);
-    assert.doesNotMatch(used.textContent, /之后重新读取|原文补充/);
+    assert.match(used.textContent, /# \d+-\d+/); assert.match(used.textContent, /回查补充/);
+    assert.doesNotMatch(used.textContent, /请求当时原文仍是秘密|之后重新读取|原文补充/);
     assert.equal(usedQuote.quoteText, '请求当时原文仍是秘密。');
 });
 
@@ -1415,7 +1416,7 @@ test('the paired update notice is visible in settings without leaking a memory n
     view.render(state({document:{...state().document,entries:[entry({candidate:{text:'新稿'}})]},status:'两版记忆，请确认采用哪一版'}));
     d.get('设置').click();const notice=d.document.querySelector('.ym-status');assert.equal(notice.hidden,true);
     d.document.querySelector('.ym-version-tag').click();await d.flush();
-    assert.equal(notice.hidden,false);assert.equal(notice.textContent,'忆幕前端 v0.8.117 随千幕一起更新：在 ST 里更新千幕即可；服务端有变更时，设置页会提示用后端更新命令补齐。');assert.equal(requests.length,0);assert.deepEqual(actions,[]);
+    assert.equal(notice.hidden,false);assert.equal(notice.textContent,'忆幕前端 v0.8.118 随千幕一起更新：在 ST 里更新千幕即可；服务端有变更时，设置页会提示用后端更新命令补齐。');assert.equal(requests.length,0);assert.deepEqual(actions,[]);
     d.get('记忆').click();assert.equal(notice.hidden,true);d.get('设置').click();assert.equal(notice.hidden,false);
     view.render(state({document:{...state().document,entries:[entry({candidate:{text:'新稿'}})]},status:'两版记忆，请确认采用哪一版'}));
     assert.equal(notice.hidden,true);assert.doesNotMatch(notice.textContent,/两版/);
@@ -1548,7 +1549,7 @@ test('standalone manifest and styles stay within Yimu and include narrow-screen 
     const pkg = JSON.parse(await readFile(new URL('package.json', root), 'utf8'));
     const css = await readFile(new URL('style.css', root), 'utf8');
     assert.equal(manifest.generate_interceptor, 'yimuGenerationInterceptor');
-    assert.equal(manifest.js, `loader.mjs?v=${manifest.version}`); assert.equal(manifest.css, undefined, "样式表由入口按选中的那一份挂上"); assert.equal(manifest.version, '0.8.117'); assert.equal(pkg.version, '0.8.50');
+    assert.equal(manifest.js, `loader.mjs?v=${manifest.version}`); assert.equal(manifest.css, undefined, "样式表由入口按选中的那一份挂上"); assert.equal(manifest.version, '0.8.118'); assert.equal(pkg.version, '0.8.50');
     assert.match(css, /max-width: 480px/); assert.match(css, /100dvh/); assert.match(css, /overflow-wrap: anywhere/); assert.match(css, /prefers-reduced-motion/);
     assert.doesNotMatch(css, /(?:^|\n)(?:body|html|#chat|#send_form)\s*[{,]/);
     assert.match(css, /url\('\.\/logo\.svg'\)/);

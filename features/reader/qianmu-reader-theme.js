@@ -11,7 +11,7 @@
 // 一项排版值从哪里读、写到哪里：主题自己带着（own 里有）→ 一律在主题上；否则看生效范围（逐项的，没有就用默认）。
 // 「主题」时取主题上的值，主题上还没有就退回全局值；写入时写到主题上。
 
-import { normalizeThemeLook, patchThemeLook, themeLookVars, readableInk } from './qianmu-reader-theme-look.js';
+import { normalizeThemeLook, patchThemeLook, themeLookVars, readableInk, lookImageKeys } from './qianmu-reader-theme-look.js';
 export { contrastRatio, readableInk, MIN_CONTRAST } from './qianmu-reader-theme-look.js';
 
 export const READER_PAPERS = Object.freeze([
@@ -44,8 +44,12 @@ export const TYPE_ITEMS = Object.freeze([
   { id: 'headSize', label: '字号', text: '标题字号', group: 'head', kind: 'seg', def: 'book', opts: [['book', '跟随书'], [1.2, '小'], [1.5, '中'], [1.9, '大']] },
   { id: 'contentWidthRem', label: '页宽', group: 'page', kind: 'range', min: 28, max: 66, step: 1, def: 42 },
   // 阅读页自己的字体（用户 2026-12-02）：空＝跟随千幕；serif／sans／kai 或字体库里那一款的 id（qianmu-reader-fonts.js）。
+  // 给主题的底图让出的地方：在原来的页边之外再空出屏高的百分之几。
+  { id: 'padTop', label: '上留白', group: 'page', kind: 'range', min: 0, max: 35, step: 1, def: 0, unit: '%' },
+  { id: 'padBottom', label: '下留白', group: 'page', kind: 'range', min: 0, max: 35, step: 1, def: 0, unit: '%' },
   { id: 'bodyFont', label: '正文', text: '正文字体', group: 'font', kind: 'font', def: '' },
   { id: 'quoteFont', label: '引用', text: '引用字体', group: 'font', kind: 'font', def: '' },
+  { id: 'headFont', label: '标题', text: '标题字体', group: 'font', kind: 'font', def: '' },
 ]);
 const ITEM = new Map(TYPE_ITEMS.map(item => [item.id, item]));
 export const typeItem = id => ITEM.get(id) || null;
@@ -158,8 +162,8 @@ export function readerPaperOf(c, meta) {
 export const readerLookOf = (c, meta) => currentTheme(c, meta)?.look || null;
 /** 阅读层根节点 style 里要加的变量 [[名, 值]]；跟随千幕且没改过外观时是空的。 */
 export function readerStageVars(c, meta) {
-  const p = readerPaperOf(c, meta);
-  return [...(p ? [['--rd-paper', p.paper], ['--rd-ink', p.ink]] : []), ...themeLookVars(readerLookOf(c, meta), p?.ink)];
+  const p = readerPaperOf(c, meta), t = resolveReaderType(c, meta), pads = [['--rd-pad-top', t.padTop], ['--rd-pad-bottom', t.padBottom]].filter(([, v]) => v).map(([name, v]) => [name, `${v}vh`]);
+  return [...pads, ...(p ? [['--rd-paper', p.paper], ['--rd-ink', p.ink]] : []), ...themeLookVars(readerLookOf(c, meta), p?.ink)];
 }
 export const readerPaperVars = (c, meta) => readerStageVars(c, meta).map(([name, value]) => `${name}:${value};`).join('');
 
@@ -290,11 +294,11 @@ export function resetBuiltinTheme(c, meta) {
 /** 导出用的整套主题：排版写此刻看到的全部值；本机字体库的字体别处没有，不带。 */
 export function exportableTheme(c, meta) {
   const type = resolveReaderType(c, meta);
-  for (const id of ['bodyFont', 'quoteFont']) if (!['serif', 'sans', 'kai'].includes(type[id])) type[id] = '';
+  for (const id of ['bodyFont', 'quoteFont', 'headFont']) if (!['serif', 'sans', 'kai'].includes(type[id])) type[id] = '';
   return { ...currentTheme(c, meta), type, own: TYPE_ITEMS.map(item => item.id) };
 }
-/** 所有主题里还用着的背景图键（删主题、换图后据此清掉没人用的）。 */
-export const usedThemeImages = c => new Set(readerThemeList(c).map(t => t.look?.bg?.key).filter(Boolean));
+/** 所有主题里还用着的图片键（删主题、换图后据此清掉没人用的）。 */
+export const usedThemeImages = c => new Set(readerThemeList(c).flatMap(t => lookImageKeys(t.look)));
 
 const newId = () => `rdt-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 /** 新建：照着当前主题复制一份（配色、带着的排版都一样）并换上。满 12 套时不建，返回 null。 */
