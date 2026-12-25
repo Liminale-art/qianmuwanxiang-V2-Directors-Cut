@@ -29,8 +29,9 @@ test('伴读的弹窗都走同一个入口', () => {
     { assert.match(section(name), /coreadShowPopup\(/, name); assert.doesNotMatch(section(name), /popup\.show\(\)/, name); }
 });
 
-test('极简主题的伴读弹窗与浮层是单色', () => {
+test('极简主题的伴读弹窗与浮层是同一个强调色的渐变', () => {
   const skins = read('../features/appearance/qianmu-theme-skins.css');
-  assert.match(skins, /--qm-skin-panel: color-mix\([^;]*--qm-accent[^;]*\);/);
+  assert.match(skins, /--qm-panel-deep: color-mix\([^;]*--qm-accent[^;]*\);\s*--qm-panel-pale: color-mix\([^;]*--qm-accent[^;]*\);\s*--qm-skin-panel: linear-gradient\([^;]*--qm-panel-deep[^;]*--qm-panel-pale[^;]*\);/);
+  assert.match(skins, /\.sd-reader-morepage \{ --sd-portal-bg: var\(--qm-panel-deep\); background: linear-gradient/, '页签条与渐变里都要用到这个变量，必须是一个颜色');
   assert.match(read('../style.css'), /dialog\.popup\.sd-coread-dialog \{[^}]*background: var\(--qm-skin-panel,/);
 });

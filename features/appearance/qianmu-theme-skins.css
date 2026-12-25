@@ -103,11 +103,23 @@
     radial-gradient(circle var(--qm-glow-radius-secondary) at 85% 24%, color-mix(in srgb, var(--qm-glow-2) 58%, transparent), transparent 81%), var(--qm-bg);
 }
 
-/* 伴读的弹窗与浮在上层的面板：极简下一律强调色调出的单色，不用窗体的双色光晕。自选了阅读纸色时跟纸色。 */
-:is(#story-director-modal, [data-qm-theme])[data-qm-theme="glass"] { --qm-skin-panel: color-mix(in srgb, var(--qm-accent) 9%, var(--qm-bg)); }
+/* 伴读的弹窗与浮在上层的面板：极简下一律同一个强调色由深到浅的渐变，不用窗体的双色光晕。自选了阅读纸色时从纸色调出。
+   伴读中心顶上一段保持深的那头不变，吸顶的页签条才接得上；--sd-portal-bg 仍是一个颜色。 */
+:is(#story-director-modal, [data-qm-theme])[data-qm-theme="glass"] {
+  --qm-panel-deep: color-mix(in srgb, var(--qm-accent) 17%, var(--qm-bg));
+  --qm-panel-pale: color-mix(in srgb, var(--qm-accent) 3%, var(--qm-bg));
+  --qm-skin-panel: linear-gradient(165deg, var(--qm-panel-deep), var(--qm-panel-pale));
+}
 #story-director-modal[data-qm-theme="glass"] :is(.sd-reader-sort-menu, .sd-reader-import-menu),
-#sd-reader-portal[data-qm-theme="glass"] .sd-reader-stage:not([data-paper]) :is(.sd-reader-panel, .sd-reader-sheet, .sd-reader-hltools, .sd-reader-fnpop, .sd-reader-namecard, .sd-reader-noteoverlay-card, .sd-reader-sort-menu) { background: var(--qm-skin-panel); }
-#sd-reader-portal[data-qm-theme="glass"] .sd-reader-stage:not([data-paper]) .sd-reader-morepage { --sd-portal-bg: var(--qm-skin-panel); }
+#sd-reader-portal[data-qm-theme="glass"] .sd-reader-stage:not([data-paper]) :is(.sd-reader-panel, .sd-reader-sheet, .sd-reader-hltools, .sd-reader-fnpop, .sd-reader-namecard, .sd-reader-noteoverlay-card, .sd-reader-sort-menu, .sd-reader-recap) { background: var(--qm-skin-panel); }
+#sd-reader-portal[data-qm-theme="glass"] .sd-reader-stage[data-paper] {
+  --qm-panel-deep: color-mix(in srgb, var(--sd-accent) 17%, var(--rd-paper));
+  --qm-panel-pale: color-mix(in srgb, var(--sd-accent) 3%, var(--rd-paper));
+  --qm-skin-panel: linear-gradient(165deg, var(--qm-panel-deep), var(--qm-panel-pale));
+}
+:where(#sd-reader-portal[data-qm-theme="glass"]) .sd-reader-stage[data-paper] :is(.sd-reader-panel, .sd-reader-sheet, .sd-reader-hltools, .sd-reader-fnpop, .sd-reader-namecard, .sd-reader-noteoverlay-card, .sd-reader-sort-menu, .sd-reader-recap) { background: var(--qm-skin-panel); }
+#sd-reader-portal[data-qm-theme="glass"] .sd-reader-morepage { --sd-portal-bg: var(--qm-panel-deep); background: linear-gradient(180deg, var(--qm-panel-deep) 200px, var(--qm-panel-pale)); }
+#sd-reader-portal[data-qm-theme="glass"] .sd-reader-morepage .sd-reader-subpage-actions { background: linear-gradient(transparent, var(--qm-panel-pale) 32%); }
 #sd-reader-portal[data-qm-theme="glass"] .sd-reader-memory-overview { background: color-mix(in srgb, var(--sd-accent) 8%, var(--sd-card)); }
 .sd-reader-refill-overlay[data-qm-theme="glass"] .sd-reader-refill-card.sd-reader-refill-card,
 .sd-coread-voice-pop.sd-coread-voice-pop[data-qm-theme="glass"] { background: var(--qm-skin-panel) !important; backdrop-filter: none; -webkit-backdrop-filter: none; }

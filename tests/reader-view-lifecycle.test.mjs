@@ -53,7 +53,7 @@ function fixture() {
     readerBookView: null, readerProactive: null, readerTools: null, readerLocationTimer: null, readerZh: null, coreadZh: s => s, readerPortalNode: null, readerPanelObserver: null, readerPanelObservedPortal: null, readerPanelRepairQueued: false,
     inlineImageUrls: new Map(), URL, clearTimeout() {}, setTimeout() { return 0; }, requestAnimationFrame() { return 0; }, cancelAnimationFrame() {},
     focusClockLockGuard: null, MODULE_NAME: 'fixture', blobStore: {}, coreadBookMeta: () => ({ id: 'b', title: '书', progress: 3 }), coread: () => ({}),
-    coreadChapterMarks: () => [], coreadSetReaderActivePanel() {}, loadInlineImages() {}, buildReaderStage: () => '<div></div>',
+    coreadChapterMarks: () => [], coreadSetReaderActivePanel() {}, loadInlineImages() {}, coreadShowRecap() {}, buildReaderStage: () => '<div></div>',
     coreadSaveProgress: () => { calls.save++; }, coreadPaintBookmark() {}, paintRange() {}, readerLookOf: () => null, coreadReaderNotes: () => ({ notes: [] }),
     coreadAddHighlight() {}, coreadDeleteNote() {}, coreadFindReaderNote() {}, coreadNotePlainText() {}, coreadCopyText() {}, coreadOpenExcerptDialog() {},
     coreadOpenAssistant() {}, openReaderNoteDialog() {}, updateReaderArticle() {}, saveSettings() {}, sanitizeHexColor: v => v,

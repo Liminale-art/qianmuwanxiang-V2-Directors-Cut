@@ -12,6 +12,7 @@ export { createLinkSync } from './features/reader/qianmu-reader-link-sync.js';
 export { recallWaitSeconds, createRecallBudget, storyTrace, RERANK_MIN_MS } from './features/reader/qianmu-reader-recall-budget.js';
 export * from './features/reader/qianmu-reader-scope.js';
 export { spokenWindow, withoutSpoken, memorySections, nearbyNotes } from './features/reader/qianmu-reader-memory-context.js';
+export { awayDays, awayNote, buildRecap, showRecap } from './features/reader/qianmu-reader-recap.js';
 // S2 新导入：EPUB／TXT → 预览 → 书记录 v2 与各附属仓条目；目录抽屉的行；导入预览表单。
 export { importFormatOf, analyzeTxtImport, resplitTxtImport, txtPreview, buildTxtBook, analyzeEpubImport, epubPreview, buildEpubBook, shelfEntryOf, projectionSignature } from './features/reader/qianmu-reader-import.js';
 export { createReaderImportClient } from './features/reader/qianmu-reader-import-client.js';

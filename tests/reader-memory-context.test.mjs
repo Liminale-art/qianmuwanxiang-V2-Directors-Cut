@@ -48,8 +48,8 @@ test('book and conversation are written apart, in reading and time order, with n
 });
 
 // 真实的 coreadGenerateReply → buildCompanionContext → 发给模型的提示词
-function replyFixture({ slices, count, notes = [] }) {
-  const sent = [], view = { bookId: 'book', chapterIndex: 2, offset: 50, companionScope: 'A' };
+function replyFixture({ slices, count, notes = [], away = 0 }) {
+  const sent = [], view = { bookId: 'book', chapterIndex: 2, offset: 50, companionScope: 'A', awayDays: away, sessionStart: 1000 };
   const dialog = { bucket: 'A::book', bookId: 'book', loaded: true, slices, stages: [], messages: [...messages(10), { id: 'p', role: 'user', text: '车站后来呢' }] };
   const memory = { recallScanMessages: 8, recentInject: 1, recallCount: 2, autoDistill: false };
   const c = vm.createContext({
@@ -100,4 +100,10 @@ test('the prompt really sent carries nearby highlights before the current passag
   assert.match(e.sent[0].system, /【我在附近划过的句子[^\n]*\n1\. 〔站台〕原文：甲原文\n   我写的批注：舍不得\n\n【当前读到的段落/); assert.doesNotMatch(e.sent[0].system, /后文原文/);
   assert.equal(e.dialog.lastInjected.flow.notes, 1);
   const none = replyFixture({ slices: [], count: 20 }); await none.c.coreadGenerateReply(false); assert.doesNotMatch(none.sent[0].system, /划过的句子/);
+});
+
+test('after days away the first prompt says so, the next one does not', async () => {
+  const e = replyFixture({ slices: [], count: 20, away: 6 }); await e.c.coreadGenerateReply(false);
+  e.dialog.messages.push({ id: 'p9', role: 'user', text: '再问' }); await e.c.coreadGenerateReply(false);
+  assert.match(e.sent[0].system, /已有 6 天[^\n]*\n\n【当前读到的段落/); assert.doesNotMatch(e.sent[1].system, /隔了些日子/);
 });

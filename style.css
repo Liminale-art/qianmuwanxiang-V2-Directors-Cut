@@ -1,6 +1,6 @@
 @import url('./features/text-collection/qianmu-text-collection-floor.css');
-@import url('./features/creative/qianmu-creative-social.css?v=1.59.739');
-@import url('./features/font/qianmu-font-library.css?v=1.59.739');
+@import url('./features/creative/qianmu-creative-social.css?v=1.59.740');
+@import url('./features/font/qianmu-font-library.css?v=1.59.740');
 
 /* ============================================================
    千幕 (Qianmu)
@@ -6796,6 +6796,15 @@ body.sd-qm-modal-open #qr--buttons { display: none !important; }
 .sd-reader-namecard { position: absolute; z-index: 12; box-sizing: border-box; width: min(300px, calc(100% - 16px)); max-height: 46%; overflow: auto; overscroll-behavior: contain; padding: 10px 14px; background: var(--sd-folder-head); border: 1px solid var(--sd-hairline); border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.28); }
 .sd-reader-namecard[hidden] { display: none; }
 .sd-reader-namecard.is-sheet { left: 0; right: 0; bottom: 0; top: auto; width: auto; border-radius: 14px 14px 0 0; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+/* 前情提要：隔几天再打开书时贴着底栏上方的一张卡 */
+.sd-reader-recap { position: absolute; z-index: 11; left: 0; right: 0; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); margin: 0 auto; box-sizing: border-box; width: min(460px, calc(100% - 32px)); max-height: 46%; display: flex; flex-direction: column; color: var(--sd-text); background: linear-gradient(var(--sd-folder-head), var(--sd-folder-head)), linear-gradient(var(--sd-folder-head), var(--sd-folder-head)), linear-gradient(var(--sd-folder-head), var(--sd-folder-head)); border: 1px solid var(--sd-hairline); border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.22); }
+.sd-reader-recap header { display: flex; align-items: baseline; gap: 8px; padding: 12px 8px 4px 16px; }
+.sd-reader-recap header small { color: var(--sd-muted); }
+.sd-reader-recap header button { margin-left: auto; align-self: center; width: 36px; height: 32px; padding: 0; border: 0; background: transparent; color: var(--sd-muted); cursor: pointer; }
+.sd-reader-recap-body { overflow: auto; overscroll-behavior: contain; padding: 0 16px 14px; font-size: .9em; line-height: 1.7; }
+.sd-reader-recap h4 { margin: 8px 0 2px; font-size: .86em; font-weight: 600; color: var(--sd-accent); }
+.sd-reader-recap p { margin: 0 0 6px; }
+.sd-reader-recap p span { display: block; font-size: .84em; color: var(--sd-muted); }
 .sd-reader-assistant-plot { width: 36px; min-width: 36px; padding: 0; color: var(--sd-muted); }
 .sd-reader-assistant-plot.active { color: var(--sd-accent); border-color: color-mix(in srgb, var(--sd-accent) 45%, var(--sd-border)); background: color-mix(in srgb, var(--sd-accent) 9%, var(--sd-glass-weak)); }
 .sd-reader-dialog-input:not(.is-assistant) .sd-reader-assistant-plot { display: none; }
@@ -6953,8 +6962,9 @@ body.sd-qm-modal-open #qr--buttons { display: none !important; }
 .sd-reader-voice-time { font-size: .72em; color: var(--sd-muted); margin-top: 3px; }
 
 /* 对话抽屉（1B-3 接入·可拖拽调高·图钉固定·头 tab 切「对话/语音条」） */
-.sd-reader-dialog { max-height: 88%; }
-.sd-reader-dialog-grip { cursor: ns-resize; padding: 6px 0; margin: 2px auto; width: 48px; }
+.sd-reader-dialog { max-height: 88%; box-shadow: none; }
+/* 调高的拖动区：横贯上沿，不画出来 */
+.sd-reader-dialog-grip { width: 100%; height: 16px; margin: 0; background: transparent; cursor: ns-resize; touch-action: none; }
 .sd-reader-dialog-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 10px 8px; font-size: .82em; color: var(--sd-muted); font-weight: 600; flex: 0 0 auto; }
 .sd-reader-dialog-tabs { display: flex; gap: 4px; }
 .sd-reader-dtab { background: transparent; border: 0; color: var(--sd-muted); cursor: pointer; padding: 5px 12px; border-radius: 999px; font: inherit; font-size: .92em; font-weight: 600; }
@@ -6975,7 +6985,8 @@ body.sd-qm-modal-open #qr--buttons { display: none !important; }
 .sd-reader-chat-pending > span { position: relative; flex: 0 0 54px; width: 54px; height: 54px; border-radius: 10px; overflow: hidden; background: var(--sd-glass-weak); border: 1px solid var(--sd-hairline); }
 .sd-reader-chat-pending img { width: 100%; height: 100%; display: block; object-fit: cover; }
 .sd-reader-chat-pending button { position: absolute; top: 3px; right: 3px; width: 19px; height: 19px; padding: 0; border: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: rgba(20,20,20,.68); color: #fff; font-size: 10px; cursor: pointer; }
-.sd-reader-dialog-ta { flex: 1; min-width: 0; background: var(--sd-input-bg); color: var(--sd-text); border: 1px solid var(--sd-border); border-radius: 10px; padding: 9px 12px; font: inherit; font-size: .88em; resize: none; max-height: 120px; }
+.sd-reader-dialog-ta { flex: 1; min-width: 0; background: var(--sd-input-bg); color: var(--sd-text); border: 1px solid var(--sd-border); border-radius: 10px; padding: 9px 12px; font: inherit; font-size: .88em; resize: none; max-height: 120px; scrollbar-width: none; }
+.sd-reader-dialog-ta::-webkit-scrollbar { display: none; }
 .sd-reader-dialog-ta:disabled { opacity: .6; cursor: not-allowed; }
 /* 输入钮统一：同尺寸、同圆角、同描边玻璃底；发送键同时承载发送、回复和图片手势。 */
 .sd-reader-inbtn { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--sd-border); background: var(--sd-glass-weak); color: var(--sd-text); cursor: pointer; transition: background .18s, color .18s; }
@@ -7144,9 +7155,9 @@ body.sd-qm-modal-open #qr--buttons { display: none !important; }
 .sd-reader-mtab i { font-size: .92em; opacity: .8; }
 .sd-reader-mtab:hover { color: var(--sd-text); }
 .sd-reader-mtab.active { color: var(--sd-accent); border-bottom-color: var(--sd-accent); font-weight: 600; }
-.sd-reader-mtab-body { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.sd-reader-mtab-body { padding: 16px; display: flex; flex-direction: column; gap: 7px; }
 /* 伴读设定在中心内按任务分成三张卡，避免旧浮层的长表单堆叠。 */
-.sd-reader-center-setup { gap: 12px; }
+.sd-reader-center-setup { gap: 6px; }
 .sd-reader-center-section { display: flex; flex-direction: column; gap: 11px; padding: 14px; border: 1px solid var(--sd-hairline); border-radius: 14px; background: var(--sd-glass-weak); }
 .sd-reader-center-section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 9px; border-bottom: 1px solid var(--sd-hairline); }
 .sd-reader-center-section-head > span { display: inline-flex; align-items: center; gap: 7px; color: var(--sd-text); font-size: .96em; }
