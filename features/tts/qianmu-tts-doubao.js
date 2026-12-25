@@ -1,6 +1,6 @@
 // 千幕 · 豆包语音 V3 适配器
 // 使用官方 HTTP Chunked unidirectional 端点，并与 Siren-Voice 的浏览器直连实现保持一致。
-import { ttsRequest, ttsFailureDetail } from './qianmu-tts-request.js?v=1.59.733';
+import { ttsRequest, ttsFailureDetail } from './qianmu-tts-request.js?v=1.59.734';
 
 export const DOUBAO_ENDPOINT = 'https://openspeech.bytedance.com/api/v3/tts/unidirectional';
 export const QIANMU_DOUBAO_PROXY_ENDPOINT = '/api/plugins/qianmu-tts/doubao/synthesize';

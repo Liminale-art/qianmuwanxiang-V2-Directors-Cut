@@ -6,9 +6,10 @@ import { HEART_THEMES } from './heart-themes.mjs';
 import { gradeOf, SURE_WORDS, citedTraces } from './heart-contract.mjs';
 import { fillPlan, FILL_BATCH_FLOORS } from './core.mjs';
 import { heartItemState } from './heart-core.mjs';
+import { createFilmStore, isFilmSlot, isFilmPicture } from './heart-film.mjs';
 
 const THEME_KEY = 'yimu:heart-theme:v1', FILL_PER_KEY = 'yimu:heart-fill-per:v1';
-// 素笺的明暗：暗场（默认）或纸上，在心迹页右上角换，记在本机；心脏开场也跟着它。
+// 明暗：暗场（默认）或纸上，在心迹页右上角换，两套主题共用，记在本机；心脏开场也跟着它。
 const MODE_KEY = 'yimu:heart-mode:v1';
 export const heartModeOf = value => value === 'paper' ? 'paper' : 'dark';
 // 千幕发行的心脏开场（页面与字体在千幕的 assets/heart-opening/）：装了千幕才有。心迹页的楷体先用它带的那份本地子集。
@@ -96,9 +97,9 @@ function heartFields(kind, raw = {}) {
 
 export const HEART_EXPORT_FORMAT = 'yimu-heart';
 /** 把当前主题的页面连同数据做成一份单独的网页：离线能看，日期筛选照常可用；里面带着原始资料，日后可以再导入。 */
-export function heartExportHtml(theme, data, heart = null, { at = Date.now() } = {}) {
-    const payload = JSON.stringify({ format: HEART_EXPORT_FORMAT, version: 1, exportedAt: at, theme: theme.id, data, heart }).replace(/</g, '\\u003c');
-    const tail = `<script type="application/json" id="yimu-heart-export">${payload}</script>\n<script>document.body.dataset.standalone = '1'; window.yimuRender(JSON.parse(document.getElementById('yimu-heart-export').textContent).data);</script>\n`;
+export function heartExportHtml(theme, data, heart = null, { at = Date.now(), film = null } = {}) {
+    const payload = JSON.stringify({ format: HEART_EXPORT_FORMAT, version: 1, exportedAt: at, theme: theme.id, data, heart, ...(film?.some(Boolean) ? { film } : {}) }).replace(/</g, '\\u003c');
+    const tail = `<script type="application/json" id="yimu-heart-export">${payload}</script>\n<script>document.body.dataset.standalone = '1'; { const saved = JSON.parse(document.getElementById('yimu-heart-export').textContent); if (saved.data.mode) document.documentElement.dataset.mode = saved.data.mode; window.yimuRender(saved.data); if (saved.film) window.yimuFilm?.(saved.film); }</script>\n`;
     const at2 = theme.html.lastIndexOf('</body>');
     if (at2 < 0) throw new Error('主题页面不完整，无法导出');
     return theme.html.slice(0, at2) + tail + theme.html.slice(at2);
@@ -127,7 +128,7 @@ function saveFile(name, text, document) {
     setTimeout(() => view.URL.revokeObjectURL(url), 30000);
 }
 
-export function mountHeartView({ document = globalThis.document, storage = globalThis.localStorage ?? null, getState = () => ({}), getFloors = () => null, onAction = async () => false, themes = HEART_THEMES, save = saveFile, onNotice = () => {} } = {}) {
+export function mountHeartView({ document = globalThis.document, storage = globalThis.localStorage ?? null, getState = () => ({}), getFloors = () => null, onAction = async () => false, themes = HEART_THEMES, save = saveFile, onNotice = () => {}, film = createFilmStore() } = {}) {
     if (!document?.createElement) throw new TypeError('心迹页缺少文档容器');
     const view = document.defaultView || globalThis;
     let layer = null, frame = null, opened = false, fed = '', floors = null, replay = null, entry = null;
@@ -148,6 +149,13 @@ export function mountHeartView({ document = globalThis.document, storage = globa
     // 把数据交给页面。changedOnly：只在数据与上次交出去的不同时才交（面板每次刷新都会来问一遍，页面不必跟着重画）。
     // renders：页面实际重画的次数。动作做完若期间一次都没重画（没删成、改了个寂寞），就补交一次，让页面退出「处理中」。
     let renders = 0;
+    // 显影版头的图：页面认得（yimuFilm）才取。取不到只是没有图，不影响别的。
+    const feedFilm = async () => {
+        const at = frame;
+        if (typeof at?.contentWindow?.yimuFilm !== 'function') return;
+        try { const pictures = await film.all(); if (opened && frame === at) at.contentWindow.yimuFilm(pictures); }
+        catch (error) { console.warn('[忆幕] 版头的图没取到', error); }
+    };
     const feed = ({ changedOnly = false } = {}) => {
         try {
             const data = { ...heartData((session.source || getState)(), floors, { fillPer: fillPer() }), mode, ...(replay && heartOpeningBase() ? { opening: true } : {}) }, signature = JSON.stringify(data);
@@ -172,7 +180,13 @@ export function mountHeartView({ document = globalThis.document, storage = globa
     function onMessage(event) {
         if (!opened || !frame || event.source !== frame.contentWindow) return;
         const type = event.data?.yimuHeart;
-        if (type === 'ready') feed();
+        if (type === 'ready') { feed(); void feedFilm(); }
+        else if (type === 'film') {
+            const { slot, picture } = event.data;
+            if (!isFilmSlot(slot)) return;
+            if (picture !== '' && !isFilmPicture(picture)) { onNotice('这张图片读不出来，换一张试试', 'warning'); return; }
+            Promise.resolve().then(() => film.put(slot, picture)).then(feedFilm, error => { console.warn('[忆幕] 版头的图没有存下', error); onNotice('图片没有存下', 'error'); });
+        }
         else if (type === 'exit') close();
         else if (type === 'geometry') { if (session.prepare) session.onGeometry?.(event.data.geo); }
         else if (type === 'opening') replay?.();
@@ -244,8 +258,10 @@ export function mountHeartView({ document = globalThis.document, storage = globa
             const state = (session.source || getState)(), data = { ...heartData(state, floors), mode }, now = new Date();
             // 头像换成内嵌的图，离线也能看；取不到就不带头像。
             try { data.avatar = await inlineImage(data.avatar, view); } catch (error) { console.warn('[忆幕] 导出时没取到头像', error); data.avatar = ''; }
+            let pictures = null;
+            if (current().id === 'xianying') try { pictures = await film.all(); } catch (error) { console.warn('[忆幕] 导出时没取到版头的图', error); }
             const name = `心迹-${String(data.char || '未名').replace(/[\\/:*?"<>|]/g, '_')}-${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}.html`;
-            save(name, heartExportHtml(current(), data, state.document?.heart || null, { at: now.getTime() }), document);
+            save(name, heartExportHtml(current(), data, state.document?.heart || null, { at: now.getTime(), film: pictures }), document);
             onNotice('已导出为网页', 'success');
         } catch (error) { console.warn('[忆幕] 心迹页没有导出成', error); onNotice(`导出未完成：${error?.message || '未知错误'}`, 'error'); }
     }

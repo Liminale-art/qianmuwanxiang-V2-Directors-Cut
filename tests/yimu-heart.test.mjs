@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HEART_THEMES } from '../yimu/heart-themes.mjs';
-import { mountHeartView, heartData } from '../yimu/heart-view.mjs';
+import { mountHeartView, heartData, heartExportHtml } from '../yimu/heart-view.mjs';
 import { renderHeartThemes, HEART_THEME_SOURCES } from '../scripts/generate-yimu-heart.mjs';
 import { readFile } from 'node:fs/promises';
 
@@ -100,6 +100,23 @@ test('opening goes full screen in its own frame; the top-right button cycles the
     // 记着的是已经撤掉的那套主题：落到默认的素笺，照常打开。
     const gone = mountHeartView({ document: fakeDocument(), storage: { getItem: () => 'yanweidie', setItem() {} } });
     assert.equal(gone.theme, 'sujian'); gone.open(); assert.equal(gone.opened, true);
+});
+
+test('film pictures: only shrunken bitmaps in a known slot are kept on this device, and the page gets them back', async () => {
+    const document = fakeDocument(), kept = ['', '', '', '', ''], notices = [], seen = [], good = 'data:image/jpeg;base64,AAAA';
+    const film = { all: async () => [...kept], put: async (slot, picture) => { if (slot === 4) throw new Error('满了'); kept[slot] = picture; } };
+    const view = mountHeartView({ document, storage: null, film, onNotice: text => notices.push(text) }); view.open();
+    const page = document.body.children[0].children[0].contentWindow; page.yimuFilm = pictures => seen.push(pictures);
+    const post = async data => { document.listeners.get('message')({ source: page, data: { yimuHeart: 'film', ...data } }); await flush(); };
+    await post({ slot: 1, picture: good }); assert.equal(kept[1], good); assert.equal(seen.at(-1)[1], good);
+    for (const slot of [-1, 5, 1.5, '1']) await post({ slot, picture: good });
+    assert.equal(seen.length, 1, '不认识的格子不理会');
+    for (const picture of ['https://x/y.png', 'data:image/svg+xml;base64,AAAA', 'data:image/png;base64,AA"onerror=', null, 'data:image/png;base64,' + 'A'.repeat(2_000_001)]) await post({ slot: 0, picture });
+    assert.equal(kept[0], ''); assert.equal(notices.length, 5);
+    await post({ slot: 1, picture: '' }); assert.equal(kept[1], '', '拿掉');
+    await post({ slot: 4, picture: good }); assert.equal(notices.at(-1), '图片没有存下'); view.close();
+    const themed = heartExportHtml(HEART_THEMES[1], { mode: 'paper' }, null, { film: [good, '', '', '', ''] });
+    assert.match(themed, /"film":\["data:image\/jpeg;base64,AAAA"/, '导出带上版头的图');
 });
 
 const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
