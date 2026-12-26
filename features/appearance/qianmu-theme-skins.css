@@ -176,6 +176,11 @@
 #story-director-modal[data-qm-theme="glass"] .sd-tab.active .sd-tab-capsule { opacity: 1; }
 #story-director-modal[data-qm-theme="glass"] .sd-tab.active { color: var(--qm-action-ink) !important; }
 #story-director-modal[data-qm-theme="glass"][data-qm-mode="dark"] .sd-tab.active { color: var(--qm-accent) !important; }
+/* 浅色极简的强调色亮度高，直接当小字只有约 4:1；和主页签一样混入正文色。 */
+#story-director-modal[data-qm-theme="glass"]:not([data-qm-mode="dark"]) :is(.sd-focus-phase.active, .sd-focus-activity.active, .sd-reader-setup-tag em) { color: var(--qm-action-ink); }
+#story-director-modal[data-qm-theme="glass"]:not([data-qm-mode="dark"]) .sd-coread-nav-tab.active { color: var(--qm-action-ink) !important; }
+/* 夜间纸间的朱砂当小字差一点到 4.5:1；混一点墨色（夜间是浅色），仍是朱砂。 */
+#story-director-modal[data-qm-theme="editorial"][data-qm-mode="dark"] :is(.sd-focus-phase.active, .sd-focus-activity.active, .sd-reader-setup-tag em) { color: color-mix(in srgb, var(--qm-accent) 80%, var(--qm-ink)); }
 #story-director-modal[data-qm-theme="editorial"] .sd-storyboard-titlebar > [role="heading"] {
   font-family: var(--qm-editorial-font);
   font-weight: 400;
@@ -883,4 +888,6 @@ dialog[data-qm-theme] { background: var(--qm-bg); color: var(--qm-ink); border-c
 @media (max-width: 760px) {
   #story-director-modal[data-qm-theme="editorial"] .sd-window:has(> .sd-tabs-shell) > .sd-header .sd-close { left: calc(-8px - var(--qm-spine)); top: -8px; }
   #story-director-modal[data-qm-theme="editorial"] .sd-window:has(> .sd-tabs-shell) > .sd-header .sd-close :is(i, .qm-glyph-icon) { transform: scale(.6); }
+  /* 图标缩小了，点按范围不跟着缩：至少 28×32。 */
+  #story-director-modal[data-qm-theme="editorial"] .sd-window:has(> .sd-tabs-shell) > .sd-header .sd-close::after { inset: -6px -10px -4px -4px; }
 }

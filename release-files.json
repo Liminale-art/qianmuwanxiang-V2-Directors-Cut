@@ -953,6 +953,7 @@
     "features/quick-wheel/qianmu-hive-theme-logo.js",
     "features/appearance/qianmu-theme-palette.js",
     "features/appearance/qianmu-theme-skins.css",
+    "features/appearance/qianmu-tokens.css",
     "features/storyboard/qianmu-storyboard-nav-lifecycle.js",
     "features/model/qianmu-openai-image-compat.js",
     "features/storyboard/qianmu-production-packet.js",

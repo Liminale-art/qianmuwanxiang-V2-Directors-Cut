@@ -1,0 +1,98 @@
+/* 千幕设计令牌：间距、圆角、尺寸、行高、字距、动效与阴影的原子尺度。
+   由 style.css 第一行引入，三种外观都载。只定义 --qm-space-*／--qm-radius-*／--qm-size-*／--qm-leading-*／
+   --qm-tracking-*／--qm-dur-*／--qm-ease-*／--qm-shadow-*／--qm-measure-* 这几组新名字，不碰已有的
+   --qm-type-*、--qm-card-radius、--qm-button-radius、--qm-control-*、颜色与 --sd-*，所以引入本文件不改变任何现有渲染。
+   用法与取值理由见仓库根目录 DESIGN.md 第三节。放在 :root 是为了让挂到 body 的弹层也读得到；
+   全是不变的常量，运行时不改，不会引起整页重算样式。 */
+:root {
+  /* 间距：4px 基准，另留 2／6／10px 三个半档给紧凑面板。名字里的数 ÷ 100 × 8 = 像素。 */
+  --qm-space-0: 0px;
+  --qm-space-025: 2px;
+  --qm-space-050: 4px;
+  --qm-space-075: 6px;
+  --qm-space-100: 8px;
+  --qm-space-125: 10px;
+  --qm-space-150: 12px;
+  --qm-space-200: 16px;
+  --qm-space-250: 20px;
+  --qm-space-300: 24px;
+  --qm-space-400: 32px;
+  --qm-space-500: 40px;
+  --qm-space-600: 48px;
+  --qm-space-800: 64px;
+
+  /* 圆角：纸间下除 round 外全为 0（见下）。卡片、按钮、输入框优先用已有的语义令牌
+     --qm-card-radius／--qm-button-radius／--qm-control-radius。 */
+  --qm-radius-xs: 4px;
+  --qm-radius-sm: 6px;
+  --qm-radius-md: 9px;
+  --qm-radius-lg: 14px;
+  --qm-radius-xl: 22px;
+  --qm-radius-pill: 999px;
+  --qm-radius-round: 50%;
+
+  /* 尺寸：图形与点击区分开。hit-min 是 WCAG 2.2 目标尺寸的底线，touch 是手机上主操作的舒适值。 */
+  --qm-size-icon-xs: 12px;
+  --qm-size-icon-sm: 14px;
+  --qm-size-icon: 16px;
+  --qm-size-icon-lg: 18px;
+  --qm-size-icon-xl: 20px;
+  --qm-size-control-sm: 28px;
+  --qm-size-control: 32px;
+  --qm-size-control-lg: 40px;
+  --qm-size-hit-min: 24px;
+  --qm-size-hit: 32px;
+  --qm-size-hit-touch: 44px;
+
+  /* 行高写成字号的倍数；标题收紧，正文放宽。 */
+  --qm-leading-tight: 1.2;
+  --qm-leading-snug: 1.35;
+  --qm-leading-ui: 1.5;
+  --qm-leading-read: 1.7;
+
+  /* 字距：中文正文不加；卡片标题沿用现有 .025em；西文全大写小标签拉开。 */
+  --qm-tracking-tight: -0.01em;
+  --qm-tracking-normal: 0em;
+  --qm-tracking-title: 0.025em;
+  --qm-tracking-caps: 0.08em;
+
+  /* 阅读行宽：中文每字约 1em，36em 约 36 字一行。 */
+  --qm-measure-read: 36em;
+
+  /* 动效：只动 transform／opacity／颜色。缓动取自 Material 3 的 standard 与 emphasized 两组。 */
+  --qm-dur-instant: 90ms;
+  --qm-dur-fast: 150ms;
+  --qm-dur-base: 200ms;
+  --qm-dur-slow: 300ms;
+  --qm-dur-page: 420ms;
+  --qm-ease-standard: cubic-bezier(.2, 0, 0, 1);
+  --qm-ease-out: cubic-bezier(.22, 1, .36, 1);
+  --qm-ease-in: cubic-bezier(.3, 0, .8, .15);
+
+  /* 阴影：1 卡片微浮（少用）、2 菜单与气泡、3 浮动工作板、4 模态对话框。后三档是代码里已在用的值。 */
+  --qm-shadow-1: 0 1px 2px rgb(0 0 0 / .05), 0 2px 8px rgb(0 0 0 / .05);
+  --qm-shadow-2: 0 8px 24px rgb(0 0 0 / .16);
+  --qm-shadow-3: 0 18px 54px rgb(0 0 0 / .24);
+  --qm-shadow-4: 0 22px 70px rgb(0 0 0 / .32);
+}
+
+/* 纸间：四角一律直角，只有墨与纸，卡片不浮起。圆形的滑块、圆点仍是圆。 */
+:is(#story-director-modal, [data-qm-theme])[data-qm-theme="editorial"] {
+  --qm-radius-xs: 0px;
+  --qm-radius-sm: 0px;
+  --qm-radius-md: 0px;
+  --qm-radius-lg: 0px;
+  --qm-radius-xl: 0px;
+  --qm-radius-pill: 0px;
+  --qm-shadow-1: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --qm-dur-instant: 1ms;
+    --qm-dur-fast: 1ms;
+    --qm-dur-base: 1ms;
+    --qm-dur-slow: 1ms;
+    --qm-dur-page: 1ms;
+  }
+}

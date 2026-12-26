@@ -4,13 +4,13 @@
 }
 .ym-dialog-backdrop[data-open] { display: flex; }
 .ym-dialog {
-    --ym-ink: var(--SmartThemeBodyColor, #303b45);
-    --ym-muted: color-mix(in srgb, var(--ym-ink) 72%, transparent);
+    --ym-ink: #303b45;
+    --ym-muted: color-mix(in srgb, var(--ym-ink) 80%, transparent);
     --ym-surface: #f3efe7;
     --ym-card: color-mix(in srgb, var(--ym-surface) 96%, var(--ym-ink));
     --ym-raised: color-mix(in srgb, var(--ym-surface) 94%, var(--ym-ink));
-    --ym-border: var(--SmartThemeBorderColor, #bac4cd);
-    --ym-accent: #76939e;
+    --ym-border: #bac4cd;
+    --ym-accent: #4f6a76;
     --ym-on-accent: #fff;
     --ym-warning: #a1804b;
     --ym-danger: #ad858b;
@@ -160,6 +160,8 @@
     width: 100%; max-width: 100%; min-width: 0; min-height: 30px; margin: 0; padding: 4px 10px; border-radius: var(--ym-control-radius); border: 1px solid var(--ym-border);
     background: var(--ym-raised); color: var(--ym-ink); font: inherit; text-shadow: none; box-shadow: none;
 }
+/* ST 给禁用的输入框加了 brightness(.5)，浅底上成了一块块深灰；忆幕自己用淡化表示禁用。 */
+.ym-dialog :is(input:not([type="checkbox"]), textarea, select):disabled { filter: none; opacity: .55; cursor: not-allowed; }
 /* Themes and ST's global select rule can enlarge native dropdowns; keep them on the input scale. */
 .ym-dialog select, .ym-dialog select option { font-size: var(--ym-type-body) !important; line-height: 1.5 !important; }
 .ym-dialog textarea { resize: vertical; min-height: 100px; white-space: pre-wrap; line-height: 1.75; }
@@ -178,18 +180,22 @@
 .ym-small { font-size: var(--ym-type-label); padding: 5px 9px; white-space: nowrap; }
 .ym-close, .ym-header-actions .ym-button { border-radius: 9px; flex: 0 0 32px; width: 32px; height: 32px; min-height: 32px; font-size: 18px; line-height: 1; padding: 0; }
 .ym-header-actions .ym-icon { width: 20px; height: 20px; flex-basis: 20px; }
-.ym-version-tag { align-self: center; min-height: 16px; padding: 0 7px; border: 1px solid var(--ym-border); border-radius: 7px; background: var(--ym-raised); color: var(--ym-accent); font: 8.5px/15px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important; letter-spacing: .05em; cursor: pointer; white-space: nowrap; }
+.ym-version-tag { align-self: center; min-height: 16px; padding: 0 7px; border: 1px solid var(--ym-border); border-radius: 7px; background: var(--ym-raised); color: color-mix(in srgb, var(--ym-accent) 70%, var(--ym-ink)); font: 10px/16px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important; letter-spacing: .05em; cursor: pointer; white-space: nowrap; }
 .ym-dialog .ym-version-tag { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important; }
+.ym-version-tag { position: relative; }
+.ym-version-tag::after { content: ''; position: absolute; inset: -4px -2px; }
 .ym-version-tag.is-update-available { border-color: color-mix(in srgb, var(--ym-accent) 72%, var(--ym-border)); background: color-mix(in srgb, var(--ym-accent) 18%, var(--ym-raised)); animation: ym-version-new-breathe 1.75s ease-in-out infinite; }
 @keyframes ym-version-new-breathe { 0%, 100% { opacity: .72; box-shadow: none; } 50% { opacity: 1; box-shadow: 0 0 10px color-mix(in srgb, var(--ym-accent) 42%, transparent); } }
 .ym-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
-.ym-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; font-weight: 500; min-width: 0; }
+.ym-switch-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; font-weight: 500; min-width: 0; }
+/* 开关行只有 22–24px 高；点按范围上下各放 5px。 */
+.ym-switch-row::after { content: ''; position: absolute; inset: -5px 0; }
 .ym-dialog input.ym-switch { appearance: none !important; -webkit-appearance: none !important; position: relative; display: inline-block !important; margin: 0; padding: 0; width: 38px; height: 22px; min-width: 38px; max-width: 38px; min-height: 22px; max-height: 22px; flex: 0 0 38px; border: 1px solid var(--ym-border); border-radius: 20px; background: var(--ym-raised); box-shadow: none; cursor: pointer; }
 .ym-dialog input.ym-switch::before { content: none; }
 .ym-dialog input.ym-switch::after { content: ''; position: absolute; display: block; width: 16px; height: 16px; inset: 2px auto auto 2px; background: var(--ym-muted); border: 0; border-radius: 50%; transform: none; transition: transform .15s ease; }
 .ym-dialog input.ym-switch:checked { background: var(--ym-accent); }
 .ym-dialog input.ym-switch:checked::after { transform: translateX(16px); background: var(--ym-on-accent); }
-.ym-dialog input.ym-switch:disabled { opacity: .45; cursor: default; }
+.ym-dialog input.ym-switch:disabled { filter: none; opacity: .45; cursor: default; }
 .ym-range, .ym-settings-form, .ym-edit-form, .ym-manual-form, .ym-stage-form { display: grid; gap: 12px; }
 .ym-range, .ym-edit-form { margin-top: 12px; }
 .ym-two-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
@@ -813,7 +819,7 @@
 .ym-dialog[data-ym-theme="editorial"] .ym-header-actions .ym-close::after { content: ''; position: absolute; inset: -2px -8px -4px 0; }
 .ym-dialog[data-ym-theme="editorial"] .ym-header-actions .ym-close:not(:disabled):hover { background: transparent; color: var(--ym-zhu); }
 .ym-dialog[data-ym-theme="editorial"] .ym-header-actions .ym-close .ym-icon { width: 16px; height: 16px; flex-basis: 16px; }
-@media (max-width: 760px) { .ym-dialog[data-ym-theme="editorial"] .ym-header-actions .ym-close .ym-icon { width: 12px; height: 12px; flex-basis: 12px; } }
+@media (max-width: 760px) { .ym-dialog[data-ym-theme="editorial"] .ym-header-actions .ym-close .ym-icon { width: 12px; height: 12px; flex-basis: 12px; } .ym-dialog[data-ym-theme="editorial"] .ym-header-actions .ym-close::after { inset: -6px -10px -6px -4px; } }
 
 /* 询问层：盖住整个面板，答完才收起（旧楼超出 80 层时问是否从首层总结）。 */
 .ym-shell { position: relative; }
@@ -877,7 +883,7 @@
 .ym-state-toolbar { align-items: center; margin-bottom: 10px; }
 .ym-state-seg { flex: none; display: inline-flex; align-self: stretch; padding: 2px; border: 1px solid var(--ym-border); border-radius: var(--ym-control-radius); background: var(--ym-raised); }
 .ym-state-seg-tab { min-height: 0; margin: 0; padding: 0 10px; border: 0; border-radius: calc(var(--ym-control-radius) - 2px); background: transparent; color: var(--ym-muted); font: inherit; font-size: var(--ym-type-caption); letter-spacing: .06em; cursor: pointer; }
-.ym-state-seg-tab[aria-selected="true"] { background: color-mix(in srgb, var(--ym-accent) 14%, transparent); color: var(--ym-accent); font-weight: 600; }
+.ym-state-seg-tab[aria-selected="true"] { background: color-mix(in srgb, var(--ym-accent) 14%, transparent); color: color-mix(in srgb, var(--ym-accent) 60%, var(--ym-ink)); font-weight: 600; }
 .ym-state-seg-tab:focus-visible { outline: 2px solid var(--ym-accent); outline-offset: 1px; }
 /* 窄屏：四个页签自成一行，搜索与添加在下一行（用户 2026-12-25）。 */
 @media (max-width: 600px) { .ym-state-toolbar { flex-wrap: wrap; row-gap: 8px; } .ym-state-seg { flex: 1 0 100%; } .ym-state-seg-tab { flex: 1 1 0; min-height: 32px; padding: 0 4px; } }
