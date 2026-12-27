@@ -179,7 +179,7 @@ test('host wiring is before storyboard gating and user-render callback performs 
     const entry = await readFile(new URL('../index.js', import.meta.url), 'utf8');
     assert.match(entry, /if \(proseFloorTools\.collectionClick\(event\)\) return;/);
     assert.match(entry, /if \(id === 'text-collection'\) return proseFloorTools\.openCollection\(\);/);
-    assert.match(entry, /const collectionRenderedHandler = \(\) => proseFloorTools\.refreshCollection\(document\.getElementById\('chat'\)\);/);
+    assert.match(entry, /const collectionRenderedHandler = id => proseFloorTools\.refreshCollection\(document\.getElementById\('chat'\), id\);/);
     assert.match(entry, /types\.USER_MESSAGE_RENDERED[^\n]+collectionRenderedHandler/);
     assert.match(entry, /mountPortal\(root,\{inheritTheme:true\}\)/);
 });

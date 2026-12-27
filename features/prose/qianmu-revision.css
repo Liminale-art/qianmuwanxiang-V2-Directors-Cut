@@ -1,0 +1,196 @@
+﻿/* The entry follows the host toolbar. Theme changes stay inside our portal. */
+#chat .mes_buttons .qm-revision-entry {
+    flex: none;
+    opacity: .88;
+    min-height: var(--qm-size-control-sm);
+    padding: 0 var(--qm-space-050);
+    color: inherit;
+    background: transparent;
+    border: 0;
+    font: 600 var(--qm-type-body, 12px)/var(--qm-leading-tight) var(--qm-interface-font, system-ui);
+    white-space: nowrap;
+    cursor: pointer;
+}
+#chat .mes_buttons .qm-revision-entry:is(:hover, :focus-visible) { opacity: 1; }
+#chat .mes_buttons .qm-revision-entry:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+#chat .qm-revision-target { cursor: text; }
+.qm-revision {
+    --rev-gap: var(--qm-space-200);
+    --rev-ink: color-mix(in srgb, var(--sd-text) 48%, var(--sd-accent));
+    --rev-muted: color-mix(in srgb, var(--sd-text) 42%, var(--sd-muted));
+    --rev-wash: color-mix(in srgb, var(--sd-accent) 9%, var(--sd-sticky-bg));
+    position: fixed;
+    z-index: 2147483005;
+    inset: auto;
+    top: calc(var(--rev-top) + var(--rev-height) / 2);
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: min(var(--qm-measure-read), calc(100vw - var(--qm-space-300)));
+    max-width: none;
+    max-height: calc(var(--rev-height) - var(--qm-space-300));
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--sd-hairline);
+    border-radius: var(--qm-card-radius, var(--qm-radius-lg));
+    background: var(--sd-sticky-bg);
+    color: var(--sd-text);
+    font-family: var(--qm-interface-font, var(--mainFontFamily, system-ui)), sans-serif;
+    font-size: var(--qm-type-card-title, 14px);
+    line-height: var(--qm-leading-ui);
+    text-align: start;
+    text-shadow: none;
+    font-variant-numeric: tabular-nums;
+    box-shadow: var(--qm-shadow-4);
+}
+.qm-revision, .qm-revision * { box-sizing: border-box; text-shadow: none; }
+.qm-revision[open] { display: flex; flex-direction: column; }
+.qm-revision::backdrop { background: color-mix(in srgb, var(--sd-text) 24%, transparent); }
+.qm-revision[data-qm-theme="editorial"] {
+    border: 3px double var(--sd-border);
+    font-family: 'KingHwaOldSong', 'Songti SC', SimSun, serif;
+}
+.qm-revision[data-qm-theme="editorial"] strong { color: var(--rev-ink); }
+.qm-revision[data-qm-theme="glass"] {
+    border-radius: var(--qm-radius-xl);
+    background: linear-gradient(150deg, var(--rev-wash), var(--sd-sticky-bg) 48%);
+}
+.qm-revision :is(header, footer, nav), .qm-revision-pick {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--qm-space-050);
+    flex: none;
+}
+.qm-revision :is(header, footer) { padding: var(--qm-space-100) var(--rev-gap); }
+.qm-revision :is(header, nav) { margin: 0; }
+.qm-revision header { border-bottom: 1px solid var(--sd-hairline); }
+.qm-revision strong { font-size: var(--qm-type-feature-title, 17px); font-weight: 600; }
+.qm-revision header .rev-muted { margin-inline-start: var(--qm-space-050); }
+.qm-revision section {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    gap: var(--qm-space-100);
+    overflow: auto;
+    padding: var(--qm-space-100) var(--rev-gap);
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+}
+.qm-revision :is(.rev-muted, .rev-number, .rev-context, .rev-status) {
+    color: var(--rev-muted);
+    font-size: var(--qm-type-body, 12px);
+}
+.qm-revision .rev-status:not(:empty) { padding: var(--qm-space-050) var(--rev-gap); color: var(--sd-text); }
+.qm-revision p { margin: 0; overflow-wrap: anywhere; line-height: var(--qm-leading-read); }
+.qm-revision button {
+    border: 0;
+    margin: 0;
+    padding: var(--qm-space-050) var(--qm-space-100);
+    min-height: var(--qm-size-hit);
+    font: inherit;
+    font-size: var(--qm-type-body, 12px);
+    font-weight: 600;
+    border-radius: var(--qm-button-radius, var(--qm-radius-md));
+    color: inherit;
+    background: transparent;
+    filter: none;
+    cursor: pointer;
+}
+.qm-revision button:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: -2px; }
+.qm-revision button:enabled:hover { background-color: var(--rev-wash); }
+.qm-revision button:enabled:active { transform: translateY(1px); }
+.qm-revision button:disabled { opacity: .48; cursor: default; }
+.qm-revision[aria-busy="true"] button { pointer-events: none; opacity: .6; }
+.qm-revision :is(.rev-close, nav button:last-child, .rev-primary) { margin-inline-start: auto; }
+.qm-revision :is(.rev-link, nav button:last-child) { color: var(--rev-ink); background: var(--rev-wash); }
+.qm-revision nav button:first-child { padding-inline-start: 0; }
+.qm-revision footer { border-top: 1px solid var(--sd-hairline); }
+.qm-revision button.rev-primary {
+    background: var(--sd-primary);
+    color: var(--sd-primary-text);
+    padding-inline: var(--qm-space-200);
+}
+.qm-revision button.rev-primary:enabled:hover { background: color-mix(in srgb, var(--sd-primary) 95%, var(--sd-primary-text)); }
+.qm-revision :is(textarea, input[type="text"]) {
+    flex: none;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: var(--qm-space-100) var(--qm-space-125);
+    font: inherit;
+    line-height: var(--qm-leading-read);
+    border: 1px solid var(--sd-hairline);
+    border-radius: var(--qm-control-radius, var(--qm-radius-md));
+    color: var(--sd-text);
+    background: var(--sd-input-bg);
+    outline: 0;
+    box-shadow: none;
+    resize: none;
+    user-select: text;
+    -webkit-user-select: text;
+}
+.qm-revision textarea { height: clamp(5em, calc(var(--rev-height) * .24), 11em); }
+.qm-revision :is(textarea, input[type="text"]):focus { border-color: var(--sd-accent); }
+.qm-revision .rev-fields label { display: grid; grid-template-columns: 3.5em 1fr; align-items: center; margin: 0; }
+.qm-revision .rev-fields label + label { margin-top: var(--qm-space-075); }
+.qm-revision .rev-list { min-height: 4em; overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+.qm-revision .rev-list p { padding-block: var(--qm-space-200); text-align: center; }
+.qm-revision .rev-row {
+    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(2em, auto) 1fr auto;
+    align-items: center;
+    gap: var(--qm-space-100);
+    padding: var(--qm-space-125) var(--qm-space-100);
+    text-align: start;
+    font-size: inherit;
+    font-weight: 400;
+    overflow-wrap: anywhere;
+    line-height: var(--qm-leading-read);
+}
+.qm-revision .rev-row + .rev-row { margin-top: var(--qm-space-050); }
+.qm-revision .rev-row[aria-pressed]::after {
+    content: '';
+    width: var(--qm-size-icon);
+    height: var(--qm-size-icon);
+    border: 1px solid var(--rev-muted);
+    border-radius: var(--qm-radius-xs);
+}
+.qm-revision .rev-row[aria-pressed="true"] { background: var(--rev-wash); }
+.qm-revision .rev-row[aria-pressed="true"]::after {
+    content: '✓';
+    color: var(--sd-primary-text);
+    background: var(--sd-primary);
+    border-color: var(--sd-primary);
+    text-align: center;
+    line-height: var(--qm-size-icon);
+}
+.qm-revision del { color: var(--rev-muted); text-decoration-thickness: 1px; }
+.qm-revision del + ins::before { content: "→"; padding-inline-end: var(--qm-space-025); }
+.qm-revision ins { color: var(--rev-ink); text-decoration: none; font-weight: 600; margin-inline: var(--qm-space-025); }
+.qm-revision-pick {
+    top: calc(var(--rev-top) + var(--rev-height) - var(--qm-space-200) - env(safe-area-inset-bottom));
+    transform: translate(-50%, -100%);
+    width: max-content;
+    max-width: calc(100vw - var(--qm-space-300));
+    padding: var(--qm-space-075) var(--qm-space-100);
+    box-shadow: var(--qm-shadow-3);
+}
+.qm-revision-pick strong { font-size: inherit; margin-inline: var(--qm-space-050); }
+@media (max-width: 599px) {
+    .qm-revision { --rev-gap: var(--qm-space-150); }
+    dialog.qm-revision {
+        top: calc(var(--rev-top) + var(--rev-height) - env(safe-area-inset-bottom) - var(--qm-space-050));
+        transform: translate(-50%, -100%);
+        width: calc(100vw - var(--qm-space-100));
+        max-height: calc(var(--rev-height) - env(safe-area-inset-bottom) - var(--qm-space-100));
+    }
+    .qm-revision button.rev-primary { min-height: var(--qm-size-hit-touch); }
+    .qm-revision :is(textarea, input[type="text"]) { font-size: max(1em, var(--qm-space-200)); /* avoid mobile focus zoom */ padding-block: var(--qm-space-050); }
+}
+@media (max-width: 360px) {
+    .qm-revision button { padding-inline: var(--qm-space-075); }
+    .qm-revision :is(header, footer) { gap: var(--qm-space-025); }
+}

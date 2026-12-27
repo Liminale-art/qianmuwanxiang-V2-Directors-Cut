@@ -1,0 +1,147 @@
+﻿import { captureCurrentChatSource } from '../../qianmu-current-chat-source.js';
+
+const stop = (message, code = 'blocked') => { throw Object.assign(new Error(message), { code }); };
+const changed = () => stop('聊天或回复已变化，请核对原文');
+const native = () => stop('本层需要原生编辑，请核对原文', 'native');
+const macros = text => JSON.stringify(text.match(/\{\{[\s\S]*?(?:\}\}|$)|<(?:USER|BOT|CHAR|GROUP)>/gi) || []);
+const sameReplies = (a, b) => a?.mes === b?.mes && (a?.swipe_id ?? 0) === (b?.swipe_id ?? 0)
+    && JSON.stringify(a?.swipes ?? [a?.mes]) === JSON.stringify(b?.swipes ?? [b?.mes]);
+
+// The raw patch path never runs whole-message macro substitution. Only probe
+// edit regexes when neither the input nor the rules could evaluate macros.
+export function checkRevisionTransform(context, message, floor, before, next, regex) {
+    if (!next.trim()) stop('请至少保留一段正文');
+    if (message.extra?.display_text != null || macros(before) !== macros(next)
+        || floor === 0 && macros(next) !== '[]') native();
+    if (context.extensionSettings?.disabledExtensions?.includes('regex')) return;
+    const placement = message.is_user ? 1 : message.extra?.type === 'narrator' ? 3 : 2;
+    const active = regex.getRegexScripts({ allowedOnly: true }).filter(r => !r.disabled && r.runOnEdit
+        && !r.markdownOnly && !r.promptOnly && r.placement?.includes(placement));
+    if (!active.length) return;
+    if (macros(next) !== '[]' || active.some(r => /\{\{|<(?:USER|BOT|CHAR|GROUP)>/i.test(
+        [r.findRegex, r.replaceString?.replace(/\{\{match\}\}/gi, ''), ...(r.trimStrings || [])].join(' ')))) native();
+    if (regex.getRegexedString(next, placement, { isEdit: true, characterOverride: placement === 3 ? undefined : message.name }) !== next) native();
+}
+
+async function readChat({ target, integrity }, context) {
+    const group = target.kind === 'group';
+    const response = await fetch(group ? '/api/chats/group/get' : '/api/chats/get', {
+        method: 'POST', headers: context.getRequestHeaders(), cache: 'no-store',
+        body: JSON.stringify(group ? { id: target.chatId } : { file_name: target.chatId,
+            avatar_url: target.avatar, ch_name: context.characters[context.characterId].name }),
+        signal: AbortSignal.timeout(12000),
+    });
+    if (!response.ok) throw Error();
+    const data = await response.json();
+    if (!Array.isArray(data)) throw Error();
+    const header = data[0]?.chat_metadata;
+    if ((!header && !group) || integrity && header?.integrity !== integrity) changed();
+    return header ? data.slice(1) : data;
+}
+
+export function openRevisionSession(options, floor, {
+    loadHost = () => Promise.all([import('/script.js'), import('/scripts/extensions/regex/engine.js')]),
+    read = readChat, timeout = 30000,
+} = {}) {
+    const { getContext, isCurrent, resolveNamespace } = options;
+    const context = getContext(), message = context.chat[floor], original = message.mes;
+    const scope = captureCurrentChatSource({ getContext, epoch: () => Number(!isCurrent()) });
+    const swipe = message.swipe_id, replies = message.swipes, initial = replies?.slice();
+    const account = Promise.resolve(resolveNamespace()).catch(() => null);
+    let current = original, busy = false, closed = false, uncertain = false;
+
+    function check(expected, host, writing = false) {
+        const c = getContext();
+        if (closed || !isCurrent() || !scope.isCurrent() || c.chat[floor] !== message || message.mes !== expected
+            || message.swipe_id !== swipe || message.swipes !== replies || (replies && (!Number.isInteger(swipe)
+                || replies[swipe] !== expected || replies.length !== initial.length
+                || replies.some((v, i) => i !== swipe && v !== initial[i]))) || (!replies && swipe != null)) changed();
+        if (!host) return;
+        if (typeof c.updateMessageBlock !== 'function' || typeof c.saveChat !== 'function'
+            || !c.eventSource?.emit || typeof host.isGenerating !== 'function') native();
+        if (host.isGenerating() || host.isChatLoading || host.chatLoadFailed || writing && host.isChatSaving
+            || globalThis.document?.querySelector('#chat .edit_textarea, #chat .reasoning_edit_textarea'))
+            stop('请等生成、加载或原生编辑结束');
+    }
+    async function owner() {
+        const known = await account;
+        // Force an authenticated read even when this tab still has a cached
+        // multi-account user object from before a login in another tab.
+        if (!known || await resolveNamespace({ forceRefresh: true, loadUser: async () => null }) !== known) changed();
+    }
+    function setText(value) {
+        message.mes = value;
+        if (replies) replies[swipe] = value;
+    }
+    async function commit(next) {
+        if (busy || uncertain) stop('请先核对上次保存结果');
+        if (next === current) return;
+        check(current);
+        busy = true;
+        const before = current, tainted = context.chatMetadata.tainted;
+        const rows = context.chat.slice();
+        const types = context.eventTypes || context.event_types;
+        let timer, expired = false, applied = false, sent = false;
+        const ensure = (expected, host, writing) => {
+            if (expired || context.chat.length !== rows.length || rows.some((row, i) => row !== context.chat[i])) changed();
+            check(expected, host, writing);
+        };
+        async function run() {
+            const [host, regex] = await loadHost();
+            ensure(before, host, true);
+            if (!types?.MESSAGE_EDITED || !types.MESSAGE_UPDATED) native();
+            checkRevisionTransform(context, message, floor, before, next, regex);
+            await owner();
+            ensure(before, host, true);
+            const disk = await read(scope, context);
+            ensure(before, host, true);
+            // ST saves the chat as a unit. Refuse a stale tab even when only a
+            // different floor changed on the server.
+            if (disk.length !== context.chat.length || disk.some((row, i) => !sameReplies(row, context.chat[i]))) changed();
+            setText(next);
+            applied = true;
+            context.chatMetadata.tainted = true;
+            await context.eventSource.emit(types.MESSAGE_EDITED, floor);
+            ensure(next, host);
+            context.updateMessageBlock(floor, message);
+            ensure(next, host);
+            await context.eventSource.emit(types.MESSAGE_UPDATED, floor);
+            ensure(next, host);
+            await owner();
+            ensure(next, host, true);
+            if (disk.some((row, i) => i !== floor && !sameReplies(row, context.chat[i]))) changed();
+            sent = true;
+            await context.saveChat();
+            ensure(next, host);
+            const saved = await read(scope, context);
+            ensure(next, host);
+            if (saved.length !== disk.length || saved.some((row, i) => !sameReplies(row, context.chat[i]))) changed();
+            current = next;
+        }
+        try {
+            await Promise.race([run(), new Promise((_, reject) => {
+                timer = setTimeout(() => { expired = true; reject(Error()); }, timeout);
+            })]);
+        } catch (error) {
+            // Never overwrite a competing edit or replay a save with no receipt.
+            // Keep both versions in the editor even if the host call timed out.
+            if (applied) {
+                uncertain = sent;
+                try {
+                    check(next);
+                    setText(before);
+                    if (tainted === undefined) delete context.chatMetadata.tainted;
+                    else context.chatMetadata.tainted = tainted;
+                    context.updateMessageBlock(floor, message);
+                } catch { uncertain = true; }
+            }
+            if (uncertain) stop('保存未确认，请保留草稿并重新打开聊天核对', 'unknown');
+            if (['native', 'blocked'].includes(error?.code)) throw error;
+            stop('未能核对聊天，草稿已保留');
+        } finally {
+            clearTimeout(timer);
+            busy = false;
+        }
+    }
+    return { original, commit, check: () => check(current), close() { closed = true; scope.close(); } };
+}

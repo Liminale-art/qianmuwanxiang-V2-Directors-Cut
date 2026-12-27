@@ -1,0 +1,211 @@
+﻿// Offline ST-shaped fixture. Never opens a user's chat or sends an HTTP request.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.QIANMU_PLAYWRIGHT_MODULE || 'playwright');
+const out = process.env.QIANMU_REVISION_SHOTS;
+const host = process.env.QIANMU_REVISION_ST_PUBLIC;
+const template = host ? await readFile(path.join(host, 'index.html'), 'utf8') : '';
+const read = file => readFile(new URL('../' + file, import.meta.url), 'utf8');
+const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || undefined, headless: true });
+const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' });
+const errors = [];
+page.on('pageerror', e => errors.push(e.message));
+page.setDefaultTimeout(5000);
+await page.route('**/*', async route => {
+    const url = new URL(route.request().url()), file = url.pathname.slice(1);
+    if (url.origin !== 'https://revision.test') return route.abort();
+    const reply = (body, contentType = 'text/javascript') => route.fulfill({ body, contentType });
+    if (host && /^css\/[\w-]+\.css$/.test(file)) {
+        try { return reply(await readFile(path.join(host, file), 'utf8'), 'text/css'); }
+        catch { return route.abort(); }
+    }
+    if (!file) return reply('<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1">' + (host ? '<link rel="stylesheet" href="/host.css">' : '') + '<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/features/appearance/qianmu-theme-skins.css"><div id="chat"><article class="mes" mesid="1"><div class="mes_buttons"><button class="mes_edit">原生编辑</button></div><div class="mes_text"></div></article></div>', 'text/html');
+    if (host && file === 'host.css') return reply(await readFile(path.join(host, 'style.css'), 'utf8'), 'text/css');
+    if (file === 'script.js') return reply('export const isGenerating = () => false;');
+    if (file === 'scripts/extensions/regex/engine.js') return reply('export const getRegexScripts = () => [];');
+    if (file === 'api/chats/get') return reply(JSON.stringify(await page.evaluate(() => window.disk)), 'application/json');
+    if (/^(features\/[\w/-]+|qianmu-current-chat-source|style)\.(js|css)$/.test(file))
+        return reply(await read(file), file.endsWith('.css') ? 'text/css' : 'text/javascript');
+    return route.abort();
+});
+const press = name => page.getByRole('button', { name, exact: true }).click();
+const textbox = page.getByLabel('本段原文', { exact: true });
+const selected = () => textbox.evaluate(e => e.value.slice(e.selectionStart, e.selectionEnd));
+const setRange = () => page.evaluate(() => {
+    const text = document.querySelector('.mes_text strong').firstChild;
+    window.getSelection().setBaseAndExtent(text, 0, text, 2);
+});
+const snap = async (name, selector = 'dialog.qm-revision') => {
+    if (out) await page.locator(selector).screenshot({ path: path.join(out, name + '.png') });
+};
+try {
+    await page.goto('https://revision.test/', { timeout: 12000 });
+    if (host) {
+        await page.evaluate(html => {
+            const original = new DOMParser().parseFromString(html, 'text/html').querySelector('#message_template .mes');
+            const clone = document.importNode(original, true);
+            clone.setAttribute('mesid', '1');
+            clone.querySelector('.name_text').textContent = '青禾';
+            document.querySelector('#chat').replaceChildren(clone);
+        }, template);
+        await page.addStyleTag({ content: '#chat { width: 100%; height: 90vh; } .mes .ch_name { display: flex; justify-content: space-between; }' });
+    }
+    await page.evaluate(async () => {
+        const { createRevisionFloor } = await import('/features/prose/qianmu-revision-floor.js');
+        const { createQianmuThemeSurfaceController } = await import('/features/appearance/qianmu-theme-surfaces.js');
+        const { prepareQianmuPortalBaseline } = await import('/features/appearance/qianmu-appearance-portals.js');
+        const themes = createQianmuThemeSurfaceController();
+        let mode = 'light';
+        window.paint = (theme, tone) => {
+            mode = tone;
+            themes.setTheme(theme === 'classic' ? null : { theme, mode });
+        };
+        window.raw = '城外的风停了。\r\n**南枝**收好信，南枝站在檐下。\n<!--南枝-->\n远处传来一声呼唤，南枝回了头。';
+        const row = { mes: window.raw, swipe_id: 1, swipes: ['另一页', window.raw] };
+        const show = () => {
+            const box = document.querySelector('.mes_text');
+            box.innerHTML = '<p>城外的风停了。</p><p><strong>南枝</strong>收好信，南枝站在檐下。</p><span hidden>南枝</span><p>远处传来一声呼唤，南枝回了头。</p><button>摘录</button>';
+            if (row.mes !== window.raw) box.textContent = row.mes;
+        };
+        show();
+        window.events = [];
+        window.ctx = { chat: [{ mes: '起始' }, row], characters: [{ name: '甲', avatar: 'x.png', chat: 'one' }],
+            characterId: 0, chatId: 'one', chatMetadata: {}, getRequestHeaders: () => ({}),
+            eventSource: { emit: async type => window.events.push(type) },
+            eventTypes: { MESSAGE_EDITED: 'edited', MESSAGE_UPDATED: 'updated' },
+            updateMessageBlock: show,
+            saveChat: async () => {
+                window.events.push('save');
+                if (window.fail) return;
+                if (window.hold) await new Promise(resolve => { window.finish = resolve; });
+                window.disk = structuredClone([{ chat_metadata: {} }, ...window.ctx.chat]);
+            } };
+        window.disk = structuredClone([{ chat_metadata: {} }, ...window.ctx.chat]);
+        window.tools = createRevisionFloor({ getContext: () => window.ctx, isCurrent: () => true,
+            resolveNamespace: async () => 'st-user:demo', notify: text => window.events.push(text),
+            mountPortal: root => {
+                prepareQianmuPortalBaseline(root, mode, { inheritTheme: true });
+                return themes.register(root);
+            } });
+        window.tools.refresh(document.querySelector('#chat'));
+        window.tools.refresh(document.querySelector('#chat'), 1);
+    });
+    assert.equal(await page.locator('.qm-revision-entry').count(), 1);
+    await snap('entry', '.mes_buttons');
+    await setRange();
+    await press('修订');
+    assert.equal(await selected(), '南枝');
+    await press('删所选');
+    assert.equal(await textbox.inputValue(), '');
+    await press('撤销');
+    assert.equal(await textbox.inputValue(), '南枝');
+    await press('关闭');
+    await setRange();
+    await press('修订');
+    await press('替换');
+    assert.equal(await page.getByLabel('查找').inputValue(), '南枝');
+    await page.getByLabel('替换为').fill('青禾');
+    assert.equal(await page.locator('[data-hit]').count(), 3);
+    await press('取消全选');
+    await press('全选');
+    await page.locator('[data-hit="1"]').tap();
+    await page.getByLabel('替换为').fill('白露');
+    assert.match(await page.locator('[data-hit="0"]').textContent(), /收好信/);
+    await press('替换 2 处');
+    assert.equal(await selected(), '白露');
+    assert.deepEqual(await page.evaluate(() => window.events), []);
+    await page.evaluate(() => { window.hold = true; });
+    await press('保存');
+    await page.waitForFunction(() => window.finish);
+    await snap('busy');
+    await page.evaluate(() => { window.hold = false; window.finish(); });
+    await page.getByText('已保存', { exact: true }).waitFor();
+    assert.deepEqual(await page.evaluate(() => window.events), ['edited', 'updated', 'save']);
+    const result = await page.evaluate(() => disk[2]);
+    assert.equal(result.mes, '城外的风停了。\r\n**白露**收好信，南枝站在檐下。\n<!--南枝-->\n远处传来一声呼唤，白露回了头。');
+    assert.deepEqual(result.swipes, ['另一页', result.mes]);
+    await press('撤销本次');
+    await page.getByText('已撤销修订', { exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => disk[2].mes === raw), true);
+    await press('完成');
+    await page.locator('.qm-revision-entry').tap();
+    await snap('pick', '.qm-revision-pick');
+    await page.locator('.mes_text p').last().tap();
+    assert.match(await textbox.inputValue(), /回了头/);
+    await press('删本段');
+    await press('撤销');
+    await textbox.fill('改过了。');
+    await page.evaluate(() => paint('editorial', 'dark'));
+    assert.equal(await textbox.inputValue(), '改过了。');
+    await page.keyboard.press('Escape');
+    await page.getByText(/未保存的修订/).waitFor();
+    await press('关闭');
+    await page.evaluate(() => { window.fail = true; });
+    await press('修订');
+    await press('替换');
+    await snap('empty');
+    await page.getByLabel('查找').fill('南枝');
+    await page.getByLabel('替换为').fill('青禾');
+    await press('替换 3 处');
+    await press('保存');
+    await page.getByText(/保存未确认/).waitFor();
+    await snap('unknown');
+    assert.equal(await page.getByLabel('保存前').inputValue(), (await page.evaluate(() => raw)).replace(/\r/g, ''));
+    await press('关闭');
+    await press('关闭');
+    await page.evaluate(() => { window.fail = false; });
+    await press('修订');
+    await press('选段');
+    await page.locator('.rev-row').first().click();
+    await textbox.fill('新开头');
+    await page.keyboard.press('Control+s');
+    await page.getByText('已保存', { exact: true }).waitFor();
+    await press('撤销本次');
+    await page.getByText('已撤销修订', { exact: true }).waitFor();
+    await press('完成');
+    if (out) {
+        await mkdir(out, { recursive: true });
+        // Same DOM checks as the project design audit, applied to this independent
+        // portal instead of a main-panel tab. The skill is local and optional.
+        const measure = process.env.QIANMU_AUDIT_SCRIPT;
+        const source = measure ? await readFile(measure, 'utf8') : '';
+        const audit = measure && source.slice(source.indexOf('const AUDIT = ') + 14, source.indexOf('\n};', source.indexOf('const AUDIT = ')) + 2);
+        const results = [];
+        for (const theme of ['classic', 'editorial', 'glass']) for (const mode of ['light', 'dark']) {
+            await page.evaluate(([t, m]) => paint(t, m), [theme, mode]);
+            await setRange();
+            await press('修订');
+            for (const screen of ['edit', 'replace']) {
+                if (screen === 'replace') {
+                    await press('替换');
+                    await page.getByLabel('替换为').fill('青禾');
+                    await page.locator('[data-hit="1"]').click();
+                }
+                for (const width of [320, 390, 768, 1280, 1440, 740]) {
+                    const name = [theme, mode, screen, width].join('-');
+                    const height = width === 740 ? 310 : width === 320 ? 568 : 844;
+                    await page.setViewportSize({ width, height });
+                    await page.waitForFunction(() => Math.abs(parseFloat(document.querySelector('dialog').style.getPropertyValue('--rev-height')) - innerHeight) < 2);
+                    const box = await page.locator('dialog').boundingBox();
+                    assert.ok(box.y >= 0 && box.y + box.height <= height + 1, name);
+                    if ([390, 1280].includes(width) || mode === 'light' && theme === 'classic') await snap(name);
+                    if (measure) results.push({ name, ...await page.evaluate('(' + audit + ')("dialog.qm-revision")') });
+                }
+            }
+            await press('关闭');
+        }
+        await writeFile(path.join(out, 'report.json'), JSON.stringify(results, null, 2));
+        const issues = results.filter(r => r.rootOffscreen || r.pageOverflowX || ['overflow', 'smallText', 'tinyHit', 'smallHit', 'contrast', 'clipped'].some(k => r.counts[k]));
+        console.log('render audit', results.length, 'issues', issues.length, issues[0] || '');
+        assert.equal(issues.length, 0);
+    }
+    await page.evaluate(() => tools.dispose());
+    assert.equal(await page.locator('.qm-revision-entry, .qm-revision').count(), 0);
+    assert.deepEqual(errors, []);
+    console.log('Revision floor, selection, replace, undo, tap, save, skipped save, disposal passed.');
+} finally {
+    await browser.close();
+}

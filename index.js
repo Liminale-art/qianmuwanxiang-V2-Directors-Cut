@@ -379,7 +379,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.748';
+const VERSION = '1.59.749';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -34965,7 +34965,7 @@ function bindEvents() {
   const storyboardMoreMessagesLoadedHandler = () => storyboardScheduleInlineRender(180);
   // Rendered user messages need their star immediately, without triggering any
   // model extraction, generation, or unrelated host refresh work.
-  const collectionRenderedHandler = () => proseFloorTools.refreshCollection(document.getElementById('chat'));
+  const collectionRenderedHandler = id => proseFloorTools.refreshCollection(document.getElementById('chat'), id);
   // 按聊天记在设置里的勾选／配音／NPC 表：聊天删除时清掉、改名时跟着走（原先永不清理，设置文件越存越大）。
   const chatDeletedHandler = name => { if (forgetChatSettings(settings, name)) saveSettings(); };
   const chatRenamedHandler = data => { if (renameChatSettings(settings, data?.oldFileName, data?.newFileName)) saveSettings(); };

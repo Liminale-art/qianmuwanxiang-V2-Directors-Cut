@@ -1,3 +1,4 @@
+import {createRevisionFloor} from './features/prose/qianmu-revision-floor.js';
 import {createProseAssistantFloorTools} from './qianmu-prose-assistant-floor.js?v=1.59.452';
 import {createProseHive} from './features/prose/qianmu-prose-hive.js?v=1.59.507';
 import {configureStAccountStorage} from './qianmu-st-account-storage.js';
@@ -13,6 +14,7 @@ export function createProseFloorTools(options){
   let renames=null;const bindRenames=()=>{renames??=createProseAssistantRenameCoordinator(options);renames.refresh();};
   const assistant=createProseAssistantFloorTools({...options,assistantHistoryFactory:async input=>{await renames?.settled(input.source);return options.assistantHistoryFactory?options.assistantHistoryFactory(input):(await loadLocalChunk('./qianmu-prose-assistant-native.js?v=1.59.414')).openNativeProseAssistantHistory(input);},assistantConversationFactory:async input=>{await renames?.settled(input.source);return options.assistantConversationFactory?options.assistantConversationFactory(input):(await loadLocalChunk('./qianmu-prose-assistant-conversations.js')).openProseAssistantConversations(input);}});
   let hive=null,disposed=false,stopPreload=null,collection=null;
+  const revision=createRevisionFloor(options);
   const collectionHost=()=>collection??=createTextCollectionHost(options);
   return Object.freeze({openAssistant:()=>assistant.openAssistant(),
     openCollection:()=>{const opening=collectionHost().open();options.pending?.('正文收藏','正在读取收藏…',opening);return opening;},
@@ -22,8 +24,8 @@ export function createProseFloorTools(options){
     collectionStorageSummary:async valid=>{try{return await collectionHost().summary(valid)??{status:'unavailable'};}catch{return {status:'unavailable'};}},
     collectionClick:event=>collection?.handleClick(event)===true,
     excerptCollection:()=>collectionHost().excerptCollection(),
-    refreshCollection:root=>collectionHost().refresh(root),
-    refresh(root){bindRenames();assistant.bindRoot(root);collectionHost().refresh(root);},
+    refreshCollection:(root,id)=>{revision.refresh(root,id);collectionHost().refresh(root);},
+    refresh(root){revision.refresh(root);bindRenames();assistant.bindRoot(root);collectionHost().refresh(root);},
     get assistantBusy(){return assistant.busy;},
     assistantStorageSummary:valid=>assistant.storageSummary(valid),
     cleanupAssistant:(...args)=>assistant.cleanupStorage(...args),
@@ -32,5 +34,5 @@ export function createProseFloorTools(options){
     get assistantDetached(){return hive?.detached===true;},
     configureHive(config){disposed=false;bindRenames();hive?.dispose();hive=createProseHive({...config,open:()=>assistant.openAssistant(),applyIcons:options.applyIcons});stopPreload?.();stopPreload=scheduleQianmuIdlePreload({...options,isBusy:()=>{const stream=options.getContext?.().streamingProcessor;return stream&&!stream.isStopped&&!stream.isFinished;}});},
     renderHive(){hive?.render();},bindHive(...args){hive?.bind(...args);},
-    dispose(){disposed=true;renames?.close();renames=null;stopPreload?.();stopPreload=null;hive?.dispose();hive=null;assistant.disposeFloor();collection?.dispose();collection=null;}});
+    dispose(){revision.dispose();disposed=true;renames?.close();renames=null;stopPreload?.();stopPreload=null;hive?.dispose();hive=null;assistant.disposeFloor();collection?.dispose();collection=null;}});
 }
