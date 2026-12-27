@@ -54,6 +54,15 @@ function device(account, { configured = () => true } = {}) {
 const record = (updatedAt, ...texts) => ({ v: 1, updatedAt, notes: texts.map((text, i) => ({ id: `n${i}`, kind: 'highlight', from: i * 10, to: i * 10 + 4, ch: 0, text, at: updatedAt, updatedAt })) });
 const quiet = async work => { const warn = console.warn; console.warn = () => {}; try { return await work(); } finally { console.warn = warn; } };
 
+test('unknown or damaged note records do not become account copies', async () => {
+  const account = fakeAccount(), d = device(account);
+  for (const entry of [{...record(5,'x'),v:99},{v:1,updatedAt:4},{v:1,notes:[null]}]) {
+    await d.sync.put('b', entry);
+    assert.equal((await d.sync.run()).uploaded,0);
+    assert.equal(account.slots.size,0);
+  }
+});
+
 test('one account file per book under its own prefix, plus the reader-notes index', async () => {
   assert.equal(READER_NOTES_INDEX_SLOT, 'reader-notes');
   assert.equal(readerNotesSlot('book-1'), accountMirrorSlot('reader-notes-', 'book-1'));
@@ -91,6 +100,29 @@ test('both sides changed: the later write wins and the other copy is kept locall
   assert.equal(a.conflicts().length, 1);assert.match(a.conflicts()[0].text, /乙设备改的/);assert.equal(a.conflicts()[0].side, 'account');
   await b.sync.run();
   assert.equal((await b.store.get('book-1')).notes[0].text, '甲设备改的', 'the later write reaches the other device');
+});
+
+test('two devices that opened the same note-free book keep both first annotations', async () => {
+  const account = fakeAccount(), a = device(account), b = device(account);
+  for (const d of [a,b]) await d.sync.refresh('b');
+  const first = record(10,'A'), second = record(20,'B');
+  second.notes[0].id = 'n2';
+  await a.sync.put('b',first); await b.sync.put('b',second);
+  await a.sync.run(); await b.sync.run(); await a.sync.run();
+  for (const d of [a,b]) assert.deepEqual((await d.store.get('b')).notes.map(n=>n.text).sort(),['A','B']);
+});
+
+test('concurrent annotations merge by id and a removed bookmark stays removed', async () => {
+  const account = fakeAccount(), a = device(account), b = device(account);
+  const base = record(10, '原划线', '待删除');
+  await a.sync.put('b', base); await a.sync.run(); await b.sync.run();
+  const annotation = (id, text, at) => ({...base.notes[0], id, text, updatedAt:at});
+  await a.sync.put('b', {v:1,updatedAt:25,notes:[base.notes[0], annotation('pc','电脑新增',25)]});
+  await b.sync.put('b', {v:1,updatedAt:30,notes:[annotation('n0','手机改写',30), base.notes[1], annotation('phone','手机新增',30)]});
+  await b.sync.run(); await a.sync.run(); await b.sync.run();
+  const c = device(account); await c.sync.run();
+  for (const d of [a,b,c]) assert.deepEqual((await d.store.get('b')).notes.map(n => n.text).sort(), ['手机改写','电脑新增','手机新增'].sort());
+  assert.equal((await a.sync.run()).uploaded,0);
 });
 
 test('confirm is true only once the account holds exactly this copy', async () => {

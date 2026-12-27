@@ -15,6 +15,8 @@
     "features/reader/qianmu-reader-cover-sync.js",
     "features/reader/qianmu-reader-notes-sync.js",
     "features/reader/qianmu-reader-shelf-sync.js",
+    "features/reader/qianmu-reader-spans.js",
+    "features/reader/qianmu-reader-log-sync.js",
     "qianmu-floor-count.js",
     "qianmu-sharp-avatars.js",
     "features/usage/qianmu-usage-tracker.js",

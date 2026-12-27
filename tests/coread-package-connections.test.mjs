@@ -10,7 +10,7 @@ function fixture(local){
   const c=vm.createContext({isPlainObject,clone,readCoreadPackageFile,coreadPackageSafeKey,coreadPackageRestoreMessage,applyCoreadPackageData,createCoreadImportProgress,coreadImportProgressText,finishCoreadPackageImport,omitConfigConnections,configRestoreGuard,
     settings:{},storyboardAdmissionEpoch:1,configRestoreActivity:()=>({}),coread:()=>local,readerDialog:{loaded:false},toast:m=>notices.push(m),confirmDialog:async()=>true,base64ToBlob:()=>{throw Error('unexpected media');},MODULE_NAME:'fixture',
     blobStore:{blobStoreAvailable:()=>true,listReaderChatKeys:async()=>[],listReaderImages:async()=>[],listReaderVectorKeys:async()=>[],listAudio:async()=>[],listRetLog:async()=>[]},
-    coverRequests:[],readerCoverSync:{request(...args){c.coverRequests.push(args);}},
+    coverRequests:[],readerCoverSync:{request(...args){c.coverRequests.push(args);}},readerChatSync:{request(){c.chatRequested=true;}},readerLogSync:null,
     saveSettings(){},renderModal(){},rerenderMoreIfOpen(){},fileStamp:()=> 'fixture',
     coreadPackageExportText});
   vm.runInContext(['coreadIsCredentialKey','coreadSanitizePackageValue','coreadMergePackageValue','coreadImportDataFile','coreadExportData'].map(source).join('\n'),c);
@@ -60,6 +60,7 @@ test('a partially restored package still applies its preferences, reloads the li
     e.c.applyCoreadPackageData=async(data,{progress})=>{progress.ok=1;progress[failure]=1;local.books.push({id:'committed',title:'preserve this successful entry'});};
     await e.run({fontSize:28,collections:[{id:'foreign',name:'incoming'}]});
     assert.equal(local.fontSize,28);assert.deepEqual(local.collections.map(item=>item.id),['foreign']);assert.equal(reloads,1);
+    assert.equal(e.c.chatRequested,true);
     assert.equal(local.books[0].id,'committed','do not compensate by throwing away successfully imported originals');
     assert.match(e.notices.at(-1),/阅读偏好已恢复/);assert.equal(e.c.coreadImportDataFile.busy,false);
   }

@@ -1,10 +1,10 @@
 // 伴读·书友知道多少（按书选：只到读过的地方／整本书），以及「读到过的最远处」怎么算。
 // 纯逻辑与页面片段：不读设置、不碰存储；坐标都是全书字符位（qianmu-reader-model.js 的投影）。
 import { queryTerms, searchPassages } from './qianmu-reader-ai.js';
+import { mergeReadSpans, readSpansOf } from './qianmu-reader-spans.js';
+export { readSpansOf };
 
 export const COREAD_KNOWS = Object.freeze([['read', '只到读过的地方'], ['all', '整本书']]);
-
-const SPAN_MAX = 60;
 
 /**
  * 停稳一次记一次：meta.readMax＝读到过的最远处（只增不减，跳着看也算），meta.readSpans＝真正翻看过的各段 [[from, to]…]，相邻的并成一段。
@@ -14,18 +14,7 @@ export function trackReading(meta, from, to, slack = 1500) {
   if (!meta || !Number.isFinite(from) || !Number.isFinite(to) || to < from) return;
   meta.readMax = Math.max(Number(meta.readMax) || 0, to);
   if (to === from) return;
-  const merged = [];
-  for (const [f, t] of [...readSpansOf(meta), [from, to]].sort((x, y) => x[0] - y[0])) {
-    const last = merged.at(-1);
-    if (last && f <= last[1] + slack) last[1] = Math.max(last[1], t); else merged.push([f, t]);
-  }
-  while (merged.length > SPAN_MAX) merged.splice(merged.reduce((least, r, i) => (r[1] - r[0] < merged[least][1] - merged[least][0] ? i : least), 0), 1);
-  meta.readSpans = merged;
-}
-
-export function readSpansOf(meta) {
-  return (Array.isArray(meta?.readSpans) ? meta.readSpans : [])
-    .filter((r) => Array.isArray(r) && Number.isFinite(r[0]) && Number.isFinite(r[1]) && r[1] > r[0]).map((r) => [r[0], r[1]]);
+  meta.readSpans = mergeReadSpans([...readSpansOf(meta), [from, to]], slack);
 }
 
 /** 书友知道整本书（漫画没有这一项：没识图的页谁也不知道）。 */

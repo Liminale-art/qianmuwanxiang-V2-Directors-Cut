@@ -5,7 +5,7 @@
 // 只存数字、最近对话的几句摘录与几句划线摘句，不存书的正文；不发任何请求。
 // R7（用户 2026-11-30）：每天每本书各读了多久、多少字（daily），每本书第一次读的时刻（first），和每位书友聊过几句（said），
 // 划线摘句（quotes，首页「今日摘句」用），以及自然达成的印记（marks，只有文字）。
-import { createUsageTracker, normalizeUsage, usageSummary, dayKey, zoneShift } from '../usage/qianmu-usage-tracker.js?v=1.59.747';
+import { createUsageTracker, normalizeUsage, usageSummary, dayKey, zoneShift } from '../usage/qianmu-usage-tracker.js?v=1.59.748';
 import { newMarks, READER_MARKS } from './qianmu-reader-marks.js';
 
 export const READ_JUMP_CHARS = 12000;
@@ -57,8 +57,13 @@ export function readAdvance({ mark = 0, last = null, pos, limit = READ_JUMP_CHAR
     return { add: Math.max(0, at - Math.max(mark, last)), mark: Math.max(mark, at), last: at };
 }
 
-export function createReaderLog({ load = () => null, save = () => {}, now = () => Date.now(), visible = () => true, focused = () => true, busy = () => false, onMark = () => {}, ...timing } = {}) {
-    let data = normalizeReaderLog(load()), tracker = null;
+export function createReaderLog({ load = () => null, save = () => {}, now = () => Date.now(), visible = () => true, focused = () => true, busy = () => false, onMark = () => {}, journal = false, ...timing } = {}) {
+    const read = value => ({ ...normalizeReaderLog(value), ...(journal && Array.isArray(value?.pending) ? { pending: value.pending.slice() } : {}) });
+    let data = read(load()), tracker = null, seq = 0;
+    const writer = journal && (globalThis.crypto?.randomUUID?.() || `r${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    // Each page produces a distinct sequence. Carry unacknowledged increments with the
+    // working copy so another tab loading the same ST settings can safely retry them.
+    const addRow = row => { if (journal) (data.pending ||= []).push({ writer, seq: ++seq, ...row }); };
     let open = null;   // { bookId, pal: {key,name,avatar}|null, last }
     const persist = () => save(data);
     const bookOf = id => data.books[id] ||= { ms: 0, chars: 0, mark: 0, last: 0 };
@@ -88,7 +93,14 @@ export function createReaderLog({ load = () => null, save = () => {}, now = () =
             load: () => data.time, save: () => { trim(); persist(); }, now, focused, busy,
             visible: () => !!open && visible(),
             character: () => open?.pal || null,
-            onBook: add => { if (!open) return; const at = now(), book = bookOf(open.bookId); book.ms += add; book.last = at; book.first ||= at; dayBook(open.bookId, at)[0] += add; checkMarks(at, true); },
+            onBook: (add, at) => {
+                if (!open) return;
+                const book = bookOf(open.bookId);
+                book.ms += add; book.last = at; book.first ||= at; dayBook(open.bookId, at)[0] += add;
+                if (open.pal) (data.pals[open.pal.key] ||= { name: open.pal.name, chars: 0 }).last = at;
+                addRow({ book: open.bookId, pal: open.pal?.key, day: todayKey(at), hour: new Date(at + zoneShift(at, data.time.zone)).getHours(), ms: add });
+                checkMarks(at, true);
+            },
             ...timing,
         });
         data.time = tracker.data;
@@ -96,7 +108,16 @@ export function createReaderLog({ load = () => null, save = () => {}, now = () =
     track();
     return {
         /** 设置里的记录被整份换掉（导入伴读整包）之后重新读一次。不先存：存了就会把旧记录写回去。开着的一段就此丢掉。 */
-        reload() { const value = load(); open = null; data = normalizeReaderLog(value); track(); },
+        reload() { const value = load(); open = null; data = read(value); track(); },
+        // Keep both the open segment and the usage tracker's live object.
+        adopt(value) {
+            const next = read(value);
+            if (data.time.zone) next.time.zone = data.time.zone; else delete next.time.zone;
+            Object.assign(data.time, next.time);
+            delete data.pending;
+            Object.assign(data, next, { time: data.time });
+            trim();
+        },
         /** 打开一本书。pos：此刻的读位（字），作为算字的起点。 */
         open(bookId, { pal = null, pos = 0 } = {}) {
             if (open) this.close();
@@ -124,6 +145,7 @@ export function createReaderLog({ load = () => null, save = () => {}, now = () =
                 book.chars += step.add;
                 dayBook(open.bookId, at)[1] += step.add;
                 if (open.pal) (data.pals[open.pal.key] ||= { name: open.pal.name, chars: 0, last: at }).chars += step.add;
+                addRow({ book: open.bookId, pal: open.pal?.key, day: key, chars: step.add, end: step.mark });
             }
             if (done && !book.done) book.done = at;
             if (step.add || done) { persist(); checkMarks(at, true); }
@@ -135,7 +157,11 @@ export function createReaderLog({ load = () => null, save = () => {}, now = () =
             const next = normalizeTalk({ bookId, at: num(at) || now(), pal, user, lines });
             if (!next) return;
             data.talk = next;
-            if (next.pal.key && num(said)) { const item = data.pals[next.pal.key] ||= { name: next.pal.name, chars: 0, last: now() }; item.said = (item.said || 0) + Math.round(said); }
+            if (next.pal.key && num(said)) {
+                const item = data.pals[next.pal.key] ||= { name: next.pal.name, chars: 0, last: now() };
+                item.said = (item.said || 0) + Math.round(said); item.last = Math.max(item.last, next.at);
+                addRow({ pal: next.pal.key, said: Math.round(said) });
+            }
             persist(); checkMarks(now(), false);
         },
         /** 书从书架上删掉时记下书名：月历、统计里照旧写得出是哪本。没有阅读记录的不记。 */

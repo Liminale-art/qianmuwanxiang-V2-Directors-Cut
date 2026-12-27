@@ -43,8 +43,8 @@ export function createReaderCoverSync({ blobStore, shrink = shrinkCoverImage, ..
   };
   return createAccountMirror({
     ...options, store, name: 'reader-cover', label: '伴读封面', indexSlot: READER_COVER_INDEX_SLOT, slotPrefix: SLOT_PREFIX, compress: false,
-    token: record => (isBlob(record) ? `${record.size}|${record.type || ''}` : ''),
-    order: () => 0,
+    token: record => (isBlob(record) ? `${record.size}|${record.type || ''}${record.lastModified ? '|' + record.lastModified : ''}` : ''),
+    order: record => Number(record?.lastModified) || 0,
     encode: async record => {
       if (!isBlob(record) || !record.size) return null;
       let small = null;
@@ -55,11 +55,13 @@ export function createReaderCoverSync({ blobStore, shrink = shrinkCoverImage, ..
       if (out.size > READER_COVER_MAX_BYTES) return null;
       return JSON.stringify({ version: 1, type: String(out.type || ''), data: bytesToBase64(new Uint8Array(await out.arrayBuffer())) });
     },
-    decode: async text => {
+    decode: async (text, stamp) => {
       try {
         const value = JSON.parse(text);
         if (!plain(value) || value.version !== 1 || typeof value.data !== 'string' || !value.data) return null;
-        return new Blob([base64ToBytes(value.data)], { type: String(value.type || '') });
+        const blob = new Blob([base64ToBytes(value.data)], { type: String(value.type || '') });
+        const at = Number(String(stamp).split('|')[2]);
+        return at > 0 && typeof File === 'function' ? new File([blob], 'cover', { type: blob.type, lastModified: at }) : blob;
       } catch { return null; }
     },
   });

@@ -8,7 +8,7 @@ import {createCoreadImportProgress,coreadImportProgressText,coreadPackageRestore
 function fixture(){
   const notices=[],calls=[],levels=[];const c=vm.createContext({configRestoreGuard,createCoreadImportProgress,coreadImportProgressText,coreadPackageRestoreMessage,finishCoreadPackageImport,settings:{coread:{}},storyboardAdmissionEpoch:1,toast:(m,level)=>{notices.push(m);levels.push(level);},
     readCoreadPackageFile:async()=>({books:[]}),confirmDialog:async()=>true,blobStore:{blobStoreAvailable:()=>true},isPlainObject:()=>false,
-    coverRequests:[],readerCoverSync:{request(...args){c.coverRequests.push(args);}},
+    coverRequests:[],readerCoverSync:{request(...args){c.coverRequests.push(args);}},readerChatSync:{request(){}},readerLogSync:null,
     base64ToBlob(){},MODULE_NAME:'fixture',saveSettings(){calls.push('save');},renderModal(){calls.push('render');},rerenderMoreIfOpen(){},
     applyCoreadPackageData:async()=>{calls.push('write');return {ok:0,chatOk:0,imageOk:0,vectorOk:0,audioOk:0,logOk:0};}});
   c.coread=()=>c.settings.coread;c.configRestoreActivity=(includeCleanup=true,ownTransfer=null)=>({transfer:(ownTransfer!==c.coreadImportDataFile&&c.coreadImportDataFile.busy)||(includeCleanup&&c.storageCleanupSession.busy),...c.competingActivity});

@@ -219,6 +219,94 @@ test('a deletion made offline is written later; a file written without its index
   assert.equal((await a.sync.run()).tombstoned, 0, 'written once');
 });
 
+test('an offline deletion must not erase a newer edit already uploaded by the other device', async () => {
+  const { account, clock, a, b } = await pair();
+  account.failNext = 99;
+  await quiet(() => deleteBook1(a));
+  account.failNext = 0;
+  b.chats.set('chat::book1', { ...talk('新消息'), updatedAt: Date.now() + 1000 });
+  await b.sync.run(); await a.sync.run(); await b.sync.run();
+  const fresh = device(account, { clock });
+  await fresh.sync.run();
+  for (const d of [a, b, fresh]) {
+    assert.equal(d.chats.get('chat::book1')?.messages[0].text, '新消息');
+    assert.ok(!d.chats.has('comic::book1'));
+  }
+  assert.ok(!a.memory('manifest').some(row => row.pendingDelete));
+  const writes = account.writes;
+  await a.sync.run(); await b.sync.run();
+  assert.equal(account.writes, writes);
+});
+
+test('when both devices changed before deletion the older unseen account version is kept locally', async () => {
+  const { account, a, b } = await pair();
+  await b.store.put('chat::book1', talk('异端旧稿')); await b.sync.run();
+  await deleteBook1(a);
+  assert.equal(indexEntry(account, 'chat::book1').deleted, true);
+  assert.equal(JSON.parse(a.memory('conflicts')[0].text).messages[0].text, '异端旧稿');
+});
+
+test('two simultaneous opens fetch both keys before resolving, including the comic script', async () => {
+  const { account, clock } = await pair(), c = device(account, { clock });
+  const [chat, comic] = await Promise.all([c.sync.get('chat::book1'), c.sync.get('comic::book1')]);
+  assert.equal(chat.messages.length, 2);
+  assert.equal(comic?.pages[1], '第一页的文字稿');
+  assert.equal(c.chats.size, 2);
+});
+
+test('a future index, a damaged remote copy or a full conflict store never authorizes a destructive overwrite', async () => {
+  const {account, a, b} = await pair();
+  const index = account.slots.get(READER_CHAT_INDEX_SLOT).value;
+  index.version = 9;
+  await a.store.put('chat::book1',talk('本地'));
+  assert.equal((await quiet(()=>a.sync.run())).failed,true);
+  assert.equal(index.version,9);
+  index.version = 1;
+  await b.store.put('chat::book1',talk('另一端')); await b.sync.run();
+  const file = account.slots.get(readerChatSlot('chat::book1')).value;
+  const body = file.body; file.body = {json:'corrupt'};
+  const before = account.writes;
+  await quiet(()=>a.sync.run()); assert.equal(account.writes,before);
+  file.body = body; a.idb.databases.failWrites = true;
+  await quiet(()=>a.sync.run());
+  assert.equal(account.writes,before);
+  assert.equal(a.chats.get('chat::book1').messages[0].text,'本地');
+});
+
+test('if an updated body gets ahead of the index, a stale upload repairs the index without overwriting it', async () => {
+  const {account,a,b,clock} = await pair();
+  await a.store.put('chat::book1',talk('先写'));
+  await b.store.put('chat::book1',talk('晚写'));
+  account.failSlot = READER_CHAT_INDEX_SLOT; await quiet(()=>b.sync.run());
+  account.failSlot = null;
+  await quiet(()=>a.sync.run()); await a.sync.run();
+  const fresh=device(account,{clock}); await fresh.sync.run();
+  assert.equal(fresh.chats.get('chat::book1').messages[0].text,'晚写');
+  assert.equal(a.chats.get('chat::book1').messages[0].text,'晚写');
+});
+
+test('a fresh device recovers a comic body even if the first upload lost its index update', async () => {
+  const account = fakeAccount(), clock = clockOf(), a = device(account, {clock}), b = device(account, {clock});
+  const key = 'comic::book1';
+  await a.store.put(key,{bookId:'book1',pages:{1:'已识图'}});
+  account.failSlot = READER_CHAT_INDEX_SLOT;
+  await quiet(() => a.sync.run());
+  account.failSlot = null;
+  assert.equal((await b.sync.get(key)).pages[1],'已识图');
+  assert.equal(indexEntry(account,key).key, key);
+});
+
+test('unknown or corrupt account state is never treated as an empty new chat or comic', async () => {
+  const { account, clock, a } = await pair(), c = device(account,{clock});
+  const key = 'comic::book1';
+  account.slots.get(readerChatSlot(key)).value.body = {json:'bad'};
+  await quiet(() => assert.rejects(c.sync.get(key), /暂未核实/));
+  account.read = async () => { throw Error('offline'); };
+  await quiet(() => assert.rejects(a.sync.get(key), /暂未核实/));
+  await quiet(() => assert.rejects(c.sync.get('chat::book1'), /暂未核实/));
+  assert.equal((await quiet(() => a.sync.get('chat::book1'))).messages.length, 2);
+});
+
 test('remove() during a round that is already running still handles its own keys', async () => {
   const { account, a, b } = await pair();
   // The round has read its memory of what was synced and is about to list the local records when the book is deleted:
@@ -302,7 +390,7 @@ test('failures are retried, unportable records are skipped, and nothing runs wit
 
 test('the reader reaches its conversations through the sync layer', async () => {
   const entry = await readFile(new URL('../index.js', import.meta.url), 'utf8');
-  assert.match(entry, /const rec = await readerChatSync\.get\(bucket\);/);
+  assert.match(entry, /const rec = fromAccount \? await blobStore\.getReaderChat\(bucket\) : await readerChatSync\.get\(bucket\);/);
   assert.match(entry, /await readerChatSync\.put\(readerDialog\.bucket, \{/);
   assert.match(entry, /quiet\(\(\) => COREAD_ENABLED \? readerChatSync\.run\(\) : null\)/);
   assert.match(entry, /delete:async key=>\{await blobStore\.deleteReaderChat\(key\);await blobStore\.deleteReaderVectors\(key\);\}/, 'a conversation deleted by the account takes its vectors along');

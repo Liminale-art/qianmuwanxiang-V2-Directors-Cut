@@ -8,10 +8,12 @@
 //   • 读到哪儿看 lastReadAt，与书名、标签、合集分开比。
 // 正文、封面、笔记、对话各有各的去处，不在这里。
 import { createConfiguredStAccountStorage, isStAccountStorageConfigured } from '../../qianmu-st-account-storage.js';
+import { mergeReadSpans, readSpansOf } from './qianmu-reader-spans.js';
 
 export const READER_SHELF_SLOT = 'reader-shelf';
 const VERSION = 1, MAX_BYTES = 8 * 1024 * 1024, GONE_KEPT = 4000, TRIES = 4;
-const PROGRESS = Object.freeze(['lastReadAt', 'lastChapterIndex', 'lastOffset', 'progress', 'readMax', 'readSpans', 'noteCount']);
+const POSITION = ['lastReadAt', 'lastChapterIndex', 'lastOffset', 'progress'];
+const PROGRESS = [...POSITION, 'readMax', 'readSpans', 'noteCount', 'noteCountAt', 'coverAt'];
 const APART = new Set([...PROGRESS, 'readMs', 'hasCover', 'notes', 'id']);   // 不算「改过书目」的项；notes 是等着换算的旧笔记，不外传
 const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const num = value => (Number.isFinite(Number(value)) ? Number(value) : 0);
@@ -21,11 +23,64 @@ const copy = value => JSON.parse(JSON.stringify(value));
 
 function stampsOf(coread) {
   const s = plain(coread.shelfStamps) ? coread.shelfStamps : (coread.shelfStamps = {});
-  for (const key of ['books', 'cols', 'goneBooks', 'goneCols']) if (!plain(s[key])) s[key] = {};
+  for (const key of ['books', 'cols', 'goneBooks', 'goneCols', 'items', 'goneItems']) if (!plain(s[key])) s[key] = {};
   return s;
 }
 const describe = (book, col) => stable([Object.fromEntries(Object.entries(book).filter(([key]) => !APART.has(key))), col]);
 const place = book => stable(PROGRESS.map(key => book[key] ?? null));
+
+// Only reading data. Never mirror the whole coread object (connections, permission
+// switches, current identity, transient dialogs and device geometry live there too).
+const lists = {
+  retainedMemoryBooks: item => item?.id, companionSessions: item => item?.scope,
+  readerRules: item => item?.id, readerThemes: item => item?.id,
+  tagExtra: item => typeof item === 'string' && item,
+};
+const maps = ['tagColors', 'readerThemeTweaks'];
+const fields = ['homeCards', 'readGoal', 'typeScope', 'fontSizePx', 'lineHeight', 'paraSpacing', 'letterSpacing', 'indent',
+  'justify', 'writingMode', 'headAlign', 'headSize', 'contentWidthRem', 'padTop', 'padBottom', 'bodyFont', 'quoteFont',
+  'headFont', 'readerPaper', 'readerMode', 'showNotes', 'zhConvert', 'hlColor'];
+function readItems(coread) {
+  const result = new Map();
+  function add(kind, id, value) {
+    if (typeof id === 'string' && id && !Object.hasOwn(Object.prototype, id)) result.set(JSON.stringify([kind, id]), value);
+  }
+  for (const [kind, key] of Object.entries(lists)) for (const value of Array.isArray(coread[kind]) ? coread[kind] : []) add(kind, key(value), value);
+  for (const kind of maps) for (const [key, value] of Object.entries(table(coread[kind]))) add(kind, key, value);
+  for (const kind of fields) if (coread[kind] != null) add(kind, kind, coread[kind]);
+  return result;
+}
+function applyItems(coread, items) {
+  const groups = new Map();
+  for (const [key, item] of Object.entries(table(items))) {
+    if (!plain(item) || item.value == null) continue;
+    let tuple;
+    try { tuple = JSON.parse(key); } catch { continue; }
+    if (!Array.isArray(tuple)) continue;
+    const [kind, id] = tuple;
+    if (typeof id !== 'string' || !id || Object.hasOwn(Object.prototype, id)) continue;
+    if (!groups.has(kind)) groups.set(kind, new Map());
+    groups.get(kind).set(id, item.value);
+  }
+  let changed = false;
+  function set(kind, value) {
+    if (stable(coread[kind]) !== stable(value)) { coread[kind] = copy(value); changed = true; }
+  }
+  for (const [kind, key] of Object.entries(lists)) {
+    const group = groups.get(kind) || new Map(), next = [];
+    // Retain the local display order, including legacy records without a key.
+    for (const old of Array.isArray(coread[kind]) ? coread[kind] : []) {
+      const id = key(old);
+      if (!id) next.push(old);
+      else if (group.has(id)) { next.push(group.get(id)); group.delete(id); }
+    }
+    for (const [id, value] of group) if (key(value) === id) next.push(value);
+    if (next.length || coread[kind]?.length) set(kind, next);
+  }
+  for (const kind of maps) if (groups.has(kind) || coread[kind]) set(kind, Object.fromEntries(groups.get(kind) || []));
+  for (const kind of fields) if (groups.has(kind) || coread[kind] != null) set(kind, groups.get(kind)?.get(kind) ?? null);
+  return changed;
+}
 
 /** 设置里的书架 → { books: Map<id,{e,c,at}>, cols: Map<id,{name,createdAt,at}> }。 */
 function readShelf(coread) {
@@ -46,8 +101,18 @@ function mergeBook(a, b) {   // a 本机，b 账户
   const sameText = (a.e.projSig || '') === (b.e.projSig || '');
   const at = sameText ? (num(a.e.lastReadAt) > num(b.e.lastReadAt) ? a : num(a.e.lastReadAt) < num(b.e.lastReadAt) ? b : main) : main;
   for (const key of PROGRESS) if (at.e[key] === undefined) delete e[key]; else e[key] = copy(at.e[key]);
-  if (a.e.readMs !== undefined || b.e.readMs !== undefined) e.readMs = Math.max(num(a.e.readMs), num(b.e.readMs));
-  e.hasCover = !!(a.e.hasCover || b.e.hasCover);
+  if (sameText) {
+    if (a.e.readMax !== undefined || b.e.readMax !== undefined) e.readMax = Math.max(num(a.e.readMax), num(b.e.readMax));
+    if (a.e.readSpans || b.e.readSpans) e.readSpans = mergeReadSpans([...readSpansOf(a.e), ...readSpansOf(b.e)]);
+    if (a.e.readMs !== undefined || b.e.readMs !== undefined) e.readMs = Math.max(num(a.e.readMs), num(b.e.readMs));
+    if (a.e.noteCountAt || b.e.noteCountAt) {
+      const notes = num(a.e.noteCountAt) > num(b.e.noteCountAt) ? a.e : b.e;
+      e.noteCount = num(notes.noteCount); e.noteCountAt = notes.noteCountAt;
+    }
+  }
+  const cover = num(a.e.coverAt) > num(b.e.coverAt) ? a.e : b.e;
+  if (cover.coverAt) { e.coverAt = cover.coverAt; e.hasCover = !!cover.hasCover; }
+  else e.hasCover = !!(a.e.hasCover || b.e.hasCover);
   delete e.notes;
   return { e, c, at: Math.max(a.at, b.at) };
 }
@@ -73,7 +138,16 @@ export function mergeShelf(coread, remote) {
     if (win.c && !cols[win.c]) win.c = '';
     books[id] = win;
   }
-  return { v: VERSION, books, cols, goneBooks, goneCols };
+  const goneItems = trim(later(stamps.goneItems, theirs.goneItems)), items = {};
+  const ours = readItems(coread), other = table(theirs.items);
+  for (const key of new Set([...ours.keys(), ...Object.keys(other)])) {
+    if (!key.startsWith('[')) continue;
+    const at = num(stamps.items[key]), b = other[key];
+    const win = ours.has(key) && (!plain(b) || at > num(b.at)) ? { value: ours.get(key), at } : b;
+    if (!plain(win) || win.value == null || (goneItems[key] !== undefined && goneItems[key] >= num(win.at))) continue;
+    items[key] = copy(win);
+  }
+  return { v: VERSION, books, cols, goneBooks, goneCols, items, goneItems };
 }
 
 /** 把合好的一份放回设置。条目原地改（别处握着它们）；keepPlace(id)：正开着的书不动读位，也不从眼前拿走。返回 { changed, shape }，shape＝书架上看得出来。 */
@@ -88,7 +162,11 @@ export function applyShelf(coread, merged, { keepPlace = () => false } = {}) {
     const target = had.e, old = describe(target, had.c), oldPlace = place(target), oldCover = !!target.hasCover, oldMs = target.readMs;
     for (const key of Object.keys(target)) if (!APART.has(key) && item.e[key] === undefined) delete target[key];
     for (const [key, value] of Object.entries(item.e)) if (!APART.has(key)) target[key] = value;
-    if (!keepPlace(id)) { for (const key of PROGRESS) if (item.e[key] === undefined) delete target[key]; else target[key] = item.e[key]; if (item.e.readMs !== undefined) target.readMs = item.e.readMs; }
+    for (const key of PROGRESS) {
+      if (keepPlace(id) && POSITION.includes(key)) continue;
+      if (item.e[key] === undefined) delete target[key]; else target[key] = item.e[key];
+    }
+    if (item.e.readMs !== undefined) target.readMs = item.e.readMs;
     target.hasCover = item.e.hasCover;
     if (describe(target, item.c) !== old || oldCover !== !!target.hasCover) changed = shape = true;
     else if (place(target) !== oldPlace || oldMs !== target.readMs) changed = true;
@@ -104,7 +182,9 @@ export function applyShelf(coread, merged, { keepPlace = () => false } = {}) {
     if (target.name !== col.name || stable(next) !== stable(target.bookIds)) { target.name = col.name; target.bookIds = next; changed = shape = true; }
   }
   if (coread.collections.some(col => !merged.cols[col?.id])) { coread.collections = coread.collections.filter(col => merged.cols[col?.id]); changed = shape = true; }
-  const next = { books: Object.fromEntries(Object.entries(merged.books).filter(([, item]) => item.at).map(([id, item]) => [id, item.at])),
+  if (applyItems(coread, merged.items)) changed = shape = true;
+  const next = { items: Object.fromEntries(Object.entries(merged.items).filter(([, item]) => item.at).map(([id, item]) => [id, item.at])), goneItems: merged.goneItems,
+    books: Object.fromEntries(Object.entries(merged.books).filter(([, item]) => item.at).map(([id, item]) => [id, item.at])),
     cols: Object.fromEntries(Object.entries(merged.cols).filter(([, item]) => item.at).map(([id, item]) => [id, item.at])), goneBooks: merged.goneBooks, goneCols: merged.goneCols };
   if (stable(next) !== stable(stamps)) { Object.assign(stamps, next); changed = true; }
   return { changed, shape };
@@ -118,7 +198,7 @@ export function createReaderShelfSync({ getCoread, save, onChanged = () => {}, k
   storageFactory = createConfiguredStAccountStorage, isConfigured = isStAccountStorageConfigured, now = Date.now,
   schedule = setTimeout, cancel = clearTimeout, delay = 1500, placeDelay = 20000 } = {}) {
   let owner = null, seen = null, queued = false, timer = null, due = 0, ranAt = -Infinity, running = null, again = false, disposed = false, storagePromise = null;
-  const look = coread => { const shelf = readShelf(coread); return { books: new Map([...shelf.books].map(([id, b]) => [id, { said: describe(b.e, b.c), place: place(b.e) }])), cols: new Map([...shelf.cols].map(([id, col]) => [id, col.name])) }; };
+  const look = coread => { const shelf = readShelf(coread); return { books: new Map([...shelf.books].map(([id, b]) => [id, { said: describe(b.e, b.c), place: place(b.e) }])), cols: new Map([...shelf.cols].map(([id, col]) => [id, col.name])), items: new Map([...readItems(coread)].map(([key, value]) => [key, stable(value)])) }; };
   function adopt(coread) { if (coread && coread !== owner) { owner = coread; seen = look(coread); } }
   /** 与上次见到的比：动过的记时间，不见了的记删除。返回 '' | 'place' | 'shelf'。 */
   function mark() {
@@ -132,6 +212,7 @@ export function createReaderShelfSync({ getCoread, save, onChanged = () => {}, k
     };
     one('books', 'goneBooks', next.books, seen.books, (a, b) => a.said === b.said);
     one('cols', 'goneCols', next.cols, seen.cols, (a, b) => a === b);
+    one('items', 'goneItems', next.items, seen.items, (a, b) => a === b);
     if (!what) for (const [id, value] of next.books) if (seen.books.get(id).place !== value.place) { what = 'place'; break; }
     seen = next;
     return what;
@@ -160,15 +241,24 @@ export function createReaderShelfSync({ getCoread, save, onChanged = () => {}, k
     for (let turn = 1; ; turn++) {
       const doc = await target.read(READER_SHELF_SLOT), coread = getCoread();
       if (disposed || !isCurrent() || !coread) return { skipped: true };
-      if (doc?.exists && num(doc.value?.v) > VERSION) return { skipped: true };   // 别的设备已经是更新的格式：不碰
+      if (doc?.exists && (doc.value?.v !== VERSION || !plain(doc.value.books) || !plain(doc.value.cols))) return { skipped: true };
       mark();   // 读账户的这段时间里可能又动过
-      const merged = mergeShelf(coread, doc?.exists ? doc.value : null), result = applyShelf(coread, merged, { keepPlace });
+      const merged = mergeShelf(coread, doc?.exists ? doc.value : null);
+      const written = !doc?.exists || stable(doc.value) !== stable(merged);
+      if (written) {
+        const current = () => !disposed && isCurrent() && getCoread() === coread;
+        const before = stable(mergeShelf(coread, null));
+        try { await target.write(READER_SHELF_SLOT, merged, { expectedFingerprint: doc?.exists ? doc.fingerprint : null, guard: current }); }
+        catch (error) { if (turn >= TRIES) throw error; continue; }
+        if (!current()) return { skipped: true };
+        // A rename, page turn or deletion made during upload belongs to a new round.
+        if (stable(mergeShelf(coread, null)) !== before) { request(); return { changed: false, shape: false, written }; }
+      }
+      const result = applyShelf(coread, merged, { keepPlace });
       seen = look(coread);
       if (result.changed) save();
       if (result.shape) { try { onChanged(); } catch (error) { console.warn('[千幕] 书架重画失败', error); } }
-      if (doc?.exists && stable(doc.value) === stable(merged)) return { ...result, written: false };
-      try { await target.write(READER_SHELF_SLOT, merged, { expectedFingerprint: doc?.exists ? doc.fingerprint : null }); return { ...result, written: true }; }
-      catch (error) { if (turn >= TRIES) throw error; }   // 别的设备刚写过：重读再合
+      return { ...result, written };
     }
   }
   function run() {

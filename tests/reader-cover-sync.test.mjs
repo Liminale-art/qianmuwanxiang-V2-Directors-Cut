@@ -95,6 +95,19 @@ test('covers reach another device as thumbnails; the originals stay where they w
   assert.equal(await bytes(await b.blobStore.getCover('book3')), '缩略:book3 换了封面 #');
 });
 
+test('replacing a cover with one of the same byte length and type is visible across devices', async () => {
+  const { a, b } = await shelf();
+  await a.sync.run(); await b.sync.run();
+  const old = await a.blobStore.getCover('book1');
+  const replacement = image(`book1 的新图 ${'#'.repeat(400)}`);
+  assert.equal(old.size, replacement.size);
+  await a.blobStore.putCover('book1', replacement);
+  assert.equal((await a.sync.run()).uploaded, 1);
+  assert.equal((await b.sync.run()).downloaded, 1);
+  assert.match(await bytes(await b.blobStore.getCover('book1')), /新图/);
+  assert.equal((await b.sync.run()).uploaded, 0);
+});
+
 test('a cover that cannot be shrunk travels as it is unless it is over the limit; then it stays on this device only', async () => {
   const account = fakeAccount();
   const a = device(account, { shrink: async blob => { if ((await bytes(blob)).startsWith('坏图')) throw new Error('decode failed'); return null; } });

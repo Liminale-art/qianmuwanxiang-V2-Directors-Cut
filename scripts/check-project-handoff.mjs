@@ -1,76 +1,108 @@
-// Local development check only. Reads no chat, settings, API keys or browser.
-// Private planning documents are never bundled, uploaded or printed here.
-import {readFile} from 'node:fs/promises';
-import {execFileSync} from 'node:child_process';
-import {fileURLToPath,pathToFileURL} from 'node:url';
+// Development only. One local status block, independent of plans, tests and deployment.
+import { readFile, writeFile, rename } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 
-export const HANDOFF_DOCUMENTS=Object.freeze(['千幕V2开发总纲.md','千幕V2进度清单.md','千幕V2实测流程.md']);
-export const HANDOFF_PRIVATE_FILES=Object.freeze([...HANDOFF_DOCUMENTS,'千幕V2视觉规范.md']);
-const fail=code=>{throw Object.assign(Error(`Project handoff check failed: ${code}`),{code});};
-const portable=value=>String(value).replaceAll('\\','/').toLowerCase();
-function snapshot(text){
-  const lines=text.replaceAll('**','').split(/\r?\n/),at=lines.findIndex(line=>/^## (?:0\. )?当前/.test(line));
-  if(at<0)fail('snapshot_missing');const end=lines.findIndex((line,index)=>index>at&&/^#{2,3} /.test(line));return lines.slice(at+1,end<0?undefined:end);
-}
-function currentTableRow(text,unit){
-  const lines=text.replaceAll('**','').split(/\r?\n/),at=lines.findIndex(line=>/^## (?:2\. )?R2.*单元表$/.test(line));
-  if(at<0)fail('current_unit_missing_from_table');
-  const end=lines.findIndex((line,index)=>index>at&&/^## /.test(line));
-  const rows=lines.slice(at+1,end<0?undefined:end).filter(line=>new RegExp(`^\\| ${unit} \\|`).test(line));
-  if(rows.length!==1)fail(rows.length?'current_unit_table_ambiguous':'current_unit_missing_from_table');
-  return rows[0];
-}
-export function checkProjectHandoff({head,version,packageVersion,entryVersion,documents={},trackedPaths=[],releasePaths=[],requireDocuments=false}={}){
-  if(!/^[a-f0-9]{40}$/.test(head||''))fail('head_invalid');
-  if(!/^\d+\.\d+\.\d+$/.test(version||'')||version!==packageVersion||version!==entryVersion)fail('runtime_version_mismatch');
-  for(const file of HANDOFF_PRIVATE_FILES){
-    if(trackedPaths.some(value=>portable(value)===portable(file)))fail('private_document_tracked');
-    if(releasePaths.some(value=>portable(value)===portable(file)))fail('private_document_released');
-  }
-  const present=HANDOFF_DOCUMENTS.filter(file=>typeof documents[file]==='string');
-  if(!present.length&&!requireDocuments)return {status:'private-documents-unavailable',head,version,checkedDocuments:0};
-  if(present.length!==HANDOFF_DOCUMENTS.length)fail('private_documents_incomplete');
-  const units=[];
-  for(const file of HANDOFF_DOCUMENTS){
-    const prelude=documents[file].replaceAll('**','').split(/^## /m,1)[0];
-    const banners=prelude.split(/\r?\n/).filter(line=>/^>\s*状态：/.test(line));
-    if(banners.length>1)fail('current_banner_ambiguous');
-    for(const match of (banners[0]||'').matchAll(/\bv(\d+\.\d+\.\d+)\b/g))if(match[1]!==version)fail('current_banner_stale');
-    const lines=snapshot(documents[file]);
-    const commits=lines.filter(line=>/^-\s*(分支与代码节点|当前提交|提交)：/.test(line));
-    if(commits.length!==1)fail('current_commit_ambiguous');
-    const commit=commits[0].match(/`([a-f0-9]{40})`/),release=commits[0].match(/\bv(\d+\.\d+\.\d+)\b/);
-    if(commit?.[1]!==head)fail('document_commit_stale');if(release?.[1]!==version)fail('document_version_stale');
-    const evidence=lines.filter(line=>/^-\s*(当前单元能力与证据|最新实现与证据|最新证据)：/.test(line));
-    if(evidence.length!==1)fail('current_evidence_ambiguous');
-    // Evidence must identify its own node, not borrow the up-to-date commit
-    // field above while still describing an earlier, unwired implementation.
-    const evidenceNode=evidence[0].match(/：\s*([a-f0-9]{7,40})\s*\/\s*v(\d+\.\d+\.\d+)(?=\s|：|$)/);
-    if(!evidenceNode||![head,head.slice(0,7)].includes(evidenceNode[1])||evidenceNode[2]!==version)fail('current_evidence_stale');
-    const statuses=lines.filter(line=>/^-\s*当前状态：/.test(line));
-    if(statuses.length>1)fail('current_status_ambiguous');
-    for(const match of (statuses[0]||'').matchAll(/\bv(\d+\.\d+\.\d+)\b/g))if(match[1]!==version)fail('current_status_stale');
-    const current=lines.filter(line=>/^-\s*当前单元：/.test(line));if(current.length!==1)fail('current_unit_ambiguous');
-    const unit=current[0].match(/当前单元：\s*(R2-\d{2})(?![A-Za-z0-9_-])/)?.[1];if(!/^R2-(0\d|1[0-2])$/.test(unit||''))fail('current_unit_invalid');units.push(unit);
-  }
-  if(new Set(units).size!==1)fail('current_units_disagree');
-  for(const file of HANDOFF_DOCUMENTS.slice(0,2)){
-    const row=currentTableRow(documents[file],units[0]);
-    if(![...row.matchAll(/\bv(\d+\.\d+\.\d+)\b/g)].some(match=>match[1]===version)
-      ||![...row.matchAll(/\b[a-f0-9]{7,40}\b/g)].some(match=>match[0]===head||match[0]===head.slice(0,7)))fail('current_unit_table_stale');
-  }
-  return {status:'consistent',head,version,currentUnit:units[0],checkedDocuments:3,privateFilesExcluded:4};
+const PLAN = '千幕V2进度清单.md';
+export const HANDOFF_DOCUMENTS = [PLAN, '千幕V2交接文档.md', '千幕V2实测流程.md', '千幕V2开发总纲.md', '千幕V2开发机制.md', '千幕V2实测清单.md'];
+const START = '<!-- qianmu:status -->', END = '<!-- /qianmu:status -->';
+const sha = /^[a-f0-9]{40}$/, version = /^\d+\.\d+\.\d+$/;
+const fail = code => { throw Object.assign(Error('Project handoff check failed: ' + code), { code }); };
+function privateFile(file) {
+  return /^(千幕V2.*\.(md|txt)|AGENTS\.md|DESIGN\.md|忆幕.*\.(md|json)|竞品.*\.json)$/i.test(file.replaceAll('\\','/').replace(/^\.\//,''));
 }
 
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
-  try{
-    const root=fileURLToPath(new URL('..',import.meta.url)),git=args=>execFileSync('git',['-c',`safe.directory=${root.replaceAll('\\','/')}`,'-c','core.quotepath=false',...args],{cwd:root,encoding:'utf8'}).trim();
-    const read=file=>readFile(path.join(root,file),'utf8'),manifest=JSON.parse(await read('manifest.json')),pkg=JSON.parse(await read('package.json'));
-    const entry=await read('index.js'),release=JSON.parse(await read('release-files.json')),documents={};
-    for(const file of HANDOFF_DOCUMENTS)try{documents[file]=await read(file);}catch(error){if(error.code!=='ENOENT')throw error;}
-    console.log(JSON.stringify(checkProjectHandoff({head:git(['rev-parse','HEAD']),version:manifest.version,packageVersion:pkg.version,
-      entryVersion:entry.match(/const VERSION = '(\d+\.\d+\.\d+)'/)?.[1],documents,trackedPaths:git(['ls-files']).split('\n'),releasePaths:release.files,
-      requireDocuments:process.argv.includes('--require-docs')})));
-  }catch(error){console.error(JSON.stringify({status:'failed',code:error.code||'handoff_read_failed'}));process.exitCode=1;}
+export function checkVersions({manifest, pkg, entry, front, service, contract}) {
+  const q = manifest.version, f = front.version, s = service.version;
+  if (!version.test(q) || q !== pkg.version || q !== entry.match(/const VERSION = '([\d.]+)'/)?.[1]) fail('runtime_version_mismatch');
+  if (!version.test(f) || !version.test(s) || f !== contract.match(/const FRONTEND_VERSION = '([\d.]+)'/)?.[1] ||
+      s !== contract.match(/const SERVICE_VERSION = '([\d.]+)'/)?.[1] ||
+      [front.js, ...(front.css ? [front.css] : [])].some(src => !src?.endsWith('?v=' + f))) fail('yimu_version_mismatch');
+  return { q, f, s };
+}
+
+function block(plan) {
+  if (plan.split(START).length !== 2 || plan.split(END).length !== 2 || plan.indexOf(START) >= plan.indexOf(END)) fail('snapshot_ambiguous');
+  if ((plan.match(/^## ★ 任务总表\s*$/gm) || []).length !== 1) fail('task_table_ambiguous');
+  if (plan.indexOf(END) > plan.indexOf('## ★ 任务总表')) fail('snapshot_overlaps_tasks');
+  return plan.slice(plan.indexOf(START), plan.indexOf(END) + END.length);
+}
+export function recordStatus(plan, {head, branch, versions, remote, checkedAt, subject}) {
+  if (!sha.test(head) || !branch || !subject || !checkedAt || /[\r\n]/.test(subject) || subject.includes('<!--')) fail('node_invalid');
+  if (remote && !sha.test(remote)) fail('remote_invalid');
+  const old = block(plan), {q, f, s} = versions;
+  const rows = [START, '- 本地分支　' + branch, '- 本地提交　' + head, '- 代码版本　千幕 ' + q + ' ／ 忆幕前端 ' + f + ' ／ 忆幕服务端 ' + s,
+    '- 最近提交　' + subject, '- 远端分支　' + (remote ? (remote === head ? '与本地一致 ' : '与本地不同 ') + remote : '未核验'),
+    '- 核对时间　' + checkedAt, END];
+  return plan.replace(old, () => rows.join(plan.includes('\r\n') ? '\r\n' : '\n'));
+}
+export function checkProjectHandoff({head, branch, versions, subject, documents, trackedPaths = [], releasePaths = [], requireDocuments = false, remote}) {
+  if (!sha.test(head)) fail('head_invalid');
+  if (trackedPaths.some(privateFile)) fail('private_document_tracked');
+  if (releasePaths.some(privateFile)) fail('private_document_released');
+  const count = HANDOFF_DOCUMENTS.filter(file => typeof documents[file] === 'string').length;
+  if (!count && !requireDocuments) return {status:'private-documents-unavailable'};
+  if (count !== HANDOFF_DOCUMENTS.length) fail('private_documents_incomplete');
+  const plan = documents[PLAN], status = block(plan);
+  const checkedAt = status.match(/^- 核对时间　(.+)$/m)?.[1];
+  if (!Number.isFinite(Date.parse(checkedAt))) fail('snapshot_time_invalid');
+  const previous = status.match(/^- 远端分支　.*?([a-f0-9]{40})$/m)?.[1];
+  if (plan !== recordStatus(plan, {head, branch, versions, subject, checkedAt, remote:remote ?? previous})) fail('snapshot_stale');
+  if (!/^## 五、/m.test(documents[HANDOFF_DOCUMENTS[1]]) || !/^## 九、收工状态/m.test(documents[HANDOFF_DOCUMENTS[1]])) fail('handoff_sections_missing');
+  if (remote && remote !== head) fail('remote_head_differs');
+  return {status:'consistent', head, versions, checkedDocuments:count, remote:remote ? 'verified' : 'not-queried'};
+}
+
+// Explicit local handoff command only. A plain check or --record never pushes.
+export function pushRecordedHead(args, git) {
+  if (args.branch !== 'refactor/storyboard-modularization') fail('wrong_delivery_branch');
+  checkProjectHandoff({...args, requireDocuments:true});
+  if (git(['rev-parse','HEAD']) !== args.head || git(['branch','--show-current']) !== args.branch) fail('changed_during_check');
+  try {
+    git(['push','origin',args.head + ':refs/heads/' + args.branch]);
+    return true;
+  } catch { return false; } // Still read the remote: the acknowledgement may have been lost.
+}
+
+async function main() {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const git = args => execFileSync('git', ['-c','core.quotepath=false',...args], {cwd:root, encoding:'utf8', timeout:30000, stdio:['ignore','pipe','pipe']}).trim();
+  const read = file => readFile(path.join(root,file),'utf8'), json = async file => JSON.parse(await read(file));
+  const versions = checkVersions({manifest:await json('manifest.json'),pkg:await json('package.json'),entry:await read('index.js'),
+    front:await json('yimu/manifest.json'),service:await json('yimu/package.json'),contract:await read('yimu/contract.mjs')});
+  const push = process.argv.includes('--push');
+  const record = push || process.argv.includes('--record'), verify = push || process.argv.includes('--remote');
+  const head = git(['rev-parse','HEAD']), branch = git(['branch','--show-current']), subject = git(['log','-1','--format=%s']);
+  const documents = {};
+  for (const file of HANDOFF_DOCUMENTS) try { documents[file] = await read(file); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  const args = {head, branch, subject, versions, documents, trackedPaths:git(['ls-files']).split('\n'),
+    releasePaths:(await json('release-files.json')).files, requireDocuments:record || process.argv.includes('--require-docs')};
+  if (record || verify) {
+    if (branch !== 'refactor/storyboard-modularization') fail('wrong_delivery_branch');
+    if (git(['diff','--name-only','HEAD','--','manifest.json','package.json','index.js','yimu/contract.mjs','yimu/manifest.json','yimu/package.json'])) fail('uncommitted_versions');
+  }
+  const pushed = !push || pushRecordedHead(args, git);
+  if (verify) {
+    try { args.remote = git(['ls-remote','--exit-code','origin','refs/heads/' + branch]).split(/\s/)[0]; }
+    catch { args.remote = undefined; }
+  }
+  if (record) {
+    const old = documents[PLAN];
+    if (!old) fail('private_documents_incomplete');
+    const updated = recordStatus(old, {...args, checkedAt:new Date().toISOString()});
+    documents[PLAN] = updated;
+    checkProjectHandoff({...args, remote:undefined});
+    if (git(['rev-parse','HEAD']) !== head || git(['branch','--show-current']) !== branch || await read(PLAN) !== old) fail('changed_during_check');
+    const file = path.join(root, PLAN), tmp = file + '.' + process.pid + '.tmp';
+    await writeFile(tmp, updated, {encoding:'utf8', flag:'wx'});
+    await rename(tmp, file);
+    documents[PLAN] = await read(PLAN);
+  }
+  if (verify && !args.remote) fail('remote_unverified');
+  if (!pushed) fail(args.remote === head ? 'push_ack_missing_remote_matches' : 'push_failed');
+  console.log(JSON.stringify(checkProjectHandoff(args)));
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch(error => { console.error(JSON.stringify({status:'failed',code:error.code || 'handoff_read_failed'})); process.exitCode = 1; });
 }

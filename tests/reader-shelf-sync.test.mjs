@@ -91,6 +91,53 @@ test('没有变化不写账户；写时撞上别的设备就重读再合，两�
   assert.deepEqual(ids(pc.coread), ['a', 'm', 'p']); assert.deepEqual(ids(phone.coread), ['a', 'm', 'p']);
 });
 
+test('同版合并读过的范围，保留跳过的缺口、独立的笔记数和新读位，换版清掉旧坐标', async () => {
+  const s = server(); s.file.books.push(book('a','甲'));
+  const pc = s.page(), phone = s.page();
+  await pc.edit(c => Object.assign(c.books[0], { lastReadAt: 50, readMax: 300, readSpans: [[0,100],[200,300]], noteCount: 3, noteCountAt: 55 }));
+  await phone.edit(c => Object.assign(c.books[0], { lastReadAt: 90, lastOffset: 20, readMax: 130, readSpans: [[100,130]], noteCount: 1, noteCountAt: 10 }));
+  await pc.sync.run(); await phone.sync.run(); await pc.sync.run();
+  for (const d of [pc, phone]) {
+    const b = d.coread.books[0];
+    assert.deepEqual(b.readSpans, [[0,130],[200,300]]);
+    assert.deepEqual([b.lastOffset,b.readMax,b.noteCount], [20,300,3]);
+  }
+  await phone.edit(c => { c.books[0] = book('a','新版',{projSig:'next',readSpans:[[1,3]],readMax:3}); });
+  await phone.sync.run(); await pc.sync.run();
+  assert.deepEqual(pc.coread.books[0].readSpans, [[1,3]]);
+  assert.equal(pc.coread.books[0].readMax,3);
+});
+
+test('书友档案、保留记忆、标签、主题与阅读目标逐项跟随账户，旧页不会恢复删除或带入接口和开关', async () => {
+  const s=server(), a=s.page(), b=s.page(), old=s.page();
+  await a.edit(c => Object.assign(c,{companionSessions:[{scope:'A',avatar:'a'}],retainedMemoryBooks:[{id:'r',title:'旧书'}],readerThemes:[{id:'night',name:'夜'}],
+    readGoal:60, tagColors:{甲:'red'},memory:{apiKey:'PRIVATE'}, comic:{batchSummary:true}, page:'stats'}));
+  await b.edit(c => Object.assign(c,{companionSessions:[{scope:'B',avatar:'b'}],readerRules:[{id:'rule'}],tagColors:{乙:'blue'},homeCards:[{id:'today'}]}));
+  await a.sync.run(); await b.sync.run(); old.save();
+  const fresh=s.page(); await fresh.sync.run();
+  assert.deepEqual(fresh.coread.companionSessions.map(v=>v.scope).sort(),['A','B']);
+  assert.deepEqual(fresh.coread.tagColors,{甲:'red',乙:'blue'});
+  assert.equal(fresh.coread.retainedMemoryBooks[0].title,'旧书');
+  assert.equal(fresh.coread.readGoal,60);
+  assert.equal(fresh.coread.readerRules[0].id,'rule');
+  assert.equal(fresh.coread.readerThemes[0].name,'夜');
+  assert.doesNotMatch(JSON.stringify(s.account.slots.get(READER_SHELF_SLOT).value), /PRIVATE|batchSummary|stats/);
+  await b.edit(c=>{ c.readerThemes=[]; c.retainedMemoryBooks=[]; delete c.tagColors.甲; c.readGoal=30; });
+  await b.sync.run(); await a.sync.run();
+  assert.deepEqual(a.coread.retainedMemoryBooks,[]); assert.deepEqual(a.coread.readerThemes,[]);
+  assert.deepEqual(a.coread.tagColors,{乙:'blue'}); assert.equal(a.coread.readGoal,30);
+});
+
+test('书架写入期间本机继续修改，旧回执不能重置书名或排版', async () => {
+  const s=server(), d=s.page();
+  await d.edit(c=>{c.books=[book('a','甲')]; c.fontSizePx=18;});
+  s.account.beforeWrite=()=>d.edit(c=>{c.books[0].title='新书名'; c.fontSizePx=24;});
+  await d.sync.run(); assert.equal(d.coread.books[0].title,'新书名');
+  await d.sync.run(); s.file={}; const fresh=s.page(); await fresh.sync.run();
+  assert.equal(fresh.coread.books[0].title,'新书名');
+  assert.equal(fresh.coread.fontSizePx,24);
+});
+
 test('本机有正文、书架上没有的书可以找回；删过的与只留记忆的不算', () => {
   const coread = { books: [{ id: 'a' }], retainedMemoryBooks: [{ id: 'r' }], shelfStamps: { goneBooks: { d: 5 } } };
   assert.deepEqual(strayBookIds(coread, ['a', 'r', 'd', 'x']), ['x']);

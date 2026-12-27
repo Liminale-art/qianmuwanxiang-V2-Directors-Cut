@@ -205,9 +205,11 @@ test('USER selection changes persona macros and session scope, not the ST person
 
 test('in-reader switching preserves position, isolates identities, and protects unsubmitted text',async()=>{
   const e=fixture();await e.context.coreadOpenBook('book');Object.assign(e.dialog(),{loaded:true,bucket:e.context.coreadDialogBucket('book')});e.context.readerView.offset=1;
+  const changes=[];e.context.coreadReadPos=()=>123;e.context.readerLog={open:(id,options)=>changes.push([id,options.pal.key,options.pos])};
   e.context.document.querySelector=()=>({value:'unfinished'});assert.equal(await e.context.coreadApplyIdentityChoice('char','b.png'),false);
   assert.equal(e.context.readerView.companionAvatar,'a.png');e.context.document.querySelector=()=>null;
   assert.equal(await e.context.coreadApplyIdentityChoice('char','b.png'),true);assert.equal(e.context.readerView.offset,1);assert.equal(e.host.characterId,0);
+  assert.deepEqual(changes,[['book','b.png',123]]);
 });
 
 test('a deleted explicit USER is not replaced by the host default',async()=>{
@@ -240,6 +242,22 @@ test('every asynchronous memory mutation blocks identity changes while its owner
     assert.match(section(name),/coreadMemoryWrites\+\+;\s*try\s*\{/);
     assert.match(section(name),/finally\s*\{ coreadMemoryWrites--; \}/);
   }
+});
+
+test('reloading an old conversation then saving its memories never counts its lines again or steals the latest talk',async()=>{
+  const e=fixture(), calls=[];
+  vm.runInContext([section('coreadLoadDialog'),section('coreadNoteTalk')].join('\n'), e.context);
+  await e.context.coreadOpenBook('book');
+  const history = [{id:'1', role:'user',text:'旧消息',ts:20}];
+  e.context.blobStore.getReaderChat=async()=>({messages:structuredClone(history),sliceSchemaVersion:reader.COREAD_SLICE_SCHEMA_VERSION});
+  e.context.readerLog={data:{talk:{bookId:'other',at:30,pal:{key:'b.png'}}},talk:value=>calls.push(value)};
+  await e.context.coreadLoadDialog('book',true);
+  await e.context.coreadSaveDialog();
+  assert.equal(calls.length,0);
+  e.dialog().messages.push({id:'2',role:'friend',text:'第一句',ts:40},{id:'3',role:'friend',text:'第二句',ts:40});
+  await e.context.coreadSaveDialog();await e.context.coreadSaveDialog();
+  assert.deepEqual(calls.map(c=>c.said),[2]);
+  assert.equal(calls[0].pal.key,'a.png');
 });
 
 test('same-book companion archives round-trip separately while the reading position remains shared',async()=>{

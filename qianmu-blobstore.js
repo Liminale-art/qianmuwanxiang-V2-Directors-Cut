@@ -500,8 +500,8 @@ export function createReaderPackageWriter({check = () => {}} = {}) {
     putBook: (key, record) => put(STORE_BOOKS, key, {...record, savedAt:Date.now()}),
     // Book and supplied cover either both commit or both keep the recipient's originals.
     // A missing cover in an old pack does not delete the existing local cover.
-    putBookWithCover: (key, record, cover) => put(STORE_BOOKS, key, {...record, savedAt:Date.now()}, cover ? [[STORE_COVERS, cover]] : []),
-    putCover: (key, blob) => put(STORE_COVERS, key, blob),
+    putBookWithCover: (key, record, cover) => put(STORE_BOOKS, key, {...record, savedAt:Date.now()}, cover ? [[STORE_COVERS, stampedCover(cover)]] : []),
+    putCover: (key, blob) => put(STORE_COVERS, key, stampedCover(blob)),
     putReaderChat: (key, record) => put(STORE_CHATS, key, {...record, updatedAt:Date.now()}),
     putReaderImageByKey: (key, blob) => put(STORE_IMAGES, String(key), blob),
     putReaderVectors: (key, record) => put(STORE_VECTORS, key, {...record, updatedAt:Date.now()}),
@@ -787,7 +787,7 @@ export async function writeImportedBook(bookId, { record, docs = [], assets = []
       onProgress({ images: Math.min(images.length, i + IMPORT_IMAGE_BATCH), total: images.length });
     }
     if (source) await putAll(db, STORE_READER_SOURCES, [[bookId, source]]);
-    if (cover) await putAll(db, STORE_COVERS, [[bookId, cover]]);
+    if (cover) await putAll(db, STORE_COVERS, [[bookId, stampedCover(cover)]]);
     await putAll(db, STORE_BOOKS, [[bookId, { ...record, savedAt: Date.now() }]]);
   } catch (error) {
     try { await removeImportedParts(db, bookId); }
@@ -834,7 +834,7 @@ export async function writeReimportedBook(bookId, { record, docs = [], assets = 
         // AI 补缺的记录不随排版文档换掉：大纲按章的指纹自己作废，人物卡留着（全局位置与笔记一样大致对得上）
         if (aiRecord.result !== undefined) docStore.put(aiRecord.result, `${bookId}::ai`);
         if (source) tx.objectStore(STORE_READER_SOURCES).put(source, bookId);
-        if (cover) tx.objectStore(STORE_COVERS).put(cover, bookId);
+        if (cover) tx.objectStore(STORE_COVERS).put(stampedCover(cover), bookId);
         books.put({ ...record, savedAt: Date.now() }, bookId);
       };
     });
@@ -925,9 +925,18 @@ export { safeImageBlob } from './features/reader/qianmu-reader-media.js';
 
 // ── 伴读：封面图 ─────────────────────────────────────────────
 
+// File is still a Blob, and IndexedDB preserves lastModified. Distinguish same-size
+// replacements without loading and hashing every original image on every sync.
+let coverStamp = 0;
+function stampedCover(blob) {
+  if (typeof File !== 'function' || !(blob instanceof Blob)) return blob;
+  coverStamp = Math.max(Date.now(), coverStamp + 1);
+  return new File([blob], 'cover', { type: blob.type, lastModified: coverStamp });
+}
+
 export async function putCover(bookId, blob) {
   const s = await store(STORE_COVERS, 'readwrite');
-  await reqP(s.put(blob, bookId));
+  await reqP(s.put(stampedCover(blob), bookId));
   return bookId;
 }
 
