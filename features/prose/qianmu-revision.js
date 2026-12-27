@@ -1,62 +1,412 @@
-﻿import { indexRevision, revisionHits, replaceRevisionHits, revisionText } from './qianmu-revision-source.js';
-import { revisionDOM, clickedRange } from './qianmu-revision-dom.js';
+﻿import { indexRevision, revisionWindow, revisionDraft, revisionText, revisionMarks, revisionHits, replaceRevisionHits } from './qianmu-revision-source.js';
+import { revisionDOM } from './qianmu-revision-dom.js';
 import { openRevisionSession } from './qianmu-revision-save.js';
+import { qianmuIconElement } from '../../qianmu-icon-renderer.js?v=1.59.478';
 
-const empty = () => ({ values: new Map(), removed: new Set() });
-const textOf = (draft, p) => draft.values.get(p) ?? p.text;
-const excerpt = (text, width = 42) => text.length > width ? text.slice(0, width) + '…' : text;
+const PAGE = 60, CONTEXT = 14, UNDO = 'qm-regular-arrow-clockwise', SAVE = 'qm-regular-check';
+const lf = text => text.replace(/\r\n?/g, '\n');
 
+// One flat dialog: 改写 edits the raw text of the chosen lines, 替换 previews
+// replacements across the whole floor. Both feed one draft and one 保存.
 export function openRevision(options) {
     const { element, button, range, floor, onClose, mountPortal } = options;
     const doc = element.ownerDocument, win = doc.defaultView, viewport = win.visualViewport;
     const prose = element.querySelector('.mes_text'), chat = element.closest('#chat');
-    const top = chat.scrollTop, session = openRevisionSession(options, floor);
-    const dom = revisionDOM(prose);
-    const decoder = doc.createElement('textarea');
-    const index = indexRevision(session.original, dom.lines, token => {
-        // Only a single &name; or numeric reference can reach this decoder.
-        decoder.innerHTML = token;
-        return decoder.value;
-    });
-    const lifetime = new AbortController(), signal = lifetime.signal;
-    const modal = doc.createElement('dialog'), strip = doc.createElement('div');
-    modal.className = 'qm-revision';
-    modal.setAttribute('aria-label', '修订本层正文');
-    strip.className = 'qm-revision qm-revision-pick';
-    const history = [];
-    let draft = empty(), saved = false, closed = false, busy = false, uncertain = false;
-    let current, editor, release, picking = false, discard = false, query = '', replacement = '', back, active;
-    const dirty = () => draft.removed.size > 0 || [...draft.values].some(([p, text]) => p.text !== text);
-    const hasBody = () => index.pieces.some(p => !draft.removed.has(p.line) && value(p).trim());
-    const value = p => textOf(draft, p);
-    const available = p => p.text.trim() && !draft.removed.has(p.line);
-    const first = () => index.pieces.find(p => available(p) && p.line.visible);
-    function remember() {
-        if (history.length >= 30) history.shift();
-        history.push({ draft, current });
-        draft = { values: new Map(draft.values), removed: new Set(draft.removed) };
+    const top = chat?.scrollTop ?? 0, session = openRevisionSession(options, floor);
+    const target = options.getContext().chat[floor], original = session.original;
+    let scope = { start: 0, end: original.length, from: 0, to: 0 };
+    if (range && prose) {
+        const dom = revisionDOM(prose), decoder = doc.createElement('textarea');
+        const index = indexRevision(original, dom.lines, token => {
+            // Only a single &name; or numeric reference can reach this decoder.
+            decoder.innerHTML = token;
+            return decoder.value;
+        });
+        scope = revisionWindow(index, ...dom.endpoints(range));
     }
+    const first = revisionDraft(original, scope);
+    let draft = first, current = original;
+    const lifetime = new AbortController(), signal = lifetime.signal, history = [];
+    let mode = 'edit', closed = false, busy = false, uncertain = false, typing = false, discard = false;
+    let saves = 0, nativeNeeded = false, query = '', replacement = '', hits = [], picked = new Set(), shown = 0, composing = false;
+    let release = null;
 
-    function node(tag, parent, text, className) {
+    function node(tag, parent, className, text) {
         const el = doc.createElement(tag);
         if (className) el.className = className;
         if (text != null) el.textContent = text;
-        parent.append(el);
+        parent?.append(el);
         return el;
     }
     function action(parent, label, fn, className) {
-        const el = node('button', parent, label, className);
+        const el = node('button', parent, className, label);
         el.type = 'button';
-        el.onclick = () => {
+        el.addEventListener('click', () => {
             if (busy || closed) return;
-            try { fn(); } catch { notice('请重新核对当前楼层'); }
-        };
+            try { fn(); } catch (error) { notice(error?.message || '请重新核对当前楼层'); }
+        });
         return el;
     }
+    function icon(parent, name, label, fn, className) {
+        const el = action(parent, null, fn, className);
+        el.setAttribute('aria-label', label);
+        el.title = label;
+        const glyph = qianmuIconElement(name, { document: doc });
+        if (glyph) el.append(glyph); else el.textContent = label;
+        return el;
+    }
+
+    const modal = node('dialog', null, 'qm-revision');
+    modal.setAttribute('aria-label', '修订第 ' + floor + ' 层');
+    const head = node('header', modal, 'rev-head');
+    node('h2', head, 'rev-title', '修订');
+    node('span', head, 'rev-floor', '#' + floor);
+    const modes = node('div', head, 'rev-modes');
+    modes.setAttribute('role', 'tablist');
+    modes.setAttribute('aria-label', '修订方式');
+    const tabs = { edit: action(modes, '改写', () => switchTo('edit')), replace: action(modes, '替换', () => switchTo('replace')) };
+    icon(head, 'qm-regular-x', '关闭', requestClose, 'rev-close');
+    const body = node('div', modal, 'rev-body');
+    const panes = { edit: node('div', body, 'rev-pane rev-edit'), replace: node('div', body, 'rev-pane rev-replace') };
+    for (const [key, tab] of Object.entries(tabs)) {
+        tab.setAttribute('role', 'tab');
+        tab.id = 'qm-revision-tab-' + key;
+        panes[key].setAttribute('role', 'tabpanel');
+        panes[key].setAttribute('aria-labelledby', tab.id);
+    }
+
+    // 改写: the textarea's own glyphs are transparent; a mirror behind it with
+    // identical metrics paints the same text, markup tinted.
+    const frame = node('div', panes.edit, 'rev-editor'), sheet = node('div', frame, 'rev-sheet');
+    const mirror = node('pre', sheet, 'rev-mirror');
+    mirror.setAttribute('aria-hidden', 'true');
+    const editor = node('textarea', sheet, 'rev-input');
+    editor.spellcheck = false;
+    editor.setAttribute('aria-label', '原文');
+    editor.setAttribute('autocomplete', 'off');
+
+    // 替换
+    const fields = node('div', panes.replace, 'rev-fields');
+    function field(label) {
+        const row = node('label', fields, 'rev-field');
+        node('span', row, null, label);
+        const input = node('input', row);
+        input.type = 'text';
+        input.autocomplete = 'off';
+        input.spellcheck = false;
+        return input;
+    }
+    const find = field('查找'), into = field('替换为');
+    const bar = node('div', panes.replace, 'rev-bar');
+    const count = node('span', bar, 'rev-count');
+    const toggle = icon(bar, 'qm-regular-checks', '全选', () => {
+        picked = picked.size === hits.length ? new Set() : new Set(hits);
+        for (const row of list.querySelectorAll('[data-hit]')) row.setAttribute('aria-pressed', String(picked.has(hits[row.dataset.hit])));
+        update();
+    }, 'rev-icon');
+    const apply = action(bar, '替换', replaceNow, 'rev-apply');
+    const list = node('div', panes.replace, 'rev-hits');
+
+    const foot = node('footer', modal, 'rev-foot');
+    const status = node('p', foot, 'rev-status');
+    status.setAttribute('role', 'status');
+    const native = action(foot, '转原生编辑', () => openNative(), 'rev-native');
+    const secondary = icon(foot, UNDO, '撤销', () => secondaryAction(), 'rev-icon');
+    const primary = icon(foot, SAVE, '保存', () => primaryAction(), 'rev-primary');
+    let second = 'undo';
+    // Icon buttons keep their name in aria-label and the tooltip.
+    function label(el, name, text) {
+        if (el.dataset.icon !== name) {
+            el.replaceChildren(qianmuIconElement(name, { document: doc }) || text);
+            el.dataset.icon = name;
+        }
+        el.setAttribute('aria-label', text);
+        el.title = text;
+    }
+
+    const text = () => revisionText(draft);
+    const dirty = () => text() !== current;
+    function sync() { if (draft.body !== editor.value) draft = { ...draft, body: editor.value }; }
+    function notice(message) { status.textContent = message || ''; }
+    function remember() {
+        if (history.length >= 30) history.shift();
+        history.push({ draft, from: editor.selectionStart, to: editor.selectionEnd });
+    }
+
+    function paint() {
+        const value = editor.value, out = doc.createDocumentFragment();
+        let at = 0;
+        for (const [from, to] of revisionMarks(value)) {
+            if (from > at) out.append(value.slice(at, from));
+            node('span', out, 'rev-mark', value.slice(from, to));
+            at = to;
+        }
+        // A trailing line break still needs a line box of its own.
+        out.append(value.slice(at) + '\u200b');
+        mirror.replaceChildren(out);
+        editor.scrollTop = 0;
+    }
+    function rectAt(n) {
+        const walker = doc.createTreeWalker(mirror, 4);
+        for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+            if (n <= t.length) {
+                const r = doc.createRange();
+                r.setStart(t, n);
+                r.setEnd(t, Math.min(t.length, n + 1));
+                return r.getBoundingClientRect();
+            }
+            n -= t.length;
+        }
+        return null;
+    }
+    // Bring the caret into the editor's scroll area; on open, park it a
+    // third of the way down so the lines before it stay visible.
+    function reveal(opening = false) {
+        const at = rectAt(editor.selectionEnd), box = frame.getBoundingClientRect();
+        if (!at) return;
+        const style = win.getComputedStyle(mirror), line = parseFloat(style.lineHeight) || at.height || 24;
+        // Keep the line box plus the editor's own padding in view.
+        const y = at.top - box.top + frame.scrollTop - (line - at.height) / 2, below = line + (parseFloat(style.paddingBottom) || 0);
+        if (opening) frame.scrollTop = Math.max(0, y - frame.clientHeight / 3);
+        else if (y < frame.scrollTop) frame.scrollTop = Math.max(0, y - (parseFloat(style.paddingTop) || 0));
+        else if (y + below > frame.scrollTop + frame.clientHeight) frame.scrollTop = y + below - frame.clientHeight;
+    }
+    function load(next, from = 0, to = from) {
+        draft = next;
+        editor.value = draft.body;
+        paint();
+        editor.setSelectionRange(from, to);
+    }
+
+    function render() {
+        const changed = dirty();
+        for (const [key, tab] of Object.entries(tabs)) {
+            tab.setAttribute('aria-selected', String(key === mode));
+            tab.tabIndex = key === mode ? 0 : -1;
+            panes[key].hidden = key !== mode;
+        }
+        editor.readOnly = uncertain;
+        secondary.hidden = uncertain;
+        native.hidden = uncertain || !nativeNeeded;
+        if (uncertain) {
+            label(primary, 'qm-regular-copy', '复制草稿');
+            primary.disabled = false;
+            return;
+        }
+        // After a save, the same arrow takes the floor back to the original.
+        second = changed || !saves || current === original ? 'undo' : 'revert';
+        label(secondary, UNDO, second === 'undo' ? '撤销' : '撤销本次');
+        secondary.disabled = second === 'undo' && !history.length;
+        label(primary, SAVE, '保存');
+        primary.disabled = !changed;
+    }
+    function primaryAction() {
+        if (uncertain) return copyDraft();
+        if (dirty()) save();
+    }
+    function secondaryAction() {
+        if (second === 'revert') return save(true);
+        undo();
+    }
+    function undo() {
+        const step = history.pop();
+        if (!step) return;
+        typing = false;
+        load(step.draft, step.from, step.to);
+        if (mode === 'replace') refresh(true);
+        notice('');
+        render();
+    }
+
+    async function save(revert = false) {
+        if (busy || uncertain) return;
+        sync();
+        const next = revert ? original : text();
+        if (!revert && !next.trim()) return notice('请至少保留一段正文');
+        busy = true;
+        typing = false;
+        modal.setAttribute('aria-busy', 'true');
+        body.inert = true;
+        notice(revert ? '正在撤销…' : '正在保存…');
+        try {
+            const before = current, written = await session.commit(next, { verbatim: revert });
+            if (closed) return;
+            nativeNeeded = false;
+            history.length = 0;
+            if (revert) load(first, editor.selectionStart, editor.selectionEnd);
+            // Macros were filled in: show what was really saved.
+            else if (written !== next) load(revisionDraft(written, { start: 0, end: written.length }));
+            current = written;
+            if (written === before) return notice('没有改动');
+            saves++;
+            notice(revert ? '已撤销' : '已保存');
+        } catch (error) {
+            if (closed) return;
+            notice(error?.message || '未能保存');
+            if (error?.code === 'unknown') uncertain = true;
+            else if (error?.code === 'native') nativeNeeded = true;
+        } finally {
+            busy = false;
+            modal.removeAttribute('aria-busy');
+            body.inert = false;
+            if (!closed) render();
+        }
+    }
+    async function copyDraft() {
+        sync();
+        try {
+            await win.navigator.clipboard.writeText(text());
+            notice('草稿已复制');
+        } catch {
+            switchTo('edit');
+            editor.focus({ preventScroll: true });
+            editor.select();
+        }
+    }
+    function openNative() {
+        session.check();
+        const entry = element.querySelector('.mes_edit');
+        if (!entry || doc.querySelector('#chat .edit_textarea, #chat .reasoning_edit_textarea')) return notice('请先结束原生编辑');
+        if (options.getContext().isGenerating?.()) return notice('请等生成结束');
+        if (dirty() && !discard) {
+            discard = true;
+            return notice('请先复制需要的草稿，再点一次转到原生编辑');
+        }
+        const offset = lf(original.slice(0, draft.head.length)).length + Math.min(editor.selectionStart, editor.value.length);
+        close();
+        entry.click();
+        win.requestAnimationFrame(() => {
+            const area = element.querySelector('.edit_textarea');
+            if (area?.value !== lf(original)) return;
+            area.focus();
+            const n = Math.min(offset, area.value.length);
+            area.setSelectionRange(n, n);
+        });
+    }
+
+    function switchTo(next) {
+        if (next === mode || busy) return;
+        sync();
+        typing = false;
+        // Keep the dialog from shrinking when the other pane is shorter.
+        modal.style.setProperty('--rev-lock', Math.max(modal.offsetHeight, parseFloat(modal.style.getPropertyValue('--rev-lock')) || 0) + 'px');
+        if (next === 'replace') {
+            const words = editor.value.slice(editor.selectionStart, editor.selectionEnd);
+            if (words.trim() && !/[\r\n]/.test(words) && words.length <= 40) find.value = words;
+        }
+        mode = next;
+        render();
+        if (mode === 'replace') {
+            refresh(true);
+            (find.value ? into : find).focus({ preventScroll: true });
+        } else editor.focus({ preventScroll: true });
+    }
+    modes.addEventListener('keydown', e => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        switchTo(mode === 'edit' ? 'replace' : 'edit');
+        tabs[mode].focus();
+    });
+
+    function context(full, from, to) {
+        const start = Math.max(full.lastIndexOf('\n', from - 1) + 1, from - CONTEXT);
+        const lineEnd = full.indexOf('\n', to), end = Math.min(lineEnd === -1 ? full.length : lineEnd, to + CONTEXT);
+        return [(start > 0 && full[start - 1] !== '\n' ? '…' : '') + full.slice(start, from).replace(/\r/g, ''),
+            full.slice(to, end).replace(/\r/g, '') + (end < full.length && full[end] !== '\n' && full[end] !== '\r' ? '…' : '')];
+    }
+    function refresh(reset = false) {
+        if (composing) return;
+        sync();
+        const changed = reset || query !== find.value;
+        query = find.value;
+        replacement = into.value;
+        const full = draft.head + draft.body + draft.tail;
+        if (changed) {
+            hits = revisionHits(full, query);
+            // Hits inside tags or macros wait for an explicit pick.
+            picked = new Set(hits.filter(h => !h.markup));
+            list.scrollTop = 0;
+        }
+        list.replaceChildren();
+        shown = 0;
+        if (query.trim() && !hits.length) node('p', list, 'rev-empty', '没有找到');
+        more(full);
+        update();
+    }
+    function more(full) {
+        list.querySelector('.rev-more')?.remove();
+        const end = Math.min(shown + PAGE, hits.length);
+        for (; shown < end; shown++) {
+            const hit = hits[shown], [left, right] = context(full, hit.from, hit.to);
+            const row = action(list, null, () => {
+                if (picked.has(hit)) picked.delete(hit); else picked.add(hit);
+                row.setAttribute('aria-pressed', String(picked.has(hit)));
+                update();
+            }, 'rev-hit' + (hit.markup ? ' is-markup' : ''));
+            row.dataset.hit = String(shown);
+            row.setAttribute('aria-pressed', String(picked.has(hit)));
+            const sample = node('span', row, 'rev-sample');
+            sample.append(left);
+            node('del', sample, null, query);
+            if (replacement) node('ins', sample, null, replacement);
+            sample.append(right);
+        }
+        if (shown < hits.length) action(list, '显示更多', () => more(draft.head + draft.body + draft.tail), 'rev-more rev-quiet');
+    }
+    function update() {
+        count.textContent = hits.length ? picked.size + ' / ' + hits.length : '';
+        toggle.hidden = !hits.length;
+        const all = hits.length > 0 && picked.size === hits.length;
+        label(toggle, 'qm-regular-checks', all ? '全不选' : '全选');
+        toggle.setAttribute('aria-pressed', String(all));
+        apply.textContent = picked.size ? (replacement ? '替换 ' : '删除 ') + picked.size + ' 处' : '替换';
+        apply.disabled = !picked.size || composing || replacement === query;
+        render();
+    }
+    function replaceNow() {
+        const chosen = hits.filter(h => picked.has(h));
+        if (!chosen.length || composing || replacement === query) return;
+        sync();
+        const next = replaceRevisionHits(draft, chosen, query, replacement);
+        remember();
+        typing = false;
+        load(next);
+        notice('已替换 ' + chosen.length + ' 处');
+        refresh(true);
+    }
+    for (const input of [find, into]) {
+        input.addEventListener('input', () => refresh());
+        input.addEventListener('compositionstart', () => { composing = true; update(); });
+        input.addEventListener('compositionend', () => { composing = false; refresh(); });
+        input.addEventListener('keydown', e => {
+            if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (input === find) into.focus(); else replaceNow(); }
+        });
+    }
+
+    editor.addEventListener('beforeinput', () => {
+        if (!typing) remember();
+        typing = true;
+    });
+    editor.addEventListener('input', () => {
+        sync();
+        paint();
+        reveal();
+        discard = false;
+        nativeNeeded = false;
+        notice('');
+        render();
+    });
+    editor.addEventListener('blur', () => { typing = false; });
+
     function fit() {
-        const root = picking ? strip : modal;
-        root.style.setProperty('--rev-height', (viewport?.height ?? win.innerHeight) + 'px');
-        root.style.setProperty('--rev-top', (viewport?.offsetTop || 0) + 'px');
+        modal.style.setProperty('--rev-height', (viewport?.height ?? win.innerHeight) + 'px');
+        modal.style.setProperty('--rev-top', (viewport?.offsetTop || 0) + 'px');
+    }
+    function requestClose() {
+        if (busy) return;
+        if (uncertain || !dirty() || discard) return close();
+        discard = true;
+        notice('有未保存的修订，再点一次关闭将放弃');
     }
     function close() {
         if (closed) return;
@@ -66,353 +416,33 @@ export function openRevision(options) {
         release?.();
         if (modal.open) modal.close();
         modal.remove();
-        strip.remove();
         if (element.isConnected && options.getContext().chat?.[floor] === target) {
-            button.focus({ preventScroll: true });
-            chat.scrollTop = top;
+            if (button?.isConnected) button.focus({ preventScroll: true });
+            if (chat) chat.scrollTop = top;
         }
         onClose();
-    }
-    function requestClose() {
-        if (busy) return;
-        if (picking || saved || !dirty() || discard) return close();
-        discard = true;
-        notice('有未保存的修订，再点一次关闭将放弃草稿');
-    }
-    function notice(text) {
-        if (status) status.textContent = text;
-    }
-    const target = options.getContext().chat[floor];
-    let status, body, footer, header;
-    function frame(label, previous) {
-        picking = false;
-        prose.classList.remove('qm-revision-target');
-        discard = false;
-        back = previous;
-        editor = null;
-        if (!modal.isConnected) {
-            release?.();
-            strip.remove();
-            doc.body.append(modal);
-            release = mountPortal(modal);
-        }
-        fit();
-        modal.replaceChildren();
-        header = node('header', modal);
-        if (back) action(header, '返回', back);
-        node('strong', header, label);
-        node('span', header, '第 ' + floor + ' 层', 'rev-muted');
-        action(header, '关闭', requestClose, 'rev-close');
-        body = node('section', modal);
-        status = node('div', modal, '', 'rev-status');
-        status.setAttribute('role', 'status');
-        footer = node('footer', modal);
-        if (!modal.open) modal.showModal();
-        active = label;
-    }
-    function undo() {
-        if (!history.length) return;
-        ({ draft, current } = history.pop());
-        edit(current);
-    }
-    function previous() { current ? edit(current) : paragraphs(); }
-    function tools() {
-        action(footer, '撤销', undo).disabled = !history.length;
-        const save = action(footer, '保存', () => saveChanges(false), 'rev-primary');
-        save.disabled = !dirty();
-        return save;
-    }
-    function neighbor(container, line) {
-        if (line?.visible && !draft.removed.has(line)) node('p', container,
-            excerpt(line.pieces.map(value).join('')), 'rev-context');
-    }
-    function around(piece) {
-        const row = piece.line.pieces, at = row.indexOf(piece);
-        return [row.slice(0, at).map(value).join(''), row.slice(at + 1).map(value).join('')];
-    }
-    function edit(piece, start = 0, end = start, message = '') {
-        if (!piece || !available(piece)) return paragraphs();
-        current = piece;
-        frame('修订');
-        const nav = node('nav', body);
-        action(nav, '第 ' + piece.line.number + ' 段', () => paragraphs());
-        action(nav, '替换', () => {
-            query = editor.value.slice(editor.selectionStart, editor.selectionEnd) || query;
-            replace();
-        }, 'rev-link');
-        const [left, right] = around(piece);
-        if (left.trim()) node('p', body, left.slice(-70), 'rev-context');
-        else neighbor(body, index.lines[piece.line.number - 2]);
-        editor = node('textarea', body);
-        editor.setAttribute('aria-label', '本段原文');
-        editor.value = value(piece);
-        editor.spellcheck = false;
-        if (right.trim()) node('p', body, excerpt(right, 70), 'rev-context');
-        else neighbor(body, index.lines[piece.line.number]);
-        const remove = action(footer, '删所选', () => {
-            if (editor.selectionStart === editor.selectionEnd) return;
-            typing = false;
-            editor.setRangeText('', editor.selectionStart, editor.selectionEnd, 'start');
-            sync();
-            editor.focus({ preventScroll: true });
-            typing = false;
-        });
-        const removeLine = action(footer, '删本段', () => {
-            remember();
-            draft.removed.add(piece.line);
-            const next = index.pieces.slice(piece.id + 1).find(p => p.line.visible && available(p)) || first();
-            if (next) edit(next, 0, 0, '已删第 ' + piece.line.number + ' 段，尚未保存');
-            else paragraphs();
-        });
-        removeLine.disabled = piece.line.locked || !index.pieces.some(p => available(p) && p.line.visible && p.line !== piece.line && value(p).trim());
-        const save = tools(), revert = save.previousElementSibling;
-        let typing = false;
-        function sync() {
-            if (!typing) remember();
-            typing = true;
-            discard = false;
-            draft.values.set(piece, editor.value);
-            notice('');
-            revert.disabled = false;
-            save.disabled = !dirty();
-            remove.disabled = editor.selectionStart === editor.selectionEnd;
-        }
-        editor.oninput = sync;
-        editor.onblur = () => { typing = false; };
-        editor.onselect = editor.onkeyup = editor.onpointerup = () => {
-            remove.disabled = editor.selectionStart === editor.selectionEnd;
-        };
-        editor.addEventListener('selectionchange', editor.onselect);
-        remove.onpointerdown = e => e.preventDefault();
-        notice(message);
-        editor.focus({ preventScroll: true });
-        editor.setSelectionRange(start, end);
-        remove.disabled = start === end;
-        if (start) {
-            const mirror = editor.cloneNode();
-            mirror.value = editor.value.slice(0, start);
-            mirror.style.cssText = 'position:absolute;visibility:hidden;height:0;min-height:0;width:' + editor.clientWidth + 'px';
-            body.append(mirror);
-            editor.scrollTop = Math.max(0, mirror.scrollHeight - editor.clientHeight / 2);
-            mirror.remove();
-        }
-    }
-    function paragraphs(candidates) {
-        frame('选择原文', current ? () => edit(current) : null);
-        const list = node('div', body, null, 'rev-list');
-        const selected = new Set(candidates);
-        const rows = index.pieces.filter(p => available(p) && (!selected.size || selected.has(p.line)));
-        if (!rows.length) {
-            node('p', list, '没有可独立修订的原文');
-            action(footer, '转原生编辑', openNative);
-        }
-        pageRows(list, rows, p => {
-            const item = action(list, '', () => edit(p), 'rev-row');
-            node('span', item, p.line.number, 'rev-number');
-            node('span', item, excerpt(value(p), 100));
-        });
-        action(footer, '替换', replace);
-        tools();
-        list.querySelector('button')?.focus({ preventScroll: true });
-    }
-    function pageRows(list, rows, render) {
-        let shown = 0;
-        function more() {
-            const end = Math.min(shown + 60, rows.length);
-            while (shown < end) render(rows[shown], shown++);
-            if (shown < rows.length) {
-                const load = action(list, '显示更多', () => { load.remove(); more(); });
-            }
-        }
-        more();
-    }
-    function replace() {
-        frame('多处替换', previous);
-        const fields = node('div', body, null, 'rev-fields');
-        function field(label, text) {
-            const row = node('label', fields);
-            node('span', row, label, 'rev-muted');
-            const input = node('input', row);
-            input.type = 'text';
-            input.autocomplete = 'off';
-            input.value = text;
-            return input;
-        }
-        const find = field('查找', query), into = field('替换为', replacement);
-        const controls = node('nav', body), count = node('span', controls, '', 'rev-muted');
-        const toggle = action(controls, '全选', () => {
-            checked = checked.size === hits.length ? new Set() : new Set(hits);
-            for (const row of list.querySelectorAll('[data-hit]')) row.setAttribute('aria-pressed', String(checked.has(hits[row.dataset.hit])));
-            update();
-        });
-        const list = node('div', body, null, 'rev-list');
-        let hits = [], checked = new Set(), composing = false;
-        const apply = action(footer, '', () => {
-            const selected = hits.filter(h => checked.has(h));
-            if (!selected.length || composing) return;
-            const next = replaceRevisionHits(draft, selected, replacement), hit = selected[0];
-            remember();
-            draft = next;
-            edit(hit.piece, hit.from, hit.from + replacement.length, '已改 ' + selected.length + ' 处，尚未保存');
-        }, 'rev-primary');
-        function update() {
-            count.textContent = '已选 ' + checked.size + ' / ' + hits.length + ' 处';
-            toggle.textContent = checked.size && checked.size === hits.length ? '取消全选' : '全选';
-            toggle.disabled = !hits.length;
-            apply.textContent = !hits.length ? '替换' : (replacement ? '替换 ' : '删除 ') + checked.size + ' 处';
-            apply.disabled = !checked.size || replacement === query || composing;
-        }
-        function refresh() {
-            if (composing) return;
-            const changed = query !== find.value;
-            replacement = into.value;
-            query = find.value;
-            if (changed || !hits.length) {
-                hits = revisionHits(index, draft, query);
-                checked = new Set(hits);
-            }
-            update();
-            list.replaceChildren();
-            if (changed) list.scrollTop = 0;
-            if (!hits.length) node('p', list, query.trim() ? '可核对的正文里没有匹配' : '输入要查找的字句');
-            pageRows(list, hits, (hit, i) => {
-                const { piece, from, to, text } = hit;
-                const row = action(list, '', () => {
-                    if (checked.has(hit)) checked.delete(hit);
-                    else checked.add(hit);
-                    row.setAttribute('aria-pressed', String(checked.has(hit)));
-                    update();
-                }, 'rev-row');
-                row.dataset.hit = String(i);
-                row.setAttribute('aria-pressed', String(checked.has(hit)));
-                node('span', row, piece.line.number, 'rev-number');
-                const sample = node('span', row);
-                const [left, right] = around(piece);
-                const prefix = left + text.slice(0, from);
-                sample.append((prefix.length > 15 ? '…' : '') + prefix.slice(-15));
-                node('del', sample, query);
-                if (replacement) node('ins', sample, replacement);
-                sample.append(excerpt(text.slice(to) + right, 15));
-            });
-        }
-        for (const input of [find, into]) {
-            input.oninput = refresh;
-            input.oncompositionstart = () => { composing = true; update(); };
-            input.oncompositionend = () => { composing = false; refresh(); };
-        }
-        refresh();
-        (query ? into : find).focus({ preventScroll: true });
-    }
-    function openNative() {
-        session.check();
-        const entry = element.querySelector('.mes_edit');
-        if (!entry || doc.querySelector('#chat .edit_textarea, #chat .reasoning_edit_textarea')) return notice('请先结束原生编辑');
-        if (options.getContext().isGenerating?.()) return notice('请等生成结束');
-        if (dirty() && !discard) {
-            discard = true;
-            notice('请先复制需要的草稿，再点一次转到原生编辑');
-            return;
-        }
-        const offset = (current?.start || 0) + Math.min(editor?.selectionStart || 0, current?.text.length || 0);
-        close();
-        entry.click();
-        win.requestAnimationFrame(() => {
-            const area = element.querySelector('.edit_textarea');
-            if (area?.value === session.original.replace(/\r\n?/g, '\n')) {
-                area.focus();
-                const n = session.original.slice(0, offset).replace(/\r\n?/g, '\n').length;
-                area.setSelectionRange(n, n);
-            }
-        });
-    }
-    async function saveChanges(revert) {
-        if (busy || uncertain) return;
-        if (!revert && !hasBody()) return notice('请至少保留一段正文');
-        busy = true;
-        modal.setAttribute('aria-busy', 'true');
-        body.inert = true;
-        notice(revert ? '正在撤销…' : '正在保存…');
-        try {
-            await session.commit(revert ? session.original : revisionText(index, draft));
-            if (closed) return;
-            saved = true;
-            frame(revert ? '已撤销修订' : '已保存');
-            node('p', body, excerpt(revert ? session.original : revisionText(index, draft), 120), 'rev-preview');
-            if (!revert) action(footer, '撤销本次', () => saveChanges(true));
-            action(footer, '完成', close, 'rev-primary').focus();
-        } catch (error) {
-            if (closed) return;
-            notice(error.message);
-            if (error.code === 'unknown') {
-                uncertain = true;
-                saved = false;
-                footer.replaceChildren();
-                body.replaceChildren();
-                for (const [label, text] of [['保存前', revert ? revisionText(index, draft) : session.original],
-                    ['待保存', revert ? session.original : revisionText(index, draft)]]) {
-                    node('p', body, label);
-                    const copy = node('textarea', body);
-                    copy.readOnly = true;
-                    copy.value = text;
-                    copy.setAttribute('aria-label', label);
-                }
-            } else if (error.code === 'native' && !footer.querySelector('.rev-native')) {
-                action(footer, '转原生编辑', openNative, 'rev-native');
-            }
-        } finally {
-            busy = false;
-            modal.removeAttribute('aria-busy');
-            body.inert = false;
-        }
-    }
-    function position(range) {
-        const { piece, from, to, candidates } = dom.locate(index, range);
-        if (!piece) {
-            paragraphs(candidates);
-            notice('请点选要修订的原文');
-        }
-        else edit(piece, from, to);
-    }
-    function pick() {
-        picking = true;
-        doc.body.append(strip);
-        release = mountPortal(strip);
-        fit();
-        node('strong', strip, '点正文修订');
-        doc.addEventListener('pointerdown', e => {
-            if (picking && !strip.contains(e.target) && !element.contains(e.target)) close();
-        }, { capture: true, signal });
-        action(strip, '选段', () => paragraphs());
-        action(strip, '替换', replace);
-        action(strip, '取消', close);
-        prose.classList.add('qm-revision-target');
-        signal.addEventListener('abort', () => prose.classList.remove('qm-revision-target'));
-        prose.addEventListener('click', event => {
-            if (!picking || event.target.closest('button, a, input, [role=button]')) return;
-            event.preventDefault();
-            event.stopPropagation();
-            try { session.check(); }
-            catch { close(); options.notify?.('聊天或回复已变化，请重新打开修订', 'warning'); return; }
-            position(clickedRange(prose, event));
-        }, { signal, capture: true });
-        strip.querySelector('button').focus({ preventScroll: true });
     }
     win.addEventListener('resize', fit, { signal });
     viewport?.addEventListener('resize', fit, { signal });
     viewport?.addEventListener('scroll', fit, { signal });
-    doc.addEventListener('keydown', e => {
-        if (e.key === 'Escape' && picking) close();
-    }, { signal });
-    modal.oncancel = e => { e.preventDefault(); if (!busy) (back || requestClose)(); };
-    modal.onkeydown = e => {
+    modal.addEventListener('cancel', e => { e.preventDefault(); requestClose(); });
+    modal.addEventListener('keydown', e => {
         e.stopPropagation();
         if (e.isComposing || busy) return;
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
             e.preventDefault();
-            if (active === '修订' && dirty()) saveChanges(false);
+            if (dirty()) save();
         }
-    };
-    if (range) position(range);
-    else pick();
-    return { close, focus: () => (editor || (picking ? strip : modal).querySelector('button'))?.focus() };
+    });
+
+    doc.body.append(modal);
+    release = mountPortal?.(modal) || null;
+    fit();
+    const offset = n => lf(original.slice(scope.start, n)).length;
+    load(first, offset(scope.from), offset(scope.to));
+    render();
+    modal.showModal();
+    editor.focus({ preventScroll: true });
+    reveal(true);
+    return { close, focus: () => (mode === 'edit' ? editor : find).focus() };
 }

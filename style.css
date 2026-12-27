@@ -1,8 +1,8 @@
-@import url('./features/appearance/qianmu-tokens.css?v=1.59.749');
-@import url('./features/prose/qianmu-revision.css?v=1.59.749');
+@import url('./features/appearance/qianmu-tokens.css?v=1.59.750');
+@import url('./features/prose/qianmu-revision.css?v=1.59.750');
 @import url('./features/text-collection/qianmu-text-collection-floor.css');
-@import url('./features/creative/qianmu-creative-social.css?v=1.59.749');
-@import url('./features/font/qianmu-font-library.css?v=1.59.749');
+@import url('./features/creative/qianmu-creative-social.css?v=1.59.750');
+@import url('./features/font/qianmu-font-library.css?v=1.59.750');
 
 /* ============================================================
    千幕 (Qianmu)
@@ -966,6 +966,7 @@ html body #zmer-universal-toast-theme-layer { z-index: 2147483646 !important; }
 #story-director-floor-nav .sd-prose-checks label { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 36px; padding: 0 8px; border: 1px solid var(--sd-border); border-radius: 999px; background: var(--sd-glass-weak); color: var(--sd-muted); white-space: nowrap; cursor: pointer; transition: background .18s ease, border-color .18s ease, color .18s ease; }
 #story-director-floor-nav .sd-prose-checks label:has(input:checked) { background: color-mix(in srgb, var(--sd-accent) 12%, var(--sd-card)); border-color: color-mix(in srgb, var(--sd-accent) 42%, var(--sd-border)); color: var(--sd-accent); }
 #story-director-floor-nav .sd-prose-checks input[type="checkbox"] { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+#story-director-floor-nav .sd-prose-checks .sd-prose-check-wide { grid-column: span 2; }
 /* 聊天工具包 · 通知 */
 #story-director-floor-nav [data-floor-view="ring"] { gap: var(--qm-floor-gap); }
 #story-director-floor-nav .qm-ring-card { display: flex; flex-direction: column; gap: 9px; min-width: 0; padding: var(--qm-floor-card-pad); border: 1px solid var(--sd-hairline); border-radius: var(--qm-card-radius, 13px); background: var(--sd-card); }

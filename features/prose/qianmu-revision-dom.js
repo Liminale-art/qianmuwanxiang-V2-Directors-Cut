@@ -1,10 +1,11 @@
-﻿// One traversal, only after the user activates this message. Keep text node
-// offsets for caret/Range mapping; never flatten the DOM into a save payload.
+﻿// One traversal, only after the user opens the editor. Keep text node offsets
+// to map a selection; never flatten the DOM into a save payload.
 const skip = 'button,input,textarea,select,script,style,template,svg,iframe,img,video,audio,details,pre,code,[hidden],[inert],[aria-hidden="true"],[role="button"],[data-qianmu-transient],.sd-storyboard-inline,.sd-tts-inline,.mes_reasoning,.mes_media,.mes_bias';
 const block = 'p,div,li,blockquote,tr,h1,h2,h3,h4,h5,h6';
+
 export function revisionDOM(prose) {
-    const doc = prose.ownerDocument, view = doc.defaultView;
-    const lines = [], nodes = new Map();
+    const view = prose.ownerDocument.defaultView;
+    const lines = [], order = [];
     let text = '', parts = [];
     function flush() {
         if (text.trim()) {
@@ -25,12 +26,18 @@ export function revisionDOM(prose) {
                 text += m[1];
                 if (m[0] !== m[1]) flush();
             }
-            nodes.set(node, ranges);
+            order.push({ node, ranges });
             return;
         }
-        if (node.nodeType !== 1 || node.matches(skip)) return;
+        if (node.nodeType !== 1) return;
         const style = view.getComputedStyle(node);
         if (style.display === 'none' || style.visibility !== 'visible' || Number(style.opacity) === 0) return;
+        // Content the source can't be matched to: a selection that starts or
+        // ends here widens to the neighbouring lines.
+        if (node.matches(skip)) {
+            order.push({ node, gap: true, next: lines.length, prev: lines.length - 1 + Number(Boolean(text.trim())) });
+            return;
+        }
         const boundary = node.matches(block) || node.tagName === 'BR';
         if (boundary) flush();
         for (const child of node.childNodes) walk(child);
@@ -38,27 +45,29 @@ export function revisionDOM(prose) {
     }
     walk(prose);
     flush();
-    function point(node, n) {
-        const p = nodes.get(node)?.find(r => r.start <= n && n <= r.end);
-        return p?.line == null ? null : { line: p.line, n: p.offset + n - p.start };
-    }
-    function locate(index, range) {
-        if (!range) return {};
-        const a = point(range.startContainer, range.startOffset), b = point(range.endContainer, range.endOffset);
-        if (!a || a.line !== b?.line || !range.collapsed && range.toString() !== lines[a.line].text.slice(a.n, b.n)) return {};
-        return index.locate(a.line, a.n, b.n);
-    }
-    return { lines, locate };
-}
 
-export function clickedRange(prose, e) {
-    const doc = prose.ownerDocument, selection = doc.getSelection();
-    if (selection?.rangeCount && !selection.isCollapsed && prose.contains(selection.getRangeAt(0).commonAncestorContainer))
-        return selection.getRangeAt(0);
-    const caret = doc.caretPositionFromPoint?.(e.clientX, e.clientY);
-    if (!caret) return doc.caretRangeFromPoint?.(e.clientX, e.clientY);
-    const range = doc.createRange();
-    range.setStart(caret.offsetNode, caret.offset);
-    range.collapse(true);
-    return range;
+    // The selection as two endpoints { line, n, exact }, or null outside prose.
+    function endpoints(range) {
+        if (!range || range.collapsed || !prose.contains(range.commonAncestorContainer)) return [null, null];
+        let first = null, last = null;
+        for (const entry of order) {
+            if (!range.intersectsNode(entry.node)) continue;
+            if (entry.gap) {
+                first ||= { line: entry.next, exact: false };
+                last = { line: entry.prev, exact: false };
+                continue;
+            }
+            const node = entry.node;
+            const a = node === range.startContainer ? range.startOffset : 0;
+            const b = node === range.endContainer ? range.endOffset : node.length;
+            const hit = entry.ranges.filter(p => p.line != null && Math.max(a, p.start) < Math.min(b, p.end)
+                && node.data.slice(Math.max(a, p.start), Math.min(b, p.end)).trim());
+            if (!hit.length) continue;
+            const p = hit[0], q = hit.at(-1);
+            first ||= { line: p.line, n: p.offset + Math.max(0, a - p.start), exact: true };
+            last = { line: q.line, n: q.offset + Math.min(b, q.end) - q.start, exact: true };
+        }
+        return [first, last];
+    }
+    return { lines, endpoints };
 }

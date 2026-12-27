@@ -7,7 +7,7 @@ import {qianmuIconMarkup} from '../qianmu-icon-renderer.js';
 const root = new URL('../', import.meta.url);
 const ICONSAX_RELEASE = '1.59.419';
 // The installed entry/style follow the current release.
-const CURRENT_RELEASE = '1.59.749';
+const CURRENT_RELEASE = '1.59.750';
 const localLoaderClosure = new Set(['index.js', 'qianmu-feature-runtime.js', 'qianmu-focus-library-runtime.js',
   'qianmu-idle-preload.js', 'qianmu-prose-assistant-floor.js', 'qianmu-prose-floor-tools.js',
   'qianmu-text-collection-owner.js', 'features/text-collection/qianmu-text-collection-host.js']);
@@ -78,8 +78,10 @@ test('affected modules use their intended release URL without duplicating shared
     assert.ok(sources.has(file), `${file}: affected code must ship locally`);
     if (file !== 'index.js') assert.ok(inbound.has(file), `${file}: do not leave a detached or untested node in the closure`);
   }
-  // The font library (added after this release) imports the icon renderer at its own v470 address.
-  const laterConsumers = new Set(['features/font/qianmu-font-library-view.js', 'features/font/qianmu-font-library.js']);
+  // The font library and the prose revision panel (both added after this release)
+  // import the icon renderer at its current address without joining this closure.
+  const laterConsumers = new Set(['features/font/qianmu-font-library-view.js', 'features/font/qianmu-font-library.js',
+    'features/prose/qianmu-revision-floor.js', 'features/prose/qianmu-revision.js']);
   const expectedClosure = new Set(functionalNodes);
   let grew = true;
   while (grew) {

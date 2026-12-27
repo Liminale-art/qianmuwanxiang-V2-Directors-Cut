@@ -1,45 +1,185 @@
-﻿// Keep the editor, text index and host imports off the chat rendering path.
+﻿import { qianmuIconElement } from '../../qianmu-icon-renderer.js?v=1.59.478';
+
+const ICON = 'qm-regular-pencil-simple';
+const SETTLE = 160, TOUCH_SETTLE = 420;
+const elementOf = node => node?.nodeType === 1 ? node : node?.parentElement;
+
+// Keep the editor, text index and host imports off the chat rendering path.
+// The chip is one button near the selection end: platform menus and other
+// selection tools sit above a selection, so it goes below, and moves if the
+// spot is already taken.
 export function createRevisionFloor(options) {
-    let root, frozen, active, pending = false;
+    let root, frozen, active, pending = false, chip = null, release = null, held = null;
+    let pointer = false, timer = 0, frame = 0, events = null;
+    const enabled = () => options.assistantSettings?.()?.proseLayout?.selectionRevision !== false;
+    const view = () => root?.ownerDocument?.defaultView || globalThis;
+
+    function selected() {
+        const doc = root?.ownerDocument, selection = doc?.getSelection?.();
+        if (!selection?.rangeCount || selection.isCollapsed) return null;
+        if (doc.activeElement?.matches?.('textarea, input, [contenteditable=""], [contenteditable="true"]')) return null;
+        const range = selection.getRangeAt(0), prose = elementOf(range.commonAncestorContainer)?.closest?.('.mes_text');
+        const element = prose?.closest('.mes');
+        if (!element || !root.contains(element) || !/^\d+$/.test(element.getAttribute('mesid') || '')
+            || element.querySelector('.edit_textarea') || !range.toString().trim()) return null;
+        return { element, range };
+    }
+    function hide() {
+        clearTimeout(timer);
+        if (frame) view().cancelAnimationFrame(frame);
+        timer = frame = 0;
+        release?.();
+        chip?.remove();
+        chip = release = held = null;
+    }
+    function schedule(delay = SETTLE) {
+        clearTimeout(timer);
+        timer = setTimeout(show, delay);
+    }
+    function show() {
+        timer = 0;
+        const found = !pointer && !active && !pending && enabled() && options.isCurrent() ? selected() : null;
+        if (!found) return hide();
+        if (chip && held?.element === found.element) { held = found; return place(); }
+        hide();
+        const doc = root.ownerDocument;
+        chip = doc.createElement('button');
+        chip.type = 'button';
+        chip.className = 'qm-revision-chip';
+        chip.title = '修订';
+        chip.setAttribute('aria-label', '修订所选文字');
+        chip.setAttribute('data-qianmu-transient', '');
+        const icon = qianmuIconElement(ICON, { document: doc });
+        if (icon) chip.append(icon); else chip.textContent = '修订';
+        chip.style.visibility = 'hidden';
+        // Keep the reader's selection: a press on the chip must not collapse it.
+        chip.addEventListener('pointerdown', e => e.preventDefault());
+        chip.addEventListener('click', () => {
+            const now = selected() || held;
+            hide();
+            if (now) launch(now.element, now.range.cloneRange());
+        });
+        doc.body.append(chip);
+        release = options.mountPortal?.(chip) || null;
+        held = found;
+        place();
+    }
+    function place() {
+        if (!chip || !held) return;
+        const doc = chip.ownerDocument, view = doc.defaultView, viewport = view.visualViewport;
+        const rects = [...held.range.getClientRects()].filter(r => r.width || r.height);
+        if (!rects.length) return hide();
+        const first = rects[0], last = rects.at(-1);
+        const box = held.element.closest('#chat')?.getBoundingClientRect();
+        const left = Math.max(box?.left ?? 0, viewport?.offsetLeft || 0), top = Math.max(box?.top ?? 0, viewport?.offsetTop || 0);
+        const right = Math.min(box?.right ?? Infinity, (viewport?.offsetLeft || 0) + (viewport?.width ?? view.innerWidth));
+        const bottom = Math.min(box?.bottom ?? Infinity, (viewport?.offsetTop || 0) + (viewport?.height ?? view.innerHeight));
+        const width = chip.offsetWidth, height = chip.offsetHeight, edge = 6;
+        // Leave room for the platform's selection handles on touch screens.
+        const gap = view.matchMedia?.('(pointer: coarse)').matches ? 26 : 8;
+        const spot = (x, y, strict) => {
+            if (strict && (y < top + edge || y > bottom - height - edge)) return null;
+            return [Math.min(Math.max(x, left + edge), right - width - edge), Math.min(Math.max(y, top + edge), bottom - height - edge)];
+        };
+        // Another floating layer already there (a selection tool, a Qianmu
+        // board): try the next spot instead of stacking on top of it.
+        const free = ([x, y]) => {
+            const hit = doc.elementFromPoint(x + width / 2, y + height / 2);
+            return !hit || hit === chip || chip.contains(hit) || Boolean(hit.closest('#chat'));
+        };
+        const spots = [spot(last.right - width / 2, last.bottom + gap, true), spot(first.left - width / 2, first.top - gap - height, true),
+            spot(last.right + gap, last.top + (last.height - height) / 2, false)].filter(Boolean);
+        const [x, y] = spots.find(free) || spots.at(-1);
+        chip.style.left = Math.round(x) + 'px';
+        chip.style.top = Math.round(y) + 'px';
+        chip.style.visibility = '';
+    }
+    function follow() {
+        if (!chip || frame) return;
+        frame = view().requestAnimationFrame(() => {
+            frame = 0;
+            const now = selected();
+            if (!now || now.element !== held?.element) return hide();
+            held = now;
+            place();
+        });
+    }
+    function listen() {
+        const doc = root.ownerDocument, view = doc?.defaultView;
+        // The chip needs live selection events; without them only the floor icon works.
+        if (typeof doc?.addEventListener !== 'function' || typeof view?.addEventListener !== 'function') return;
+        events = new AbortController();
+        const signal = events.signal;
+        doc.addEventListener('pointerdown', e => {
+            if (chip?.contains(e.target)) return;
+            pointer = true;
+            hide();
+        }, { capture: true, passive: true, signal });
+        const up = e => {
+            pointer = false;
+            schedule(e.pointerType === 'touch' ? TOUCH_SETTLE : SETTLE);
+        };
+        doc.addEventListener('pointerup', up, { capture: true, passive: true, signal });
+        doc.addEventListener('pointercancel', up, { capture: true, passive: true, signal });
+        doc.addEventListener('selectionchange', () => {
+            if (pointer) return;
+            if (!selected()) return hide();
+            // Touch handles move the selection without pointer events.
+            if (chip) return follow();
+            if (!timer) schedule(TOUCH_SETTLE);
+        }, { signal });
+        doc.addEventListener('keyup', e => { if (e.key === 'Shift' || e.shiftKey) schedule(); }, { signal });
+        doc.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); }, { capture: true, signal });
+        doc.addEventListener('scroll', follow, { capture: true, passive: true, signal });
+        view.addEventListener('resize', follow, { signal });
+        view.visualViewport?.addEventListener('resize', follow, { signal });
+        view.visualViewport?.addEventListener('scroll', follow, { signal });
+    }
+
     function freeze(event) {
         const button = event.target.closest?.('.qm-revision-entry');
         if (!button) return;
-        const selection = button.ownerDocument.getSelection();
+        const now = selected();
         frozen = null;
-        if (!selection?.rangeCount || selection.isCollapsed) return;
-        const range = selection.getRangeAt(0);
-        const prose = button.closest('.mes')?.querySelector('.mes_text');
-        if (prose?.contains(range.commonAncestorContainer)) {
-            frozen = { button, range: range.cloneRange() };
+        if (now?.element === button.closest('.mes')) {
+            frozen = { button, range: now.range.cloneRange() };
             event.preventDefault();
         }
     }
-    async function open(event) {
+    function open(event) {
         const button = event.target.closest?.('.qm-revision-entry');
-        if (!button || pending || !options.isCurrent()) return;
-        const element = button.closest('.mes'), id = element?.getAttribute('mesid');
+        if (!button) return;
         const range = frozen?.button === button ? frozen.range : null;
         frozen = null;
-        if (!/^\d+$/.test(id)) return;
+        launch(button.closest('.mes'), range);
+    }
+    async function launch(element, range) {
+        const id = element?.getAttribute('mesid');
+        if (pending || !options.isCurrent() || !/^\d+$/.test(id || '')) return;
         const floor = Number(id), message = options.getContext().chat?.[floor];
         if (typeof message?.mes !== 'string') return;
         if (active) { active.focus(); return; }
         const text = message.mes, swipe = message.swipe_id, owner = root;
+        const button = element.querySelector('.qm-revision-entry');
         pending = true;
-        button.setAttribute('aria-busy', 'true');
+        button?.setAttribute('aria-busy', 'true');
         try {
             const { openRevision } = await import('./qianmu-revision.js');
-            if (!options.isCurrent() || owner !== root || !root?.contains(button)
+            if (!options.isCurrent() || owner !== root || !root?.contains(element)
                 || options.getContext().chat?.[floor] !== message || message.mes !== text || message.swipe_id !== swipe) return;
+            element.ownerDocument.getSelection()?.removeAllRanges();
             active = openRevision({ ...options, element, floor, button, range, onClose: () => { active = null; } });
         } catch {
             options.notify?.('无法打开修订，请核对当前聊天', 'warning');
         } finally {
             pending = false;
-            button.removeAttribute('aria-busy');
+            button?.removeAttribute('aria-busy');
         }
     }
     function dispose() {
+        hide();
+        events?.abort();
+        events = null;
         root?.removeEventListener?.('pointerdown', freeze, true);
         root?.removeEventListener?.('click', open);
         root?.querySelectorAll?.('.qm-revision-entry').forEach(b => b.remove());
@@ -53,17 +193,20 @@ export function createRevisionFloor(options) {
             root = next;
             root.addEventListener('pointerdown', freeze, true);
             root.addEventListener('click', open);
+            listen();
         }
         const prefix = Number.isSafeInteger(id) ? '.mes[mesid="' + id + '"] ' : '.mes ';
         for (const bar of root.querySelectorAll(prefix + '.mes_buttons')) {
             if (bar.querySelector('.qm-revision-entry')) continue;
             const native = bar.querySelector('.mes_edit');
             if (!native) continue;
-            const button = bar.ownerDocument.createElement('button');
+            const doc = bar.ownerDocument, button = doc.createElement('button');
             button.type = 'button';
             button.className = 'mes_button interactable qm-revision-entry';
-            button.textContent = '修订';
-            button.title = '修订本层正文';
+            button.title = '修订';
+            button.setAttribute('aria-label', '修订本层正文');
+            const icon = qianmuIconElement(ICON, { document: doc });
+            if (icon) button.append(icon); else button.textContent = '修订';
             native.before(button);
         }
     }

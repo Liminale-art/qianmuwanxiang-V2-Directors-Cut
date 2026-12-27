@@ -7,12 +7,22 @@ const macros = text => JSON.stringify(text.match(/\{\{[\s\S]*?(?:\}\}|$)|<(?:USE
 const sameReplies = (a, b) => a?.mes === b?.mes && (a?.swipe_id ?? 0) === (b?.swipe_id ?? 0)
     && JSON.stringify(a?.swipes ?? [a?.mes]) === JSON.stringify(b?.swipes ?? [b?.mes]);
 
-// The raw patch path never runs whole-message macro substitution. Only probe
-// edit regexes when neither the input nor the rules could evaluate macros.
+// Macros are substituted before saving, as the host's own edit does. What is
+// left is checked here. Floor 0 re-substitutes at display time and the bias
+// macro needs the host's bias bookkeeping, so both stay with native editing.
+export function substituteRevision(host, context, text) {
+    if (/\{\{\s*bias\b/i.test(text)) native();
+    const substitute = host?.substituteParams ?? context.substituteParams;
+    if (typeof substitute !== 'function') native();
+    const value = substitute(text);
+    if (typeof value !== 'string') native();
+    return value;
+}
+
+// Only probe edit regexes when neither the text nor the rules could evaluate macros.
 export function checkRevisionTransform(context, message, floor, before, next, regex) {
     if (!next.trim()) stop('请至少保留一段正文');
-    if (message.extra?.display_text != null || macros(before) !== macros(next)
-        || floor === 0 && macros(next) !== '[]') native();
+    if (message.extra?.display_text != null || floor === 0 && macros(next) !== '[]') native();
     if (context.extensionSettings?.disabledExtensions?.includes('regex')) return;
     const placement = message.is_user ? 1 : message.extra?.type === 'narrator' ? 3 : 2;
     const active = regex.getRegexScripts({ allowedOnly: true }).filter(r => !r.disabled && r.runOnEdit
@@ -73,11 +83,14 @@ export function openRevisionSession(options, floor, {
         message.mes = value;
         if (replies) replies[swipe] = value;
     }
-    async function commit(next) {
+    // Resolves to the text actually saved, after macro substitution. Undo
+    // writes the original back verbatim.
+    async function commit(draft, { verbatim = false } = {}) {
         if (busy || uncertain) stop('请先核对上次保存结果');
-        if (next === current) return;
+        if (draft === current) return current;
         check(current);
         busy = true;
+        let next = draft;
         const before = current, tainted = context.chatMetadata.tainted;
         const rows = context.chat.slice();
         const types = context.eventTypes || context.event_types;
@@ -90,6 +103,8 @@ export function openRevisionSession(options, floor, {
             const [host, regex] = await loadHost();
             ensure(before, host, true);
             if (!types?.MESSAGE_EDITED || !types.MESSAGE_UPDATED) native();
+            if (!verbatim) next = substituteRevision(host, context, draft);
+            if (next === before) return;
             checkRevisionTransform(context, message, floor, before, next, regex);
             await owner();
             ensure(before, host, true);
@@ -122,6 +137,7 @@ export function openRevisionSession(options, floor, {
             await Promise.race([run(), new Promise((_, reject) => {
                 timer = setTimeout(() => { expired = true; reject(Error()); }, timeout);
             })]);
+            return current;
         } catch (error) {
             // Never overwrite a competing edit or replay a save with no receipt.
             // Keep both versions in the editor even if the host call timed out.

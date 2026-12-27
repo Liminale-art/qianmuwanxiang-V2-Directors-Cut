@@ -26,6 +26,7 @@ export const PROSE_LAYOUT_DEFAULTS = Object.freeze({
   justify: false,
   dropCap: false,                 // 首字下沉：每层角色回复的第一段
   minimal: false,                 // 极简阅读：顶栏盲区、正文穿透、输入区渐隐（只影响聊天页）
+  selectionRevision: true,        // 选字修订：选中正文后在选区旁出一枚修订浮钮
   updatedAt: 0,
 });
 

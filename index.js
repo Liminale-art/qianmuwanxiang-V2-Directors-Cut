@@ -379,7 +379,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.749';
+const VERSION = '1.59.750';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -5054,6 +5054,7 @@ function proseLayoutSettings() {
   layout.justify = Boolean(layout.justify);
   layout.dropCap = Boolean(layout.dropCap);
   layout.minimal = Boolean(layout.minimal);
+  layout.selectionRevision = layout.selectionRevision !== false;
   layout.updatedAt = Math.max(0, Number(layout.updatedAt) || 0);
   delete layout.sidePadding;
   // 引用字号、引用字重没设过时跟正文一致，观感不变。
@@ -5594,8 +5595,9 @@ function floorProseLayoutMarkup() {
       <label><input type="checkbox" data-prose-toggle="active" ${layout.active ? 'checked' : ''}><span>开启排版</span></label>
       <label><input type="checkbox" data-prose-toggle="justify" ${layout.justify ? 'checked' : ''}><span>两端对齐</span></label>
       <label><input type="checkbox" data-prose-toggle="dropCap" ${layout.dropCap ? 'checked' : ''}><span>首字下沉</span></label>
-      <label><input type="checkbox" data-prose-toggle="splitBreaks" ${layout.splitBreaks ? 'checked' : ''}><span>换行整理为段落</span></label>
+      <label class="sd-prose-check-wide"><input type="checkbox" data-prose-toggle="splitBreaks" ${layout.splitBreaks ? 'checked' : ''}><span>换行整理为段落</span></label>
       <label><input type="checkbox" data-prose-toggle="minimal" ${layout.minimal ? 'checked' : ''}><span>极简阅读</span></label>
+      <label class="sd-prose-check-wide"><input type="checkbox" data-prose-toggle="selectionRevision" ${layout.selectionRevision ? 'checked' : ''}><span>选字修订</span></label>
       ${chatRedact.toggleMarkup()}
     </div>
     <div class="qm-font-entry"><small data-font-library-summary>当前：沿用原生字体</small><button type="button" data-font-library>字库</button></div>
@@ -34985,7 +34987,7 @@ function bindEvents() {
     [types.MESSAGE_SWIPE_DELETED || 'message_swipe_deleted', storyboardMessageVersionHandler],
     [types.MORE_MESSAGES_LOADED || 'more_messages_loaded', storyboardMoreMessagesLoadedHandler],
     [types.CHAT_CHANGED || 'chat_changed', rerenderHandler],
-    [types.CHAT_CHANGED || 'chat_changed', () => { coreadLinkState.at = 0; coreadLinkSyncer().opened(); }],   // 有等着更新到这个故事的共读记忆就补上
+    [types.CHAT_CHANGED || 'chat_changed', () => { coreadLinkState.at = 0; if (reader) coreadLinkSyncer().opened(); }],   // 有等着更新到这个故事的共读记忆就补上
     [types.CHAT_DELETED || 'chat_deleted', chatDeletedHandler],
     [types.GROUP_CHAT_DELETED || 'group_chat_deleted', chatDeletedHandler],
     [types.CHAT_RENAMED || 'chat_renamed', chatRenamedHandler],

@@ -1,65 +1,93 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
-import { indexRevision, revisionHits, replaceRevisionHits, revisionText } from '../features/prose/qianmu-revision-source.js';
+import { indexRevision, revisionWindow, revisionDraft, revisionText, revisionMarks, revisionHits, replaceRevisionHits } from '../features/prose/qianmu-revision-source.js';
 
-const draft = () => ({ values: new Map(), removed: new Set() });
-const build = (raw, rendered = raw) => indexRevision(raw, rendered.split(/\r\n?|\n/).map(text => ({ text })), s => s === '&amp;' ? '&' : s);
-test('revision locates a wrapped phrase across emoji and collapsed whitespace without touching the markup', () => {
+const build = (raw, rendered = raw) => indexRevision(raw, rendered.split(/\r\n?|\n/).filter(t => t.trim()).map(text => ({ text })), s => s === '&amp;' ? '&' : s);
+const at = (line, n) => ({ line, n, exact: true });
+const slice = (index, a, b) => {
+    const w = revisionWindow(index, a, b);
+    return { ...w, text: index.raw.slice(w.start, w.end), picked: index.raw.slice(w.from, w.to) };
+};
+
+test('a rendered offset maps back across entities, emoji, collapsed spaces and emphasis markers', () => {
     const index = build('>  春🌿 &amp;   **微风**。', '春🌿 & 微风。');
-    const { piece, from, to } = index.locate(0, 6, 8);
-    assert.equal(piece.text.slice(from, to), '微风');
-    const d = draft();
-    d.values.set(piece, '灯火');
-    assert.equal(revisionText(index, d), '>  春🌿 &amp;   **灯火**。');
-    assert.equal(index.locate(0, 0, 8).piece, undefined);
-});
-test('revision refuses ambiguity, generated prose and an unmatched hidden duplicate', () => {
-    const identical = build('甲\n甲');
-    assert.equal(identical.locate(0, 0, 1).candidates.length, 2);
-    const hidden = build('同文\n同文', '同文');
-    assert.equal(hidden.locate(0, 0, 2).piece, undefined);
-    assert.equal(revisionHits(hidden, draft(), '同文').length, 0);
-    const changed = build('原句', '美化后');
-    assert.equal(changed.locate(0, 0, 2).piece, undefined);
-    assert.equal(revisionHits(changed, draft(), '原句').length, 0);
-});
-test('a repeated sentence with a unique neighbor identifies the correct source line', () => {
-    const index = build('起\n同文\n承\n转\n同文\n合');
-    assert.equal(index.locate(4, 1, 2).piece.line.number, 5);
-});
-test('bulk edits keep protected spans, CRLF, literal dollar signs and other matches unchanged', () => {
-    const raw = '红红红\r\n<span hidden>红</span>**红**\n<!--红-->\r{{红}}\n<details>红</details>\n![红](url)\n红';
-    const index = build(raw, '红红红\n红\n红');
-    const d = draft(), hits = revisionHits(index, d, '红');
-    assert.equal(hits.length, 5);
-    const next = replaceRevisionHits(d, [hits[0], hits[2], hits[3]], '$&红');
-    assert.equal(revisionText(index, next), raw.replace('红红红', '$$&红红$$&红').replace('**红**', '**$$&红**'));
-    assert.equal(revisionText(index, d), raw);
-    assert.throws(() => replaceRevisionHits(next, hits, '蓝'));
-    assert.equal(revisionHits(index, d, '红红').length, 1);
-    assert.equal(revisionHits(index, d, '').length, 0);
-});
-test('delete only the selected original paragraph, leaving mixed separators and metadata intact', () => {
-    const index = build('甲\r\n乙\n丙\r<!--留存-->', '甲\n乙\n丙');
-    const d = draft();
-    d.removed.add(index.lines[1]);
-    assert.equal(revisionText(index, d), '甲\r\n丙\r<!--留存-->');
-    d.removed.add(index.lines[3]);
-    assert.throws(() => revisionText(index, d));
-});
-test('non-overlap, long lists and emoji boundaries', () => {
-    const index = build('🌿a'.repeat(4000));
-    const d = draft();
-    assert.equal(revisionHits(index, d, '\ud83c').length, 0);
-    const hits = revisionHits(index, d, '🌿');
-    assert.equal(hits.length, 4000);
-    assert.equal(revisionText(index, replaceRevisionHits(d, hits, '')), 'a'.repeat(4000));
+    assert.equal(index.raw.slice(index.place(0, 6), index.place(0, 8, true)), '微风');
+    assert.equal(index.lineOf(0).index, 0);
 });
 
-test('delete a decorated paragraph as a unit, but keep an embedded macro, status or image protected', () => {
-    const index = build('第一句\n**第二句**\n旁白 {{user}}\n图片 ![图](url)\n<status>状态</status>\n结尾', '第一句\n第二句\n旁白\n图片\n结尾');
-    assert.deepEqual(index.lines.map(line => line.locked), [false, false, true, true, true, false]);
-    const d = draft();
-    d.removed.add(index.lines[1]);
-    assert.equal(revisionText(index, d), index.raw.replace('**第二句**\n', ''));
+test('ambiguous, hidden-duplicate and display-rewritten lines are never guessed', () => {
+    assert.equal(build('甲\n甲').lineOf(0), null);
+    assert.equal(build('同文\n同文', '同文').lineOf(0), null);
+    assert.equal(build('原句', '美化后').lineOf(0), null);
+    assert.equal(build('起\n同文\n承\n转\n同文\n合').lineOf(4).index, 4);
+});
+
+test('a selection across paragraphs opens exactly those raw lines, markup included, with the selection kept', () => {
+    const raw = '第一段\n\n第二段**重点**\n\n第三段\n\n第四段';
+    const w = slice(build(raw, '第一段\n第二段重点\n第三段\n第四段'), at(1, 1), at(2, 2));
+    assert.equal(w.text, '第二段**重点**\n\n第三段');
+    assert.equal(w.picked, '二段**重点**\n\n第三');
+});
+
+test('an endpoint in a card or generated text widens to the nearest matched neighbour', () => {
+    const raw = '开头\n<status>HP 10</status>\n正文一\n正文二\n结尾';
+    const index = build(raw, '开头\n状态卡\n正文一\n正文二\n结尾');
+    const w = slice(index, at(1, 0), at(2, 3));
+    assert.equal(w.text, '<status>HP 10</status>\n正文一');
+    assert.equal(w.from, w.start);
+    // A skipped element at the start: { line: next rendered line, exact: false }.
+    assert.equal(slice(index, { line: 2, exact: false }, at(3, 3)).text, '<status>HP 10</status>\n正文一\n正文二');
+    // Nothing matched at all on one side: run to the edge of the message.
+    assert.equal(slice(index, at(3, 0), { line: 4, exact: false }).text, '正文二\n结尾');
+});
+
+test('a window never cuts a multi-line tag block, and blank edge lines are left outside', () => {
+    const raw = 'a\n<details>\n摘要\n</details>后文\n\nb';
+    const index = build(raw, 'a\n后文\nb');
+    assert.equal(slice(index, at(1, 0), at(1, 2)).text, '<details>\n摘要\n</details>后文');
+    assert.equal(slice(index, at(1, 0), at(2, 1)).text, '<details>\n摘要\n</details>后文\n\nb');
+    const whole = revisionWindow(index, null, null);
+    assert.deepEqual([whole.start, whole.end], [0, raw.length]);
+});
+
+test('saving keeps untouched bytes, restores CRLF in an edited CRLF window, and clearing deletes the lines', () => {
+    const raw = '甲\r\n乙\r\n丙\n<!--留存-->';
+    const window = { start: 0, end: raw.indexOf('\n丙') - 1 };
+    const draft = revisionDraft(raw, window);
+    assert.equal(draft.body, '甲\n乙');
+    assert.equal(revisionText(draft), raw);
+    assert.equal(revisionText({ ...draft, body: '甲\n乙二' }), '甲\r\n乙二\r\n丙\n<!--留存-->');
+    const text = 'P1\n\nP2\n\nP3';
+    assert.equal(revisionText({ ...revisionDraft(text, { start: 4, end: 6 }), body: '' }), 'P1\n\nP3');
+    assert.equal(revisionText({ ...revisionDraft(text, { start: 8, end: 10 }), body: ' ' }), 'P1\n\nP2');
+    assert.equal(revisionText({ ...revisionDraft(text, { start: 0, end: 2 }), body: '' }), 'P2\n\nP3');
+});
+
+test('markup is tinted, not locked: tags, macros, comments and markers are marked spans', () => {
+    const text = '旁白 {{user}} <b>强</b> **重**\n> 引文 <!--注-->';
+    assert.deepEqual(revisionMarks(text).map(([a, b]) => text.slice(a, b)), ['{{user}}', '<b>', '</b>', '**', '**', '>', '<!--注-->']);
+});
+
+test('replace previews hits across the floor, leaves markup hits unpicked and replaces from one snapshot', () => {
+    const raw = '红红\n<span class="红">红</span>\n红尾';
+    const draft = revisionDraft(raw, { start: raw.indexOf('<span'), end: raw.indexOf('\n红尾') });
+    const full = draft.head + draft.body + draft.tail, hits = revisionHits(full, '红');
+    assert.deepEqual(hits.map(h => h.markup), [false, false, true, false, false]);
+    assert.throws(() => replaceRevisionHits(draft, hits, '红蓝', '蓝'));
+    const done = replaceRevisionHits(draft, hits.filter(h => !h.markup), '红', '$&蓝');
+    assert.equal(done.head + done.body + done.tail, '$&蓝$&蓝\n<span class="红">$&蓝</span>\n$&蓝尾');
+    assert.equal(done.head, '$&蓝$&蓝\n');
+    assert.equal(done.tail, '\n$&蓝尾');
+    assert.throws(() => replaceRevisionHits(done, hits, '红', '蓝'));
+    assert.equal(revisionHits(full, '').length, 0);
+    assert.equal(revisionHits(full, '红\n').length, 0);
+});
+
+test('emoji boundaries and long hit lists', () => {
+    const text = '🌿a'.repeat(4000), draft = revisionDraft(text, { start: 0, end: text.length });
+    assert.equal(revisionHits(text, '\ud83c').length, 0);
+    const hits = revisionHits(text, '🌿');
+    assert.equal(hits.length, 4000);
+    const next = replaceRevisionHits(draft, hits, '🌿', '');
+    assert.equal(revisionText(next), 'a'.repeat(4000));
 });

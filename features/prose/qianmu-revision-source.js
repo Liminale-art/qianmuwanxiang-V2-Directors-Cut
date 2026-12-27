@@ -1,6 +1,17 @@
-﻿// Revision coordinates are UTF-16 offsets into mes. Rendered content supplies
-// evidence for locating a range, never the bytes to put back in the chat.
-const protectedText = /<!--[\s\S]*?(?:-->|$)|<(script|style|details|iframe|pre|code|think|status|statusbar|summary|svg|audio|video)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)|<([a-z][\w:-]*)\b[^>]*?(?:\shidden\b|aria-hidden\s*=\s*["']?true|display\s*:\s*none|visibility\s*:\s*hidden)[^>]*>[\s\S]*?(?:<\/\2\s*>|$)|<[^<>\r\n]+>|\{\{[\s\S]*?(?:\}\}|$)|~~~[\s\S]*?(?:~~~|$)|```[\s\S]*?(?:```|$)|`[^`\n]*`|!?\[[^\]\r\n]*\]\([^\r\n)]*\)|(?:^|\n)[ \t]*(?:>+|#{1,6}|[-+*])(?=[ \t])|[*~]+|__+/gi;
+﻿// Revision coordinates are UTF-16 offsets into mes. Rendered content only
+// tells which raw lines the reader meant; the editor always edits raw text.
+const markup = /<!--[\s\S]*?(?:-->|$)|<(script|style|details|iframe|pre|code|think|status|statusbar|summary|svg|audio|video)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)|<([a-z][\w:-]*)\b[^>]*?(?:\shidden\b|aria-hidden\s*=\s*["']?true|display\s*:\s*none|visibility\s*:\s*hidden)[^>]*>[\s\S]*?(?:<\/\2\s*>|$)|<[^<>\r\n]+>|\{\{[\s\S]*?(?:\}\}|$)|~~~[\s\S]*?(?:~~~|$)|```[\s\S]*?(?:```|$)|`[^`\n]*`|!?\[[^\]\r\n]*\]\([^\r\n)]*\)|(?:^|\n)[ \t]*(?:>+|#{1,6}|[-+*])(?=[ \t])|[*~]+|__+/gi;
+
+// Tags, macros, comments, code and Markdown markers. They stay editable and
+// are only tinted in the editor; the reader never sees them as prose.
+export function revisionMarks(text) {
+    const marks = [];
+    for (const m of text.matchAll(markup)) {
+        const from = m.index + Number(m[0].startsWith('\n')), to = m.index + m[0].length;
+        if (to > from) marks.push([from, to]);
+    }
+    return marks;
+}
 
 function projection(text, decode) {
     const offsets = [0];
@@ -18,39 +29,35 @@ function projection(text, decode) {
 }
 
 const normal = text => text.replace(/\s+/gu, ' ').trim();
+const lf = text => text.replace(/\r\n?/g, '\n');
 function bucket(map, key, item) {
     if (!key) return;
     if (!map.has(key)) map.set(key, []);
     map.get(key).push(item);
 }
+function safeBoundary(text, n) {
+    return !(/[\uD800-\uDBFF]/.test(text[n - 1]) && /[\uDC00-\uDFFF]/.test(text[n]));
+}
 
-// Each paragraph owns its original line ending. Edits are confined to plain
-// runs, so hidden regions, tags and unrelated newline styles survive verbatim.
+// A source line is matched to a rendered line by its visible text. Markup is
+// cut out before comparing, so a tagged or emphasised line still matches.
 export function indexRevision(raw, rendered, decode = token => token) {
-    const lines = [], pieces = [], sources = new Map(), views = new Map();
-    const locks = [...raw.matchAll(protectedText)].map(m => [m.index + Number(m[0].startsWith('\n')), m.index + m[0].length]);
+    const lines = [], sources = new Map(), views = new Map(), marks = revisionMarks(raw);
     let at = 0;
     for (const match of raw.matchAll(/([^\r\n]*)(\r\n?|\n|$)/g)) {
         if (!match[0]) continue;
         const start = match.index, end = start + match[1].length;
-        const line = { start, end, after: start + match[0].length, number: lines.length + 1, pieces: [], locked: false };
+        const line = { start, end, after: start + match[0].length, index: lines.length, pieces: [] };
         let pos = start;
-        function add(until) {
+        const add = until => {
             if (until <= pos) return;
-            const text = raw.slice(pos, until), display = projection(text, decode);
-            const piece = { start: pos, end: until, text, display, line, id: pieces.length };
-            pieces.push(piece);
-            line.pieces.push(piece);
-        }
-        while (at < locks.length && locks[at][1] <= start) at++;
-        for (let k = at; k < locks.length && locks[k][0] < end; k++) {
-            const [from, to] = locks[k];
-            add(from);
-            const syntax = raw.slice(from, to);
-            // Pure Markdown delimiters belong to this paragraph. Never extend
-            // deletion across a tag, opaque region, image or macro.
-            if (from < start || to > end || !/^[ \t]*(?:[*~_]+|>+|#{1,6}|[-+])$/.test(syntax)) line.locked = true;
-            pos = Math.max(pos, to);
+            const text = raw.slice(pos, until);
+            line.pieces.push({ start: pos, text, display: projection(text, decode) });
+        };
+        while (at < marks.length && marks[at][1] <= start) at++;
+        for (let k = at; k < marks.length && marks[k][0] < end; k++) {
+            add(marks[k][0]);
+            pos = Math.max(pos, marks[k][1]);
         }
         add(end);
         const flat = line.pieces.map(p => p.display.value).join('');
@@ -61,7 +68,7 @@ export function indexRevision(raw, rendered, decode = token => token) {
         bucket(sources, line.key, line);
     }
     const visible = rendered.map((r, i) => {
-        const view = { ...r, i, key: normal(r.text) };
+        const view = { text: r.text, i, key: normal(r.text) };
         bucket(views, view.key, view);
         return view;
     });
@@ -69,93 +76,132 @@ export function indexRevision(raw, rendered, decode = token => token) {
     shown.forEach((line, i) => {
         line.order = i;
         // An extra copy may be hidden by a display regex. Don't guess which
-        // one is safe for bulk editing, even if the text happens to match.
+        // copy the reader meant, even if the text happens to match.
         line.visible = views.get(line.key)?.length === sources.get(line.key).length;
     });
 
-    function locate(i, from, to) {
-        const view = visible[i], candidates = sources.get(view?.key) || [];
-        if (!view || from < 0 || to < from || to > view.text.length || !candidates.length) return {};
-        let line = candidates[0];
-        if (!line.visible) return { candidates };
-        if (candidates.length > 1) {
-            const matches = candidates.filter(l => [-1, 1].some(d => visible[i + d]?.key
-                && visible[i + d].key === shown[l.order + d]?.key && visible[i + d].key !== view.key));
-            if (matches.length !== 1) return { candidates };
-            line = matches[0];
-        }
-        const mapped = n => {
-            const prefix = view.text.slice(0, n).trimStart().replace(/\s+/gu, ' ');
-            return line.flat.offsets[Math.min(prefix.length, view.key.length) + Number(line.leading > 0)];
-        };
-        const a = mapped(from), b = mapped(to);
-        let cursor = 0;
-        for (const piece of line.pieces) {
-            const x = piece.display.offsets[a - cursor], y = piece.display.offsets[b - cursor];
-            cursor += piece.display.value.length;
-            if (x == null || y == null || !piece.text.trim() || from !== to && x === y) continue;
-            if (from === to && !safeBoundary(piece.text, x)) return { piece, from: x - 1, to: x - 1 };
-            if (safeBoundary(piece.text, x) && safeBoundary(piece.text, y)) return { piece, from: x, to: y };
-        }
-        return { candidates };
+    function lineOf(i) {
+        const view = visible[i], candidates = sources.get(view?.key);
+        if (!candidates?.[0].visible) return null;
+        if (candidates.length === 1) return candidates[0];
+        const matches = candidates.filter(l => [-1, 1].some(d => visible[i + d]?.key
+            && visible[i + d].key === shown[l.order + d]?.key && visible[i + d].key !== view.key));
+        return matches.length === 1 ? matches[0] : null;
     }
-    return { raw, lines, pieces, locate };
-}
-
-function safeBoundary(text, n) {
-    return !(/[\uD800-\uDBFF]/.test(text[n - 1]) && /[\uDC00-\uDFFF]/.test(text[n]));
-}
-
-export function revisionHits(index, draft, query) {
-    const hits = [];
-    if (!query.trim()) return hits;
-    for (const piece of index.pieces) {
-        if (!piece.line.visible || draft.removed.has(piece.line)) continue;
-        const text = draft.values.get(piece) ?? piece.text;
-        for (let n = 0; (n = text.indexOf(query, n)) !== -1; n += query.length) {
-            if (safeBoundary(text, n) && safeBoundary(text, n + query.length))
-                hits.push({ piece, from: n, to: n + query.length, text });
+    // Rendered offset n inside rendered line i, as a raw offset; null when
+    // the point can't be placed exactly. Between two runs, a start belongs
+    // after the markup and an end before it.
+    function place(i, n, end = false) {
+        const line = lineOf(i), view = visible[i];
+        if (!line) return null;
+        const prefix = view.text.slice(0, n).trimStart().replace(/\s+/gu, ' ');
+        const a = line.flat.offsets[Math.min(prefix.length, view.key.length) + Number(line.leading > 0)];
+        if (a == null) return null;
+        const runs = end ? line.pieces : [...line.pieces].reverse();
+        let cursor = end ? 0 : line.pieces.reduce((sum, p) => sum + p.display.value.length, 0);
+        for (const piece of runs) {
+            const length = piece.display.value.length;
+            if (!end) cursor -= length;
+            const x = a >= cursor && a <= cursor + length ? piece.display.offsets[a - cursor] : null;
+            if (x != null && safeBoundary(piece.text, x)) return piece.start + x;
+            if (end) cursor += length;
         }
+        return null;
+    }
+    return { raw, lines, marks, views: visible.length, lineOf, place };
+}
+
+// Endpoints are { line: rendered line, n, exact }. An endpoint that can't be
+// matched to the source widens the window to the nearest matched neighbour,
+// so cards and generated text the reader touched are always included.
+export function revisionWindow(index, a, b) {
+    const { raw, lines, marks } = index, whole = { start: 0, end: raw.length, from: 0, to: 0 };
+    if (!a || !b || !lines.length) return whole;
+    let first = a.exact ? index.lineOf(a.line) : null, last = b.exact ? index.lineOf(b.line) : null;
+    let from = first ? index.place(a.line, a.n) : null, to = last ? index.place(b.line, b.n, true) : null;
+    if (!first) {
+        let p = null;
+        for (let j = a.line - 1; j >= 0 && !p; j--) p = index.lineOf(j);
+        first = p ? lines[p.index + 1] : lines[0];
+    }
+    if (!last) {
+        let q = null;
+        for (let j = b.line + 1; j < index.views && !q; j++) q = index.lineOf(j);
+        last = q ? lines[q.index - 1] : lines.at(-1);
+    }
+    if (!first || !last || first.index > last.index) return whole;
+    let s = first.index, e = last.index;
+    while (s < e && !raw.slice(lines[s].start, lines[s].end).trim()) s++;
+    while (e > s && !raw.slice(lines[e].start, lines[e].end).trim()) e--;
+    let start = lines[s].start, end = lines[e].end;
+    const owner = n => lines.find(l => l.start <= n && n < l.after) || lines.at(-1);
+    // Never cut a tag block, comment or fence in half.
+    for (let moved = true; moved;) {
+        moved = false;
+        for (const [x, y] of marks) {
+            if (x < start && start < y) { start = owner(x).start; moved = true; }
+            if (x < end && end < y) { end = owner(y - 1).end; moved = true; }
+        }
+    }
+    if (from == null || from < start || from > end) from = start;
+    if (to == null || to < from || to > end) to = from;
+    return { start, end, from, to };
+}
+
+// The editor shows `body` with LF line breaks. Outside it, the raw text is
+// kept verbatim, including other newline styles and hidden content.
+export function revisionDraft(raw, { start, end }) {
+    const source = raw.slice(start, end);
+    return { head: raw.slice(0, start), body: lf(source), tail: raw.slice(end), source };
+}
+
+export function revisionText({ head, body, tail, source }) {
+    let middle = body === lf(source) ? source
+        : /\r\n/.test(source) && !/\r(?!\n)|(?<!\r)\n/.test(source) ? body.replace(/\n/g, '\r\n') : body;
+    // Clearing the editor deletes those lines together with one separator.
+    if (!middle.trim() && (head || tail)) {
+        middle = '';
+        tail = tail.replace(/^(?:\r\n?|\n)+/, '');
+        if (!tail) head = head.replace(/(?:\r\n?|\n)+$/, '');
+    }
+    return head + middle + tail;
+}
+
+// Hits over head + body + tail. A query has no line break and the three parts
+// meet at line breaks, so a hit never spans two parts.
+export function revisionHits(text, query, marks = revisionMarks(text)) {
+    const hits = [];
+    if (!query.trim() || /[\r\n]/.test(query)) return hits;
+    let k = 0;
+    for (let n = 0; (n = text.indexOf(query, n)) !== -1; n += query.length) {
+        if (!safeBoundary(text, n) || !safeBoundary(text, n + query.length)) continue;
+        const to = n + query.length;
+        while (k < marks.length && marks[k][1] <= n) k++;
+        hits.push({ from: n, to, markup: k < marks.length && marks[k][0] < to });
     }
     return hits;
 }
 
-// Hits are ordered and non-overlapping. Assemble from a frozen snapshot once,
-// even when the replacement contains the query or literal "$&".
-export function replaceRevisionHits(draft, hits, replacement) {
-    let previous, cursor;
-    const values = new Map(draft.values);
+export function replaceRevisionHits(draft, hits, query, replacement) {
+    const parts = [draft.head, draft.body, draft.tail], text = parts.join('');
+    if (hits.some(h => text.slice(h.from, h.to) !== query)) throw Error('请重新查找');
+    const bounds = [parts[0].length, parts[0].length + parts[1].length];
+    const out = ['', '', ''];
+    let cursor = 0, part = 0;
+    const flush = until => {
+        while (part < 2 && until >= bounds[part]) {
+            out[part] += text.slice(cursor, bounds[part]);
+            cursor = bounds[part++];
+        }
+        out[part] += text.slice(cursor, until);
+        cursor = until;
+    };
     for (const hit of hits) {
-        const { piece, from, to, text } = hit;
-        if ((draft.values.get(piece) ?? piece.text) !== text || draft.removed.has(piece.line)) throw Error('请重新查找');
-        if (piece !== previous) {
-            if (previous) values.set(previous, values.get(previous) + (draft.values.get(previous) ?? previous.text).slice(cursor));
-            cursor = 0;
-            previous = piece;
-            values.set(piece, '');
-        }
-        if (from < cursor) throw Error('请重新查找');
-        values.set(piece, values.get(piece) + text.slice(cursor, from) + replacement);
-        cursor = to;
+        if (hit.from < cursor) throw Error('请重新查找');
+        flush(hit.from);
+        out[part] += replacement;
+        cursor = hit.to;
     }
-    if (previous) values.set(previous, values.get(previous) + (draft.values.get(previous) ?? previous.text).slice(cursor));
-    return { ...draft, values };
-}
-
-export function revisionText({ raw, lines }, draft) {
-    let text = '', cursor = 0;
-    for (const line of lines) {
-        if (draft.removed.has(line)) {
-            if (line.locked) throw Error('这一段含有其他内容');
-            text += raw.slice(cursor, line.start);
-            cursor = line.after;
-            continue;
-        }
-        for (const p of line.pieces) {
-            if (!draft.values.has(p)) continue;
-            text += raw.slice(cursor, p.start) + draft.values.get(p);
-            cursor = p.end;
-        }
-    }
-    return text + raw.slice(cursor);
+    flush(text.length);
+    return { ...draft, head: out[0], body: out[1], tail: out[2] };
 }

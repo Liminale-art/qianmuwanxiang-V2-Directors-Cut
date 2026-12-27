@@ -1,34 +1,82 @@
-﻿/* The entry follows the host toolbar. Theme changes stay inside our portal. */
-#chat .mes_buttons .qm-revision-entry {
-    flex: none;
-    opacity: .88;
-    min-height: var(--qm-size-control-sm);
-    padding: 0 var(--qm-space-050);
-    color: inherit;
-    background: transparent;
+﻿/* 楼层入口：ST 工具条里的一枚图标，颜色与间距跟随工具条。 */
+#chat .mes_buttons button.qm-revision-entry {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
     border: 0;
-    font: 600 var(--qm-type-body, 12px)/var(--qm-leading-tight) var(--qm-interface-font, system-ui);
-    white-space: nowrap;
-    cursor: pointer;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: inherit;
+    font: inherit;
+    line-height: 1;
 }
-#chat .mes_buttons .qm-revision-entry:is(:hover, :focus-visible) { opacity: 1; }
-#chat .mes_buttons .qm-revision-entry:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
-#chat .qm-revision-target { cursor: text; }
-.qm-revision {
-    --rev-gap: var(--qm-space-200);
-    --rev-ink: color-mix(in srgb, var(--sd-text) 48%, var(--sd-accent));
-    --rev-muted: color-mix(in srgb, var(--sd-text) 42%, var(--sd-muted));
-    --rev-wash: color-mix(in srgb, var(--sd-accent) 9%, var(--sd-sticky-bg));
+#chat .mes_buttons button.qm-revision-entry > svg { display: block; width: 1.1em; height: 1.1em; pointer-events: none; }
+#chat .mes_buttons button.qm-revision-entry:focus-visible { opacity: 1; outline: 2px solid currentColor; outline-offset: 1px; }
+#chat .mes_buttons button.qm-revision-entry[aria-busy="true"] { cursor: progress; }
+
+/* 选字浮钮：挂在 body 上、跟随千幕外观的一枚图标按钮。 */
+.qm-revision-chip {
     position: fixed;
-    z-index: 2147483005;
+    z-index: 2147481900;
+    top: 0;
+    left: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--qm-size-control);
+    height: var(--qm-size-control);
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--sd-hairline);
+    border-radius: var(--qm-button-radius, var(--qm-radius-md));
+    background: var(--sd-sticky-bg);
+    color: var(--sd-text);
+    box-shadow: var(--qm-shadow-2);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    animation: qm-revision-chip-in var(--qm-dur-fast) var(--qm-ease-out);
+}
+.qm-revision-chip > svg { width: var(--qm-size-icon-lg); height: var(--qm-size-icon-lg); pointer-events: none; }
+.qm-revision-chip:hover { background: color-mix(in srgb, var(--sd-accent) 10%, var(--sd-sticky-bg)); }
+.qm-revision-chip:active { transform: scale(.96); }
+.qm-revision-chip:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 2px; }
+.qm-revision-chip[data-qm-theme="editorial"] { border-color: var(--qm-ink); background: var(--qm-bg); }
+.qm-revision-chip[data-qm-theme="glass"] {
+    border-radius: var(--qm-radius-round);
+    background: var(--qm-skin-material);
+    backdrop-filter: var(--qm-skin-filter);
+    -webkit-backdrop-filter: var(--qm-skin-filter);
+}
+@media (pointer: coarse) {
+    .qm-revision-chip { width: var(--qm-size-control-lg); height: var(--qm-size-control-lg); }
+}
+@keyframes qm-revision-chip-in { from { opacity: 0; transform: translateY(var(--qm-space-050)); } }
+
+/* 修订对话框。标题 14、正文 15、按钮与状态 12；一屏只有「保存」一个主操作。 */
+.qm-revision {
+    --rev-pad: var(--qm-space-200);
+    --rev-gap: var(--qm-space-150);
+    --rev-room: calc(var(--rev-height, 100vh) - var(--qm-space-400));
+    --rev-ink: color-mix(in srgb, var(--sd-accent) 70%, var(--sd-text));
+    /* 经典日间的 muted 对实底只有约 3.9:1，小字混入正文色。 */
+    --rev-quiet: color-mix(in srgb, var(--sd-muted) 70%, var(--sd-text));
+    --rev-mark: color-mix(in srgb, var(--sd-accent) 28%, var(--rev-quiet));
+    --rev-wash: color-mix(in srgb, var(--sd-accent) 13%, var(--sd-card));
+    --rev-field: var(--sd-input-bg);
+    --rev-text-font: var(--qm-body-font, var(--mainFontFamily, system-ui, sans-serif));
+    position: fixed;
     inset: auto;
-    top: calc(var(--rev-top) + var(--rev-height) / 2);
+    top: calc(var(--rev-top, 0px) + var(--rev-height, 100vh) / 2);
     left: 50%;
     transform: translate(-50%, -50%);
-    width: min(var(--qm-measure-read), calc(100vw - var(--qm-space-300)));
+    /* 编辑区 15px 字约 34 字一行，加上两侧内边距。 */
+    width: min(600px, calc(100vw - var(--qm-space-300)));
     max-width: none;
-    max-height: calc(var(--rev-height) - var(--qm-space-300));
-    min-height: 0;
+    max-height: var(--rev-room);
+    min-height: min(var(--rev-lock, 0px), var(--rev-room));
     margin: 0;
     padding: 0;
     overflow: hidden;
@@ -36,161 +84,319 @@
     border-radius: var(--qm-card-radius, var(--qm-radius-lg));
     background: var(--sd-sticky-bg);
     color: var(--sd-text);
-    font-family: var(--qm-interface-font, var(--mainFontFamily, system-ui)), sans-serif;
-    font-size: var(--qm-type-card-title, 14px);
+    font-size: var(--qm-type-body, 12px);
     line-height: var(--qm-leading-ui);
     text-align: start;
     text-shadow: none;
-    font-variant-numeric: tabular-nums;
     box-shadow: var(--qm-shadow-4);
 }
-.qm-revision, .qm-revision * { box-sizing: border-box; text-shadow: none; }
+.qm-revision, .qm-revision * { box-sizing: border-box; min-width: 0; text-shadow: none; }
+.qm-revision [hidden] { display: none !important; }
 .qm-revision[open] { display: flex; flex-direction: column; }
-.qm-revision::backdrop { background: color-mix(in srgb, var(--sd-text) 24%, transparent); }
-.qm-revision[data-qm-theme="editorial"] {
-    border: 3px double var(--sd-border);
-    font-family: 'KingHwaOldSong', 'Songti SC', SimSun, serif;
-}
-.qm-revision[data-qm-theme="editorial"] strong { color: var(--rev-ink); }
-.qm-revision[data-qm-theme="glass"] {
-    border-radius: var(--qm-radius-xl);
-    background: linear-gradient(150deg, var(--rev-wash), var(--sd-sticky-bg) 48%);
-}
-.qm-revision :is(header, footer, nav), .qm-revision-pick {
+/* 遮罩：与阴影令牌同一种黑。 */
+.qm-revision::backdrop { background: rgb(0 0 0 / .28); }
+
+.qm-revision .rev-head {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: var(--qm-space-050);
-    flex: none;
-}
-.qm-revision :is(header, footer) { padding: var(--qm-space-100) var(--rev-gap); }
-.qm-revision :is(header, nav) { margin: 0; }
-.qm-revision header { border-bottom: 1px solid var(--sd-hairline); }
-.qm-revision strong { font-size: var(--qm-type-feature-title, 17px); font-weight: 600; }
-.qm-revision header .rev-muted { margin-inline-start: var(--qm-space-050); }
-.qm-revision section {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
     gap: var(--qm-space-100);
-    overflow: auto;
-    padding: var(--qm-space-100) var(--rev-gap);
-    overscroll-behavior: contain;
-    scrollbar-width: none;
+    flex: none;
+    padding: var(--rev-gap) var(--qm-space-100) var(--qm-space-100) var(--rev-pad);
 }
-.qm-revision :is(.rev-muted, .rev-number, .rev-context, .rev-status) {
-    color: var(--rev-muted);
-    font-size: var(--qm-type-body, 12px);
-}
-.qm-revision .rev-status:not(:empty) { padding: var(--qm-space-050) var(--rev-gap); color: var(--sd-text); }
-.qm-revision p { margin: 0; overflow-wrap: anywhere; line-height: var(--qm-leading-read); }
-.qm-revision button {
-    border: 0;
+.qm-revision .rev-title {
     margin: 0;
-    padding: var(--qm-space-050) var(--qm-space-100);
-    min-height: var(--qm-size-hit);
     font: inherit;
-    font-size: var(--qm-type-body, 12px);
+    font-size: var(--qm-type-card-title, 14px);
     font-weight: 600;
+    letter-spacing: var(--qm-tracking-title);
+    line-height: var(--qm-leading-snug);
+}
+.qm-revision .rev-floor { color: var(--rev-quiet); font-variant-numeric: tabular-nums; }
+.qm-revision .rev-modes {
+    display: inline-flex;
+    margin-inline-start: auto;
+    padding: var(--qm-space-025);
     border-radius: var(--qm-button-radius, var(--qm-radius-md));
+    background: color-mix(in srgb, var(--sd-text) 6%, transparent);
+}
+.qm-revision button {
+    margin: 0;
+    border: 0;
+    font: inherit;
     color: inherit;
     background: transparent;
+    box-shadow: none;
     filter: none;
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color var(--qm-dur-fast) var(--qm-ease-standard), color var(--qm-dur-fast) var(--qm-ease-standard);
 }
 .qm-revision button:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: -2px; }
-.qm-revision button:enabled:hover { background-color: var(--rev-wash); }
-.qm-revision button:enabled:active { transform: translateY(1px); }
-.qm-revision button:disabled { opacity: .48; cursor: default; }
-.qm-revision[aria-busy="true"] button { pointer-events: none; opacity: .6; }
-.qm-revision :is(.rev-close, nav button:last-child, .rev-primary) { margin-inline-start: auto; }
-.qm-revision :is(.rev-link, nav button:last-child) { color: var(--rev-ink); background: var(--rev-wash); }
-.qm-revision nav button:first-child { padding-inline-start: 0; }
-.qm-revision footer { border-top: 1px solid var(--sd-hairline); }
-.qm-revision button.rev-primary {
-    background: var(--sd-primary);
-    color: var(--sd-primary-text);
-    padding-inline: var(--qm-space-200);
+.qm-revision button:disabled { opacity: .45; cursor: default; }
+.qm-revision[aria-busy="true"] button { pointer-events: none; }
+.qm-revision .rev-modes > button {
+    min-width: 4em;
+    min-height: var(--qm-size-control-sm);
+    padding: 0 var(--qm-space-150);
+    border-radius: calc(var(--qm-button-radius, var(--qm-radius-md)) - var(--qm-space-025));
+    color: var(--rev-quiet);
 }
-.qm-revision button.rev-primary:enabled:hover { background: color-mix(in srgb, var(--sd-primary) 95%, var(--sd-primary-text)); }
-.qm-revision :is(textarea, input[type="text"]) {
-    flex: none;
-    width: 100%;
-    min-width: 0;
-    margin: 0;
-    padding: var(--qm-space-100) var(--qm-space-125);
-    font: inherit;
-    line-height: var(--qm-leading-read);
+.qm-revision .rev-modes > button[aria-selected="true"] {
+    color: var(--sd-text);
+    font-weight: 600;
+    background: var(--sd-sticky-bg);
+    box-shadow: var(--qm-shadow-1);
+}
+.qm-revision .rev-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--qm-size-control);
+    height: var(--qm-size-control);
+    padding: 0;
+    border-radius: var(--qm-button-radius, var(--qm-radius-md));
+    color: var(--rev-quiet);
+}
+.qm-revision .rev-close > svg { width: var(--qm-size-icon); height: var(--qm-size-icon); }
+.qm-revision .rev-close:hover { color: var(--sd-text); background: color-mix(in srgb, var(--sd-text) 7%, transparent); }
+
+.qm-revision .rev-body { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.qm-revision .rev-pane { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--qm-space-100); min-height: 0; padding: var(--qm-space-050) var(--rev-pad) 0; }
+
+/* 改写：透明字的输入框叠在同尺寸的镜像上。两者字体、字号、行高、内边距、换行必须完全一致。 */
+.qm-revision .rev-editor {
+    display: block;
+    flex: 0 1 auto;
+    min-height: calc(4 * 1.7em + 2 * var(--qm-space-150));
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
     border: 1px solid var(--sd-hairline);
     border-radius: var(--qm-control-radius, var(--qm-radius-md));
-    color: var(--sd-text);
-    background: var(--sd-input-bg);
+    background: var(--rev-field);
+    /* 编辑正文 15px：字级令牌里没有长文编辑这一档，用户定为标题 14、正文 15、按钮 12。 */
+    font-size: 15px;
+    transition: border-color var(--qm-dur-fast) var(--qm-ease-standard);
+}
+.qm-revision .rev-editor:focus-within { border-color: color-mix(in srgb, var(--sd-accent) 55%, var(--sd-hairline)); }
+/* 镜像撑起高度，输入框叠在同一格里拉到同高；滚动只发生在外层，两层一起动。 */
+.qm-revision .rev-sheet { display: grid; min-height: 100%; }
+.qm-revision :is(.rev-mirror, .rev-input) {
+    grid-area: 1 / 1;
+    width: 100%;
+    margin: 0;
+    padding: var(--qm-space-150) var(--qm-space-150) var(--qm-space-200);
+    border: 0;
+    border-radius: 0;
+    font-family: var(--rev-text-font);
+    font-size: 1em;
+    font-weight: 400;
+    font-style: normal;
+    font-variant: normal;
+    font-kerning: auto;
+    font-synthesis: none;
+    line-height: var(--qm-leading-read);
+    letter-spacing: normal;
+    word-spacing: normal;
+    text-indent: 0;
+    text-align: start;
+    text-transform: none;
+    tab-size: 4;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: normal;
+}
+.qm-revision .rev-mirror { color: var(--sd-text); background: none; pointer-events: none; user-select: none; -webkit-user-select: none; }
+.qm-revision .rev-mirror .rev-mark { color: var(--rev-mark); }
+.qm-revision .rev-input {
+    display: block;
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+    overflow: hidden;
+    resize: none;
     outline: 0;
     box-shadow: none;
-    resize: none;
+    background: transparent;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    caret-color: var(--sd-text);
     user-select: text;
     -webkit-user-select: text;
 }
-.qm-revision textarea { height: clamp(5em, calc(var(--rev-height) * .24), 11em); }
-.qm-revision :is(textarea, input[type="text"]):focus { border-color: var(--sd-accent); }
-.qm-revision .rev-fields label { display: grid; grid-template-columns: 3.5em 1fr; align-items: center; margin: 0; }
-.qm-revision .rev-fields label + label { margin-top: var(--qm-space-075); }
-.qm-revision .rev-list { min-height: 4em; overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; }
-.qm-revision .rev-list p { padding-block: var(--qm-space-200); text-align: center; }
-.qm-revision .rev-row {
+.qm-revision .rev-input:focus { outline: 0; box-shadow: none; }
+.qm-revision .rev-input::selection { color: transparent; -webkit-text-fill-color: transparent; background: color-mix(in srgb, var(--sd-accent) 26%, transparent); }
+.qm-revision .rev-input[readonly] { cursor: default; }
+/* 主题的全局字体规则带 !important，编辑区与镜像只用正文字体，否则两层对不齐。 */
+:is(#story-director-modal, [data-qm-theme]).qm-revision[data-qm-theme] :is(.rev-mirror, .rev-mirror *, .rev-input, .rev-hit, .rev-field input) {
+    font-family: var(--rev-text-font) !important;
+}
+
+/* 替换 */
+.qm-revision .rev-fields { display: grid; gap: var(--qm-space-100); flex: none; }
+.qm-revision .rev-field { display: grid; grid-template-columns: 4em minmax(0, 1fr); align-items: center; gap: var(--qm-space-100); margin: 0; }
+.qm-revision .rev-field > span { color: var(--rev-quiet); }
+.qm-revision .rev-field input {
     width: 100%;
+    min-height: var(--qm-size-control);
+    margin: 0;
+    padding: 0 var(--qm-space-125);
+    border: 1px solid var(--sd-hairline);
+    border-radius: var(--qm-control-radius, var(--qm-radius-md));
+    background: var(--rev-field);
+    color: var(--sd-text);
+    font-size: 15px; /* 与编辑正文同号，查找的字与原文一致 */
+    line-height: var(--qm-leading-snug);
+    outline: 0;
+    box-shadow: none;
+}
+.qm-revision .rev-field input:focus { border-color: color-mix(in srgb, var(--sd-accent) 55%, var(--sd-hairline)); }
+.qm-revision .rev-bar { display: flex; align-items: center; gap: var(--qm-space-100); flex: none; min-height: var(--qm-size-control); }
+.qm-revision .rev-count { color: var(--rev-quiet); font-variant-numeric: tabular-nums; margin-inline-end: auto; }
+.qm-revision :is(.rev-quiet, .rev-apply) {
+    min-height: var(--qm-size-control-sm);
+    padding: 0 var(--qm-space-125);
+    border-radius: var(--qm-button-radius, var(--qm-radius-md));
+}
+.qm-revision .rev-quiet { color: var(--rev-quiet); }
+.qm-revision :is(.rev-quiet, .rev-icon):enabled:hover { color: var(--sd-text); background: color-mix(in srgb, var(--sd-text) 7%, transparent); }
+.qm-revision :is(.rev-apply, .rev-native) { border: 1px solid var(--sd-border); }
+.qm-revision :is(.rev-apply, .rev-native):enabled:hover { background: var(--rev-wash); }
+.qm-revision .rev-native { flex: none; min-height: var(--qm-size-control); padding: 0 var(--qm-space-125); border-radius: var(--qm-button-radius, var(--qm-radius-md)); }
+/* 能用图标说清的操作只用图标：名字在 aria-label 与悬停提示里。 */
+.qm-revision :is(.rev-icon, .rev-primary) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    height: var(--qm-size-control);
+    padding: 0;
+    border-radius: var(--qm-button-radius, var(--qm-radius-md));
+}
+.qm-revision .rev-icon { width: var(--qm-size-control); color: var(--rev-quiet); }
+.qm-revision .rev-icon[aria-pressed="true"] { color: var(--rev-ink); }
+.qm-revision :is(.rev-icon, .rev-primary) > svg { width: var(--qm-size-icon-lg); height: var(--qm-size-icon-lg); pointer-events: none; }
+.qm-revision .rev-apply { font-variant-numeric: tabular-nums; }
+.qm-revision .rev-hits {
+    flex: 1 1 auto;
+    min-height: calc(3 * var(--qm-size-hit));
+    margin-inline: calc(-1 * var(--qm-space-075));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}
+.qm-revision .rev-hit {
     display: grid;
-    grid-template-columns: minmax(2em, auto) 1fr auto;
+    grid-template-columns: minmax(0, 1fr) var(--qm-size-icon);
     align-items: center;
     gap: var(--qm-space-100);
-    padding: var(--qm-space-125) var(--qm-space-100);
+    width: 100%;
+    min-height: var(--qm-size-hit);
+    padding: var(--qm-space-075);
+    border-radius: var(--qm-button-radius, var(--qm-radius-md));
+    font-size: var(--qm-type-card-title, 14px);
+    line-height: var(--qm-leading-ui);
     text-align: start;
-    font-size: inherit;
-    font-weight: 400;
-    overflow-wrap: anywhere;
-    line-height: var(--qm-leading-read);
 }
-.qm-revision .rev-row + .rev-row { margin-top: var(--qm-space-050); }
-.qm-revision .rev-row[aria-pressed]::after {
+.qm-revision .rev-hit + .rev-hit { margin-top: var(--qm-space-025); }
+.qm-revision .rev-hit:hover { background: color-mix(in srgb, var(--sd-text) 5%, transparent); }
+.qm-revision .rev-hit[aria-pressed="true"] { background: var(--rev-wash); }
+.qm-revision .rev-hit::after {
     content: '';
     width: var(--qm-size-icon);
     height: var(--qm-size-icon);
-    border: 1px solid var(--rev-muted);
+    border: 1px solid var(--sd-border);
     border-radius: var(--qm-radius-xs);
 }
-.qm-revision .rev-row[aria-pressed="true"] { background: var(--rev-wash); }
-.qm-revision .rev-row[aria-pressed="true"]::after {
-    content: '✓';
-    color: var(--sd-primary-text);
+.qm-revision .rev-hit[aria-pressed="true"]::after {
+    border-color: var(--sd-accent);
+    background: var(--sd-accent) no-repeat center / 70% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.6l4.6-5' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.qm-revision .rev-sample { overflow-wrap: anywhere; }
+.qm-revision .rev-hit.is-markup .rev-sample { color: var(--rev-mark); }
+.qm-revision .rev-sample del { color: var(--rev-quiet); text-decoration-thickness: 1px; }
+.qm-revision .rev-sample ins { margin-inline-start: var(--qm-space-025); color: var(--rev-ink); font-weight: 600; text-decoration: none; }
+.qm-revision .rev-more { display: block; margin: var(--qm-space-050) auto; }
+.qm-revision .rev-empty { margin: 0; padding: var(--qm-space-300) 0; color: var(--rev-quiet); text-align: center; }
+
+.qm-revision .rev-foot {
+    display: flex;
+    align-items: center;
+    gap: var(--qm-space-100);
+    flex: none;
+    padding: var(--rev-gap) var(--rev-pad);
+}
+.qm-revision .rev-status { flex: 1; margin: 0; color: var(--rev-quiet); overflow-wrap: anywhere; }
+.qm-revision .rev-primary {
+    position: relative;
+    width: var(--qm-size-control);
     background: var(--sd-primary);
-    border-color: var(--sd-primary);
-    text-align: center;
-    line-height: var(--qm-size-icon);
+    color: var(--sd-primary-text);
 }
-.qm-revision del { color: var(--rev-muted); text-decoration-thickness: 1px; }
-.qm-revision del + ins::before { content: "→"; padding-inline-end: var(--qm-space-025); }
-.qm-revision ins { color: var(--rev-ink); text-decoration: none; font-weight: 600; margin-inline: var(--qm-space-025); }
-.qm-revision-pick {
-    top: calc(var(--rev-top) + var(--rev-height) - var(--qm-space-200) - env(safe-area-inset-bottom));
-    transform: translate(-50%, -100%);
-    width: max-content;
-    max-width: calc(100vw - var(--qm-space-300));
-    padding: var(--qm-space-075) var(--qm-space-100);
-    box-shadow: var(--qm-shadow-3);
+.qm-revision .rev-primary > svg { width: var(--qm-size-icon); height: var(--qm-size-icon); }
+.qm-revision .rev-primary:enabled:hover { background: color-mix(in srgb, var(--sd-primary) 90%, var(--sd-primary-text)); }
+.qm-revision .rev-primary:enabled:active { transform: translateY(1px); }
+
+/* 纸间：文武线版框、墙线按钮、朱砂印主操作；输入只留底线。圆角令牌在纸间下已是 0。 */
+.qm-revision[data-qm-theme="editorial"] {
+    --rev-pad: var(--qm-space-250);
+    --rev-wash: color-mix(in srgb, var(--qm-zhu) 10%, transparent);
+    --rev-field: color-mix(in srgb, var(--qm-raised) 45%, transparent);
+    border: 2px solid var(--qm-ink);
+    outline: 1px solid color-mix(in srgb, var(--qm-ink) 70%, transparent);
+    outline-offset: -6px;
+    background: var(--qm-skin-window);
+    box-shadow: var(--qm-shadow-4);
 }
-.qm-revision-pick strong { font-size: inherit; margin-inline: var(--qm-space-050); }
+.qm-revision[data-qm-theme="editorial"] .rev-title { color: var(--qm-zhu); }
+.qm-revision[data-qm-theme="editorial"] .rev-modes { padding: 0; gap: var(--qm-space-100); background: none; }
+.qm-revision[data-qm-theme="editorial"] .rev-modes > button { min-width: 0; padding: 0 var(--qm-space-050); background: none; box-shadow: none; }
+.qm-revision[data-qm-theme="editorial"] .rev-modes > button[aria-selected="true"] { color: var(--qm-zhu); box-shadow: inset 0 -2px 0 var(--qm-zhu); }
+.qm-revision[data-qm-theme="editorial"] .rev-editor { border-color: var(--qm-rule); }
+.qm-revision[data-qm-theme="editorial"] .rev-field input { border-color: transparent transparent var(--qm-ink); background: transparent; }
+.qm-revision[data-qm-theme="editorial"] :is(.rev-editor:focus-within, .rev-field input:focus) { border-bottom-color: var(--qm-zhu); }
+.qm-revision[data-qm-theme="editorial"] :is(.rev-apply, .rev-native) { border-color: var(--qm-ink); }
+.qm-revision[data-qm-theme="editorial"] .rev-primary { background: var(--qm-zhu); color: var(--qm-on-zhu); }
+.qm-revision[data-qm-theme="editorial"] .rev-primary:enabled:hover { background: color-mix(in srgb, var(--qm-zhu) 88%, var(--qm-ink)); }
+.qm-revision[data-qm-theme="editorial"] .rev-hit[aria-pressed="true"]::after { border-color: var(--qm-zhu); background-color: var(--qm-zhu); }
+.qm-revision[data-qm-theme="editorial"] .rev-head { border-bottom: 1px solid var(--qm-rule); margin-inline: var(--qm-space-125); padding-inline: var(--qm-space-100) 0; }
+.qm-revision[data-qm-theme="editorial"] .rev-foot { border-top: 1px solid var(--qm-rule); margin-inline: var(--qm-space-125); padding-inline: var(--qm-space-100); }
+.qm-revision[data-qm-theme="editorial"] .rev-pane { padding-top: var(--qm-space-150); }
+
+/* 极简：磨砂窗体，编辑区用实底保证字的对比。 */
+.qm-revision[data-qm-theme="glass"] {
+    --rev-field: color-mix(in srgb, var(--qm-surface) 82%, transparent);
+    background: var(--qm-skin-material);
+    backdrop-filter: var(--qm-skin-filter);
+    -webkit-backdrop-filter: var(--qm-skin-filter);
+    box-shadow: var(--qm-skin-shadow), var(--qm-shadow-4);
+}
+.qm-revision[data-qm-theme="glass"] .rev-modes { border-radius: var(--qm-radius-pill); }
+.qm-revision[data-qm-theme="glass"] .rev-modes > button { border-radius: var(--qm-radius-pill); }
+.qm-revision[data-qm-theme="glass"] .rev-close { border-radius: var(--qm-radius-round); }
+.qm-revision[data-qm-theme="glass"] .rev-editor { border-radius: calc(var(--qm-card-radius, var(--qm-radius-xl)) - var(--rev-pad)); }
+
 @media (max-width: 599px) {
-    .qm-revision { --rev-gap: var(--qm-space-150); }
+    .qm-revision { --rev-pad: var(--qm-space-150); --rev-gap: var(--qm-space-125); }
+    /* 手机：贴在可视区底部，软键盘弹起时跟着上移。 */
     dialog.qm-revision {
-        top: calc(var(--rev-top) + var(--rev-height) - env(safe-area-inset-bottom) - var(--qm-space-050));
+        --rev-room: calc(var(--rev-height, 100vh) - env(safe-area-inset-bottom) - var(--qm-space-200));
+        top: calc(var(--rev-top, 0px) + var(--rev-height, 100vh) - env(safe-area-inset-bottom) - var(--qm-space-050));
         transform: translate(-50%, -100%);
         width: calc(100vw - var(--qm-space-100));
-        max-height: calc(var(--rev-height) - env(safe-area-inset-bottom) - var(--qm-space-100));
     }
-    .qm-revision button.rev-primary { min-height: var(--qm-size-hit-touch); }
-    .qm-revision :is(textarea, input[type="text"]) { font-size: max(1em, var(--qm-space-200)); /* avoid mobile focus zoom */ padding-block: var(--qm-space-050); }
+    .qm-revision[data-qm-theme="editorial"] { --rev-pad: var(--qm-space-200); }
+    /* 底色只有 36，点按范围用 ::after 放到 44。 */
+    .qm-revision .rev-primary { width: calc(var(--qm-size-control) + var(--qm-space-050)); height: calc(var(--qm-size-control) + var(--qm-space-050)); }
+    .qm-revision .rev-primary::after { content: ''; position: absolute; inset: calc(-1 * var(--qm-space-050)); }
+    .qm-revision :is(.rev-close, .rev-foot .rev-icon) { width: var(--qm-size-control-lg); height: var(--qm-size-control-lg); }
+    /* 低于 16px 时 iOS 聚焦会放大页面。 */
+    .qm-revision :is(.rev-editor, .rev-field input) { font-size: 16px; }
 }
-@media (max-width: 360px) {
-    .qm-revision button { padding-inline: var(--qm-space-075); }
-    .qm-revision :is(header, footer) { gap: var(--qm-space-025); }
+@media (prefers-reduced-motion: reduce) {
+    .qm-revision-chip { animation: none; }
+    .qm-revision-chip:active, .qm-revision .rev-primary:enabled:active { transform: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+    .qm-revision-chip[data-qm-theme="glass"], .qm-revision[data-qm-theme="glass"] { backdrop-filter: none; -webkit-backdrop-filter: none; }
 }

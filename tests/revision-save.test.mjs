@@ -1,6 +1,6 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openRevisionSession, checkRevisionTransform } from '../features/prose/qianmu-revision-save.js';
+import { openRevisionSession, checkRevisionTransform, substituteRevision } from '../features/prose/qianmu-revision-save.js';
 
 function fixture() {
     const events = [], message = { mes: '原文', swipes: ['备选', '原文'], swipe_id: 1, extra: { bias: '保留' } };
@@ -10,7 +10,7 @@ function fixture() {
         eventSource: { emit: async (type, id) => events.push(type + id) },
         saveChat: async () => { events.push('save'); state.disk = structuredClone(context.chat); } };
     const state = { disk: structuredClone(context.chat), account: 'a', live: true, active: false };
-    const host = { isGenerating: () => state.active };
+    const host = { isGenerating: () => state.active, substituteParams: text => text.replace(/\{\{user\}\}/g, '阿纨') };
     const open = () => openRevisionSession({ getContext: () => context, isCurrent: () => state.live,
         resolveNamespace: async () => state.account }, 1, {
         loadHost: async () => [host, { getRegexScripts: () => [] }], timeout: 70,
@@ -77,14 +77,27 @@ for (const [kind, save] of Object.entries({
     assert.deepEqual(f.message.swipes, ['备选', '原文']);
     await assert.rejects(s.commit('重试'));
 });
-test('an empty message, changed macros and unsafe edit rules require intervention, display rules do not run', () => {
+test('macros are filled in on save like the host edit; bias and floor-0 macros stay with native editing', async () => {
+    const f = fixture(), s = f.open();
+    assert.equal(await s.commit('你好，{{user}}'), '你好，阿纨');
+    assert.equal(f.state.disk[1].mes, '你好，阿纨');
+    // Undo writes the original back verbatim, even when it holds a macro.
+    assert.equal(substituteRevision(f.host, {}, '{{user}}'), '阿纨');
+    await assert.rejects(s.commit('{{bias "轻声"}}就好'), { code: 'native' });
+    assert.equal(f.state.disk[1].mes, '你好，阿纨');
+    assert.equal(await s.commit(s.original, { verbatim: true }), '原文');
+    assert.throws(() => checkRevisionTransform({}, {}, 0, '开场', '{{char}}', { getRegexScripts: () => [] }), { code: 'native' });
+    assert.throws(() => substituteRevision({}, {}, 'a'), { code: 'native' });
+    s.close();
+});
+test('an empty message and unsafe edit rules require intervention, display rules do not run', () => {
     const rule = { runOnEdit: true, placement: [2], markdownOnly: true };
     const engine = { getRegexScripts: () => [rule], getRegexedString: () => '另一段' };
     const check = (old, text) => checkRevisionTransform({}, {}, 1, old, text, engine);
     assert.throws(() => check('a', ' '));
-    assert.throws(() => check('a', '{{user}}'));
-    check('a {{user}}', 'b {{user}}');
+    check('a', 'b {{unknown}}');
     rule.markdownOnly = false;
+    assert.throws(() => check('a', 'b {{unknown}}'), { code: 'native' });
     assert.throws(() => check('a', 'b'), { code: 'native' });
     engine.getRegexedString = s => s;
     check('a', 'b');
