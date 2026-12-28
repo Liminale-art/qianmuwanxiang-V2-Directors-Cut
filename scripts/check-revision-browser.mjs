@@ -43,7 +43,11 @@ const choose = (from, to = from) => page.evaluate(([a, b]) => {
     window.getSelection().setBaseAndExtent(x.nodeType === 3 ? x : x.firstChild, m, y.nodeType === 3 ? y : y.firstChild, n);
 }, [from, to]);
 const chip = page.locator('.qm-revision-chip');
-const viaChip = async (from, to) => { await choose(from, to); await chip.click(); await textbox.waitFor(); };
+const chipRevise = chip.getByRole('button', { name: '修订所选文字', exact: true });
+const viaChip = async (from, to) => { await choose(from, to); await chipRevise.click(); await textbox.waitFor(); };
+const dialog = page.locator('dialog.qm-revision');
+const saved = () => dialog.waitFor({ state: 'detached' });
+const reset = () => page.evaluate(() => window.reset());
 const snap = async (name, selector = 'dialog.qm-revision') => {
     if (out) await page.locator(selector).screenshot({ path: path.join(out, name + '.png') });
 };
@@ -78,8 +82,26 @@ try {
             if (row.mes !== window.raw) box.innerHTML = row.mes.split(/\r?\n/).map(line => '<p>' + line.replace(/</g, '&lt;') + '</p>').join('');
         };
         show();
+        // The collection heart arrives after the revision icon and after another
+        // extension's button, as it can in ST; the next refresh moves the icon up.
+        window.addHeart = () => {
+            const bar = document.querySelector('.mes_buttons'), other = document.createElement('button'), heart = document.createElement('button');
+            other.className = 'mes_button';
+            other.textContent = '别的';
+            heart.className = 'mes_button qm-collection-star';
+            heart.textContent = '收藏';
+            bar.append(other, heart);
+        };
         window.events = [];
+        window.collected = [];
         window.settings = { proseLayout: { selectionRevision: true } };
+        window.reset = () => {
+            row.mes = window.raw;
+            row.swipes[1] = window.raw;
+            window.disk = structuredClone([{ chat_metadata: {} }, ...window.ctx.chat]);
+            window.events.length = 0;
+            show();
+        };
         window.ctx = { chat: [{ mes: '起始' }, row], characters: [{ name: '甲', avatar: 'x.png', chat: 'one' }],
             characterId: 0, chatId: 'one', chatMetadata: {}, getRequestHeaders: () => ({}),
             eventSource: { emit: async type => window.events.push(type) },
@@ -87,7 +109,8 @@ try {
             updateMessageBlock: show,
             saveChat: async () => {
                 window.events.push('save');
-                if (window.fail) return;
+                if (window.fail === 'skip') return;
+                if (window.fail === 'throw') throw new Error('offline');
                 if (window.hold) await new Promise(resolve => { window.finish = resolve; });
                 window.disk = structuredClone([{ chat_metadata: {} }, ...window.ctx.chat]);
             } };
@@ -95,34 +118,65 @@ try {
         window.tools = createRevisionFloor({ getContext: () => window.ctx, isCurrent: () => true,
             resolveNamespace: async () => 'st-user:demo', notify: text => window.events.push(text),
             assistantSettings: () => window.settings,
+            collection: { can: () => true, save: async (element, text) => { window.collected.push(text); return true; } },
             mountPortal: root => {
                 prepareQianmuPortalBaseline(root, mode, { inheritTheme: true });
                 return themes.register(root);
             } });
         window.tools.refresh(document.querySelector('#chat'));
+        window.addHeart();
         window.tools.refresh(document.querySelector('#chat'), 1);
     });
     const entry = page.locator('.qm-revision-entry');
     assert.equal(await entry.count(), 1);
     assert.equal(await entry.locator('svg').count(), 1, 'the floor entry is an icon');
     assert.equal(await page.locator('.qm-revision-entry[aria-label]').count(), 1);
+    assert.equal(await entry.evaluate(e => e.nextElementSibling?.matches('.qm-collection-star')), true, 'the entry sits right before the heart');
     await snap('entry', '.mes_buttons');
 
-    // One paragraph from the chip: only that raw line, markup tinted, selection kept.
+    // The chip holds 修订 and 收藏; 收藏 keeps the selected words at once.
+    await choose([0, 0, 0], [0, 0, 3]);
+    await chip.waitFor();
+    assert.deepEqual(await chip.getByRole('button').evaluateAll(list => list.map(b => b.getAttribute('aria-label'))), ['修订所选文字', '收藏所选文字']);
+    assert.equal(await chip.locator('svg').count(), 2);
+    await snap('chip-pair', '#chat');
+    await chip.getByRole('button', { name: '收藏所选文字', exact: true }).click();
+    await page.waitForFunction(() => window.events.includes('已收藏'));
+    assert.deepEqual(await page.evaluate(() => window.collected), ['城外的']);
+    assert.equal(await chip.count(), 0);
+    assert.equal(await page.evaluate(() => window.getSelection().isCollapsed), true);
+    await reset();
+
+    // Part of a paragraph from the chip: exactly those words. The dialog takes
+    // focus, not the text field, so no soft keyboard comes up until a tap.
     await viaChip([1, 0, 0], [1, 0, 2]);
-    assert.equal(await textbox.inputValue(), '**南枝**收好信，南枝站在檐下。');
+    assert.equal(await textbox.inputValue(), '南枝');
     assert.equal(await selected(), '南枝');
-    assert.deepEqual(await page.locator('.rev-mirror .rev-mark').allTextContents(), ['**', '**']);
+    assert.equal(await page.evaluate(() => document.activeElement?.matches('dialog.qm-revision')), true, 'opening does not focus the editor');
+    assert.equal(await page.locator('.rev-floor').count(), 0, 'no floor number');
     assert.equal(await page.locator('.rev-mirror').evaluate(m => m.textContent), await textbox.inputValue() + '\u200b');
     assert.equal(await page.locator('.qm-revision-chip').count(), 0, 'the chip leaves when the editor opens');
+    // The editor uses the floor's own text size and line height.
+    const type = await page.evaluate(() => {
+        const p = getComputedStyle(document.querySelector('.mes_text p')), area = getComputedStyle(document.querySelector('.rev-input'));
+        return { prose: parseFloat(p.fontSize), editor: parseFloat(area.fontSize), proseRatio: parseFloat(p.lineHeight) / parseFloat(p.fontSize), editorRatio: parseFloat(area.lineHeight) / parseFloat(area.fontSize) };
+    });
+    assert.equal(type.editor, Math.max(11, type.prose), JSON.stringify(type));
+    assert.ok(Math.abs(type.editorRatio - type.proseRatio) < 0.02, JSON.stringify(type));
+    // Centred in the viewport, not held to the bottom edge.
+    const placed = await dialog.boundingBox();
+    assert.ok(Math.abs(placed.y - (844 - placed.y - placed.height)) <= 2, JSON.stringify(placed));
+    const editHeight = placed.height;
     await snap('edit-one');
+    await textbox.focus();
+    await textbox.evaluate(e => e.setSelectionRange(0, 2));
     await page.keyboard.press('Delete');
-    assert.equal(await textbox.inputValue(), '****收好信，南枝站在檐下。');
+    assert.equal(await textbox.inputValue(), '');
     await press('撤销');
-    assert.equal(await textbox.inputValue(), '**南枝**收好信，南枝站在檐下。');
+    assert.equal(await textbox.inputValue(), '南枝');
 
     // 替换 covers the whole floor; the hit inside a comment waits for a pick.
-    await textbox.evaluate(e => e.setSelectionRange(2, 4));
+    await textbox.evaluate(e => e.setSelectionRange(0, 2));
     await tab('替换');
     assert.equal(await page.getByLabel('查找').inputValue(), '南枝');
     await page.getByLabel('替换为').fill('青禾');
@@ -136,29 +190,34 @@ try {
     await page.locator('[data-hit="2"]').tap();
     await page.getByLabel('替换为').fill('白露');
     assert.match(await page.locator('[data-hit="0"]').textContent(), /收好信/);
+    // The found words sit on a tint; the replacement follows them.
+    assert.deepEqual(await page.locator('[data-hit="0"] mark').allTextContents(), ['南枝', '白露']);
+    assert.notEqual(await page.locator('[data-hit="0"] mark.is-old').evaluate(m => getComputedStyle(m).backgroundColor), 'rgba(0, 0, 0, 0)');
     await snap('replace');
     await press('替换 2 处');
     assert.equal(await status(), '已替换 2 处');
     assert.deepEqual(await page.evaluate(() => window.events), []);
+    // Back on 改写 the panel shrinks to the editor again.
+    await tab('改写');
+    assert.ok(Math.abs((await dialog.boundingBox()).height - editHeight) <= 1, 'the panel fits its pane');
     await page.evaluate(() => { window.hold = true; });
     await press('保存');
     await page.waitForFunction(() => window.finish);
     await snap('busy');
     await page.evaluate(() => { window.hold = false; window.finish(); });
-    await page.getByText('已保存', { exact: true }).waitFor();
+    // A save the host has taken closes the panel.
+    await saved();
     assert.deepEqual(await page.evaluate(() => window.events), ['edited', 'updated', 'save']);
     const result = await page.evaluate(() => disk[2]);
     assert.equal(result.mes, '城外的风停了。\r\n**白露**收好信，南枝站在檐下。\n<!--南枝-->\n远处传来一声呼唤，白露回了头。');
     assert.deepEqual(result.swipes, ['另一页', result.mes]);
-    await press('撤销本次');
-    await page.getByText('已撤销', { exact: true }).waitFor();
-    assert.equal(await page.evaluate(() => disk[2].mes === raw), true);
-    await press('关闭');
-    assert.equal(await page.locator('dialog.qm-revision').count(), 0);
+    await page.waitForTimeout(50);
+    assert.deepEqual(await page.evaluate(() => window.events), ['edited', 'updated', 'save'], 'the read-back confirmed quietly');
+    await reset();
 
-    // Several paragraphs: those lines only, one editor, no numbering.
+    // Several paragraphs: cut at both ends; the bold pair comes along whole.
     await viaChip([1, 0, 0], [2, 0, 4]);
-    assert.equal(await textbox.inputValue(), '**南枝**收好信，南枝站在檐下。\n<!--南枝-->\n远处传来一声呼唤，南枝回了头。');
+    assert.equal(await textbox.inputValue(), '**南枝**收好信，南枝站在檐下。\n<!--南枝-->\n远处传来');
     assert.equal(await selected(), '南枝**收好信，南枝站在檐下。\n<!--南枝-->\n远处传来');
     assert.deepEqual(await page.locator('.rev-mirror .rev-mark').allTextContents(), ['**', '**', '<!--南枝-->']);
     await snap('edit-many');
@@ -178,21 +237,17 @@ try {
     assert.equal(await selected(), '');
     await textbox.fill('新开头，{{user}}。\n**南枝**收好信。');
     await page.keyboard.press('Control+s');
-    await page.getByText('已保存', { exact: true }).waitFor();
+    await saved();
     assert.equal(await page.evaluate(() => disk[2].mes), '新开头，阿纨。\n**南枝**收好信。');
-    assert.equal(await textbox.inputValue(), '新开头，阿纨。\n**南枝**收好信。');
-    await press('撤销本次');
-    await page.getByText('已撤销', { exact: true }).waitFor();
-    assert.equal(await page.evaluate(() => disk[2].mes === raw), true);
-    await press('关闭');
-    await viaChip([2, 0, 0], [2, 0, 4]);
+    await reset();
+    // A whole paragraph as seen opens that raw line; clearing it deletes the line.
+    await viaChip([2, 0, 0], [2, 0, 15]);
+    assert.equal(await textbox.inputValue(), '远处传来一声呼唤，南枝回了头。');
     await textbox.fill('');
     await press('保存');
-    await page.getByText('已保存', { exact: true }).waitFor();
+    await saved();
     assert.equal(await page.evaluate(() => disk[2].mes), '城外的风停了。\r\n**南枝**收好信，南枝站在檐下。\n<!--南枝-->');
-    await press('撤销本次');
-    await page.getByText('已撤销', { exact: true }).waitFor();
-    await press('关闭');
+    await reset();
 
     // A long floor: the editor grows, then scrolls as one piece; typing keeps the caret in view.
     await entry.click();
@@ -208,10 +263,12 @@ try {
     await page.keyboard.press('Escape');
     await press('关闭');
 
-    // Unknown save outcome keeps the draft and offers a copy.
-    await page.evaluate(() => { window.fail = true; });
+    // A failed save keeps the draft and offers a copy.
+    await page.evaluate(() => { window.fail = 'throw'; });
     await viaChip([1, 1, 0], [1, 1, 3]);
     await tab('替换');
+    assert.equal(await page.getByLabel('查找').inputValue(), '收好信');
+    await page.getByLabel('查找').fill('无此词');
     await snap('empty');
     await page.getByLabel('查找').fill('南枝');
     await page.getByLabel('替换为').fill('青禾');
@@ -222,14 +279,26 @@ try {
     assert.equal(await textbox.evaluate(e => e.readOnly), true);
     assert.equal(await page.getByRole('button', { name: '复制草稿', exact: true }).count(), 1);
     await press('关闭');
+    await reset();
+    // A save the host skipped silently: the panel has closed, the read-back reports it.
+    await page.evaluate(() => { window.fail = 'skip'; });
+    await viaChip([1, 1, 0], [1, 1, 3]);
+    await textbox.fill('收起信');
+    await press('保存');
+    await saved();
+    await page.waitForFunction(() => window.events.some(e => /保存未确认/.test(e)));
     await page.evaluate(() => { window.fail = false; });
+    await reset();
 
-    // The switch on the 排版 page turns the chip off.
-    await page.evaluate(() => { window.settings.proseLayout.selectionRevision = false; });
+    // The switch on the 排版 page removes the floor icon and the chip.
+    await page.evaluate(() => { window.settings.proseLayout.selectionRevision = false; tools.refresh(document.querySelector('#chat')); });
+    assert.equal(await entry.count(), 0);
     await choose([0, 0, 0], [0, 0, 3]);
     await page.waitForTimeout(600);
     assert.equal(await chip.count(), 0);
-    await page.evaluate(() => { window.settings.proseLayout.selectionRevision = true; window.getSelection().removeAllRanges(); });
+    await page.evaluate(() => { window.settings.proseLayout.selectionRevision = true; window.getSelection().removeAllRanges(); tools.refresh(document.querySelector('#chat')); });
+    assert.equal(await entry.count(), 1);
+    assert.equal(await entry.evaluate(e => e.nextElementSibling?.matches('.qm-collection-star')), true);
 
     if (out) {
         await mkdir(out, { recursive: true });
@@ -245,7 +314,7 @@ try {
             await choose([1, 0, 0], [2, 0, 4]);
             await chip.waitFor();
             await snap([theme, mode, 'chip'].join('-'), '#chat');
-            await chip.click();
+            await chipRevise.click();
             await textbox.waitFor();
             for (const screen of ['edit', 'replace']) {
                 if (screen === 'replace') {
@@ -275,7 +344,7 @@ try {
     await page.evaluate(() => tools.dispose());
     assert.equal(await page.locator('.qm-revision-entry, .qm-revision, .qm-revision-chip').count(), 0);
     assert.deepEqual(errors, []);
-    console.log('Revision entry, chip, single and multi-line windows, replace, macros, delete, undo, unknown save, toggle, disposal passed.');
+    console.log('Revision entry order, chip with collect, exact windows, editor type and focus, replace tint, fitting panel, save-and-close, macros, line delete, failed and skipped saves, toggle, disposal passed.');
 } finally {
     await browser.close();
 }

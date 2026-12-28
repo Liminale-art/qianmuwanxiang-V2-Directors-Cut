@@ -1,7 +1,7 @@
 import {createTextCollectionOwner} from '../../qianmu-text-collection-owner.js?v=1.59.425';
 import {createTextCollectionFloor} from './qianmu-text-collection-floor.js?v=1.59.419';
 import {textCollectionFloorSources, collectionSourceKey} from './qianmu-text-collection-source.js';
-import {floorProseText} from '../prose/qianmu-prose-floor-entries.js?v=1.59.440';
+import {floorProseText, isCharacterFloor} from '../prose/qianmu-prose-floor-entries.js?v=1.59.440';
 import {applyTextCollectionTagRules, normalizeTextCollectionTagRules, textCollectionPlainText} from './qianmu-text-collection-markup.js';
 import {TEXT_COLLECTION_RAW_LIMIT} from '../../qianmu-text-collection.js';
 
@@ -88,6 +88,22 @@ export function createTextCollectionHost(options) {
         });
         return owner;
     }
+    // 选字浮钮的「收藏」：只在楼层上能放心形的地方（收藏已启用、当前聊天的角色楼层）。
+    function floorOf(element) {
+        const id = element?.getAttribute?.('mesid'), context = options.getContext?.();
+        const message = /^(0|[1-9]\d*)$/.test(id ?? '') ? context?.chat?.[Number(id)] : null;
+        return message && root?.contains(element) && isCharacterFloor(element, message) ? {context, message} : null;
+    }
+    const canCollect = element => live() && enabled() && !!floorOf(element);
+    async function collectSelection(element, text) {
+        const found = canCollect(element) ? floorOf(element) : null;
+        if (!found || typeof text !== 'string' || !text.trim()) return false;
+        const {context, message} = found, messages = context.chat, mes = message.mes, swipe = message.swipe_id;
+        const source = textCollectionFloorSources(context).get(message) ?? null;
+        const valid = () => live() && options.getContext().chat === messages && messages.includes(message)
+            && message.mes === mes && message.swipe_id === swipe && root?.contains(element);
+        return ensure()?.collectNow({text, ...options.names(), source}, valid) ?? false;
+    }
     function refresh(nextRoot) {
         if (!live()) return;
         root = nextRoot;
@@ -121,7 +137,7 @@ export function createTextCollectionHost(options) {
         const state = current.state();
         return state?.loaded ? {state, locate: locateFloor()} : null;
     }
-    return Object.freeze({refresh, handleClick: event => live() && enabled() && !!floor?.handleClick(event),
+    return Object.freeze({refresh, canCollect, collectSelection, handleClick: event => live() && enabled() && !!floor?.handleClick(event),
         open: () => ensure()?.open() ?? Promise.resolve(false), dispose, excerptCollection,
         exportBackup: button => transfer('exportBackup', undefined, button),
         importBackup: (file, button) => transfer('importBackup', file, button),

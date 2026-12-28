@@ -111,14 +111,20 @@ export function indexRevision(raw, rendered, decode = token => token) {
     return { raw, lines, marks, views: visible.length, lineOf, place };
 }
 
-// Endpoints are { line: rendered line, n, exact }. An endpoint that can't be
-// matched to the source widens the window to the nearest matched neighbour,
-// so cards and generated text the reader touched are always included.
+// Endpoints are { line: rendered line, n, exact }. Matched endpoints cut the
+// window at the chosen characters. A selection of whole lines as seen (each
+// end at the visible edge of its line, or in content that can't be matched)
+// opens those raw lines, markup included. An endpoint that can't be matched
+// widens the window to the nearest matched neighbour, so cards and generated
+// text the reader touched are always included.
 export function revisionWindow(index, a, b) {
     const { raw, lines, marks } = index, whole = { start: 0, end: raw.length, from: 0, to: 0 };
     if (!a || !b || !lines.length) return whole;
     let first = a.exact ? index.lineOf(a.line) : null, last = b.exact ? index.lineOf(b.line) : null;
     let from = first ? index.place(a.line, a.n) : null, to = last ? index.place(b.line, b.n, true) : null;
+    const head = from == null ? null : index.place(a.line, 0), tail = to == null ? null : index.place(b.line, Infinity, true);
+    const lineEdges = (from == null || head != null && from <= head) && (to == null || tail != null && to >= tail);
+    let cutStart = !lineEdges && from != null, cutEnd = !lineEdges && to != null;
     if (!first) {
         let p = null;
         for (let j = a.line - 1; j >= 0 && !p; j--) p = index.lineOf(j);
@@ -133,16 +139,25 @@ export function revisionWindow(index, a, b) {
     let s = first.index, e = last.index;
     while (s < e && !raw.slice(lines[s].start, lines[s].end).trim()) s++;
     while (e > s && !raw.slice(lines[e].start, lines[e].end).trim()) e--;
-    let start = lines[s].start, end = lines[e].end;
+    if (cutStart && cutEnd && from >= to) cutStart = cutEnd = false;
+    let start = cutStart ? from : lines[s].start, end = cutEnd ? to : lines[e].end;
     const owner = n => lines.find(l => l.start <= n && n < l.after) || lines.at(-1);
-    // Never cut a tag block, comment or fence in half.
+    // Never cut a tag block, comment or fence in half. A cut at a character
+    // moves only to the edge of that block; a line edge stays a line edge.
     for (let moved = true; moved;) {
         moved = false;
         for (const [x, y] of marks) {
-            if (x < start && start < y) { start = owner(x).start; moved = true; }
-            if (x < end && end < y) { end = owner(y - 1).end; moved = true; }
+            if (x < start && start < y) { start = cutStart ? x : owner(x).start; moved = true; }
+            if (x < end && end < y) { end = cutEnd ? y : owner(y - 1).end; moved = true; }
         }
     }
+    // A cut right beside emphasis markers takes them in when that closes a
+    // pair left open inside the window: 「段**重点」 opens as 「段**重点**」.
+    const unpaired = mark => (raw.slice(start, end).match(/\*+|~~/g) || []).filter(run => run === mark).length % 2 === 1;
+    const after = cutEnd && /^(?:\*+|~~)/.exec(raw.slice(end));
+    if (after && unpaired(after[0])) end += after[0].length;
+    const before = cutStart && /(?:\*+|~~)$/.exec(raw.slice(0, start));
+    if (before && unpaired(before[0])) start -= before[0].length;
     if (from == null || from < start || from > end) from = start;
     if (to == null || to < from || to > end) to = from;
     return { start, end, from, to };
@@ -158,8 +173,9 @@ export function revisionDraft(raw, { start, end }) {
 export function revisionText({ head, body, tail, source }) {
     let middle = body === lf(source) ? source
         : /\r\n/.test(source) && !/\r(?!\n)|(?<!\r)\n/.test(source) ? body.replace(/\n/g, '\r\n') : body;
-    // Clearing the editor deletes those lines together with one separator.
-    if (!middle.trim() && (head || tail)) {
+    // Clearing a window of whole lines deletes them together with one
+    // separator; clearing part of a line leaves the line break alone.
+    if (!middle.trim() && (head || tail) && (!head || /[\r\n]$/.test(head)) && (!tail || /^[\r\n]/.test(tail))) {
         middle = '';
         tail = tail.replace(/^(?:\r\n?|\n)+/, '');
         if (!tail) head = head.replace(/(?:\r\n?|\n)+$/, '');

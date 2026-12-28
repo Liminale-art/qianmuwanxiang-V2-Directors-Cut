@@ -22,11 +22,27 @@ test('ambiguous, hidden-duplicate and display-rewritten lines are never guessed'
     assert.equal(build('起\n同文\n承\n转\n同文\n合').lineOf(4).index, 4);
 });
 
-test('a selection across paragraphs opens exactly those raw lines, markup included, with the selection kept', () => {
+test('a selection opens exactly the chosen characters; whole lines as seen open the raw lines with their markup', () => {
     const raw = '第一段\n\n第二段**重点**\n\n第三段\n\n第四段';
-    const w = slice(build(raw, '第一段\n第二段重点\n第三段\n第四段'), at(1, 1), at(2, 2));
-    assert.equal(w.text, '第二段**重点**\n\n第三段');
-    assert.equal(w.picked, '二段**重点**\n\n第三');
+    const index = build(raw, '第一段\n第二段重点\n第三段\n第四段');
+    // Across paragraphs, cut at both characters.
+    const w = slice(index, at(1, 1), at(2, 2));
+    assert.equal(w.text, '二段**重点**\n\n第三');
+    assert.equal(w.picked, w.text);
+    // Inside one paragraph: only those words, emphasis markers left outside.
+    assert.equal(slice(index, at(1, 3), at(1, 5)).text, '重点');
+    assert.equal(slice(index, at(1, 1), at(1, 4)).text, '二段**重');
+    // A whole paragraph, as seen: the whole raw line, both markers included.
+    assert.equal(slice(index, at(1, 0), at(1, 5)).text, '第二段**重点**');
+    assert.equal(slice(index, at(0, 0), at(1, 5)).text, '第一段\n\n第二段**重点**');
+    // Reaching only one line edge is still a cut at the characters; markers
+    // right at a cut come along only to close a pair opened inside.
+    assert.equal(slice(index, at(1, 2), at(1, 5)).text, '段**重点**');
+    assert.equal(slice(index, at(0, 0), at(1, 2)).text, '第一段\n\n第二');
+    const bold = build('甲**重点**乙 *轻声*', '甲重点乙 轻声');
+    assert.equal(slice(bold, at(0, 1), at(0, 4)).text, '**重点**乙');
+    assert.equal(slice(bold, at(0, 1), at(0, 3)).text, '重点');
+    assert.equal(slice(bold, at(0, 2), at(0, 7)).text, '点**乙 *轻声*');
 });
 
 test('an endpoint in a card or generated text widens to the nearest matched neighbour', () => {
@@ -37,8 +53,11 @@ test('an endpoint in a card or generated text widens to the nearest matched neig
     assert.equal(w.from, w.start);
     // A skipped element at the start: { line: next rendered line, exact: false }.
     assert.equal(slice(index, { line: 2, exact: false }, at(3, 3)).text, '<status>HP 10</status>\n正文一\n正文二');
+    // The matched end still cuts at its character.
+    assert.equal(slice(index, { line: 2, exact: false }, at(3, 1)).text, '<status>HP 10</status>\n正文一\n正');
     // Nothing matched at all on one side: run to the edge of the message.
     assert.equal(slice(index, at(3, 0), { line: 4, exact: false }).text, '正文二\n结尾');
+    assert.equal(slice(index, at(3, 1), { line: 4, exact: false }).text, '文二\n结尾');
 });
 
 test('a window never cuts a multi-line tag block, and blank edge lines are left outside', () => {
@@ -61,6 +80,9 @@ test('saving keeps untouched bytes, restores CRLF in an edited CRLF window, and 
     assert.equal(revisionText({ ...revisionDraft(text, { start: 4, end: 6 }), body: '' }), 'P1\n\nP3');
     assert.equal(revisionText({ ...revisionDraft(text, { start: 8, end: 10 }), body: ' ' }), 'P1\n\nP2');
     assert.equal(revisionText({ ...revisionDraft(text, { start: 0, end: 2 }), body: '' }), 'P2\n\nP3');
+    // Clearing part of a line removes only those characters.
+    assert.equal(revisionText({ ...revisionDraft(text, { start: 5, end: 6 }), body: '' }), 'P1\n\nP\n\nP3');
+    assert.equal(revisionText({ ...revisionDraft(text, { start: 4, end: 5 }), body: '' }), 'P1\n\n2\n\nP3');
 });
 
 test('markup is tinted, not locked: tags, macros, comments and markers are marked spans', () => {

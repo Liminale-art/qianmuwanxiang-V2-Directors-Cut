@@ -35,10 +35,13 @@ export function checkRevisionTransform(context, message, floor, before, next, re
 
 async function readChat({ target, integrity }, context) {
     const group = target.kind === 'group';
+    // The name is looked up by avatar: the confirming read can run after the
+    // reader has moved to another character.
+    const name = context.characters?.find(c => c?.avatar === target.avatar)?.name;
     const response = await fetch(group ? '/api/chats/group/get' : '/api/chats/get', {
         method: 'POST', headers: context.getRequestHeaders(), cache: 'no-store',
         body: JSON.stringify(group ? { id: target.chatId } : { file_name: target.chatId,
-            avatar_url: target.avatar, ch_name: context.characters[context.characterId].name }),
+            avatar_url: target.avatar, ch_name: name }),
         signal: AbortSignal.timeout(12000),
     });
     if (!response.ok) throw Error();
@@ -58,6 +61,11 @@ export function openRevisionSession(options, floor, {
     const scope = captureCurrentChatSource({ getContext, epoch: () => Number(!isCurrent()) });
     const swipe = message.swipe_id, replies = message.swipes, initial = replies?.slice();
     const account = Promise.resolve(resolveNamespace()).catch(() => null);
+    // The host modules are already loaded by ST; asking for them while the
+    // reader edits keeps that lookup out of the save.
+    let hosting = null;
+    const hostModules = () => hosting ??= Promise.resolve().then(loadHost).catch(error => { hosting = null; throw error; });
+    hostModules().catch(() => {});
     let current = original, busy = false, closed = false, uncertain = false;
 
     function check(expected, host, writing = false) {
@@ -83,14 +91,16 @@ export function openRevisionSession(options, floor, {
         message.mes = value;
         if (replies) replies[swipe] = value;
     }
-    // Resolves to the text actually saved, after macro substitution. Undo
-    // writes the original back verbatim.
+    // Resolves once the host has taken the save: { text } is what was saved,
+    // after macro substitution; undo writes the original back verbatim.
+    // `confirmed` settles after the saved file has been read back. It rejects
+    // with code 'unknown' when that floor isn't on the server as sent.
     async function commit(draft, { verbatim = false } = {}) {
         if (busy || uncertain) stop('请先核对上次保存结果');
-        if (draft === current) return current;
+        if (draft === current) return { text: current, confirmed: Promise.resolve() };
         check(current);
         busy = true;
-        let next = draft;
+        let next = draft, confirmed = Promise.resolve();
         const before = current, tainted = context.chatMetadata.tainted;
         const rows = context.chat.slice();
         const types = context.eventTypes || context.event_types;
@@ -100,15 +110,14 @@ export function openRevisionSession(options, floor, {
             check(expected, host, writing);
         };
         async function run() {
-            const [host, regex] = await loadHost();
+            const [host, regex] = await hostModules();
             ensure(before, host, true);
             if (!types?.MESSAGE_EDITED || !types.MESSAGE_UPDATED) native();
             if (!verbatim) next = substituteRevision(host, context, draft);
             if (next === before) return;
             checkRevisionTransform(context, message, floor, before, next, regex);
-            await owner();
-            ensure(before, host, true);
-            const disk = await read(scope, context);
+            // Two independent reads: the account and the chat file on disk.
+            const [, disk] = await Promise.all([owner(), read(scope, context)]);
             ensure(before, host, true);
             // ST saves the chat as a unit. Refuse a stale tab even when only a
             // different floor changed on the server.
@@ -125,19 +134,25 @@ export function openRevisionSession(options, floor, {
             await owner();
             ensure(next, host, true);
             if (disk.some((row, i) => i !== floor && !sameReplies(row, context.chat[i]))) changed();
+            const expected = { mes: message.mes, swipe_id: message.swipe_id, swipes: message.swipes?.slice() };
             sent = true;
             await context.saveChat();
             ensure(next, host);
-            const saved = await read(scope, context);
-            ensure(next, host);
-            if (saved.length !== disk.length || saved.some((row, i) => !sameReplies(row, context.chat[i]))) changed();
             current = next;
+            // ST reports its own save failures and can skip a save silently;
+            // reading the file back catches the silent case without making
+            // the reader wait for it. Later saves may add floors, so only
+            // this floor is compared, and a newer edit of it supersedes ours.
+            confirmed = read(scope, context).then(saved => {
+                if (!sameReplies(saved[floor], expected) && sameReplies(message, expected)) throw Error();
+            }).catch(() => { uncertain = true; stop('保存未确认，请复制本层正文后重新打开聊天核对', 'unknown'); });
+            confirmed.catch(() => {});
         }
         try {
             await Promise.race([run(), new Promise((_, reject) => {
                 timer = setTimeout(() => { expired = true; reject(Error()); }, timeout);
             })]);
-            return current;
+            return { text: current, confirmed };
         } catch (error) {
             // Never overwrite a competing edit or replay a save with no receipt.
             // Keep both versions in the editor even if the host call timed out.

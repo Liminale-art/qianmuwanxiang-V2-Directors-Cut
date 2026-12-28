@@ -379,7 +379,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.750';
+const VERSION = '1.59.751';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -5054,7 +5054,7 @@ function proseLayoutSettings() {
   layout.justify = Boolean(layout.justify);
   layout.dropCap = Boolean(layout.dropCap);
   layout.minimal = Boolean(layout.minimal);
-  layout.selectionRevision = layout.selectionRevision !== false;
+  layout.selectionRevision = Boolean(layout.selectionRevision);
   layout.updatedAt = Math.max(0, Number(layout.updatedAt) || 0);
   delete layout.sidePadding;
   // 引用字号、引用字重没设过时跟正文一致，观感不变。
@@ -5591,14 +5591,12 @@ function floorProseLayoutMarkup() {
   };
   const paired = PROSE_LAYOUT_CONTROLS.filter((spec) => spec.pair);
   const controls = `<div class="sd-prose-pair">${paired.map(control).join('')}</div>${PROSE_LAYOUT_CONTROLS.filter((spec) => !spec.pair).map(control).join('')}`;
+  const check = (key, label) => `<label><input type="checkbox" data-prose-toggle="${key}" ${layout[key] ? 'checked' : ''}><span>${label}</span></label>`;
+  // 一排常用开关加「更多」，其余收在下方，每次打开工具包都是收着的。
   return `<div class="sd-prose-checks">
-      <label><input type="checkbox" data-prose-toggle="active" ${layout.active ? 'checked' : ''}><span>开启排版</span></label>
-      <label><input type="checkbox" data-prose-toggle="justify" ${layout.justify ? 'checked' : ''}><span>两端对齐</span></label>
-      <label><input type="checkbox" data-prose-toggle="dropCap" ${layout.dropCap ? 'checked' : ''}><span>首字下沉</span></label>
-      <label class="sd-prose-check-wide"><input type="checkbox" data-prose-toggle="splitBreaks" ${layout.splitBreaks ? 'checked' : ''}><span>换行整理为段落</span></label>
-      <label><input type="checkbox" data-prose-toggle="minimal" ${layout.minimal ? 'checked' : ''}><span>极简阅读</span></label>
-      <label class="sd-prose-check-wide"><input type="checkbox" data-prose-toggle="selectionRevision" ${layout.selectionRevision ? 'checked' : ''}><span>选字修订</span></label>
-      ${chatRedact.toggleMarkup()}
+      ${check('active', '开启排版')}${check('justify', '两端对齐')}${chatRedact.toggleMarkup()}
+      <button type="button" class="sd-prose-more" data-prose-more aria-expanded="false" aria-controls="sd-prose-more-list" aria-label="更多排版开关" title="更多"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></button>
+      <div class="sd-prose-more-list" id="sd-prose-more-list" inert><div><div>${check('minimal', '极简阅读')}${check('selectionRevision', '正文修订')}${check('dropCap', '首字下沉')}${check('splitBreaks', '换行为段落')}</div></div></div>
     </div>
     <div class="qm-font-entry"><small data-font-library-summary>当前：沿用原生字体</small><button type="button" data-font-library>字库</button></div>
     <div class="sd-prose-controls">${controls}</div>`;
@@ -5808,7 +5806,14 @@ function openFloorNavigator(initialView = floorNavigatorView) {
     layout[control.dataset.proseToggle] = Boolean(control.checked);
     applyProseLayout(control.dataset.proseToggle === 'splitBreaks' || control.dataset.proseToggle === 'active');
     persistProseLayout();
+    if (control.dataset.proseToggle === 'selectionRevision') proseFloorTools.refreshCollection(document.getElementById('chat'));
   }));
+  root.querySelector('[data-prose-more]')?.addEventListener('click', (event) => {
+    const open = event.currentTarget.getAttribute('aria-expanded') !== 'true', list = root.querySelector('.sd-prose-more-list');
+    event.currentTarget.setAttribute('aria-expanded', String(open));
+    list?.classList.toggle('is-open', open);
+    if (list) list.inert = !open;
+  });
 }
 
 async function runQuickWheelCommand(id) {

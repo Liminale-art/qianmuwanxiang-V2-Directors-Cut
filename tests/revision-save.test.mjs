@@ -22,7 +22,9 @@ function fixture() {
 test('only current swipe changes, editor lifecycle precedes one save and a checked undo', async () => {
     const { context, message, events, open, state } = fixture();
     const s = open();
-    await s.commit('修订');
+    const saved = await s.commit('修订');
+    assert.equal(saved.text, '修订');
+    await saved.confirmed;
     assert.deepEqual(events, ['edit1', 'draw1', 'update1', 'save']);
     assert.equal(context.chatMetadata.tainted, true);
     assert.deepEqual(message.swipes, ['备选', '修订']);
@@ -66,7 +68,7 @@ test('an editing listener cannot introduce an unreviewed change or trigger our s
     assert.deepEqual(f.events, []);
 });
 for (const [kind, save] of Object.entries({
-    skipped: async () => {}, rejected: async () => { throw Error(); }, timeout: () => new Promise(() => {}),
+    rejected: async () => { throw Error(); }, timeout: () => new Promise(() => {}),
 })) test('uncertain ' + kind + ' save retains original and cannot be replayed', async () => {
     const f = fixture(), s = f.open();
     f.context.saveChat = save;
@@ -77,15 +79,40 @@ for (const [kind, save] of Object.entries({
     assert.deepEqual(f.message.swipes, ['备选', '原文']);
     await assert.rejects(s.commit('重试'));
 });
+test('a silently skipped save is caught by the read-back after the save returns, and blocks a replay', async () => {
+    const f = fixture(), s = f.open();
+    f.context.saveChat = async () => { f.events.push('save'); };
+    const saved = await s.commit('草稿');
+    assert.equal(saved.text, '草稿');
+    await assert.rejects(saved.confirmed, { code: 'unknown' });
+    assert.equal(f.state.disk[1].mes, '原文');
+    await assert.rejects(s.commit('重试'));
+});
+test('a newer edit of the floor supersedes the read-back', async () => {
+    const f = fixture();
+    let release;
+    const disk = new Promise(done => { release = done; });
+    const session = openRevisionSession({ getContext: () => f.context, isCurrent: () => true,
+        resolveNamespace: async () => 'a' }, 1, {
+        loadHost: async () => [f.host, { getRegexScripts: () => [] }], timeout: 70,
+        read: () => f.events.includes('save') ? disk : structuredClone(f.state.disk),
+    });
+    f.context.saveChat = async () => { f.events.push('save'); };
+    const saved = await session.commit('一稿');
+    f.message.mes = '别处又改';
+    release(structuredClone(f.state.disk));
+    await saved.confirmed;
+    session.close();
+});
 test('macros are filled in on save like the host edit; bias and floor-0 macros stay with native editing', async () => {
     const f = fixture(), s = f.open();
-    assert.equal(await s.commit('你好，{{user}}'), '你好，阿纨');
+    assert.equal((await s.commit('你好，{{user}}')).text, '你好，阿纨');
     assert.equal(f.state.disk[1].mes, '你好，阿纨');
     // Undo writes the original back verbatim, even when it holds a macro.
     assert.equal(substituteRevision(f.host, {}, '{{user}}'), '阿纨');
     await assert.rejects(s.commit('{{bias "轻声"}}就好'), { code: 'native' });
     assert.equal(f.state.disk[1].mes, '你好，阿纨');
-    assert.equal(await s.commit(s.original, { verbatim: true }), '原文');
+    assert.equal((await s.commit(s.original, { verbatim: true })).text, '原文');
     assert.throws(() => checkRevisionTransform({}, {}, 0, '开场', '{{char}}', { getRegexScripts: () => [] }), { code: 'native' });
     assert.throws(() => substituteRevision({}, {}, 'a'), { code: 'native' });
     s.close();

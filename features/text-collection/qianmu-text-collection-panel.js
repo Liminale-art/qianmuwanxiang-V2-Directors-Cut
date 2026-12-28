@@ -548,6 +548,7 @@ export function createTextCollectionPanel({parent, collection, isCurrent, copyTe
         startEditor(false);
         if (immediate) {
             await save();
+            if (!draft) selection.onSaved?.();
             if (!captureCurrent() || requestedOpening !== opening) return false;
             // Only a failed save exposes the retained draft for retry. Reuse
             // the existing receipt reconciliation, never resubmit on navigation.

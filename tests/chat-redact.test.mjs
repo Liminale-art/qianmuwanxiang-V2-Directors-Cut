@@ -88,11 +88,13 @@ test('排版不因打码重排：只是包进／拆出遮罩的变动跳过，�
     assert.equal(changedProseRoots([{target: p, addedNodes: [], removedNodes: [text]}], layout).size, 1, '只动文字也照旧');
 });
 
-test('入口与工具包：三列三排，换行整理与选字修订各占两格，打码在末格', () => {
+test('入口与工具包：开启排版、两端对齐、打码一排加「更多」，其余四格收在更多里且默认收起', () => {
     const index = readFileSync(new URL('../index.js', import.meta.url), 'utf8');
-    assert.match(index, /<label class="sd-prose-check-wide"><input type="checkbox" data-prose-toggle="splitBreaks"[^\n]*<span>换行整理为段落<\/span><\/label>\n\s*<label><input type="checkbox" data-prose-toggle="minimal"[^\n]*<span>极简阅读<\/span><\/label>\n\s*<label class="sd-prose-check-wide"><input type="checkbox" data-prose-toggle="selectionRevision"[^\n]*<span>选字修订<\/span><\/label>\n\s*\$\{chatRedact\.toggleMarkup\(\)\}/);
+    assert.match(index, /\$\{check\('active', '开启排版'\)\}\$\{check\('justify', '两端对齐'\)\}\$\{chatRedact\.toggleMarkup\(\)\}\n\s*<button type="button" class="sd-prose-more" data-prose-more aria-expanded="false"/);
+    assert.match(index, /<div class="sd-prose-more-list" id="sd-prose-more-list" inert><div><div>\$\{check\('minimal', '极简阅读'\)\}\$\{check\('selectionRevision', '正文修订'\)\}\$\{check\('dropCap', '首字下沉'\)\}\$\{check\('splitBreaks', '换行为段落'\)\}/);
     assert.match(index, /function applyProseLayout\(refreshBreaks = true\) \{\n {2}chatRedact\.apply\(\);/);
     const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
-    assert.match(css, /#story-director-floor-nav \.sd-prose-checks \{ display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
-    assert.match(css, /\.sd-prose-checks \.sd-prose-check-wide \{ grid-column: span 2; \}/);
+    assert.match(css, /#story-director-floor-nav \.sd-prose-checks \{ --sd-prose-check-gap: 8px; display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\) var\(--qm-size-control\);/);
+    assert.match(css, /\.sd-prose-more-list \{ grid-column: 1 \/ -1; display: grid; grid-template-rows: 0fr;/);
+    assert.match(css, /\.sd-prose-more-list\.is-open \{ grid-template-rows: 1fr; \}/);
 });

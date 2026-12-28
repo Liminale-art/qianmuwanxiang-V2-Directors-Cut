@@ -1,17 +1,20 @@
 ﻿import { qianmuIconElement } from '../../qianmu-icon-renderer.js?v=1.59.478';
 
-const ICON = 'qm-regular-pencil-simple';
+const ICON = 'qm-regular-pencil-simple', HEART = 'qm-signature-bookmarks';
 const SETTLE = 160, TOUCH_SETTLE = 420;
 const elementOf = node => node?.nodeType === 1 ? node : node?.parentElement;
 
 // Keep the editor, text index and host imports off the chat rendering path.
-// The chip is one button near the selection end: platform menus and other
-// selection tools sit above a selection, so it goes below, and moves if the
-// spot is already taken.
+// The chip sits near the selection end: platform menus and other selection
+// tools sit above a selection, so it goes below, and moves if the spot is
+// already taken. It holds 修订 and, on floors that can be collected, 收藏.
+// options.collection: { can(element), save(element, text) }.
 export function createRevisionFloor(options) {
     let root, frozen, active, pending = false, chip = null, release = null, held = null;
     let pointer = false, timer = 0, frame = 0, events = null;
-    const enabled = () => options.assistantSettings?.()?.proseLayout?.selectionRevision !== false;
+    // 「正文修订」 on the 排版 page: off removes both the floor icon and the chip.
+    const enabled = () => options.assistantSettings?.()?.proseLayout?.selectionRevision === true;
+    const collectable = element => { try { return options.collection?.can?.(element) === true; } catch { return false; } };
     const view = () => root?.ownerDocument?.defaultView || globalThis;
 
     function selected() {
@@ -43,22 +46,29 @@ export function createRevisionFloor(options) {
         if (chip && held?.element === found.element) { held = found; return place(); }
         hide();
         const doc = root.ownerDocument;
-        chip = doc.createElement('button');
-        chip.type = 'button';
+        chip = doc.createElement('div');
         chip.className = 'qm-revision-chip';
-        chip.title = '修订';
-        chip.setAttribute('aria-label', '修订所选文字');
+        chip.setAttribute('role', 'group');
+        chip.setAttribute('aria-label', '所选文字');
         chip.setAttribute('data-qianmu-transient', '');
-        const icon = qianmuIconElement(ICON, { document: doc });
-        if (icon) chip.append(icon); else chip.textContent = '修订';
+        const action = (label, title, glyph, run) => {
+            const button = doc.createElement('button');
+            button.type = 'button';
+            button.title = title;
+            button.setAttribute('aria-label', label);
+            if (glyph) button.append(glyph); else button.textContent = title;
+            button.addEventListener('click', () => {
+                const now = selected() || held;
+                hide();
+                if (now) run(now);
+            });
+            chip.append(button);
+        };
+        action('修订所选文字', '修订', qianmuIconElement(ICON, { document: doc }), now => launch(now.element, now.range.cloneRange()));
+        if (collectable(found.element)) action('收藏所选文字', '收藏', qianmuIconElement(HEART, { document: doc }), now => collect(now));
         chip.style.visibility = 'hidden';
         // Keep the reader's selection: a press on the chip must not collapse it.
         chip.addEventListener('pointerdown', e => e.preventDefault());
-        chip.addEventListener('click', () => {
-            const now = selected() || held;
-            hide();
-            if (now) launch(now.element, now.range.cloneRange());
-        });
         doc.body.append(chip);
         release = options.mountPortal?.(chip) || null;
         held = found;
@@ -153,6 +163,19 @@ export function createRevisionFloor(options) {
         frozen = null;
         launch(button.closest('.mes'), range);
     }
+    // One tap keeps the selected words as a 选段 in 正文收藏. The text is the
+    // selection as the reader sees it, taken at the tap.
+    async function collect({ element, range }) {
+        const selection = element.ownerDocument.getSelection();
+        const text = (selection?.rangeCount && selection.getRangeAt(0).intersectsNode(element) ? selection.toString() : range.toString()).trim();
+        if (!text || !collectable(element)) return;
+        selection?.removeAllRanges();
+        try {
+            if (await options.collection.save(element, text) === true) options.notify?.('已收藏', 'success');
+        } catch {
+            options.notify?.('收藏未能完成，请重试。', 'warning');
+        }
+    }
     async function launch(element, range) {
         const id = element?.getAttribute('mesid');
         if (pending || !options.isCurrent() || !/^\d+$/.test(id || '')) return;
@@ -196,8 +219,20 @@ export function createRevisionFloor(options) {
             listen();
         }
         const prefix = Number.isSafeInteger(id) ? '.mes[mesid="' + id + '"] ' : '.mes ';
+        if (!enabled()) {
+            hide();
+            root.querySelectorAll(prefix + '.qm-revision-entry').forEach(b => b.remove());
+            return;
+        }
         for (const bar of root.querySelectorAll(prefix + '.mes_buttons')) {
-            if (bar.querySelector('.qm-revision-entry')) continue;
+            // Right before the collection heart. The heart can arrive after this
+            // icon (another refresh path), so an existing icon is moved up to it.
+            const heart = [...bar.children].find(child => child.matches('.qm-collection-star'));
+            const placed = bar.querySelector('.qm-revision-entry');
+            if (placed) {
+                if (heart && placed.nextElementSibling !== heart) heart.before(placed);
+                continue;
+            }
             const native = bar.querySelector('.mes_edit');
             if (!native) continue;
             const doc = bar.ownerDocument, button = doc.createElement('button');
@@ -207,7 +242,8 @@ export function createRevisionFloor(options) {
             button.setAttribute('aria-label', '修订本层正文');
             const icon = qianmuIconElement(ICON, { document: doc });
             if (icon) button.append(icon); else button.textContent = '修订';
-            native.before(button);
+            // Without a heart, right after ST's own edit icon.
+            if (heart) heart.before(button); else native.after(button);
         }
     }
     return { refresh, dispose };

@@ -14,8 +14,9 @@ export function createProseFloorTools(options){
   let renames=null;const bindRenames=()=>{renames??=createProseAssistantRenameCoordinator(options);renames.refresh();};
   const assistant=createProseAssistantFloorTools({...options,assistantHistoryFactory:async input=>{await renames?.settled(input.source);return options.assistantHistoryFactory?options.assistantHistoryFactory(input):(await loadLocalChunk('./qianmu-prose-assistant-native.js?v=1.59.414')).openNativeProseAssistantHistory(input);},assistantConversationFactory:async input=>{await renames?.settled(input.source);return options.assistantConversationFactory?options.assistantConversationFactory(input):(await loadLocalChunk('./qianmu-prose-assistant-conversations.js')).openProseAssistantConversations(input);}});
   let hive=null,disposed=false,stopPreload=null,collection=null;
-  const revision=createRevisionFloor(options);
   const collectionHost=()=>collection??=createTextCollectionHost(options);
+  // The selection chip offers 收藏 wherever the floor itself shows the heart.
+  const revision=createRevisionFloor({...options,collection:{can:element=>collectionHost().canCollect(element),save:(element,text)=>collectionHost().collectSelection(element,text)}});
   return Object.freeze({openAssistant:()=>assistant.openAssistant(),
     openCollection:()=>{const opening=collectionHost().open();options.pending?.('正文收藏','正在读取收藏…',opening);return opening;},
     exportCollection:button=>collectionHost().exportBackup(button),

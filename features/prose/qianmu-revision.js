@@ -14,6 +14,9 @@ export function openRevision(options) {
     const prose = element.querySelector('.mes_text'), chat = element.closest('#chat');
     const top = chat?.scrollTop ?? 0, session = openRevisionSession(options, floor);
     const target = options.getContext().chat[floor], original = session.original;
+    // A pointer that types on a hardware keyboard: there a text field can take
+    // focus at once. On touch screens focus would raise the soft keyboard.
+    const desk = () => Boolean(win.matchMedia?.('(hover: hover) and (pointer: fine)').matches);
     let scope = { start: 0, end: original.length, from: 0, to: 0 };
     if (range && prose) {
         const dom = revisionDOM(prose), decoder = doc.createElement('textarea');
@@ -28,7 +31,7 @@ export function openRevision(options) {
     let draft = first, current = original;
     const lifetime = new AbortController(), signal = lifetime.signal, history = [];
     let mode = 'edit', closed = false, busy = false, uncertain = false, typing = false, discard = false;
-    let saves = 0, nativeNeeded = false, query = '', replacement = '', hits = [], picked = new Set(), shown = 0, composing = false;
+    let nativeNeeded = false, query = '', replacement = '', hits = [], picked = new Set(), shown = 0, composing = false;
     let release = null;
 
     function node(tag, parent, className, text) {
@@ -58,9 +61,19 @@ export function openRevision(options) {
 
     const modal = node('dialog', null, 'qm-revision');
     modal.setAttribute('aria-label', '修订第 ' + floor + ' 层');
+    modal.tabIndex = -1;
+    // The editor reads like the floor itself: same face, size, line height
+    // and tracking as the rendered prose, with or without the layout on.
+    const paragraph = prose && (prose.querySelector(':scope > p, .sd-prose-run > p, .sd-prose-run') || prose);
+    if (paragraph) {
+        const look = win.getComputedStyle(paragraph), size = parseFloat(look.fontSize), leading = parseFloat(look.lineHeight);
+        if (look.fontFamily) modal.style.setProperty('--rev-text-font', look.fontFamily);
+        if (size > 0) modal.style.setProperty('--rev-text-size', size + 'px');
+        if (size > 0 && leading > 0) modal.style.setProperty('--rev-text-leading', String(Math.round(leading / size * 100) / 100));
+        if (look.letterSpacing && look.letterSpacing !== 'normal') modal.style.setProperty('--rev-text-tracking', look.letterSpacing);
+    }
     const head = node('header', modal, 'rev-head');
     node('h2', head, 'rev-title', '修订');
-    node('span', head, 'rev-floor', '#' + floor);
     const modes = node('div', head, 'rev-modes');
     modes.setAttribute('role', 'tablist');
     modes.setAttribute('aria-label', '修订方式');
@@ -111,9 +124,8 @@ export function openRevision(options) {
     const status = node('p', foot, 'rev-status');
     status.setAttribute('role', 'status');
     const native = action(foot, '转原生编辑', () => openNative(), 'rev-native');
-    const secondary = icon(foot, UNDO, '撤销', () => secondaryAction(), 'rev-icon');
+    const secondary = icon(foot, UNDO, '撤销', () => undo(), 'rev-icon');
     const primary = icon(foot, SAVE, '保存', () => primaryAction(), 'rev-primary');
-    let second = 'undo';
     // Icon buttons keep their name in aria-label and the tooltip.
     function label(el, name, text) {
         if (el.dataset.icon !== name) {
@@ -159,16 +171,14 @@ export function openRevision(options) {
         }
         return null;
     }
-    // Bring the caret into the editor's scroll area; on open, park it a
-    // third of the way down so the lines before it stay visible.
-    function reveal(opening = false) {
+    // Bring the caret into the editor's scroll area.
+    function reveal() {
         const at = rectAt(editor.selectionEnd), box = frame.getBoundingClientRect();
         if (!at) return;
         const style = win.getComputedStyle(mirror), line = parseFloat(style.lineHeight) || at.height || 24;
         // Keep the line box plus the editor's own padding in view.
         const y = at.top - box.top + frame.scrollTop - (line - at.height) / 2, below = line + (parseFloat(style.paddingBottom) || 0);
-        if (opening) frame.scrollTop = Math.max(0, y - frame.clientHeight / 3);
-        else if (y < frame.scrollTop) frame.scrollTop = Math.max(0, y - (parseFloat(style.paddingTop) || 0));
+        if (y < frame.scrollTop) frame.scrollTop = Math.max(0, y - (parseFloat(style.paddingTop) || 0));
         else if (y + below > frame.scrollTop + frame.clientHeight) frame.scrollTop = y + below - frame.clientHeight;
     }
     function load(next, from = 0, to = from) {
@@ -193,20 +203,13 @@ export function openRevision(options) {
             primary.disabled = false;
             return;
         }
-        // After a save, the same arrow takes the floor back to the original.
-        second = changed || !saves || current === original ? 'undo' : 'revert';
-        label(secondary, UNDO, second === 'undo' ? '撤销' : '撤销本次');
-        secondary.disabled = second === 'undo' && !history.length;
+        secondary.disabled = !history.length;
         label(primary, SAVE, '保存');
         primary.disabled = !changed;
     }
     function primaryAction() {
         if (uncertain) return copyDraft();
         if (dirty()) save();
-    }
-    function secondaryAction() {
-        if (second === 'revert') return save(true);
-        undo();
     }
     function undo() {
         const step = history.pop();
@@ -218,28 +221,24 @@ export function openRevision(options) {
         render();
     }
 
-    async function save(revert = false) {
+    // A save the host has taken closes the panel; the floor already shows the
+    // new text. The file is read back afterwards, and only a miss is reported.
+    async function save() {
         if (busy || uncertain) return;
         sync();
-        const next = revert ? original : text();
-        if (!revert && !next.trim()) return notice('请至少保留一段正文');
+        const next = text();
+        if (!next.trim()) return notice('请至少保留一段正文');
         busy = true;
         typing = false;
         modal.setAttribute('aria-busy', 'true');
         body.inert = true;
-        notice(revert ? '正在撤销…' : '正在保存…');
+        notice('正在保存…');
         try {
-            const before = current, written = await session.commit(next, { verbatim: revert });
+            const { confirmed } = await session.commit(next);
             if (closed) return;
-            nativeNeeded = false;
-            history.length = 0;
-            if (revert) load(first, editor.selectionStart, editor.selectionEnd);
-            // Macros were filled in: show what was really saved.
-            else if (written !== next) load(revisionDraft(written, { start: 0, end: written.length }));
-            current = written;
-            if (written === before) return notice('没有改动');
-            saves++;
-            notice(revert ? '已撤销' : '已保存');
+            busy = false;
+            close();
+            confirmed.catch(error => options.notify?.('第 ' + floor + ' 层' + (error?.message || '修订保存未确认'), 'warning'));
         } catch (error) {
             if (closed) return;
             notice(error?.message || '未能保存');
@@ -247,9 +246,11 @@ export function openRevision(options) {
             else if (error?.code === 'native') nativeNeeded = true;
         } finally {
             busy = false;
-            modal.removeAttribute('aria-busy');
-            body.inert = false;
-            if (!closed) render();
+            if (!closed) {
+                modal.removeAttribute('aria-busy');
+                body.inert = false;
+                render();
+            }
         }
     }
     async function copyDraft() {
@@ -288,18 +289,18 @@ export function openRevision(options) {
         if (next === mode || busy) return;
         sync();
         typing = false;
-        // Keep the dialog from shrinking when the other pane is shorter.
-        modal.style.setProperty('--rev-lock', Math.max(modal.offsetHeight, parseFloat(modal.style.getPropertyValue('--rev-lock')) || 0) + 'px');
+        // Words chosen in the editor (or the short passage it opened on)
+        // become the search.
         if (next === 'replace') {
             const words = editor.value.slice(editor.selectionStart, editor.selectionEnd);
             if (words.trim() && !/[\r\n]/.test(words) && words.length <= 40) find.value = words;
         }
         mode = next;
         render();
-        if (mode === 'replace') {
-            refresh(true);
-            (find.value ? into : find).focus({ preventScroll: true });
-        } else editor.focus({ preventScroll: true });
+        if (mode === 'replace') refresh(true);
+        // The panel takes each pane's own height. Text fields wait for a tap
+        // on touch screens, so switching never raises the soft keyboard.
+        if (mode === 'replace' && desk()) (find.value ? into : find).focus({ preventScroll: true });
     }
     modes.addEventListener('keydown', e => {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -347,8 +348,10 @@ export function openRevision(options) {
             row.setAttribute('aria-pressed', String(picked.has(hit)));
             const sample = node('span', row, 'rev-sample');
             sample.append(left);
-            node('del', sample, null, query);
-            if (replacement) node('ins', sample, null, replacement);
+            // The found words sit on a tint; with a replacement typed, the old
+            // words dim and the new ones follow on the accent tint.
+            node('mark', sample, replacement ? 'rev-word is-old' : 'rev-word', query);
+            if (replacement) node('mark', sample, 'rev-word is-new', replacement);
             sample.append(right);
         }
         if (shown < hits.length) action(list, '显示更多', () => more(draft.head + draft.body + draft.tail), 'rev-more rev-quiet');
@@ -398,9 +401,12 @@ export function openRevision(options) {
     });
     editor.addEventListener('blur', () => { typing = false; });
 
+    // Centred in what is visible; the soft keyboard shrinks that area, so the
+    // caret is brought back into view once the panel has settled.
     function fit() {
         modal.style.setProperty('--rev-height', (viewport?.height ?? win.innerHeight) + 'px');
         modal.style.setProperty('--rev-top', (viewport?.offsetTop || 0) + 'px');
+        if (!closed && doc.activeElement === editor) win.requestAnimationFrame(() => { if (!closed) reveal(); });
     }
     function requestClose() {
         if (busy) return;
@@ -442,7 +448,8 @@ export function openRevision(options) {
     load(first, offset(scope.from), offset(scope.to));
     render();
     modal.showModal();
-    editor.focus({ preventScroll: true });
-    reveal(true);
-    return { close, focus: () => (mode === 'edit' ? editor : find).focus() };
+    // The dialog itself holds focus: Esc and Tab work, and the soft keyboard
+    // stays down until the reader taps the text.
+    modal.focus({ preventScroll: true });
+    return { close, focus: () => modal.focus({ preventScroll: true }) };
 }

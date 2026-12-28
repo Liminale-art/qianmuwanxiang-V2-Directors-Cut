@@ -118,24 +118,42 @@ export function createTextCollectionOwner({resolveNamespace, isCurrent, headers,
         } catch (error) { report(error); return false; }
     }
     // 楼层上的心形：每次都打开选段／全文的选择框（本层已有的收藏列在下面，可逐条删除），从不直接删除。
+    // 选字浮钮的心形：选中的字直接存为一条选段，与选择框里「确认选段」同一条保存路径。
+    async function prepare(request, expectedNamespace, validCapture) {
+        if (transferring) throw busyError();
+        const record = await ensure();
+        if (expectedNamespace && record.namespace !== expectedNamespace) return null;
+        await record.collection.open();
+        if (!record.valid() || request !== action || !validCapture()) return null;
+        if (record.collection.state().needsRefresh) {
+            // Unknown acknowledgement is reconciled only on this explicit
+            // action. Never replay the old write automatically.
+            await record.collection.refresh();
+            if (!record.valid() || request !== action || !validCapture()) return null;
+        }
+        const view = await viewFor(record);
+        if (!record.valid() || request !== action || !validCapture()) return null;
+        return {record, view};
+    }
     async function toggle(input, validCapture = () => true) {
         // Freeze the visible text and names at the explicit click, not after I/O.
         const captured = structuredClone(input), request = ++action, expectedNamespace = active?.namespace;
         try {
-            if (transferring) throw busyError();
-            const record = await ensure();
-            if (expectedNamespace && record.namespace !== expectedNamespace) return false;
-            await record.collection.open();
-            if (!record.valid() || request !== action || !validCapture()) return false;
-            if (record.collection.state().needsRefresh) {
-                // Unknown acknowledgement is reconciled only on this explicit
-                // action. Never replay the old write automatically.
-                await record.collection.refresh();
-                if (!record.valid() || request !== action || !validCapture()) return false;
-            }
-            const view = await viewFor(record);
-            if (!record.valid() || request !== action || !validCapture()) return false;
-            return view.capture.open(captured);
+            const ready = await prepare(request, expectedNamespace, validCapture);
+            return ready ? ready.view.capture.open(captured) : false;
+        } catch (error) { report(error); return false; }
+    }
+    // Resolves true only when the passage was saved. A failed save leaves the
+    // draft in the library editor for retry, as the paragraph picker does.
+    async function collectNow(input, validCapture = () => true) {
+        const captured = structuredClone(input), request = ++action, expectedNamespace = active?.namespace;
+        try {
+            const ready = await prepare(request, expectedNamespace, validCapture);
+            if (!ready) return false;
+            let saved = false;
+            await ready.view.panel.collect(captured, {saveImmediately: true, onSaved: () => { saved = true; },
+                isCurrent: () => ready.record.valid() && request === action && validCapture()});
+            return saved;
         } catch (error) { report(error); return false; }
     }
     function chatChanged() { action++; active?.view?.capture.close(); }
@@ -230,7 +248,7 @@ export function createTextCollectionOwner({resolveNamespace, isCurrent, headers,
         window?.removeEventListener?.('pagehide', dispose);
     }
     window?.addEventListener?.('pagehide', dispose);
-    return Object.freeze({warm, open, toggle, chatChanged, dispose, exportBackup, importBackup, clear, summary,
+    return Object.freeze({warm, open, toggle, collectNow, chatChanged, dispose, exportBackup, importBackup, clear, summary,
         get busy() { return busy(); },
         get disposed() { return disposed; },
         floorItems: () => structuredClone(active?.links || []),

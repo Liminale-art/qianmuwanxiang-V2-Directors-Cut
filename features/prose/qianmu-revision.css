@@ -17,49 +17,66 @@
 #chat .mes_buttons button.qm-revision-entry:focus-visible { opacity: 1; outline: 2px solid currentColor; outline-offset: 1px; }
 #chat .mes_buttons button.qm-revision-entry[aria-busy="true"] { cursor: progress; }
 
-/* 选字浮钮：挂在 body 上、跟随千幕外观的一枚图标按钮。 */
+/* 选字浮钮：挂在 body 上、跟随千幕外观的一条图标按钮（修订，可收藏的楼层再加收藏）。 */
 .qm-revision-chip {
+    --chip-size: var(--qm-size-control);
+    --chip-radius: var(--qm-button-radius, var(--qm-radius-md));
     position: fixed;
     z-index: 2147481900;
     top: 0;
     left: 0;
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    width: var(--qm-size-control);
-    height: var(--qm-size-control);
     margin: 0;
     padding: 0;
     border: 1px solid var(--sd-hairline);
-    border-radius: var(--qm-button-radius, var(--qm-radius-md));
+    border-radius: var(--chip-radius);
     background: var(--sd-sticky-bg);
     color: var(--sd-text);
     box-shadow: var(--qm-shadow-2);
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
     animation: qm-revision-chip-in var(--qm-dur-fast) var(--qm-ease-out);
 }
-.qm-revision-chip > svg { width: var(--qm-size-icon-lg); height: var(--qm-size-icon-lg); pointer-events: none; }
-.qm-revision-chip:hover { background: color-mix(in srgb, var(--sd-accent) 10%, var(--sd-sticky-bg)); }
-.qm-revision-chip:active { transform: scale(.96); }
-.qm-revision-chip:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 2px; }
+.qm-revision-chip > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--chip-size);
+    height: var(--chip-size);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: calc(var(--chip-radius) - 1px);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+.qm-revision-chip > button > svg { width: var(--qm-size-icon-lg); height: var(--qm-size-icon-lg); pointer-events: none; }
+.qm-revision-chip > button:hover { background: color-mix(in srgb, var(--sd-accent) 10%, var(--sd-sticky-bg)); }
+.qm-revision-chip > button:active { transform: scale(.96); }
+.qm-revision-chip > button:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: -2px; }
 .qm-revision-chip[data-qm-theme="editorial"] { border-color: var(--qm-ink); background: var(--qm-bg); }
 .qm-revision-chip[data-qm-theme="glass"] {
-    border-radius: var(--qm-radius-round);
+    --chip-radius: var(--qm-radius-pill);
     background: var(--qm-skin-material);
     backdrop-filter: var(--qm-skin-filter);
     -webkit-backdrop-filter: var(--qm-skin-filter);
 }
+.qm-revision-chip[data-qm-theme="glass"] > button { border-radius: var(--qm-radius-round); }
 @media (pointer: coarse) {
-    .qm-revision-chip { width: var(--qm-size-control-lg); height: var(--qm-size-control-lg); }
+    .qm-revision-chip { --chip-size: var(--qm-size-control-lg); }
 }
 @keyframes qm-revision-chip-in { from { opacity: 0; transform: translateY(var(--qm-space-050)); } }
 
-/* 修订对话框。标题 14、正文 15、按钮与状态 12；一屏只有「保存」一个主操作。 */
+/* 修订对话框：沿用聊天工具包的面板形式。可视区居中，四周留 14（窄屏 10），
+   最宽 540、最高 min(760, 可视高 − 两侧留白)，高度随当前页内容。一屏只有「保存」一个主操作。 */
 .qm-revision {
-    --rev-pad: var(--qm-space-200);
+    /* 工具包已定的面板外边距与内边距（用户确认值 14，不在尺度内）。 */
+    --rev-edge: 14px;
+    --rev-pad: 14px;
     --rev-gap: var(--qm-space-150);
-    --rev-room: calc(var(--rev-height, 100vh) - var(--qm-space-400));
+    --rev-room: min(760px, calc(var(--rev-height, 100vh) - 2 * var(--rev-edge)));
     --rev-ink: color-mix(in srgb, var(--sd-accent) 70%, var(--sd-text));
     /* 经典日间的 muted 对实底只有约 3.9:1，小字混入正文色。 */
     --rev-quiet: color-mix(in srgb, var(--sd-muted) 70%, var(--sd-text));
@@ -72,29 +89,32 @@
     top: calc(var(--rev-top, 0px) + var(--rev-height, 100vh) / 2);
     left: 50%;
     transform: translate(-50%, -50%);
-    /* 编辑区 15px 字约 34 字一行，加上两侧内边距。 */
-    width: min(600px, calc(100vw - var(--qm-space-300)));
+    width: min(540px, calc(100vw - 2 * var(--rev-edge)));
     max-width: none;
     max-height: var(--rev-room);
-    min-height: min(var(--rev-lock, 0px), var(--rev-room));
     margin: 0;
     padding: 0;
     overflow: hidden;
-    border: 1px solid var(--sd-hairline);
-    border-radius: var(--qm-card-radius, var(--qm-radius-lg));
-    background: var(--sd-sticky-bg);
+    border: 1px solid var(--sd-border);
+    /* 经典与工具包同一圆角；纸间、极简在下方各自改。 */
+    border-radius: 22px;
+    background: var(--sd-window-bg, var(--sd-sticky-bg));
     color: var(--sd-text);
     font-size: var(--qm-type-body, 12px);
     line-height: var(--qm-leading-ui);
     text-align: start;
     text-shadow: none;
     box-shadow: var(--qm-shadow-4);
+    outline: 0;
 }
 .qm-revision, .qm-revision * { box-sizing: border-box; min-width: 0; text-shadow: none; }
+/* 与工具包一样不显示滚动条：ST 的全局滚动条只挤右侧，左右会不对称。 */
+.qm-revision * { scrollbar-width: none; }
+.qm-revision *::-webkit-scrollbar { width: 0; height: 0; }
 .qm-revision [hidden] { display: none !important; }
 .qm-revision[open] { display: flex; flex-direction: column; }
-/* 遮罩：与阴影令牌同一种黑。 */
-.qm-revision::backdrop { background: rgb(0 0 0 / .28); }
+/* 遮罩与工具包同一种暗底与虚化。 */
+.qm-revision::backdrop { background: rgb(8 8 10 / .5); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
 
 .qm-revision .rev-head {
     display: flex;
@@ -111,7 +131,6 @@
     letter-spacing: var(--qm-tracking-title);
     line-height: var(--qm-leading-snug);
 }
-.qm-revision .rev-floor { color: var(--rev-quiet); font-variant-numeric: tabular-nums; }
 .qm-revision .rev-modes {
     display: inline-flex;
     margin-inline-start: auto;
@@ -167,15 +186,14 @@
 .qm-revision .rev-editor {
     display: block;
     flex: 0 1 auto;
-    min-height: calc(4 * 1.7em + 2 * var(--qm-space-150));
+    min-height: calc(2 * var(--rev-text-leading, var(--qm-leading-read)) * 1em + var(--qm-space-150) + var(--qm-space-200));
     overflow: auto;
     overscroll-behavior: contain;
-    scrollbar-width: thin;
     border: 1px solid var(--sd-hairline);
     border-radius: var(--qm-control-radius, var(--qm-radius-md));
     background: var(--rev-field);
-    /* 编辑正文 15px：字级令牌里没有长文编辑这一档，用户定为标题 14、正文 15、按钮 12。 */
-    font-size: 15px;
+    /* 字号、字体、行高、字距取自这一层正文的实际排版（脚本写入），取不到时回落 15px。 */
+    font-size: max(11px, var(--rev-text-size, 15px));
     transition: border-color var(--qm-dur-fast) var(--qm-ease-standard);
 }
 .qm-revision .rev-editor:focus-within { border-color: color-mix(in srgb, var(--sd-accent) 55%, var(--sd-hairline)); }
@@ -195,8 +213,8 @@
     font-variant: normal;
     font-kerning: auto;
     font-synthesis: none;
-    line-height: var(--qm-leading-read);
-    letter-spacing: normal;
+    line-height: var(--rev-text-leading, var(--qm-leading-read));
+    letter-spacing: var(--rev-text-tracking, normal);
     word-spacing: normal;
     text-indent: 0;
     text-align: start;
@@ -245,7 +263,7 @@
     border-radius: var(--qm-control-radius, var(--qm-radius-md));
     background: var(--rev-field);
     color: var(--sd-text);
-    font-size: 15px; /* 与编辑正文同号，查找的字与原文一致 */
+    font-size: var(--qm-type-card-title, 14px); /* 与命中列表同号 */
     line-height: var(--qm-leading-snug);
     outline: 0;
     box-shadow: none;
@@ -278,13 +296,13 @@
 .qm-revision :is(.rev-icon, .rev-primary) > svg { width: var(--qm-size-icon-lg); height: var(--qm-size-icon-lg); pointer-events: none; }
 .qm-revision .rev-apply { font-variant-numeric: tabular-nums; }
 .qm-revision .rev-hits {
-    flex: 1 1 auto;
-    min-height: calc(3 * var(--qm-size-hit));
+    flex: 0 1 auto;
+    min-height: var(--qm-size-hit);
     margin-inline: calc(-1 * var(--qm-space-075));
     overflow-y: auto;
     overscroll-behavior: contain;
-    scrollbar-width: thin;
 }
+.qm-revision .rev-hits:empty { display: none; }
 .qm-revision .rev-hit {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--qm-size-icon);
@@ -314,8 +332,22 @@
 }
 .qm-revision .rev-sample { overflow-wrap: anywhere; }
 .qm-revision .rev-hit.is-markup .rev-sample { color: var(--rev-mark); }
-.qm-revision .rev-sample del { color: var(--rev-quiet); text-decoration-thickness: 1px; }
-.qm-revision .rev-sample ins { margin-inline-start: var(--qm-space-025); color: var(--rev-ink); font-weight: 600; text-decoration: none; }
+/* 命中的词铺底色；填了替换词后原词淡下去，新词接在后面、用强调色底。 */
+.qm-revision .rev-word {
+    padding: 0 var(--qm-space-025);
+    border-radius: var(--qm-radius-xs);
+    background: color-mix(in srgb, var(--sd-accent) 28%, transparent);
+    color: var(--sd-text);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+}
+.qm-revision .rev-word.is-old {
+    background: color-mix(in srgb, var(--sd-text) 10%, transparent);
+    color: var(--rev-quiet);
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+}
+.qm-revision .rev-word.is-new { margin-inline-start: var(--qm-space-025); font-weight: 600; }
 .qm-revision .rev-more { display: block; margin: var(--qm-space-050) auto; }
 .qm-revision .rev-empty { margin: 0; padding: var(--qm-space-300) 0; color: var(--rev-quiet); text-align: center; }
 
@@ -343,6 +375,7 @@
     --rev-wash: color-mix(in srgb, var(--qm-zhu) 10%, transparent);
     --rev-field: color-mix(in srgb, var(--qm-raised) 45%, transparent);
     border: 2px solid var(--qm-ink);
+    border-radius: 0;
     outline: 1px solid color-mix(in srgb, var(--qm-ink) 70%, transparent);
     outline-offset: -6px;
     background: var(--qm-skin-window);
@@ -366,6 +399,7 @@
 /* 极简：磨砂窗体，编辑区用实底保证字的对比。 */
 .qm-revision[data-qm-theme="glass"] {
     --rev-field: color-mix(in srgb, var(--qm-surface) 82%, transparent);
+    border-radius: var(--qm-card-radius, var(--qm-radius-xl));
     background: var(--qm-skin-material);
     backdrop-filter: var(--qm-skin-filter);
     -webkit-backdrop-filter: var(--qm-skin-filter);
@@ -376,26 +410,19 @@
 .qm-revision[data-qm-theme="glass"] .rev-close { border-radius: var(--qm-radius-round); }
 .qm-revision[data-qm-theme="glass"] .rev-editor { border-radius: calc(var(--qm-card-radius, var(--qm-radius-xl)) - var(--rev-pad)); }
 
-@media (max-width: 599px) {
-    .qm-revision { --rev-pad: var(--qm-space-150); --rev-gap: var(--qm-space-125); }
-    /* 手机：贴在可视区底部，软键盘弹起时跟着上移。 */
-    dialog.qm-revision {
-        --rev-room: calc(var(--rev-height, 100vh) - env(safe-area-inset-bottom) - var(--qm-space-200));
-        top: calc(var(--rev-top, 0px) + var(--rev-height, 100vh) - env(safe-area-inset-bottom) - var(--qm-space-050));
-        transform: translate(-50%, -100%);
-        width: calc(100vw - var(--qm-space-100));
-    }
+/* 窄屏与工具包同一断点（520）：外边距 10、内边距 12、圆角 18，仍在可视区居中。
+   ST 的 viewport 已禁止缩放，输入框不必为 iOS 放到 16px。 */
+@media (max-width: 520px) {
+    .qm-revision { --rev-edge: 10px; --rev-pad: var(--qm-space-150); --rev-gap: var(--qm-space-125); border-radius: 18px; }
     .qm-revision[data-qm-theme="editorial"] { --rev-pad: var(--qm-space-200); }
     /* 底色只有 36，点按范围用 ::after 放到 44。 */
     .qm-revision .rev-primary { width: calc(var(--qm-size-control) + var(--qm-space-050)); height: calc(var(--qm-size-control) + var(--qm-space-050)); }
     .qm-revision .rev-primary::after { content: ''; position: absolute; inset: calc(-1 * var(--qm-space-050)); }
     .qm-revision :is(.rev-close, .rev-foot .rev-icon) { width: var(--qm-size-control-lg); height: var(--qm-size-control-lg); }
-    /* 低于 16px 时 iOS 聚焦会放大页面。 */
-    .qm-revision :is(.rev-editor, .rev-field input) { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
     .qm-revision-chip { animation: none; }
-    .qm-revision-chip:active, .qm-revision .rev-primary:enabled:active { transform: none; }
+    .qm-revision-chip > button:active, .qm-revision .rev-primary:enabled:active { transform: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
     .qm-revision-chip[data-qm-theme="glass"], .qm-revision[data-qm-theme="glass"] { backdrop-filter: none; -webkit-backdrop-filter: none; }

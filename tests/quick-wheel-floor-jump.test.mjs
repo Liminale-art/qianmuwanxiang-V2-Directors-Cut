@@ -203,16 +203,18 @@ assert.match(css, /\.mes\.sd-floor-jump-hit/);
 
 // 楼层工具新增独立正文排版页：默认零介入，三项开关置于滑动条组上方。
 assert.match(source, /const PROSE_LAYOUT_DEFAULTS[\s\S]*active:\s*false/);
-for (const label of ['开启排版', '正文字号', '引用字号', '字距', '行高', '段距', '缩进', '宽度', '横移', '换行整理为段落', '两端对齐', '首字下沉', '极简阅读']) {
+for (const label of ['开启排版', '正文字号', '引用字号', '字距', '行高', '段距', '缩进', '宽度', '横移', '换行为段落', '两端对齐', '首字下沉', '极简阅读', '正文修订']) {
   assert.match(source, new RegExp(label));
 }
 assert.match(source.slice(source.indexOf('const PROSE_LAYOUT_CONTROLS'), source.indexOf('const PROSE_LAYOUT_STORAGE_KEY =')), /key: 'letterSpacing', label: '字距', min: -2, max: 2, step: 0\.01, unit: 'em'/, '字距必须紧跟字号并允许在 ±2em 内细调');
 assert.match(source.slice(source.indexOf('const PROSE_LAYOUT_CONTROLS'), source.indexOf('const PROSE_LAYOUT_STORAGE_KEY')), /key: 'horizontalOffset', label: '横移', min: -20, max: 20, step: 0\.1, unit: 'px'/, '正文必须允许用户以小数精度校正主题造成的水平偏心');
 assert.match(source, /data-floor-tab="jump"[\s\S]*data-floor-tab="layout"/);
-assert.match(source, /data-prose-toggle="active"[\s\S]*开启排版/);
+assert.match(source, /check\('active', '开启排版'\)/);
 assert.match(source, /const PROSE_LAYOUT_DEFAULTS[\s\S]*minimal:\s*false/, '极简阅读默认关，未开启时不介入聊天页');
-assert.match(source, /data-prose-toggle="minimal"[\s\S]*极简阅读[\s\S]*\$\{chatRedact\.toggleMarkup\(\)\}/, '极简阅读必须放在打码之前');
-assert.ok(source.indexOf('data-prose-toggle="minimal"') < source.indexOf('${chatRedact.toggleMarkup()}'));
+assert.match(source, /const PROSE_LAYOUT_DEFAULTS[\s\S]*selectionRevision:\s*false/, '正文修订默认关：工具包开关初装一律不开');
+// 打码在常用一排，极简阅读收进「更多」。
+assert.ok(source.indexOf('${chatRedact.toggleMarkup()}') < source.indexOf("check('minimal', '极简阅读')"));
+assert.ok(source.indexOf('class="sd-prose-more-list"') < source.indexOf("check('minimal', '极简阅读')"));
 assert.match(source, /layout\.minimal = Boolean\(layout\.minimal\)/, '极简阅读必须归一为布尔值');
 assert.match(source, /document\.body\?\.classList\.toggle\('sd-minimal-reading', layout\.minimal\)/, '极简阅读必须通过可撤销的根类生效');
 assert.match(source, /document\.body\?\.classList\.remove\('sd-minimal-reading'\)/, '关闭极简阅读或停用排版时必须整体撤销');
