@@ -259,3 +259,18 @@ test('the chooser lists this floor’s collections under the buttons; each delet
     view.close(); view.open({...input(), source: null});
     assert.equal(dom.byClass('qm-collection-capture-entries').children.length, 0);
 });
+
+test('the browse button closes the capture box and opens the library; it is absent without a library', async t => {
+    const dom = textCollectionDom(); let browsed = 0;
+    const view = createTextCollectionCapture({parent: dom.parent, isCurrent: () => true, onSelect: async () => true, onBrowse: () => { browsed++; }});
+    t.after(() => view.dispose());
+    assert.equal(view.open(input()), true);
+    const header = dom.byClass('qm-collection-capture').children[0];
+    assert.deepEqual(header.children.map(node => node.getAttribute?.('aria-label') ?? node.tagName), ['返回收藏范围', 'H2', '全部收藏', '关闭收藏范围']);
+    dom.get('全部收藏').click(); await turn();
+    assert.equal(browsed, 1); assert.equal(dom.byClass('qm-collection-capture'), undefined);
+    const plain = textCollectionDom(), bare = createTextCollectionCapture({parent: plain.parent, isCurrent: () => true, onSelect: async () => true});
+    t.after(() => bare.dispose());
+    bare.open(input());
+    assert.equal(plain.visible(plain.get('全部收藏')), false);
+});

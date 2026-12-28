@@ -49,6 +49,14 @@ export function textCollectionOrganizationViews(state) {
     return {folders, characters: [...characters].map(([name, count]) => ({name, count})), tags: [...tags.values()]};
 }
 
+// List order: the open chat's collections first, then newest first. Items are
+// stored in the order they arrived, so the stored position breaks ties.
+export function orderTextCollectionItems(items, chatId = null) {
+    const time = item => { const value = Date.parse(item.createdAt); return Number.isFinite(value) ? value : 0; };
+    return items.map((item, index) => ({item, index, here: chatId !== null && item.source?.chatId === chatId ? 1 : 0, at: time(item)}))
+        .sort((a, b) => b.here - a.here || b.at - a.at || b.index - a.index).map(entry => entry.item);
+}
+
 export function filterTextCollectionItems(state, {query = '', folderId = null, charName = null, tag = null} = {}) {
     const organization = state.organization || empty(), entries = new Map(organization.entries.map(entry => [entry.itemId, entry]));
     const folders = new Map(organization.folders.map(folder => [folder.id, folder.name])), needle = key(query);

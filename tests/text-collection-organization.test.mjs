@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createDocumentSession} from '../qianmu-document-session.js';
 import {createTextCollection, validateTextCollectionDocument, documentFromTextCollectionState} from '../qianmu-text-collection.js';
-import {textCollectionItemOrganization, textCollectionOrganizationViews, filterTextCollectionItems} from '../features/text-collection/qianmu-text-collection-organization.js';
+import {textCollectionItemOrganization, textCollectionOrganizationViews, filterTextCollectionItems, orderTextCollectionItems} from '../features/text-collection/qianmu-text-collection-organization.js';
 
 const stamp = '2026-09-28T00:00:00.000Z';
 const row = (id, charName = '角色', text = ' 原文\r\n\r\n  尾 ') => ({id, text, charName, userName: 'USER', createdAt: stamp, updatedAt: stamp, source: null});
@@ -135,4 +135,21 @@ test('derived views and full search use saved prose, names, folders and tags wit
     assert.deepEqual(filterTextCollectionItems(state, {folderId: 'folder', tag: '时光'}).map(item => item.id), ['one']);
     assert.deepEqual(state, before);
     const entry = textCollectionItemOrganization(state, 'one'); entry.tags.push('outside'); assert.deepEqual(state, before);
+});
+
+test('the list puts the current chat first, then newest first, without changing records', () => {
+    const at = day => `2026-12-0${day}T08:00:00.000Z`;
+    const items = [
+        {id: 'old-here', createdAt: at(1), source: {chatId: 'here'}},
+        {id: 'new-there', createdAt: at(5), source: {chatId: 'there'}},
+        {id: 'mid-here', createdAt: at(3), source: {chatId: 'here'}},
+        {id: 'loose', createdAt: at(4), source: null},
+        {id: 'undated', createdAt: 'not a date', source: {chatId: 'there'}},
+        {id: 'twin', createdAt: at(5), source: {chatId: 'there'}},
+    ], before = structuredClone(items);
+    assert.deepEqual(orderTextCollectionItems(items, 'here').map(item => item.id), ['mid-here', 'old-here', 'twin', 'new-there', 'loose', 'undated']);
+    // Outside a chat only time counts; equal times keep the later-saved entry on top.
+    assert.deepEqual(orderTextCollectionItems(items).map(item => item.id), ['twin', 'new-there', 'loose', 'mid-here', 'old-here', 'undated']);
+    assert.deepEqual(orderTextCollectionItems(items, 'nowhere').map(item => item.id), orderTextCollectionItems(items, null).map(item => item.id));
+    assert.deepEqual(items, before);
 });

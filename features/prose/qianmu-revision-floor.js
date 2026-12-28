@@ -7,12 +7,13 @@ const elementOf = node => node?.nodeType === 1 ? node : node?.parentElement;
 // Keep the editor, text index and host imports off the chat rendering path.
 // The chip sits near the selection end: platform menus and other selection
 // tools sit above a selection, so it goes below, and moves if the spot is
-// already taken. It holds 修订 and, on floors that can be collected, 收藏.
+// already taken. Each button follows its own switch: 修订 the 「正文修订」 on
+// the 排版 page, 收藏 the 正文收藏 switch (via collection.can).
 // options.collection: { can(element), save(element, text) }.
 export function createRevisionFloor(options) {
-    let root, frozen, active, pending = false, chip = null, release = null, held = null;
+    let root, frozen, active, pending = false, chip = null, release = null, held = null, dialog = null;
     let pointer = false, timer = 0, frame = 0, events = null;
-    // 「正文修订」 on the 排版 page: off removes both the floor icon and the chip.
+    // 「正文修订」 on the 排版 page: off removes the floor icon and the chip's 修订.
     const enabled = () => options.assistantSettings?.()?.proseLayout?.selectionRevision === true;
     const collectable = element => { try { return options.collection?.can?.(element) === true; } catch { return false; } };
     const view = () => root?.ownerDocument?.defaultView || globalThis;
@@ -41,8 +42,9 @@ export function createRevisionFloor(options) {
     }
     function show() {
         timer = 0;
-        const found = !pointer && !active && !pending && enabled() && options.isCurrent() ? selected() : null;
-        if (!found) return hide();
+        const found = !pointer && !active && !pending && options.isCurrent() ? selected() : null;
+        const revise = Boolean(found) && enabled(), keep = Boolean(found) && collectable(found.element);
+        if (!revise && !keep) return hide();
         if (chip && held?.element === found.element) { held = found; return place(); }
         hide();
         const doc = root.ownerDocument;
@@ -51,9 +53,10 @@ export function createRevisionFloor(options) {
         chip.setAttribute('role', 'group');
         chip.setAttribute('aria-label', '所选文字');
         chip.setAttribute('data-qianmu-transient', '');
-        const action = (label, title, glyph, run) => {
+        const action = (name, label, title, glyph, run) => {
             const button = doc.createElement('button');
             button.type = 'button';
+            button.dataset.action = name;
             button.title = title;
             button.setAttribute('aria-label', label);
             if (glyph) button.append(glyph); else button.textContent = title;
@@ -64,8 +67,8 @@ export function createRevisionFloor(options) {
             });
             chip.append(button);
         };
-        action('修订所选文字', '修订', qianmuIconElement(ICON, { document: doc }), now => launch(now.element, now.range.cloneRange()));
-        if (collectable(found.element)) action('收藏所选文字', '收藏', qianmuIconElement(HEART, { document: doc }), now => collect(now));
+        if (revise) action('revise', '修订所选文字', '修订', qianmuIconElement(ICON, { document: doc }), now => launch(now.element, now.range.cloneRange()));
+        if (keep) action('collect', '收藏所选文字', '收藏', qianmuIconElement(HEART, { document: doc }), now => collect(now));
         chip.style.visibility = 'hidden';
         // Keep the reader's selection: a press on the chip must not collapse it.
         chip.addEventListener('pointerdown', e => e.preventDefault());
@@ -187,7 +190,8 @@ export function createRevisionFloor(options) {
         pending = true;
         button?.setAttribute('aria-busy', 'true');
         try {
-            const { openRevision } = await import('./qianmu-revision.js');
+            dialog = await import('./qianmu-revision.js');
+            const { openRevision } = dialog;
             if (!options.isCurrent() || owner !== root || !root?.contains(element)
                 || options.getContext().chat?.[floor] !== message || message.mes !== text || message.swipe_id !== swipe) return;
             element.ownerDocument.getSelection()?.removeAllRanges();
@@ -207,6 +211,7 @@ export function createRevisionFloor(options) {
         root?.removeEventListener?.('click', open);
         root?.querySelectorAll?.('.qm-revision-entry').forEach(b => b.remove());
         active?.close();
+        dialog?.endRevisionUndo();
         root = frozen = null;
     }
     function refresh(next, id) {
@@ -220,7 +225,8 @@ export function createRevisionFloor(options) {
         }
         const prefix = Number.isSafeInteger(id) ? '.mes[mesid="' + id + '"] ' : '.mes ';
         if (!enabled()) {
-            hide();
+            // A chip that only collects stays; its 收藏 has its own switch.
+            if (chip?.querySelector('[data-action="revise"]')) hide();
             root.querySelectorAll(prefix + '.qm-revision-entry').forEach(b => b.remove());
             return;
         }

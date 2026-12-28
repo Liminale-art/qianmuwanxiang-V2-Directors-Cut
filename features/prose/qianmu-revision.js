@@ -1,14 +1,21 @@
-﻿import { indexRevision, revisionWindow, revisionDraft, revisionText, revisionMarks, revisionHits, replaceRevisionHits } from './qianmu-revision-source.js';
+﻿import { indexRevision, revisionWindow, revisionDraft, revisionText, revisionMarks, revisionHits, replaceRevisionHits, replacedSpans } from './qianmu-revision-source.js';
 import { revisionDOM } from './qianmu-revision-dom.js';
 import { openRevisionSession } from './qianmu-revision-save.js';
 import { qianmuIconElement } from '../../qianmu-icon-renderer.js?v=1.59.478';
 
 const PAGE = 60, CONTEXT = 14, UNDO = 'qm-regular-arrow-clockwise', SAVE = 'qm-regular-check';
+// The bar that takes a save back stays this long, and a little longer after
+// the pointer or focus leaves it.
+const UNDO_TIME = 6000, UNDO_GRACE = 2500;
 const lf = text => text.replace(/\r\n?/g, '\n');
+// Only the latest save can be taken back; opening another revision ends it.
+let takeBack = null;
+export const endRevisionUndo = () => takeBack?.();
 
 // One flat dialog: 改写 edits the raw text of the chosen lines, 替换 previews
 // replacements across the whole floor. Both feed one draft and one 保存.
 export function openRevision(options) {
+    takeBack?.();
     const { element, button, range, floor, onClose, mountPortal } = options;
     const doc = element.ownerDocument, win = doc.defaultView, viewport = win.visualViewport;
     const prose = element.querySelector('.mes_text'), chat = element.closest('#chat');
@@ -32,6 +39,8 @@ export function openRevision(options) {
     const lifetime = new AbortController(), signal = lifetime.signal, history = [];
     let mode = 'edit', closed = false, busy = false, uncertain = false, typing = false, discard = false;
     let nativeNeeded = false, query = '', replacement = '', hits = [], picked = new Set(), shown = 0, composing = false;
+    // Where the last replacement landed in the editor; tinted until the next edit.
+    let fresh = [];
     let release = null;
 
     function node(tag, parent, className, text) {
@@ -145,16 +154,20 @@ export function openRevision(options) {
         history.push({ draft, from: editor.selectionStart, to: editor.selectionEnd });
     }
 
+    // Markup is tinted text; freshly replaced words sit on a tint. The two can
+    // overlap, so the text is cut at every edge of either.
     function paint() {
-        const value = editor.value, out = doc.createDocumentFragment();
-        let at = 0;
-        for (const [from, to] of revisionMarks(value)) {
-            if (from > at) out.append(value.slice(at, from));
-            node('span', out, 'rev-mark', value.slice(from, to));
-            at = to;
+        const value = editor.value, out = doc.createDocumentFragment(), marks = revisionMarks(value);
+        const edges = [...new Set([0, value.length, ...[...marks, ...fresh].flat()])]
+            .filter(n => n >= 0 && n <= value.length).sort((a, b) => a - b);
+        const inside = (list, from, to) => list.some(([a, b]) => a <= from && to <= b);
+        for (let i = 1; i < edges.length; i++) {
+            const from = edges[i - 1], to = edges[i], piece = value.slice(from, to);
+            const names = [inside(marks, from, to) && 'rev-mark', inside(fresh, from, to) && 'rev-done'].filter(Boolean);
+            if (names.length) node('span', out, names.join(' '), piece); else out.append(piece);
         }
         // A trailing line break still needs a line box of its own.
-        out.append(value.slice(at) + '\u200b');
+        out.append('\u200b');
         mirror.replaceChildren(out);
         editor.scrollTop = 0;
     }
@@ -215,6 +228,7 @@ export function openRevision(options) {
         const step = history.pop();
         if (!step) return;
         typing = false;
+        fresh = [];
         load(step.draft, step.from, step.to);
         if (mode === 'replace') refresh(true);
         notice('');
@@ -237,8 +251,9 @@ export function openRevision(options) {
             const { confirmed } = await session.commit(next);
             if (closed) return;
             busy = false;
-            close();
+            close(true);
             confirmed.catch(error => options.notify?.('第 ' + floor + ' 层' + (error?.message || '修订保存未确认'), 'warning'));
+            offerUndo(confirmed);
         } catch (error) {
             if (closed) return;
             notice(error?.message || '未能保存');
@@ -298,6 +313,8 @@ export function openRevision(options) {
         mode = next;
         render();
         if (mode === 'replace') refresh(true);
+        // The first replaced spot scrolls into view (the caret was put there).
+        else if (fresh.length) reveal();
         // The panel takes each pane's own height. Text fields wait for a tap
         // on touch screens, so switching never raises the soft keyboard.
         if (mode === 'replace' && desk()) (find.value ? into : find).focus({ preventScroll: true });
@@ -373,7 +390,9 @@ export function openRevision(options) {
         const next = replaceRevisionHits(draft, chosen, query, replacement);
         remember();
         typing = false;
-        load(next);
+        // Back on 改写 the new words show where they went, until the next edit.
+        fresh = replacedSpans(draft, chosen, query, replacement);
+        load(next, fresh[0]?.[0] ?? 0);
         notice('已替换 ' + chosen.length + ' 处');
         refresh(true);
     }
@@ -392,6 +411,7 @@ export function openRevision(options) {
     });
     editor.addEventListener('input', () => {
         sync();
+        fresh = [];
         paint();
         reveal();
         discard = false;
@@ -414,11 +434,12 @@ export function openRevision(options) {
         discard = true;
         notice('有未保存的修订，再点一次关闭将放弃');
     }
-    function close() {
+    // keep: a save just went through; the session stays open for 「撤销」.
+    function close(keep = false) {
         if (closed) return;
         closed = true;
         lifetime.abort();
-        session.close();
+        if (!keep) session.close();
         release?.();
         if (modal.open) modal.close();
         modal.remove();
@@ -428,6 +449,68 @@ export function openRevision(options) {
         }
         onClose();
     }
+    // After a save: a small bar at the foot of the chat offers 「撤销」 for a few
+    // seconds. It writes the original back through the same checked save, so a
+    // floor changed since (new edit, swipe, other tab) is refused, not overwritten.
+    function offerUndo(confirmed) {
+        const bar = node('div', null, 'qm-revision-undo');
+        bar.setAttribute('role', 'status');
+        bar.setAttribute('data-qianmu-transient', '');
+        node('span', bar, 'rev-undo-note', '已保存');
+        const back = node('button', bar, 'rev-undo-action', '撤销');
+        back.type = 'button';
+        back.setAttribute('aria-label', '撤销本次修订');
+        const watch = new AbortController(), host = options.getContext(), types = host.eventTypes || host.event_types;
+        const changes = [types?.CHAT_CHANGED, types?.MESSAGE_DELETED, types?.MESSAGE_SWIPED].filter(Boolean);
+        let timer = 0, ended = false, unmount = null;
+        function end() {
+            if (ended) return;
+            ended = true;
+            clearTimeout(timer);
+            watch.abort();
+            for (const type of changes) host.eventSource?.removeListener?.(type, end);
+            bar.remove();
+            unmount?.();
+            session.close();
+            if (takeBack === end) takeBack = null;
+        }
+        const wait = ms => { clearTimeout(timer); timer = setTimeout(end, ms); };
+        function place() {
+            const box = chat?.getBoundingClientRect(), top = viewport?.offsetTop || 0, left = viewport?.offsetLeft || 0;
+            const from = Math.max(box?.left ?? 0, left), to = Math.min(box?.right ?? Infinity, left + (viewport?.width ?? win.innerWidth));
+            const bottom = Math.min(box?.bottom ?? Infinity, top + (viewport?.height ?? win.innerHeight));
+            bar.style.left = Math.round(Math.max(from, (from + to - bar.offsetWidth) / 2)) + 'px';
+            bar.style.top = Math.round(bottom - bar.offsetHeight - 16) + 'px';
+        }
+        back.addEventListener('click', async () => {
+            if (back.disabled || ended) return;
+            back.disabled = true;
+            bar.setAttribute('aria-busy', 'true');
+            clearTimeout(timer);
+            try {
+                const { confirmed: undone } = await session.commit(original, { verbatim: true });
+                end();
+                options.notify?.('已撤销本次修订', 'success');
+                undone.catch(error => options.notify?.('第 ' + floor + ' 层' + (error?.message || '撤销未确认'), 'warning'));
+            } catch (error) {
+                end();
+                options.notify?.('未能撤销：' + (error?.message || '请核对本层正文'), 'warning');
+            }
+        });
+        for (const [type, run] of [['pointerenter', () => clearTimeout(timer)], ['pointerleave', () => wait(UNDO_GRACE)],
+            ['focusin', () => clearTimeout(timer)], ['focusout', () => wait(UNDO_GRACE)]]) bar.addEventListener(type, run);
+        for (const type of changes) host.eventSource?.on?.(type, end);
+        win.addEventListener('resize', place, { signal: watch.signal });
+        viewport?.addEventListener('resize', place, { signal: watch.signal });
+        // A save the read-back could not confirm is reported instead; nothing to take back.
+        confirmed.catch(end);
+        takeBack = end;
+        doc.body.append(bar);
+        unmount = mountPortal?.(bar) || null;
+        place();
+        wait(UNDO_TIME);
+    }
+
     win.addEventListener('resize', fit, { signal });
     viewport?.addEventListener('resize', fit, { signal });
     viewport?.addEventListener('scroll', fit, { signal });

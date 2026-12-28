@@ -16,7 +16,7 @@ export const glyphs = {
   bookmarks:'qianmu-heart', camera:'camera', 'caret-down':'arrow-down-02', 'caret-left':'arrow-left-02',
   'caret-right':'arrow-right-02', 'caret-up':'arrow-up-02', character:'user-tag', chat:'message-text',
   'chat-dots':'message-text', chats:'messages', check:'qianmu-check', 'check-circle':'tick-circle',
-  'check-square':'tick-square', checks:'qianmu-checks', circle:'record', clear:'broom', clock:'clock',
+  'check-square':'tick-square', checks:'qianmu-checks', circle:'record', clear:'broom', clock:'clock', code:'code',
   'cloud-moon':'moon', coffee:'coffee', context:'shapes', copy:'copy', coread:'book-open', cpu:'cpu',
   crosshair:'gps', database:'driver', 'dots-three':'qianmu-ellipsis', 'download-simple':'document-download', eraser:'eraser',
   eye:'eye', 'eye-slash':'eye-slash', feather:'pen-tool', 'file-arrow-down':'document-download',

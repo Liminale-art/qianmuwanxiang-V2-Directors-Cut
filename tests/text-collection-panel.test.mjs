@@ -221,7 +221,7 @@ test('local control icons carry their intended glyph instead of an unresolved fa
         '关闭收藏': 'x', '多选收藏': 'list-checks', '删除选中收藏': 'trash',
         '返回收藏列表': 'arrow-left', '管理文件夹': 'folder-plus', '整理收藏': 'tag',
         '复制收藏正文': 'copy', '编辑收藏': 'pencil-simple', '取消编辑': 'arrow-left', '保存收藏': 'check',
-        '标签规则': 'funnel', '删除收藏：one': 'trash',
+        '标签规则': 'code', '删除收藏：one': 'trash',
     };
     for (const [label, glyph] of Object.entries(expected)) {
         const icon = f.dom.get(label).children.find(node => node.tagName === 'SVG');
@@ -304,11 +304,12 @@ test('lost-ack reconciliation finishing while closed is retained on reopen witho
 test('local filtering, incremental rendering and whole-row selection require no extra reads', async t => {
     const initial = Array.from({length: 25}, (_, index) => entry(`item-${index}`, `正文片段 ${index} 独立词${index}`));
     const f = fixture(t, initial); await f.view.open();
-    assert.ok(f.dom.get('阅读收藏：item-0')); assert.equal(f.dom.get('阅读收藏：item-24'), undefined);
-    const first = f.dom.get('阅读收藏：item-0');
+    // 新收藏在上：先载入最新的一页。
+    assert.ok(f.dom.get('阅读收藏：item-24')); assert.equal(f.dom.get('阅读收藏：item-0'), undefined);
+    const first = f.dom.get('阅读收藏：item-24');
     list(f).clientHeight = 400; list(f).scrollHeight = 1300; list(f).scrollTop = 890; list(f).emit('scroll');
-    assert.ok(f.dom.get('阅读收藏：item-24')); assert.equal(first, f.dom.get('阅读收藏：item-0'));
-    f.view.close(); await f.view.open(); assert.ok(f.dom.get('阅读收藏：item-24'));
+    assert.ok(f.dom.get('阅读收藏：item-0')); assert.equal(first, f.dom.get('阅读收藏：item-24'));
+    f.view.close(); await f.view.open(); assert.ok(f.dom.get('阅读收藏：item-0'));
     const search = f.dom.get('搜索收藏'); search.value = '独立词24'; search.emit('input');
     assert.ok(f.dom.get('阅读收藏：item-24')); assert.equal(f.dom.get('阅读收藏：item-0'), undefined);
     search.value = ''; search.emit('input');
@@ -421,7 +422,7 @@ test('search replaces classification dropdowns and matches folders tags roles an
     assert.equal(list(f).querySelectorAll('.qm-collection-entry').length, 60);
     assert.equal(f.dom.get('筛选文件夹'), undefined); assert.equal(f.dom.get('筛选标签'), undefined);
     assert.equal(f.dom.byClass('qm-collection-filters'), undefined);
-    search.value = '角色甲'; search.emit('input'); assert.ok(f.dom.get('阅读收藏：n0'));
+    search.value = '角色甲'; search.emit('input'); assert.ok(f.dom.get('阅读收藏：n59'));
     search.value = '第60段'; search.emit('input'); assert.ok(f.dom.get('阅读收藏：n60'));
     search.value = ''; search.emit('input');
     f.view.close(); await f.view.open(); assert.equal(list(f).querySelectorAll('.qm-collection-entry').length, 60);
@@ -440,7 +441,8 @@ test('second multi click selects only loaded rows and never selects a later appe
     click(f, '多选收藏');
     assert.equal(list(f).querySelectorAll('.qm-collection-entry[aria-pressed="true"]').length, 40);
     click(f, '删除选中收藏'); await waitReady(f);
-    assert.deepEqual(f.collection.state().items.map(item => item.id), Array.from({length: 15}, (_, i) => `n${i + 40}`));
+    // 新收藏在上：已载入的 40 条是最新的 n54…n15，剩下最早的 15 条。
+    assert.deepEqual(f.collection.state().items.map(item => item.id), Array.from({length: 15}, (_, i) => `n${i}`));
     assert.equal(f.dom.visible(f.dom.get('删除选中收藏')), false);
     assert.equal(f.dom.visible(f.dom.get('整理选中收藏')), false);
     assert.equal(f.reads, 1); assert.equal(f.writes, 1);
@@ -622,7 +624,7 @@ test('clicking empty list or panel space leaves multi-select; rows and toolbar c
 test('each list row ends with a direct delete that hides during multi-select', async t => {
     const f = fixture(t, [entry('one'), entry('two')]); await f.view.open();
     const row = list(f).querySelector('.qm-collection-row');
-    assert.equal(row.children.at(-1).getAttribute('aria-label'), '删除收藏：one', 'delete is the last control of the row');
+    assert.equal(row.children.at(-1).getAttribute('aria-label'), '删除收藏：two', 'delete is the last control of the newest row');
     click(f, '多选收藏'); assert.equal(f.dom.get('删除收藏：one'), undefined);
     click(f, '多选收藏'); click(f, '多选收藏');
     click(f, '删除收藏：one'); await waitReady(f);
@@ -724,4 +726,24 @@ test('a full-text capture with raw opens the editor on the source and saves raw 
     assert.deepEqual([saved.text, saved.raw], ['整层', '<b>整层</b>']);
     assert.equal(f.dom.visible(text(f)), true, 'the saved receipt opens the reader');
     assert.equal(f.collection.state().needsRefresh, false);
+});
+
+test('the current chat comes first, newest first, and each row leads with the excerpt', async t => {
+    const dated = (id, chatId, day) => ({...entry(id, `摘录 ${id}`), createdAt: `2026-11-0${day}T08:00:00.000Z`, source: {chatId, messageId: `message-${id}`}});
+    let chat = 'chat-two';
+    const f = fixture(t, [dated('a', 'chat-one', 1), dated('b', 'chat-two', 2), dated('c', 'chat-one', 3), dated('d', 'chat-two', 4)], {currentChat: () => chat});
+    await f.view.open();
+    const order = () => list(f).querySelectorAll('.qm-collection-entry').map(node => node.dataset.itemId);
+    assert.deepEqual(order(), ['d', 'b', 'c', 'a']);
+    const row = f.dom.get('阅读收藏：d');
+    assert.deepEqual(row.children.map(node => node.className), ['qm-collection-preview', 'qm-collection-meta']);
+    assert.equal(row.children[0].textContent, '摘录 d');
+    const meta = row.children[1];
+    assert.equal(meta.children[0].children[0].textContent, '角色甲 & 读者乙');
+    assert.match(meta.children.at(-1).textContent, /11月4日$/);
+    f.view.close(); chat = null; await f.view.open();
+    assert.deepEqual(order(), ['d', 'c', 'b', 'a'], 'outside that chat only time counts');
+    chat = 'chat-one'; f.view.close(); await f.view.open();
+    assert.deepEqual(order(), ['c', 'a', 'd', 'b']);
+    assert.equal(f.reads, 1);
 });

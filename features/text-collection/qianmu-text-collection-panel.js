@@ -2,7 +2,7 @@ import {qianmuIconElement} from '../../qianmu-icon-renderer.js?v=1.59.478';
 import {createTextCollectionEditor} from './qianmu-text-collection-editor.js';
 import {sameTextCollectionItem} from '../../qianmu-text-collection.js';
 import {createTextCollectionOrganizationView} from './qianmu-text-collection-organization-view.js?v=1.59.419';
-import {filterTextCollectionItems, textCollectionItemOrganization} from './qianmu-text-collection-organization.js';
+import {filterTextCollectionItems, orderTextCollectionItems, textCollectionItemOrganization} from './qianmu-text-collection-organization.js';
 import {normalizeTextCollectionTagRules, textCollectionPlainText} from './qianmu-text-collection-markup.js';
 import {layoutProseRoot} from '../prose/qianmu-prose-rich-compat.js?v=1.59.414';
 
@@ -11,13 +11,20 @@ import {layoutProseRoot} from '../prose/qianmu-prose-rich-compat.js?v=1.59.414';
 export const TEXT_COLLECTION_STYLESHEET = new URL('./qianmu-text-collection-panel.css', import.meta.url);
 const PAGE_SIZE = 20;
 const displayText = text => text.replace(/\r\n?/g, '\n').replace(/\n(?:[\t ]*\n){2,}/g, '\n\n');
-const titleFor = item => `${item.charName || '未命名角色'} & ${item.userName || '未命名用户'} · ${new Date(item.createdAt).toLocaleDateString('zh-CN')}`;
+const namesFor = item => `${item.charName || '未命名角色'} & ${item.userName || '未命名用户'}`;
+// 「12月2日」；不是今年的带上年份。
+function dateFor(item) {
+    const at = new Date(item.createdAt);
+    if (!Number.isFinite(at.getTime())) return '';
+    return (at.getFullYear() === new Date().getFullYear() ? '' : at.getFullYear() + '年') + (at.getMonth() + 1) + '月' + at.getDate() + '日';
+}
 
 // locateFloor() 每次调用都按当前打开的聊天现算一张对照表，返回「来源 → 楼层号或 null」；只有来源确实落在当前聊天、
 // 且那一层还在时才有楼层号。onJumpFloor(楼层号) 沿用聊天工具包的跳层。两者缺省时不显示楼层标签。
 // tagRules {read, write}：正文收藏的标签规则（工具栏里的规则卡片）。formatRaw(原文, {charName, source}) 返回 ST 格式化后的 HTML，
 // 带原文的条目用它显示成楼层的样子；缺省或失败时照旧按纯文本段落显示。
-export function createTextCollectionPanel({parent, collection, isCurrent, copyText, onExportImage, locateFloor, onJumpFloor, enabled, tagRules, formatRaw} = {}) {
+// currentChat() 返回当前聊天在来源标识里的那一段（或 null）：列表把这个聊天的收藏排在前面，其余按收藏时间新的在上。
+export function createTextCollectionPanel({parent, collection, isCurrent, copyText, onExportImage, locateFloor, onJumpFloor, currentChat, enabled, tagRules, formatRaw} = {}) {
     const doc = parent?.ownerDocument;
     if (!doc || !collection || typeof isCurrent !== 'function') throw new TypeError('Collection panel requires its owner');
     const make = (tag, className, text) => {
@@ -29,12 +36,12 @@ export function createTextCollectionPanel({parent, collection, isCurrent, copyTe
     let visible = false, disposed = false, unsubscribe = null, pending = false, opening = 0;
     let snapshot = null, route = 'list', selectedId = null, draft = null;
     let query = '', multi = false, listKey = null, readKey = null;
-    let listScroll = 0, readScroll = 0, notice = '', returnFocus = null;
+    let listScroll = 0, readScroll = 0, notice = '', returnFocus = null, here = null, ordered = null;
     const loadedWindows = new Map();
     const selection = new Set();
     const dialog = make('dialog', 'qm-collection-panel');
     dialog.setAttribute('aria-label', '正文收藏');
-    const header = make('header'), heading = make('h2', '', '正文收藏'), headerTools = make('nav');
+    const header = make('header'), heading = make('h2', '', '正文收藏'), headDate = make('span', 'qm-collection-head-date'), headerTools = make('nav');
     const button = (label, icon, action) => {
         const node = make('button');
         node.type = 'button'; node.title = label; node.setAttribute('aria-label', label);
@@ -54,7 +61,7 @@ export function createTextCollectionPanel({parent, collection, isCurrent, copyTe
         draft = null; notice = ''; route = selectedId ? 'read' : 'list'; render();
     });
     const backButton = button('返回收藏列表', 'arrow-left', () => { route = 'list'; notice = ''; render(); });
-    headerTools.append(closeButton); header.append(backButton, cancelButton, heading, headerTools);
+    headerTools.append(closeButton); header.append(backButton, cancelButton, heading, headDate, headerTools);
     const listView = make('section', 'qm-collection-list-view'), toolbar = make('nav', 'qm-collection-toolbar');
     const search = make('input'); search.type = 'search'; search.placeholder = '搜索关键词'; search.setAttribute('aria-label', '搜索收藏');
     search.addEventListener('input', () => {
@@ -73,7 +80,8 @@ export function createTextCollectionPanel({parent, collection, isCurrent, copyTe
         onComplete: () => { endSelection(); render(); }});
     const organizeSelected = button('整理选中收藏', 'folder', () => organizeView.organize(selectedLoadedIds()));
     const foldersButton = button('管理文件夹', 'folder-plus', () => organizeView.folders());
-    const rulesButton = button('标签规则', 'funnel', () => { rulesOpen = !rulesOpen; if (rulesOpen) { ruleRows = []; paintRules(); } render(); });
+    // 标签规则管的是正文里的标签（如 <thinking>），用尖括号图标，不用像筛选的漏斗。
+    const rulesButton = button('标签规则', 'code', () => { rulesOpen = !rulesOpen; if (rulesOpen) { ruleRows = []; paintRules(); } render(); });
     toolbar.append(search, foldersButton, multiButton, rulesButton, organizeSelected, deleteButton);
     // 标签规则卡片：与取材同一套（标签名 + 屏蔽／提取 + 删除），只作用在「全文」收藏上。
     let rulesOpen = false, ruleRows = [];
@@ -179,6 +187,7 @@ export function createTextCollectionPanel({parent, collection, isCurrent, copyTe
     });
     const organizeButton = button('整理收藏', 'tag', () => { if (activeItem() && !busy()) organizeView.organize([selectedId]); });
     const saveButton = button('保存收藏', 'check', save);
+    saveButton.classList.add('qm-collection-primary');
     const floorButton = make('button', 'qm-collection-floor'); floorButton.type = 'button'; floorButton.hidden = true;
     floorButton.addEventListener('click', () => { if (current() && route === 'read') jumpToFloor(selectedId); });
     readActions.append(organizeButton, imageButton, copyButton, editButton, saveButton); footer.append(floorButton, readActions);
@@ -275,8 +284,18 @@ export function createTextCollectionPanel({parent, collection, isCurrent, copyTe
         resumeDraft.disabled = waiting;
     }
     function windowKey() { return query.trim().toLocaleLowerCase(); }
+    // 每次绘制会问好几次；只在文档、搜索或当前聊天变了时重排。
     function filteredItems() {
-        return filterTextCollectionItems(snapshot || {items: []}, {query});
+        const state = snapshot || {items: []};
+        if (ordered?.items !== state.items || ordered.organization !== state.organization || ordered.query !== query || ordered.here !== here) {
+            ordered = {items: state.items, organization: state.organization, query, here,
+                value: orderTextCollectionItems(filterTextCollectionItems(state, {query}), here)};
+        }
+        return ordered.value;
+    }
+    function chatHere() {
+        try { const id = currentChat?.(); return typeof id === 'string' ? id : null; }
+        catch (error) { console.warn('[Qianmu] Collection chat lookup failed', error); return null; }
     }
     function loadedItems() { return filteredItems().slice(0, loadedWindows.get(windowKey()) || PAGE_SIZE); }
     function selectedLoadedIds() { return loadedItems().filter(item => selection.has(item.id)).map(item => item.id); }
@@ -295,7 +314,7 @@ export function createTextCollectionPanel({parent, collection, isCurrent, copyTe
             if (!selection.size) endSelection();
         }
         const key = JSON.stringify([snapshot?.loaded, snapshot?.fingerprint,
-            !snapshot?.loaded && Boolean(snapshot?.error), query, multi]);
+            !snapshot?.loaded && Boolean(snapshot?.error), query, multi, here]);
         if (key !== listKey) {
             listKey = key;
             list.replaceChildren();
@@ -307,11 +326,14 @@ export function createTextCollectionPanel({parent, collection, isCurrent, copyTe
                 const link = make('button', 'qm-collection-entry'); link.type = 'button';
                 link.setAttribute('aria-label', `${multi ? '选择' : '阅读'}收藏：${item.id}`);
                 link.dataset.itemId = item.id;
-                const name = make('span', 'qm-collection-name', titleFor(item));
-                const preview = make('span', 'qm-collection-preview', item.text.replace(/\s+/g, ' '));
-                link.append(name, preview);
+                // 摘录一行在上，是这一条的主体；下面一行小字：两人名与标签靠左，收藏日期靠右。
+                const preview = make('span', 'qm-collection-preview', item.text.replace(/\s+/g, ' ').trim());
+                const meta = make('span', 'qm-collection-meta'), about = make('span', 'qm-collection-about');
+                about.append(make('span', 'qm-collection-name', namesFor(item)));
                 const organization = textCollectionItemOrganization(snapshot, item.id);
-                if (organization.tags.length) link.append(make('span', 'qm-collection-tags', organization.tags.join(' · ')));
+                if (organization.tags.length) about.append(make('span', 'qm-collection-tags', organization.tags.join(' · ')));
+                meta.append(about, make('span', 'qm-collection-date', dateFor(item)));
+                link.append(preview, meta);
                 link.addEventListener('click', () => {
                     if (!current()) return;
                     if (multi) {
@@ -362,11 +384,13 @@ export function createTextCollectionPanel({parent, collection, isCurrent, copyTe
     }
     function paintListFloors() {
         const find = floorLookup(), byId = new Map((snapshot?.items || []).map(item => [item.id, item]));
+        let floors = false;
         for (const row of list.querySelectorAll('.qm-collection-row')) {
             const id = row.querySelector('.qm-collection-entry')?.dataset.itemId, item = byId.get(id);
             const floor = multi || !item ? null : find(item.source);
             let tag = row.querySelector('.qm-collection-floor');
             if (floor === null) { tag?.remove(); continue; }
+            floors = true;
             if (!tag) {
                 tag = make('button', 'qm-collection-floor'); tag.type = 'button';
                 tag.addEventListener('click', () => { if (current()) jumpToFloor(id); });
@@ -374,6 +398,8 @@ export function createTextCollectionPanel({parent, collection, isCurrent, copyTe
             }
             paintFloorTag(tag, floor);
         }
+        // 有楼层标签时每一行都留出同样宽的一格，日期才竖着对齐成一列。
+        list.classList.toggle('has-floors', floors);
     }
     function jumpToFloor(id) {
         const item = snapshot?.items.find(entry => entry.id === id), floor = item ? floorLookup()(item.source) : null;
@@ -385,7 +411,11 @@ export function createTextCollectionPanel({parent, collection, isCurrent, copyTe
         if (!visible || !current()) return;
         const item = activeItem();
         if (route === 'read' && !item) { route = 'list'; selectedId = null; }
-        heading.textContent = route === 'list' ? '正文收藏' : titleFor(route === 'edit' ? draft.item : item);
+        if (route === 'list') here = chatHere();
+        const shown = route === 'list' ? null : route === 'edit' ? draft.item : item;
+        heading.textContent = shown ? namesFor(shown) : '正文收藏';
+        headDate.textContent = shown ? dateFor(shown) : '';
+        headDate.hidden = !headDate.textContent;
         dialog.setAttribute('data-view', route);
         listView.hidden = route !== 'list'; reader.hidden = route !== 'read'; editor.hidden = route !== 'edit';
         footer.hidden = route === 'list'; backButton.hidden = route !== 'read'; cancelButton.hidden = route !== 'edit';

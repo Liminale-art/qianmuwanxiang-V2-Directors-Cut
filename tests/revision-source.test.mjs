@@ -1,6 +1,6 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
-import { indexRevision, revisionWindow, revisionDraft, revisionText, revisionMarks, revisionHits, replaceRevisionHits } from '../features/prose/qianmu-revision-source.js';
+import { indexRevision, revisionWindow, revisionDraft, revisionText, revisionMarks, revisionHits, replaceRevisionHits, replacedSpans } from '../features/prose/qianmu-revision-source.js';
 
 const build = (raw, rendered = raw) => indexRevision(raw, rendered.split(/\r\n?|\n/).filter(t => t.trim()).map(text => ({ text })), s => s === '&amp;' ? '&' : s);
 const at = (line, n) => ({ line, n, exact: true });
@@ -112,4 +112,15 @@ test('emoji boundaries and long hit lists', () => {
     assert.equal(hits.length, 4000);
     const next = replaceRevisionHits(draft, hits, '🌿', '');
     assert.equal(revisionText(next), 'a'.repeat(4000));
+});
+
+test('replaced spans point at each replacement inside the edited window', () => {
+    const text = '甲红乙\n\n丙红丁红戊\n\n红尾', draft = revisionDraft(text, { start: text.indexOf('丙'), end: text.indexOf('戊') + 1 });
+    const full = draft.head + draft.body + draft.tail, hits = revisionHits(full, '红');
+    const start = draft.head.length, inside = hits.filter(h => h.from >= start && h.to <= start + draft.body.length);
+    assert.equal(inside.length, 2);
+    const spans = replacedSpans(draft, hits, '红', '蓝色'), next = replaceRevisionHits(draft, inside, '红', '蓝色');
+    assert.deepEqual(spans, [[1, 3], [4, 6]], 'hits outside the window are skipped');
+    for (const [from, to] of spans) assert.equal(next.body.slice(from, to), '蓝色');
+    assert.deepEqual(replacedSpans(draft, inside, '红', ''), [], 'a deletion leaves nothing to show');
 });

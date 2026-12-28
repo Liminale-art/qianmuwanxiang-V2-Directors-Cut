@@ -198,6 +198,21 @@ export function revisionHits(text, query, marks = revisionMarks(text)) {
     return hits;
 }
 
+// Where the new words sit in the edited window (body) after replaceRevisionHits
+// with the same hits, in body offsets. Hits outside the window are not shown
+// there; a deletion leaves nothing to point at.
+export function replacedSpans(draft, hits, query, replacement) {
+    if (!replacement) return [];
+    const start = draft.head.length, end = start + draft.body.length, shift = replacement.length - query.length;
+    const spans = [];
+    for (const hit of hits) {
+        if (hit.from < start || hit.to > end) continue;
+        const from = hit.from - start + spans.length * shift;
+        spans.push([from, from + replacement.length]);
+    }
+    return spans;
+}
+
 export function replaceRevisionHits(draft, hits, query, replacement) {
     const parts = [draft.head, draft.body, draft.tail], text = parts.join('');
     if (hits.some(h => text.slice(h.from, h.to) !== query)) throw Error('请重新查找');

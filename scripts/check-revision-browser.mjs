@@ -118,7 +118,7 @@ try {
         window.tools = createRevisionFloor({ getContext: () => window.ctx, isCurrent: () => true,
             resolveNamespace: async () => 'st-user:demo', notify: text => window.events.push(text),
             assistantSettings: () => window.settings,
-            collection: { can: () => true, save: async (element, text) => { window.collected.push(text); return true; } },
+            collection: { can: () => !window.collectOff, save: async (element, text) => { window.collected.push(text); return true; } },
             mountPortal: root => {
                 prepareQianmuPortalBaseline(root, mode, { inheritTheme: true });
                 return themes.register(root);
@@ -156,6 +156,8 @@ try {
     assert.equal(await page.locator('.rev-floor').count(), 0, 'no floor number');
     assert.equal(await page.locator('.rev-mirror').evaluate(m => m.textContent), await textbox.inputValue() + '\u200b');
     assert.equal(await page.locator('.qm-revision-chip').count(), 0, 'the chip leaves when the editor opens');
+    // The page behind dims as lightly as the collection panel and stays sharp.
+    assert.deepEqual(await dialog.evaluate(d => { const b = getComputedStyle(d, '::backdrop'); return [b.backgroundColor, b.backdropFilter]; }), ['rgba(0, 0, 0, 0.1)', 'none']);
     // The editor uses the floor's own text size and line height.
     const type = await page.evaluate(() => {
         const p = getComputedStyle(document.querySelector('.mes_text p')), area = getComputedStyle(document.querySelector('.rev-input'));
@@ -197,9 +199,13 @@ try {
     await press('替换 2 处');
     assert.equal(await status(), '已替换 2 处');
     assert.deepEqual(await page.evaluate(() => window.events), []);
-    // Back on 改写 the panel shrinks to the editor again.
+    // Back on 改写 the panel shrinks to the editor again, and the replaced words
+    // inside this window carry a tint until the next keystroke.
     await tab('改写');
     assert.ok(Math.abs((await dialog.boundingBox()).height - editHeight) <= 1, 'the panel fits its pane');
+    assert.deepEqual(await page.locator('.rev-mirror .rev-done').allTextContents(), ['白露']);
+    assert.notEqual(await page.locator('.rev-mirror .rev-done').evaluate(m => getComputedStyle(m).backgroundColor), 'rgba(0, 0, 0, 0)');
+    await snap('replaced');
     await page.evaluate(() => { window.hold = true; });
     await press('保存');
     await page.waitForFunction(() => window.finish);
@@ -213,6 +219,23 @@ try {
     assert.deepEqual(result.swipes, ['另一页', result.mes]);
     await page.waitForTimeout(50);
     assert.deepEqual(await page.evaluate(() => window.events), ['edited', 'updated', 'save'], 'the read-back confirmed quietly');
+    // 保存后的「撤销」：贴着聊天区底部居中，点一下把本层原样写回。
+    const undoBar = page.locator('.qm-revision-undo');
+    await undoBar.waitFor();
+    const placedBar = await undoBar.boundingBox(), chatBox = await page.locator('#chat').boundingBox();
+    assert.ok(Math.abs(placedBar.x + placedBar.width / 2 - (chatBox.x + chatBox.width / 2)) <= 2, JSON.stringify([placedBar, chatBox]));
+    await snap('undo', 'body');
+    await undoBar.getByRole('button', { name: '撤销本次修订', exact: true }).click();
+    await page.waitForFunction(() => window.events.includes('已撤销本次修订'));
+    assert.equal(await page.evaluate(() => disk[2].mes), await page.evaluate(() => raw));
+    assert.equal(await undoBar.count(), 0);
+    await reset();
+    // Opening another revision retires a bar that is still showing.
+    await entry.click(); await textbox.fill('换一句。'); await press('保存'); await saved();
+    await undoBar.waitFor();
+    await entry.click(); await textbox.waitFor();
+    assert.equal(await undoBar.count(), 0);
+    await press('关闭');
     await reset();
 
     // Several paragraphs: cut at both ends; the bold pair comes along whole.
@@ -290,13 +313,24 @@ try {
     await page.evaluate(() => { window.fail = false; });
     await reset();
 
-    // The switch on the 排版 page removes the floor icon and the chip.
+    // 「正文修订」关掉只收走楼层图标和浮钮的修订；收藏跟「正文收藏」自己的开关。
     await page.evaluate(() => { window.settings.proseLayout.selectionRevision = false; tools.refresh(document.querySelector('#chat')); });
     assert.equal(await entry.count(), 0);
     await choose([0, 0, 0], [0, 0, 3]);
+    await chip.waitFor();
+    assert.deepEqual(await chip.getByRole('button').evaluateAll(list => list.map(b => b.getAttribute('aria-label'))), ['收藏所选文字']);
+    await snap('chip-collect-only', '#chat');
+    await page.evaluate(() => { window.collectOff = true; window.getSelection().removeAllRanges(); });
+    await chip.waitFor({ state: 'detached' });
+    await choose([0, 0, 0], [0, 0, 3]);
     await page.waitForTimeout(600);
-    assert.equal(await chip.count(), 0);
-    await page.evaluate(() => { window.settings.proseLayout.selectionRevision = true; window.getSelection().removeAllRanges(); tools.refresh(document.querySelector('#chat')); });
+    assert.equal(await chip.count(), 0, 'both switches off: no chip');
+    await page.evaluate(() => { window.collectOff = false; window.settings.proseLayout.selectionRevision = true; window.getSelection().removeAllRanges(); tools.refresh(document.querySelector('#chat')); });
+    await choose([0, 0, 0], [0, 0, 3]);
+    await chip.waitFor();
+    assert.equal(await chip.getByRole('button').count(), 2);
+    await page.evaluate(() => window.getSelection().removeAllRanges());
+    await chip.waitFor({ state: 'detached' });
     assert.equal(await entry.count(), 1);
     assert.equal(await entry.evaluate(e => e.nextElementSibling?.matches('.qm-collection-star')), true);
 
@@ -344,7 +378,7 @@ try {
     await page.evaluate(() => tools.dispose());
     assert.equal(await page.locator('.qm-revision-entry, .qm-revision, .qm-revision-chip').count(), 0);
     assert.deepEqual(errors, []);
-    console.log('Revision entry order, chip with collect, exact windows, editor type and focus, replace tint, fitting panel, save-and-close, macros, line delete, failed and skipped saves, toggle, disposal passed.');
+    console.log('Revision entry order, chip with collect, exact windows, editor type and focus, light backdrop, replace tint, replaced spans, fitting panel, save-and-close, undo after save, macros, line delete, failed and skipped saves, separate switches, disposal passed.');
 } finally {
     await browser.close();
 }

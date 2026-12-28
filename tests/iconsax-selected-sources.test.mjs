@@ -28,7 +28,7 @@ test('classic notification uses the supplied tone geometry without muted paths; 
   assert.equal(suppliedArtwork('maximize-4','twotone'), null);
 });
 test('font-management artwork is the exact selected official linear subset; application state stays local', () => {
-  assert.deepEqual(Object.keys(officialSelectedIcons).sort(), ['document-filter/outline', 'firstline/bold', 'firstline/outline', 'firstline/twotone', 'smallcaps/bold', 'smallcaps/outline', 'smallcaps/twotone']);
+  assert.deepEqual(Object.keys(officialSelectedIcons).sort(), ['code/bold', 'code/outline', 'code/twotone', 'document-filter/outline', 'firstline/bold', 'firstline/outline', 'firstline/twotone', 'smallcaps/bold', 'smallcaps/outline', 'smallcaps/twotone']);
   const svg = officialSelectedIcons['document-filter/outline'];
   assert.deepEqual(Object.keys(ICONSAX_ICON_MARKUP['document-filter']), ['outline']);
   assert.equal(ICONSAX_ICON_MARKUP['document-filter'].outline, normalizeIcon(svg));
@@ -79,6 +79,17 @@ test('chat-tool entrance keeps the screenshot firstline geometry in the three ex
   assert.equal((ICONSAX_ICON_MARKUP.firstline.bold.match(/<path/g)||[]).length, 5);
   assert.doesNotMatch(qianmuIconMarkup('floor-tools'), /data-qm-icon-fixed|scale\(1 -1\)/);
   assert.equal(QIANMU_FA_ICON_MAP['fa-layer-group'], 'qm-duotone-stack', 'unrelated memory-layer icons remain unchanged');
+});
+test('collection tag rules use the exact official code family in all three appearances', () => {
+  assert.equal(ICONSAX_GLYPH_NAMES.code, 'code');
+  const rendered = parts(qianmuIconMarkup('qm-regular-code'));
+  assert.deepEqual(rendered.map(([, variant]) => variant), ['outline', 'bold', 'twotone']);
+  for (const [, variant, body] of rendered) {
+    const svg = officialSelectedIcons[`code/${variant}`];
+    assert.equal(body, normalizeIcon(svg));
+    assert.equal(body, ICONSAX_ICON_MARKUP.code[variant]);
+    assert.deepEqual([...body.matchAll(/ d="([^"]+)"/g)].map(m => m[1]), [...svg.matchAll(/ d="([^"]+)"/g)].map(m => m[1]));
+  }
 });
 test('only the paper entrance heart is solid, independent of floor collection state', async () => {
   const rendered=parts(qianmuIconMarkup('bookmarks'));

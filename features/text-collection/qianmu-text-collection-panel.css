@@ -1,66 +1,251 @@
 @import url('./qianmu-text-collection-organization-view.css');
-/* Loaded by the themed portal owner, never applied to the ST host. */
-.qm-collection-panel {
+/* Loaded by the themed portal owner, never applied to the ST host.
+   正文收藏的三个弹层（收藏库、楼层收藏框 capture.css、分类 organization-view.css）同一种形制：
+   聊天工具包的面板形式。可视区居中，四周留 14（窄屏 10），内边距 14（窄屏 12），圆角 22（窄屏 18），
+   最高 min(760, 可视高 − 两侧留白)。纸间直角文武线，极简磨砂。一屏只有一个强调色实底的主操作。 */
+:is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) {
+    /* 工具包已定的面板外边距与内边距（用户确认值 14，不在尺度内）。 */
+    --col-edge: 14px;
+    --col-pad: 14px;
+    --col-radius: 22px;
+    --col-inner: max(0px, calc(var(--col-radius) - var(--col-pad)));
+    --col-control-radius: 10px;
+    --col-button-radius: var(--qm-button-radius, 9px);
+    /* 经典日间的 muted 对实底只有约 3.9:1，小字混入正文色。 */
+    --col-quiet: color-mix(in srgb, var(--sd-muted, #888) 70%, var(--sd-text, currentColor));
+    --col-ink: color-mix(in srgb, var(--sd-accent, #8aafcf) 70%, var(--sd-text, currentColor));
+    --col-wash: color-mix(in srgb, var(--sd-accent, #8aafcf) 13%, var(--sd-card, transparent));
+    --col-hover: color-mix(in srgb, var(--sd-text, currentColor) 5%, transparent);
+    --col-press: color-mix(in srgb, var(--sd-text, currentColor) 8%, transparent);
+    --col-field: var(--sd-input-bg, #8881);
+    --col-line: var(--sd-hairline, #8886);
     box-sizing: border-box;
     position: fixed;
     inset: 0;
     margin: auto;
-    width: min(940px, calc(100vw - 28px));
-    height: min(760px, calc(100dvh - 28px));
     max-width: none;
-    max-height: none;
-    padding: 14px;
-    border: 1px solid var(--sd-hairline, #8886);
-    border-radius: var(--qm-card-radius, 16px);
+    min-height: 0;
+    max-height: min(760px, calc(100dvh - 2 * var(--col-edge)));
+    padding: var(--col-pad);
+    border: 1px solid var(--sd-border, #8886);
+    border-radius: var(--col-radius);
     background: var(--sd-sticky-bg, var(--SmartThemeBlurTintColor, #22262b));
     color: var(--sd-text, var(--SmartThemeBodyColor, #eee));
-    font: 14px var(--sd-font, sans-serif);
+    font-family: var(--sd-font, sans-serif);
+    font-size: var(--qm-type-body, 12px);
+    font-weight: 400;
+    line-height: var(--qm-leading-ui, 1.5);
     text-align: start;
+    text-shadow: none;
+    box-shadow: var(--qm-shadow-4);
     overflow: hidden;
 }
-.qm-collection-panel[open] { display: flex; flex-direction: column; gap: 10px; }
+/* 与修订面板同一种淡暗底，不虚化。 */
+:is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize)::backdrop { background: rgb(0 0 0 / .1); }
+:is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) * { box-sizing: border-box; min-width: 0; text-shadow: none; }
+:is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) [hidden] { display: none !important; }
+:is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) :is(header, footer, nav) { display: flex; align-items: center; gap: var(--qm-space-050); flex: none; }
+:is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) header { min-height: var(--qm-size-control); gap: var(--qm-space-100); }
+:is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) h2 {
+    flex: 1;
+    margin: 0;
+    font: inherit;
+    font-size: var(--qm-type-card-title, 14px);
+    font-weight: 600;
+    letter-spacing: var(--qm-tracking-title);
+    line-height: var(--qm-leading-snug);
+    overflow-wrap: anywhere;
+}
+/* 能用图标说清的操作只用图标（名字在 aria-label 与悬停提示里）：32 见方、无底、次要色。
+   状态写在 :where() 里，列表条目这类自有样式的按钮一条类名规则就能盖过。 */
+:is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) button {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--qm-space-050);
+    min-width: var(--qm-size-control);
+    min-height: var(--qm-size-control);
+    margin: 0;
+    padding: 0 var(--qm-space-075);
+    border: 0;
+    border-radius: var(--col-button-radius);
+    background: transparent;
+    color: var(--col-quiet);
+    font: inherit;
+    box-shadow: none;
+    filter: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color var(--qm-dur-fast) var(--qm-ease-standard), color var(--qm-dur-fast) var(--qm-ease-standard);
+}
+:is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) button:where(:enabled:hover) { color: var(--sd-text); background: var(--col-press); }
+:is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) button:where([aria-pressed="true"]) { color: var(--col-ink); background: var(--col-wash); }
+:is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) button:where(:disabled) { opacity: .45; cursor: default; }
+:is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) button:where([aria-busy="true"]) { opacity: .55; cursor: progress; }
+:is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) button:focus-visible { outline: 2px solid var(--sd-accent, #8aafcf); outline-offset: -2px; }
+:is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) button svg { flex: none; width: var(--qm-size-icon-lg, 18px); height: var(--qm-size-icon-lg, 18px); pointer-events: none; }
+/* 主操作：强调色实底。 */
+:is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) .qm-collection-primary { background: var(--sd-primary, var(--sd-accent)); color: var(--sd-primary-text, #fff); }
+:is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) .qm-collection-primary:enabled:hover { background: color-mix(in srgb, var(--sd-primary, var(--sd-accent)) 90%, var(--sd-primary-text, #fff)); color: var(--sd-primary-text, #fff); }
+:is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) .qm-collection-primary svg { width: var(--qm-size-icon, 16px); height: var(--qm-size-icon, 16px); }
+/* 单行输入与下拉：32 高、细线边、弱底；千幕编辑输入不出高亮外框，聚焦只把边线换成强调色。
+   ST 的 viewport 已禁止缩放，手机上不必为 iOS 放到 16px。 */
+:is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) :is(input:not([type="checkbox"]), select) {
+    min-height: var(--qm-size-control);
+    margin: 0;
+    padding: 0 var(--qm-space-125);
+    border: 1px solid var(--col-line);
+    border-radius: var(--col-control-radius);
+    background: var(--col-field);
+    color: var(--sd-text);
+    font: inherit;
+    line-height: var(--qm-leading-snug);
+    box-shadow: none;
+    outline: none;
+    transition: border-color var(--qm-dur-fast) var(--qm-ease-standard);
+}
+:is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) :is(input:not([type="checkbox"]), select):focus { border-color: color-mix(in srgb, var(--sd-accent, #8aafcf) 55%, var(--col-line)); outline: none; box-shadow: none; }
+:is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) input::placeholder { color: var(--col-quiet); opacity: 1; }
+
+/* 滚动条：桌面上一条 6px 的细条；触屏与窄屏不显示（12-28 用户）。阅读页一直不显示（11-29 用户）。
+   Chrome 里写了 scrollbar-width 就不再认 ::-webkit-scrollbar，所以标准属性只给不认后者的浏览器。 */
+:is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) *::-webkit-scrollbar { width: 6px; height: 6px; }
+:is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) *::-webkit-scrollbar-track { background: transparent; }
+:is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) *::-webkit-scrollbar-thumb:vertical {
+    min-height: 32px;
+    border: 0;
+    border-radius: var(--qm-radius-pill);
+    background-color: color-mix(in srgb, var(--sd-text, currentColor) 22%, transparent);
+    box-shadow: none;
+}
+:is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) *::-webkit-scrollbar-thumb:vertical:hover { background-color: color-mix(in srgb, var(--sd-text, currentColor) 36%, transparent); }
+@supports not selector(::-webkit-scrollbar) {
+    :is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--sd-text, currentColor) 22%, transparent) transparent; }
+}
+
+/* 收藏库 */
+.qm-collection-panel { width: min(540px, calc(100vw - 2 * var(--col-edge))); height: min(760px, calc(100dvh - 2 * var(--col-edge))); }
+.qm-collection-panel[open] { display: flex; flex-direction: column; gap: var(--qm-space-150); }
 .qm-collection-panel[data-view="read"] { height: fit-content; min-height: 0; max-height: min(760px, calc(100dvh - 28px)); }
-.qm-collection-panel * { box-sizing: border-box; min-width: 0; }
-.qm-collection-panel [hidden] { display: none !important; }
-.qm-collection-panel :is(header, footer, nav) { display: flex; align-items: center; gap: 6px; flex: none; }
-.qm-collection-panel :is(header, footer) { justify-content: space-between; }
-.qm-collection-panel h2 { flex: 1; margin: 0; font: inherit; font-weight: 600; overflow-wrap: anywhere; }
-.qm-collection-panel button { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; margin: 0; padding: 8px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.qm-collection-panel button:hover { background: var(--sd-input-bg, #8882); }
-.qm-collection-panel button:disabled { opacity: .4; cursor: default; }
-.qm-collection-panel button[aria-busy="true"] { opacity: .55; cursor: progress; }
-.qm-collection-panel button:focus-visible { outline: 2px solid var(--sd-accent, #8aafcf); outline-offset: -2px; }
-.qm-collection-panel button svg { width: 17px; height: 17px; }
-.qm-collection-panel :is(input, select) { margin: 0; color: inherit; background: var(--sd-input-bg, #8881); font: inherit; border: 0; border-radius: 8px; box-shadow: none; outline: none; }
-.qm-collection-panel :is(input, select):focus { outline: none; box-shadow: none; }
-.qm-collection-panel .qm-collection-list-view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
-.qm-collection-panel .qm-collection-toolbar input { flex: 1; width: 0; padding: 8px 10px; font-size: 13px; }
-.qm-collection-panel .qm-collection-toolbar input::placeholder { font-size: 12px; }
-.qm-collection-panel .qm-collection-toolbar :is(button, select) { min-width: 32px; min-height: 32px; padding: 6px; font-size: 13px; }
-.qm-collection-panel .qm-collection-resume { align-self: flex-start; gap: 8px; }
-.qm-collection-panel .qm-collection-list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.qm-collection-panel .qm-collection-row { display: flex; align-items: center; gap: 8px; }
-.qm-collection-panel .qm-collection-entry { display: flex; flex: 1; flex-direction: column; align-items: stretch; gap: 5px; padding: 12px; text-align: start; }
-.qm-collection-panel .qm-collection-entry[aria-pressed="true"] { background: color-mix(in srgb, var(--sd-accent, #8aafcf) 20%, transparent); }
-.qm-collection-panel :is(.qm-collection-name, .qm-collection-preview) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.qm-collection-panel .qm-collection-preview { font-size: .88em; color: var(--sd-muted, #999); }
-.qm-collection-panel .qm-collection-tags { font-size: .85em; color: var(--sd-accent, #8aafcf); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.qm-collection-panel .qm-collection-more { width: 100%; gap: 8px; }
-.qm-collection-panel .qm-collection-delete { color: var(--sd-muted, #999); }
-.qm-collection-panel .qm-collection-toolbar button[aria-pressed="true"] { background: var(--sd-input-bg, #8882); }
-/* 标签规则卡片：工具栏下方，与取材同样的一行一条。 */
-.qm-collection-panel .qm-collection-rules { display: flex; flex: none; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--sd-hairline, #8886); border-radius: 10px; }
-.qm-collection-panel .qm-collection-rule-list { display: flex; flex-direction: column; gap: 6px; }
-.qm-collection-panel .qm-collection-rule { display: flex; align-items: center; gap: 6px; }
-.qm-collection-panel .qm-collection-rule input { flex: 1; width: 0; padding: 7px 10px; font-size: 13px; }
-.qm-collection-panel .qm-collection-rule select { flex: none; padding: 7px 8px; font-size: 13px; }
-.qm-collection-panel .qm-collection-rule button { min-width: 32px; min-height: 32px; padding: 6px; }
-.qm-collection-panel .qm-collection-rule-add { align-self: flex-start; gap: 6px; min-height: 32px; padding: 6px 10px; font-size: 13px; }
-.qm-collection-panel .qm-collection-empty { margin: 20px 12px; }
-/* 楼层小标签：收藏来自当前聊天且那一层还在时才出现，点一下跳到该层。 */
-.qm-collection-panel .qm-collection-floor { min-width: 0; min-height: 28px; padding: 2px 9px; border-radius: 999px; background: color-mix(in srgb, var(--sd-accent, #8aafcf) 13%, transparent); color: color-mix(in srgb, var(--sd-accent, #8aafcf) 72%, var(--sd-text, currentColor)); font-size: 12px; font-variant-numeric: tabular-nums; line-height: 1.2; white-space: nowrap; }
-.qm-collection-panel .qm-collection-floor:hover { background: color-mix(in srgb, var(--sd-accent, #8aafcf) 22%, transparent); }
+.qm-collection-panel header > h2 { flex: 0 1 auto; }
+.qm-collection-panel header > nav { margin-inline-start: auto; }
+.qm-collection-panel .qm-collection-head-date { flex: none; color: var(--col-quiet); font-size: var(--qm-type-caption, 11px); font-variant-numeric: tabular-nums; }
+.qm-collection-panel .qm-collection-list-view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--qm-space-100); }
+.qm-collection-panel .qm-collection-toolbar input { flex: 1; width: 0; }
+.qm-collection-panel .qm-collection-resume { align-self: flex-start; padding: 0 var(--qm-space-100); color: var(--col-ink); }
+.qm-collection-panel .qm-collection-resume svg { width: var(--qm-size-icon, 16px); height: var(--qm-size-icon, 16px); }
+
+/* 标签规则：工具栏下方一块弱底，与取材同样的一行一条。不画框，免得卡片套卡片。 */
+.qm-collection-panel .qm-collection-rules { display: flex; flex: none; flex-direction: column; gap: var(--qm-space-075); padding: var(--qm-space-125); border-radius: var(--col-inner); background: color-mix(in srgb, var(--sd-text, currentColor) 4%, transparent); }
+.qm-collection-panel .qm-collection-rule-list { display: flex; flex-direction: column; gap: var(--qm-space-075); }
+.qm-collection-panel .qm-collection-rule { display: flex; align-items: center; gap: var(--qm-space-075); }
+.qm-collection-panel .qm-collection-rule input { flex: 1; width: 0; }
+.qm-collection-panel .qm-collection-rule select { flex: none; padding-inline: var(--qm-space-100); }
+.qm-collection-panel .qm-collection-rule button { min-width: var(--qm-size-control-sm); min-height: var(--qm-size-control-sm); }
+.qm-collection-panel .qm-collection-rule button svg { width: var(--qm-size-icon, 16px); height: var(--qm-size-icon, 16px); }
+.qm-collection-panel .qm-collection-rule-add { align-self: flex-start; padding: 0 var(--qm-space-100); }
+.qm-collection-panel .qm-collection-rule-add svg { width: var(--qm-size-icon, 16px); height: var(--qm-size-icon, 16px); }
+
+/* 列表：每条两行。上行是摘录（主体，一行省略），下行小字：两人名与标签靠左、收藏日期靠右。
+   行高一致，右侧楼层标签与删除各占一列；有楼层标签时每行都留同宽的一格，日期竖着成列。
+   列表左右各往外放 8，条目内边距 8：字与工具栏对齐，悬停底色伸进面板内边距。
+   桌面上右侧另留 6px 给滚动条，并把它推进面板内边距里，左右才对称。 */
+.qm-collection-panel .qm-collection-list {
+    --col-floor-slot: 44px;
+    flex: 1;
+    min-height: 0;
+    margin-inline: calc(-1 * var(--qm-space-100)) calc(var(--qm-space-025) - var(--qm-space-100) - 6px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    outline: none;
+}
+.qm-collection-panel .qm-collection-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    border-radius: var(--col-inner);
+    transition: background-color var(--qm-dur-fast) var(--qm-ease-standard);
+}
+.qm-collection-panel .qm-collection-list.has-floors .qm-collection-row { grid-template-columns: minmax(0, 1fr) minmax(var(--col-floor-slot), auto) auto; }
+.qm-collection-panel .qm-collection-row + .qm-collection-row::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    inset-inline: var(--qm-space-100);
+    border-top: 1px solid color-mix(in srgb, var(--col-line) 70%, transparent);
+    pointer-events: none;
+}
+.qm-collection-panel .qm-collection-row:hover { background: var(--col-hover); }
+.qm-collection-panel .qm-collection-row:has(> .qm-collection-entry[aria-pressed="true"]) { background: var(--col-wash); }
+.qm-collection-panel :is(.qm-collection-row:hover, .qm-collection-row:has(> .qm-collection-entry[aria-pressed="true"]))::before,
+.qm-collection-panel :is(.qm-collection-row:hover, .qm-collection-row:has(> .qm-collection-entry[aria-pressed="true"])) + .qm-collection-row::before { opacity: 0; }
+.qm-collection-panel .qm-collection-entry {
+    grid-column: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: var(--qm-space-025);
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding: var(--qm-space-100);
+    border-radius: inherit;
+    background: none;
+    color: var(--sd-text);
+    text-align: start;
+}
+.qm-collection-panel .qm-collection-entry:hover, .qm-collection-panel .qm-collection-entry[aria-pressed] { background: none; color: var(--sd-text); }
+.qm-collection-panel .qm-collection-preview {
+    display: block;
+    overflow: hidden;
+    font-size: var(--qm-type-card-title, 14px);
+    line-height: var(--qm-leading-ui, 1.5);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.qm-collection-panel .qm-collection-meta {
+    display: flex;
+    align-items: baseline;
+    gap: var(--qm-space-100);
+    color: var(--col-quiet);
+    font-size: var(--qm-type-caption, 11px);
+    line-height: var(--qm-leading-ui, 1.5);
+    white-space: nowrap;
+}
+.qm-collection-panel .qm-collection-about { display: flex; flex: 1; gap: var(--qm-space-075); overflow: hidden; }
+.qm-collection-panel :is(.qm-collection-name, .qm-collection-tags) { overflow: hidden; text-overflow: ellipsis; }
+.qm-collection-panel .qm-collection-name { flex: 0 1 auto; }
+.qm-collection-panel .qm-collection-tags { flex: 0 10 auto; color: var(--col-ink); }
+.qm-collection-panel .qm-collection-date { flex: none; font-variant-numeric: tabular-nums; }
+/* 楼层标签：收藏来自当前聊天且那一层还在时才出现，点一下跳到该层。 */
+.qm-collection-panel .qm-collection-floor {
+    min-width: var(--qm-size-control-sm);
+    min-height: var(--qm-size-control-sm);
+    padding: 0 var(--qm-space-100);
+    border-radius: var(--qm-radius-pill);
+    background: color-mix(in srgb, var(--sd-accent, #8aafcf) 12%, transparent);
+    color: var(--col-ink);
+    font-size: var(--qm-type-caption, 11px);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    white-space: nowrap;
+}
+.qm-collection-panel .qm-collection-floor:enabled:hover { background: color-mix(in srgb, var(--sd-accent, #8aafcf) 22%, transparent); color: var(--col-ink); }
+.qm-collection-panel .qm-collection-row > .qm-collection-floor { grid-column: 2; justify-self: end; }
+.qm-collection-panel .qm-collection-delete { grid-column: 3; min-width: var(--qm-size-control-sm); min-height: var(--qm-size-control-sm); margin-inline: var(--qm-space-025) var(--qm-space-050); padding: 0; }
+.qm-collection-panel .qm-collection-delete svg { width: var(--qm-size-icon, 16px); height: var(--qm-size-icon, 16px); }
+.qm-collection-panel .qm-collection-more { display: flex; margin: var(--qm-space-100) auto; padding: 0 var(--qm-space-150); }
+.qm-collection-panel .qm-collection-more svg { width: var(--qm-size-icon, 16px); height: var(--qm-size-icon, 16px); }
+.qm-collection-panel .qm-collection-empty { margin: 0; padding: var(--qm-space-400) 0; color: var(--col-quiet); text-align: center; }
+
+/* 阅读与编辑 */
 .qm-collection-panel :is(.qm-collection-text, .qm-collection-editor) { flex: 1; width: 100%; min-height: 0; margin: 0; padding: 12px; overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; white-space: pre-wrap; font-family: var(--qm-body-font, var(--qm-prose-font, var(--sd-font, inherit))); font-size: var(--sd-prose-font-size, var(--qm-prose-size, 1em)); letter-spacing: var(--qm-prose-letter-spacing, normal); line-height: 1.55; text-align: justify; }
+/* 阅读页的字与标题、按钮同一条左缘；编辑区有底色，字缩进框里。 */
+.qm-collection-panel .qm-collection-text { padding: var(--qm-space-050) 0 var(--qm-space-100); }
 .qm-collection-panel .qm-collection-editor > :is(p, div), .qm-collection-panel .qm-collection-plain > p { margin: 0 0 .75em; padding: 0; font: inherit; line-height: inherit; white-space: pre-wrap; text-align: justify; text-indent: 2em; }
 .qm-collection-panel .qm-collection-editor > :is(p, div):last-child, .qm-collection-panel .qm-collection-plain > p:last-child { margin-bottom: 0; }
 /* 阅读页的正文都放在 .mes_text 容器里：带原文的条目是 ST 格式化后的楼层内容，交给 ST 自己的 .mes_text 样式；
@@ -74,23 +259,84 @@ body.sd-prose-layout .qm-collection-panel .qm-collection-plain > p { text-align:
 /* 阅读页照常滚动，只是不显示滚动条。 */
 .qm-collection-panel .qm-collection-text { scrollbar-width: none; }
 .qm-collection-panel .qm-collection-text::-webkit-scrollbar { display: none; width: 0; height: 0; }
-.qm-collection-panel .qm-collection-editor { display: block; border: 0; border-radius: 8px; background: var(--sd-input-bg, #8881); outline: none; box-shadow: none; }
-.qm-collection-panel .qm-collection-editor:focus { outline: none; box-shadow: none; }
+.qm-collection-panel .qm-collection-editor { display: block; border: 1px solid var(--col-line); border-radius: var(--col-control-radius); background: var(--col-field); outline: none; box-shadow: none; transition: border-color var(--qm-dur-fast) var(--qm-ease-standard); }
+.qm-collection-panel .qm-collection-editor:focus { border-color: color-mix(in srgb, var(--sd-accent, #8aafcf) 55%, var(--col-line)); outline: none; box-shadow: none; }
+/* 编辑区是 plaintext-only 的 contenteditable 带 tabindex：style.css 里按钮的键盘焦点框会罩上它，而「编辑区不画框」只认 contenteditable="true"。 */
+html body :is(#story-director-modal, [data-qm-theme], [data-qm-input-boundary]) .qm-collection-panel .qm-collection-editor:is(:focus, :focus-visible) { outline: none !important; box-shadow: none !important; }
 .qm-collection-panel .qm-collection-editor > :is(p, div) { min-height: 1.55em; }
+.qm-collection-panel footer { justify-content: space-between; }
 .qm-collection-panel footer nav { margin-inline-start: auto; }
-.qm-collection-panel .qm-collection-status { display: flex; flex: none; align-items: center; gap: 8px; overflow-wrap: anywhere; }
-@media (max-width: 620px) {
-    .qm-collection-panel { padding: 10px; gap: 8px; }
-    .qm-collection-panel :is(input, select), .qm-collection-panel .qm-collection-toolbar :is(input, select) { font-size: 16px; }   /* 低于 16px 时 iOS 聚焦会放大页面；占位符不受此限 */
-}
+.qm-collection-panel .qm-collection-status { display: flex; flex: none; align-items: center; gap: var(--qm-space-100); color: var(--col-quiet); overflow-wrap: anywhere; }
 /* 极简／纸间外观会给面板内所有文字指定外观自带字体；阅读页与编辑页的正文必须仍跟随字体库的正文字体。 */
 :is(#story-director-modal, [data-qm-theme])[data-qm-theme] .qm-collection-panel :is(.qm-collection-text, .qm-collection-editor) { font-family: var(--qm-body-font, var(--qm-prose-font, var(--sd-font, inherit))) !important; }
 :is(#story-director-modal, [data-qm-theme])[data-qm-theme] .qm-collection-panel :is(.qm-collection-text, .qm-collection-editor) :not(:is(i, svg, svg *, code, pre)) { font-family: inherit !important; }
-.qm-collection-panel .qm-collection-switch { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 36px; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+/* 启用开关：与工具包的开关同形（34×20 药丸、 14px 圆点、开启填强调色）；纸间是一方小印。 */
+.qm-collection-panel .qm-collection-switch { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--qm-size-control-lg); height: var(--qm-size-control); margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .qm-collection-panel .qm-collection-switch > input { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; opacity: 0; clip-path: inset(50%); overflow: hidden; pointer-events: none; }
-.qm-collection-panel .qm-collection-switch > span { position: relative; box-sizing: border-box; width: 40px; height: 22px; border: 1px solid var(--sd-hairline, #8886); border-radius: 999px; background: var(--sd-glass-weak, #8881); transition: background .18s ease, border-color .18s ease; }
-.qm-collection-panel .qm-collection-switch > span::before { content: ""; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: color-mix(in srgb, var(--sd-muted, #888) 56%, var(--sd-card, #fff)); box-shadow: 0 2px 7px rgba(0, 0, 0, .14); transition: transform .18s ease, background .18s ease; }
-.qm-collection-panel .qm-collection-switch > input:checked + span { border-color: color-mix(in srgb, var(--sd-accent, #6a8fd0) 66%, var(--sd-hairline, #8886)); background: color-mix(in srgb, var(--sd-accent, #6a8fd0) 16%, var(--sd-card, transparent)); }
-.qm-collection-panel .qm-collection-switch > input:checked + span::before { transform: translateX(18px); background: var(--sd-accent, #6a8fd0); }
+.qm-collection-panel .qm-collection-switch > span { position: relative; box-sizing: border-box; width: 34px; height: 20px; border: 1px solid var(--col-line); border-radius: var(--qm-radius-pill); background: color-mix(in srgb, var(--sd-text, currentColor) 8%, transparent); transition: background-color var(--qm-dur-fast) var(--qm-ease-standard), border-color var(--qm-dur-fast) var(--qm-ease-standard); }
+.qm-collection-panel .qm-collection-switch > span::before { content: ""; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: var(--qm-radius-round); background: color-mix(in srgb, var(--sd-muted, #888) 70%, var(--sd-card, #fff)); box-shadow: var(--qm-shadow-1); transition: transform var(--qm-dur-fast) var(--qm-ease-standard), background-color var(--qm-dur-fast) var(--qm-ease-standard); }
+.qm-collection-panel .qm-collection-switch > input:checked + span { border-color: var(--sd-accent, #6a8fd0); background: var(--sd-accent, #6a8fd0); }
+.qm-collection-panel .qm-collection-switch > input:checked + span::before { transform: translateX(14px); background: var(--sd-primary-text, #fff); }
 .qm-collection-panel .qm-collection-switch > input:focus-visible + span { outline: 2px solid var(--sd-accent, #6a8fd0); outline-offset: 3px; }
-@media (prefers-reduced-motion: reduce) { .qm-collection-panel .qm-collection-switch > span, .qm-collection-panel .qm-collection-switch > span::before { transition: none; } }
+
+/* 纸间：文武线版框、标题朱砂、栏下一道界行；输入只留底线，主操作是一枚朱砂印，条目之间是界行。 */
+.qm-collection-portal[data-qm-theme="editorial"] :is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) {
+    --col-pad: var(--qm-space-250);
+    --col-radius: 0px;
+    --col-control-radius: 0px;
+    --col-button-radius: 0px;
+    --col-ink: color-mix(in srgb, var(--qm-zhu) 82%, var(--qm-ink));
+    --col-wash: color-mix(in srgb, var(--qm-zhu) 10%, transparent);
+    --col-hover: color-mix(in srgb, var(--qm-zhu) 5%, transparent);
+    --col-press: color-mix(in srgb, var(--qm-zhu) 12%, transparent);
+    --col-field: transparent;
+    --col-line: var(--qm-rule);
+    border: 2px solid var(--qm-ink);
+    outline: 1px solid color-mix(in srgb, var(--qm-ink) 70%, transparent);
+    outline-offset: -6px;
+    background: var(--qm-skin-window);
+}
+.qm-collection-portal[data-qm-theme="editorial"] :is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) h2 { color: var(--qm-zhu); }
+.qm-collection-portal[data-qm-theme="editorial"] :is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) > header { padding-bottom: var(--qm-space-100); border-bottom: 1px solid var(--qm-rule); }
+.qm-collection-portal[data-qm-theme="editorial"] :is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) :is(input:not([type="checkbox"]), select) { border-color: transparent transparent var(--qm-ink); }
+.qm-collection-portal[data-qm-theme="editorial"] :is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) :is(input:not([type="checkbox"]), select):focus { border-bottom-color: var(--qm-zhu); }
+.qm-collection-portal[data-qm-theme="editorial"] :is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) .qm-collection-primary { background: var(--qm-zhu); color: var(--qm-on-zhu); }
+.qm-collection-portal[data-qm-theme="editorial"] :is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) .qm-collection-primary:enabled:hover { background: color-mix(in srgb, var(--qm-zhu) 88%, var(--qm-ink)); color: var(--qm-on-zhu); }
+.qm-collection-portal[data-qm-theme="editorial"] .qm-collection-panel .qm-collection-row + .qm-collection-row::before { inset-inline: 0; border-top-color: var(--qm-rule); }
+.qm-collection-portal[data-qm-theme="editorial"] .qm-collection-panel .qm-collection-rules { padding-inline: 0; background: none; border-block: 1px solid var(--qm-rule); }
+.qm-collection-portal[data-qm-theme="editorial"] .qm-collection-panel .qm-collection-floor { background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--qm-zhu) 55%, transparent); }
+.qm-collection-portal[data-qm-theme="editorial"] .qm-collection-panel .qm-collection-editor { border-color: var(--qm-rule); background: color-mix(in srgb, var(--qm-raised) 45%, transparent); }
+.qm-collection-portal[data-qm-theme="editorial"] .qm-collection-panel .qm-collection-editor:focus { border-bottom-color: var(--qm-zhu); }
+.qm-collection-portal[data-qm-theme="editorial"] .qm-collection-panel .qm-collection-switch { width: var(--qm-size-control); }
+.qm-collection-portal[data-qm-theme="editorial"] .qm-collection-panel .qm-collection-switch > span { display: grid; place-items: center; width: 24px; height: 24px; border-color: var(--qm-muted); border-radius: 0; background: transparent; }
+.qm-collection-portal[data-qm-theme="editorial"] .qm-collection-panel .qm-collection-switch > span::before { content: '启'; position: static; width: auto; height: auto; border-radius: 0; background: none; box-shadow: none; color: transparent; font-size: 13px; line-height: 1; transform: none; }
+.qm-collection-portal[data-qm-theme="editorial"] .qm-collection-panel .qm-collection-switch > input:checked + span { border-color: var(--qm-zhu); background: var(--qm-zhu); }
+.qm-collection-portal[data-qm-theme="editorial"] .qm-collection-panel .qm-collection-switch > input:checked + span::before { color: var(--qm-on-zhu); background: none; transform: none; }
+
+/* 极简：磨砂窗体；输入与编辑区用较实的底保证字的对比，关闭与返回是圆。 */
+.qm-collection-portal[data-qm-theme="glass"] :is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) {
+    --col-radius: var(--qm-card-radius, 22px);
+    --col-field: color-mix(in srgb, var(--qm-surface) 82%, transparent);
+    background: var(--qm-skin-material);
+    backdrop-filter: var(--qm-skin-filter);
+    -webkit-backdrop-filter: var(--qm-skin-filter);
+    box-shadow: var(--qm-skin-shadow), var(--qm-shadow-4);
+}
+.qm-collection-portal[data-qm-theme="glass"] :is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) > header button { border-radius: var(--qm-radius-round); }
+
+/* 窄屏与工具包同一断点（520）：外边距 10、内边距 12、圆角 18。 */
+@media (max-width: 520px) {
+    :is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) { --col-edge: 10px; --col-pad: var(--qm-space-150); --col-radius: 18px; }
+    .qm-collection-portal[data-qm-theme="editorial"] :is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) { --col-pad: var(--qm-space-200); --col-radius: 0px; }
+    .qm-collection-portal[data-qm-theme="glass"] :is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) { --col-radius: 18px; }
+}
+/* 触屏与窄屏：不显示滚动条，列表也不再给它留位。 */
+@media (hover: none), (pointer: coarse), (max-width: 600px) {
+    :is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) * { scrollbar-width: none; }
+    :is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) *::-webkit-scrollbar { display: none; width: 0; height: 0; }
+    .qm-collection-panel .qm-collection-list { margin-inline: calc(-1 * var(--qm-space-100)); scrollbar-gutter: auto; }
+}
+@media (prefers-reduced-transparency: reduce) {
+    .qm-collection-portal[data-qm-theme="glass"] :is(.qm-collection-panel, .qm-collection-capture, .qm-collection-organize) { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--qm-surface); }
+}

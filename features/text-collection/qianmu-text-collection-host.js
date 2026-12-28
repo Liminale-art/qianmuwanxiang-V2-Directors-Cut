@@ -1,6 +1,6 @@
 import {createTextCollectionOwner} from '../../qianmu-text-collection-owner.js?v=1.59.425';
 import {createTextCollectionFloor} from './qianmu-text-collection-floor.js?v=1.59.419';
-import {textCollectionFloorSources, collectionSourceKey} from './qianmu-text-collection-source.js';
+import {textCollectionFloorSources, textCollectionChatId, collectionSourceKey} from './qianmu-text-collection-source.js';
 import {floorProseText, isCharacterFloor} from '../prose/qianmu-prose-floor-entries.js?v=1.59.440';
 import {applyTextCollectionTagRules, normalizeTextCollectionTagRules, textCollectionPlainText} from './qianmu-text-collection-markup.js';
 import {TEXT_COLLECTION_RAW_LIMIT} from '../../qianmu-text-collection.js';
@@ -71,7 +71,9 @@ export function createTextCollectionHost(options) {
         if (!live()) return null;
         if (owner?.disposed) { floor?.dispose(); floor = null; owner = null; warmed = false; }
         if (owner) return owner;
-        owner = createTextCollectionOwner({...options, typography, locateFloor, collectionEnabled, collectionTagRules, formatRaw, onChange: () => { if (live() && enabled()) floor?.refresh(root); }});
+        // 收藏列表把当前聊天的条目排在前面。
+        const currentChat = () => live() ? textCollectionChatId(options.getContext()) : null;
+        owner = createTextCollectionOwner({...options, typography, locateFloor, currentChat, collectionEnabled, collectionTagRules, formatRaw, onChange: () => { if (live() && enabled()) floor?.refresh(root); }});
         floor = createTextCollectionFloor({getContext: options.getContext, getSourceMap: textCollectionFloorSources,
             getItems: () => owner?.floorItems() || [], applyIcons: options.applyIcons,
             onError: () => options.notify?.('收藏未能完成，请重试。', 'warning'),

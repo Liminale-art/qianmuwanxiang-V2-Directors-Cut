@@ -72,7 +72,7 @@ test('a filled heart opens the chooser again and never removes anything', async 
     assert.equal(f.writes, 0); assert.equal(f.presentations[0].captures.length, 1);
     assert.deepEqual(f.owner.state().items.map(item => item.id), ['a', 'b', 'other']);
     const entries = textCollectionCaptureEntries(f.presentations[0].options.collection);
-    assert.deepEqual(entries.listEntries(source).map(entry => entry.id), ['a', 'b'], 'only this floor is listed');
+    assert.deepEqual(entries.listEntries(source).map(entry => entry.id), ['b', 'a'], 'only this floor is listed, newest first');
     assert.deepEqual(entries.listEntries(null), [], 'an unlinked floor lists nothing');
 });
 

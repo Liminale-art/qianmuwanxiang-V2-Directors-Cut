@@ -14,7 +14,7 @@ export function createTextCollectionOwner({resolveNamespace, isCurrent, headers,
     viewFactory = async options => (await loadLocalChunk('./qianmu-text-collection-view.js?v=1.59.419')).createTextCollectionView(options),
     document = globalThis.document, window = document?.defaultView,
     mountPortal, onChange = () => {}, notify = () => {}, typography = () => {},
-    origin = globalThis.location?.origin, confirm, download, locateFloor, jumpToFloor, excerpt, collectionEnabled,
+    origin = globalThis.location?.origin, confirm, download, locateFloor, jumpToFloor, currentChat, excerpt, collectionEnabled,
     collectionTagRules, formatRaw, dropDrafts = dropExcerptDrafts,
 } = {}) {
     if (typeof resolveNamespace !== 'function' || typeof isCurrent !== 'function' || typeof headers !== 'function') {
@@ -92,7 +92,7 @@ export function createTextCollectionOwner({resolveNamespace, isCurrent, headers,
         if (!record.viewPromise) {
             record.viewPromise = (async () => {
                 const view = await viewFactory({document, collection: record.collection, isCurrent: record.valid,
-                    signal: record.controller.signal, mountPortal, typography, verifyAccount: record.verifyAccount, download, locateFloor, jumpToFloor,
+                    signal: record.controller.signal, mountPortal, typography, verifyAccount: record.verifyAccount, download, locateFloor, jumpToFloor, currentChat,
                     excerpt, namespace: record.namespace, notify, collectionEnabled, collectionTagRules, formatRaw});
                 if (!record.valid()) { view.dispose(); throw expired(); }
                 record.view = view; return view;

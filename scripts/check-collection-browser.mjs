@@ -1,0 +1,202 @@
+// Offline fixture for 正文收藏: list, rules, read, edit and the floor's capture
+// box in all appearances. A fake store stands in for the account file; no ST
+// chat is opened and no HTTP request leaves the page.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.QIANMU_PLAYWRIGHT_MODULE || 'playwright');
+const out = process.env.QIANMU_COLLECTION_SHOTS;
+const host = process.env.QIANMU_COLLECTION_ST_PUBLIC;
+const before = process.env.QIANMU_COLLECTION_BEFORE === '1';
+const read = file => readFile(new URL('../' + file, import.meta.url), 'utf8');
+const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || undefined, headless: true });
+// A fine pointer, so the desktop scrollbar shows; phone widths hide it by width alone.
+const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+const errors = [];
+page.on('pageerror', e => errors.push(e.message));
+page.setDefaultTimeout(5000);
+await page.route('**/*', async route => {
+    const url = new URL(route.request().url()), file = url.pathname.slice(1);
+    if (url.origin !== 'https://collection.test') return route.abort();
+    const reply = (body, contentType = 'text/javascript') => route.fulfill({ body, contentType });
+    if (host && /^css\/[\w-]+\.css$/.test(file)) {
+        try { return reply(await readFile(path.join(host, file), 'utf8'), 'text/css'); }
+        catch { return route.abort(); }
+    }
+    if (!file) return reply('<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1">'
+        + (host ? '<link rel="stylesheet" href="/host.css">' : '')
+        + '<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/features/appearance/qianmu-theme-skins.css">'
+        + '<div id="chat"><article class="mes" mesid="3"><div class="mes_text"><p>城外的风停了。南枝收好信，站在檐下看了很久。</p><p>远处传来一声呼唤，她回了头，雨就落下来了。</p></div></article></div>', 'text/html');
+    if (host && file === 'host.css') return reply(await readFile(path.join(host, 'style.css'), 'utf8'), 'text/css');
+    if (/^(features\/[\w/-]+|qianmu-[\w-]+|style)\.(js|css)$/.test(file))
+        return reply(await read(file), file.endsWith('.css') ? 'text/css' : 'text/javascript');
+    return route.abort();
+});
+const snap = async (name, selector) => {
+    if (out) await page.locator(selector).first().screenshot({ path: path.join(out, name + '.png') });
+};
+const panel = page.locator('dialog.qm-collection-panel');
+const capture = page.locator('dialog.qm-collection-capture');
+const press = (name, scope = page) => scope.getByRole('button', { name, exact: true }).click();
+try {
+    await page.goto('https://collection.test/', { timeout: 12000 });
+    await page.addStyleTag({ content: '#chat { padding: 24px; font-size: 15px; line-height: 1.7; }' });
+    await page.evaluate(async () => {
+        const { createDocumentSession } = await import('/qianmu-document-session.js');
+        const { createTextCollection } = await import('/qianmu-text-collection.js');
+        const panelModule = await import('/features/text-collection/qianmu-text-collection-panel.js');
+        const captureModule = await import('/features/text-collection/qianmu-text-collection-capture.js');
+        const { createQianmuThemeSurfaceController } = await import('/features/appearance/qianmu-theme-surfaces.js');
+        const { prepareQianmuPortalBaseline } = await import('/features/appearance/qianmu-appearance-portals.js');
+        for (const url of [panelModule.TEXT_COLLECTION_STYLESHEET, captureModule.TEXT_COLLECTION_CAPTURE_STYLESHEET]) {
+            const link = document.createElement('link');
+            link.rel = 'stylesheet'; link.href = url.href;
+            await new Promise(resolve => { link.onload = resolve; document.head.append(link); });
+        }
+        const day = n => new Date(Date.UTC(2026, 11, n, 8, 30)).toISOString();
+        const here = '["character","st-user:demo","青禾 - 2026-12-01","k1"]', there = '["character","st-user:demo","南枝 - 2026-11-02","k2"]';
+        const texts = [
+            '城外的风停了。南枝收好信，站在檐下看了很久，直到灯一盏一盏亮起来。',
+            '“你若是怕，就把手给我。”她说这话时没有看他，只看着河面上碎开的月亮。',
+            '雨落了一夜，檐角的铜铃也响了一夜。天亮时院子里全是青色的落叶。',
+            '他把那封信折成四折，又展开，再折回去。纸上的字已经被摸得发毛。',
+            '长街尽头有人在唱旧曲，调子拖得很长，像是唱给很多年前的自己听。',
+            '她说，等这场雪停了，我们就去山那边看看。可是雪一直没有停。',
+            '书页翻到最后一章，灯芯噼啪一声，屋里忽然安静下来。',
+            '“明天见。”“嗯，明天见。”两个人都知道，明天不会再见了。',
+            '码头的船一条接一条离开，只剩下她站在潮湿的木板上，数着远去的帆。',
+        ];
+        const items = texts.map((text, i) => ({ id: 'item-' + i, text, charName: i % 3 === 2 ? '南枝' : '青禾', userName: '阿纨',
+            createdAt: day(i + 1), updatedAt: day(i + 1), source: { chatId: i % 2 ? here : there, messageId: JSON.stringify(['assistant', 'm' + i]) } }));
+        let remote = { exists: true, fingerprint: '1'.padStart(64, '0'), value: { version: 2, items,
+            organization: { folders: [{ id: 'folder-1', name: '雨夜' }], entries: [
+                { itemId: 'item-2', folderId: 'folder-1', tags: ['雨', '院子'] },
+                { itemId: 'item-5', folderId: null, tags: ['雪'] },
+            ] } } };
+        let revision = 1;
+        const store = {
+            async read(_slot, options) { options.guard(); return structuredClone(remote); },
+            async write(_slot, value, options) {
+                options.guard();
+                if (options.expectedFingerprint !== remote.fingerprint) throw Object.assign(Error('conflict'), { code: 'st_account_storage_conflict' });
+                remote = { exists: true, fingerprint: String(++revision).padStart(64, '0'), value: structuredClone(value) };
+                return structuredClone(remote);
+            },
+        };
+        const session = createDocumentSession({ store, slot: 'collection-browser', isCurrent: () => true });
+        const collection = createTextCollection({ session });
+        const themes = createQianmuThemeSurfaceController();
+        const parent = document.createElement('section');
+        parent.className = 'qm-collection-portal';
+        for (const [name, value] of [['--qm-prose-size', '15px'], ['--qm-prose-line-height', '1.7'], ['--qm-prose-letter-spacing', 'normal']]) parent.style.setProperty(name, value);
+        document.body.append(parent);
+        let release = null;
+        window.paint = (theme, tone) => {
+            release?.();
+            prepareQianmuPortalBaseline(parent, tone, { inheritTheme: true });
+            themes.setTheme(theme === 'classic' ? null : { theme, mode: tone });
+            release = themes.register(parent);
+        };
+        window.paint('classic', 'light');
+        const floors = new Map(items.filter(item => item.source.chatId === here).map((item, i) => [item.source.messageId, 3 + i * 4]));
+        window.jumps = [];
+        window.collection = collection;
+        window.chatHere = here;
+        window.view = panelModule.createTextCollectionPanel({ parent, collection, isCurrent: () => true,
+            copyText: async () => {}, onExportImage: async () => {},
+            locateFloor: () => source => source?.chatId === here ? floors.get(source.messageId) ?? null : null,
+            onJumpFloor: floor => window.jumps.push(floor),
+            currentChat: () => here,
+            enabled: { read: () => true, write: () => {} },
+            tagRules: { read: () => [{ name: 'thinking', action: 'remove' }], write: () => {} } });
+        window.capture = captureModule.createTextCollectionCapture({ parent, isCurrent: () => true,
+            onSelect: (input, selection) => window.view.collect(input, selection),
+            onBrowse: () => window.view.open(),
+            ...captureModule.textCollectionCaptureEntries(collection) });
+        window.floorInput = { text: '城外的风停了。南枝收好信，站在檐下看了很久。\n\n远处传来一声呼唤，她回了头，雨就落下来了。',
+            charName: '青禾', userName: '阿纨', source: items[1].source };
+    });
+
+    // Newest first; this chat's collections ahead of the rest.
+    await page.evaluate(() => view.open());
+    await panel.locator('.qm-collection-row').first().waitFor();
+    if (!before) {
+        const order = await panel.locator('.qm-collection-entry').evaluateAll(list => list.map(e => e.dataset.itemId));
+        assert.deepEqual(order, ['item-7', 'item-5', 'item-3', 'item-1', 'item-8', 'item-6', 'item-4', 'item-2', 'item-0'], 'this chat first, newest first');
+        const rules = panel.getByRole('button', { name: '标签规则', exact: true });
+        assert.equal(await rules.locator('svg').getAttribute('data-qm-glyph'), 'qm-regular-code', 'the rules icon is the code brackets, not a funnel');
+        // Rows share one height; the floor column keeps the dates in a line.
+        const rows = await panel.locator('.qm-collection-row').evaluateAll(list => list.map(row => [Math.round(row.getBoundingClientRect().height), Math.round(row.querySelector('.qm-collection-date').getBoundingClientRect().right)]));
+        assert.equal(new Set(rows.map(([h]) => h)).size, 1, JSON.stringify(rows));
+        assert.ok(rows[0][0] <= 60, JSON.stringify(rows));
+        assert.equal(new Set(rows.map(([, right]) => right)).size, 1, JSON.stringify(rows));
+        // The capture box goes straight to the library.
+        await page.evaluate(() => { view.close(); return window.collection.open(); });
+        await page.evaluate(() => capture.open(floorInput));
+        await press('全部收藏', capture);
+        await panel.locator('.qm-collection-row').first().waitFor();
+        assert.equal(await capture.count(), 0);
+        // Scrollbars: a thin 6px gutter with a fine pointer, none at phone width.
+        await page.setViewportSize({ width: 1280, height: 844 });
+        assert.equal(await panel.locator('.qm-collection-list').evaluate(l => l.offsetWidth - l.clientWidth), 6);
+        await page.setViewportSize({ width: 390, height: 844 });
+        assert.equal(await panel.locator('.qm-collection-list').evaluate(l => l.offsetWidth - l.clientWidth), 0);
+    }
+
+    const views = ['list', 'rules', 'read', 'edit', 'capture', 'paragraphs'];
+    async function show(screen) {
+        // Leave no draft behind, or every later list shows 「继续未保存的编辑」.
+        if (await panel.getByRole('button', { name: '取消编辑', exact: true }).isVisible().catch(() => false)) await press('取消编辑', panel);
+        await page.evaluate(() => { view.close(); capture.close(); });
+        if (screen === 'capture' || screen === 'paragraphs') {
+            await page.evaluate(() => window.collection.open());
+            await page.evaluate(() => capture.open(floorInput));
+            if (screen === 'paragraphs') await press('选段收藏', capture);
+            return capture;
+        }
+        await page.evaluate(() => view.open());
+        await panel.locator('.qm-collection-row').first().waitFor();
+        if (screen === 'rules') await press('标签规则', panel);
+        if (screen === 'read' || screen === 'edit') await panel.locator('.qm-collection-entry').nth(1).click();
+        if (screen === 'edit') await press('编辑收藏', panel);
+        return panel;
+    }
+    if (out) {
+        await mkdir(out, { recursive: true });
+        const measure = process.env.QIANMU_AUDIT_SCRIPT;
+        const source = measure ? await readFile(measure, 'utf8') : '';
+        const audit = measure && source.slice(source.indexOf('const AUDIT = ') + 14, source.indexOf('\n};', source.indexOf('const AUDIT = ')) + 2);
+        const results = [];
+        for (const theme of ['classic', 'editorial', 'glass']) for (const mode of ['light', 'dark']) {
+            await page.evaluate(([t, m]) => paint(t, m), [theme, mode]);
+            for (const width of [320, 390, 1280]) {
+                const height = width === 320 ? 568 : 844;
+                await page.setViewportSize({ width, height });
+                for (const screen of views) {
+                    const dialog = await show(screen);
+                    const name = [theme, mode, screen, width].join('-');
+                    const box = await dialog.boundingBox();
+                    assert.ok(box && box.y >= 0 && box.y + box.height <= height + 1, name);
+                    if (width !== 320) await page.screenshot({ path: path.join(out, name + '.png') });
+                    if (measure && !before) {
+                        const selector = screen === 'capture' || screen === 'paragraphs' ? 'dialog.qm-collection-capture' : 'dialog.qm-collection-panel';
+                        results.push({ name, ...await page.evaluate('(' + audit + ')(' + JSON.stringify(selector) + ')') });
+                    }
+                }
+            }
+        }
+        await page.evaluate(() => { view.close(); capture.close(); });
+        if (results.length) {
+            await writeFile(path.join(out, 'report.json'), JSON.stringify(results, null, 2));
+            const issues = results.filter(r => r.rootOffscreen || r.pageOverflowX || ['overflow', 'smallText', 'tinyHit', 'smallHit', 'contrast', 'clipped'].some(k => r.counts[k]));
+            console.log('render audit', results.length, 'issues', issues.length, issues[0] ? JSON.stringify(issues[0]).slice(0, 1600) : '');
+            assert.equal(issues.length, 0);
+        }
+    }
+    assert.deepEqual(errors, []);
+    console.log(before ? 'Collection screenshots taken.' : 'Collection order, rules icon, row rhythm, capture-to-library, scrollbars, three appearances passed.');
+} finally {
+    await browser.close();
+}

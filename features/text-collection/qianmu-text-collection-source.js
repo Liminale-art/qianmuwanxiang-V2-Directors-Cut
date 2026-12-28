@@ -20,17 +20,24 @@ export function collectionSourceKey(source) {
  * may lose a link. They never migrate, remove or change the saved collection.
  * Account ownership is supplied by the caller's collection session, not this key.
  */
-export function textCollectionFloorSources(context) {
-    const result = new Map();
-    if (!object(context)) return result;
+// The open chat's part of a source link, or null outside a chat.
+export function textCollectionChatId(context) {
+    if (!object(context)) return null;
     const host = {...context, eventTypes: context.eventTypes || context.event_types};
-    let captured, chatId;
+    let captured;
     try {
         captured = captureCurrentChatSource({getContext: () => host, epoch: () => 0});
         captured.assertCurrent();
-        chatId = JSON.stringify([captured.target.kind, captured.source.ownerKey, captured.target.chatId, captured.integrity]);
-    } catch { return result; }
+        return JSON.stringify([captured.target.kind, captured.source.ownerKey, captured.target.chatId, captured.integrity]);
+    } catch { return null; }
     finally { captured?.close(); }
+}
+
+export function textCollectionFloorSources(context) {
+    const result = new Map();
+    const chatId = textCollectionChatId(context);
+    if (chatId === null) return result;
+    const host = {...context, eventTypes: context.eventTypes || context.event_types};
 
     const candidates = new Map();
     for (const message of host.chat) {

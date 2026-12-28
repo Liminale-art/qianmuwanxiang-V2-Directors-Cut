@@ -1,46 +1,40 @@
+/* 楼层收藏框：外框、按钮、输入、滚动条与三外观和收藏库共用（panel.css 的共享段，由同一个 view 一并载入）。 */
 .qm-collection-capture {
-    box-sizing: border-box;
-    position: fixed;
-    inset: 0;
-    margin: auto;
-    width: min(360px, calc(100vw - 28px));
+    width: min(380px, calc(100vw - 2 * var(--col-edge, 14px)));
     /* With fixed inset:0, auto height stretches to the viewport. */
     height: fit-content;
     min-height: 0;
-    max-width: none;
     max-height: min(680px, calc(100dvh - 40px));
-    padding: 14px;
-    border: 1px solid var(--sd-hairline, #8886);
-    border-radius: var(--qm-card-radius, 16px);
-    background: var(--sd-sticky-bg, var(--SmartThemeBlurTintColor, #22262b));
-    color: var(--sd-text, var(--SmartThemeBodyColor, #eee));
-    font: 14px var(--sd-font, sans-serif);
-    text-align: start;
-    overflow: hidden;
 }
-.qm-collection-capture[open] { display: flex; flex-direction: column; gap: 10px; }
-.qm-collection-capture[data-mode="paragraphs"] { width: min(560px, calc(100vw - 28px)); }
-.qm-collection-capture * { box-sizing: border-box; min-width: 0; }
-.qm-collection-capture [hidden] { display: none !important; }
-.qm-collection-capture :is(header, footer, nav) { display: flex; align-items: center; gap: 6px; flex: none; }
-.qm-collection-capture :is(header, footer) { justify-content: space-between; }
-.qm-collection-capture h2 { flex: 1; margin: 0; font: inherit; font-weight: 600; }
-.qm-collection-capture button { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; margin: 0; padding: 8px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.qm-collection-capture button:hover { background: var(--sd-input-bg, #8882); }
-.qm-collection-capture button:disabled { opacity: .4; cursor: default; }
-.qm-collection-capture button:focus-visible { outline: 2px solid var(--sd-accent, #8aafcf); outline-offset: -2px; }
-.qm-collection-capture button svg { width: 20px; height: 20px; }
-.qm-collection-capture .qm-collection-capture-choices { display: flex; gap: 10px; }
-.qm-collection-capture .qm-collection-capture-choices button { flex: 1; min-height: 44px; background: var(--sd-input-bg, #8881); }
-.qm-collection-capture .qm-collection-capture-entries { display: flex; flex-direction: column; gap: 2px; min-height: 0; max-height: 220px; overflow: auto; overscroll-behavior: contain; }
-.qm-collection-capture .qm-collection-capture-entry { display: flex; align-items: center; gap: 6px; padding-inline-start: 10px; border-radius: 8px; background: var(--sd-input-bg, #8881); }
-.qm-collection-capture .qm-collection-capture-entry > span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9em; color: var(--sd-muted, #999); }
-.qm-collection-capture .qm-collection-capture-entry button svg { width: 17px; height: 17px; }
-.qm-collection-capture .qm-collection-capture-paragraphs { min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.qm-collection-capture .qm-collection-capture-paragraph { display: block; width: 100%; padding: 6px 10px; margin: 0 0 .75em; text-align: justify; text-align-last: start; text-indent: 2em; overflow-wrap: anywhere; white-space: pre-line; font-family: var(--qm-body-font, var(--qm-prose-font, var(--sd-font, inherit))); font-size: var(--qm-prose-size, 1em); letter-spacing: var(--qm-prose-letter-spacing, normal); line-height: 1.55; }
+.qm-collection-capture[open] { display: flex; flex-direction: column; gap: var(--qm-space-150); }
+.qm-collection-capture[data-mode="paragraphs"] { width: min(540px, calc(100vw - 2 * var(--col-edge, 14px))); }
+.qm-collection-capture footer { justify-content: space-between; }
+/* 选段／全文：两枚等宽的大按钮，弱底；点下即进入下一步。 */
+.qm-collection-capture .qm-collection-capture-choices { display: grid; grid-template-columns: 1fr 1fr; gap: var(--qm-space-100); }
+.qm-collection-capture .qm-collection-capture-choices button {
+    min-height: var(--qm-size-control-lg);
+    border: 1px solid var(--col-line, #8886);
+    border-radius: var(--col-control-radius, 10px);
+    background: var(--col-field, #8881);
+    color: var(--sd-text);
+    font-size: var(--qm-type-card-title, 14px);
+}
+.qm-collection-capture .qm-collection-capture-choices button:enabled:hover { border-color: color-mix(in srgb, var(--sd-accent, #8aafcf) 45%, var(--col-line, #8886)); background: var(--col-wash); color: var(--sd-text); }
+/* 本层已有的收藏：新的在上，一行一条，与收藏库同样的界行。 */
+.qm-collection-capture .qm-collection-capture-entries { display: flex; flex-direction: column; min-height: 0; max-height: 220px; margin-inline: calc(-1 * var(--qm-space-100)); overflow: auto; overscroll-behavior: contain; }
+.qm-collection-capture .qm-collection-capture-entry { position: relative; display: flex; align-items: center; gap: var(--qm-space-050); min-height: var(--qm-size-control-lg); padding-inline: var(--qm-space-100) var(--qm-space-050); border-radius: var(--col-inner, 8px); }
+.qm-collection-capture .qm-collection-capture-entry + .qm-collection-capture-entry::before { content: ''; position: absolute; top: 0; inset-inline: var(--qm-space-100); border-top: 1px solid color-mix(in srgb, var(--col-line, #8886) 70%, transparent); }
+.qm-collection-capture .qm-collection-capture-entry > span { flex: 1; overflow: hidden; color: var(--col-quiet); text-overflow: ellipsis; white-space: nowrap; }
+.qm-collection-capture .qm-collection-capture-entry button { min-width: var(--qm-size-control-sm); min-height: var(--qm-size-control-sm); padding: 0; }
+.qm-collection-capture .qm-collection-capture-entry button svg { width: var(--qm-size-icon, 16px); height: var(--qm-size-icon, 16px); }
+.qm-collection-portal[data-qm-theme="editorial"] .qm-collection-capture .qm-collection-capture-entry + .qm-collection-capture-entry::before { inset-inline: 0; border-top-color: var(--qm-rule); }
+/* 选段：段落按正文排版显示，点选的段落铺一层强调色。 */
+.qm-collection-capture .qm-collection-capture-paragraphs { min-height: 0; margin-inline: calc(-1 * var(--qm-space-100)); overflow: auto; overscroll-behavior: contain; }
+.qm-collection-capture .qm-collection-capture-paragraph { display: block; width: 100%; min-height: 0; margin: 0 0 .75em; padding: var(--qm-space-075) var(--qm-space-100); border-radius: var(--col-inner, 8px); color: var(--sd-text); text-align: justify; text-align-last: start; text-indent: 2em; overflow-wrap: anywhere; white-space: pre-line; font-family: var(--qm-body-font, var(--qm-prose-font, var(--sd-font, inherit))); font-size: var(--qm-prose-size, 1em); letter-spacing: var(--qm-prose-letter-spacing, normal); line-height: 1.55; }
 .qm-collection-capture .qm-collection-capture-paragraph:last-child { margin-bottom: 0; }
-.qm-collection-capture .qm-collection-capture-paragraph[aria-pressed="true"] { background: color-mix(in srgb, var(--sd-accent, #8aafcf) 18%, transparent); box-shadow: none; }
-.qm-collection-capture footer span { color: var(--sd-muted, #999); }
-.qm-collection-capture .qm-collection-capture-status { margin: 0; overflow-wrap: anywhere; }
+.qm-collection-capture .qm-collection-capture-paragraph:enabled:hover { background: var(--col-hover); color: var(--sd-text); }
+.qm-collection-capture .qm-collection-capture-paragraph[aria-pressed="true"] { background: color-mix(in srgb, var(--sd-accent, #8aafcf) 16%, transparent); color: var(--sd-text); box-shadow: none; }
+.qm-collection-capture footer span { color: var(--col-quiet); font-variant-numeric: tabular-nums; }
+.qm-collection-capture .qm-collection-capture-status { margin: 0; color: var(--col-quiet); overflow-wrap: anywhere; }
 /* 段落选择与阅读页一样跟随字体库的正文字体：极简／纸间外观给面板内文字指定的外观字体不能盖过它。 */
 :is(#story-director-modal, [data-qm-theme])[data-qm-theme] .qm-collection-capture .qm-collection-capture-paragraph { font-family: var(--qm-body-font, var(--qm-prose-font, var(--sd-font, inherit))) !important; }

@@ -1,1 +1,1 @@
-export{gl as onActivate,gp as onDelete,gn as onDisable,gm as onEnable,go as onUpdate}from"./chunks/core-Cpacwbov.js";
+export{gm as onActivate,gq as onDelete,go as onDisable,gn as onEnable,gp as onUpdate}from"./chunks/core-B1zDGb8C.js";

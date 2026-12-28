@@ -22,6 +22,7 @@ export function createTextCollectionOrganizationView({parent, collection, isCurr
         node.addEventListener('click', () => { if (!node.disabled && active()) action(); });
         return node;
     };
+    const primary = node => { node.classList.add('qm-collection-primary'); return node; };
     const back = button('返回收藏', 'arrow-left', close), dismiss = button('关闭分类编辑', 'x', close);
     header.append(back, heading, dismiss); dialog.append(header, body, status);
     dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
@@ -114,13 +115,13 @@ export function createTextCollectionOrganizationView({parent, collection, isCurr
         tags.placeholder = sameTags ? '用逗号分隔' : '保留原标签；输入后替换';
         tags.addEventListener('input', () => { tagsTouched = true; }); tagLabel.append(tags);
         const footer = make('footer');
-        footer.append(button('保存分类', 'check', () => {
+        footer.append(primary(button('保存分类', 'check', () => {
             const patch = {};
             if (folderTouched && folder.value !== 'mixed') patch.folderId = folder.value || null;
             if (tagsTouched) patch.tags = [...new Set(tags.value.split(/[,，、;；\n]/).map(tag => tag.trim()).filter(Boolean))];
             if (!Object.keys(patch).length) { onComplete?.(); close(); return; }
             run(() => collection.organize(ids, patch, {expectedFingerprint: fingerprint}), close);
-        }));
+        })));
         body.append(folderLabel, tagLabel, footer);
     }
     function close() {

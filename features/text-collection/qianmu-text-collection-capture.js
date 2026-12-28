@@ -11,7 +11,8 @@ export function textCollectionCaptureEntries(collection) {
         listEntries(source) {
             const state = collection.state();
             if (!state.loaded || !source) return [];
-            return state.items.filter(item => sameSource(item.source, source)).map(({id, text}) => ({id, text}));
+            // 与收藏列表同一种顺序：新收的在上。
+            return state.items.filter(item => sameSource(item.source, source)).reverse().map(({id, text}) => ({id, text}));
         },
         async onRemove(id) {
             const state = collection.state();
@@ -24,7 +25,8 @@ export function textCollectionCaptureEntries(collection) {
     });
 }
 
-export function createTextCollectionCapture({parent, isCurrent, onSelect, listEntries, onRemove} = {}) {
+// onBrowse(): 打开收藏库。有它时标题栏关闭前多一枚「全部收藏」。
+export function createTextCollectionCapture({parent, isCurrent, onSelect, listEntries, onRemove, onBrowse} = {}) {
     const doc = parent?.ownerDocument;
     if (!doc || typeof isCurrent !== 'function' || typeof onSelect !== 'function') {
         throw new TypeError('Collection capture requires its owner and selection callback');
@@ -54,7 +56,14 @@ export function createTextCollectionCapture({parent, isCurrent, onSelect, listEn
         mode = 'choice'; status.textContent = ''; render(); partialButton.focus();
     });
     const closeButton = iconButton('关闭收藏范围', 'x', close);
-    header.append(backButton, heading, closeButton);
+    // 收起这个框再开收藏库：焦点先回到楼层心形，收藏库关掉后也回到那里。
+    const browseButton = iconButton('全部收藏', 'rows', () => {
+        if (pending) return;
+        close();
+        Promise.resolve().then(onBrowse).catch(error => console.warn('[Qianmu] Collection library failed to open', error));
+    });
+    browseButton.hidden = typeof onBrowse !== 'function';
+    header.append(backButton, heading, browseButton, closeButton);
     const choices = make('div', 'qm-collection-capture-choices');
     const partialButton = make('button', '', '选段'), fullButton = make('button', '', '全文');
     partialButton.type = fullButton.type = 'button';
@@ -75,6 +84,7 @@ export function createTextCollectionCapture({parent, isCurrent, onSelect, listEn
     const confirmButton = iconButton('确认选段', 'check', () => {
         if (!pending && selected.size) submit(selectedText());
     });
+    confirmButton.classList.add('qm-collection-primary');
     footer.append(count, confirmButton);
     const status = make('p', 'qm-collection-capture-status'); status.setAttribute('role', 'status');
     dialog.append(header, choices, entries, paragraphs, status, footer);
@@ -100,7 +110,7 @@ export function createTextCollectionCapture({parent, isCurrent, onSelect, listEn
         entries.hidden = mode !== 'choice' || !entries.children.length;
         for (const button of entries.querySelectorAll('button')) button.disabled = pending;
         paragraphs.hidden = footer.hidden = backButton.hidden = mode !== 'paragraphs';
-        partialButton.disabled = fullButton.disabled = backButton.disabled = pending;
+        partialButton.disabled = fullButton.disabled = backButton.disabled = browseButton.disabled = pending;
         confirmButton.disabled = pending || !selected.size;
         count.textContent = selected.size ? `已选 ${selected.size} 段` : '点击段落选择';
         status.hidden = !status.textContent;

@@ -13,7 +13,7 @@ export function excerptInputOf(item, locate) {
 
 // Created once by the account owner, not on every panel open. Only these two
 // local stylesheets and this portal belong to the view.
-export async function createTextCollectionView({document, collection, isCurrent, signal, mountPortal, typography, verifyAccount, download, locateFloor, jumpToFloor, excerpt, namespace, notify = () => {}, collectionEnabled, collectionTagRules, formatRaw}) {
+export async function createTextCollectionView({document, collection, isCurrent, signal, mountPortal, typography, verifyAccount, download, locateFloor, jumpToFloor, currentChat, excerpt, namespace, notify = () => {}, collectionEnabled, collectionTagRules, formatRaw}) {
     const parent = document.createElement('section'), links = [], loading = new AbortController();
     parent.className = 'qm-collection-portal';
     let panel, capture, studio = null, studioModule = null, detach, disposed = false;
@@ -70,9 +70,10 @@ export async function createTextCollectionView({document, collection, isCurrent,
         if (disposed || !isCurrent()) throw Error('Collection view is no longer current');
         document.body.append(parent); detach = mountPortal?.(parent); typography?.(parent);
         panel = createTextCollectionPanel({parent, collection, isCurrent, onExportImage: item => openStudio(item), locateFloor, onJumpFloor: jumpToFloor,
-            enabled: collectionEnabled, tagRules: collectionTagRules, formatRaw});
+            currentChat, enabled: collectionEnabled, tagRules: collectionTagRules, formatRaw});
+        // 楼层收藏框右上角的「全部收藏」：收起这个框，打开收藏库。
         capture = createTextCollectionCapture({parent, isCurrent, onSelect: (input, selection) => panel.collect(input, selection),
-            ...textCollectionCaptureEntries(collection)});
+            onBrowse: () => panel.open(), ...textCollectionCaptureEntries(collection)});
         return Object.freeze({parent, panel, capture, dispose});
     } catch (error) { dispose(); throw error; }
 }

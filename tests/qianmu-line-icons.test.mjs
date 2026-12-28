@@ -45,12 +45,12 @@ assert.match(QIANMU_ICON_SYSTEM_VERSION, /^iconsax-[a-z0-9.-]+$/);
 assert.equal(ICONSAX_STROKE_WIDTH, 2.5);
 assert.equal(QIANMU_INLINE_GLYPH_COUNT, Object.keys(ICONSAX_ICON_MARKUP).length);
 assert.ok(QIANMU_INLINE_GLYPH_COUNT >= 120, 'Iconsax 本地子集应覆盖语义入口与高频工具');
-assert.equal(QIANMU_INLINE_GLYPH_COUNT, 137, 'audited subset contains 124 Iconsax, ten familiar actions and three original glyphs');
+assert.equal(QIANMU_INLINE_GLYPH_COUNT, 138, 'audited subset contains 125 Iconsax, ten familiar actions and three original glyphs');
 for(const body of Object.values(ICONSAX_ICON_MARKUP['qianmu-ellipsis'])) {
   assert.equal((body.match(/<circle\b/g)||[]).length,3);
   assert.deepEqual([...body.matchAll(/cy="([\d.]+)"/g)].map(match=>match[1]),['12','12','12'],'more is a horizontal ellipsis in every theme');
 }
-assert.equal(Object.values(ICONSAX_ICON_MARKUP).reduce((count, glyph) => count + Object.keys(glyph).length, 0), 407, 'three default styles, two extra Broken bodies and three dedicated linear-only controls');
+assert.equal(Object.values(ICONSAX_ICON_MARKUP).reduce((count, glyph) => count + Object.keys(glyph).length, 0), 410, 'three default styles, two extra Broken bodies and three dedicated linear-only controls');
 assert.equal(QIANMU_CURRENT_FA_ICON_COUNT, Object.keys(QIANMU_FA_ICON_MAP).length);
 for(const name of currentFaNames)assert.ok(QIANMU_FA_ICON_MAP[name], `实际使用的 FA 类名 ${name} 必须有确定语义；保留旧映射不要求旧控件仍存在`);
 
