@@ -168,6 +168,19 @@ test('a preflight timeout cannot wake up later and submit an expired draft', asy
     session.close();
 });
 
+test('a live preview avoids a second draw while a replaced preview still gets the host render', async () => {
+    for (const current of [true, false]) {
+        const {open, events} = fixture(), session = open();
+        const saved = await session.commit('改后', { onPreview: () => {
+            events.push('preview');
+            return () => current;
+        } });
+        await saved.confirmed;
+        assert.deepEqual(events, ['preview', 'edit1', ...(current ? [] : ['draw1']), 'update1', 'save']);
+        session.close();
+    }
+});
+
 test('preview is detached and instant cancellation prevents a late write', async () => {
     const f = fixture(), controller = new AbortController();
     let release, paint;

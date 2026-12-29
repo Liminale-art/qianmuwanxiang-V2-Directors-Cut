@@ -1,8 +1,8 @@
-@import url('./features/appearance/qianmu-tokens.css?v=1.59.753');
-@import url('./features/prose/qianmu-revision.css?v=1.59.753');
+@import url('./features/appearance/qianmu-tokens.css?v=1.59.754');
+@import url('./features/prose/qianmu-revision.css?v=1.59.754');
 @import url('./features/text-collection/qianmu-text-collection-floor.css');
-@import url('./features/creative/qianmu-creative-social.css?v=1.59.753');
-@import url('./features/font/qianmu-font-library.css?v=1.59.753');
+@import url('./features/creative/qianmu-creative-social.css?v=1.59.754');
+@import url('./features/font/qianmu-font-library.css?v=1.59.754');
 
 /* ============================================================
    千幕 (Qianmu)
@@ -965,11 +965,18 @@ html body #zmer-universal-toast-theme-layer { z-index: 2147483646 !important; }
 /* 排版开关：开启排版、两端对齐、打码一排，末尾「更多」；更多向下展开另外四格，默认收起。
    两行之间不留行距，展开时由列表自己的上内边距隔开，收起时不占地方。 */
 #story-director-floor-nav .sd-prose-checks { --sd-prose-check-gap: 8px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) var(--qm-size-control); gap: 0 var(--sd-prose-check-gap); }
-#story-director-floor-nav .sd-prose-checks label { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: var(--qm-space-050); min-width: 0; min-height: var(--qm-size-control); padding: 0 var(--qm-space-075); border: 1px solid var(--sd-border); border-radius: 999px; background: var(--sd-glass-weak); color: var(--sd-muted); white-space: nowrap; cursor: pointer; transition: background .18s ease, border-color .18s ease, color .18s ease; }
-#story-director-floor-nav .sd-prose-checks label:has(input:checked) { background: color-mix(in srgb, var(--sd-accent) 12%, var(--sd-card)); border-color: color-mix(in srgb, var(--sd-accent) 42%, var(--sd-border)); color: var(--sd-accent); }
+#story-director-floor-nav .sd-prose-checks > .qm-cr-split,
+#story-director-floor-nav .sd-prose-checks label { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: var(--qm-space-050); min-width: 0; min-height: var(--qm-size-control); padding: 0 var(--qm-space-075); border: 1px solid var(--sd-border); border-radius: var(--qm-radius-pill); background: var(--sd-glass-weak); color: var(--sd-muted); white-space: nowrap; cursor: pointer; transition: background .18s ease, border-color .18s ease, color .18s ease; }
+#story-director-floor-nav .sd-prose-checks :is(label, .qm-cr-split):not(.qm-cr-check):has(input:checked) { background: color-mix(in srgb, var(--sd-accent) 12%, var(--sd-card)); border-color: color-mix(in srgb, var(--sd-accent) 42%, var(--sd-border)); color: var(--sd-accent); }
 #story-director-floor-nav .sd-prose-checks input[type="checkbox"] { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
-/* 打码的设置箭头跟在字后，字与箭头一起居中；箭头点按区 24，负边距抵掉格内间距，字与箭头约隔 6px。 */
-#story-director-floor-nav .sd-prose-checks .qm-cr-open { position: static; flex: 0 0 auto; width: var(--qm-size-hit-min); height: var(--qm-size-hit-min); margin-inline-start: calc(-1 * var(--qm-space-050)); transform: none; }
+/* 两个独立命中区共用外框，分隔线不占用文字一侧的点击区。 */
+#story-director-floor-nav .sd-prose-checks > .qm-cr-split { align-items: stretch; padding: 0; gap: 0; overflow: hidden; }
+#story-director-floor-nav .qm-cr-split > :is(.qm-cr-check, .qm-cr-open) { display: flex; align-items: center; justify-content: center; margin: 0; padding: 0; min-width: 0; border: 0; border-radius: 0; background: transparent; color: inherit; cursor: pointer; }
+#story-director-floor-nav .qm-cr-split .qm-cr-check { flex: 1; min-height: 0; }
+#story-director-floor-nav .qm-cr-split .qm-cr-open { position: relative; flex: 0 0 var(--qm-size-control-sm); font-size: var(--qm-type-caption, 12px); }
+#story-director-floor-nav .qm-cr-open::before { content: ""; position: absolute; inset-block: 22%; inset-inline-start: 0; border-inline-start: 1px solid color-mix(in srgb, currentColor 32%, transparent); }
+#story-director-floor-nav .qm-cr-split > :hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+#story-director-floor-nav .qm-cr-split > :is(:focus-visible, :has(:focus-visible)) { outline: 2px solid var(--sd-accent); outline-offset: -2px; }
 #story-director-floor-nav .sd-prose-more { display: inline-flex; align-items: center; justify-content: center; width: var(--qm-size-control); height: var(--qm-size-control); padding: 0; border: 1px solid var(--sd-border); border-radius: var(--qm-radius-round); background: var(--sd-glass-weak); color: var(--sd-muted); cursor: pointer; transition: background .18s ease, border-color .18s ease, color .18s ease; }
 #story-director-floor-nav .sd-prose-more:hover { color: var(--sd-text); }
 #story-director-floor-nav .sd-prose-more[aria-expanded="true"] { background: color-mix(in srgb, var(--sd-accent) 12%, var(--sd-card)); border-color: color-mix(in srgb, var(--sd-accent) 42%, var(--sd-border)); color: var(--sd-accent); }
@@ -1838,6 +1845,8 @@ html body.sd-minimal-reading #top-settings-holder:not(:has(.openDrawer)),
 html body.sd-minimal-reading #top-settings-holder:not(:has(.openDrawer)) * { cursor: default !important; }
 html body.sd-minimal-reading #top-settings-holder:not(:has(.openDrawer)) .drawer-icon { cursor: pointer !important; }
 /* 聊天内容在输入栏上方渐隐；聊天区底色与气泡不在这里改。 */
+html body.sd-minimal-reading #chat > .mes > .mesAvatarWrapper > .avatar,
+html body.sd-minimal-reading #chat > .mes > .avatar { display: none !important; }
 html body.sd-minimal-reading #chat {
   padding-bottom: calc(var(--qm-minimal-fade) + 12px) !important;
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--qm-minimal-fade)), transparent 100%) !important;

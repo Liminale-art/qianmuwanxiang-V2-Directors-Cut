@@ -329,8 +329,14 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     // 插入摘录：有来源（收藏、伴读的划线与笔记）时才出现。
     const excerptTool = toolButton('插入摘录', 'excerpt', event => openExcerptPicker(event.currentTarget), {keepFocus: true});
     excerptTool.hidden = true;
-    insertGroup.append(toolButton('文本框', 'text', () => addElement('text')), toolButton('图片框', 'image', () => addElement('image')),
-        toolButton('头像框', 'avatar', () => addAvatarFrame()), toolButton('线条', 'line', () => addElement('line')), shapeTool, excerptTool, dialogueButton, annotButton);
+    const insertTools = {
+        text: toolButton('文本框', 'text', () => addElement('text')), image: toolButton('图片框', 'image', () => addElement('image')),
+        avatar: toolButton('头像框', 'avatar', addAvatarFrame), line: toolButton('线条', 'line', () => addElement('line')),
+        shape: shapeTool, dialog: dialogueButton, annot: annotButton,
+    };
+    insertGroup.append(insertTools.text, insertTools.image, insertTools.avatar, insertTools.line, shapeTool, excerptTool, dialogueButton, annotButton);
+    const toolControls = {select: selectTool, multi: multiTool, hand: handTool, brush: brushTool, ...insertTools};
+    for (const control of Object.values(insertTools)) control.classList.add('qm-xs-tool');
     tools.append(selectTool, autoPickToggle, multiTool, handTool, brushTool, make('i', 'qm-xs-sep'), insertGroup);
     const panel = make('aside', 'qm-xs-panel'), panelHead = make('div', 'qm-xs-panel-head'), tabList = make('div', 'qm-xs-tabs');
     tabList.setAttribute('role', 'tablist');
@@ -888,7 +894,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     }
     // 「自动选择图层」关着（默认）时，选择工具下已经选中了图层：点按只认选中的那几层（被别的图层盖着也认），
     // 点到别的图层或空白处不换选中。没选中任何图层时照常点哪层选哪层；多选工具与 Shift 点选不受影响。
-    const holdsPick = event => !autoPick && tool === 'select' && picks.length > 0 && !(event.shiftKey || event.ctrlKey || event.metaKey);
+    const holdsPick = event => !autoPick && (tool === 'select' || insertTools[tool]) && picks.length > 0 && !(event.shiftKey || event.ctrlKey || event.metaKey);
     function pickHit(event) {
         const top = hit(event);
         if (!holdsPick(event) || top && picks.includes(top)) return top;
@@ -897,31 +903,46 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         return null;
     }
     // 换选中：ids 只留当前页上的；与原来一样就什么都不做。
-    function setPicks(ids) {
+    function setPicks(ids, inserted = false) {
         const page = currentPage();
         const next = [...new Set(ids)].filter(id => id && page?.elements.some(item => item.id === id));
         if (next.length === picks.length && next.every((id, index) => picks[index] === id)) return;
         if (cropping && !(next.length === 1 && next[0] === cropping)) { const was = cropping; cropping = null; const back = findElement(was); if (back && hasEffects(back)) refreshNode(back); else nodeOf(was)?.classList.remove('qm-cropping'); }
         picks = next; selected = next.at(-1) ?? null;
+        // 插入后直接操作新对象。换选或清空时回到选择，连续落笔仍由画笔管理。
+        if (inserted) setTool(objectTool(), {refresh: false});
+        else if (insertTools[tool]) setTool('select');
         renderOverlay(); renderMini(); renderPanel(); renderLayers(); syncArrange();
     }
+    function objectTool() {
+        const item = picks.length === 1 && findElement(selected);
+        if (!item) return 'select';
+        if (item.kind === 'image' && item.bind) return 'avatar';
+        if (item.kind === 'rect' || item.kind === 'ellipse') return 'shape';
+        return insertTools[item.kind] ? item.kind : 'select';
+    }
     function syncArrange() {
+        if (insertTools[tool] && tool !== objectTool()) setTool('select');
         const off = !picks.length || !!exportJob;
         for (const node of arrangeButtons) node.disabled = off;
     }
     function select(id) { setPicks(id ? [id] : []); }
     function togglePick(id) { setPicks(picks.includes(id) ? picks.filter(item => item !== id) : [...picks, id]); }
-    function setTool(next) {
+    function setTool(next, {refresh = true, properties = true} = {}) {
         const was = tool;
-        tool = next === 'multi' || next === 'hand' || next === 'brush' ? next : 'select';
-        selectTool.setAttribute('aria-pressed', String(tool === 'select')); multiTool.setAttribute('aria-pressed', String(tool === 'multi'));
-        handTool.setAttribute('aria-pressed', String(tool === 'hand')); brushTool.setAttribute('aria-pressed', String(tool === 'brush'));
+        tool = next;
+        for (const [key, control] of Object.entries(toolControls)) control.setAttribute('aria-pressed', String(tool === key));
+        setSpaceHand(false);
         dialog.classList.toggle('is-multi', tool === 'multi'); dialog.classList.toggle('is-hand', tool === 'hand' || spaceHand);
         dialog.classList.toggle('is-brush', tool === 'brush');
         if ((was === 'brush') !== (tool === 'brush')) {
             inkTool.cancel();
             if (tool === 'brush') { commitEditing(); if (cropping) toggleCrop(cropping); if (isMulti()) select(null); }
-            renderPanel(); renderMini(); renderOverlay();
+            if (refresh) { renderPanel(); renderMini(); renderOverlay(); }
+        }
+        if (properties && (insertTools[tool] || tool === 'brush' || was === 'brush')) {
+            showTab('props');
+            panelBody.scrollTop = 0;
         }
     }
     // 吸附：box 是正在拖的框（或一组框的外接矩形），对齐页面中线、边缘与其余可见元素的边。
@@ -1455,7 +1476,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             else if (editing) commitEditing();
             else if (cropping) toggleCrop(cropping);
             else if (inkTool.drawing) inkTool.cancel();
-            else if (tool === 'brush') setTool('select');
+            else if (tool === 'brush' || tool === 'hand' || tool === 'multi') setTool('select');
             else if (selected) select(null);
             else void requestClose();
             return;
@@ -1763,7 +1784,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             ...(kind === 'annot' ? {notes: content?.notes?.length ? content.notes : (content?.annotations || []).slice(-1)} : {})}, pageH);
         if (kind === 'line') element.h = 0;
         change(() => { page.elements.push(element); }, {reflow: false});
-        select(element.id);
+        setPicks([element.id], true);
         if (kind === 'text' && startEditing) startEdit(element.id);
         return element;
     }
@@ -1795,6 +1816,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         if (!doc || exportJob || !text) return;
         const element = target && findElement(target.id);
         if (element?.kind === 'text') {
+            setTool('text');
             const at = clamp(target.at, 0, element.text.length);
             const added = `${target.append && at && !element.text.endsWith('\n') ? '\n' : ''}${text}`;
             const joined = `${element.text.slice(0, at)}${added}${element.text.slice(at)}`;
@@ -3582,7 +3604,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         panelTab = key === 'layers' ? 'layers' : 'props';
         propsTab.setAttribute('aria-selected', String(panelTab === 'props')); layersTab.setAttribute('aria-selected', String(panelTab === 'layers'));
         panelBody.hidden = panelTab !== 'props'; layersBody.hidden = panelTab !== 'layers';
-        if (fromUser && panel.classList.contains('is-collapsed')) { panel.classList.remove('is-collapsed'); requestAnimationFrame(fit); }
+        if (fromUser && panel.classList.contains('is-collapsed')) setCollapsed(false);
         if (panelTab === 'props' && (propsDirty || panelShows === null)) renderPanel();
         if (panelTab === 'layers') renderLayers();
     }
@@ -3624,6 +3646,9 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             main.append(icon(kindIcon(element)), make('span', 'qm-xs-layer-name', layerName(element, page)));
             main.addEventListener('click', event => {
                 commitEditing();
+                if (tool === 'hand' || (tool === 'brush' && (!drawable(element) || event.shiftKey || event.ctrlKey || event.metaKey))) {
+                    setTool('select', {properties: false});
+                }
                 if (event.shiftKey || event.ctrlKey || event.metaKey || tool === 'multi') togglePick(element.id); else select(element.id);
             });
             const remove = button('删除', 'trash', () => removeElements([element.id]), {className: 'qm-xs-flag is-danger'});
@@ -4433,7 +4458,9 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         imageUrls.clear(); maskPreviews.clear(); families.clear(); fontFailed.clear();
         layerFx.clear(); disposeFxWorker(); fxData.clear(); fxFonts.clear(); fxFontFiles.clear(); fxDraft.clear(); fxPaused = null;
         inkTool.cancel(); clearInkCaches(); if (brushTimer) flushBrush(); brushState = null;
-        endPick(); pan = null; gesture = null; touches.clear(); setSpaceHand(false);
+        endPick(); pan = null; gesture = null; touches.clear();
+        setTool('select', {refresh: false, properties: false});
+        showTab('props');
         measurer?.dispose(); measurer = null; measurerCss = null;
         try { fontProvider?.release?.(); } catch { /* 字体库已关 */ }
         fontProvider = null; fontList = [];

@@ -77,6 +77,7 @@ try {
         window.raw = '城外的风停了。\r\n**南枝**收好信，南枝站在檐下。\n<!--南枝-->\n远处传来一声呼唤，南枝回了头。';
         const row = { mes: window.raw, swipe_id: 1, swipes: ['另一页', window.raw] };
         const show = (_floor, display = row) => {
+            window.draws = (window.draws || 0) + 1;
             const box = document.querySelector('.mes_text');
             box.innerHTML = '<p>城外的风停了。</p><p><strong>南枝</strong>收好信，南枝站在檐下。</p><span hidden>南枝</span><p>远处传来一声呼唤，南枝回了头。</p><button>摘录</button>';
             if (display.mes !== window.raw) box.innerHTML = display.mes.split(/\r?\n/).map(line => '<p>' + line.replace(/</g, '&lt;') + '</p>').join('');
@@ -104,7 +105,10 @@ try {
         };
         window.ctx = { chat: [{ mes: '起始' }, row], characters: [{ name: '甲', avatar: 'x.png', chat: 'one' }],
             characterId: 0, chatId: 'one', chatMetadata: {}, getRequestHeaders: () => ({}),
-            eventSource: { emit: async type => window.events.push(type) },
+            eventSource: { emit: async type => {
+                window.events.push(type);
+                if (type === 'edited' && window.holdDraw) await new Promise(resolve => { window.draw = resolve; });
+            } },
             eventTypes: { MESSAGE_EDITED: 'edited', MESSAGE_UPDATED: 'updated' },
             updateMessageBlock: show,
             saveChat: async () => {
@@ -128,6 +132,28 @@ try {
         window.tools.refresh(document.querySelector('#chat'), 1);
     });
     const entry = page.locator('.qm-revision-entry');
+    if (host) {
+        const avatar = page.locator('#chat > .mes > .mesAvatarWrapper > .avatar');
+        assert.equal(await avatar.count(), 1);
+        const displays = await page.evaluate(() => {
+            const wrap = document.querySelector('.mesAvatarWrapper'), image = wrap.querySelector('.avatar');
+            const inner = image.cloneNode(true), outside = image.cloneNode(true);
+            document.querySelector('.mes_text').append(inner);
+            document.body.append(outside);
+            const nodes = [image, wrap, wrap.querySelector('.mesIDDisplay'), wrap.querySelector('.mes_timer'), wrap.querySelector('.tokenCounterDisplay'), inner, outside];
+            const read = () => nodes.map(e => getComputedStyle(e).display);
+            const before = read();
+            document.body.classList.add('sd-minimal-reading');
+            const minimal = read();
+            document.body.classList.remove('sd-minimal-reading');
+            const after = read();
+            inner.remove(); outside.remove();
+            return {before, minimal, after};
+        });
+        assert.notEqual(displays.before[0], 'none');
+        assert.deepEqual(displays.minimal, ['none', ...displays.before.slice(1)]);
+        assert.deepEqual(displays.after, displays.before);
+    }
     assert.equal(await entry.count(), 1);
     assert.equal(await entry.locator('svg').count(), 1, 'the floor entry is an icon');
     assert.equal(await page.locator('.qm-revision-entry[aria-label]').count(), 1);
@@ -225,15 +251,26 @@ try {
     assert.equal(await dialog.isVisible(), false);
     assert.equal(await page.locator('.rev-undo-note').textContent(), '保存中…');
     await snap('busy', 'body');
+    await choose([0, 0, 3], [0, 0, 6]);
+    await chip.waitFor();
+    assert.equal(await chipRevise.isDisabled(), true);
+    assert.equal(await chip.locator('[data-action="delete"]').isDisabled(), true);
+    await chip.locator('[data-action="collect"]').tap();
+    assert.equal(await page.evaluate(() => collected.at(-1)), '风停了');
+    await choose([0, 0, 0], [0, 0, 2]);
+    await chip.waitFor();
+    await snap('save-selection', 'body');
     await page.evaluate(() => { window.hold = false; window.finish(); });
     // A save the host has taken closes the panel.
     await saved();
-    assert.deepEqual(await page.evaluate(() => window.events), ['edited', 'updated', 'save']);
+    assert.equal(await chipRevise.isEnabled(), true);
+    assert.equal(await page.evaluate(() => getSelection().toString()), '城外');
+    assert.deepEqual(await page.evaluate(() => window.events), ['edited', 'updated', 'save', '已收藏']);
     const result = await page.evaluate(() => disk[2]);
     assert.equal(result.mes, '城外的风停了。\r\n**白露**收好信，南枝站在檐下。\n<!--南枝-->\n远处传来一声呼唤，白露回了头。');
     assert.deepEqual(result.swipes, ['另一页', result.mes]);
     await page.waitForTimeout(50);
-    assert.deepEqual(await page.evaluate(() => window.events), ['edited', 'updated', 'save'], 'the read-back confirmed quietly');
+    assert.deepEqual(await page.evaluate(() => window.events), ['edited', 'updated', 'save', '已收藏'], 'the read-back confirmed quietly');
     // 保存后的「撤销」：贴着聊天区底部居中，点一下把本层原样写回。
     const undoBar = page.locator('.qm-revision-undo');
     await undoBar.waitFor();
@@ -244,6 +281,60 @@ try {
     await page.waitForFunction(() => window.events.includes('已撤销本次修订'));
     assert.equal(await page.evaluate(() => disk[2].mes), await page.evaluate(() => raw));
     assert.equal(await undoBar.count(), 0);
+    await reset();
+    // Selection starts during preview, before ST reaches updateMessageBlock.
+    // The second draw must preserve the exact occurrence without a second tap.
+    await entry.click(); await textbox.fill('这句先改。\n新句重复，新句。');
+    await page.evaluate(() => { window.holdDraw = true; });
+    await press('保存');
+    await page.waitForFunction(() => window.draw);
+    await choose([1, 0, 5], [1, 0, 7]);
+    await chip.waitFor();
+    assert.equal(await chipRevise.isDisabled(), true);
+    await page.evaluate(() => { window.holdDraw = false; window.draw(); });
+    await saved();
+    assert.equal(await page.evaluate(() => getSelection().toString()), '新句');
+    await chipRevise.tap();
+    assert.equal(await selected(), '新句');
+    await textbox.fill('末句');
+    await press('保存'); await saved();
+    assert.equal(await page.evaluate(() => disk[2].mes), '这句先改。\n新句重复，末句。');
+    await reset();
+    // Hold both asynchronous boundaries. Scroll once before the host accepts
+    // the preview, again before it finishes, and monitor every painted frame.
+    await page.evaluate(() => {
+        const tail = document.createElement('div');
+        tail.id = 'tail'; tail.style.cssText = 'height:3200px;flex:none';
+        document.querySelector('#chat').append(tail);
+        window.holdDraw = window.hold = true;
+        window.draw = window.finish = null;
+        window.draws = 0;
+    });
+    await entry.click(); await textbox.fill('第一行。\n第二行。'); await press('保存');
+    await page.waitForFunction(() => window.draw);
+    const watchScroll = top => page.evaluate(y => {
+        const chat = document.querySelector('#chat');
+        chat.scrollTo({top: y, behavior: 'instant'});
+        window.positions = [];
+        cancelAnimationFrame(window.track);
+        const sample = () => { window.positions.push(chat.scrollTop); window.track = requestAnimationFrame(sample); };
+        sample();
+    }, top);
+    const stable = async top => {
+        await page.waitForFunction(() => positions.length >= 4);
+        const actual = await page.evaluate(() => positions);
+        assert.ok(actual.every(y => Math.abs(y - top) <= 1), JSON.stringify(actual.slice(-12)));
+    };
+    await watchScroll(650);
+    await page.evaluate(() => { window.holdDraw = false; window.draw(); });
+    await page.waitForFunction(() => window.finish);
+    await stable(650);
+    await watchScroll(1200);
+    await page.evaluate(() => { window.hold = false; window.finish(); });
+    await saved(); await page.getByText('已保存', {exact: true}).waitFor();
+    await stable(1200);
+    assert.equal(await page.evaluate(() => window.draws), 1, 'same preview is drawn only once');
+    await page.evaluate(() => { cancelAnimationFrame(window.track); document.getElementById('tail').remove(); });
     await reset();
     // Opening another revision retires a bar that is still showing.
     await entry.click(); await textbox.fill('换一句。'); await press('保存'); await saved();

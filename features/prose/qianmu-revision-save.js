@@ -58,6 +58,7 @@ export function openRevisionSession(options, floor, {
 } = {}) {
     const { getContext, isCurrent, resolveNamespace } = options;
     const context = getContext(), message = context.chat[floor], original = message.mes;
+    const renderMessage = options.renderMessage ?? (value => context.updateMessageBlock(floor, value));
     const scope = captureCurrentChatSource({ getContext, epoch: () => Number(!isCurrent()) });
     const swipe = message.swipe_id, replies = message.swipes, initial = replies?.slice();
     const account = Promise.resolve(resolveNamespace()).catch(() => null);
@@ -104,7 +105,7 @@ export function openRevisionSession(options, floor, {
         const before = current, tainted = context.chatMetadata.tainted;
         const rows = context.chat.slice();
         const types = context.eventTypes || context.event_types;
-        let timer, expired = false, applied = false, sent = false, previewed = false;
+        let timer, expired = false, applied = false, sent = false, previewed = false, previewCurrent;
         const ensure = (expected, host, writing) => {
             if (expired || context.chat.length !== rows.length || rows.some((row, i) => row !== context.chat[i])) changed();
             check(expected, host, writing);
@@ -126,7 +127,7 @@ export function openRevisionSession(options, floor, {
                     copy.swipes = replies.slice();
                     copy.swipes[swipe] = next;
                 }
-                onPreview(copy);
+                previewCurrent = onPreview(copy);
             }
             // Two independent reads: the account and the chat file on disk.
             const [, disk] = await Promise.all([owner(), read(scope, context)]);
@@ -140,7 +141,8 @@ export function openRevisionSession(options, floor, {
             context.chatMetadata.tainted = true;
             await context.eventSource.emit(types.MESSAGE_EDITED, floor);
             ensure(next, host);
-            context.updateMessageBlock(floor, message);
+            // A second identical ST render drops ranges and reloads attachments.
+            if (message.extra?.display_text != null || typeof previewCurrent !== 'function' || !previewCurrent()) renderMessage(message);
             ensure(next, host);
             await context.eventSource.emit(types.MESSAGE_UPDATED, floor);
             ensure(next, host);
@@ -179,7 +181,7 @@ export function openRevisionSession(options, floor, {
             if (previewed && !applied && isCurrent() && scope.isCurrent()
                 && getContext().chat?.[floor] === message && message.swipe_id === swipe && message.mes === before
                 && !globalThis.document?.querySelector('#chat .mes[mesid="' + floor + '"] .edit_textarea')) {
-                try { context.updateMessageBlock(floor, message); } catch { /* The draft remains available. */ }
+                try { renderMessage(message); } catch { /* The draft remains available. */ }
             }
             if (applied) {
                 uncertain = sent;
@@ -188,7 +190,7 @@ export function openRevisionSession(options, floor, {
                     setText(before);
                     if (tainted === undefined) delete context.chatMetadata.tainted;
                     else context.chatMetadata.tainted = tainted;
-                    context.updateMessageBlock(floor, message);
+                    renderMessage(message);
                 } catch { uncertain = true; }
             }
             if (uncertain) stop('保存未确认，请保留草稿并重新打开聊天核对', 'unknown');

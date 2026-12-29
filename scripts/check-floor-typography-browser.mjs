@@ -18,7 +18,7 @@ const context = await browser.newContext(), page = await context.newPage(), chec
 const qa = new URL('../dist/local-qa/floor-typography/', import.meta.url);
 await mkdir(qa, { recursive: true });
 let external = 0;
-const deadline = setTimeout(() => { void browser.close(); }, 60000);
+const deadline = setTimeout(() => { void browser.close(); }, 120000);
 page.on('pageerror', error => errors.push(error.message));
 await context.route('**/*', async route => {
     const url = new URL(route.request().url());
@@ -56,21 +56,24 @@ try {
             openFloorNavigator('layout'); await appearanceSession.sync();
         };
     }, { code, constants });
-    for (const width of [320, 393, 1280]) for (const family of ['classic', 'editorial', 'glass']) for (const mode of ['light', 'dark']) {
-        await page.setViewportSize({ width, height: 850 });
+    for (const width of [320, 390, 768, 1280, 1440, 740]) for (const family of ['classic', 'editorial', 'glass']) for (const mode of ['light', 'dark']) {
+        await page.setViewportSize({ width, height: width === 740 ? 390 : 850 });
         await page.evaluate(options => setup(options), { family, mode });
         const result = await page.evaluate(() => {
             const floor = document.getElementById(FLOOR_NAV_ID), main = document.getElementById('story-director-modal');
             const size = (root, selector) => { const node = root.querySelector(selector); return node ? getComputedStyle(node).fontSize : null; };
             // The 打码 switch carries a settings arrow; its label must stay clear of it.
             const redactText = floor.querySelector('.qm-cr-check > span')?.getBoundingClientRect(), redactArrow = floor.querySelector('.qm-cr-open')?.getBoundingClientRect();
+            const check = floor.querySelector('.qm-cr-check').getBoundingClientRect();
             const fits = selector => [...floor.querySelectorAll(selector)].every(node => node.scrollWidth <= node.clientWidth + 1);
             return {
                 pairs: [['h3', '.sd-page-title'], ['.sd-floor-tabs button', '.sd-tabs button'], ['.sd-floor-jump', '.sd-btn'], ['.sd-floor-input', '.text_pole'], ['.sd-prose-control input[type=number]', '.text_pole'], ['.sd-prose-control > span', 'label'], ['header p', '.sd-hint-sm'], ['.sd-prose-control small', '.sd-hint-sm']].map(([a, b]) => [size(floor, a), size(main, b)]),
                 panelFits: floor.querySelector('.sd-floor-panel').getBoundingClientRect().right <= innerWidth,
                 contentFits: fits('.sd-prose-control,.sd-prose-checks label'),
-                redactClear: Boolean(redactText && redactArrow && redactText.right <= redactArrow.left + 0.5 && redactArrow.left - redactText.right <= 2),
-                row: [...floor.querySelectorAll('.sd-prose-checks > :is(label, button)')].map(node => Math.round(node.getBoundingClientRect().top)),
+                redactClear: Boolean(redactText && redactArrow && redactText.right < redactArrow.left
+                    && Math.abs(check.right - redactArrow.left) < 0.5 && Math.abs(redactText.left - check.left - (check.right - redactText.right)) < 1
+                    && check.width >= 32 && redactArrow.width >= 24 && redactArrow.height >= 28 && check.height === redactArrow.height),
+                row: [...floor.querySelectorAll('.sd-prose-checks > :is(label, button, .qm-cr-split)')].map(node => Math.round(node.getBoundingClientRect().top)),
                 collapsed: Math.round(floor.querySelector('.sd-prose-checks').getBoundingClientRect().bottom - floor.querySelector('.sd-prose-checks > label').getBoundingClientRect().bottom),
                 host: getComputedStyle(document.querySelector('#fixture-host input')).fontSize,
                 prose: getComputedStyle(document.querySelector('.mes_text')).fontSize,
@@ -82,11 +85,28 @@ try {
         for (const [i, [actual, expected]] of result.pairs.entries()) if (actual != null && actual !== expected) drift.add(`pair ${i}: ${actual} vs ${expected} at ${width}`);
         assert.equal(result.panelFits, true); assert.equal(result.contentFits, true);
         assert.equal(result.redactClear, true, `${width}/${family}/${mode}: 打码 label clear of its arrow`);
+        assert.equal(result.row.length, 4);
         assert.equal(new Set(result.row).size, 1, `${width}/${family}/${mode}: 开启排版, 两端对齐, 打码 and 更多 share one row`);
         assert.equal(result.collapsed, 0, '更多 starts folded and takes no room');
         assert.equal(result.host, '24px'); assert.equal(result.prose, '24px');
         assert.deepEqual(result.sizes.slice(0, 2), ['17px', '13.5px']);
         checks.push(`${width}/${family}/${mode}: shared title/tab/control/caption scale; no narrow overflow or host/prose resize`);
+        const toggle = page.locator('[data-chat-redact-toggle]'), arrow = page.locator('[data-chat-redact-open]');
+        await page.locator('.qm-cr-check').click();
+        assert.equal(await toggle.isChecked(), true);
+        assert.equal(await page.locator('.qm-cr-page').count(), 0);
+        await page.locator('.sd-prose-checks').screenshot({path: fileURLToPath(new URL(`split-${family}-${mode}-${width}.png`, qa))});
+        await arrow.click();
+        await page.locator('.qm-cr-page [aria-label="返回"]').click();
+        assert.equal(await toggle.isChecked(), true);
+        assert.equal(await arrow.evaluate(node => node === document.activeElement), true);
+        await toggle.press('Space');
+        assert.equal(await toggle.isChecked(), false);
+        await arrow.press('Enter');
+        await page.locator('.qm-cr-page [aria-label="返回"]').press('Enter');
+        assert.equal(await toggle.isChecked(), false);
+        assert.equal(await page.evaluate(() => settings.chatRedact.on), false);
+        checks.push(`${width}/${family}/${mode}: separate switch and settings with keyboard return`);
         await page.locator('[data-prose-key="fontSize"][type="number"]').fill('20');
         await page.locator('[data-prose-key="fontSize"][type="number"]').press('Enter');
         const updated = await page.evaluate(() => ({ value: settings.proseLayout.fontSize, mirrored: document.querySelector('[data-prose-key="fontSize"][type="range"]').value, saves }));

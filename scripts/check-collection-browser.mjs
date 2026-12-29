@@ -174,7 +174,8 @@ try {
             window.studio = createExcerptStudio({ parent, settings: { read: () => settings, write: v => { settings = v; } },
                 download: () => {}, verifyAccount: async () => 'st-user:demo', namespace: 'st-user:demo' });
             const source = collectionExcerptSource({ read: () => ({state: collection.state()}) });
-            await studio.open({key: '', transient: true, body: floorInput.text, sources: [source]});
+            window.openStudio = (extra = {}) => studio.open({key: '', transient: true, body: floorInput.text, sources: [source], ...extra});
+            await openStudio();
         });
         const tools = page.locator('.qm-xs-tools'), ratio = page.getByLabel('比例', { exact: true });
         await tools.waitFor();
@@ -212,11 +213,93 @@ try {
                 }
             }
         }
-        await press('抓手', tools);
-        assert.equal(await tools.getByRole('button', { name: '抓手' }).getAttribute('aria-pressed'), 'true');
-        await press('选择', tools);
-        await press('形状', tools);
-        await page.keyboard.press('Escape');
+        const studio = page.locator('dialog.qm-xs'), props = studio.locator('[data-tab="props"]'), layers = studio.locator('[data-tab="layers"]');
+        const canvas = studio.locator('.qm-xs-canvas'), ink = canvas.locator('.qm-el.qm-ink');
+        const active = async (name, title) => {
+            assert.deepEqual(await tools.locator('button[aria-pressed="true"]:not(.qm-xs-toggle)').evaluateAll(list => list.map(b => b.getAttribute('aria-label'))), [name]);
+            assert.deepEqual(await studio.evaluate(node => ['brush', 'hand', 'multi'].filter(key => node.classList.contains('is-' + key))),
+                ({画笔: ['brush'], 抓手: ['hand'], 多选: ['multi']})[name] || []);
+            if (title) {
+                assert.equal(await props.getAttribute('aria-selected'), 'true');
+                assert.equal(await studio.locator('.qm-xs-props-title').textContent(), title);
+            }
+        };
+        const drag = async (node, dx, dy) => {
+            const {x, y, width, height} = await node.boundingBox();
+            const across = x + width / 2, down = y + height / 2;
+            await page.mouse.move(across, down);
+            await page.mouse.down();
+            await page.mouse.move(across + dx, down + dy, {steps: 6});
+            await page.mouse.up();
+        };
+        for (const width of [1280, 390]) {
+            await page.setViewportSize({width, height: 844});
+            await page.evaluate(() => openStudio({dialogue: {messages: [{text: '书友'}]}, annotations: [{id: '1', note: '批注'}]}));
+            await active('选择');
+            await press('画笔', tools);
+            await active('画笔', '画笔');
+            await drag(canvas, 26, 16);
+            assert.equal(await ink.count(), 1);
+            const first = await ink.boundingBox();
+            await drag(canvas, -32, -15);
+            assert.ok((await ink.boundingBox()).width > first.width);
+            assert.equal(await ink.count(), 1);
+            await press('橡皮', studio);
+            await drag(canvas, 20, 14);
+            await active('画笔', '画笔');
+            assert.equal(await ink.count(), 1);
+            await press('画笔', studio.locator('.qm-xs-panel'));
+            await press('形状', tools);
+            await page.keyboard.press('Escape');
+            await active('画笔', '画笔');
+            await layers.click();
+            await studio.locator('.qm-xs-layer-main').filter({hasText: '笔迹'}).first().click();
+            await active('画笔');
+            for (const name of ['文本框', '线条', '头像框', '图片框', '形状', '书友对话', '批注']) {
+                if (name !== '文本框') await press('画笔', tools);
+                await press(name, tools);
+                if (name === '形状') await press('矩形', studio.locator('.qm-xs-shapes'));
+                await active(name, name === '形状' ? '矩形' : name);
+                assert.ok(await studio.locator('.qm-xs-props-title').isVisible());
+                if (name === '文本框') {
+                    await page.keyboard.insertText('甲乙');
+                    await page.keyboard.press('ArrowLeft');
+                    await press('插入摘录', tools);
+                    await studio.locator('.qm-xs-source-row').first().click();
+                    const para = studio.locator('.qm-xs-source-para').first();
+                    const words = await para.textContent();
+                    await para.click(); await press('插入', studio);
+                    await active('文本框', '文本框');
+                    assert.equal(await canvas.locator('.qm-el.qm-text').last().textContent(), '甲' + words + '乙');
+                }
+                if (name === '头像框') {
+                    const avatar = canvas.locator('.qm-el.qm-image').last(), before = await avatar.boundingBox();
+                    await drag(avatar, 37, 23);
+                    assert.ok((await avatar.boundingBox()).x > before.x + 10, 'drag moves the new frame');
+                    await active('头像框', '头像框');
+                    await snap('avatar-' + width, 'dialog.qm-xs');
+                }
+                assert.equal(await ink.count(), 1, name);
+            }
+            await press('抓手', tools); await active('抓手');
+            await press('线条', tools); await active('线条', '线条');
+            await press('多选', tools); await active('多选');
+            await press('图片框', tools); await active('图片框', '图片框');
+            await press('画笔', tools); await layers.click();
+            await studio.locator('.qm-xs-layer-main').filter({hasText: '图片框'}).first().click();
+            await active('选择');
+            await props.click(); await active('选择', '图片框');
+            if (width === 390) {
+                await props.click();
+                await press('画笔', tools); await press('线条', tools);
+                await active('线条', '线条');
+                await props.click();
+                assert.ok(await studio.locator('.qm-xs-props-title').isVisible());
+            }
+            await press('画笔', tools);
+            await page.evaluate(() => { studio.close(); return openStudio(); });
+            await active('选择');
+        }
         await page.evaluate(() => studio.dispose());
     }
 

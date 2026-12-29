@@ -53,8 +53,9 @@
     -webkit-tap-highlight-color: transparent;
 }
 .qm-revision-chip > button > svg { width: var(--qm-size-icon-lg); height: var(--qm-size-icon-lg); pointer-events: none; }
-.qm-revision-chip > button:hover { background: color-mix(in srgb, var(--sd-accent) 10%, var(--sd-sticky-bg)); }
-.qm-revision-chip > button:active { transform: scale(.96); }
+.qm-revision-chip > button:disabled { opacity: .45; cursor: progress; }
+.qm-revision-chip > button:enabled:hover { background: color-mix(in srgb, var(--sd-accent) 10%, var(--sd-sticky-bg)); }
+.qm-revision-chip > button:enabled:active { transform: scale(.96); }
 .qm-revision-chip > button:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: -2px; }
 .qm-revision-chip[data-qm-theme="editorial"] { border-color: var(--qm-ink); background: var(--qm-bg); }
 .qm-revision-chip[data-qm-theme="glass"] {

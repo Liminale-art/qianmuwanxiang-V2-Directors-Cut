@@ -48,10 +48,6 @@ export function chatTerms(rule, context) {
 
 // 页面上的样式（只在聊天里用，书摘成图在自己的影子根里另有一份）。
 const VIEW_CSS = `
-#story-director-floor-nav .sd-prose-checks .qm-cr-check{position:relative}
-#story-director-floor-nav .qm-cr-open{position:absolute;top:50%;right:5px;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:999px;background:transparent;color:var(--sd-muted);cursor:pointer;transform:translateY(-50%)}
-#story-director-floor-nav .qm-cr-open:hover{background:var(--sd-glass-weak);color:var(--sd-text)}
-#story-director-floor-nav .qm-cr-open i{font-size:12px}
 #story-director-floor-nav .sd-floor-panel.qm-cr-open-page{height:var(--qm-cr-lock-h,auto)}
 #story-director-floor-nav .sd-floor-panel.qm-cr-open-page>:is(header,.sd-floor-tabs){display:none}
 #story-director-floor-nav .sd-floor-panel.qm-cr-open-page>[data-floor-view="layout"]{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
@@ -233,8 +229,8 @@ export function createChatRedact({getOwner, save, getContext, notify = () => {},
     // ── 聊天工具包里的入口与设置页 ──
     // 设置页里「样式」改的是哪几项：picks [{kind: 'char' | 'user' | 'word', word}]；multi 开着时点一项是加进或拿出，
     // 不开时点一项就只选它；editing 是正在改的那个词（只在这一页里记着）。
-    const toggleMarkup = () => `<label class="qm-cr-check"><input type="checkbox" data-chat-redact-toggle ${state().on ? 'checked' : ''}><span>打码</span>`
-        + '<button type="button" class="qm-cr-open" data-chat-redact-open aria-label="打码设置" title="打码设置"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button></label>';
+    const toggleMarkup = () => `<div class="qm-cr-split" role="group" aria-label="打码"><label class="qm-cr-check"><input type="checkbox" data-chat-redact-toggle ${state().on ? 'checked' : ''}><span>打码</span></label>`
+        + '<button type="button" class="qm-cr-open" data-chat-redact-open aria-label="打码设置" title="打码设置"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button></div>';
     function attach(section) {
         if (!section) return;
         ensureStyle();
@@ -255,8 +251,10 @@ export function createChatRedact({getOwner, save, getContext, notify = () => {},
             panel?.classList.remove('qm-cr-open-page'); panel?.style.removeProperty('--qm-cr-lock-h');
             const toggle = section.querySelector('[data-chat-redact-toggle]');
             if (toggle) toggle.checked = state().on;
+            section.querySelector('[data-chat-redact-open]')?.focus({preventScroll: true});
         };
         renderPage(page, back, {picks: [{kind: 'char', word: ''}], multi: false, editing: ''});
+        page.querySelector('button')?.focus({preventScroll: true});
     }
     function renderPage(page, back, view) {
         const current = state(), rule = current.rule;

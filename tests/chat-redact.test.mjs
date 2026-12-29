@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {normalizeChatRedact, chatTerms} from '../features/chat/qianmu-chat-redact.js';
+import {createChatRedact, normalizeChatRedact, chatTerms} from '../features/chat/qianmu-chat-redact.js';
 import {changedProseRoots} from '../features/prose/qianmu-prose-rich-compat.js';
 
 test('打码设置：默认关着、两样都遮、模糊；坏的方案与图片不收', () => {
@@ -50,7 +50,8 @@ test('打码设置页：各项单设效果里用着的图留着；用这个改�
     assert.match(source, /\.flatMap\(ruleStyles\)\.map\(style => style\.image\?\.id\)/);
     assert.match(source, /iconButton\('fa-check', '用这个链接', useLink\)/);
     assert.match(source, /\.qm-cr-page>\.qm-ring-subhead h4\{font-size:var\(--qm-type-card-title,14px\)\}/);
-    assert.match(source, /\.qm-cr-open\{position:absolute;/);
+    const markup = createChatRedact({getOwner: () => ({})}).toggleMarkup();
+    assert.match(markup, /class="qm-cr-split"[^>]*><label[^>]*><input[^>]*data-chat-redact-toggle[^>]*><span>打码<\/span><\/label><button[^>]+data-chat-redact-open/);
     assert.match(source, /\[data-qm-theme="editorial"\] :is\(\.qm-cr-seg,/);
 });
 

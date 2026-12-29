@@ -40,12 +40,19 @@ export function createRevisionFloor(options) {
         clearTimeout(timer);
         timer = setTimeout(show, delay);
     }
+    // The editor can be closed visually while ST is still writing. Let a new
+    // selection be collected immediately, but never queue a destructive tap.
+    function syncActions() {
+        if (!chip) return;
+        const locked = Boolean(active?.saving || dialog?.isRevisionUndoing());
+        for (const button of chip.querySelectorAll('[data-action="delete"], [data-action="revise"]')) button.disabled = locked;
+    }
     function show() {
         timer = 0;
-        const found = !pointer && !active && !pending && options.isCurrent() ? selected() : null;
+        const found = !pointer && (!active || active.saving) && !pending && options.isCurrent() ? selected() : null;
         const revise = Boolean(found) && enabled(), keep = Boolean(found) && collectable(found.element);
         if (!revise && !keep) return hide();
-        if (chip && held?.element === found.element) { held = found; return place(); }
+        if (chip && held?.element === found.element) { held = found; syncActions(); return place(); }
         hide();
         const doc = root.ownerDocument;
         chip = doc.createElement('div');
@@ -77,6 +84,7 @@ export function createRevisionFloor(options) {
         // Keep the reader's selection: a press on the chip must not collapse it.
         chip.addEventListener('pointerdown', e => e.preventDefault());
         doc.body.append(chip);
+        syncActions();
         release = options.mountPortal?.(chip) || null;
         held = found;
         place();
@@ -100,13 +108,16 @@ export function createRevisionFloor(options) {
         };
         // Another floating layer already there (a selection tool, a Qianmu
         // board): try the next spot instead of stacking on top of it.
+        const undo = doc.querySelector('.qm-revision-undo')?.getBoundingClientRect();
+        const clearOfUndo = ([x, y]) => !undo || x + width <= undo.left || x >= undo.right || y + height <= undo.top || y >= undo.bottom;
         const free = ([x, y]) => {
             const hit = doc.elementFromPoint(x + width / 2, y + height / 2);
             return !hit || hit === chip || chip.contains(hit) || Boolean(hit.closest('#chat'));
         };
         const spots = [spot(last.right - width / 2, last.bottom + gap, true), spot(first.left - width / 2, first.top - gap - height, true),
             spot(last.right + gap, last.top + (last.height - height) / 2, false)].filter(Boolean);
-        const [x, y] = spots.find(free) || spots.at(-1);
+        if (undo) spots.push(spot(last.right - width / 2, undo.top - height - edge, false));
+        const [x, y] = spots.find(p => clearOfUndo(p) && free(p)) || spots.find(clearOfUndo) || spots.at(-1);
         chip.style.left = Math.round(x) + 'px';
         chip.style.top = Math.round(y) + 'px';
         chip.style.visibility = '';
@@ -202,7 +213,10 @@ export function createRevisionFloor(options) {
                 || options.getContext().chat?.[floor] !== message || message.mes !== text || message.swipe_id !== swipe) return;
             if (remove && (!selectedText?.trim() || range.toString() !== selectedText || !element.contains(range.commonAncestorContainer))) return;
             element.ownerDocument.getSelection()?.removeAllRanges();
-            active = openRevision({ ...options, element, floor, button, range, remove, onClose: () => { active = null; } });
+            active = openRevision({ ...options, element, floor, button, range, remove,
+                selecting: () => pointer || selected()?.element === element,
+                onUndoChange: syncActions, onReopen: hide,
+                onClose: () => { active = null; syncActions(); follow(); } });
         } catch {
             options.notify?.('无法打开修订，请核对当前聊天', 'warning');
         } finally {
@@ -212,6 +226,7 @@ export function createRevisionFloor(options) {
     }
     function dispose() {
         hide();
+        pointer = false;
         events?.abort();
         events = null;
         root?.removeEventListener?.('pointerdown', freeze, true);

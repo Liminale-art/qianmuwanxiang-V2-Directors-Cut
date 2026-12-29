@@ -11,6 +11,7 @@ const lf = text => text.replace(/\r\n?/g, '\n');
 // Only the latest save can be taken back; opening another revision ends it.
 let takeBack = null, undoing = false;
 export const endRevisionUndo = () => takeBack?.();
+export const isRevisionUndoing = () => undoing;
 
 // One flat dialog: 改写 edits the raw text of the chosen lines, 替换 previews
 // replacements across the whole floor. Both feed one draft and one 保存.
@@ -23,7 +24,7 @@ export function openRevision(options) {
     const { element, button, range, floor, onClose, mountPortal } = options;
     const doc = element.ownerDocument, win = doc.defaultView, viewport = win.visualViewport;
     const prose = element.querySelector('.mes_text'), chat = element.closest('#chat');
-    const top = chat?.scrollTop ?? 0, session = openRevisionSession(options, floor);
+    const session = openRevisionSession({ ...options, renderMessage }, floor);
     const target = options.getContext().chat[floor], original = session.original;
     // A pointer that types on a hardware keyboard: there a text field can take
     // focus at once. On touch screens focus would raise the soft keyboard.
@@ -242,8 +243,26 @@ export function openRevision(options) {
         render();
     }
 
-    function preview(message) {
+    // Only compensate within the synchronous redraw. Never replay a position
+    // captured before an edit, network wait, keyboard resize or user scroll.
+    function renderMessage(message) {
+        const attached = chat?.isConnected && chat.contains(element);
+        const top = attached ? chat.scrollTop : 0;
+        const before = attached && element.getBoundingClientRect();
+        const above = attached && before.bottom <= chat.getBoundingClientRect().top;
         options.getContext().updateMessageBlock(floor, message);
+        if (attached && chat.contains(element)) {
+            const targetTop = top + (above ? element.getBoundingClientRect().height - before.height : 0);
+            if (Math.abs(chat.scrollTop - targetTop) > 1) chat.scrollTo({top: targetTop, behavior: 'instant'});
+        }
+    }
+    function preview(message) {
+        renderMessage(message);
+        // Keep the actual ST nodes, including selection handles, when the
+        // editing event leaves the preview and its formatting inputs intact.
+        const first = prose?.firstChild;
+        return () => first && prose.isConnected && (first === prose.firstChild || options.selecting?.())
+            && target.name === message.name && target.is_user === message.is_user && target.is_system === message.is_system;
     }
     // Close visually as soon as local checks pass. Keep the draft and the
     // session alive until the host has taken the write.
@@ -261,10 +280,10 @@ export function openRevision(options) {
         let bar;
         try {
             const writing = session.commit(next, { verbatim: direct, signal: cancel.signal, onPreview: message => {
-                preview(message);
+                const current = preview(message);
                 if (modal.open) modal.close();
-                if (chat) chat.scrollTop = top;
                 bar = offerUndo(writing, cancel);
+                return current;
             } });
             const { confirmed } = await writing;
             confirmed.catch(error => options.notify?.('第 ' + floor + ' 层' + (error?.message || '修订保存未确认'), 'warning'));
@@ -284,7 +303,7 @@ export function openRevision(options) {
                 options.notify?.(error?.message || '修订未完成', 'warning');
                 return;
             }
-            if (!modal.open) modal.showModal();
+            if (!modal.open) { options.onReopen?.(); modal.showModal(); }
             notice(error?.message || '未能保存');
             if (error?.code === 'unknown') uncertain = true;
             else if (error?.code === 'native') nativeNeeded = true;
@@ -470,11 +489,12 @@ export function openRevision(options) {
         lifetime.abort();
         if (!keep) session.close();
         release?.();
-        if (modal.open) modal.close();
+        const restoreFocus = modal.open;
+        if (restoreFocus) modal.close();
         modal.remove();
-        if (element.isConnected && options.getContext().chat?.[floor] === target) {
+        // A late receipt must not steal focus from a new selection.
+        if (restoreFocus && element.isConnected && options.getContext().chat?.[floor] === target) {
             if (button?.isConnected) button.focus({ preventScroll: true });
-            if (chat) chat.scrollTop = top;
         }
         onClose();
     }
@@ -518,6 +538,7 @@ export function openRevision(options) {
             if (back.disabled || ended) return;
             back.disabled = true;
             undoing = true;
+            options.onUndoChange?.();
             cancel.abort();
             note.textContent = '撤销中…';
             bar.setAttribute('aria-busy', 'true');
@@ -537,6 +558,7 @@ export function openRevision(options) {
                 if (started) options.notify?.('未能撤销：' + (error?.message || '请核对本层正文'), 'warning');
             } finally {
                 undoing = false;
+                options.onUndoChange?.();
                 end();
             }
         });
@@ -591,5 +613,6 @@ export function openRevision(options) {
     // The dialog itself holds focus: Esc and Tab work, and the soft keyboard
     // stays down until the reader taps the text.
     if (modal.open) modal.focus({ preventScroll: true });
-    return { close, focus: () => modal.open ? modal.focus({ preventScroll: true }) : options.notify?.('正在保存，请稍候', 'info') };
+    return { close, get saving() { return busy && !modal.open; },
+        focus: () => modal.open ? modal.focus({ preventScroll: true }) : options.notify?.('正在保存，请稍候', 'info') };
 }
