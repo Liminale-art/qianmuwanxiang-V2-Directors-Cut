@@ -43,6 +43,13 @@ function safeBoundary(text, n) {
 // cut out before comparing, so a tagged or emphasised line still matches.
 export function indexRevision(raw, rendered, decode = token => token) {
     const lines = [], sources = new Map(), views = new Map(), marks = revisionMarks(raw);
+    const ordered = new Set();
+    const visible = rendered.map((r, i) => {
+        const view = { text: r.text, i, key: normal(r.text), ordered: !!r.ordered };
+        if (view.ordered) ordered.add(view.key);
+        bucket(views, view.key, view);
+        return view;
+    });
     let at = 0;
     for (const match of raw.matchAll(/([^\r\n]*)(\r\n?|\n|$)/g)) {
         if (!match[0]) continue;
@@ -62,16 +69,22 @@ export function indexRevision(raw, rendered, decode = token => token) {
         add(end);
         const flat = line.pieces.map(p => p.display.value).join('');
         line.key = normal(flat);
-        line.leading = flat.length - flat.trimStart().length;
+        line.leading = Number(/^\s/u.test(flat));
+        // Keep literal "5. " in ordinary paragraphs. Skip it in coordinates
+        // only when an actual <ol> item matches everything after the marker.
+        const marker = ordered.size && /^[ \t]*(\d{1,9}\.)[ \t]+/.exec(match[1]);
+        if (marker && !views.has(line.key)) {
+            const skip = marker[1].length + 1, title = line.key.slice(skip);
+            if (ordered.has(title)) {
+                line.key = title;
+                line.leading += skip;
+                line.markerEnd = start + marker[0].length;
+            }
+        }
         line.flat = projection(flat, t => t);
         lines.push(line);
         bucket(sources, line.key, line);
     }
-    const visible = rendered.map((r, i) => {
-        const view = { text: r.text, i, key: normal(r.text) };
-        bucket(views, view.key, view);
-        return view;
-    });
     const shown = lines.filter(l => l.key);
     shown.forEach((line, i) => {
         line.order = i;
@@ -84,8 +97,9 @@ export function indexRevision(raw, rendered, decode = token => token) {
     function lineOf(i) {
         const view = visible[i], candidates = sources.get(view?.key);
         if (!candidates?.[0].visible) return null;
-        if (candidates.length === 1) return candidates[0];
-        const matches = candidates.filter(l => [-1, 1].some(d => visible[i + d]?.key
+        const sameKind = line => view.ordered === Boolean(line.markerEnd);
+        if (candidates.length === 1) return sameKind(candidates[0]) ? candidates[0] : null;
+        const matches = candidates.filter(l => sameKind(l) && [-1, 1].some(d => visible[i + d]?.key
             && visible[i + d].key === shown[l.order + d]?.key && visible[i + d].key !== view.key));
         return matches.length === 1 ? matches[0] : null;
     }
@@ -96,7 +110,7 @@ export function indexRevision(raw, rendered, decode = token => token) {
         const line = lineOf(i), view = visible[i];
         if (!line) return null;
         const prefix = view.text.slice(0, n).trimStart().replace(/\s+/gu, ' ');
-        const a = line.flat.offsets[Math.min(prefix.length, view.key.length) + Number(line.leading > 0)];
+        const a = line.flat.offsets[Math.min(prefix.length, view.key.length) + line.leading];
         if (a == null) return null;
         const runs = end ? line.pieces : [...line.pieces].reverse();
         let cursor = end ? 0 : line.pieces.reduce((sum, p) => sum + p.display.value.length, 0);
@@ -179,16 +193,33 @@ export function deletionWindow(index, a, b) {
         if (last >= 0 && raw.slice(index.lines[last].after, line.start).trim()) return null;
         last = line.index;
     }
-    // Remove a matching emphasis pair only if all of its contents were selected.
-    const left = /(?:\*+|~~|__)$/.exec(raw.slice(0, start))?.[0];
-    if (left && raw.startsWith(left, end) && !raw.slice(start, end).includes(left)) {
-        start -= left.length;
-        end += left.length;
+    // Pair emphasis in source order, including markers just outside a cut.
+    // A complete title may be followed by more selected text. A cut through
+    // just one side of a pair still needs review in the editor.
+    const first = index.lineOf(a.line), final = index.lines[last];
+    let open = null;
+    for (const [x, y] of index.marks) {
+        if (y <= first.start) continue;
+        if (x >= final.end) break;
+        const token = raw.slice(x, y);
+        if (!/^(?:\*{1,3}|~~|__)$/.test(token)) {
+            if (x < end && y > start) return null;
+            continue;
+        }
+        if (!open) { open = {x, y, token}; continue; }
+        if (token !== open.token || /[\r\n]/.test(raw.slice(open.y, x))) return null;
+        if (start <= open.y && end >= x) {
+            if (start === open.y) start = open.x;
+            if (end === x) end = y;
+        } else if ((start < open.y && end > open.x) || (start < y && end > x)) return null;
+        open = null;
     }
+    if (open && open.x < end && open.y > start) return null;
+    // A complete list heading takes its generated number, never a partial word.
+    if (start === first.markerEnd && !raw.slice(end, first.end).trim()) start = first.start;
+    if (start <= final.start && end < final.end && !raw.slice(end, final.end).trim()) end = final.end;
     const body = raw.slice(start, end);
     if (!body.trim() || /[<>{}]/.test(body)) return null;
-    const markers = revisionMarks(body);
-    if (markers.length && !(markers.length === 2 && left && body.startsWith(left) && body.endsWith(left))) return null;
     const scope = { start, end, from: start, to: end };
     return revisionText({ ...revisionDraft(raw, scope), body: '' }).trim() ? scope : null;
 }
@@ -207,8 +238,15 @@ export function revisionText({ head, body, tail, source }) {
     // separator; clearing part of a line leaves the line break alone.
     if (!middle.trim() && (head || tail) && (!head || /[\r\n]$/.test(head)) && (!tail || /^[\r\n]/.test(tail))) {
         middle = '';
-        tail = tail.replace(/^(?:\r\n?|\n)+/, '');
-        if (!tail) head = head.replace(/(?:\r\n?|\n)+$/, '');
+        // Keep the wider paragraph break when joining neighbours. Removing
+        // the last line of a list item must not pull the next paragraph into it.
+        const before = head.match(/[\r\n]+$/)?.[0] || '', after = tail.match(/^[\r\n]+/)?.[0] || '';
+        if (before && tail.length > after.length && lf(before).length < lf(after).length) {
+            head = head.slice(0, -before.length);
+        } else {
+            tail = tail.slice(after.length);
+            if (!tail && before) head = head.slice(0, -before.length);
+        }
     }
     return head + middle + tail;
 }

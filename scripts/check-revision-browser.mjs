@@ -186,6 +186,34 @@ try {
     assert.equal(await page.evaluate(() => window.disk[2].mes === window.raw), true);
     await reset();
 
+    // An ordered Markdown item has no selectable digits. Its continuation
+    // begins after a BR and may include several inline quotation elements.
+    const item = '5. **夜里的街道**\r\n天黑了。“明天见。”她说，“路上小心。”';
+    for (const width of [390, 1280]) {
+        await page.setViewportSize({width, height: 844});
+        const raw = '4. 上一项\r\n' + item + '\r\n6. 下一项';
+        await page.evaluate(raw => {
+            const row = ctx.chat[1];
+            row.mes = row.swipes[1] = raw;
+            window.disk = structuredClone([{chat_metadata: {}}, ...ctx.chat]);
+            document.querySelector('.mes_text').innerHTML = '<ol start="4"><li>上一项</li><li><strong>夜里的街道</strong><br>\n天黑了。<q>“明天见。”</q>她说，<q>“路上小心。”</q></li><li>下一项</li></ol>';
+            const li = document.querySelector('.mes_text li:nth-child(2)');
+            const a = li.querySelector('strong').firstChild, b = li.lastChild.firstChild;
+            if (innerWidth < 500) getSelection().setBaseAndExtent(b, b.length, a, 0);
+            else getSelection().setBaseAndExtent(a, 0, b, b.length);
+        }, raw);
+        const remove = chip.getByRole('button', {name: '删除所选文字'});
+        if (width === 390) await remove.tap(); else await remove.click();
+        await page.waitForFunction(() => window.disk[2].mes === '4. 上一项\r\n6. 下一项');
+        assert.equal(await dialog.isVisible(), false);
+        assert.deepEqual(await page.evaluate(() => disk[2].swipes), ['另一页', '4. 上一项\r\n6. 下一项']);
+        await press('撤销本次修订');
+        await page.waitForFunction(() => window.events.includes('已撤销本次修订'));
+        assert.deepEqual(await page.evaluate(() => disk[2].swipes), ['另一页', raw]);
+        await reset();
+    }
+    await page.setViewportSize({width: 390, height: 844});
+
     // Part of a paragraph from the chip: exactly those words. The dialog takes
     // focus, not the text field, so no soft keyboard comes up until a tap.
     await viaChip([1, 0, 0], [1, 0, 2]);

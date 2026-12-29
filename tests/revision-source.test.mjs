@@ -139,3 +139,44 @@ test('direct deletion needs exact, unambiguous source coordinates and a nonempty
     assert.equal(remove(build('甲乙丙', '甲乙丁'), at(0, 0), at(0, 1)), null);
     assert.equal(remove(build('甲🌿乙'), at(0, 1), at(0, 2)), null);
 });
+
+const deleted = (index, a, b) => {
+    const scope = deletionWindow(index, a, b);
+    return scope && revisionText({ ...revisionDraft(index.raw, scope), body: '' });
+};
+
+test('ordered items map generated digits and complete bold headings back to the source', () => {
+    const lines = [{text: '上项', ordered: true}, {text: '标题', ordered: true}, {text: '他说“风停了。”'}, {text: '下项', ordered: true}];
+    const index = indexRevision('4. 上项\r\n  15.  **标题**  \r\n他说“风停了。”\r\n6. 下项', lines);
+    assert.equal(slice(index, at(1, 0), at(1, 1)).text, '标');
+    assert.equal(deleted(index, at(1, 0), at(2, 8)), '4. 上项\r\n6. 下项');
+    assert.equal(deleted(index, at(1, 0), at(1, 2)), '4. 上项\r\n他说“风停了。”\r\n6. 下项');
+    assert.equal(deleted(index, at(1, 0), at(1, 1)), '4. 上项\r\n  15.  **题**  \r\n他说“风停了。”\r\n6. 下项');
+    assert.equal(deleted(index, at(2, 0), at(2, 8)), '4. 上项\r\n  15.  **标题**  \r\n6. 下项');
+    assert.equal(deleted(index, at(1, 1), at(2, 8)), null, 'would leave the bold opening marker');
+    const separate = indexRevision('5. **标题**\n他说“风停了。”\r\n\r\n下文', [lines[1], lines[2], {text:'下文'}]);
+    assert.equal(deleted(separate, at(1, 0), at(1, 8)), '5. **标题**\r\n\r\n下文');
+});
+
+test('numbered or plain prose can include complete emphasis pairs without consuming adjacent ones', () => {
+    const index = build('前\n5. **标题**\n内容有**重点**和*其他*。\n后', '前\n5. 标题\n内容有重点和其他。\n后');
+    assert.equal(deleted(index, at(1, 0), at(2, 9)), '前\n后');
+    assert.equal(deleted(index, at(1, 3), at(2, 9)), '前\n5. \n后', 'literal digits were not selected');
+    assert.equal(deleted(index, at(2, 0), at(2, 5)), '前\n5. **标题**\n和*其他*。\n后');
+    assert.equal(deleted(index, at(2, 0), at(2, 4)), null);
+    assert.equal(deleted(build('**甲**中**乙**', '甲中乙'), at(0, 1), at(0, 2)), '**甲****乙**');
+    assert.equal(deleted(build('**标题**\n内容\n后', '标题\n内容\n后'), at(0, 0), at(1, 2)), '后');
+});
+
+test('ordered deletion refuses hidden, rewritten, ambiguous, unbalanced and empty results', () => {
+    const title = {text: '标题', ordered: true}, body = {text: '正文'}, end = {text: '后'};
+    const cut = (raw, lines = [title, body, end]) => deleted(indexRevision(raw, lines), at(0, 0), at(1, 2));
+    assert.equal(cut('5. **标题**\n正文', [title, body]), null);
+    assert.equal(cut('5. **标题**\n正文\n后', [{text: '标题'}, body, end]), null);
+    assert.equal(cut('5. **原文**\n正文\n后'), null);
+    assert.equal(cut('5. **标题**\n正文\n6. **标题**\n后', [title, body, title, end]), null);
+    assert.equal(cut('5. **标题**\n正文\n6. **标题**\n后'), null);
+    for (const hidden of ['<!--注-->', '{{user}}', '<status>值</status>', '`code`', '[链接](网址)', '**']) {
+        assert.equal(cut('5. **标题**' + hidden + '\n正文\n后'), null, hidden);
+    }
+});

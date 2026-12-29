@@ -40,8 +40,12 @@ export function revisionDOM(prose) {
         }
         const boundary = node.matches(block) || node.tagName === 'BR';
         if (boundary) flush();
+        const first = lines.length;
         for (const child of node.childNodes) walk(child);
         if (boundary) flush();
+        // The browser paints an ordered list marker outside the selectable
+        // text. Only the first rendered line of the item owns that marker.
+        if (node.tagName === 'LI' && node.parentElement?.tagName === 'OL' && lines[first]) lines[first].ordered = true;
     }
     walk(prose);
     flush();
