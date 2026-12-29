@@ -106,16 +106,22 @@ export async function createStAccountStorage({resolveNamespace,isCurrent,headers
     };
     const onAbort=()=>abort();operations.add(abort);signal?.addEventListener('abort',onAbort,{once:true});
     const timer=setTimeout(()=>abort('timeout','ST 保存确认超时，原内容仍需保留'),timeoutMs);
-    const check=async()=>{
+    const local=async()=>{
       if(closed||controller.signal.aborted||isCurrent()!==true)fail('closed','储存页面或会话已结束');
       if(await guard()!==true)fail('scope','储存来源已变化');
+    };
+    const check=async()=>{
+      await local();
       const owner=namespaceName(await resolveNamespace());
       if(namespace!==undefined&&owner!==namespace)fail('account','ST 账户已变化，未继续储存');
       if(closed||controller.signal.aborted||isCurrent()!==true||await guard()!==true)fail('scope','储存来源已变化');
       return owner;
     };
-    async function call(path,{body=null,limit=maxBytes,allowMissing=false}={}){
-      await check();const supplied=new Headers(await headers()),requestHeaders={Accept:'application/json'};
+    // Snapshot streams can have hundreds of chunks. Check lifetime and cancellation
+    // on each chunk, identity at request boundaries and before adopting the result.
+    const within=documentLayout==='snapshot'?local:check;
+    async function call(path,{body=null,limit=maxBytes,allowMissing=false,raw=false}={}){
+      await within();const supplied=new Headers(await headers()),requestHeaders={Accept:'application/json'};
       if(supplied.has('x-csrf-token'))requestHeaders['X-CSRF-Token']=supplied.get('x-csrf-token');
       if(body!==null)requestHeaders['Content-Type']='application/json';await check();
       if(body!==null)started=true;
@@ -123,7 +129,7 @@ export async function createStAccountStorage({resolveNamespace,isCurrent,headers
       try{
         response=await fetchImpl(new URL(path,site).href,{method:body===null?'GET':'POST',headers:requestHeaders,
           ...(body===null?{}:{body}),credentials:'same-origin',cache:'no-store',redirect:'error',signal:controller.signal});
-        await check();
+        await within();
         if(response.redirected||response.type==='opaqueredirect'||response.status>=300&&response.status<400)fail('path','ST 储存接口跳转，未采用返回');
         if(response.url&&response.url!==new URL(path,site).href)fail('path','ST 储存返回路径不一致');
         if([401,403].includes(response.status)){
@@ -137,8 +143,10 @@ export async function createStAccountStorage({resolveNamespace,isCurrent,headers
         if(!/^(application\/json|text\/plain|application\/octet-stream)\b/i.test(response.headers.get('content-type')||'')||Number(response.headers.get('content-length'))>limit)fail('format','ST 储存返回格式或大小无效');
         reader=response.body?.getReader();if(!reader)fail('format','ST 储存返回不完整');readers.add(reader);
         const decoder=new TextDecoder('utf-8',{fatal:true});let text='',bytes=0;
-        while(true){const part=await reader.read();await check();if(part.done)break;bytes+=part.value.byteLength;if(bytes>limit)fail('capacity','ST 储存返回超过读取上限');text+=decoder.decode(part.value,{stream:true});}
-        text+=decoder.decode();let value;try{value=parseBoundedJson(text,{maxBytes:limit,maxDepth:36,maxNodes:500100,label:'ST 储存'});}catch{fail('format','ST 储存文件损坏，未覆盖原件');}
+        while(true){const part=await reader.read();await within();if(part.done)break;bytes+=part.value.byteLength;if(bytes>limit)fail('capacity','ST 储存返回超过读取上限');text+=decoder.decode(part.value,{stream:true});}
+        text+=decoder.decode();
+        if(raw)return {text};
+        let value;try{value=parseBoundedJson(text,{maxBytes:limit,maxDepth:36,maxNodes:500100,label:'ST 储存'});}catch{fail('format','ST 储存文件损坏，未覆盖原件');}
         return {text,value};
       }finally{
         if(reader){readers.delete(reader);try{void reader.cancel().catch(()=>{});}catch{}try{reader.releaseLock();}catch{}}
@@ -176,24 +184,39 @@ export async function createStAccountStorage({resolveNamespace,isCurrent,headers
   // No permanent history is appended for each edit. Native ST is atomic per
   // file, but has no conditional-write API: this is still optimistic, not CAS.
   const snapshotName=slot=>`${prefix(slot)}.snapshot.json`;
+  const knownSnapshots=new Map();
   async function readSnapshot(slot,op){
     const body=await op.call(path(snapshotName(slot)),{limit:maxBytes+1024,allowMissing:true});
-    if(!body)return result(null,null);
+    if(!body){await op.check();knownSnapshots.delete(slot);return result(null,null);}
     const value=body.value;
     if(!exact(value,['schema','scope','slot','value'])||value.schema!==snapshotSchema||value.scope!==scope||value.slot!==slot)fail('format','ST 储存文件损坏或不属于当前账户');
     jsonText(value.value,maxBytes);
     const fingerprint=await digest(body.text);await op.check();
+    knownSnapshots.set(slot,fingerprint);
     return result(value.value,fingerprint);
   }
   async function writeSnapshot(slot,value,expectedFingerprint,op){
-    const text=jsonText({schema:snapshotSchema,scope,slot,value},maxBytes+1024),fingerprint=await digest(text);await op.check();
-    const previous=await readSnapshot(slot,op);
-    if(previous.fingerprint!==expectedFingerprint)fail('conflict','内容已在其他页面更新，未覆盖新版本');
-    if(previous.fingerprint===fingerprint)return previous;
-    await upload(snapshotName(slot),text,op);
-    const verified=await readSnapshot(slot,op);
-    if(verified.fingerprint!==fingerprint)fail('conflict','保存结果已有变化，请保留当前修改');
-    return verified;
+    const text=jsonText({schema:snapshotSchema,scope,slot,value},maxBytes+1024);
+    const fingerprint=await digest(text);
+    const file=path(snapshotName(slot));
+    // Compare with a previously validated base. Never adopt an unparsed document.
+    if(expectedFingerprint && knownSnapshots.get(slot)===expectedFingerprint){
+      const previous=await op.call(file,{limit:maxBytes+1024,allowMissing:true,raw:true});
+      if(!previous||await digest(previous.text)!==expectedFingerprint)fail('conflict','内容已在其他页面更新，未覆盖新版本');
+    }else{
+      const previous=await readSnapshot(slot,op);
+      if(previous.fingerprint!==expectedFingerprint)fail('conflict','内容已在其他页面更新，未覆盖新版本');
+    }
+    if(expectedFingerprint!==fingerprint){
+      await upload(snapshotName(slot),text,op);
+      // Exact equality with our own bounded JSON proves both the envelope and
+      // payload. No second parse, validation pass, reserialization or hash.
+      const verified=await op.call(file,{limit:maxBytes+1024,raw:true});
+      if(verified.text!==text)fail('conflict','保存结果已有变化，请保留当前修改');
+    }
+    await op.check();
+    knownSnapshots.set(slot,fingerprint);
+    return result(value,fingerprint);
   }
   async function readImmutable(reference,op,allowMissing=false){
     const body=await op.call(path(`${prefix(reference.slot)}-${reference.fingerprint}.json`),{limit:reference.bytes,allowMissing:true});

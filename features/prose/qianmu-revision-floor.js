@@ -67,8 +67,12 @@ export function createRevisionFloor(options) {
             });
             chip.append(button);
         };
+        if (revise) action('delete', '删除所选文字', '删除', qianmuIconElement('qm-regular-trash', { document: doc }),
+            now => launch(now.element, now.range.cloneRange(), true));
         if (revise) action('revise', '修订所选文字', '修订', qianmuIconElement(ICON, { document: doc }), now => launch(now.element, now.range.cloneRange()));
         if (keep) action('collect', '收藏所选文字', '收藏', qianmuIconElement(HEART, { document: doc }), now => collect(now));
+        if (keep && options.collection.excerpt) action('excerpt', '书摘成图', '书摘成图', qianmuIconElement('qm-duotone-image', { document: doc }),
+            now => collect(now, true));
         chip.style.visibility = 'hidden';
         // Keep the reader's selection: a press on the chip must not collapse it.
         chip.addEventListener('pointerdown', e => e.preventDefault());
@@ -168,34 +172,37 @@ export function createRevisionFloor(options) {
     }
     // One tap keeps the selected words as a 选段 in 正文收藏. The text is the
     // selection as the reader sees it, taken at the tap.
-    async function collect({ element, range }) {
+    async function collect({ element, range }, excerpt = false) {
         const selection = element.ownerDocument.getSelection();
         const text = (selection?.rangeCount && selection.getRangeAt(0).intersectsNode(element) ? selection.toString() : range.toString()).trim();
         if (!text || !collectable(element)) return;
         selection?.removeAllRanges();
         try {
+            if (excerpt) return await options.collection.excerpt(element, text);
             if (await options.collection.save(element, text) === true) options.notify?.('已收藏', 'success');
         } catch {
             options.notify?.('收藏未能完成，请重试。', 'warning');
         }
     }
-    async function launch(element, range) {
+    async function launch(element, range, remove = false) {
         const id = element?.getAttribute('mesid');
-        if (pending || !options.isCurrent() || !/^\d+$/.test(id || '')) return;
+        if (pending || !enabled() || !options.isCurrent() || !/^\d+$/.test(id || '')) return;
         const floor = Number(id), message = options.getContext().chat?.[floor];
         if (typeof message?.mes !== 'string') return;
         if (active) { active.focus(); return; }
         const text = message.mes, swipe = message.swipe_id, owner = root;
+        const selectedText = range?.toString();
         const button = element.querySelector('.qm-revision-entry');
         pending = true;
         button?.setAttribute('aria-busy', 'true');
         try {
             dialog = await import('./qianmu-revision.js');
             const { openRevision } = dialog;
-            if (!options.isCurrent() || owner !== root || !root?.contains(element)
+            if (!enabled() || !options.isCurrent() || owner !== root || !root?.contains(element)
                 || options.getContext().chat?.[floor] !== message || message.mes !== text || message.swipe_id !== swipe) return;
+            if (remove && (!selectedText?.trim() || range.toString() !== selectedText || !element.contains(range.commonAncestorContainer))) return;
             element.ownerDocument.getSelection()?.removeAllRanges();
-            active = openRevision({ ...options, element, floor, button, range, onClose: () => { active = null; } });
+            active = openRevision({ ...options, element, floor, button, range, remove, onClose: () => { active = null; } });
         } catch {
             options.notify?.('无法打开修订，请核对当前聊天', 'warning');
         } finally {
@@ -223,6 +230,7 @@ export function createRevisionFloor(options) {
             root.addEventListener('click', open);
             listen();
         }
+        if (chip && Boolean(chip.querySelector('[data-action="collect"]')) !== collectable(held.element)) hide();
         const prefix = Number.isSafeInteger(id) ? '.mes[mesid="' + id + '"] ' : '.mes ';
         if (!enabled()) {
             // A chip that only collects stays; its 收藏 has its own switch.

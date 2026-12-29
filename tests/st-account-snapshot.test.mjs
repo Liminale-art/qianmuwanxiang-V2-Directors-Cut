@@ -415,3 +415,26 @@ test('snapshot native protocol and real collection panel complete capture/read/b
     assert.deepEqual(collection.state().items, []);
     assert.deepEqual(counts(f), finished, 'even an empty confirmed collection is reused on reopen');
 });
+
+test('identity checks scale with requests, independent of the number of response chunks', async t => {
+    let checks = 0, file;
+    const store = await createStAccountStorage({documentLayout: 'snapshot', origin, cryptoImpl: webcrypto,
+        isCurrent: () => true, resolveNamespace: () => { checks++; return namespace; }, headers: () => ({}),
+        fetchImpl: async (_url, request) => {
+            if (request.method === 'POST') {
+                const {name, data} = JSON.parse(request.body);
+                file = Buffer.from(data, 'base64');
+                return response({path: '/user/files/' + name});
+            }
+            if (!file) return response({}, 404);
+            return new Response(new ReadableStream({start(stream) {
+                for (let i = 0; i < file.length; i += 5) stream.enqueue(file.subarray(i, i + 5));
+                stream.close();
+            }}), {headers: {'content-type':'application/json'}});
+        }});
+    t.after(() => store.close());
+    const first = await store.write(slot, value('一'), {expectedFingerprint:null});
+    checks = 0;
+    await store.write(slot, value('二'), {expectedFingerprint:first.fingerprint});
+    assert.equal(checks, 4);
+});

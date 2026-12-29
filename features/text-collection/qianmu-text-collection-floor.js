@@ -6,7 +6,7 @@ const sourceKey = source => source && typeof source.chatId === 'string' && sourc
     && typeof source.messageId === 'string' && source.messageId
     ? JSON.stringify([source.chatId, source.messageId]) : null;
 
-// This adapter only renders confirmed, page-owned collection state. It never
+// Actions only use confirmed links. Tentative hearts are busy until reconciled. This adapter never
 // reads storage or binds global events; the owner delegates its chat click.
 export function createTextCollectionFloor({getContext, getSourceMap, getItems, onToggle, onError, applyIcons} = {}) {
     if ([getContext, getSourceMap, getItems, onToggle].some(fn => typeof fn !== 'function')) {
@@ -42,7 +42,9 @@ export function createTextCollectionFloor({getContext, getSourceMap, getItems, o
     }
 
     function paint(record, collected) {
-        const busy = pending.has(record.message);
+        const busy = pending.has(record.message) || record.preview != null;
+        if (record.preview != null) record.button.setAttribute('data-preview', String(record.preview));
+        else if (record.button.getAttribute('data-preview') != null) record.button.removeAttribute('data-preview');
         if (record.collected !== collected) {
             record.collected = collected;
             // 点心形总是打开选段／全文选择框；实心只表示本层已有收藏。
@@ -58,6 +60,17 @@ export function createTextCollectionFloor({getContext, getSourceMap, getItems, o
         }
     }
 
+    // Updating an account file never changes the chat DOM. Repaint existing
+    // hearts directly, including rollback, without walking every message again.
+    function updateLinks(items, preview = false) {
+        if (disposed || !root) return;
+        const keys = new Set(items.map(item => sourceKey(item.source)).filter(Boolean));
+        for (const record of records.values()) {
+            const chosen = keys.has(record.key);
+            record.preview = preview && chosen !== record.collected ? chosen : null;
+            paint(record, preview ? record.collected : chosen);
+        }
+    }
     function refresh(nextRoot = root) {
         if (disposed) return;
         if (nextRoot !== root) { clear(); root = nextRoot; }
@@ -108,6 +121,8 @@ export function createTextCollectionFloor({getContext, getSourceMap, getItems, o
             if (storyboard && record.button.nextSibling !== storyboard) toolbar.insertBefore(record.button, storyboard);
             seen.add(element);
             const key = sourceKey(state.sources?.get(message));
+            if (record.key !== key) record.preview = null;
+            record.key = key;
             paint(record, key !== null && state.ids.has(key));
         }
         for (const [element, record] of records) {
@@ -124,7 +139,7 @@ export function createTextCollectionFloor({getContext, getSourceMap, getItems, o
         const record = buttons.get(button);
         if (!record || !root.contains(button)) return false;
         event.preventDefault(); event.stopPropagation();
-        if (pending.has(record.message)) return true;
+        if (record.busy) return true;
         const state = snapshot();
         if (messageAt(record.element, state.context) !== record.message) {
             refresh(); return true;
@@ -156,5 +171,5 @@ export function createTextCollectionFloor({getContext, getSourceMap, getItems, o
         disposed = true; clear(); root = null;
     }
 
-    return {refresh, handleClick, dispose};
+    return {refresh, updateLinks, handleClick, dispose};
 }

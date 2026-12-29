@@ -121,7 +121,10 @@ export function createTextCollection({session, now = () => new Date().toISOStrin
     function mutate(options, transform) {
         try {
             const current = base(options);
-            const next = validate(transform(documentFromTextCollectionState(current)));
+            // base() already returned an isolated and validated view. Transform
+            // that copy once instead of cloning the full library again.
+            const next = validate(transform({version: current.version, items: current.items,
+                ...(current.version === 2 ? {organization: current.organization} : {})}));
             // save marks the session busy synchronously, before a second click
             // can create another entry. No queue or implicit retry is added.
             return session.save(next, {expectedFingerprint: current.fingerprint}).then(state);
@@ -147,9 +150,13 @@ export function createTextCollection({session, now = () => new Date().toISOStrin
     }
     return Object.freeze({
         open: () => load('open'), refresh: () => load('refresh'), state,
-        subscribe(listener) {
+        subscribe(listener, {previewLinks = false} = {}) {
             if (typeof listener !== 'function') throw new TypeError('Listener must be a function');
-            return session.subscribe(raw => listener(view(raw)));
+            return session.subscribe(raw => {
+                const links = previewLinks && raw.phase === 'saving' && raw.draft?.value?.items;
+                if (links) listener(view(raw), links.map(({id, source}) => ({id, source})));
+                else listener(view(raw));
+            });
         },
         add(input, options) {
             return mutate(options, withItems(items => {

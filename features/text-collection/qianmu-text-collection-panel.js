@@ -12,11 +12,11 @@ export const TEXT_COLLECTION_STYLESHEET = new URL('./qianmu-text-collection-pane
 const PAGE_SIZE = 20;
 const displayText = text => text.replace(/\r\n?/g, '\n').replace(/\n(?:[\t ]*\n){2,}/g, '\n\n');
 const namesFor = item => `${item.charName || '未命名角色'} & ${item.userName || '未命名用户'}`;
-// 「12月2日」；不是今年的带上年份。
+// 按设备本地日期显示，跨年保持对齐。
 function dateFor(item) {
     const at = new Date(item.createdAt);
     if (!Number.isFinite(at.getTime())) return '';
-    return (at.getFullYear() === new Date().getFullYear() ? '' : at.getFullYear() + '年') + (at.getMonth() + 1) + '月' + at.getDate() + '日';
+    return [at.getFullYear(), at.getMonth() + 1, at.getDate()].map((v, i) => String(v).padStart(i ? 2 : 4, '0')).join('-');
 }
 
 // locateFloor() 每次调用都按当前打开的聊天现算一张对照表，返回「来源 → 楼层号或 null」；只有来源确实落在当前聊天、
@@ -468,14 +468,16 @@ export function createTextCollectionPanel({parent, collection, isCurrent, copyTe
         } catch { /* The model supplies a sanitized actionable status below. */ }
         render();
     }
-    async function save() {
+    async function save(fromPicker = false) {
         if (!current() || busy() || !draft) return;
-        if (hasRaw(draft)) {
-            // 编辑的是原文（与 ST 的楼层编辑一样）；纯文本按格式化结果重新得到。
-            draft.raw = editorControl.getText();
-            const html = formatted(draft.raw, draft.item);
-            draft.text = textCollectionPlainText(html ?? draft.raw);
-        } else draft.text = editorControl.getText();
+        // The picker supplies plain text directly, without a hidden editor round trip.
+        if (fromPicker !== true) {
+            if (hasRaw(draft)) {
+                draft.raw = editorControl.getText();
+                const html = formatted(draft.raw, draft.item);
+                draft.text = textCollectionPlainText(html ?? draft.raw);
+            } else draft.text = editorControl.getText();
+        }
         const edit = draft, saveOpening = opening; pending = true; notice = ''; updateControls();
         try {
             const options = {expectedFingerprint: edit.fingerprint};
@@ -504,10 +506,17 @@ export function createTextCollectionPanel({parent, collection, isCurrent, copyTe
         if (!current() || busy() || !snapshot?.loaded || snapshot.needsRefresh) return;
         pending = true; notice = ''; updateControls();
         try {
+            const removing = new Set(ids);
+            for (const link of list.querySelectorAll('.qm-collection-entry')) {
+                if (removing.has(link.dataset.itemId)) link.parentElement.hidden = true;
+            }
             await collection.remove(ids, {expectedFingerprint: snapshot.fingerprint});
             if (!current()) return;
             endSelection();
-        } catch { if (current()) notice = '删除未完成，请刷新后重试。'; }
+        } catch {
+            listKey = null;
+            if (current()) notice = '删除未完成，请刷新后重试。';
+        }
         finally { pending = false; render(); }
     }
     async function open() {
@@ -520,6 +529,11 @@ export function createTextCollectionPanel({parent, collection, isCurrent, copyTe
             returnFocus = doc.activeElement; visible = true; parent.append(dialog);
             dialog.showModal();
             unsubscribe = collection.subscribe(value => {
+                if (value.phase === 'saving' && snapshot?.fingerprint === value.fingerprint && snapshot?.loaded) {
+                    snapshot = {...snapshot, phase: value.phase};
+                    if (!pending) updateControls();
+                    return;
+                }
                 snapshot = value;
                 // A floor action can reconcile the shared document while this
                 // view is closed. Adopt only this draft's exact receipt.
@@ -555,7 +569,8 @@ export function createTextCollectionPanel({parent, collection, isCurrent, copyTe
         const immediate = selection.saveImmediately === true;
         // Selected paragraphs already had their review step in the picker.
         // Prepare the same draft/save path without mounting the library dialog.
-        const opened = immediate ? collection.open().then(value => {
+        const loaded = immediate && collection.state();
+        const opened = immediate ? (loaded.loaded ? Promise.resolve(loaded) : collection.open()).then(value => {
             if (!current()) return false;
             snapshot = value; return value.loaded;
         }) : open(), requestedOpening = opening;
@@ -575,9 +590,11 @@ export function createTextCollectionPanel({parent, collection, isCurrent, copyTe
             id: crypto.randomUUID(), createdAt: new Date().toISOString(), ...raw};
         selectedId = null;
         draft = {item, text: input.text, ...raw, fingerprint: snapshot.fingerprint, isNew: true};
-        startEditor(false);
+        if (!immediate) startEditor(false);
         if (immediate) {
-            await save();
+            const writing = save(true);
+            if (pending) selection.onSaving?.();
+            await writing;
             if (!draft) selection.onSaved?.();
             if (!captureCurrent() || requestedOpening !== opening) return false;
             // Only a failed save exposes the retained draft for retry. Reuse

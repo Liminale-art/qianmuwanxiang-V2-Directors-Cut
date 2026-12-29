@@ -25,23 +25,23 @@ export async function createTextCollectionView({document, collection, isCurrent,
     }
     // 书摘成图页较大，第一次点「存图」时才载入。载入中再点不另开一次（连开几次会互相打断，见排版台 open）。
     let opening = null;
-    function openStudio(item) {
-        opening ??= startStudio(item).finally(() => { opening = null; });
+    function openStudio(item, valid = isCurrent) {
+        opening ??= startStudio(item, valid).finally(() => { opening = null; });
         return opening;
     }
-    async function startStudio(item) {
+    async function startStudio(item, valid) {
         if (disposed || !isCurrent()) return;
         try {
             studioModule ??= loadLocalChunk('./qianmu-excerpt-studio.js');
             const module = await studioModule;
-            if (disposed || !isCurrent()) return;
+            if (disposed || !isCurrent() || !valid()) return false;
             studio ??= module.createExcerptStudio({parent, settings: excerpt, fonts: excerpt?.fonts, gallery: excerpt?.gallery, download, verifyAccount, isCurrent, namespace});
             const lookup = () => { try { return locateFloor?.() ?? null; } catch (error) { console.warn('[千幕] 收藏的楼层对照没算出', error); return null; } };
             const input = excerptInputOf(item, lookup());
             // 插入摘录从这份收藏里挑；这条摘录的出处（角色、头像、楼层）供头像框与绑定字段用。
-            const source = module.collectionExcerptSource({read: () => ({state: collection.state(), locate: lookup()})});
+            const source = module.collectionExcerptSource({read: async () => ({state: await collection.open(), locate: lookup()})});
             const context = globalThis.SillyTavern?.getContext?.() || null;
-            await studio.open({key: input.key, stamp: input.stamp, body: input.body, fields: module.excerptFields(input.source),
+            return await studio.open({transient: !input.key, key: input.key, stamp: input.stamp, body: input.body, fields: module.excerptFields(input.source),
                 origin: module.collectionExcerptOrigin(item, {floor: input.source.floor, context}), sources: [source]});
         } catch (error) {
             studioModule = null;
@@ -74,6 +74,6 @@ export async function createTextCollectionView({document, collection, isCurrent,
         // 楼层收藏框右上角的「全部收藏」：收起这个框，打开收藏库。
         capture = createTextCollectionCapture({parent, isCurrent, onSelect: (input, selection) => panel.collect(input, selection),
             onBrowse: () => panel.open(), ...textCollectionCaptureEntries(collection)});
-        return Object.freeze({parent, panel, capture, dispose});
+        return Object.freeze({parent, panel, capture, openStudio, dispose});
     } catch (error) { dispose(); throw error; }
 }

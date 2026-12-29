@@ -15,6 +15,7 @@ const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHAN
 // A fine pointer, so the desktop scrollbar shows; phone widths hide it by width alone.
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
 const errors = [];
+page.on('requestfailed', req => { if (req.resourceType() === 'script') console.error('script', req.url(),req.failure()); });
 page.on('pageerror', e => errors.push(e.message));
 page.setDefaultTimeout(5000);
 await page.route('**/*', async route => {
@@ -30,7 +31,7 @@ await page.route('**/*', async route => {
         + '<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/features/appearance/qianmu-theme-skins.css">'
         + '<div id="chat"><article class="mes" mesid="3"><div class="mes_text"><p>城外的风停了。南枝收好信，站在檐下看了很久。</p><p>远处传来一声呼唤，她回了头，雨就落下来了。</p></div></article></div>', 'text/html');
     if (host && file === 'host.css') return reply(await readFile(path.join(host, 'style.css'), 'utf8'), 'text/css');
-    if (/^(features\/[\w/-]+|qianmu-[\w-]+|style)\.(js|css)$/.test(file))
+    if (/^(features\/[\w/-]+|vendor\/noble-hashes-2\.4\.0\/[\w-]+|qianmu-[\w-]+|style)\.(js|css)$/.test(file))
         return reply(await read(file), file.endsWith('.css') ? 'text/css' : 'text/javascript');
     return route.abort();
 });
@@ -123,6 +124,7 @@ try {
     await page.evaluate(() => view.open());
     await panel.locator('.qm-collection-row').first().waitFor();
     if (!before) {
+        assert.match(await panel.locator('.qm-collection-date').first().textContent(), /^\d{4}-\d{2}-\d{2}$/);
         const order = await panel.locator('.qm-collection-entry').evaluateAll(list => list.map(e => e.dataset.itemId));
         assert.deepEqual(order, ['item-7', 'item-5', 'item-3', 'item-1', 'item-8', 'item-6', 'item-4', 'item-2', 'item-0'], 'this chat first, newest first');
         const rules = panel.getByRole('button', { name: '标签规则', exact: true });
@@ -143,6 +145,79 @@ try {
         assert.equal(await panel.locator('.qm-collection-list').evaluate(l => l.offsetWidth - l.clientWidth), 6);
         await page.setViewportSize({ width: 390, height: 844 });
         assert.equal(await panel.locator('.qm-collection-list').evaluate(l => l.offsetWidth - l.clientWidth), 0);
+    }
+
+    if (!before) {
+        await page.evaluate(() => { view.close(); capture.close(); capture.open(floorInput); });
+        await press('选段收藏', capture);
+        await press('选择第 1 段', capture);
+        await press('确认选段', capture);
+        await capture.waitFor({ state: 'detached' });
+        const id = await page.evaluate(() => collection.state().items.at(-1).id);
+        assert.equal(await page.evaluate(() => collection.state().items.at(-1).text), '城外的风停了。南枝收好信，站在檐下看了很久。');
+        await page.evaluate(() => capture.open(floorInput));
+        await press('删除收藏：' + id, capture);
+        await page.waitForFunction(key => !collection.state().items.some(item => item.id === key), id);
+        await page.evaluate(() => { capture.close(); return view.open(); });
+        await press('管理文件夹', panel);
+        await page.getByLabel('新文件夹名称').fill('春天');
+        await press('新建文件夹');
+        await page.waitForFunction(() => collection.state().organization.folders.some(f => f.name === '春天'));
+        await page.keyboard.press('Escape');
+        await page.evaluate(() => view.close());
+        // Open the same transient workspace as the selection shortcut. A
+        // custom ratio must be undone by switching templates, including on touch.
+        await page.evaluate(async () => {
+            const { createExcerptStudio, collectionExcerptSource } = await import('/qianmu-excerpt-studio.js');
+            const parent = document.querySelector('.qm-collection-portal');
+            let settings = {};
+            window.studio = createExcerptStudio({ parent, settings: { read: () => settings, write: v => { settings = v; } },
+                download: () => {}, verifyAccount: async () => 'st-user:demo', namespace: 'st-user:demo' });
+            const source = collectionExcerptSource({ read: () => ({state: collection.state()}) });
+            await studio.open({key: '', transient: true, body: floorInput.text, sources: [source]});
+        });
+        const tools = page.locator('.qm-xs-tools'), ratio = page.getByLabel('比例', { exact: true });
+        await tools.waitFor();
+        await page.setViewportSize({width: 1280, height: 844});
+        if (!await ratio.isVisible()) await page.getByText('属性', {exact: true}).first().click();
+        await ratio.selectOption('custom');
+        await page.getByLabel('比例宽').fill('13');
+        await page.getByLabel('比例宽').press('Tab');
+        await page.waitForFunction(() => document.querySelector('select[aria-label="比例"]')?.value === 'custom');
+        await press('模板');
+        await page.locator('.qm-xs-menu-head').first().click();
+        await page.locator('.qm-xs-menu-main').filter({hasText: '杂志'}).first().click();
+        await page.waitForFunction(() => document.querySelector('select[aria-label="比例"]')?.value === 'tpl');
+        await press('撤销');
+        await page.waitForFunction(() => document.querySelector('select[aria-label="比例"]')?.value === 'custom');
+        await press('重做');
+        await page.waitForFunction(() => document.querySelector('select[aria-label="比例"]')?.value === 'tpl');
+        if (out) {
+            await mkdir(out, {recursive: true});
+            for (const theme of ['classic', 'editorial', 'glass']) for (const mode of ['light', 'dark']) {
+                await page.evaluate(pair => paint(...pair), [theme, mode]);
+                for (const width of [320, 390, 768, 1280, 1440, 740]) {
+                    await page.setViewportSize({width, height: width === 740 ? 390 : 844});
+                    const geometry = await tools.evaluate(rail => [...rail.querySelectorAll('button:not([hidden])')].map(b => {
+                        const box = b.getBoundingClientRect(), glyph = b.querySelector('svg').getBoundingClientRect();
+                        return [box.x, box.y, box.width, box.height, glyph.width, glyph.height];
+                    }));
+                    assert.equal(geometry.length, 11);
+                    const axis = width > 760 ? 1 : 0, step = geometry[1][axis] - geometry[0][axis];
+                    for (const [i, g] of geometry.entries()) {
+                        assert.ok(g[2] >= 32 && g[3] >= 32 && g[4] === 20 && g[5] === 20, JSON.stringify(g));
+                        if (i && i !== 5) assert.ok(Math.abs(g[axis] - geometry[i-1][axis] - step) < 1, JSON.stringify(geometry));
+                    }
+                    if ([390, 1280].includes(width)) await snap([theme, mode, 'tools', width].join('-'), '.qm-xs-tools');
+                }
+            }
+        }
+        await press('抓手', tools);
+        assert.equal(await tools.getByRole('button', { name: '抓手' }).getAttribute('aria-pressed'), 'true');
+        await press('选择', tools);
+        await press('形状', tools);
+        await page.keyboard.press('Escape');
+        await page.evaluate(() => studio.dispose());
     }
 
     const views = ['list', 'rules', 'read', 'edit', 'capture', 'paragraphs'];
@@ -171,15 +246,15 @@ try {
         const results = [];
         for (const theme of ['classic', 'editorial', 'glass']) for (const mode of ['light', 'dark']) {
             await page.evaluate(([t, m]) => paint(t, m), [theme, mode]);
-            for (const width of [320, 390, 1280]) {
-                const height = width === 320 ? 568 : 844;
+            for (const width of [320, 390, 768, 1280, 1440, 740]) {
+                const height = width === 740 ? 390 : width === 320 ? 568 : 844;
                 await page.setViewportSize({ width, height });
                 for (const screen of views) {
                     const dialog = await show(screen);
                     const name = [theme, mode, screen, width].join('-');
                     const box = await dialog.boundingBox();
                     assert.ok(box && box.y >= 0 && box.y + box.height <= height + 1, name);
-                    if (width !== 320) await page.screenshot({ path: path.join(out, name + '.png') });
+                    if ([390, 1280].includes(width)) await page.screenshot({ path: path.join(out, name + '.png') });
                     if (measure && !before) {
                         const selector = screen === 'capture' || screen === 'paragraphs' ? 'dialog.qm-collection-capture' : 'dialog.qm-collection-panel';
                         results.push({ name, ...await page.evaluate('(' + audit + ')(' + JSON.stringify(selector) + ')') });

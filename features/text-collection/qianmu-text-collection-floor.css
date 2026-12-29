@@ -29,3 +29,8 @@ button.qm-collection-star[aria-pressed="false"] > .qm-collection-star-glyph { fi
 button.qm-collection-star[aria-pressed="true"] > .qm-collection-star-glyph { fill: currentColor; }
 
 button.qm-collection-star:disabled { cursor: progress; }
+
+/* A tentative change is visually distinct. aria-pressed remains the saved value. */
+button.qm-collection-star[data-preview] > .qm-collection-star-glyph { opacity: .65; }
+button.qm-collection-star[data-preview="true"] > .qm-collection-star-glyph { fill: currentColor; }
+button.qm-collection-star[data-preview="false"] > .qm-collection-star-glyph { fill: none; }

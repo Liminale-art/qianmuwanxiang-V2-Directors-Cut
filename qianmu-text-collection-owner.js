@@ -13,7 +13,7 @@ export function createTextCollectionOwner({resolveNamespace, isCurrent, headers,
     storeFactory = createStAccountStorage,
     viewFactory = async options => (await loadLocalChunk('./qianmu-text-collection-view.js?v=1.59.419')).createTextCollectionView(options),
     document = globalThis.document, window = document?.defaultView,
-    mountPortal, onChange = () => {}, notify = () => {}, typography = () => {},
+    mountPortal, onChange = () => {}, onPreview, notify = () => {}, typography = () => {},
     origin = globalThis.location?.origin, confirm, download, locateFloor, jumpToFloor, currentChat, excerpt, collectionEnabled,
     collectionTagRules, formatRaw, dropDrafts = dropExcerptDrafts,
 } = {}) {
@@ -70,16 +70,23 @@ export function createTextCollectionOwner({resolveNamespace, isCurrent, headers,
                 if (!record.valid()) { record.store.close(); throw expired(); }
                 record.session = createDocumentSession({store: record.store, slot: 'text-collection', isCurrent: record.valid});
                 record.collection = withDraftCleanup(createTextCollection({session: record.session}), namespace);
-                record.unsubscribe = record.collection.subscribe(value => {
+                record.unsubscribe = record.collection.subscribe((value, preview) => {
                     if (!record.valid()) return;
                     record.snapshot = value;
+                    if (preview) {
+                        record.preview = true;
+                        onPreview?.(preview);
+                        return;
+                    }
+                    const restore = record.preview;
+                    record.preview = false;
                     // Floor controls need only confirmed IDs and weak links, not
                     // a fresh clone of every passage on each host render.
                     if (value.loaded && (!record.links || record.linkFingerprint !== value.fingerprint)) {
                         record.links = value.items.map(({id, source}) => ({id, source}));
                         record.linkFingerprint = value.fingerprint; publish();
-                    }
-                });
+                    } else if (restore) publish();
+                }, {previewLinks: typeof onPreview === 'function'});
                 return record;
             } catch (error) { retire(record); throw error; }
         })();
@@ -123,9 +130,9 @@ export function createTextCollectionOwner({resolveNamespace, isCurrent, headers,
         if (transferring) throw busyError();
         const record = await ensure();
         if (expectedNamespace && record.namespace !== expectedNamespace) return null;
-        await record.collection.open();
+        if (!record.snapshot?.loaded) await record.collection.open();
         if (!record.valid() || request !== action || !validCapture()) return null;
-        if (record.collection.state().needsRefresh) {
+        if (record.snapshot?.needsRefresh) {
             // Unknown acknowledgement is reconciled only on this explicit
             // action. Never replay the old write automatically.
             await record.collection.refresh();
@@ -134,6 +141,18 @@ export function createTextCollectionOwner({resolveNamespace, isCurrent, headers,
         const view = await viewFor(record);
         if (!record.valid() || request !== action || !validCapture()) return null;
         return {record, view};
+    }
+    // A transient excerpt can open without loading or writing the library.
+    async function openExcerpt(input, validCapture = () => true) {
+        const item = {...structuredClone(input), id: '', createdAt: new Date().toISOString()};
+        const request = ++action, expected = active?.namespace;
+        try {
+            const record = await ensure();
+            if (expected && record.namespace !== expected) return false;
+            const view = await viewFor(record);
+            const valid = () => record.valid() && request === action && validCapture();
+            return valid() && await view.openStudio(item, valid);
+        } catch (error) { report(error); return false; }
     }
     async function toggle(input, validCapture = () => true) {
         // Freeze the visible text and names at the explicit click, not after I/O.
@@ -248,7 +267,7 @@ export function createTextCollectionOwner({resolveNamespace, isCurrent, headers,
         window?.removeEventListener?.('pagehide', dispose);
     }
     window?.addEventListener?.('pagehide', dispose);
-    return Object.freeze({warm, open, toggle, collectNow, chatChanged, dispose, exportBackup, importBackup, clear, summary,
+    return Object.freeze({warm, open, toggle, collectNow, openExcerpt, chatChanged, dispose, exportBackup, importBackup, clear, summary,
         get busy() { return busy(); },
         get disposed() { return disposed; },
         floorItems: () => structuredClone(active?.links || []),

@@ -740,7 +740,7 @@ test('the current chat comes first, newest first, and each row leads with the ex
     assert.equal(row.children[0].textContent, '摘录 d');
     const meta = row.children[1];
     assert.equal(meta.children[0].children[0].textContent, '角色甲 & 读者乙');
-    assert.match(meta.children.at(-1).textContent, /11月4日$/);
+    assert.match(meta.children.at(-1).textContent, /^2026-11-04$/);
     f.view.close(); chat = null; await f.view.open();
     assert.deepEqual(order(), ['d', 'c', 'b', 'a'], 'outside that chat only time counts');
     chat = 'chat-one'; f.view.close(); await f.view.open();

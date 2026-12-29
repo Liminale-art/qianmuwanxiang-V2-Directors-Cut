@@ -280,37 +280,57 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     const zoomBar = make('div', 'qm-xs-zoom');
     zoomBar.append(button('缩小', 'minus', () => zoomBy(0.8)), button('适应窗口', 'fit', () => { zoom = 0; recenter = true; fit(); }), button('放大', 'plus', () => zoomBy(1.25)));
     stageWrap.append(stage, zoomBar);
-    // 工具条：选择、多选、抓手是三种点按方式，其余按一下就在画面里加一个元素。
+    // The tool rail has its own optical bounds. Other controls keep the smaller panel symbols.
+    const toolGlyphs = {
+        pointer: '<path fill="currentColor" stroke="none" d="M4 1.8 21 13l-7.4 1.2 4 7-3.7 1.9-3.9-7.2L4 21z"/>',
+        autoPick: '<path stroke-linecap="square" d="M9 7V3h4m4 0h4v4m0 4v4h-4"/><path fill="currentColor" stroke="none" d="M3 7.5 16 16l-5.6.7 2.8 5-2.9 1.4-2.8-5L3 22z"/>',
+        multi: '<path d="M8 13H3V3h10v5" stroke-dasharray="2.5 2.5" stroke-linecap="butt" stroke-width="2"/><rect x="10" y="10" width="11" height="11" rx="1"/>',
+        hand: '<path d="M7 12V6.1a1.65 1.65 0 0 1 3.3 0v4.1-6a1.65 1.65 0 0 1 3.3 0v6-5a1.65 1.65 0 0 1 3.3 0v6-3.5a1.6 1.6 0 0 1 3.2 0v6.1c0 4.8-2.7 7.7-7 7.7h-.7c-2.4 0-4.2-1-5.8-3.2l-3.5-5a1.7 1.7 0 0 1 2.6-2.1L7 12.6"/>',
+        fxBrush: '<path fill="currentColor" stroke="none" d="M8.6 12.2C12.3 7.9 19.5 1 21.4 2.5s-4.8 9.2-9.3 13.1zM2 21.1c3.6-1.9 1.3-6.9 5.4-7.7l3.5 3.5c-.2 4.4-4.8 5.5-8.9 4.2Z"/>',
+        text: '<path fill="currentColor" stroke="none" d="M3.5 3h17v4.8h-1.8l-.5-2.5h-4.8v13.5l3 .5V21H7.6v-1.7l3-.5V5.3H5.8l-.5 2.5H3.5z"/>',
+        image: '<rect x="2.5" y="4" width="19" height="16" rx="1.5"/><circle fill="currentColor" stroke="none" cx="8" cy="9" r="2"/><path d="m3 17 5-4 3 2 5-6 5 6"/>',
+        avatar: '<circle cx="12" cy="12" r="9.4"/><circle cx="12" cy="9.6" r="3.1"/><path d="M5.6 18.6c1-5.6 11.8-5.6 12.8 0"/>',
+        line: '<path d="M6 18 18 6"/><path fill="currentColor" stroke="none" d="M2.5 17h4.6v4.6H2.5zM17 2.5h4.6v4.6H17z"/>',
+        shapes: '<rect x="3" y="10" width="11" height="11" rx="1"/><path d="M9.8 7.5A5.8 5.8 0 1 1 16.6 14"/>',
+        excerpt: '<path d="M3 5h18M3 10h13M3 15h7M17 13v8m-4-4h8"/>',
+        talk: '<path d="M3 4h18v13H10l-5 4v-4H3zM7 9h10M7 12h6"/>',
+        annot: '<path d="M3 21h18M4 17l1-4L16 2l4 4L9 17zM13 5l4 4"/>',
+    };
+    function toolButton(label, key, run, options) {
+        const control = button(label, key, run, options);
+        control.querySelector('svg').innerHTML = toolGlyphs[key];
+        return control;
+    }
     const tools = make('nav', 'qm-xs-tools'); tools.setAttribute('aria-label', '工具');
-    const selectTool = button('选择', 'pointer', () => setTool('select'), {className: 'qm-xs-tool'});
-    const multiTool = button('多选', 'multi', () => setTool(tool === 'multi' ? 'select' : 'multi'), {className: 'qm-xs-tool'});
+    const selectTool = toolButton('选择', 'pointer', () => setTool('select'), {className: 'qm-xs-tool'});
+    const multiTool = toolButton('多选', 'multi', () => setTool(tool === 'multi' ? 'select' : 'multi'), {className: 'qm-xs-tool'});
     multiTool.title = '多选（Shift＋点选）';
     // 自动选择图层：开着时点到哪层就选哪层；关着（默认）时选中之后只动选中的那层。记在本机。
     const AUTO_PICK_KEY = 'qm-xs-auto-pick';
     let autoPick = false;
     try { autoPick = localStorage.getItem(AUTO_PICK_KEY) === '1'; } catch { /* 本机存不了就按默认 */ }
-    const autoPickToggle = button('自动选择图层', 'autoPick', () => {
+    const autoPickToggle = toolButton('自动选择图层', 'autoPick', () => {
         autoPick = !autoPick; autoPickToggle.setAttribute('aria-pressed', String(autoPick));
         try { localStorage.setItem(AUTO_PICK_KEY, autoPick ? '1' : '0'); } catch { /* 本机存不了就只管这一次 */ }
     }, {className: 'qm-xs-tool qm-xs-toggle'});
     autoPickToggle.setAttribute('aria-pressed', String(autoPick));
-    const handTool = button('抓手', 'hand', () => setTool(tool === 'hand' ? 'select' : 'hand'), {className: 'qm-xs-tool'});
+    const handTool = toolButton('抓手', 'hand', () => setTool(tool === 'hand' ? 'select' : 'hand'), {className: 'qm-xs-tool'});
     handTool.title = '抓手（按住空格）';
     // 画笔：在画面上画（笔迹图层）；再点一下回到选择。
-    const brushTool = button('画笔', 'fxBrush', () => setTool(tool === 'brush' ? 'select' : 'brush'), {className: 'qm-xs-tool'});
-    const dialogueButton = button('书友对话', 'talk', () => addElement('dialog'));
+    const brushTool = toolButton('画笔', 'fxBrush', () => setTool(tool === 'brush' ? 'select' : 'brush'), {className: 'qm-xs-tool'});
+    const dialogueButton = toolButton('书友对话', 'talk', () => addElement('dialog'));
     dialogueButton.hidden = true;
     // 批注（伴读）：这本书有批注过的划线时才出现。
-    const annotButton = button('批注', 'annot', () => addElement('annot'));
+    const annotButton = toolButton('批注', 'annot', () => addElement('annot'));
     annotButton.hidden = true;
     const insertGroup = make('div', 'qm-xs-tool-group');
-    const shapeTool = button('形状', 'shapes', event => openShapeMenu(event.currentTarget), {className: 'has-flyout'});
+    const shapeTool = toolButton('形状', 'shapes', event => openShapeMenu(event.currentTarget), {className: 'has-flyout'});
     shapeTool.setAttribute('aria-haspopup', 'menu');
     // 插入摘录：有来源（收藏、伴读的划线与笔记）时才出现。
-    const excerptTool = button('插入摘录', 'excerpt', event => openExcerptPicker(event.currentTarget), {keepFocus: true});
+    const excerptTool = toolButton('插入摘录', 'excerpt', event => openExcerptPicker(event.currentTarget), {keepFocus: true});
     excerptTool.hidden = true;
-    insertGroup.append(button('文本框', 'text', () => addElement('text')), button('图片框', 'image', () => addElement('image')),
-        button('头像框', 'avatar', () => addAvatarFrame()), button('线条', 'line', () => addElement('line')), shapeTool, excerptTool, dialogueButton, annotButton);
+    insertGroup.append(toolButton('文本框', 'text', () => addElement('text')), toolButton('图片框', 'image', () => addElement('image')),
+        toolButton('头像框', 'avatar', () => addAvatarFrame()), toolButton('线条', 'line', () => addElement('line')), shapeTool, excerptTool, dialogueButton, annotButton);
     tools.append(selectTool, autoPickToggle, multiTool, handTool, brushTool, make('i', 'qm-xs-sep'), insertGroup);
     const panel = make('aside', 'qm-xs-panel'), panelHead = make('div', 'qm-xs-panel-head'), tabList = make('div', 'qm-xs-tabs');
     tabList.setAttribute('role', 'tablist');
@@ -439,7 +459,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
     }
     function flushSave() {
         clearTimeout(saveTimer); saveTimer = null;
-        if (!doc || !content || !store) return;
+        if (!doc || !content || content.transient || !store) return;
         void store.saveDraft(content.key, {stamp: content.stamp, doc: structuredClone(doc)}).catch(error => { console.warn('[千幕] 书摘成图稿未保存', error); setStatus('成图稿未能存到本机'); });
     }
     // 「上次的设置」：下次打开别的收藏时照这份版式起稿。
@@ -3701,7 +3721,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         for (const page of value.pages) { const annot = page.elements.find(item => item.kind === 'annot' && item.notes.length); if (annot) return annot.notes; }
         return content?.notes || [];
     }
-    // 用模板给这份稿重新起版式（正文、字段、对话留着）。carry：HTML 模板沿用稿里现在的比例、杂色与背景图（换模板时）；
+    // 用模板给这份稿重新起版式（正文、字段、对话留着）。carry：HTML 模板使用自身比例，沿用稿里现在的杂色与背景图（换模板时）；
     // 不沿用就是模板原样（「不保存」时给「上次的版式」用）。存成版式的模板总按它自己存下的样子。
     function docFromEntry(entry, value, {carry = true} = {}) {
         if (entry.scheme) {
@@ -3712,7 +3732,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         const parsed = parseExcerptTemplate(entry.source);
         if (!parsed.ok) return {error: parsed.error};
         const next = createDoc({template: parsed.template, templateId: entry.id, body: value.body, fields: value.fields, lines: currentLines(value), notes: currentNotes(value),
-            ...(carry ? {ratio: value.ratio, customRatio: value.customRatio, grain: value.grain} : {})});
+            ...(carry ? {grain: value.grain} : {})});
         if (carry) {
             const background = bgLayers(value)[0], height = pageHeight(next);
             if (background) for (const layout of layoutsOf(next)) layout.elements.unshift({...structuredClone(background), id: newId(), x: 0, y: 0, w: PAGE_WIDTH, h: height});
@@ -4339,7 +4359,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
         const messages = (Array.isArray(input.dialogue?.messages) ? input.dialogue.messages : []).slice(-200).flatMap(message => normalizeLines([message]));
         // origin：这条摘录的出处（头像框「这条摘录的角色」按它找）；sources：插入摘录可选的来源（见 qianmu-excerpt-sources.js）。
         const sources = (Array.isArray(input.sources) ? input.sources : []).filter(source => typeof source?.key === 'string' && typeof source.label === 'string' && typeof source.load === 'function');
-        content = {key: input.key, stamp: String(input.stamp ?? ''), body: input.body, fields: {...(input.fields || {})}, scope: input.scope === 'reader' ? 'reader' : 'collection',
+        content = {key: input.key, transient: input.transient === true, stamp: String(input.stamp ?? ''), body: input.body, fields: {...(input.fields || {})}, scope: input.scope === 'reader' ? 'reader' : 'collection',
             dialogue: messages.length ? {messages} : null, lines: normalizeLines(input.lines || []), filename: typeof input.filename === 'string' ? input.filename : '',
             origin: normalizeOrigin(input.origin), sources};
         // annotations：这本书有批注的划线（批注元素可选）；notes：这条划线自己有批注时，新稿里的批注默认就是它。
@@ -4366,7 +4386,7 @@ export function createExcerptStudio({parent, settings, fonts, download, verifyAc
             fontProvider = provider;
             fontList = (() => { try { return fontProvider?.list?.() || []; } catch { return []; } })();
             let saved = null;
-            try { saved = await store.loadDraft(content.key); } catch { saved = null; }
+            try { if (!content.transient) saved = await store.loadDraft(content.key); } catch { saved = null; }
             if (stale()) return false;
             doc = (saved && saved.stamp === content.stamp && normalizeDoc(saved.doc)) || freshDoc();
             history = []; future = []; pageIndex = 0; picks = []; selected = null; editing = null; cropping = null; layersKey = ''; zoom = 0; dirtyLast = false; recenter = true; sessionEdits = false; margins = null;

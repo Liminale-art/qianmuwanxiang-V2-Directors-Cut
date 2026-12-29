@@ -37,7 +37,7 @@
 | `bundle/` | 211 |
 | `evaluation/` | 2 |
 | `features/` | 694 |
-| `scripts/` | 161 |
+| `scripts/` | 162 |
 | `server/` | 67 |
 | `tests/` | 1136 |
 | `vendor/codemirror-6.44.4/` | 3 |

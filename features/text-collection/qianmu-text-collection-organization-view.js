@@ -78,7 +78,12 @@ export function createTextCollectionOrganizationView({parent, collection, isCurr
         const name = input('新文件夹名称'); name.placeholder = '新建文件夹'; name.maxLength = 80;
         newRow.append(name, button('新建文件夹', 'plus', () => {
             if (!name.value.trim()) { name.focus(); return; }
-            run(() => collection.createFolder(name.value, {expectedFingerprint: collection.state().fingerprint}), renderFolders);
+            const preview = make('div');
+            preview.className = 'qm-collection-folder-row';
+            preview.append(input('正在新建文件夹', name.value.trim()));
+            body.append(preview);
+            void run(() => collection.createFolder(name.value, {expectedFingerprint: state.fingerprint}), renderFolders)
+                .finally(() => preview.remove());
         }));
         body.replaceChildren(newRow);
         for (const folder of state.organization?.folders || []) {

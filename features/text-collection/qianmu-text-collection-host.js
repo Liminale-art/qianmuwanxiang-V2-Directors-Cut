@@ -73,7 +73,9 @@ export function createTextCollectionHost(options) {
         if (owner) return owner;
         // 收藏列表把当前聊天的条目排在前面。
         const currentChat = () => live() ? textCollectionChatId(options.getContext()) : null;
-        owner = createTextCollectionOwner({...options, typography, locateFloor, currentChat, collectionEnabled, collectionTagRules, formatRaw, onChange: () => { if (live() && enabled()) floor?.refresh(root); }});
+        owner = createTextCollectionOwner({...options, typography, locateFloor, currentChat, collectionEnabled, collectionTagRules, formatRaw,
+            onPreview: links => { if (live() && enabled()) floor?.updateLinks(links, true); },
+            onChange: () => { if (live() && enabled()) floor?.updateLinks(owner.floorItems()); }});
         floor = createTextCollectionFloor({getContext: options.getContext, getSourceMap: textCollectionFloorSources,
             getItems: () => owner?.floorItems() || [], applyIcons: options.applyIcons,
             onError: () => options.notify?.('收藏未能完成，请重试。', 'warning'),
@@ -97,14 +99,15 @@ export function createTextCollectionHost(options) {
         return message && root?.contains(element) && isCharacterFloor(element, message) ? {context, message} : null;
     }
     const canCollect = element => live() && enabled() && !!floorOf(element);
-    async function collectSelection(element, text) {
+    async function collectSelection(element, text, excerpt = false) {
         const found = canCollect(element) ? floorOf(element) : null;
         if (!found || typeof text !== 'string' || !text.trim()) return false;
         const {context, message} = found, messages = context.chat, mes = message.mes, swipe = message.swipe_id;
         const source = textCollectionFloorSources(context).get(message) ?? null;
-        const valid = () => live() && options.getContext().chat === messages && messages.includes(message)
+        const valid = () => canCollect(element) && options.getContext().chat === messages && messages.includes(message)
             && message.mes === mes && message.swipe_id === swipe && root?.contains(element);
-        return ensure()?.collectNow({text, ...options.names(), source}, valid) ?? false;
+        const input = {text, ...options.names(), source};
+        return excerpt ? ensure()?.openExcerpt(input, valid) : ensure()?.collectNow(input, valid) ?? false;
     }
     function refresh(nextRoot) {
         if (!live()) return;

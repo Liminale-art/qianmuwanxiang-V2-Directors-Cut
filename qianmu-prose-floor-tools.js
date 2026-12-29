@@ -16,7 +16,7 @@ export function createProseFloorTools(options){
   let hive=null,disposed=false,stopPreload=null,collection=null;
   const collectionHost=()=>collection??=createTextCollectionHost(options);
   // The selection chip offers 收藏 wherever the floor itself shows the heart.
-  const revision=createRevisionFloor({...options,collection:{can:element=>collectionHost().canCollect(element),save:(element,text)=>collectionHost().collectSelection(element,text)}});
+  const revision=createRevisionFloor({...options,collection:{can:element=>collectionHost().canCollect(element),save:(element,text)=>collectionHost().collectSelection(element,text),excerpt:(element,text)=>collectionHost().collectSelection(element,text,true)}});
   return Object.freeze({openAssistant:()=>assistant.openAssistant(),
     openCollection:()=>{const opening=collectionHost().open();options.pending?.('正文收藏','正在读取收藏…',opening);return opening;},
     exportCollection:button=>collectionHost().exportBackup(button),

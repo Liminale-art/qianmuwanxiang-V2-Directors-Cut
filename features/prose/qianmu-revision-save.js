@@ -95,7 +95,7 @@ export function openRevisionSession(options, floor, {
     // after macro substitution; undo writes the original back verbatim.
     // `confirmed` settles after the saved file has been read back. It rejects
     // with code 'unknown' when that floor isn't on the server as sent.
-    async function commit(draft, { verbatim = false } = {}) {
+    async function commit(draft, { verbatim = false, onPreview, signal } = {}) {
         if (busy || uncertain) stop('请先核对上次保存结果');
         if (draft === current) return { text: current, confirmed: Promise.resolve() };
         check(current);
@@ -104,11 +104,12 @@ export function openRevisionSession(options, floor, {
         const before = current, tainted = context.chatMetadata.tainted;
         const rows = context.chat.slice();
         const types = context.eventTypes || context.event_types;
-        let timer, expired = false, applied = false, sent = false;
+        let timer, expired = false, applied = false, sent = false, previewed = false;
         const ensure = (expected, host, writing) => {
             if (expired || context.chat.length !== rows.length || rows.some((row, i) => row !== context.chat[i])) changed();
             check(expected, host, writing);
         };
+        let cancelPending;
         async function run() {
             const [host, regex] = await hostModules();
             ensure(before, host, true);
@@ -116,12 +117,24 @@ export function openRevisionSession(options, floor, {
             if (!verbatim) next = substituteRevision(host, context, draft);
             if (next === before) return;
             checkRevisionTransform(context, message, floor, before, next, regex);
+            // Preview a copy through the host renderer only. Do not put an unchecked
+            // edit in chat, where an unrelated autosave might pick it up.
+            if (onPreview) {
+                previewed = true;
+                const copy = { ...message, mes: next };
+                if (replies) {
+                    copy.swipes = replies.slice();
+                    copy.swipes[swipe] = next;
+                }
+                onPreview(copy);
+            }
             // Two independent reads: the account and the chat file on disk.
             const [, disk] = await Promise.all([owner(), read(scope, context)]);
             ensure(before, host, true);
             // ST saves the chat as a unit. Refuse a stale tab even when only a
             // different floor changed on the server.
             if (disk.length !== context.chat.length || disk.some((row, i) => !sameReplies(row, context.chat[i]))) changed();
+            if (signal?.aborted) stop('已撤销本次修订', 'cancelled');
             setText(next);
             applied = true;
             context.chatMetadata.tainted = true;
@@ -150,12 +163,24 @@ export function openRevisionSession(options, floor, {
         }
         try {
             await Promise.race([run(), new Promise((_, reject) => {
+                cancelPending = () => {
+                    if (applied) return;
+                    expired = true;
+                    reject(Object.assign(Error('已撤销本次修订'), { code: 'cancelled' }));
+                };
+                if (signal?.aborted) cancelPending();
+                else signal?.addEventListener('abort', cancelPending, { once: true });
                 timer = setTimeout(() => { expired = true; reject(Error()); }, timeout);
             })]);
             return { text: current, confirmed };
         } catch (error) {
             // Never overwrite a competing edit or replay a save with no receipt.
             // Keep both versions in the editor even if the host call timed out.
+            if (previewed && !applied && isCurrent() && scope.isCurrent()
+                && getContext().chat?.[floor] === message && message.swipe_id === swipe && message.mes === before
+                && !globalThis.document?.querySelector('#chat .mes[mesid="' + floor + '"] .edit_textarea')) {
+                try { context.updateMessageBlock(floor, message); } catch { /* The draft remains available. */ }
+            }
             if (applied) {
                 uncertain = sent;
                 try {
@@ -167,9 +192,10 @@ export function openRevisionSession(options, floor, {
                 } catch { uncertain = true; }
             }
             if (uncertain) stop('保存未确认，请保留草稿并重新打开聊天核对', 'unknown');
-            if (['native', 'blocked'].includes(error?.code)) throw error;
+            if (['native', 'blocked', 'cancelled'].includes(error?.code)) throw error;
             stop('未能核对聊天，草稿已保留');
         } finally {
+            signal?.removeEventListener('abort', cancelPending);
             clearTimeout(timer);
             busy = false;
         }

@@ -89,7 +89,7 @@ export function createTextCollectionCapture({parent, isCurrent, onSelect, listEn
     const status = make('p', 'qm-collection-capture-status'); status.setAttribute('role', 'status');
     dialog.append(header, choices, entries, paragraphs, status, footer);
     dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
-    dialog.addEventListener('close', () => { if (!dialog.open) close(); });
+    dialog.addEventListener('close', () => { if (!dialog.open && !pending) close(); });
     for (const type of ['keydown', 'keyup', 'keypress', 'beforeinput', 'input', 'paste', 'cut']) {
         dialog.addEventListener(type, event => event.stopPropagation());
     }
@@ -125,19 +125,20 @@ export function createTextCollectionCapture({parent, isCurrent, onSelect, listEn
             const row = make('div', 'qm-collection-capture-entry');
             row.append(make('span', '', entry.text.replace(/\s+/g, ' ').trim()));
             if (typeof onRemove === 'function') {
-                const remove = iconButton('删除收藏', 'trash', () => removeEntry(entry.id));
+                const remove = iconButton('删除收藏', 'trash', () => removeEntry(entry.id, row));
                 remove.setAttribute('aria-label', `删除收藏：${entry.id}`);
                 row.append(remove);
             }
             return row;
         }));
     }
-    async function removeEntry(id) {
+    async function removeEntry(id, row) {
         if (!visible || pending || mode !== 'choice') return;
         pending = true; status.textContent = ''; render();
         const capturedGeneration = generation;
         const active = () => capturedGeneration === generation && visible && current();
         try {
+            row.remove();
             await onRemove(id);
         } catch (error) {
             console.warn('[Qianmu] Collection floor removal failed', error);
@@ -181,7 +182,11 @@ export function createTextCollectionCapture({parent, isCurrent, onSelect, listEn
         const payload = structuredClone({...base, text, ...typeof raw === 'string' ? {raw} : {}});
         try {
             const accepted = await onSelect(payload, {signal: attemptController.signal, isCurrent: active,
-                saveImmediately: mode === 'paragraphs'});
+                saveImmediately: mode === 'paragraphs', onSaving: () => {
+                    // The retained panel draft handles a lost receipt. Return to
+                    // reading immediately once a write is underway.
+                    if (active() && mode === 'paragraphs') dialog.close();
+                }});
             if (!active()) return;
             if (accepted === true) { close(mode === 'paragraphs'); return; }
             status.textContent = mode === 'paragraphs' ? '收藏未完成，所选段落已保留，请重试。' : '未打开收藏编辑，请重试。';
@@ -190,6 +195,7 @@ export function createTextCollectionCapture({parent, isCurrent, onSelect, listEn
         } finally {
             if (capturedGeneration === generation && visible && current()) {
                 pending = false; controller = null; render();
+                if (!dialog.open) dialog.showModal();
             }
         }
     }

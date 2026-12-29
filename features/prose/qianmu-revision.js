@@ -1,4 +1,4 @@
-﻿import { indexRevision, revisionWindow, revisionDraft, revisionText, revisionMarks, revisionHits, replaceRevisionHits, replacedSpans } from './qianmu-revision-source.js';
+﻿import { indexRevision, revisionWindow, deletionWindow, revisionDraft, revisionText, revisionMarks, revisionHits, replaceRevisionHits, replacedSpans } from './qianmu-revision-source.js';
 import { revisionDOM } from './qianmu-revision-dom.js';
 import { openRevisionSession } from './qianmu-revision-save.js';
 import { qianmuIconElement } from '../../qianmu-icon-renderer.js?v=1.59.478';
@@ -6,15 +6,19 @@ import { qianmuIconElement } from '../../qianmu-icon-renderer.js?v=1.59.478';
 const PAGE = 60, CONTEXT = 14, UNDO = 'qm-regular-arrow-clockwise', SAVE = 'qm-regular-check';
 // The bar that takes a save back stays this long, and a little longer after
 // the pointer or focus leaves it.
-const UNDO_TIME = 6000, UNDO_GRACE = 2500;
+const UNDO_TIME = 4000, UNDO_GRACE = 1500;
 const lf = text => text.replace(/\r\n?/g, '\n');
 // Only the latest save can be taken back; opening another revision ends it.
-let takeBack = null;
+let takeBack = null, undoing = false;
 export const endRevisionUndo = () => takeBack?.();
 
 // One flat dialog: 改写 edits the raw text of the chosen lines, 替换 previews
 // replacements across the whole floor. Both feed one draft and one 保存.
 export function openRevision(options) {
+    if (undoing) {
+        options.notify?.('正在撤销，请稍候', 'info');
+        return null;
+    }
     takeBack?.();
     const { element, button, range, floor, onClose, mountPortal } = options;
     const doc = element.ownerDocument, win = doc.defaultView, viewport = win.visualViewport;
@@ -25,6 +29,7 @@ export function openRevision(options) {
     // focus at once. On touch screens focus would raise the soft keyboard.
     const desk = () => Boolean(win.matchMedia?.('(hover: hover) and (pointer: fine)').matches);
     let scope = { start: 0, end: original.length, from: 0, to: 0 };
+    let deletion = null;
     if (range && prose) {
         const dom = revisionDOM(prose), decoder = doc.createElement('textarea');
         const index = indexRevision(original, dom.lines, token => {
@@ -32,7 +37,9 @@ export function openRevision(options) {
             decoder.innerHTML = token;
             return decoder.value;
         });
-        scope = revisionWindow(index, ...dom.endpoints(range));
+        const points = dom.endpoints(range);
+        if (options.remove) deletion = deletionWindow(index, ...points);
+        scope = deletion || revisionWindow(index, ...points);
     }
     const first = revisionDraft(original, scope);
     let draft = first, current = original;
@@ -235,9 +242,12 @@ export function openRevision(options) {
         render();
     }
 
-    // A save the host has taken closes the panel; the floor already shows the
-    // new text. The file is read back afterwards, and only a miss is reported.
-    async function save() {
+    function preview(message) {
+        options.getContext().updateMessageBlock(floor, message);
+    }
+    // Close visually as soon as local checks pass. Keep the draft and the
+    // session alive until the host has taken the write.
+    async function save(direct = false) {
         if (busy || uncertain) return;
         sync();
         const next = text();
@@ -247,15 +257,34 @@ export function openRevision(options) {
         modal.setAttribute('aria-busy', 'true');
         body.inert = true;
         notice('正在保存…');
+        const cancel = new AbortController();
+        let bar;
         try {
-            const { confirmed } = await session.commit(next);
+            const writing = session.commit(next, { verbatim: direct, signal: cancel.signal, onPreview: message => {
+                preview(message);
+                if (modal.open) modal.close();
+                if (chat) chat.scrollTop = top;
+                bar = offerUndo(writing, cancel);
+            } });
+            const { confirmed } = await writing;
+            confirmed.catch(error => options.notify?.('第 ' + floor + ' 层' + (error?.message || '修订保存未确认'), 'warning'));
             if (closed) return;
             busy = false;
-            close(true);
-            confirmed.catch(error => options.notify?.('第 ' + floor + ' 层' + (error?.message || '修订保存未确认'), 'warning'));
-            offerUndo(confirmed);
+            close(Boolean(bar && takeBack === bar));
         } catch (error) {
             if (closed) return;
+            bar?.();
+            if (error?.code === 'cancelled') {
+                close();
+                options.notify?.('已撤销本次修订', 'success');
+                return;
+            }
+            if (!options.isCurrent() || options.getContext().chat?.[floor] !== target) {
+                close();
+                options.notify?.(error?.message || '修订未完成', 'warning');
+                return;
+            }
+            if (!modal.open) modal.showModal();
             notice(error?.message || '未能保存');
             if (error?.code === 'unknown') uncertain = true;
             else if (error?.code === 'native') nativeNeeded = true;
@@ -452,11 +481,11 @@ export function openRevision(options) {
     // After a save: a small bar at the foot of the chat offers 「撤销」 for a few
     // seconds. It writes the original back through the same checked save, so a
     // floor changed since (new edit, swipe, other tab) is refused, not overwritten.
-    function offerUndo(confirmed) {
+    function offerUndo(writing, cancel) {
         const bar = node('div', null, 'qm-revision-undo');
         bar.setAttribute('role', 'status');
         bar.setAttribute('data-qianmu-transient', '');
-        node('span', bar, 'rev-undo-note', '已保存');
+        const note = node('span', bar, 'rev-undo-note', '保存中…');
         const back = node('button', bar, 'rev-undo-action', '撤销');
         back.type = 'button';
         back.setAttribute('aria-label', '撤销本次修订');
@@ -471,10 +500,13 @@ export function openRevision(options) {
             for (const type of changes) host.eventSource?.removeListener?.(type, end);
             bar.remove();
             unmount?.();
-            session.close();
+            if (closed) session.close();
             if (takeBack === end) takeBack = null;
         }
-        const wait = ms => { clearTimeout(timer); timer = setTimeout(end, ms); };
+        const wait = ms => {
+            clearTimeout(timer);
+            if (!busy && !back.disabled && !bar.matches(':focus-within') && !(desk() && bar.matches(':hover'))) timer = setTimeout(end, ms);
+        };
         function place() {
             const box = chat?.getBoundingClientRect(), top = viewport?.offsetTop || 0, left = viewport?.offsetLeft || 0;
             const from = Math.max(box?.left ?? 0, left), to = Math.min(box?.right ?? Infinity, left + (viewport?.width ?? win.innerWidth));
@@ -485,30 +517,46 @@ export function openRevision(options) {
         back.addEventListener('click', async () => {
             if (back.disabled || ended) return;
             back.disabled = true;
+            undoing = true;
+            cancel.abort();
+            note.textContent = '撤销中…';
             bar.setAttribute('aria-busy', 'true');
             clearTimeout(timer);
+            let started = false;
             try {
-                const { confirmed: undone } = await session.commit(original, { verbatim: true });
-                end();
+                // A tap during preflight cancels the write. Once sent, wait for
+                // its receipt before issuing the reverse edit.
+                const saved = await writing;
+                await saved.confirmed;
+                if (ended) return;
+                started = true;
+                const undone = await session.commit(original, { verbatim: true, onPreview: preview });
+                await undone.confirmed;
                 options.notify?.('已撤销本次修订', 'success');
-                undone.catch(error => options.notify?.('第 ' + floor + ' 层' + (error?.message || '撤销未确认'), 'warning'));
             } catch (error) {
+                if (started) options.notify?.('未能撤销：' + (error?.message || '请核对本层正文'), 'warning');
+            } finally {
+                undoing = false;
                 end();
-                options.notify?.('未能撤销：' + (error?.message || '请核对本层正文'), 'warning');
             }
         });
-        for (const [type, run] of [['pointerenter', () => clearTimeout(timer)], ['pointerleave', () => wait(UNDO_GRACE)],
+        for (const [type, run] of [['pointerenter', () => { if (desk()) clearTimeout(timer); }], ['pointerleave', () => { if (desk()) wait(UNDO_GRACE); }],
             ['focusin', () => clearTimeout(timer)], ['focusout', () => wait(UNDO_GRACE)]]) bar.addEventListener(type, run);
         for (const type of changes) host.eventSource?.on?.(type, end);
         win.addEventListener('resize', place, { signal: watch.signal });
         viewport?.addEventListener('resize', place, { signal: watch.signal });
         // A save the read-back could not confirm is reported instead; nothing to take back.
-        confirmed.catch(end);
+        writing.then(({ confirmed }) => confirmed.then(() => {
+            if (ended || back.disabled) return;
+            note.textContent = '已保存';
+            place();
+            wait(UNDO_TIME);
+        })).catch(end);
         takeBack = end;
         doc.body.append(bar);
         unmount = mountPortal?.(bar) || null;
         place();
-        wait(UNDO_TIME);
+        return end;
     }
 
     win.addEventListener('resize', fit, { signal });
@@ -530,9 +578,18 @@ export function openRevision(options) {
     const offset = n => lf(original.slice(scope.start, n)).length;
     load(first, offset(scope.from), offset(scope.to));
     render();
-    modal.showModal();
+    if (deletion) {
+        remember();
+        editor.value = '';
+        draft = { ...first, body: '' };
+        paint();
+        queueMicrotask(() => { if (!closed) void save(true); });
+    } else {
+        if (options.remove) notice('无法精确删除，请核对原文后修改');
+        modal.showModal();
+    }
     // The dialog itself holds focus: Esc and Tab work, and the soft keyboard
     // stays down until the reader taps the text.
-    modal.focus({ preventScroll: true });
-    return { close, focus: () => modal.focus({ preventScroll: true }) };
+    if (modal.open) modal.focus({ preventScroll: true });
+    return { close, focus: () => modal.open ? modal.focus({ preventScroll: true }) : options.notify?.('正在保存，请稍候', 'info') };
 }

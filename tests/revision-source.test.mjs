@@ -1,6 +1,6 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
-import { indexRevision, revisionWindow, revisionDraft, revisionText, revisionMarks, revisionHits, replaceRevisionHits, replacedSpans } from '../features/prose/qianmu-revision-source.js';
+import { indexRevision, revisionWindow, deletionWindow, revisionDraft, revisionText, revisionMarks, revisionHits, replaceRevisionHits, replacedSpans } from '../features/prose/qianmu-revision-source.js';
 
 const build = (raw, rendered = raw) => indexRevision(raw, rendered.split(/\r\n?|\n/).filter(t => t.trim()).map(text => ({ text })), s => s === '&amp;' ? '&' : s);
 const at = (line, n) => ({ line, n, exact: true });
@@ -123,4 +123,19 @@ test('replaced spans point at each replacement inside the edited window', () => 
     assert.deepEqual(spans, [[1, 3], [4, 6]], 'hits outside the window are skipped');
     for (const [from, to] of spans) assert.equal(next.body.slice(from, to), '蓝色');
     assert.deepEqual(replacedSpans(draft, inside, '红', ''), [], 'a deletion leaves nothing to show');
+});
+test('direct deletion needs exact, unambiguous source coordinates and a nonempty result', () => {
+    const remove = (index, a, b) => {
+        const span = deletionWindow(index, a, b);
+        return span && revisionText({...revisionDraft(index.raw, span), body: ''});
+    };
+    assert.equal(remove(build('甲**乙**丙', '甲乙丙'), at(0, 1), at(0, 2)), '甲丙');
+    assert.equal(remove(build('甲\r\n乙\r\n丙'), at(1, 0), at(1, 1)), '甲\r\n丙');
+    assert.equal(remove(build('甲乙丙'), at(0, 0), at(0, 3)), null);
+    assert.equal(remove(build('前\n甲\n甲\n后'), at(2, 0), at(2, 1)), null);
+    assert.equal(remove(build('甲\n<!--隐藏-->\n乙丙', '甲\n乙丙'), at(0, 0), at(1, 1)), null);
+    assert.equal(remove(build('前<status>秘密</status>后文', '前后文'), at(0, 0), at(0, 2)), null);
+    assert.equal(remove(build('甲乙丙'), {line:0, exact:false}, at(0, 2)), null);
+    assert.equal(remove(build('甲乙丙', '甲乙丁'), at(0, 0), at(0, 1)), null);
+    assert.equal(remove(build('甲🌿乙'), at(0, 1), at(0, 2)), null);
 });

@@ -76,10 +76,10 @@ try {
         };
         window.raw = '城外的风停了。\r\n**南枝**收好信，南枝站在檐下。\n<!--南枝-->\n远处传来一声呼唤，南枝回了头。';
         const row = { mes: window.raw, swipe_id: 1, swipes: ['另一页', window.raw] };
-        const show = () => {
+        const show = (_floor, display = row) => {
             const box = document.querySelector('.mes_text');
             box.innerHTML = '<p>城外的风停了。</p><p><strong>南枝</strong>收好信，南枝站在檐下。</p><span hidden>南枝</span><p>远处传来一声呼唤，南枝回了头。</p><button>摘录</button>';
-            if (row.mes !== window.raw) box.innerHTML = row.mes.split(/\r?\n/).map(line => '<p>' + line.replace(/</g, '&lt;') + '</p>').join('');
+            if (display.mes !== window.raw) box.innerHTML = display.mes.split(/\r?\n/).map(line => '<p>' + line.replace(/</g, '&lt;') + '</p>').join('');
         };
         show();
         // The collection heart arrives after the revision icon and after another
@@ -118,7 +118,7 @@ try {
         window.tools = createRevisionFloor({ getContext: () => window.ctx, isCurrent: () => true,
             resolveNamespace: async () => 'st-user:demo', notify: text => window.events.push(text),
             assistantSettings: () => window.settings,
-            collection: { can: () => !window.collectOff, save: async (element, text) => { window.collected.push(text); return true; } },
+            collection: { can: () => !window.collectOff, excerpt: async (_, text) => { window.excerpt = text; }, save: async (element, text) => { window.collected.push(text); return true; } },
             mountPortal: root => {
                 prepareQianmuPortalBaseline(root, mode, { inheritTheme: true });
                 return themes.register(root);
@@ -137,14 +137,27 @@ try {
     // The chip holds 修订 and 收藏; 收藏 keeps the selected words at once.
     await choose([0, 0, 0], [0, 0, 3]);
     await chip.waitFor();
-    assert.deepEqual(await chip.getByRole('button').evaluateAll(list => list.map(b => b.getAttribute('aria-label'))), ['修订所选文字', '收藏所选文字']);
-    assert.equal(await chip.locator('svg').count(), 2);
+    assert.deepEqual(await chip.getByRole('button').evaluateAll(list => list.map(b => b.getAttribute('aria-label'))), ['删除所选文字', '修订所选文字', '收藏所选文字', '书摘成图']);
+    assert.equal(await chip.locator('svg').count(), 4);
     await snap('chip-pair', '#chat');
     await chip.getByRole('button', { name: '收藏所选文字', exact: true }).click();
     await page.waitForFunction(() => window.events.includes('已收藏'));
     assert.deepEqual(await page.evaluate(() => window.collected), ['城外的']);
     assert.equal(await chip.count(), 0);
     assert.equal(await page.evaluate(() => window.getSelection().isCollapsed), true);
+    await reset();
+
+    await choose([0, 0, 0], [0, 0, 3]);
+    await press('书摘成图', chip);
+    assert.equal(await page.evaluate(() => window.excerpt), '城外的');
+    assert.deepEqual(await page.evaluate(() => window.collected), ['城外的']);
+    await choose([0, 0, 0], [0, 0, 3]);
+    await chip.getByRole('button', { name: '删除所选文字' }).click();
+    await page.waitForFunction(() => window.disk[2].mes.startsWith('风停了'));
+    assert.equal(await dialog.isVisible(), false);
+    await press('撤销本次修订');
+    await page.waitForFunction(() => window.events.includes('已撤销本次修订'));
+    assert.equal(await page.evaluate(() => window.disk[2].mes === window.raw), true);
     await reset();
 
     // Part of a paragraph from the chip: exactly those words. The dialog takes
@@ -209,7 +222,9 @@ try {
     await page.evaluate(() => { window.hold = true; });
     await press('保存');
     await page.waitForFunction(() => window.finish);
-    await snap('busy');
+    assert.equal(await dialog.isVisible(), false);
+    assert.equal(await page.locator('.rev-undo-note').textContent(), '保存中…');
+    await snap('busy', 'body');
     await page.evaluate(() => { window.hold = false; window.finish(); });
     // A save the host has taken closes the panel.
     await saved();
@@ -318,7 +333,7 @@ try {
     assert.equal(await entry.count(), 0);
     await choose([0, 0, 0], [0, 0, 3]);
     await chip.waitFor();
-    assert.deepEqual(await chip.getByRole('button').evaluateAll(list => list.map(b => b.getAttribute('aria-label'))), ['收藏所选文字']);
+    assert.deepEqual(await chip.getByRole('button').evaluateAll(list => list.map(b => b.getAttribute('aria-label'))), ['收藏所选文字', '书摘成图']);
     await snap('chip-collect-only', '#chat');
     await page.evaluate(() => { window.collectOff = true; window.getSelection().removeAllRanges(); });
     await chip.waitFor({ state: 'detached' });
@@ -328,7 +343,7 @@ try {
     await page.evaluate(() => { window.collectOff = false; window.settings.proseLayout.selectionRevision = true; window.getSelection().removeAllRanges(); tools.refresh(document.querySelector('#chat')); });
     await choose([0, 0, 0], [0, 0, 3]);
     await chip.waitFor();
-    assert.equal(await chip.getByRole('button').count(), 2);
+    assert.equal(await chip.getByRole('button').count(), 4);
     await page.evaluate(() => window.getSelection().removeAllRanges());
     await chip.waitFor({ state: 'detached' });
     assert.equal(await entry.count(), 1);

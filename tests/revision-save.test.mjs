@@ -167,3 +167,32 @@ test('a preflight timeout cannot wake up later and submit an expired draft', asy
     assert.deepEqual(f.events, []);
     session.close();
 });
+
+test('preview is detached and instant cancellation prevents a late write', async () => {
+    const f = fixture(), controller = new AbortController();
+    let release, paint;
+    const wait = new Promise(done => { release = done; });
+    const firstPaint = new Promise(done => { paint = done; });
+    const s = openRevisionSession({ getContext: () => f.context, isCurrent: () => true, resolveNamespace: async () => 'a' }, 1,
+        { loadHost: async () => [f.host, {getRegexScripts: () => []}], read: () => wait });
+    const saving = s.commit('预览', { onPreview: paint, signal: controller.signal });
+    const seen = await firstPaint;
+    assert.equal(seen.mes, '预览');
+    assert.equal(seen.swipes[1], '预览');
+    assert.equal(f.message.swipes[1], '原文');
+    assert.equal(f.message.mes, '原文');
+    controller.abort();
+    await assert.rejects(saving, {code:'cancelled'});
+    release(structuredClone(f.state.disk));
+    await new Promise(done => setImmediate(done));
+    assert.deepEqual(f.events, ['draw1']);
+    s.close();
+});
+test('a late account mismatch restores the preview without changing the underlying message', async () => {
+    const f = fixture(), session = f.open();
+    const writing = session.commit('预览', {onPreview: () => { f.state.account = 'b'; }});
+    await assert.rejects(writing);
+    assert.deepEqual(f.events, ['draw1']);
+    assert.equal(f.message.mes, '原文');
+    session.close();
+});

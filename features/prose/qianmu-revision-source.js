@@ -78,6 +78,7 @@ export function indexRevision(raw, rendered, decode = token => token) {
         // An extra copy may be hidden by a display regex. Don't guess which
         // copy the reader meant, even if the text happens to match.
         line.visible = views.get(line.key)?.length === sources.get(line.key).length;
+        line.unique = sources.get(line.key).length === 1;
     });
 
     function lineOf(i) {
@@ -161,6 +162,35 @@ export function revisionWindow(index, a, b) {
     if (from == null || from < start || from > end) from = start;
     if (to == null || to < from || to > end) to = from;
     return { start, end, from, to };
+}
+
+// Direct deletion must never inherit the editor's expanded fallback window.
+// Require every selected line to match in order. Hidden markup or a cut
+// through emphasis is a reason to let the reader review the raw text first.
+export function deletionWindow(index, a, b) {
+    if (!a?.exact || !b?.exact || a.line > b.line) return null;
+    const { raw } = index;
+    let start = index.place(a.line, a.n), end = index.place(b.line, b.n, true);
+    if (start == null || end == null || start >= end) return null;
+    let last = -1;
+    for (let i = a.line; i <= b.line; i++) {
+        const line = index.lineOf(i);
+        if (!line?.unique || line.index <= last) return null;
+        if (last >= 0 && raw.slice(index.lines[last].after, line.start).trim()) return null;
+        last = line.index;
+    }
+    // Remove a matching emphasis pair only if all of its contents were selected.
+    const left = /(?:\*+|~~|__)$/.exec(raw.slice(0, start))?.[0];
+    if (left && raw.startsWith(left, end) && !raw.slice(start, end).includes(left)) {
+        start -= left.length;
+        end += left.length;
+    }
+    const body = raw.slice(start, end);
+    if (!body.trim() || /[<>{}]/.test(body)) return null;
+    const markers = revisionMarks(body);
+    if (markers.length && !(markers.length === 2 && left && body.startsWith(left) && body.endsWith(left))) return null;
+    const scope = { start, end, from: start, to: end };
+    return revisionText({ ...revisionDraft(raw, scope), body: '' }).trim() ? scope : null;
 }
 
 // The editor shows `body` with LF line breaks. Outside it, the raw text is

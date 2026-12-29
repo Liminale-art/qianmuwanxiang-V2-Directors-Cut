@@ -250,3 +250,23 @@ test('all style selectors stay on the owned star without fixing host colors or t
     assert.doesNotMatch(glyphStyle, /vector-effect|overflow/);
     assert.doesNotMatch(css, /#[\da-f]{3,8}\b|\.mes_buttons\s*\{|\.mes\s*\{/i);
 });
+
+test('pending hearts repaint without claiming success and roll back on rejection', t => {
+    const f = fixture(t);
+    f.floor.refresh(f.root);
+    const links = [{id:'one',source:source('chat-one','message-0')}];
+    f.floor.updateLinks(links, true);
+    assert.equal(f.button().getAttribute('aria-pressed'), 'false');
+    assert.equal(f.button().getAttribute('data-preview'), 'true');
+    assert.equal(f.button().disabled, true);
+    f.floor.updateLinks([]);
+    assert.equal(f.button().getAttribute('data-preview'), null);
+    assert.equal(f.button().disabled, false);
+    f.floor.updateLinks(links);
+    assert.equal(f.button().getAttribute('aria-pressed'), 'true');
+    f.floor.updateLinks([], true);
+    assert.equal(f.button().getAttribute('data-preview'), 'false');
+    f.floor.updateLinks(links);
+    assert.equal(f.button().getAttribute('aria-pressed'), 'true');
+    assert.equal(f.button().disabled, false);
+});
