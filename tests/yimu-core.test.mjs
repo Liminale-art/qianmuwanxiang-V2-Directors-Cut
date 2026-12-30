@@ -697,6 +697,14 @@ test('rerank picks from a pool fed by both keyword and vector routes; unpicked p
     assert.equal(failed.rerank, false); assert.deepEqual(failed.memoryIds, plain.memoryIds);
     // 注入顺序是故事顺序，不是重排分数的顺序。
     const both = await buildPlan(doc, defaults, snapshot, { semanticScores, rerankScores: async () => new Map([['c', 0.1], ['a', 0.9]]) });
+    // 最近两片因背景保留不构成年轮线索。向量命中的 a 可以带，重排剔除的 c 不能靠关键词回来。
+    const growth = { ...doc, growth: true, growthInject: true };
+    const ranked = await buildPlan(growth, defaults, snapshot, { semanticScores, rerankScores });
+    assert.deepEqual(ranked.memoryIds, plan.memoryIds);
+    assert.deepEqual([...ranked.related], ['a']);
+    assert.ok(ranked.memoryIds.includes('c') && ranked.memoryIds.includes('d'));
+    const lexical = await buildPlan(growth, defaults, snapshot);
+    assert.deepEqual([...lexical.related], ['c']);
     const at = id => both.prompt.indexOf(`"id":"${id}"`);
     if (at('a') >= 0 && at('c') >= 0) assert.ok(at('a') < at('c'), 'earlier floors read first whatever the reranker scored');
 });

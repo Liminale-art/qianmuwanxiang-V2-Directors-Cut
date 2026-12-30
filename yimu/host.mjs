@@ -490,7 +490,7 @@ export function createHost({
         return { prepared: true, reason: 'awaiting-final-request', session };
     }
 
-    async function applyPrepared(payload, session, { isCurrent = () => true } = {}) {
+    async function applyPrepared(payload, session, { isCurrent = () => true, growth = null } = {}) {
         const fallback = reason => ({ applied: false, reason, entries: [], removedFloors: [], estimated: true });
         const record = sessions.get(session);
         if (!record || record.used || record.running || record.generation !== generation) return fallback('expired-session');
@@ -535,9 +535,9 @@ export function createHost({
                 recent: record.plan.settings?.recent ?? DEFAULTS.recent, budget: record.plan.settings?.budget ?? 0,
                 maxSlices: record.plan.settings?.maxSlices ?? DEFAULTS.maxSlices,
                 contextTokens: record.route.context, responseTokens,
-            }, { countTokens: typeof ctx.getTokenCountAsync === 'function' ? value => ctx.getTokenCountAsync(value) : null, isCurrent: current, lazyCount: true });
+            }, { countTokens: typeof ctx.getTokenCountAsync === 'function' ? value => ctx.getTokenCountAsync(value) : null, isCurrent: current, lazyCount: true, growth });
             if (!result.applied) return result;
-            if (!current() || JSON.stringify(payload) !== frozenPayload) return fallback('request-changed');
+            if (!current() || JSON.stringify(payload) !== frozenPayload || result.growthIds && !growth.current()) return fallback('request-changed');
             // The sole commit point: no early deletions, markers or partial writes.
             payload.messages = result.messages;
             record.used = true;

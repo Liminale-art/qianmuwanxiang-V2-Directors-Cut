@@ -78,6 +78,28 @@ export const BOOK_LAYER_SHARE = 0.3;
 const bookLayer = entry => entry?.companion?.layer === 'book';
 const bookLayerTokens = entries => Math.ceil(new TextEncoder().encode(JSON.stringify(entries.map(entry => ({ id: entry.id, source: sourceLabel(entry), text: entry.text })))).byteLength / 2);
 
+// 保底槽会在改写失败时原样留下。只预放预算内的完整前缀，不能让所有候选绕过上限。
+// 按原顺序取前缀，避免留下没有父切片的引证。正常改写仍从完整候选中选取。
+export function fallbackPrompt(plan, contextTokens, render) {
+    const { entries, settings, entryOrder } = plan;
+    const limit = settings.budget || Math.floor(contextTokens / 8);
+    if (!(limit > 0)) return '';
+    let low = 1, high = Math.min(settings.maxSlices || entries.length, entries.length), best = '';
+    // 常见情况一次就能放下。超出时再二分缩短。
+    let size = high;
+    while (low <= high) {
+        const rows = entries.slice(0, size), books = rows.filter(bookLayer);
+        const content = size === entries.length ? plan.prompt : render(rows, { entryOrder });
+        if (tokenEstimate([{ role: 'system', content }]) <= limit * BUDGET_ELASTICITY
+            && (!books.length || bookLayerTokens(books) <= limit * BOOK_LAYER_SHARE)) {
+            best = content;
+            low = size + 1;
+        } else high = size - 1;
+        size = Math.ceil((low + high) / 2);
+    }
+    return best;
+}
+
 export function payloadSupport(payload) {
     if (!payload || !Array.isArray(payload.messages) || !payload.messages.length) return 'not-chat-completion';
     if (payload.tools != null || payload.functions != null || payload.tool_choice != null || payload.function_call != null
@@ -177,8 +199,8 @@ function entryFloors(entry, sourceHashes, visible, cutoff, hidden) {
     return result;
 }
 
-function assemble(original, selected, removed, insertion, entryOrder) {
-    const message = memoryMessage(selected, entryOrder), next = [];
+function assemble(original, message, removed, insertion) {
+    const next = [];
     for (let index = 0; index < original.length; index++) {
         if (index === insertion) next.push(message);
         if (!removed.has(index)) next.push(original[index]);
@@ -206,7 +228,7 @@ async function measuredBudget(messages, countTokens, timeoutMs) {
 /** Pure transaction planner. The caller alone commits messages after its final source/lifecycle guard. */
 export async function buildBudgetedMessages(payload, {
     entries, processed, sourceHashes, hiddenFloors = [], recent = DEFAULTS.recent, budget = 0, maxSlices = DEFAULTS.maxSlices, contextTokens, responseTokens, entryOrder = [],
-}, { countTokens, isCurrent = () => true, countTimeoutMs = 1200, lazyCount = false } = {}) {
+}, { countTokens, isCurrent = () => true, countTimeoutMs = 1200, lazyCount = false, growth = null } = {}) {
     const unsupported = payloadSupport(payload);
     if (unsupported) return failure(unsupported);
     if (!isCurrent()) return failure('cancelled');
@@ -231,7 +253,7 @@ export async function buildBudgetedMessages(payload, {
     // not provably truncation and must not cause partial source replacement.
     if (processed.some(item => item.floor >= firstPresent && !map.found.has(item.floor))) return failure('unverified-mapping');
     const memoryBudget = budget || Math.floor(contextTokens / 8), promptBudget = contextTokens - responseTokens;
-    const selected = [], selectedIds = new Set(), covered = new Set(), removedFloors = [], removed = new Set();
+    const selected = [], selectedIds = new Set(), covered = new Set(), removedFloors = [];
     // 记忆块固定放在「近期原文」之前那一处，不随入选条目往前挪。
     // 位置固定，记忆块前面的系统提示词、示例与注入才是跨轮不变的前缀，服务商的前缀缓存才命中；
     // 原先把它插到最早被替换的那层（往往紧贴开头），块内容每轮都在变，等于每轮作废整段缓存。
@@ -242,7 +264,7 @@ export async function buildBudgetedMessages(payload, {
     const sizes = original.map(message => encoder.encode(JSON.stringify(message)).length);
     const wrap = count => Math.max(0, count - 1) + 2 + count * 24 + 96;
     // 原文与记忆块分开记：记忆块每次入选都要整块重算，不能和原文尺寸混在一起累加。
-    let keptBytes = sizes.reduce((total, size) => total + size, 0), keptCount = original.length, memoryBytes = 0;
+    let keptBytes = sizes.reduce((total, size) => total + size, 0), keptCount = original.length;
     let bestFit = null;
     const queue = [...entries];
     for (let queueIndex = 0; queueIndex < queue.length; queueIndex++) {
@@ -258,10 +280,10 @@ export async function buildBudgetedMessages(payload, {
             || parent.kind === 'stage' && parent.source.parents.some(ref => ref.id === entry.parent?.id && ref.revision === entry.parent?.revision))) continue;
         // 条数上限与 token 上限同时生效，谁先到谁停：块再小也不无限往里塞，
         // 否则故事一长，每轮都会把几乎全部切片从头带一遍。
-        if (maxSlices > 0 && bestFit && bestFit.entries.length >= maxSlices) break;
+        if (maxSlices > 0 && selected.length >= maxSlices) break;
         const floors = entryFloors(entry, sourceHashes, visible, cutoff, hidden);
         if (!floors || floors.some(floor => covered.has(floor) || map.ambiguous.has(floor))) { fallback(); continue; }
-        const actuallyRemoved = floors.filter(floor => map.found.has(floor) && !removed.has(map.found.get(floor)));
+        const actuallyRemoved = floors.filter(floor => map.found.has(floor));
         // 书中内容整组先过自己的份额，再与其他记忆一起过总预算；上浮只属于总预算。
         if (bookLayer(entry) && bookLayerTokens([...selected.filter(bookLayer), entry]) > memoryBudget * BOOK_LAYER_SHARE) continue;
         const nextEntries = [...selected, entry], memory = memoryMessage(nextEntries, entryOrder);
@@ -276,23 +298,44 @@ export async function buildBudgetedMessages(payload, {
         selected.push(clone(admittedEntry)); selectedIds.add(entry.id);
         for (const custom of entry.customSlices || []) selectedIds.add(custom.id);
         floors.forEach(floor => covered.add(floor));
-        actuallyRemoved.forEach(floor => { removed.add(map.found.get(floor)); removedFloors.push(floor); });
-        keptBytes -= removedBytes; keptCount = nextCount; memoryBytes = nextMemoryBytes;
+        for (const floor of actuallyRemoved) removedFloors.push(floor);
+        keptBytes -= removedBytes; keptCount -= actuallyRemoved.length;
         // Several complete summaries may be needed before the full request fits.
         // Do not reject the first compression merely because it alone is insufficient.
         if (Math.ceil((nextBytes + wrap(nextCount)) / 2) <= promptBudget) bestFit = {
-            entries: [...selected], removedFloors: [...removedFloors], estimatedTokens: Math.ceil((nextBytes + wrap(nextCount)) / 2),
+            entries: [...selected], memory, removedFloors: [...removedFloors], bytes: nextBytes + wrap(nextCount),
         };
     }
     if (!bestFit) return failure('memory-does-not-fit');
-    const candidate = assemble(original, bestFit.entries, removed, insertion, entryOrder);
+    // 后面试过但没能装下的切片，无权删去它们的原文。
+    const removed = new Set(bestFit.removedFloors.map(floor => map.found.get(floor)));
+    const candidate = assemble(original, bestFit.memory, removed, insertion);
     const admitted = orderForInjection(bestFit.entries, entryOrder), actualRemovedFloors = bestFit.removedFloors;
     // 实测分词只在接近上限时才有意义：ST 的分词器对 OpenAI 类连接会走网络请求，
     // 每次生成都等它就是白白拖慢回复。只有生成路径开启 lazyCount；其余调用保持原语义。
-    const estimatedTokens = bestFit.estimatedTokens;
-    const counted = lazyCount && estimatedTokens <= promptBudget * 0.9
-        ? { tokens: estimatedTokens, measured: null, method: 'utf8-estimate' }
-        : await measuredBudget(candidate, countTokens, countTimeoutMs);
+    const count = estimate => lazyCount && estimate <= promptBudget * 0.9
+        ? { tokens: estimate, measured: null, method: 'utf8-estimate' }
+        : measuredBudget(candidate, countTokens, countTimeoutMs);
+    // 年轮只用最终入选切片，和记忆共用预算。不挤掉切片，也不借整条记忆的上浮额度。
+    let counted, growthIds;
+    const extra = growth?.pick(admitted, sourceHashes, recentFloors);
+    if (extra?.text) {
+        const base = bestFit.memory.content;
+        bestFit.memory.content += '\n\n' + extra.text;
+        // JSON 字符串外侧的一对引号已算进原请求。
+        const addedBytes = encoder.encode(JSON.stringify('\n\n' + extra.text)).length - 2;
+        const estimate = Math.ceil((bestFit.bytes + addedBytes) / 2);
+        if (tokenEstimate([bestFit.memory]) <= memoryBudget && estimate <= promptBudget) {
+            const together = await count(estimate);
+            if (!isCurrent()) return failure('cancelled');
+            if (together.tokens <= promptBudget && growth.current()) {
+                counted = together;
+                growthIds = extra.ids;
+            }
+        }
+        if (!growthIds) bestFit.memory.content = base;
+    }
+    counted ??= await count(Math.ceil(bestFit.bytes / 2));
     if (!isCurrent()) return failure('cancelled');
     if (counted.tokens > promptBudget) return failure('context-budget-exceeded');
     // All recent originals must be retained verbatim and in order, not reconstructed.
@@ -301,7 +344,7 @@ export async function buildBudgetedMessages(payload, {
     if (retainedRecent.some((at, index) => at < 0 || index && at <= retainedRecent[index - 1])) return failure('recent-originals-missing');
     return {
         applied: true, reason: actualRemovedFloors.length ? 'source-replaced' : 'memory-added', messages: candidate,
-        entries: admitted, tokens: tokenEstimate([memoryMessage(admitted, entryOrder)]), requestTokens: counted.tokens,
+        entries: admitted, tokens: tokenEstimate([bestFit.memory]), requestTokens: counted.tokens, ...(growthIds ? { growthIds } : {}),
         nativeRequestTokens: counted.measured, countingMethod: counted.method, contextTokens, responseTokens,
         removedFloors: actualRemovedFloors.sort((a, b) => a - b), recentFloors, estimated: true,
         sourceReplacement: actualRemovedFloors.length > 0,

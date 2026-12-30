@@ -186,7 +186,7 @@ test('buildPlan hands the per-memory recall floors to selection (callback cooldo
 });
 
 // ---- 整条链：用真实的服务端存储、宿主与运行时，只有模型是假的 ----
-async function fixture(t) {
+async function fixture(t, roundStore = null) {
     const parent = await fs.realpath(os.tmpdir());
     const root = await fs.mkdtemp(path.join(parent, 'yimu-heart-test-'));
     const account = path.join(root, 'account'), chats = path.join(account, 'chats');
@@ -221,9 +221,15 @@ async function fixture(t) {
     let nextId = 0;
     let noticed = () => {};
     const journal = createJournal({storage: null});
-    const controller = createController({host, api, journal, defer: fn => tasks.push(fn), id: () => `heart_${++nextId}`, roundStore: null, onNotice: (...args) => noticed(...args)});
+    const controller = createController({host, api, journal, defer: fn => tasks.push(fn), id: () => `heart_${++nextId}`, roundStore, onNotice: (...args) => noticed(...args)});
     t.after(async () => { controller.destroy(); await fs.rm(await fs.realpath(root), {recursive: true}); });
     const flush = async () => { for (let pass = 0; pass < 20; pass++) { while (tasks.length) await tasks.shift()(); await new Promise(resolve => setTimeout(resolve, 5)); if (!tasks.length) break; } };
+    const finishRound = async (stopped = false) => {
+        await controller.event(stopped ? 'GENERATION_STOPPED' : 'GENERATION_ENDED', []);
+        // 心迹先异步保存，之后才会排刷新。不能让下一轮抢在这一步前面。
+        for (let waited = 0; !tasks.length && waited < 3000; waited += 5) await new Promise(resolve => setTimeout(resolve, 5));
+        await flush();
+    };
     const round = async (type, reply) => {
         await controller.event('GENERATION_STARTED', [type, {}, false]);
         if (type === 'swipe') { /* ST 滑动时保留最后一层，重新生成它 */ } else if (type === 'regenerate') context.chat.pop();
@@ -231,17 +237,14 @@ async function fixture(t) {
         await controller.intercept(coreChat, 65536, () => {}, type);
         const asked = prompts.get(HEART_PROMPT_KEY) || '';
         if (type === 'swipe') context.chat[context.chat.length - 1] = {...context.chat.at(-1), mes: reply}; else context.chat.push({name: '阿澈', is_user: false, mes: reply, send_date: `2026-11-02T10:${String(context.chat.length).padStart(2, '0')}:00.000Z`});
-        await controller.event('GENERATION_ENDED', []);
-        // 回复落定后总会排一次刷新；有心迹要摘时，它排在摘取与保存之后。等到它出现再往下走。
-        for (let waited = 0; !tasks.length && waited < 3000; waited += 5) await new Promise(resolve => setTimeout(resolve, 5));
-        await flush();
+        await finishRound();
         return asked;
     };
-    return {api, chats, context, controller, journal, prompts, sent, flush, round, onNotice: fn => { noticed = fn; }, model: value => { model = value; }, read: async () => (await api.read(binding)).document};
+    return {api, chats, context, controller, journal, prompts, sent, flush, round, finishRound, onNotice: fn => { noticed = fn; }, model: value => { model = value; }, read: async () => (await api.read(binding)).document};
 }
 
-async function growthFixture(t) {
-    const f = await fixture(t);
+async function growthFixture(t, roundStore = null) {
+    const f = await fixture(t, roundStore);
     const card = Object.assign(f.context.characters[0], {description: '看守库房【仅卡片】', personality: '对生人戒备，不轻易交出钥匙。', scenario: '不发送的场景'});
     f.context.getCharacterCardFields = () => { throw new Error('不可展开宏和人设'); };
     f.context.chat[1].mes = '他拒绝把钥匙交给陌生人。';
@@ -652,23 +655,94 @@ test('whole chain: an empty chat during a reload takes nothing back; an edited r
     assert.deepEqual([doc.heart.thoughts.length, doc.heart.impressions.length], [0, 0], '删掉的那一层写下的撤回');
 });
 
-test('年轮 explicitly enables a local story excerpt through the heart slot and rechecks the card on each round', async t => {
-    const f = await growthFixture(t);
+async function growthRound(f, { type = 'normal', beforeFinal, stop = false, reply = '他接着说起钥匙。', blocked = false } = {}) {
+    const { controller, context, prompts } = f;
+    await controller.event('GENERATION_STARTED', [type, {}, false]);
+    if (type === 'regenerate') context.chat.pop();
+    const core = clone(context.chat).filter(m => !m.is_system).slice(0, type === 'swipe' ? -1 : undefined);
+    await controller.intercept(core, 65536, () => {}, type);
+    const slots = [...prompts.values()].filter(Boolean);
+    if (blocked) assert.ok(slots.some(text => text.includes('<yimu_memory>')), JSON.stringify(controller.state.lastSkip));
+    assert.doesNotMatch(slots.join(''), /yimu_growth/);
+    const payload = { type, model: 'fixture-model', chat_completion_source: 'custom', max_tokens: 1024,
+        messages: [...slots.map(content => ({role: 'system', content})),
+            ...core.map(m => ({role: m.is_user ? 'user' : 'assistant', content: m.mes}))] };
+    if (blocked) payload.response_format = { type: 'json_object' };
+    beforeFinal?.();
+    await controller.event('CHAT_COMPLETION_SETTINGS_READY', [payload]);
+    if (reply !== null) {
+        if (type === 'swipe') context.chat.at(-1).mes = reply;
+        else context.chat.push({name: '阿澈', is_user: false, mes: reply, send_date: new Date(T0 + 1000 * context.chat.length).toISOString()});
+        await context.saveChat();
+        await controller.event('MESSAGE_RECEIVED', [context.chat.length - 1, type]);
+    }
+    await f.finishRound(stop);
+    return payload.messages.map(m => m.content).join('\n');
+}
+
+async function prepareGrowth(t) {
+    const store = new Map(), f = await growthFixture(t, {getItem: key => store.get(key), setItem: (key, value) => store.set(key, value)});
     await f.toggle(true);
     await f.controller.action('growthLimit',{value:600});
     await f.controller.action('growthInject',{value:true});
     const point = '不轻易交出钥匙';
-    const doc = await f.run(1,4,{selves:[{floor:2,point,dir:'keep',text:'他拒绝把钥匙交给陌生人。'},
+    f.context.chat[6].mes = '那把钥匙后来交给谁了？';
+    await f.context.saveChat();
+    const doc = await f.run(1,4,{slices:[{start:1,end:4,text:'他和朋友谈起钥匙。'}],selves:[{floor:2,point,dir:'keep',text:'他拒绝把钥匙交给陌生人。'},
         {floor:4,point,dir:'shift',text:'两人共患难后，他把钥匙交给了朋友。'}]});
     assert.equal(doc.growthLimit,600);
     assert.equal(doc.growthInject,true);
-    const prompt = await f.round('normal','下一段。');
-    assert.match(prompt, /<yimu_growth>[\s\S]*拒绝把钥匙交给陌生人[\s\S]*交给了朋友/);
+    return { ...f, store };
+}
+
+test('年轮 joins the final memory only, skips recent originals, and rechecks the card after preparation', async t => {
+    const f = await prepareGrowth(t);
+    assert.doesNotMatch(await growthRound(f), /yimu_growth/, '跨边界切片的不同反应仍在近期原文');
+    assert.doesNotMatch(await growthRound(f), /yimu_growth/);
+    const prompt = await growthRound(f);
+    assert.match(prompt, /<\/yimu_memory>\n\n<yimu_growth>[\s\S]*拒绝把钥匙交给陌生人[\s\S]*交给了朋友/);
     assert.doesNotMatch(prompt, /仅卡片|不轻易交出钥匙|keep|shift/);
-    f.card.description = '新的描述';
-    assert.doesNotMatch(await f.round('normal','后来。'), /yimu_growth/);
+    for (const type of ['swipe', 'regenerate']) assert.match(await growthRound(f, {type}), /yimu_growth/);
+    const fallback = await growthRound(f, {blocked:true});
+    assert.match(fallback, /yimu_memory/);
+    assert.doesNotMatch(fallback, /yimu_growth/);
+    assert.doesNotMatch(await growthRound(f, {type:'quiet', reply:null}), /yimu_growth/);
+    const changed = await growthRound(f, {beforeFinal: () => { f.card.description = '新的描述'; }});
+    assert.match(changed, /yimu_memory/);
+    assert.doesNotMatch(changed, /yimu_growth/);
+    assert.doesNotMatch(await growthRound(f), /yimu_growth/);
     await f.toggle(false);
     assert.equal((await f.read()).growthInject,undefined);
+});
+
+test('年轮 leaves background memory alone after the conversation moves on and returns with the cue', async t => {
+    const f = await prepareGrowth(t);
+    await f.controller.action('settings', {values: {recent: 3}});
+    await f.flush();
+    for (let n = 0; n < 3; n++) assert.match(await growthRound(f, {reply:'他望着天上的北斗星。'}), /yimu_growth/);
+    const unrelated = await growthRound(f, {reply:'他又问起那把钥匙。'});
+    assert.match(unrelated, /他和朋友谈起钥匙/);
+    assert.doesNotMatch(unrelated, /yimu_growth/);
+    assert.match(await growthRound(f), /yimu_growth/);
+});
+
+test('年轮 only cools delivered excerpts after a completed reply, excluding cancellations, retries and same-floor alternatives', async t => {
+    const f = await prepareGrowth(t);
+    await f.controller.action('settings', {values: {recent: 3, recallCooldownEnabled: true, recallCooldown: 2}});
+    await f.flush();
+    const recalled = () => Object.keys(f.controller.state.recalledAt || {}).filter(id => id.startsWith('growth:'));
+    for (const options of [{reply:null}, {stop:true}]) {
+        assert.match(await growthRound(f, options), /yimu_growth/);
+        assert.deepEqual(recalled(), []);
+    }
+    assert.match(await growthRound(f), /yimu_growth/);
+    assert.equal(recalled().length, 2);
+    assert.match(await growthRound(f, {type:'swipe'}), /yimu_growth/);
+    assert.match(await growthRound(f, {type:'regenerate'}), /yimu_growth/);
+    assert.doesNotMatch(await growthRound(f), /yimu_growth/);
+    assert.doesNotMatch(await growthRound(f), /yimu_growth/);
+    assert.match(await growthRound(f), /yimu_growth/);
+    assert.doesNotMatch([...f.store.values()].join(''), /仅卡片|交给了朋友|不轻易交出钥匙/);
 });
 
 test('年轮 handwriting verifies the live floor on both sides and a stale form cannot replace another write', async t => {

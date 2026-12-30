@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fingerprintMessages } from '../yimu/contract.mjs';
-import { buildBudgetedMessages, byteBudget, tokenEstimate, BUDGET_ELASTICITY, BOOK_LAYER_SHARE, captureCore, memoryMessage, payloadSupport, withdrawMemoryShadow } from '../yimu/budget.mjs';
+import { renderMemoryPrompt } from '../yimu/core.mjs';
+import { buildBudgetedMessages, fallbackPrompt, byteBudget, tokenEstimate, BUDGET_ELASTICITY, BOOK_LAYER_SHARE, captureCore, memoryMessage, payloadSupport, withdrawMemoryShadow } from '../yimu/budget.mjs';
 
 async function fixture({ count = 12, length = 512, type = 'normal', namesBehavior = 0 } = {}) {
     const source = { messages: Array.from({ length: count }, (_, i) => ({
@@ -216,6 +217,83 @@ test('later oversized manual addition does not discard an earlier valid complete
     const result = await buildBudgetedMessages(f.payload, f.options);
     assert.equal(result.applied, true); assert.deepEqual(result.entries.map(entry => entry.id), ['slice-1']);
     assert.deepEqual(result.removedFloors, [1, 2, 3]);
+});
+
+test('fallback memory obeys the slice count, explicit and automatic budgets, and the book allowance', async () => {
+    const f = await fixture();
+    const first = f.entry('first', 1, 2), second = f.entry('second', 3, 4, '乙'.repeat(1200));
+    const offer = (settings, capacity = 65536, entries = [first, second]) => fallbackPrompt({
+        entries, settings, entryOrder: [], prompt: renderMemoryPrompt(entries),
+    }, capacity, renderMemoryPrompt);
+    const one = renderMemoryPrompt([first]);
+    const limit = tokenEstimate([{role: 'system', content: one}]);
+    assert.equal(offer({budget: 1}), '');
+    assert.equal(offer({budget: 0, maxSlices: 1}), one);
+    assert.equal(offer({budget: limit}), one);
+    assert.equal(offer({budget: 0}, limit * 8), one);
+    assert.equal(offer({budget: 0, maxSlices: 0}), renderMemoryPrompt([first, second]));
+    const book = { ...second, companion: { layer: 'book', title: '书页' } };
+    assert.equal(offer({budget: 3000}, 65536, [first, book]), one);
+});
+
+test('a later rejected slice keeps its originals and cannot contribute a growth quote', async () => {
+    const f = await fixture({ length: 200 });
+    const first = await buildBudgetedMessages(f.payload, f.options);
+    f.options.contextTokens = first.requestTokens + f.options.responseTokens + 200;
+    f.options.entries.push(f.entry('unfit', 4, 6, 'x'.repeat(4000)));
+    const growth = { current: () => true, pick(entries, hashes, recent) {
+        assert.deepEqual(entries.map(e => e.id), ['slice-1']);
+        assert.deepEqual(hashes, f.sourceHashes);
+        assert.deepEqual(recent, first.recentFloors);
+        return { text: '<yimu_growth>当时的原句</yimu_growth>', ids: ['growth:a'] };
+    } };
+    const result = await buildBudgetedMessages(f.payload, f.options, { growth });
+    assert.deepEqual(result.growthIds, ['growth:a']);
+    assert.deepEqual(result.removedFloors, first.removedFloors);
+    assert.deepEqual(result.messages.slice(2, 6), f.payload.messages.slice(5, 9));
+    const block = result.messages.find(m => m.content.includes('<yimu_memory>'));
+    assert.match(block.content, /<\/yimu_memory>\n\n<yimu_growth>/);
+    assert.equal(result.tokens, tokenEstimate([block]));
+    assert.equal(result.requestTokens, tokenEstimate(result.messages));
+    assert.ok(result.tokens > first.tokens);
+});
+
+test('year-ring material yields to the memory and reply budgets and to a card change while counting', async () => {
+    const f = await fixture();
+    const first = await buildBudgetedMessages(f.payload, f.options);
+    const pick = () => ({ text: '<yimu_growth>一次例外</yimu_growth>', ids: ['growth:a'] });
+    for (const reason of ['memory', 'context', 'tokenizer', 'card']) {
+        let current = true, countedExtra = false;
+        const growth = { pick, current: () => current };
+        const options = { ...f.options };
+        if (reason === 'memory') options.budget = first.tokens;
+        if (reason === 'context') options.contextTokens = options.responseTokens + first.requestTokens;
+        const countTokens = async value => {
+            if (value.includes('yimu_growth')) {
+                countedExtra = true;
+                if (reason === 'card') current = false;
+                else if (reason === 'tokenizer') return options.contextTokens;
+            }
+            return first.requestTokens;
+        };
+        const result = await buildBudgetedMessages(f.payload, options, { growth, countTokens });
+        assert.equal(countedExtra, ['card', 'tokenizer'].includes(reason));
+        assert.equal(result.growthIds, undefined, reason);
+        assert.deepEqual(result.messages, first.messages, reason);
+        assert.equal(result.tokens, first.tokens, reason);
+        assert.equal(result.requestTokens, first.requestTokens, reason);
+    }
+});
+
+test('one memory block is counted once across multiple slices and the cap applies even before the first fit', async () => {
+    const f = await fixture({ length: 1000 });
+    f.options.contextTokens = 5200;
+    f.options.entries.push(f.entry('second', 4, 6));
+    const limited = await buildBudgetedMessages(f.payload, { ...f.options, maxSlices: 1 });
+    assert.equal(limited.applied, false);
+    const full = await buildBudgetedMessages(f.payload, { ...f.options, contextTokens: 32768 }, { lazyCount: true });
+    assert.equal(full.entries.length, 2);
+    assert.equal(full.requestTokens, tokenEstimate(full.messages));
 });
 
 test('the memory budget stretches by a quarter to carry one complete entry, and never cuts an entry to fit', async () => {

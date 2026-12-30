@@ -162,7 +162,7 @@ test('年轮 brings past words in story order without the card, labels, conjectu
     op.growth.base={card:ask.fingerprint,at:1};
     op.growth.items.push({...keep,dir:'shift',text:messages[1].mes, floor:2, cause:'不可外传'});
     const doc = change(start(),op);
-    const context = (d=doc, rows=d.entries, fingerprints=hashes) => growthContext(d,ask,rows,messages,fingerprints);
+    const context = (d=doc, rows=d.entries, fingerprints=hashes) => growthContext(d,ask,rows,messages,fingerprints)?.text || '';
     assert.equal(context(),'');
     doc.growthInject=true;
     assert.match(context(), /拒绝生人代管[\s\S]*朋友来时/);
@@ -193,7 +193,7 @@ test('年轮 pairs a different reaction with an exception from another day befor
         doc = change(doc, op);
     }
     doc.growthInject = true;
-    const context = selected => growthContext(doc, ask, selected, messages, hashes);
+    const context = selected => growthContext(doc, ask, selected, messages, hashes)?.text || '';
     assert.match(context(doc.entries), /拒绝生人代管[\s\S]*把钥匙交给朋友/);
     assert.doesNotMatch(context(doc.entries), /暂时让朋友接手|拒绝伙计代管/);
     assert.match(context(doc.entries.slice(1)), /拒绝伙计代管[\s\S]*把钥匙交给朋友/);
@@ -296,7 +296,7 @@ test('年轮 private view keeps the raw card, distinguishes sources and omits ev
     assert.equal((await page(doc,{...fields, personality:'另一版'})).rows[0].note,'旧版角色卡');
     assert.equal((await page(doc,fields,[messages[0]])).rows[0].note,'出处已变');
     assert.equal((await page({...doc, entries:[{...doc.entries[0],candidate:{}}]})).rows[0].note,'切片待定');
-    const context = current => growthContext(current,ask,current.entries,messages,hashes);
+    const context = current => growthContext(current,ask,current.entries,messages,hashes)?.text || '';
     const edited = decision(doc,'edit',{text:'我的补充'});
     assert.equal((await page(edited)).rows[0].original,keep.text);
     assert.ok(context(doc)); assert.equal(context(edited),'');

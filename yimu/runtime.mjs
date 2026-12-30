@@ -1,17 +1,17 @@
-import { SERVICE_VERSION, DEFAULTS, shownFloor, bindingKey, effectiveSettings, fingerprintMessages, sourceMatches, parseObservations, sceneDate, storyDateText } from './contract.mjs';
+import { SERVICE_VERSION, DEFAULTS, recallCooldownOf, shownFloor, bindingKey, effectiveSettings, fingerprintMessages, sourceMatches, parseObservations, sceneDate, storyDateText } from './contract.mjs';
 import { createVectorIndex } from './vector-index.mjs';
 import { vectorIdentity } from './vector-contract.mjs';
-import { semanticCandidates, buildPlan, inspectSources, nextBatch, autoProgress, parseSummary, summaryPrompt, planManualRange, manualBatchFloors, initialRangePreview, estimateTokens, hiddenFloorsFor, autoBacklog, BACKLOG_ASK_FLOORS, fillPlan, sourceRows, observationProtocol } from './core.mjs';
+import { semanticCandidates, buildPlan, renderMemoryPrompt, inspectSources, nextBatch, autoProgress, parseSummary, summaryPrompt, planManualRange, manualBatchFloors, initialRangePreview, estimateTokens, hiddenFloorsFor, autoBacklog, BACKLOG_ASK_FLOORS, fillPlan, sourceRows, observationProtocol } from './core.mjs';
 import { nextStage, parseStage, stagePrompt, planStageRange } from './layers.mjs';
 import { stageSourceFromParents } from './stage-contract.mjs';
 import { recallCandidates } from './recall.mjs';
 import { heartOf } from './heart-contract.mjs';
-import { growthAsk, readGrowth, growthLog } from './growth-core.mjs';
+import { growthAsk, readGrowth, growthLog, growthContext } from './growth-core.mjs';
 import { createStoryActions } from './story-runtime.mjs';
 import { createCompanionActions } from './companion-runtime.mjs';
 import { createBackupActions } from './backup-runtime.mjs';
 import { validateGeneratedLength } from './scene-contract.mjs';
-import { summaryRequestBudget, SUMMARY_SYSTEM } from './budget.mjs';
+import { fallbackPrompt, summaryRequestBudget, SUMMARY_SYSTEM } from './budget.mjs';
 import { memoryTitle } from './timeline.mjs';
 import { sourceLabel } from './source-scope.mjs';
 import { isNewerYimuVersion } from './release-version.mjs';
@@ -70,7 +70,15 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         if (!state.sourceAvailable) throw new Error('当前聊天原件尚未通过核对，请保存聊天后重新打开忆幕');
         localStops.delete(key);
     };
-    const settled = () => {
+    // 只有实际出现对应回复，才把摘录记入本机召回表。停止、空回包、换聊天不计。
+    let growthReply = null;
+    const settled = (stopped = false) => {
+        const sent = growthReply;
+        growthReply = null;
+        if (!stopped && sent?.received && sent.generation === generation && isCurrent(sent.binding)) {
+            const reply = host.lastReply?.(sent.binding);
+            if (reply?.floor === sent.end + 1 && reply.text.trim()) rememberRecall(sent.binding, sent.ids.map(id => ({ id })), sent.end);
+        }
         clearTimeout(settleTimer); settleTimer = null; settleIdle = 0;
         generating = false; prepared = null; host.clear();
         const binding = state.snapshot?.binding;
@@ -128,9 +136,12 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         const saved = readRound(binding)?.recall;
         return saved && typeof saved === 'object' ? new Map(Object.entries(saved)) : null;
     };
-    const rememberRecall = (binding, entries) => {
-        const current = recallAtMap(binding) || new Map(), floor = state.snapshot?.messages?.length || 0;
-        for (const entry of entries || []) if (entry?.id) current.set(entry.id, floor);
+    const rememberRecall = (binding, entries, floor = state.snapshot?.messages?.length || 0) => {
+        const current = recallAtMap(binding) || new Map();
+        for (const entry of entries || []) if (entry?.id) {
+            current.delete(entry.id); // 更新已有键时也应移到末尾，避免刚用过又被截掉。
+            current.set(entry.id, floor);
+        }
         // 上限：只留最近 300 条，防止长期聊天的本机记录无限增长。
         const recall = Object.fromEntries([...current].slice(-300));
         if (isCurrent(binding)) state.recalledAt = recall; // 记忆页按它标「冷却／淡去／沉底」
@@ -1884,28 +1895,36 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             // 记忆块大小用 estimateTokens 估算即可（只用于记忆调阅里显示「约多少 token」）。
             const growth = doc.growth && doc.growthInject && doc.heart?.selfTraces?.length && ['', 'normal', 'swipe', 'regenerate'].includes(type || '')
                 ? await growthAsk(host.growthCard?.(doc.binding), snapshot.name) : null;
-            const plan = await buildPlan(doc, defaults, snapshot, { type, growth, semanticScores: host.connectionApi?.vectorChatOff?.(doc.binding) ? null : semanticScores, rerankScores, recalledAt: recallAtMap(snapshot.binding) });
+            const recalledAt = recallAtMap(snapshot.binding);
+            const plan = await buildPlan(doc, defaults, snapshot, { type, semanticScores: host.connectionApi?.vectorChatOff?.(doc.binding) ? null : semanticScores, rerankScores, recalledAt });
             if (ticket !== generation || disposed || !state.document?.enabled || localStops.has(bindingKey(doc.binding)) || state.document?.epoch !== doc.epoch) return;
             if (type !== 'quiet') { rememberCandidates(doc.binding, plan.candidates); emit(); }
             // 隐藏不在这里做：ST 已按当前聊天装配好本轮消息，此刻再改聊天会让两边对不上，本轮反而丢掉记忆。
             // 隐藏统一在总结完成后与刷新时应用（见 syncHidden），下一轮装配时自然生效。
             const result = host.prepare(coreChat, plan, snapshot, type);
             // prepare 会先清注入槽，所以心迹的那一段放在它之后。后台静默生成不带。
-            if (type !== 'quiet') offerHeartRound(doc, defaults, snapshot, type, ticket,
-                plan.growthText && growth?.matches(host.growthCard?.(doc.binding)) ? plan.growthText : '');
-            if (result.prepared) { prepared = { session: result.session, generation: ticket, binding: clone(doc.binding), revision: doc.revision, defaultsRevision: defaults.revision, epoch: doc.epoch, semantic: plan.semantic === true, semanticNote: plan.semantic === true ? '' : semanticNote, rerank: plan.rerank === true, rerankNote: plan.rerank === true ? '' : rerankNote, scores: plan.scores || {},
-                foreignIds: plan.entries.filter(entry => entry.origin).map(entry => entry.id) };
+            if (type !== 'quiet') offerHeartRound(doc, defaults, snapshot, type, ticket);
+            const offerFallback = () => host.offer(fallbackPrompt(plan, snapshot.maxContext || contextSize, renderMemoryPrompt));
+            if (result.prepared) {
+                // 年轮不进预放槽。最终请求确认可用的切片和保留的原文后再取对照。
+                const end = snapshot.messages.length - (type === 'swipe' ? 1 : 0);
+                const current = () => growth.matches(host.growthCard?.(doc.binding));
+                const excerpts = growth && { current, end, pick: (entries, hashes, recentFloors) => current()
+                    ? growthContext(doc, growth, entries, snapshot.messages, hashes, plan.settings.contextRules,
+                        { recentFloors, recalledAt, end, related: plan.related, cooldown: recallCooldownOf(plan.settings) }) : null };
+                prepared = { session: result.session, growth: excerpts, generation: ticket, binding: clone(doc.binding), revision: doc.revision, defaultsRevision: defaults.revision, epoch: doc.epoch, semantic: plan.semantic === true, semanticNote: plan.semantic === true ? '' : semanticNote, rerank: plan.rerank === true, rerankNote: plan.rerank === true ? '' : rerankNote, scores: plan.scores || {},
+                    foreignIds: plan.entries.filter(entry => entry.origin).map(entry => entry.id) };
                 // 保底：把记忆写入持久注入槽，由 ST 烘焙进本轮 payload。若最终请求边界无法安全
                 // 改写（能力/路由受限等），这段记忆仍随原请求送达模型；成功改写时
                 // budget.withdrawMemoryShadow 会先移除烘焙副本，避免重复注入。此处不隐藏旧楼。
                 // 含继承（origin）记忆的方案改写需在最终边界重核，烘焙槽无法事后回核，故不走保底，
                 // 维持原有仅改写路径——这也让下方 verify 分支下 offered 恒为 false，语义一致。
-                offered = prepared.foreignIds.length ? false : host.offer(plan.prompt); }
-            else if (result.reason === 'empty') { /* 没有可带的记忆不是出错：不改写请求，也不记成跳过。 */ }
+                offered = prepared.foreignIds.length ? false : offerFallback();
+            } else if (result.reason === 'empty') { /* 没有可带的记忆不是出错：不改写请求，也不记成跳过。 */ }
             else if (ticket === generation && isCurrent(doc.binding)) {
                 // 原文替换做不了（续写、楼层对不上、带工具消息等）时，不再整轮没有记忆：仍以保底方式把记忆附在本轮请求里。
                 // 后台静默生成、文本补全、群聊不附加；含继承记忆的方案同上不走保底。
-                offered = OFFER_ON_SKIP.has(result.reason) && type !== 'quiet' && !plan.entries.some(entry => entry.origin) ? host.offer(plan.prompt) : false;
+                offered = OFFER_ON_SKIP.has(result.reason) && type !== 'quiet' && !plan.entries.some(entry => entry.origin) ? offerFallback() : false;
                 state.lastSkip = { stage: 'prepare', reason: result.reason || 'unknown', at: ++skipSeq, offered }; emit();
             }
         } catch (error) {
@@ -1916,7 +1935,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
 
     // 心迹页与正文的两处接点，都走独立的注入槽：开了注入时带上出场的人的印象与一则心迹；
     // 到了该写心迹的时候，向主模型要一则（回复落定后由 finishThought 摘走）。
-    function offerHeartRound(doc, defaults, snapshot, type, ticket, growthText) {
+    function offerHeartRound(doc, defaults, snapshot, type, ticket) {
         if (typeof host.offerHeart !== 'function') return;
         try {
             const settings = effectiveSettings(doc, defaults), names = { char: String(snapshot.name || '').trim(), user: String(snapshot.userName || '').trim() };
@@ -1932,7 +1951,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             const askVariables = byMain ? variableRequest(doc, settings, snapshot, type) : '';
             const varState = varDue && !byMain ? variableState(doc, settings, snapshot, type) : '';
             const askedVariables = Boolean(askVariables) && askVariables.includes(`<${VARIABLE_TAG}>`);
-            const text = [carried.text, growthText, recalled.text, letterInjection(doc, { char: names.char, user: names.user || '用户' }, snapshot.messages.length), ask, askImpressions, askVariables || varState].filter(Boolean).join('\n\n');
+            const text = [carried.text, recalled.text, letterInjection(doc, { char: names.char, user: names.user || '用户' }, snapshot.messages.length), ask, askImpressions, askVariables || varState].filter(Boolean).join('\n\n');
             // 状态与要求都没有（还没记着什么、又不由主模型写）也要在回复落定后去记一次。
             if (!text) { if (varDue && !byMain) thoughtAsk = { binding: clone(snapshot.binding), floor: snapshot.messages.length + (type === 'swipe' ? 0 : 1), names, generation: ticket, thought: false, impressions: false, notes: [], variables: false, variablesByYimu: true }; return; }
             if (!host.offerHeart(text)) return;
@@ -1950,16 +1969,17 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         if (disposed) return;
         if (name === 'GENERATION_STARTED') {
             if (args[2]) return;
-            generation++; generating = true; prepared = null; offered = false; state.lastUsed = null; state.lastSkip = null; host.clear();
+            generation++; generating = true; prepared = null; growthReply = null; offered = false; state.lastUsed = null; state.lastSkip = null; host.clear();
             settleIdle = 0; pollSettle(generation);
             generationRefresh = refresh({ quiet: true, auto: false, probe: false });
             return;
         }
         if (name === 'GENERATION_STOPPED' || name === 'GENERATION_ENDED' || name === 'GENERATION_SETTLED') {
             if (name === 'GENERATION_SETTLED' && !generating) return;
-            settled();
+            settled(name === 'GENERATION_STOPPED');
             return;
         }
+        if (name === 'MESSAGE_RECEIVED' && growthReply && args[0] === growthReply.end) growthReply.received = true;
         if (name === 'GENERATE_AFTER_DATA') {
             if (args[1] || Array.isArray(args[0]?.prompt)) return; // ST also emits this intermediate event for chat completion.
             // Text/instruct payloads do not expose a reliable message boundary. Keep them untouched.
@@ -1988,7 +2008,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                     if (pending === prepared) { prepared = null; host.clear(); state.lastSkip = { stage: 'verify', reason: 'origin-reverify-failed', at: ++skipSeq }; emit(); } return;
                 }
             }
-            const result = await host.applyPrepared(args[0], pending.session, { isCurrent: isCurrentRequest });
+            const result = await host.applyPrepared(args[0], pending.session, { isCurrent: isCurrentRequest, growth: pending.growth });
             if (!isCurrentRequest()) {
                 // 准备好之后状态又变了（文档修订、来源核对、停用…）：本轮不改写。同一轮内如实记下原因。
                 if (!disposed && pending === prepared && pending.generation === generation && isCurrent(pending.binding)) { state.lastSkip = { stage: 'apply', reason: 'source-or-route-changed', at: ++skipSeq, offered }; emit(); }
@@ -2001,6 +2021,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 state.lastSkip = null;
                 // 这一轮真正带进去的记忆都算「被想起」，从现在起重新计暖。
                 rememberRecall(pending.binding, result.entries);
+                if (result.growthIds) growthReply = { binding: pending.binding, generation, ids: result.growthIds, end: pending.growth.end };
                 prepared = null; offered = false; emit();
             } else {
                 // 诊断：未能做原文替换/隐藏旧楼。但若已成功写入保底注入槽（offered），这段记忆
@@ -2023,7 +2044,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         if (name === 'MESSAGE_DELETED' || name === 'MESSAGE_SWIPE_DELETED') deletedFloors = true;
         if (name.startsWith('CHAT_') || name.startsWith('MESSAGE_')) {
             if (name === 'CHAT_CHANGED' || name === 'CHAT_LOADED' || name === 'CHAT_DELETED') {
-                generation++; host.clear(); prepared = null;
+                generation++; host.clear(); prepared = null; growthReply = null;
                 // Re-entering a chat retries a failed automatic round and announces it.
                 catchUp = true; failedJobs.clear(); saveWaits = 0; clearTimeout(saveTimer); saveTimer = null;
             }
