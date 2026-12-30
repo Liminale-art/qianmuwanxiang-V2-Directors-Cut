@@ -10,11 +10,11 @@ function fixture() {
         eventSource: { emit: async (type, id) => events.push(type + id) },
         saveChat: async () => { events.push('save'); state.disk = structuredClone(context.chat); } };
     const state = { disk: structuredClone(context.chat), account: 'a', live: true, active: false };
-    const host = { isGenerating: () => state.active, substituteParams: text => text.replace(/\{\{user\}\}/g, '阿纨') };
-    const open = () => openRevisionSession({ getContext: () => context, isCurrent: () => state.live,
-        resolveNamespace: async () => state.account }, 1, {
+    const host = { isGenerating: () => state.active, isChatSaving: false, substituteParams: text => text.replace(/\{\{user\}\}/g, '阿纨') };
+    const open = ({resolveNamespace = async () => state.account, ...overrides} = {}) => openRevisionSession({
+        getContext: () => context, isCurrent: () => state.live, resolveNamespace }, 1, {
         loadHost: async () => [host, { getRegexScripts: () => [] }], timeout: 70,
-        read: async () => structuredClone(state.disk),
+        read: async () => structuredClone(state.disk), ...overrides,
     });
     return { context, state, message, host, open, events };
 }
@@ -207,5 +207,89 @@ test('a late account mismatch restores the preview without changing the underlyi
     await assert.rejects(writing);
     assert.deepEqual(f.events, ['draw1']);
     assert.equal(f.message.mes, '原文');
+    session.close();
+});
+
+for (const which of ['preflight', 'receipt']) test('one transient ' + which + ' read retries without resending', async () => {
+    const f = fixture();
+    let reads = 0;
+    const session = f.open({timeout: 1200, read: async () => {
+        if (++reads === (which === 'preflight' ? 1 : 2)) throw new TypeError('Failed to fetch');
+        return structuredClone(f.state.disk);
+    }});
+    await (await session.commit('新稿')).confirmed;
+    assert.deepEqual(f.events, ['edit1','draw1','update1','save']);
+    assert.equal(reads, 3);
+    assert.equal(f.state.disk[1].mes, '新稿');
+    session.close();
+});
+
+test('a repeated read failure is bounded and the original stays available', async () => {
+    const f = fixture();
+    let reads = 0;
+    const session = f.open({timeout: 1200, read: async () => { reads++; throw Object.assign(Error(), {retryable:true}); }});
+    await assert.rejects(session.commit('稿件', {onPreview: () => {}}), {code:'unverified'});
+    assert.equal(reads, 2);
+    assert.equal(f.message.mes, '原文');
+    assert.deepEqual(f.events, ['draw1']);
+    session.close();
+});
+
+test('temporary identity failures recover, but a switched owner on retry prevents submission', async () => {
+    for (const switched of [false,true]) {
+        const f = fixture();
+        let calls = 0;
+        const session = f.open({timeout: 1200, resolveNamespace: async options => {
+            if (!options?.verifyOnly) return 'owner';
+            if (++calls === 2) throw Object.assign(Error(), {retryable:true});
+            return switched && calls > 2 ? 'other' : 'owner';
+        }});
+        if (switched) await assert.rejects(session.commit('新稿'), {code:'blocked'});
+        else await (await session.commit('新稿')).confirmed;
+        assert.equal(calls, 3);
+        assert.equal(f.events.filter(e => e === 'edit1').length, 1);
+        assert.equal(f.events.filter(e => e === 'save').length, switched ? 0 : 1);
+        assert.equal(f.state.disk[1].mes, switched ? '原文' : '新稿');
+        session.close();
+    }
+});
+
+test('a short host save drains before preflight, a lock during the read forces a new snapshot', async () => {
+    for (const overlap of [false,true]) {
+        const f = fixture();
+        let reads = 0;
+        const lock = () => {
+            f.host.isChatSaving = true;
+            setTimeout(() => {
+                if (overlap) f.state.disk[0].mes = '新内容';
+                f.host.isChatSaving = false;
+            }, 15);
+        };
+        if (!overlap) lock();
+        const session = f.open({timeout: 1200, read: async () => {
+            assert.equal(f.host.isChatSaving, false);
+            if (++reads === 1 && overlap) lock();
+            return structuredClone(f.state.disk);
+        }});
+        if (overlap) await assert.rejects(session.commit('稿件'), {code:'blocked'});
+        else await (await session.commit('稿件')).confirmed;
+        assert.equal(reads, 2);
+        assert.equal(f.events.includes('save'), !overlap);
+        session.close();
+    }
+});
+
+test('cancelling during read retry prevents a later read or write', async () => {
+    const f = fixture(), controller = new AbortController();
+    let reads = 0;
+    const session = f.open({timeout: 1200, read: async () => {
+        reads++;
+        setTimeout(() => controller.abort(), 10);
+        throw new TypeError('network');
+    }});
+    await assert.rejects(session.commit('稿件', {signal: controller.signal}), {code:'cancelled'});
+    await new Promise(resolve => setTimeout(resolve, 90));
+    assert.equal(reads, 1);
+    assert.deepEqual(f.events, []);
     session.close();
 });

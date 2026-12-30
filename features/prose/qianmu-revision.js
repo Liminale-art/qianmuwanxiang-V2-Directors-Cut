@@ -4,9 +4,7 @@ import { openRevisionSession } from './qianmu-revision-save.js';
 import { qianmuIconElement } from '../../qianmu-icon-renderer.js?v=1.59.478';
 
 const PAGE = 60, CONTEXT = 14, UNDO = 'qm-regular-arrow-clockwise', SAVE = 'qm-regular-check';
-// The bar that takes a save back stays this long, and a little longer after
-// the pointer or focus leaves it.
-const UNDO_TIME = 4000, UNDO_GRACE = 1500;
+const UNDO_TIME = 4000;
 const lf = text => text.replace(/\r\n?/g, '\n');
 // Only the latest save can be taken back; opening another revision ends it.
 let takeBack = null, undoing = false;
@@ -16,10 +14,7 @@ export const isRevisionUndoing = () => undoing;
 // One flat dialog: 改写 edits the raw text of the chosen lines, 替换 previews
 // replacements across the whole floor. Both feed one draft and one 保存.
 export function openRevision(options) {
-    if (undoing) {
-        options.notify?.('正在撤销，请稍候', 'info');
-        return null;
-    }
+    if (undoing) return null;
     takeBack?.();
     const { element, button, range, floor, onClose, mountPortal } = options;
     const doc = element.ownerDocument, win = doc.defaultView, viewport = win.visualViewport;
@@ -77,6 +72,14 @@ export function openRevision(options) {
     }
 
     const modal = node('dialog', null, 'qm-revision');
+    const controller = { close, get saving() { return busy && !modal.open; },
+        focus: () => { if (modal.open) modal.focus({ preventScroll: true }); } };
+    // Exact cuts have no user-entered draft. Skip mounting, measuring and
+    // painting both editing panes, including their copy of the selected text.
+    if (deletion) {
+        void save(true);
+        return controller;
+    }
     modal.setAttribute('aria-label', '修订第 ' + floor + ' 层');
     modal.tabIndex = -1;
     // The editor reads like the floor itself: same face, size, line height
@@ -268,14 +271,16 @@ export function openRevision(options) {
     // session alive until the host has taken the write.
     async function save(direct = false) {
         if (busy || uncertain) return;
-        sync();
-        const next = text();
+        if (!direct) sync();
+        const next = direct ? revisionText({ ...first, body: '' }) : text();
         if (!next.trim()) return notice('请至少保留一段正文');
         busy = true;
         typing = false;
-        modal.setAttribute('aria-busy', 'true');
-        body.inert = true;
-        notice('正在保存…');
+        if (!direct) {
+            modal.setAttribute('aria-busy', 'true');
+            body.inert = true;
+            notice('');
+        }
         const cancel = new AbortController();
         let bar;
         try {
@@ -295,7 +300,14 @@ export function openRevision(options) {
             bar?.();
             if (error?.code === 'cancelled') {
                 close();
-                options.notify?.('已撤销本次修订', 'success');
+                return;
+            }
+            if (direct) {
+                close();
+                const message = error?.code === 'unknown' ? '删除结果未确认，请重新打开聊天核对'
+                    : error?.code === 'unverified' ? '未能核对聊天，未删除，请稍后重试'
+                    : error?.code === 'unsubmitted' ? '未能提交删除，请核对原文' : error?.message || '删除未完成';
+                options.notify?.(message, 'warning');
                 return;
             }
             if (!options.isCurrent() || options.getContext().chat?.[floor] !== target) {
@@ -505,17 +517,19 @@ export function openRevision(options) {
         const bar = node('div', null, 'qm-revision-undo');
         bar.setAttribute('role', 'status');
         bar.setAttribute('data-qianmu-transient', '');
-        const note = node('span', bar, 'rev-undo-note', '保存中…');
+        bar.setAttribute('aria-busy', 'true');
         const back = node('button', bar, 'rev-undo-action', '撤销');
         back.type = 'button';
         back.setAttribute('aria-label', '撤销本次修订');
         const watch = new AbortController(), host = options.getContext(), types = host.eventTypes || host.event_types;
         const changes = [types?.CHAT_CHANGED, types?.MESSAGE_DELETED, types?.MESSAGE_SWIPED].filter(Boolean);
-        let timer = 0, ended = false, unmount = null;
+        let timer = 0, ended = false, unmount = null, motion = null;
+        let remaining = UNDO_TIME, startedAt = 0, hovering = false, focused = false;
         function end() {
             if (ended) return;
             ended = true;
             clearTimeout(timer);
+            motion?.cancel();
             watch.abort();
             for (const type of changes) host.eventSource?.removeListener?.(type, end);
             bar.remove();
@@ -523,10 +537,38 @@ export function openRevision(options) {
             if (closed) session.close();
             if (takeBack === end) takeBack = null;
         }
-        const wait = ms => {
-            clearTimeout(timer);
-            if (!busy && !back.disabled && !bar.matches(':focus-within') && !(desk() && bar.matches(':hover'))) timer = setTimeout(end, ms);
-        };
+        function countdown() {
+            if (ended || back.disabled || bar.hasAttribute('aria-busy')) return;
+            if (focused || hovering) {
+                if (!timer) return;
+                remaining = Math.max(0, remaining - win.performance.now() + startedAt);
+                clearTimeout(timer);
+                timer = 0;
+                motion?.pause();
+            } else if (!timer) {
+                startedAt = win.performance.now();
+                timer = setTimeout(end, remaining);
+                motion?.play();
+            }
+        }
+        function startClock() {
+            if (ended || back.disabled) return;
+            bar.removeAttribute('aria-busy');
+            if (!win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+                const ns = 'http://www.w3.org/2000/svg';
+                const outline = doc.createElementNS(ns, 'svg'), rect = doc.createElementNS(ns, 'rect');
+                outline.setAttribute('aria-hidden', 'true');
+                outline.setAttribute('class', 'rev-undo-clock');
+                rect.setAttribute('pathLength', '1');
+                rect.setAttribute('width', '100%');
+                rect.setAttribute('height', '100%');
+                outline.append(rect);
+                bar.append(outline);
+                motion = rect.animate?.([{strokeDashoffset: '0'}, {strokeDashoffset: '1'}], {duration: UNDO_TIME, fill: 'forwards'});
+                motion?.pause();
+            }
+            countdown();
+        }
         function place() {
             const box = chat?.getBoundingClientRect(), top = viewport?.offsetTop || 0, left = viewport?.offsetLeft || 0;
             const from = Math.max(box?.left ?? 0, left), to = Math.min(box?.right ?? Infinity, left + (viewport?.width ?? win.innerWidth));
@@ -540,9 +582,9 @@ export function openRevision(options) {
             undoing = true;
             options.onUndoChange?.();
             cancel.abort();
-            note.textContent = '撤销中…';
             bar.setAttribute('aria-busy', 'true');
             clearTimeout(timer);
+            motion?.cancel();
             let started = false;
             try {
                 // A tap during preflight cancels the write. Once sent, wait for
@@ -553,7 +595,6 @@ export function openRevision(options) {
                 started = true;
                 const undone = await session.commit(original, { verbatim: true, onPreview: preview });
                 await undone.confirmed;
-                options.notify?.('已撤销本次修订', 'success');
             } catch (error) {
                 if (started) options.notify?.('未能撤销：' + (error?.message || '请核对本层正文'), 'warning');
             } finally {
@@ -562,18 +603,15 @@ export function openRevision(options) {
                 end();
             }
         });
-        for (const [type, run] of [['pointerenter', () => { if (desk()) clearTimeout(timer); }], ['pointerleave', () => { if (desk()) wait(UNDO_GRACE); }],
-            ['focusin', () => clearTimeout(timer)], ['focusout', () => wait(UNDO_GRACE)]]) bar.addEventListener(type, run);
+        bar.addEventListener('pointerenter', e => { hovering = e.pointerType !== 'touch' && desk(); countdown(); });
+        bar.addEventListener('pointerleave', () => { hovering = false; countdown(); });
+        bar.addEventListener('focusin', () => { focused = true; countdown(); });
+        bar.addEventListener('focusout', () => { focused = false; countdown(); });
         for (const type of changes) host.eventSource?.on?.(type, end);
         win.addEventListener('resize', place, { signal: watch.signal });
         viewport?.addEventListener('resize', place, { signal: watch.signal });
         // A save the read-back could not confirm is reported instead; nothing to take back.
-        writing.then(({ confirmed }) => confirmed.then(() => {
-            if (ended || back.disabled) return;
-            note.textContent = '已保存';
-            place();
-            wait(UNDO_TIME);
-        })).catch(end);
+        writing.then(({ confirmed }) => confirmed.then(startClock)).catch(end);
         takeBack = end;
         doc.body.append(bar);
         unmount = mountPortal?.(bar) || null;
@@ -600,19 +638,10 @@ export function openRevision(options) {
     const offset = n => lf(original.slice(scope.start, n)).length;
     load(first, offset(scope.from), offset(scope.to));
     render();
-    if (deletion) {
-        remember();
-        editor.value = '';
-        draft = { ...first, body: '' };
-        paint();
-        queueMicrotask(() => { if (!closed) void save(true); });
-    } else {
-        if (options.remove) notice('无法精确删除，请核对原文后修改');
-        modal.showModal();
-    }
+    if (options.remove) notice('无法精确删除，请核对原文后修改');
+    modal.showModal();
     // The dialog itself holds focus: Esc and Tab work, and the soft keyboard
     // stays down until the reader taps the text.
     if (modal.open) modal.focus({ preventScroll: true });
-    return { close, get saving() { return busy && !modal.open; },
-        focus: () => modal.open ? modal.focus({ preventScroll: true }) : options.notify?.('正在保存，请稍候', 'info') };
+    return controller;
 }

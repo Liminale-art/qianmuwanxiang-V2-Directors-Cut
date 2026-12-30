@@ -4,8 +4,26 @@ const stop = (message, code = 'blocked') => { throw Object.assign(new Error(mess
 const changed = () => stop('聊天或回复已变化，请核对原文');
 const native = () => stop('本层需要原生编辑，请核对原文', 'native');
 const macros = text => JSON.stringify(text.match(/\{\{[\s\S]*?(?:\}\}|$)|<(?:USER|BOT|CHAR|GROUP)>/gi) || []);
-const sameReplies = (a, b) => a?.mes === b?.mes && (a?.swipe_id ?? 0) === (b?.swipe_id ?? 0)
-    && JSON.stringify(a?.swipes ?? [a?.mes]) === JSON.stringify(b?.swipes ?? [b?.mes]);
+function sameReplies(a, b) {
+    if (!a || !b || a.mes !== b.mes || (a.swipe_id ?? 0) !== (b.swipe_id ?? 0)) return false;
+    if (a.swipes == null && b.swipes == null) return true;
+    const left = a.swipes ?? [a.mes], right = b.swipes ?? [b.mes];
+    return Array.isArray(left) && Array.isArray(right) && left.length === right.length
+        && left.every((reply, i) => reply === right[i]);
+}
+
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+// Only transport failures on reads get one more attempt. Never replay edit
+// events, the host write, a denial, a malformed file or an ownership conflict.
+async function checkedRead(request, guard) {
+    try { return await request(); }
+    catch (error) {
+        if (!error?.retryable && error?.name !== 'TypeError' && error?.name !== 'TimeoutError') throw error;
+        await delay(60);
+        guard();
+        return request();
+    }
+}
 
 // Macros are substituted before saving, as the host's own edit does. What is
 // left is checked here. Floor 0 re-substitutes at display time and the bias
@@ -44,7 +62,7 @@ async function readChat({ target, integrity }, context) {
             avatar_url: target.avatar, ch_name: name }),
         signal: AbortSignal.timeout(12000),
     });
-    if (!response.ok) throw Error();
+    if (!response.ok) throw Object.assign(Error(), { retryable: [408, 500, 502, 503, 504].includes(response.status) });
     const data = await response.json();
     if (!Array.isArray(data)) throw Error();
     const header = data[0]?.chat_metadata;
@@ -61,13 +79,13 @@ export function openRevisionSession(options, floor, {
     const renderMessage = options.renderMessage ?? (value => context.updateMessageBlock(floor, value));
     const scope = captureCurrentChatSource({ getContext, epoch: () => Number(!isCurrent()) });
     const swipe = message.swipe_id, replies = message.swipes, initial = replies?.slice();
-    const account = Promise.resolve(resolveNamespace()).catch(() => null);
     // The host modules are already loaded by ST; asking for them while the
     // reader edits keeps that lookup out of the save.
     let hosting = null;
     const hostModules = () => hosting ??= Promise.resolve().then(loadHost).catch(error => { hosting = null; throw error; });
     hostModules().catch(() => {});
     let current = original, busy = false, closed = false, uncertain = false;
+    const account = checkedRead(() => resolveNamespace(), () => check(original)).catch(() => null);
 
     function check(expected, host, writing = false) {
         const c = getContext();
@@ -82,11 +100,13 @@ export function openRevisionSession(options, floor, {
             || globalThis.document?.querySelector('#chat .edit_textarea, #chat .reasoning_edit_textarea'))
             stop('请等生成、加载或原生编辑结束');
     }
-    async function owner() {
+    async function owner(guard) {
         const known = await account;
         // Force an authenticated read even when this tab still has a cached
         // multi-account user object from before a login in another tab.
-        if (!known || await resolveNamespace({ forceRefresh: true, loadUser: async () => null }) !== known) changed();
+        if (!known) stop('未能确认当前账户，请重新打开修订');
+        guard();
+        if (await checkedRead(() => resolveNamespace({ verifyOnly: true }), guard) !== known) changed();
     }
     function setText(value) {
         message.mes = value;
@@ -113,7 +133,7 @@ export function openRevisionSession(options, floor, {
         let cancelPending;
         async function run() {
             const [host, regex] = await hostModules();
-            ensure(before, host, true);
+            ensure(before, host);
             if (!types?.MESSAGE_EDITED || !types.MESSAGE_UPDATED) native();
             if (!verbatim) next = substituteRevision(host, context, draft);
             if (next === before) return;
@@ -129,8 +149,20 @@ export function openRevisionSession(options, floor, {
                 }
                 previewCurrent = onPreview(copy);
             }
-            // Two independent reads: the account and the chat file on disk.
-            const [, disk] = await Promise.all([owner(), read(scope, context)]);
+            // An unrelated host save may still be draining. Read a fresh
+            // snapshot after it releases the lock, never reuse one across it.
+            const guard = () => ensure(before, host);
+            const deadline = Date.now() + 900;
+            let disk;
+            do {
+                while (host.isChatSaving) {
+                    guard();
+                    if (Date.now() >= deadline) stop('聊天仍在保存，请稍后重试');
+                    await delay(30);
+                }
+                guard();
+                [, disk] = await Promise.all([owner(guard), checkedRead(() => read(scope, context), guard)]);
+            } while (host.isChatSaving);
             ensure(before, host, true);
             // ST saves the chat as a unit. Refuse a stale tab even when only a
             // different floor changed on the server.
@@ -146,7 +178,7 @@ export function openRevisionSession(options, floor, {
             ensure(next, host);
             await context.eventSource.emit(types.MESSAGE_UPDATED, floor);
             ensure(next, host);
-            await owner();
+            await owner(() => ensure(next, host, true));
             ensure(next, host, true);
             if (disk.some((row, i) => i !== floor && !sameReplies(row, context.chat[i]))) changed();
             const expected = { mes: message.mes, swipe_id: message.swipe_id, swipes: message.swipes?.slice() };
@@ -158,7 +190,9 @@ export function openRevisionSession(options, floor, {
             // reading the file back catches the silent case without making
             // the reader wait for it. Later saves may add floors, so only
             // this floor is compared, and a newer edit of it supersedes ours.
-            confirmed = read(scope, context).then(saved => {
+            confirmed = checkedRead(() => read(scope, context), () => {
+                if (!isCurrent() || !scope.isCurrent()) changed();
+            }).then(saved => {
                 if (!sameReplies(saved[floor], expected) && sameReplies(message, expected)) throw Error();
             }).catch(() => { uncertain = true; stop('保存未确认，请复制本层正文后重新打开聊天核对', 'unknown'); });
             confirmed.catch(() => {});
@@ -195,8 +229,11 @@ export function openRevisionSession(options, floor, {
             }
             if (uncertain) stop('保存未确认，请保留草稿并重新打开聊天核对', 'unknown');
             if (['native', 'blocked', 'cancelled'].includes(error?.code)) throw error;
-            stop('未能核对聊天，草稿已保留');
+            if (applied) stop('修订未能提交，草稿已保留', 'unsubmitted');
+            stop('未能核对聊天，草稿已保留', 'unverified');
         } finally {
+            // A failed parallel check must also retire its sibling's delayed retry.
+            expired = true;
             signal?.removeEventListener('abort', cancelPending);
             clearTimeout(timer);
             busy = false;

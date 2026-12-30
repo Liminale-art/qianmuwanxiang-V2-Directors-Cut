@@ -12,6 +12,7 @@ const read = file => readFile(new URL('../' + file, import.meta.url), 'utf8');
 const browser = await chromium.launch({ channel: process.env.QIANMU_BROWSER_CHANNEL || undefined, headless: true });
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' });
 const errors = [];
+const readFailures = [];
 page.on('pageerror', e => errors.push(e.message));
 page.setDefaultTimeout(5000);
 await page.route('**/*', async route => {
@@ -26,7 +27,10 @@ await page.route('**/*', async route => {
     if (host && file === 'host.css') return reply(await readFile(path.join(host, 'style.css'), 'utf8'), 'text/css');
     if (file === 'script.js') return reply('export const isGenerating = () => false; export const substituteParams = s => s.replace(/\\{\\{user\\}\\}/g, "阿纨");');
     if (file === 'scripts/extensions/regex/engine.js') return reply('export const getRegexScripts = () => [];');
-    if (file === 'api/chats/get') return reply(JSON.stringify(await page.evaluate(() => window.disk)), 'application/json');
+    if (file === 'api/chats/get') {
+        if (readFailures.length) return route.fulfill({ status: readFailures.shift(), body: '' });
+        return reply(JSON.stringify(await page.evaluate(() => window.disk)), 'application/json');
+    }
     if (/^(features\/[\w/-]+|qianmu-current-chat-source|qianmu-icon-renderer|style)\.(js|css)$/.test(file))
         return reply(await read(file), file.endsWith('.css') ? 'text/css' : 'text/javascript');
     return route.abort();
@@ -46,6 +50,9 @@ const chip = page.locator('.qm-revision-chip');
 const chipRevise = chip.getByRole('button', { name: '修订所选文字', exact: true });
 const viaChip = async (from, to) => { await choose(from, to); await chipRevise.click(); await textbox.waitFor(); };
 const dialog = page.locator('dialog.qm-revision');
+const undoBar = page.locator('.qm-revision-undo');
+const confirmed = () => page.locator('.qm-revision-undo:not([aria-busy])').waitFor();
+const dismissed = () => undoBar.waitFor({state: 'detached'});
 const saved = () => dialog.waitFor({ state: 'detached' });
 const reset = () => page.evaluate(() => window.reset());
 const snap = async (name, selector = 'dialog.qm-revision') => {
@@ -182,7 +189,8 @@ try {
     await page.waitForFunction(() => window.disk[2].mes.startsWith('风停了'));
     assert.equal(await dialog.isVisible(), false);
     await press('撤销本次修订');
-    await page.waitForFunction(() => window.events.includes('已撤销本次修订'));
+    await dismissed();
+    assert.deepEqual(await page.evaluate(() => window.events), ['edited','updated','save','edited','updated','save']);
     assert.equal(await page.evaluate(() => window.disk[2].mes === window.raw), true);
     await reset();
 
@@ -208,11 +216,100 @@ try {
         assert.equal(await dialog.isVisible(), false);
         assert.deepEqual(await page.evaluate(() => disk[2].swipes), ['另一页', '4. 上一项\r\n6. 下一项']);
         await press('撤销本次修订');
-        await page.waitForFunction(() => window.events.includes('已撤销本次修订'));
+        await dismissed();
         assert.deepEqual(await page.evaluate(() => disk[2].swipes), ['另一页', raw]);
         await reset();
     }
     await page.setViewportSize({width: 390, height: 844});
+
+    // Consecutive cuts and edits recover from a transient read on the first
+    // tap. No hidden editor is mounted for cuts, and no success toast appears.
+    const cut = async n => {
+        const previous = await undoBar.count() && await undoBar.elementHandle();
+        await choose([0, 0, 0], [0, 0, n]);
+        await chip.getByRole('button', {name: '删除所选文字'}).tap();
+        if (previous) await previous.waitForElementState('hidden');
+        await chip.waitFor({state:'detached'});
+        assert.equal(await dialog.count(), 0);
+    };
+    readFailures.push(503);
+    await cut(3);
+    await confirmed();
+    assert.ok(await page.evaluate(() => disk[2].mes.startsWith('风停了')));
+    await viaChip([0,0,0], [0,0,1]);
+    await textbox.fill('雨');
+    readFailures.push(502);
+    await press('保存');
+    await confirmed();
+    assert.ok(await page.evaluate(() => disk[2].mes.startsWith('雨停了')));
+    await cut(1);
+    await confirmed();
+    assert.equal(await page.evaluate(() => disk[2].mes.split(/\r?\n/)[0]), '停了。');
+    assert.deepEqual(await page.evaluate(() => window.events), Array(3).fill(['edited','updated','save']).flat());
+    await press('撤销本次修订');
+    await dismissed();
+    assert.ok(await page.evaluate(() => disk[2].mes.startsWith('雨停了')));
+    await reset();
+
+    readFailures.push(503,503);
+    await cut(3);
+    await page.waitForFunction(() => window.events.some(e => e.includes('未删除')));
+    assert.deepEqual(await page.evaluate(() => [disk[2].mes === raw, ctx.chat[1].mes === raw,
+        document.querySelector('.mes_text p').textContent, events.length]), [true,true,'城外的风停了。',1]);
+    assert.equal(await dialog.count(), 0);
+    assert.equal(await undoBar.count(), 0);
+    await reset();
+    readFailures.push(403);
+    await viaChip([0,0,0], [0,0,3]);
+    await textbox.fill('城里的');
+    await press('保存');
+    await page.getByText(/未能核对聊天/).waitFor();
+    assert.equal(await textbox.inputValue(), '城里的');
+    assert.deepEqual(await page.evaluate(() => window.events), []);
+    await page.keyboard.press('Escape'); await press('关闭');
+    await reset();
+
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.evaluate(() => { window.finish = null; window.hold = true; });
+    await cut(3);
+    await page.waitForFunction(() => window.finish);
+    const clock = undoBar.locator('rect');
+    const back = undoBar.getByRole('button', { name: '撤销本次修订' });
+    await back.focus(); await back.blur();
+    assert.equal(await undoBar.textContent(), '撤销');
+    assert.equal(await clock.count(), 0, 'no countdown until confirmed');
+    await page.evaluate(() => { window.hold = false; window.finish(); });
+    await confirmed();
+    await clock.waitFor();
+    await page.waitForFunction(() => document.querySelector('.rev-undo-clock rect')?.getAnimations()[0]?.currentTime > 120);
+    await back.focus();
+    await page.waitForFunction(() => document.querySelector('.rev-undo-clock rect').getAnimations()[0].playState === 'paused');
+    const elapsed = () => clock.evaluate(rect => rect.getAnimations()[0].currentTime);
+    const paused = await elapsed();
+    await page.waitForTimeout(120);
+    assert.ok(Math.abs(await elapsed() - paused) < 5);
+    await back.blur();
+    await page.waitForTimeout(160);
+    assert.ok(await elapsed() > paused + 30);
+    await dismissed();
+    assert.ok(await page.evaluate(() => disk[2].mes.startsWith('风停了')));
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await reset();
+
+    // Undo while the host still owns a write waits for that receipt. A second
+    // tap on the disabled control cannot produce another reverse edit.
+    await page.evaluate(() => { window.finish = null; window.hold = true; });
+    await cut(3);
+    await page.waitForFunction(() => window.finish);
+    await back.tap();
+    await page.waitForFunction(() => document.querySelector('.rev-undo-action')?.disabled);
+    await back.evaluate(button => button.click());
+    assert.deepEqual(await page.evaluate(() => window.events), ['edited','updated','save']);
+    await page.evaluate(() => { window.hold = false; window.finish(); });
+    await dismissed();
+    assert.equal(await page.evaluate(() => disk[2].mes === raw), true);
+    assert.deepEqual(await page.evaluate(() => window.events), ['edited','updated','save','edited','updated','save']);
+    await reset();
 
     // Part of a paragraph from the chip: exactly those words. The dialog takes
     // focus, not the text field, so no soft keyboard comes up until a tap.
@@ -277,7 +374,9 @@ try {
     await press('保存');
     await page.waitForFunction(() => window.finish);
     assert.equal(await dialog.isVisible(), false);
-    assert.equal(await page.locator('.rev-undo-note').textContent(), '保存中…');
+    assert.equal(await undoBar.textContent(), '撤销');
+    assert.equal(await undoBar.getAttribute('aria-busy'), 'true');
+    assert.equal(await undoBar.locator('svg').count(), 0);
     await snap('busy', 'body');
     await choose([0, 0, 3], [0, 0, 6]);
     await chip.waitFor();
@@ -300,13 +399,14 @@ try {
     await page.waitForTimeout(50);
     assert.deepEqual(await page.evaluate(() => window.events), ['edited', 'updated', 'save', '已收藏'], 'the read-back confirmed quietly');
     // 保存后的「撤销」：贴着聊天区底部居中，点一下把本层原样写回。
-    const undoBar = page.locator('.qm-revision-undo');
-    await undoBar.waitFor();
+    await confirmed();
+    assert.equal(await undoBar.textContent(), '撤销');
+    assert.equal(await undoBar.locator('svg').count(), 0, 'reduced motion');
     const placedBar = await undoBar.boundingBox(), chatBox = await page.locator('#chat').boundingBox();
     assert.ok(Math.abs(placedBar.x + placedBar.width / 2 - (chatBox.x + chatBox.width / 2)) <= 2, JSON.stringify([placedBar, chatBox]));
     await snap('undo', 'body');
     await undoBar.getByRole('button', { name: '撤销本次修订', exact: true }).click();
-    await page.waitForFunction(() => window.events.includes('已撤销本次修订'));
+    await dismissed();
     assert.equal(await page.evaluate(() => disk[2].mes), await page.evaluate(() => raw));
     assert.equal(await undoBar.count(), 0);
     await reset();
@@ -359,7 +459,7 @@ try {
     await stable(650);
     await watchScroll(1200);
     await page.evaluate(() => { window.hold = false; window.finish(); });
-    await saved(); await page.getByText('已保存', {exact: true}).waitFor();
+    await saved(); await confirmed();
     await stable(1200);
     assert.equal(await page.evaluate(() => window.draws), 1, 'same preview is drawn only once');
     await page.evaluate(() => { cancelAnimationFrame(window.track); document.getElementById('tail').remove(); });
@@ -503,6 +603,28 @@ try {
                 }
             }
             await press('关闭');
+            await page.emulateMedia({reducedMotion:'no-preference'});
+            await cut(3);
+            await confirmed();
+            await back.focus();
+            await clock.waitFor();
+            await clock.evaluate(rect => { rect.getAnimations()[0].currentTime = 1300; });
+            for (const width of [320,390,768,1280,1440,740]) {
+                const name = [theme, mode, 'undo', width].join('-');
+                const height = width === 740 ? 310 : width === 320 ? 568 : 844;
+                await page.setViewportSize({ width, height });
+                await page.waitForFunction(() => {
+                    const r = document.querySelector('.qm-revision-undo').getBoundingClientRect();
+                    const chat = document.querySelector('#chat').getBoundingClientRect();
+                    return Math.abs(r.left + r.right - chat.left - chat.right) < 4 && r.bottom <= innerHeight;
+                });
+                const box = await back.boundingBox(), frame = await clock.boundingBox(), outer = await undoBar.boundingBox();
+                assert.ok(box.width >= 44 && box.height >= 40 && ['x','y','width','height'].every(k => Math.abs(outer[k] - frame[k]) < 1), JSON.stringify({name, box, frame, outer}));
+                if ([390,1280].includes(width)) await snap(name,'.qm-revision-undo');
+                if (measure) results.push({ name, ...await page.evaluate('(' + audit + ')(".qm-revision-undo")') });
+            }
+            await back.tap(); await dismissed(); await reset();
+            await page.emulateMedia({reducedMotion:'reduce'});
         }
         await writeFile(path.join(out, 'report.json'), JSON.stringify(results, null, 2));
         const issues = results.filter(r => r.rootOffscreen || r.pageOverflowX || ['overflow', 'smallText', 'tinyHit', 'smallHit', 'contrast', 'clipped'].some(k => r.counts[k]));
@@ -514,5 +636,6 @@ try {
     assert.deepEqual(errors, []);
     console.log('Revision entry order, chip with collect, exact windows, editor type and focus, light backdrop, replace tint, replaced spans, fitting panel, save-and-close, undo after save, macros, line delete, failed and skipped saves, separate switches, disposal passed.');
 } finally {
+    await page.unrouteAll({behavior:'wait'});
     await browser.close();
 }

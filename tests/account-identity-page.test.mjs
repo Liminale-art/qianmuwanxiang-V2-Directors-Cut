@@ -25,6 +25,39 @@ test('late APP_READY replay and simultaneous single-account guards share only on
   await f.resolve();assert.equal(f.calls,1);assert.equal(f.source.listeners,1);
 });
 
+test('write verification always reads the server without evicting a matching page identity',async t=>{
+  const f=fixture(t);
+  await f.resolve();
+  for(let i=0;i<2;i++){
+    assert.equal(await f.resolve({verifyOnly:true}),'st-user:default-user');
+    assert.equal(await f.resolve(),'st-user:default-user');
+  }
+  assert.equal(f.calls,3);
+  f.server('switched');
+  assert.equal(await f.resolve({verifyOnly:true}),'st-user:switched');
+  assert.equal(await f.resolve(),'st-user:switched');
+  assert.equal(f.calls,5,'a mismatched identity revoked the memo');
+  f.user.currentUser={handle:'stale'};
+  assert.equal(await f.resolve({verifyOnly:true}),'st-user:switched');
+  for(const status of [401,403,503]){
+    f.server(status);
+    await assert.rejects(f.resolve({verifyOnly:true}),err=>err.code==='image_attempt_account'&&!!err.retryable===(status===503));
+  }
+});
+test('fresh write verification neither consumes nor cancels a concurrent page handshake',async t=>{
+  const f=fixture(t);
+  let release;
+  f.hook(()=>new Promise(done=>{release=done;}));
+  const first=f.resolve();
+  await new Promise(done=>setImmediate(done));
+  f.hook(null);
+  assert.equal(await f.resolve({verifyOnly:true}),'st-user:default-user');
+  release();
+  assert.equal(await first,'st-user:default-user');
+  await f.resolve();
+  assert.equal(f.calls,2);
+});
+
 test('multi-account, unresolved helper, wrong server owner and absent ready host never memoize',async t=>{
   const f=fixture(t);f.user.accountsEnabled=true;await f.resolve();await f.resolve();assert.equal(f.calls,2);
   f.user.accountsEnabled=false;f.user.getCurrentUserHandle=()=>null;await f.resolve();await f.resolve();assert.equal(f.calls,4);

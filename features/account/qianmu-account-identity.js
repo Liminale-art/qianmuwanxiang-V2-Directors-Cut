@@ -24,25 +24,34 @@ export function createImageAccountIdentityResolver({getContext=()=>globalThis.Si
   }
   const hidden=()=>{suspended=true;detach();},shown=()=>{suspended=false;observe();};
   window?.addEventListener?.('pagehide',hidden);window?.addEventListener?.('pageshow',shown);observe();
-  async function resolve({loadUser=()=>import('/scripts/user.js'),fetchImpl=globalThis.fetch,timeoutMs=6000,forceRefresh=false}={}){
+  async function resolve({loadUser=()=>import('/scripts/user.js'),fetchImpl=globalThis.fetch,timeoutMs=6000,forceRefresh=false,verifyOnly=false}={}){
     if(forceRefresh)invalidate();
-    let handle,expired=false,timer;
+    let handle,expired=false,timer,retryable=false;
     const controller=new AbortController();
     const deadline=new Promise(done=>{timer=setTimeout(()=>{expired=true;controller.abort();done(null);},Math.max(100,Math.min(15000,Number(timeoutMs)||6000)));});
     try{
       observe();if(suspended)throw error('account','ST 页面已离开');
-      const user=await Promise.race([Promise.resolve().then(loadUser).catch(()=>null),deadline]);
+      // A write guard always authenticates against the server. A matching
+      // result must not evict other tools' single-account handshake.
+      const user=verifyOnly?null:await Promise.race([Promise.resolve().then(loadUser).catch(()=>null),deadline]);
       handle=user?.currentUser?.handle;
       const single=()=>observe()&&user?.accountsEnabled===false&&!user.currentUser&&typeof user.getCurrentUserHandle==='function'&&user.getCurrentUserHandle()==='default-user';
       const reusable=single();
-      if(handle||!reusable||memo&&memo.user!==user||pending&&pending.user!==user){if(memo||pending)invalidate();}
+      if(!verifyOnly&&(handle||!reusable||memo&&memo.user!==user||pending&&pending.user!==user)){if(memo||pending)invalidate();}
       if(!handle&&!expired){
         if(reusable&&memo?.user===user&&memo.fetchImpl===fetchImpl)handle=memo.handle;
         else{
           const token=epoch;
           const request=async()=>{
-            const response=await Promise.race([fetchImpl('/api/users/me',{credentials:'same-origin',cache:'no-store',signal:controller.signal}),deadline]);
+            let response;
+            try{response=await Promise.race([fetchImpl('/api/users/me',{credentials:'same-origin',cache:'no-store',signal:controller.signal}),deadline]);}
+            catch(cause){retryable=cause?.name==='TypeError';throw cause;}
+            retryable=[408,500,502,503,504].includes(response?.status);
             const verified=response?.ok?(await Promise.race([response.json(),deadline]))?.handle:null;
+            if(verifyOnly){
+              if(token!==epoch||expired)throw error('account','ST 账户状态已变化');
+              if(verified!=='default-user'&&(memo||pending))invalidate();
+            }
             if(reusable){
               // observe() inside single() can itself invalidate a replaced
               // host/event source; compare the epoch only after that check.
@@ -63,7 +72,11 @@ export function createImageAccountIdentityResolver({getContext=()=>globalThis.Si
       }
     }catch(_){invalidate();handle=null;/* Never invent an owner on failure. */}
     finally{clearTimeout(timer);}
-    if(!validHandle(handle)||expired||suspended)throw error('account','暂未确认当前 ST 账户，未提交生图，请稍后重试');
+    if(!validHandle(handle)||expired||suspended){
+      const failure=error('account','暂未确认当前 ST 账户，未提交生图，请稍后重试');
+      if(retryable&&!suspended)failure.retryable=true;
+      throw failure;
+    }
     return `st-user:${handle}`;
   }
   return Object.freeze({resolve,invalidate,close(){detach();window?.removeEventListener?.('pagehide',hidden);window?.removeEventListener?.('pageshow',shown);suspended=true;}});
