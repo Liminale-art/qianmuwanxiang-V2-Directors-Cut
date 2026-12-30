@@ -321,5 +321,5 @@ export function carryHeart(heart, cutoff, { continuation = false } = {}) {
     const carried = { ...carryGrowth(value, cutoff, continuation),
         impressions: value.impressions, thoughts: value.thoughts.filter(item => item.floor <= cutoff), events: value.events.filter(item => item.floor <= cutoff),
         eventFloor: Math.min(value.eventFloor, cutoff), thoughtFloor: Math.min(value.thoughtFloor, cutoff) };
-    return carried.base || carried.impressions.length || carried.thoughts.length || carried.events.length ? carried : undefined;
+    return carried.base || carried.selfTraces?.length || carried.impressions.length || carried.thoughts.length || carried.events.length ? carried : undefined;
 }

@@ -127,7 +127,7 @@ export function portableDocument(value) {
     if(Array.isArray(value.observations)&&value.observations.length)result.observations=validateObservations(value.observations);
     // Only the evidence, never permission to send a new character card.
     if(value.growthLimit!==undefined)result.growthLimit=value.growthLimit;
-    if(value.heart?.base)result.heart=growthFields(value.heart);
+    if(value.heart?.selfTraces)result.heart=growthFields(value.heart);
     // Validate cross-entry identity without retaining compatibility/runtime extras.
     validateDocument({...result,operations:[],receipts:{}});
     return result;

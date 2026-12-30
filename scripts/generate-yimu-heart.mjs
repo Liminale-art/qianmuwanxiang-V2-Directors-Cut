@@ -12,7 +12,7 @@ export async function renderHeartThemes(root = new URL('../yimu/', import.meta.u
     const themes = [];
     // 各套主题共用的日期筛选与转义（heart/shared.css、heart/shared.js）并进每一份页面：每份页面仍是独立完整的一页。
     const read = async name => (await readFile(new URL(`heart/${name}`, root), 'utf8')).replace(/\r\n/g, '\n');
-    const css = await read('shared.css'), js = await read('shared.js');
+    const css = await read('shared.css'), js = [await read('shared.js'), await read('growth.js')].join('\n');
     for (const theme of HEART_THEME_SOURCES) {
         const source = await read(theme.file);
         if (!source.includes(SHARED_CSS) || !source.includes(SHARED_JS)) throw new Error(`${theme.file} 缺少共用部分的占位`);

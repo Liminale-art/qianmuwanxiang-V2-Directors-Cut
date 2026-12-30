@@ -22,7 +22,7 @@ import { mountDayView } from './day-view.mjs';
 import { mountLetterView } from './letter-view.mjs';
 import { mountRecollectView } from './recollect-view.mjs';
 import { memoryWarmth, FADING, SUNKEN } from './decay.mjs';
-import { GROWTH_DEFAULT, GROWTH_MAX, validGrowthLimit } from './growth-contract.mjs';
+import { GROWTH_DEFAULT, GROWTH_MAX, protectedTrace, validGrowthLimit } from './growth-contract.mjs';
 import { sourceRanges } from './budget.mjs';
 
 const SETTINGS = [
@@ -134,7 +134,7 @@ export function shortcutStatus(state = {}) {
     return { tone: 'ready', message: state.busy ? '正在处理' : '正常' };
 }
 
-export function createView({ onAction, connectionApi, letterApi = null, onReadLetter = () => false, journal = null, floors = () => null, document = globalThis.document, saveDelayMs = 300,
+export function createView({ onAction, getGrowthCard, getHeartState, connectionApi, letterApi = null, onReadLetter = () => false, journal = null, floors = () => null, document = globalThis.document, saveDelayMs = 300,
     onNotice = (message, tone = 'success') => (document.defaultView?.toastr || globalThis.toastr)?.[tone]?.(message) } = {}) {
     const el = (tag, className, text) => {
         const node = document.createElement(tag);
@@ -208,7 +208,8 @@ export function createView({ onAction, connectionApi, letterApi = null, onReadLe
     backButton.hidden = true;
     const closeButton = iconButton('关闭忆幕', 'close', () => close(), 'ym-close');
     // 心迹与观察日记的入口：面板右上角、关闭按钮前的一支羽毛笔。点开就是全屏的独立页面（自带两套主题，不跟随忆幕的主题）。
-    const heart = mountHeartView({ document, getFloors: floors, getState: () => state, onAction: (type, payload) => dispatch(type, payload), onNotice });
+    const heart = mountHeartView({ document, getFloors: floors, getGrowthCard, getState: getHeartState || (() => state),
+        onAction: (type, payload) => type === 'heartGrowth' ? onAction(type, payload) : dispatch(type, payload), onNotice });
     const heartEntry = iconButton('心迹与心间存照', 'loveletter', () => heart.enter(), 'ym-heart-entry');
     const headerActions = el('div', 'ym-actions ym-header-actions');
     const letterEntry = iconButton('来信', 'mail', () => showLetters(), 'ym-letter-entry'); letterEntry.hidden = true;
@@ -486,7 +487,12 @@ export function createView({ onAction, connectionApi, letterApi = null, onReadLe
         const count = doc.heart?.selfTraces?.length ?? 0;
         const payload = { value, expectedRevision, errorPage: 'settings' };
         if (count > value) {
-            if (!document.defaultView?.confirm?.(`只保留最近记录的 ${value} 条自我痕迹？较早的 ${count - value} 条将被删除，无法撤销。`)) return updateControls();
+            const keep = doc.heart.selfTraces.filter(protectedTrace).length;
+            if (keep > value) {
+                localError = `有 ${keep} 条手写、手改或已否决的记录，上限至少要留 ${keep} 条。`;
+                localErrorPage = 'settings'; updateStatus(); return updateControls();
+            }
+            if (!document.defaultView?.confirm?.(`保留 ${value} 条自我痕迹？手写、手改和已否决的记录会保留，较早的 ${count - value} 条自动摘录将被删除，无法撤销。`)) return updateControls();
             payload.trimRevision = doc.revision;
         }
         void dispatch('growthLimit', payload, growthLimit);

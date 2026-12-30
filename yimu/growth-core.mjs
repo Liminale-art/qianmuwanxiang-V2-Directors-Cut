@@ -1,5 +1,5 @@
-import { fingerprintText, sceneDate, shownFloor, storyDateText, sourceMatches } from './contract.mjs';
-import { comparison } from './growth-contract.mjs';
+import { effectiveSettings, fingerprintMessages, fingerprintText, sceneDate, shownFloor, storyDateText, sourceMatches } from './contract.mjs';
+import { comparison, GROWTH_DEFAULT, protectedTrace } from './growth-contract.mjs';
 import { filterContextText } from './context-filter.mjs';
 
 export const COMPARE_PROMPT = '「起初的他」以角色卡原文为准，保留其中的条件、例外和看似矛盾的地方，不要概括人设。只从已发生的正文里摘下他在什么情境、面对谁、说了什么或做了什么。相似处境下的不同反应和照旧的反应都可以记。不要归纳性格、贴标签、评判成长或偏移，也不要预言、建议或规定他以后怎样做。没有恰当的对照就留空。';
@@ -57,6 +57,49 @@ export function growthLog(result) {
     return rows.join('\n\n') || '这一段没有可记的对比。';
 }
 
+// Only the private heart frame gets the original card and the user's notes.
+// No inference, real-world timestamp or model classification is needed here.
+export async function growthPage(state, fields) {
+    const { document: doc, snapshot } = state;
+    const messages = snapshot.messages || [], items = doc.heart?.selfTraces || [];
+    const enabled = Boolean(doc.enabled && doc.growth);
+    const raw = key => typeof fields?.[key] === 'string' ? fields[key] : '';
+    const description = raw('description'), personality = raw('personality');
+    let ask, hashes;
+    if (items.length) {
+        try {
+            [ask, hashes] = await Promise.all([growthAsk(fields, snapshot.name), fingerprintMessages(messages)]);
+        } catch { /* Unverifiable evidence stays readable. */ }
+    }
+    const rules = effectiveSettings(doc, state.defaults).contextRules;
+    const summaries = new Map();
+    for (const row of items.length ? doc.entries : []) {
+        if (row.kind !== 'summary' || row.origin || row.replacedBy || row.status === 'deleted') continue;
+        const reason = row.candidate || row.conflicts?.length ? '切片待定' : row.edited ? '切片已改'
+            : row.status === 'excluded' ? '切片已屏蔽' : row.status !== 'active' || !sourceMatches(row.source, hashes)
+                || state.invalidSourceIds?.includes(row.id) ? '出处已变' : '';
+        summaries.set(row.source.end, { start: row.source.start, reason });
+    }
+    function sourceNote(item) {
+        if (item.inherited) return '前篇';
+        if (!hashes) return '出处未核对';
+        if (hashes[item.floor - 1] !== item.hash) return '出处已变';
+        if (item.own) return '';
+        if (!ask) return '缺少原设';
+        if (item.card !== ask.fingerprint) return '旧版角色卡';
+        const summary = summaries.get(item.observedAt);
+        if (item.detached || !summary || item.floor < summary.start) return '原切片已替换';
+        if (!ask.contains(item.point) || !quoted(item, messages, rules)) return '出处已变';
+        return summary.reason;
+    }
+    const rows = [...items].sort((a, b) => Number(!!b.inherited) - Number(!!a.inherited) || a.floor - b.floor || a.at - b.at)
+        .map(item => ({ id: item.id, floor: shownFloor(item.floor), date: item.edit?.date ?? item.date,
+            text: item.edit?.text ?? item.text, own: !!item.own, rejected: !!item.rejected, note: sourceNote(item),
+            ...(item.edit ? { original: item.text, originalDate: item.date } : {}) }));
+    const full = items.filter(protectedTrace).length >= (doc.growthLimit ?? GROWTH_DEFAULT);
+    return { enabled, full, description, personality, rows, revision: doc.revision };
+}
+
 // Only use selected, still valid local summaries. Present the two occasions
 // in story order; never pass the model's direction, inferred motives or labels.
 export function growthContext(doc, ask, selected, messages, hashes, rules) {
@@ -69,7 +112,7 @@ export function growthContext(doc, ask, selected, messages, hashes, rules) {
     }
     const rows = doc.heart.selfTraces.filter(item => {
         const source = sources.get(item.observedAt);
-        return source && !item.inherited && item.floor >= source.start && hashes[item.floor - 1] === item.hash
+        return source && !protectedTrace(item) && !item.detached && !item.inherited && item.floor >= source.start && hashes[item.floor - 1] === item.hash
             && item.card === ask.fingerprint && ask.contains(item.point) && quoted(item, messages, rules);
     }).sort((a, b) => b.floor - a.floor);
     const shift = rows.find(item => item.dir === 'shift');

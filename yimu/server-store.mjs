@@ -639,6 +639,10 @@ export function createYimuStore({hostCwd = process.cwd(), io = fs, lockTimeoutMs
                 if (current.value.movedTo) fail('moved', '该聊天已改名，请重新打开当前聊天');
                 // A new file cannot claim an unverified chat path. Existing manual notes remain editable when originals go missing.
                 if (!current.fingerprint) await requireSource(ctx, binding);
+                if (operation.type === 'heartGrowth' && operation.action === 'add') {
+                    const {floor, hash} = operation;
+                    await requireSource(ctx, binding, {start: floor, end: floor, hashes: [hash]});
+                }
                 // 同一个锚点只核一次（一次带入上百条独立记忆时，它们共用一个锚点）。
                 const checkedPlacements = new Set();
                 for (const entry of result.document.entries) if (entry.kind === 'manual' && entry.placement) {
@@ -835,7 +839,7 @@ export function createYimuStore({hostCwd = process.cwd(), io = fs, lockTimeoutMs
             let value = null, updated = 0;
             try { ({ value } = await readFile(ctx, name, contract.validateDocument, () => null)); updated = Math.round(Number((await io.stat(path.join(ctx.folder, name))).mtimeMs)); } catch { continue; }
             if (!value || value.movedTo || value.binding?.integrity !== integrity) continue;
-            if (!value.entries.some(entry => entry.status !== 'deleted') && !hasHeart(value.heart)) continue;
+            if (!value.entries.some(entry => entry.status !== 'deleted') && !hasHeart(value.heart) && !value.heart?.selfTraces?.length) continue;
             if (!found || updated > found.updated) found = { value, updated };
         }
         if (!found) return {copied: false, missing: true};

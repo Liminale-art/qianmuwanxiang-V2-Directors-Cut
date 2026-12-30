@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { applyOperation, createDocument, validateDocument } from '../yimu/contract.mjs';
 import { carryHeart } from '../yimu/heart-contract.mjs';
 import { fingerprintMessages } from '../yimu/contract.mjs';
-import { growthAsk, growthContext, growthLog, readGrowth } from '../yimu/growth-core.mjs';
+import { growthAsk, growthPage, growthContext, growthLog, readGrowth } from '../yimu/growth-core.mjs';
 import { portableDocument, restoreBackupDocument } from '../yimu/backup-contract.mjs';
 import { mergeBackupDocument } from '../yimu/backup-merge.mjs';
-import { heartData, heartExportHtml } from '../yimu/heart-view.mjs';
+import { heartEmpty, heartData, heartExportHtml } from '../yimu/heart-view.mjs';
 import { HEART_THEMES } from '../yimu/heart-themes.mjs';
 
 const binding = { avatar: 'Actor.png', file: 'story', integrity: 'key-story' };
@@ -102,7 +102,8 @@ test('年轮 is private to the memory file; a shared heart page and loose cleanu
     assert.equal(change(start(), {id: 'html', type: 'heartImport', heart: doc.heart}).heart.base, undefined);
     assert.deepEqual(change(doc, {id: 'loose', type: 'heartClear', scope: 'loose'}).heart, doc.heart);
     assert.deepEqual(change(doc, {id: 'old', type: 'purge', scope: 'traces', expectedRevision: doc.revision}).heart, doc.heart);
-    assert.equal(change(doc, {id: 'clear', type: 'heartClear'}).heart.base, undefined);
+    assert.throws(() => change(doc, {id:'clear', type:'heartClear', expectedRevision:0}), /年轮资料已变化/);
+    assert.equal(change(doc, {id: 'clear', type: 'heartClear', expectedRevision:doc.revision}).heart.base, undefined);
     const purged = change(doc, {id: 'all', type: 'purge', scope: 'all', expectedRevision: doc.revision});
     assert.equal(purged.heart, undefined);
     assert.equal(purged.growth, true);
@@ -197,4 +198,109 @@ test('年轮 pairs a different reaction with an exception from another day befor
     assert.doesNotMatch(context(doc.entries), /暂时让朋友接手|拒绝伙计代管/);
     assert.match(context(doc.entries.slice(1)), /拒绝伙计代管[\s\S]*把钥匙交给朋友/);
     assert.doesNotMatch(context(doc.entries.slice(1)), /拒绝生人代管/);
+});
+
+const decision = (doc, action, values = {}) => change(doc, {
+    type: 'heartGrowth', id: action + doc.revision, action, expectedRevision: doc.revision,
+    itemId: 'first_0', at: 42, ...values,
+});
+const handwritten = {floor: 2, hash: 'b'.repeat(64), text: '我的手记', date: '初三'};
+const redo = (doc, items = [keep]) => {
+    const op = add();
+    return change(doc, { ...op, id: 'redo' + doc.revision, type: 'redo', entryId: 'first',
+        expectedRevision: doc.entries[0].revision, growth: { ...op.growth, items } });
+};
+
+test('年轮 corrections and vetoes stay on the evidence across regenerated ids and omitted or repeated quotes', () => {
+    const initial = change(start(), add());
+    const edited = decision(initial, 'edit', {text: '自己的读法', date: '初八'});
+    const rejected = decision(edited, 'reject');
+    const omitted = redo(rejected, []);
+    assert.equal(omitted.heart.selfTraces[0].detached, true);
+    const updated = redo(omitted, [keep, {...keep, dir:'shift'}]);
+    const [row] = updated.heart.selfTraces;
+    assert.equal(updated.heart.selfTraces.length, 1);
+    assert.equal(row.id, 'first_0');
+    assert.equal(row.detached, undefined);
+    assert.equal(row.rejected, true);
+    assert.equal(row.edit.text, '自己的读法');
+    assert.equal(row.text, keep.text);
+    const restored = decision(updated, 'restore');
+    assert.equal(restored.heart.selfTraces[0].edit.date, '初八');
+    assert.deepEqual(decision(restored, 'undo').heart.selfTraces, initial.heart.selfTraces);
+    const other = redo(rejected, [{...keep, text:'另一个片段'}]);
+    assert.equal(other.heart.selfTraces.length, 2);
+    assert.equal(other.heart.selfTraces.at(-1).rejected, undefined);
+    assert.throws(() => decision(rejected, 'restore', {expectedRevision: initial.revision}), /已变化/);
+    assert.throws(() => decision(rejected, 'remove'), /出处/);
+    assert.throws(() => decision(initial, 'edit', {text:' '}), /出处/);
+    assert.throws(() => decision(initial, 'edit', {text:'甲'.repeat(601)}), /出处/);
+    const inherited = carryHeart(rejected.heart, 2, {continuation:true});
+    assert.deepEqual(change({...start(),heart:inherited},add('new')).heart.selfTraces.map(x=>!!x.rejected),[true,false]);
+});
+
+test('年轮 handwritten notes can precede the first summary, survive a private backup and never reach the share page', () => {
+    const doc = decision(start(), 'add', handwritten);
+    const item = doc.heart.selfTraces[0], itemId = item.id;
+    assert.ok(heartEmpty({document: createDocument(binding)}));
+    assert.ok(!heartEmpty({document: start()}));
+    assert.ok(!heartEmpty({document: {heart: doc.heart}}));
+    assert.equal(carryHeart(doc.heart, 1), undefined);
+    assert.equal(carryHeart(doc.heart, 2, {continuation:true}).selfTraces[0].inherited, true);
+    const restored = restoreBackupDocument(portableDocument(doc), {binding, mappings:{source_0:binding}}).document;
+    assert.equal(restored.growth, undefined);
+    assert.deepEqual(restored.heart, doc.heart);
+    const updated = decision(doc,'edit',{itemId, text:'改过的手记'});
+    const merged = mergeBackupDocument(updated, restored, {operationId:'merge', packageId:'old'}).document;
+    assert.deepEqual(merged.heart,updated.heart);
+    assert.deepEqual(decision(updated, 'undo', {itemId}).heart, doc.heart);
+    for (const theme of HEART_THEMES) {
+        const html = heartExportHtml(theme, {...heartData({document:updated}),growth:{description:'未公开原设'}}, updated.heart);
+        assert.doesNotMatch(html, /我的手记|改过的手记|未公开原设|selfTraces/);
+    }
+    assert.equal(decision(updated, 'remove', {itemId}).heart.selfTraces.length, 0);
+    assert.throws(() => decision(doc,'reject',{itemId}), /出处/);
+    assert.throws(() => decision(doc,'add',{...handwritten,floor:0}), /出处/);
+    assert.throws(() => decision({...doc,growth:false},'add',handwritten), /开启年轮/);
+});
+
+test('年轮 protects decisions at capacity and refuses reductions that would erase them', () => {
+    const rejected = decision(change(start(),add()), 'reject');
+    const doc = decision(rejected,'add',handwritten);
+    const trim = value => change(doc,{id:'trim',type:'growthLimit',value,trimRevision:doc.revision,expectedRevision:doc.configRevision});
+    assert.throws(()=>trim(1),/手写/);
+    const two = trim(2);
+    const capped = change(two,{...add('later',3),expectedEpoch:two.epoch});
+    assert.deepEqual(capped.heart.selfTraces,two.heart.selfTraces);
+    assert.throws(()=>decision(capped,'add',handwritten),/上限/);
+    const next = decision(capped,'restore');
+    const more = change(next,{...add('latest',5),expectedEpoch:next.epoch});
+    assert.deepEqual(more.heart.selfTraces.map(row=>row.text),['我的手记',keep.text]);
+});
+
+test('年轮 private view keeps the raw card, distinguishes sources and omits every assessment, including during an edit', async () => {
+    const fields = {description:'  不交钥匙\n{{char}} <i>原设</i>  ',personality:'\t夜里不眠。'};
+    const messages = [{mes:keep.text},{mes:'朋友来时他把钥匙交了出去'}], hashes = await fingerprintMessages(messages);
+    const ask = await growthAsk(fields,'守库人'), op = add();
+    op.entry.source.hashes=hashes; op.growth.base={card:ask.fingerprint,at:1};
+    op.growth.items[0].dir='shift';
+    const doc = {...change(start(),op),growthInject:true};
+    const page = (document,card=fields,source=messages) => growthPage({document,snapshot:{name:'守库人',messages:source}},card);
+    const data = await page(doc);
+    assert.equal(data.description,fields.description);
+    assert.equal(data.personality,fields.personality);
+    assert.equal(data.rows[0].date,'');
+    assert.equal(data.rows[0].floor,0);
+    assert.equal(data.rows[0].note,'');
+    assert.doesNotMatch(JSON.stringify(data),/shift|keep|point|aware|cause|原设仅供/);
+    assert.equal((await page(doc,{...fields, personality:'另一版'})).rows[0].note,'旧版角色卡');
+    assert.equal((await page(doc,fields,[messages[0]])).rows[0].note,'出处已变');
+    assert.equal((await page({...doc, entries:[{...doc.entries[0],candidate:{}}]})).rows[0].note,'切片待定');
+    const context = current => growthContext(current,ask,current.entries,messages,hashes);
+    const edited = decision(doc,'edit',{text:'我的补充'});
+    assert.equal((await page(edited)).rows[0].original,keep.text);
+    assert.ok(context(doc)); assert.equal(context(edited),'');
+    assert.equal(context(decision(doc,'reject')),'');
+    assert.equal(context(decision(redo(edited,[]),'undo')),'');
+    assert.equal(context(decision(edited,'undo')),context(doc));
 });

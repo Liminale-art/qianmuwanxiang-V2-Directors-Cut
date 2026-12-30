@@ -1,4 +1,4 @@
-import { SERVICE_VERSION, DEFAULTS, shownFloor, bindingKey, effectiveSettings, fingerprintMessages, sourceMatches, parseObservations, sceneDate } from './contract.mjs';
+import { SERVICE_VERSION, DEFAULTS, shownFloor, bindingKey, effectiveSettings, fingerprintMessages, sourceMatches, parseObservations, sceneDate, storyDateText } from './contract.mjs';
 import { createVectorIndex } from './vector-index.mjs';
 import { vectorIdentity } from './vector-contract.mjs';
 import { semanticCandidates, buildPlan, inspectSources, nextBatch, autoProgress, parseSummary, summaryPrompt, planManualRange, manualBatchFloors, initialRangePreview, estimateTokens, hiddenFloorsFor, autoBacklog, BACKLOG_ASK_FLOORS, fillPlan, sourceRows, observationProtocol } from './core.mjs';
@@ -1577,6 +1577,23 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             notice(added > 0 ? `已并入 ${added} 条` : '这份里的内容都已经有了', 'success');
             return true;
         }
+        if (type === 'heartGrowth') {
+            if (payload.scope !== key) throw new Error('聊天已切换，请回到原聊天核对');
+            const { action, itemId, expectedRevision, text, date, floor } = payload;
+            const op = { id: id(), type, action, expectedRevision, itemId, at: Date.now() };
+            if (action === 'edit' || action === 'add') {
+                if (typeof text !== 'string' || !text.trim() || [...text.trim()].length > 600) throw new Error('请填写 1–600 字的经历');
+                if (typeof date !== 'string' || date.trim().length > 60) throw new Error('故事日期请写在 60 字以内');
+                op.text = text.trim(); op.date = storyDateText(date);
+            }
+            if (action === 'add') {
+                if (!Number.isSafeInteger(floor) || floor < 1 || !snapshot.messages[floor - 1]) throw new Error('这一层已不在，请核对楼层');
+                op.floor = floor;
+                [op.hash] = await fingerprintMessages([snapshot.messages[floor - 1]]);
+            }
+            await change(binding, op);
+            return true;
+        }
         if (type === 'heartRemove') {
             await change(binding, { id: id(), type: 'heartRemove', kind: payload.kind, itemId: payload.itemId, at: Date.now() });
             return true;
@@ -1595,7 +1612,9 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         }
         if (type === 'heartClear') {
             const loose = payload.scope === 'loose';
-            await change(binding, { id: id(), type: 'heartClear', at: Date.now(), ...(loose ? { scope: 'loose' } : {}) });
+            if (!loose && payload.chat && payload.chat !== key) throw new Error('聊天已切换，请回到原聊天核对');
+            await change(binding, { id: id(), type: 'heartClear', at: Date.now(),
+                ...(loose ? { scope: 'loose' } : { expectedRevision: payload.expectedRevision ?? doc.revision }) });
             notice(loose ? '印象已清空' : '已清空', 'success');
             return true;
         }

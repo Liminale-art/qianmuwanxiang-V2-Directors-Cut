@@ -30,7 +30,7 @@ export function boot() {
         if (view.isOpen?.() === false) { pending = { ...shown, ui }; view.heart?.update(); return; }
         pending = null; view.render({ ...shown, ui });
     };
-    const view = createView({ connectionApi: host.connectionApi, letterApi: host.letterApi, onReadLetter: id => letters?.read(id), journal, onNotice: notify, floors: onUpdate => host.floors(onUpdate), onAction: async (type, payload) => {
+    const view = createView({ getGrowthCard: host.growthCard, getHeartState: () => controller.state, connectionApi: host.connectionApi, letterApi: host.letterApi, onReadLetter: id => letters?.read(id), journal, onNotice: notify, floors: onUpdate => host.floors(onUpdate), onAction: async (type, payload) => {
         if (type !== 'uiSettings') return controller.action(type, payload);
         const ctx = globalThis.SillyTavern.getContext();
         if (!ctx.extensionSettings || typeof ctx.saveSettingsDebounced !== 'function') throw new Error('当前 ST 尚不能保存界面设置，请稍后重试。');

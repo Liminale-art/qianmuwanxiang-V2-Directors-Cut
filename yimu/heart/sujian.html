@@ -130,6 +130,17 @@ body { padding-top: calc(42px + var(--ym-safe-top, 0px)); }
 .knot :is(.ym-acts, .ym-rm), .mark :is(.ym-acts, .ym-rm) { top: -4px; }
 /* 第一行字长了会钻到笔和叉底下：笔和叉改为靠右浮着，第一行的字绕开它们。 */
 .knot .ym-acts, .mark .ym-acts { position: relative; float: right; margin: 0 0 -8px 6px; }
+/* 年轮沿用朱点和细线 */
+.switch:has([data-growth-nav]:not([hidden])) button { font-size: clamp(24px, 6.6vw, 30px); min-width: 28px; color: var(--ring-muted); }
+.switch:has([data-growth-nav]) button[aria-selected="true"] { color: var(--ink); }
+.switch:has([data-growth-nav]) :is([data-view="heart"], [data-view="growth"])[aria-selected="true"] { color: var(--red); }
+.switch .rule.c::after { left: calc(100% - 7px); }
+body[data-view="growth"] .switch .rule.c::after { opacity: 1; }
+#ym-growth { margin-top: var(--qm-space-4, 16px); }
+.ym-rings { padding-inline: var(--qm-space-2, 8px); }
+.ym-rings .ym-ring { position: relative; padding: 0 0 32px 24px; border-left: 1px solid var(--line); }
+.ym-rings .ym-ring:last-child { border-color: transparent; }
+.ym-ring::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--red); position: absolute; top: 6px; left: -4px; }
 </style>
 </head>
 <body data-view="diary">
@@ -142,6 +153,8 @@ body { padding-top: calc(42px + var(--ym-safe-top, 0px)); }
       <button role="tab" aria-selected="false" data-view="heart">心迹</button>
       <span class="rule b"></span>
       <button role="tab" aria-selected="false" data-view="chron">年表</button>
+      <span class="rule c" data-growth-nav hidden></span>
+      <button role="tab" aria-selected="false" data-view="growth" data-growth-nav hidden>年轮</button>
     </nav>
     <div id="ym-date"></div>
   </div>
@@ -156,11 +169,12 @@ body { padding-top: calc(42px + var(--ym-safe-top, 0px)); }
   </section>
 
   <section id="chron" hidden></section>
+  <section id="growth" hidden><div id="ym-growth"></div></section>
 </div>
 <script>
 /*@@HEART_SHARED_JS@@*/
 const body = document.body, tabs = [...document.querySelectorAll('.switch button')], chips = [...document.querySelectorAll('.chips button')];
-const views = { diary: document.getElementById('diary'), heart: document.getElementById('heart'), chron: document.getElementById('chron') };
+const views = { diary: document.getElementById('diary'), heart: document.getElementById('heart'), chron: document.getElementById('chron'), growth: document.getElementById('growth') };
 const reveal = new IntersectionObserver(entries => { for (const e of entries) if (e.isIntersecting) e.target.classList.add('in'); }, { threshold: .2 });
 let about = 'all';
 function showView(name) {
@@ -306,6 +320,7 @@ function applyAbout() {
 chips.forEach(chip => chip.addEventListener('click', () => { about = chip.dataset.about; applyAbout(); }));
 
 window.yimuPaint = D => {
+  paintGrowth();
   views.diary.innerHTML = (D.impressions.length ? D.impressions.map((it, i) => `<article class="slip${staleClass(it)}"${key('impression', it.id)}><span class="no">${String(i + 1).padStart(2, '0')}</span><span class="who">${it.about}${it.story ? ` · ${it.story}` : ''}</span>${staleNote('impression', it)}
       <p class="say">${it.say}</p><div class="basis"><span class="sure" data-level="${it.sure}">${it.word}</span><span class="days">${Array.from({ length: 6 }, (_, n) => `<i class="${n < it.days.length ? 'on' : ''}"></i>`).join('')}</span>${rm('impression', it.id)}</div>
       <button class="why">依据 · ${it.was ? '改过一次口' : it.days.length + (it.basis === 'notes' ? ' 条印象' : ' 个不同的日子')}</button>

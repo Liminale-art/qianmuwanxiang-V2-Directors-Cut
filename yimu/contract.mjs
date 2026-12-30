@@ -8,7 +8,7 @@ import { normalizeEntryOrder, insertEntryOrder, validatePlacement, validateMemor
 import { DEFAULT_PROMPTS, validatePromptConfig, resolvePromptConfig } from './prompt-settings.mjs';
 import { DEFAULT_CONTEXT_RULES, validateContextRules } from './context-filter.mjs';
 import { validateHeart, applyHeartOperation, HEART_OPERATIONS, citedTraces, emptyHeart } from './heart-contract.mjs';
-import { recordGrowth, validGrowthLimit, GROWTH_MAX } from './growth-contract.mjs';
+import { amendGrowth, recordGrowth, trimGrowth, validGrowthLimit, GROWTH_MAX } from './growth-contract.mjs';
 import { validateVariables, applyVariableOperation, VARIABLE_OPERATIONS, TEMP_FLOORS } from './variable-contract.mjs';
 import { validateRecollect, applyRecollectOperation, RECOLLECT_OPERATIONS, RECOLLECT_KEEP } from './recollect-contract.mjs';
 import { validateDays, applyDayOperation, DAY_OPERATIONS } from './day-contract.mjs';
@@ -19,8 +19,8 @@ export {recallBlockReason, excerptDependenciesValid} from './recall-contract.mjs
 // Shared contract file is copied to both sides. Keep VERSION as the legacy
 // service alias for existing data/tests; UI and packaging use the explicit
 // FRONTEND_VERSION/SERVICE_VERSION names below.
-export const FRONTEND_VERSION = '0.8.126';
-export const SERVICE_VERSION = '0.8.54';
+export const FRONTEND_VERSION = '0.8.127';
+export const SERVICE_VERSION = '0.8.55';
 export const VERSION = SERVICE_VERSION;
 // Floors are 1-based internally and in storage (floor N = messages[N - 1]); ST numbers
 // its messages from #0. Every floor number shown to the user goes through shownFloor so
@@ -479,7 +479,7 @@ export function applyOperation(current, operation, {excerpt = null} = {}) {
             requireThat(validGrowthLimit(op.value), `自我痕迹上限请填 1 到 ${GROWTH_MAX} 的整数`);
             if (doc.heart?.selfTraces?.length > op.value) {
                 requireThat(op.trimRevision === doc.revision, '自我痕迹已变化，请刷新后确认要保留的条数');
-                doc.heart.selfTraces = doc.heart.selfTraces.slice(-op.value);
+                doc.heart.selfTraces = trimGrowth(doc.heart.selfTraces, op.value);
             }
             doc.growthLimit = op.value;
         } else if (op.type === 'autoSummary') {
@@ -539,7 +539,15 @@ export function applyOperation(current, operation, {excerpt = null} = {}) {
             return validateObservation({ ...item, id: `${id}_${index}`.slice(0, 100), at: op.at });
         });
         doc.observations = [...kept, ...added].slice(-OBSERVATION_LIMIT);
+    } else if (op.type === 'heartGrowth') {
+        requireThat(op.expectedRevision === doc.revision, '年轮资料已变化，请先复制草稿，重新打开这一条再核对');
+        if (op.action === 'add') requireThat(doc.enabled && doc.growth, '请先开启年轮');
+        amendGrowth(doc.heart ??= emptyHeart(), op, doc.growthLimit);
+        doc.heart = validateHeart(doc.heart);
     } else if (HEART_OPERATIONS.includes(op.type)) {
+        if (op.type === 'heartClear' && op.scope !== 'loose' && doc.heart?.selfTraces?.length) {
+            requireThat(op.expectedRevision === doc.revision, '年轮资料已变化，请刷新后重新确认清空');
+        }
         applyHeartOperation(doc, op, id);
     } else if (VARIABLE_OPERATIONS.includes(op.type)) {
         applyVariableOperation(doc, op, id);

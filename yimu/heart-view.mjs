@@ -2,6 +2,8 @@
 // 所以不受千幕、忆幕本体主题的影响；左上角退出，右上角换主题，选过的主题记在本机。
 // 记着的主题已经不在了（比如被撤掉的那套），就用排在第一的默认主题。
 // 这里只负责开合、换主题与把数据交给页面；页面长什么样全在 yimu/heart/ 的主题文件里。
+import { bindingKey } from './contract.mjs';
+import { growthPage } from './growth-core.mjs';
 import { HEART_THEMES } from './heart-themes.mjs';
 import { gradeOf, SURE_WORDS, citedTraces } from './heart-contract.mjs';
 import { fillPlan, FILL_BATCH_FLOORS } from './core.mjs';
@@ -80,7 +82,7 @@ export function heartEmpty(state = {}) {
     const document = state.document;
     if (!document || typeof document !== 'object' || state.error) return false;
     const heart = document.heart || {}, has = list => Array.isArray(list) && list.length > 0;
-    return !has(heart.impressions) && !has(heart.thoughts) && !has(heart.events) && !(Array.isArray(document.observations) && document.observations.some(item => !item.used));
+    return !document.growth && !has(heart.selfTraces) && !has(heart.impressions) && !has(heart.thoughts) && !has(heart.events) && !(Array.isArray(document.observations) && document.observations.some(item => !item.used));
 }
 const THOUGHT_LABELS = { you: name => `对${name}`, self: () => '对自己', others: name => `对${name}`, books: name => `读${/[《》]/.test(name) ? name : `《${name}》`}` };
 
@@ -99,7 +101,8 @@ export const HEART_EXPORT_FORMAT = 'yimu-heart';
 /** 把当前主题的页面连同数据做成一份单独的网页：离线能看，日期筛选照常可用；里面带着原始资料，日后可以再导入。 */
 export function heartExportHtml(theme, data, heart = null, { at = Date.now(), film = null } = {}) {
     // This shareable page only includes the three visible sections.
-    if (heart?.base) { heart = { ...heart }; delete heart.base; delete heart.selfTraces; }
+    if (data?.growth) { data = { ...data }; delete data.growth; }
+    if (heart?.base || heart?.selfTraces) { heart = { ...heart }; delete heart.base; delete heart.selfTraces; }
     const payload = JSON.stringify({ format: HEART_EXPORT_FORMAT, version: 1, exportedAt: at, theme: theme.id, data, heart, ...(film?.some(Boolean) ? { film } : {}) }).replace(/</g, '\\u003c');
     const tail = `<script type="application/json" id="yimu-heart-export">${payload}</script>\n<script>document.body.dataset.standalone = '1'; { const saved = JSON.parse(document.getElementById('yimu-heart-export').textContent); if (saved.data.mode) document.documentElement.dataset.mode = saved.data.mode; window.yimuRender(saved.data); if (saved.film) window.yimuFilm?.(saved.film); }</script>\n`;
     const at2 = theme.html.lastIndexOf('</body>');
@@ -130,12 +133,16 @@ function saveFile(name, text, document) {
     setTimeout(() => view.URL.revokeObjectURL(url), 30000);
 }
 
-export function mountHeartView({ document = globalThis.document, storage = globalThis.localStorage ?? null, getState = () => ({}), getFloors = () => null, onAction = async () => false, themes = HEART_THEMES, save = saveFile, onNotice = () => {}, film = createFilmStore() } = {}) {
+export function mountHeartView({ document = globalThis.document, storage = globalThis.localStorage ?? null, getState = () => ({}), getGrowthCard = null, getFloors = () => null, onAction = async () => false, themes = HEART_THEMES, save = saveFile, onNotice = () => {}, film = createFilmStore() } = {}) {
     if (!document?.createElement) throw new TypeError('心迹页缺少文档容器');
     const view = document.defaultView || globalThis;
     let layer = null, frame = null, opened = false, fed = '', floors = null, replay = null, entry = null;
     // 这一次打开的方式（心脏开场打开时才有）：source 取状态、theme 这次用哪套、hidden 先在底下备着、prepare 让页面停在哪一栏（heart／diary）并交出位置
-    let session = {}, prepared = false;
+    let session = {}, prepared = false, ticket = 0, resume = null;
+    function rememberPosition() {
+        const position = frame?.contentWindow?.yimuGrowthPosition?.();
+        resume = position && session.scope ? { scope: session.scope, position } : null;
+    }
     const saved = () => { try { return storage?.getItem(THEME_KEY) || ''; } catch { return ''; } };
     let mode = (() => { try { return heartModeOf(storage?.getItem(MODE_KEY)); } catch { return 'dark'; } })();
     let themeId = themes.some(theme => theme.id === saved()) ? saved() : themes[0].id;
@@ -158,12 +165,40 @@ export function mountHeartView({ document = globalThis.document, storage = globa
         try { const pictures = await film.all(); if (opened && frame === at) at.contentWindow.yimuFilm(pictures); }
         catch (error) { console.warn('[忆幕] 版头的图没取到', error); }
     };
-    const feed = ({ changedOnly = false } = {}) => {
+    const feed = async ({ changedOnly = false } = {}) => {
+        if (!opened || typeof frame?.contentWindow?.yimuRender !== 'function') return;
+        const request = ++ticket, target = frame;
         try {
-            const data = { ...heartData((session.source || getState)(), floors, { fillPer: fillPer() }), mode, ...(replay && heartOpeningBase() ? { opening: true } : {}) }, signature = JSON.stringify(data);
-            if (changedOnly && signature === fed || typeof frame?.contentWindow?.yimuRender !== 'function') return;
+            const state = (session.source || getState)();
+            const data = { ...heartData(state, floors, { fillPer: fillPer() }), mode, ...(replay && heartOpeningBase() ? { opening: true } : {}) };
+            if (getGrowthCard) {
+                const binding = state.snapshot?.binding, scope = binding && bindingKey(binding);
+                if (session.scope && session.scope !== scope) { close(); resume = null; return; }
+                if (scope && state.document?.binding && bindingKey(state.document.binding) === scope) {
+                    session.scope = scope;
+                    const fields = getGrowthCard(binding);
+                    const previous = session.page;
+                    if (!previous || previous.doc !== state.document || previous.snapshot !== state.snapshot
+                        || previous.defaults !== state.defaults || previous.invalid !== state.invalidSourceIds
+                        || previous.description !== fields?.description || previous.personality !== fields?.personality) {
+                        session.page = { doc: state.document, snapshot: state.snapshot, defaults: state.defaults,
+                            invalid: state.invalidSourceIds, description: fields?.description, personality: fields?.personality,
+                            value: growthPage(state, fields) };
+                    }
+                    data.growth = await session.page.value;
+                    if (!opened || target !== frame || request !== ticket) return;
+                    const currentFields = getGrowthCard(binding);
+                    if (fields?.description !== currentFields?.description || fields?.personality !== currentFields?.personality) return feed();
+                }
+            }
+            const signature = JSON.stringify(data);
+            if (changedOnly && signature === fed) return;
             fontFace(); applySafeTop(frame, document);
             frame.contentWindow.yimuRender(data); fed = signature; renders++;
+            if (data.growth && resume) {
+                if (resume.scope === session.scope && !session.prepare) frame.contentWindow.yimuRestoreGrowth?.(resume.position);
+                resume = null;
+            }
             if (session.prepare && !prepared && typeof frame.contentWindow.yimuPrepare === 'function') { prepared = true; frame.contentWindow.yimuPrepare(session.prepare); }
         } catch { /* 页面还没准备好：等它的 load */ }
     };
@@ -199,6 +234,18 @@ export function mountHeartView({ document = globalThis.document, storage = globa
             feed({ changedOnly: true });
         }
         else if (type === 'export') void exportPage();
+        else if (type === 'growth' && session.scope) {
+            const target = frame, { action, itemId, expectedRevision, text, date, floor } = event.data;
+            const payload = { scope: session.scope, action, itemId, expectedRevision, text, date, floor };
+            const finish = message => {
+                if (opened && target === frame) {
+                    target.contentWindow.yimuGrowthResult?.(message);
+                    void feed({ changedOnly: true });
+                }
+            };
+            Promise.resolve().then(() => onAction('heartGrowth', payload))
+                .then(done => finish(done === true ? '' : '未确认保存，请核对后再试'), error => finish(error?.message || '未确认保存，请核对后再试'));
+        }
         else if (type === 'remove') {
             const { kind, id } = event.data;
             if (!REMOVABLE.has(kind) || typeof id !== 'string' || !id) return;
@@ -219,7 +266,8 @@ export function mountHeartView({ document = globalThis.document, storage = globa
         }
         else if (type === 'clear' || type === 'clearLoose') {
             const drawn = renders;
-            Promise.resolve().then(() => onAction('heartClear', type === 'clearLoose' ? { scope: 'loose' } : {}))
+            Promise.resolve().then(() => onAction('heartClear', type === 'clearLoose' ? { scope: 'loose' } :
+                    session.scope ? { expectedRevision: event.data.expectedRevision, chat: session.scope } : {}))
                 .catch(error => { console.warn('[忆幕] 心迹页没有清空', error); return false; })
                 .then(done => { if (done === false) onNotice('没有清空，请再试一次', 'error'); if (opened && renders === drawn) feed(); });
         }
@@ -249,6 +297,7 @@ export function mountHeartView({ document = globalThis.document, storage = globa
                 .then(() => { if (opened) feed(); });
         }
         else if (type === 'theme') {
+            rememberPosition();
             const index = themes.findIndex(theme => theme.id === current().id);
             themeId = themes[(index + 1) % themes.length].id; session = { ...session, theme: '' };
             try { storage?.setItem(THEME_KEY, themeId); } catch { /* 记不下就只在这次生效 */ }
@@ -285,6 +334,7 @@ export function mountHeartView({ document = globalThis.document, storage = globa
     }
     function close() {
         if (!opened) return;
+        rememberPosition();
         opened = false; view.removeEventListener?.('message', onMessage);
         layer?.remove(); layer = null; frame = null; fed = ''; session = {}; prepared = false;
     }

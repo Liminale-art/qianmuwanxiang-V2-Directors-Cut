@@ -24,7 +24,7 @@ const clearButton = (() => {
     const exit = document.getElementById('ym-exit');
     if (!exit || typeof exit.before !== 'function' || typeof document.createElement !== 'function') return null;
     const left = document.createElement('span'), button = document.createElement('button');
-    left.className = 'ymbar-l'; button.type = 'button'; button.id = 'ym-clear'; button.textContent = '清空'; button.setAttribute('aria-label', '清空存照、心迹与年表');
+    left.className = 'ymbar-l'; button.type = 'button'; button.id = 'ym-clear'; button.textContent = '清空'; button.setAttribute('aria-label', '清空存照、心迹、年表与年轮');
     exit.before(left); left.append(exit, button);
     const exportButton = document.getElementById('ym-export');
     if (exportButton) left.append(exportButton);
@@ -34,15 +34,20 @@ let clearTimer = 0;
 const clearDisarm = () => { clearTimeout(clearTimer); if (clearButton?.hasAttribute('data-armed')) { clearButton.removeAttribute('data-armed'); clearButton.textContent = '清空'; } };
 const clearSync = () => {
     if (!clearButton) return; const raw = YM.raw;
-    clearButton.disabled = YM.busyAll || !(raw.impressions.length || raw.loose.length || raw.thoughts.length || raw.events.length);
+    clearButton.disabled = YM.busyAll || !(raw.impressions.length || raw.loose.length || raw.thoughts.length || raw.events.length || raw.growth?.rows.length);
     if (YM.busyAll) clearButton.textContent = '清空中'; else if (clearButton.textContent === '清空中') clearButton.textContent = '清空';
     if (clearButton.disabled && !YM.busyAll) clearDisarm();
 };
 clearButton?.addEventListener('click', event => {
     event.stopPropagation();
-    if (!clearButton.hasAttribute('data-armed')) { clearButton.setAttribute('data-armed', 'true'); clearButton.textContent = '再点清空'; clearTimer = setTimeout(clearDisarm, 4000); return; }
-    clearDisarm(); YM.busyAll = true; busyNow();
-    parent.postMessage({ yimuHeart: 'clear' }, '*');
+    if (YM.raw.growth?.rows.length) {
+        if (!confirm('清空全部存照、心迹、年表和年轮？手写、手改和已否决的记录也会删除，无法撤销。')) return;
+    } else if (!clearButton.hasAttribute('data-armed')) {
+        clearButton.setAttribute('data-armed', 'true'); clearButton.textContent = '再点清空'; clearTimer = setTimeout(clearDisarm, 4000); return;
+    }
+    clearDisarm();
+    YM.busyAll = true; busyNow();
+    parent.postMessage({ yimuHeart: 'clear', expectedRevision: YM.raw.growth?.revision }, '*');
 });
 // 「待凝定的印象」一栏自己的清空（小标题后面）：只清这一栏，同样点一下变「再点清空」。按钮随重画重建，待确认与否记在这里。
 let looseArmed = false, looseTimer = 0;
@@ -138,7 +143,7 @@ function picked(raw) {
     const lists = { impressions: raw.impressions.filter(item => notes(item.at) || (item.stamps || []).some(notes)), thoughts: raw.thoughts.filter(item => notes(item.at)), events: raw.events.filter(item => within(item.at, 'chron')) };
     const totals = {};
     for (const [kind, list] of Object.entries(lists)) { totals[kind] = list.length; YM.rest[kind] = Math.max(0, list.length - YM.limit[kind]); lists[kind] = list.slice(0, YM.limit[kind]); }
-    return { ...raw, ...lists, loose: raw.loose.filter(item => notes(item.at)), totals, period: spanLabel('notes'), chronPeriod: spanLabel('chron') };
+    return { ...raw, growth: undefined, ...lists, loose: raw.loose.filter(item => notes(item.at)), totals, period: spanLabel('notes'), chronPeriod: spanLabel('chron') };
 }
 /** 列表末尾的「更多」：还有没显出来的才有。 */
 const more = kind => YM.rest[kind] > 0 ? `<button type="button" class="ym-more" data-more="${kind}">更多 · 还有 ${YM.rest[kind]} 条</button>` : '';
@@ -386,7 +391,8 @@ function openSheet(kind, id) {
     sheet.querySelector('input, textarea')?.focus();
 }
 function closeSheet() { document.getElementById('ym-sheet')?.remove(); }
-addEventListener('keydown', event => { if (event.key === 'Escape' && document.getElementById('ym-sheet')) { event.stopImmediatePropagation(); closeSheet(); } }, true);
+addEventListener('keydown', event => { if (event.key === 'Escape' && document.getElementById('ym-sheet')) { event.stopImmediatePropagation();
+    if (document.getElementById('ym-sheet').tagName !== 'DIALOG') closeSheet(); } }, true);
 document.addEventListener('click', event => {
     const target = event.target.closest?.('#ym-date button');
     if (!target) { if (YM.open && !event.target.closest?.('.ym-cal')) { YM.open = false; drawDate(); } return; }

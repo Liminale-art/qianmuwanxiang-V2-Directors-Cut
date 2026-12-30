@@ -10,7 +10,7 @@ import {createApi} from '../yimu/client.mjs';
 import {createController} from '../yimu/runtime.mjs';
 import {createJournal} from '../yimu/journal.mjs';
 import {createHost, HEART_PROMPT_KEY} from '../yimu/host.mjs';
-import {createDocument, applyOperation, validateDocument, DEFAULTS, validateSettings, fingerprintMessages} from '../yimu/contract.mjs';
+import {bindingKey, createDocument, applyOperation, validateDocument, DEFAULTS, validateSettings, fingerprintMessages} from '../yimu/contract.mjs';
 import {buildPlan} from '../yimu/core.mjs';
 import {sureOf, mergeHeart, carryHeart, validateHeart} from '../yimu/heart-contract.mjs';
 import {diaryWork, diaryPrompt, parseDiary, thoughtDue, thoughtRequest, takeThought, heartInjection, HEART_TAG} from '../yimu/heart-core.mjs';
@@ -669,4 +669,28 @@ test('年轮 explicitly enables a local story excerpt through the heart slot and
     assert.doesNotMatch(await f.round('normal','后来。'), /yimu_growth/);
     await f.toggle(false);
     assert.equal((await f.read()).growthInject,undefined);
+});
+
+test('年轮 handwriting verifies the live floor on both sides and a stale form cannot replace another write', async t => {
+    const f = await growthFixture(t);
+    await f.toggle(true);
+    const doc = await f.read();
+    const submit = values => f.controller.action('heartGrowth', {action:'add', text:'手写记录', date:'未知', floor:2,
+        scope:bindingKey(binding), expectedRevision:doc.revision, ...values});
+    await assert.rejects(submit({scope:'different'}), /聊天已切换/);
+    await assert.rejects(submit({floor:8}), /核对楼层/);
+    const original = f.context.chat[1].mes;
+    f.context.chat[1].mes = '未保存的另一版';
+    await assert.rejects(submit({}), /来源|变化|原文|楼层/);
+    f.context.chat[1].mes = original;
+    assert.equal(await submit({}), true);
+    const saved = await f.read();
+    const [row] = saved.heart.selfTraces;
+    assert.equal(row.text, '手写记录');
+    assert.equal(row.date, '');
+    assert.equal(row.own, true);
+    await assert.rejects(submit({action:'edit', itemId:row.id, text:'旧页'}), /年轮资料已变化/);
+    assert.deepEqual((await f.read()).heart, saved.heart);
+    assert.equal(await submit({action:'remove',itemId:row.id,expectedRevision:saved.revision}), true);
+    assert.equal((await f.read()).heart.selfTraces.length,0);
 });

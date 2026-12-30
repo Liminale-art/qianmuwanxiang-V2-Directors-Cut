@@ -144,6 +144,18 @@ body { padding-top: calc(42px + var(--ym-safe-top, 0px)); }
 .plate :is(.ym-acts, .ym-rm) { top: 29px; right: 14px; }
 .act :is(.ym-acts, .ym-rm) { top: 10px; right: 10px; }
 .cell :is(.ym-acts, .ym-rm) { top: 8px; }
+/* 年轮以一卷连续的底片记下经历 */
+.jump button { color: var(--ring-muted); min-height: 28px; }
+body[data-view="growth"] #ym-date { display: flex; visibility: hidden; pointer-events: none; position: absolute; }
+body[data-view="growth"] .pin { margin-bottom: var(--date-space, 64px); }
+#growth { min-height: calc(100vh - 100px); scroll-margin-top: calc(60px + var(--ym-safe-top, 0px)); }
+#ym-growth { margin-inline: 22px; }
+.ym-rings { background: var(--cloth); position: relative; padding: 0 12px 0 24px; }
+.ym-rings::before { content: ''; position: absolute; left: 6px; top: 8px; bottom: 8px; width: 5px; background: repeating-linear-gradient(var(--ymd-ink) 0 7px, transparent 7px 15px); opacity: .5; }
+.ym-rings .ym-ring { padding: 20px 8px 20px 4px; border-bottom: 1px solid var(--fold); }
+.ym-rings .ym-ring:last-child { border: none; }
+.ym-rings .ym-ring-meta { color: color-mix(in srgb, var(--edge) 82%, var(--bone)); font: 13px/1.5 var(--label); }
+.ym-rings .ym-ring-text { font: 17px/1.82 var(--serif); }
 </style>
 </head>
 <body>
@@ -156,7 +168,7 @@ body { padding-top: calc(42px + var(--ym-safe-top, 0px)); }
 <input type="file" id="film-file" accept="image/*" hidden>
 <div class="wrap">
   <div class="pin">
-    <nav class="jump" aria-label="版块"><button type="button" data-to="develop" class="on">显影</button><button type="button" data-to="acts">幕间</button><button type="button" data-to="chron">年表</button></nav>
+    <nav class="jump" aria-label="版块"><button type="button" data-to="develop" class="on">显影</button><button type="button" data-to="acts">幕间</button><button type="button" data-to="chron">年表</button><button type="button" data-to="growth" data-growth-nav hidden>年轮</button></nav>
     <div id="ym-date"></div>
   </div>
 
@@ -175,8 +187,9 @@ body { padding-top: calc(42px + var(--ym-safe-top, 0px)); }
   <section id="chron">
     <h2>年 表</h2>
     <div class="sheet" id="sheet"></div>
-    <p class="fin">幕 落</p>
   </section>
+  <section id="growth" data-growth-nav hidden><h2>年 轮</h2><div id="ym-growth"></div></section>
+  <p class="fin">幕 落</p>
 </div>
 <script>
 /*@@HEART_SHARED_JS@@*/
@@ -191,8 +204,13 @@ function pull() {
   for (const act of acts) { const r = act.getBoundingClientRect(), center = r.top + r.height / 2, d = Math.abs(center - h / 2) / (h * .62);
     const open = Math.max(0, Math.min(1, 1.25 - d * 1.25)); act.style.setProperty('--open', (open * open * (3 - 2 * open)).toFixed(3)); }
   let current = 0;
-  sections.forEach((section, index) => { if (section.getBoundingClientRect().top < h * .5) current = index; });
+  sections.forEach((section, index) => { if (!section.hidden && section.getBoundingClientRect().top < Math.max(136, h * .5)) current = index; });
   links.forEach((link, index) => link.classList.toggle('on', index === current));
+  if (links[current].dataset.to === 'growth' && document.body.dataset.view !== 'growth') {
+    const bar = document.getElementById('ym-date');
+    bar.parentElement.style.setProperty('--date-space', bar.offsetHeight + 'px');
+  }
+  document.body.dataset.view = links[current].dataset.to;
   // 滚到年表时日期条换成年表的那一条
   window.yimuLane?.(links[current]?.dataset.to === 'chron' ? 'chron' : 'notes');
 }
@@ -244,6 +262,7 @@ layFilm();
 addEventListener('resize', layFilm);
 
 window.yimuPaint = D => {
+  paintGrowth();
   document.getElementById('names').innerHTML = [D.char, D.user].filter(Boolean).map(name => `<span>${name}</span>`).join('<b>×</b>');
   if (shots.avatar !== (D.avatar || '')) { shots.avatar = D.avatar || ''; drawFilm(); }
   plateHost.innerHTML = '';
