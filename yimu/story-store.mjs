@@ -169,6 +169,7 @@ export function createStoryHandlers({io, context, prepare, exclusive, documentRe
         // 印象整份带走，心迹与年表只带续接点之前的。
         const heart = carryHeart(prepared.document.heart, value.cutoff, { continuation: true });
         if (heart) document.heart = heart;
+        if (prepared.document.growthLimit !== undefined) document.growthLimit = prepared.document.growthLimit;
         // 变量记录带续接点那一刻的样子。
         const variables = carryVariables(prepared.document.variables, value.cutoff);
         if (variables) document.variables = variables;

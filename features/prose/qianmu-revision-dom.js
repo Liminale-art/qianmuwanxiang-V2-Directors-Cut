@@ -30,6 +30,12 @@ export function revisionDOM(prose) {
             return;
         }
         if (node.nodeType !== 1) return;
+        // A paragraph selection can start before our empty indentation or
+        // end after the next gap. They have no source characters. Never skip
+        // actual hidden content or an arbitrary aria-hidden element this way.
+        if (!node.hasChildNodes() && node.matches('span[aria-hidden="true"]')
+            && (node.matches('br[data-sd-prose-break="1"] + span[data-sd-prose-gap="1"]')
+                || node.matches('br[data-sd-prose-break="1"] + span[data-sd-prose-gap="1"] + span[data-sd-prose-indent="1"]'))) return;
         const style = view.getComputedStyle(node);
         if (style.display === 'none' || style.visibility !== 'visible' || Number(style.opacity) === 0) return;
         // Content the source can't be matched to: a selection that starts or

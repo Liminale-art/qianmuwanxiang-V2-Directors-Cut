@@ -431,6 +431,16 @@
     flex: none;
     padding: var(--rev-gap) var(--rev-pad);
 }
+.qm-revision .rev-warning:not([hidden]) {
+    flex: none;
+    margin: 0 var(--rev-pad) var(--qm-space-100);
+    padding: var(--qm-space-100) var(--qm-space-125);
+    border-inline-start: var(--qm-space-025) solid var(--sd-danger, var(--sd-text));
+    background: color-mix(in srgb, var(--sd-danger, var(--sd-text)) 8%, var(--sd-sticky-bg));
+    color: var(--sd-text);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
 .qm-revision .rev-status { flex: 1; margin: 0; color: var(--rev-quiet); overflow-wrap: anywhere; }
 .qm-revision .rev-primary {
     position: relative;

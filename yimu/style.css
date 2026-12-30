@@ -33,6 +33,10 @@
 }
 .ym-dialog[data-ym-mode="dark"] { color-scheme: dark; }
 .ym-dialog[data-ym-mode="light"] { color-scheme: light; }
+/* The classic translucent panel's secondary ink loses contrast on opaque paper. */
+.ym-dialog[data-ym-theme="classic"][data-ym-mode="light"] :is(.ym-nav, .ym-manage) {
+    --ym-muted: color-mix(in srgb, var(--ym-ink) 80%, var(--ym-surface));
+}
 .ym-dialog * { box-sizing: border-box; }
 .ym-dialog :not(:is(svg, svg *, pre, pre *, code, code *, kbd, kbd *, samp, samp *)) { font-family: var(--ym-font) !important; }
 .ym-dialog:not([open]), .ym-dialog [hidden] { display: none !important; }

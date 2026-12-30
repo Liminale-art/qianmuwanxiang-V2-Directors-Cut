@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyOperation, createDocument, validateDocument } from '../yimu/contract.mjs';
 import { carryHeart } from '../yimu/heart-contract.mjs';
-import { growthAsk, growthLog, readGrowth } from '../yimu/growth-core.mjs';
+import { fingerprintMessages } from '../yimu/contract.mjs';
+import { growthAsk, growthContext, growthLog, readGrowth } from '../yimu/growth-core.mjs';
 import { portableDocument, restoreBackupDocument } from '../yimu/backup-contract.mjs';
 import { mergeBackupDocument } from '../yimu/backup-merge.mjs';
 import { heartData, heartExportHtml } from '../yimu/heart-view.mjs';
@@ -55,8 +56,8 @@ test('年轮 derives identity, evidence and story coordinates from the adopted s
 });
 
 test('年轮 never infers a cause, date or awareness from a shift; rejects broken batches without clearing evidence', async () => {
-    const ask = await growthAsk({personality: '有戒心'}, '阿澈');
-    const parse = (value, slices = []) => readGrowth(JSON.stringify(value), ask, {start: 1, end: 2}, slices, 2);
+    const ask = await growthAsk({personality: '有戒心，不交钥匙'}, '阿澈');
+    const parse = (value, slices = []) => readGrowth(JSON.stringify(value), ask, {start: 1, end: 2}, slices, [{mes:'拒绝生人代管，交给初见的人'}], undefined, 2);
     const shift = {...keep, dir: 'shift', text: '交给初见的人', date: '未知'};
     const value = {base: base.text, selves: [shift]};
     const result = parse(value);
@@ -65,8 +66,8 @@ test('年轮 never infers a cause, date or awareness from a shift; rejects broke
     assert.doesNotMatch(growthLog(result), /缘由|意识到|漂移/);
     assert.equal(parse(value, [{source: {start: 1, end: 2}, scenes: [
         {date: '昨日', nature: 'memory'}, {date: '初三', nature: 'present', evidence: {floors: [1]}}]}]).items[0].date, '初三');
-    for (const bad of [{}, {selves: []}, {base: '人'.repeat(301), selves: []}, {...value, selves: [keep, keep, keep]},
-        ...[{floor: 0}, {dir: 'drift'}, {point: ''}, {text: '长'.repeat(41)}, {cause: 3}, {aware: 'true'}].map(p => ({...value, selves: [keep, {...shift, ...p}]}))]) {
+    for (const bad of [{}, {selves: null}, {selves: [{...shift, point: '未写过'}]}, {...value, selves: [keep, keep, keep]},
+        ...[{floor: 0}, {dir: 'drift'}, {point: ''}, {text: '长'.repeat(121)}, {text: '他从此一概信任别人'}, {cause: 3}, {aware: 'true'}].map(p => ({...value, selves: [keep, {...shift, ...p}]}))]) {
         assert.equal(parse(bad), null);
     }
     assert.deepEqual(parse({...value, selves: []}).items, []);
@@ -105,4 +106,95 @@ test('年轮 is private to the memory file; a shared heart page and loose cleanu
     const purged = change(doc, {id: 'all', type: 'purge', scope: 'all', expectedRevision: doc.revision});
     assert.equal(purged.heart, undefined);
     assert.equal(purged.growth, true);
+});
+
+test('年轮 uses both unabridged card fields on every batch, ignores legacy summaries and checks both excerpts', async () => {
+    const fields = {description:'  “旧事”\n' + '话'.repeat(500) + '{{char}}  ', personality:'\t不交钥匙\n'};
+    const first = await growthAsk(fields, '守库人');
+    const ask = await growthAsk(fields, '守库人', {base:{card:first.fingerprint, text:'旧分类'}});
+    assert.deepEqual(JSON.parse(ask.data.slice(ask.data.indexOf('{'))), fields);
+    assert.doesNotMatch(ask.protocol + ask.data, /旧分类|"base"/);
+    assert.doesNotMatch(ask.redact(ask.data), /旧事|话{500}/);
+    assert.equal(ask.matches({...fields, description:fields.description.trim()}), false);
+    const parse = items => readGrowth(JSON.stringify({base:'无效概括', selves:items}), ask, {start:1,end:1}, [],
+        [{mes:'<think>在想什么</think>他拒绝生人代管。'}]);
+    assert.equal(parse([{...keep, text:'在想什么'}]), null);
+    assert.equal(parse([{...keep, point:'突然大度'}]), null);
+    assert.equal(parse([{...keep, text:'他变成了另一个人'}]), null);
+    const result = parse([keep,keep]);
+    assert.equal(result.items.length, 1);
+    assert.equal(result.base.text, undefined);
+    assert.doesNotMatch(growthLog(result), /偏移|照旧|改变|旧分类/);
+});
+
+test('年轮 limits are local, revision-checked and require separate confirmation to trim existing records', () => {
+    const original = change(change(start(), add()), add('next',3));
+    const limit = {id:'limit',type:'growthLimit',value:1, expectedRevision:original.configRevision};
+    for (const value of [0,-1,1.1,'400',3001]) assert.throws(()=>change(original,{...limit,value}),/整数/);
+    assert.throws(()=>change(original,limit),/确认/);
+    assert.throws(()=>change(original,{...limit,trimRevision:0}),/确认/);
+    const doc = change(original,{...limit,trimRevision:original.revision});
+    assert.equal(doc.growthLimit,1);
+    assert.deepEqual(doc.heart.selfTraces.map(x=>x.floor),[3]);
+    assert.equal(original.heart.selfTraces.length,2);
+    assert.throws(()=>change(doc,add('old',5)), /设置已变化/);
+    const next = change(doc,{...add('new',5), expectedEpoch:doc.epoch});
+    assert.deepEqual(next.heart.selfTraces.map(x=>x.floor),[5]);
+    const merge = mergeBackupDocument(next, original, {operationId:'merge',packageId:'old_copy'});
+    assert.deepEqual(merge.document.heart.selfTraces, next.heart.selfTraces);
+    const wide = change(next,{...limit,id:'wide',value:700,expectedRevision:next.configRevision});
+    const enabled = change(wide,{id:'inject',type:'growthInject',value:true,expectedRevision:wide.configRevision});
+    const backup = portableDocument(enabled);
+    assert.equal(backup.growthLimit,700); assert.equal(backup.growthInject,undefined);
+    assert.equal(restoreBackupDocument(backup,{binding,mappings:{source_0:binding}}).document.growthLimit,700);
+    const off = change(enabled,{id:'off',type:'growth',value:false,expectedRevision:enabled.configRevision});
+    assert.equal(off.growthInject,undefined);
+    assert.throws(()=>change(off,{id:'inject2',type:'growthInject',value:true,expectedRevision:off.configRevision}), /开启年轮/);
+});
+
+test('年轮 brings past words in story order without the card, labels, conjecture, stale or inherited evidence', async () => {
+    const ask = await growthAsk({description:'原文标记，不交钥匙'}, '守库人');
+    const messages = [{mes:'拒绝生人代管'},{mes:'朋友来时，他把钥匙交了出去'}];
+    const hashes = await fingerprintMessages(messages);
+    const op = add();
+    op.entry.source.hashes=hashes;
+    op.growth.base={card:ask.fingerprint,at:1};
+    op.growth.items.push({...keep,dir:'shift',text:messages[1].mes, floor:2, cause:'不可外传'});
+    const doc = change(start(),op);
+    const context = (d=doc, rows=d.entries, fingerprints=hashes) => growthContext(d,ask,rows,messages,fingerprints);
+    assert.equal(context(),'');
+    doc.growthInject=true;
+    assert.match(context(), /拒绝生人代管[\s\S]*朋友来时/);
+    assert.doesNotMatch(context(), /原文标记|不交钥匙|不可外传|keep|shift|照旧|偏移/);
+    assert.equal(context(doc,[]),'');
+    for (const change of [{status:'excluded'},{edited:true},{origin:{}},{candidate:{}},{status:'deleted'}])
+        assert.equal(context(doc,[{...doc.entries[0],...change}]),'');
+    assert.equal(context(doc,doc.entries,[hashes[0],'x']),'');
+    const other=structuredClone(doc);
+    other.heart.selfTraces[1].inherited=true;
+    assert.equal(context(other),'');
+    doc.heart.selfTraces[1].card='f'.repeat(64);
+    assert.equal(context(),'');
+});
+
+test('年轮 pairs a different reaction with an exception from another day before a more recent same-day example', async () => {
+    const ask = await growthAsk({personality: '不交钥匙'}, '守库人');
+    const messages = ['他第一次拒绝生人代管。', '他暂时让朋友接手。', '他拒绝伙计代管。', '他把钥匙交给朋友。'].map(mes => ({mes}));
+    const hashes = await fingerprintMessages(messages);
+    let doc = start();
+    for (const startFloor of [1, 3]) {
+        const op = add('day_' + startFloor, startFloor);
+        op.entry.source.hashes = hashes.slice(startFloor - 1, startFloor + 1);
+        op.growth.base = {card: ask.fingerprint, at: 1};
+        op.growth.items = [startFloor, startFloor + 1].map(floor => ({
+            ...keep, floor, text: messages[floor - 1].mes, date: floor <= 2 ? '初三' : '初四', dir: floor % 2 ? 'keep' : 'shift',
+        }));
+        doc = change(doc, op);
+    }
+    doc.growthInject = true;
+    const context = selected => growthContext(doc, ask, selected, messages, hashes);
+    assert.match(context(doc.entries), /拒绝生人代管[\s\S]*把钥匙交给朋友/);
+    assert.doesNotMatch(context(doc.entries), /暂时让朋友接手|拒绝伙计代管/);
+    assert.match(context(doc.entries.slice(1)), /拒绝伙计代管[\s\S]*把钥匙交给朋友/);
+    assert.doesNotMatch(context(doc.entries.slice(1)), /拒绝生人代管/);
 });

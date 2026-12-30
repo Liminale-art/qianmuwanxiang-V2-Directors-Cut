@@ -99,6 +99,9 @@ export function openRevision(options) {
     modes.setAttribute('aria-label', '修订方式');
     const tabs = { edit: action(modes, '改写', () => switchTo('edit')), replace: action(modes, '替换', () => switchTo('replace')) };
     icon(head, 'qm-regular-x', '关闭', requestClose, 'rev-close');
+    const warning = node('div', modal, 'rev-warning');
+    warning.setAttribute('role', 'alert');
+    warning.hidden = true;
     const body = node('div', modal, 'rev-body');
     const panes = { edit: node('div', body, 'rev-pane rev-edit'), replace: node('div', body, 'rev-pane rev-replace') };
     for (const [key, tab] of Object.entries(tabs)) {
@@ -159,7 +162,18 @@ export function openRevision(options) {
     const text = () => revisionText(draft);
     const dirty = () => text() !== current;
     function sync() { if (draft.body !== editor.value) draft = { ...draft, body: editor.value }; }
-    function notice(message) { status.textContent = message || ''; }
+    function notice(message) {
+        status.textContent = message || '';
+        if (!uncertain) { warning.hidden = true; warning.textContent = ''; }
+    }
+    // Native modal dialogs cover the host toast layer. Keep the failure in
+    // the dialog, above the draft and visible even while the editor scrolls.
+    function failed(message, unknown = false) {
+        status.textContent = '';
+        warning.hidden = false;
+        warning.textContent = unknown ? '保存未确认，请先复制草稿，再重新打开聊天核对。'
+            : '未保存。' + message;
+    }
     function remember() {
         if (history.length >= 30) history.shift();
         history.push({ draft, from: editor.selectionStart, to: editor.selectionEnd });
@@ -219,6 +233,7 @@ export function openRevision(options) {
             tab.tabIndex = key === mode ? 0 : -1;
             panes[key].hidden = key !== mode;
         }
+        tabs.replace.disabled = uncertain;
         editor.readOnly = uncertain;
         secondary.hidden = uncertain;
         native.hidden = uncertain || !nativeNeeded;
@@ -268,12 +283,12 @@ export function openRevision(options) {
             && target.name === message.name && target.is_user === message.is_user && target.is_system === message.is_system;
     }
     // Close visually as soon as local checks pass. Keep the draft and the
-    // session alive until the host has taken the write.
+    // session alive until the server copy has also been checked.
     async function save(direct = false) {
         if (busy || uncertain) return;
         if (!direct) sync();
         const next = direct ? revisionText({ ...first, body: '' }) : text();
-        if (!next.trim()) return notice('请至少保留一段正文');
+        if (!next.trim()) return failed('请至少保留一段正文。');
         busy = true;
         typing = false;
         if (!direct) {
@@ -291,12 +306,17 @@ export function openRevision(options) {
                 return current;
             } });
             const { confirmed } = await writing;
-            confirmed.catch(error => options.notify?.('第 ' + floor + ' 层' + (error?.message || '修订保存未确认'), 'warning'));
+            // ST can resolve saveChat even after an HTTP error. Do not
+            // discard the only copy of an edit on that acknowledgement.
+            await confirmed;
             if (closed) return;
             busy = false;
             close(Boolean(bar && takeBack === bar));
         } catch (error) {
-            if (closed) return;
+            if (closed) {
+                if (error?.code === 'unknown') options.notify?.('第 ' + floor + ' 层保存未确认，请重新打开聊天核对', 'warning');
+                return;
+            }
             bar?.();
             if (error?.code === 'cancelled') {
                 close();
@@ -316,9 +336,18 @@ export function openRevision(options) {
                 return;
             }
             if (!modal.open) { options.onReopen?.(); modal.showModal(); }
-            notice(error?.message || '未能保存');
-            if (error?.code === 'unknown') uncertain = true;
-            else if (error?.code === 'native') nativeNeeded = true;
+            discard = false;
+            uncertain = error?.code === 'unknown';
+            if (uncertain) {
+                // Replace can affect text outside the original selection.
+                // Keep the whole draft selectable even without clipboard access.
+                mode = 'edit';
+                fresh = [];
+                load(revisionDraft(next, { start: 0, end: next.length }));
+                frame.scrollTop = 0;
+            }
+            nativeNeeded = error?.code === 'native';
+            failed(error?.message || '草稿已保留，请稍后重试。', uncertain);
         } finally {
             busy = false;
             if (!closed) {
@@ -332,11 +361,14 @@ export function openRevision(options) {
         sync();
         try {
             await win.navigator.clipboard.writeText(text());
+            discard = true;
+            warning.hidden = true;
             notice('草稿已复制');
         } catch {
             switchTo('edit');
             editor.focus({ preventScroll: true });
             editor.select();
+            notice('已选中草稿，请手动复制');
         }
     }
     function openNative() {
@@ -361,7 +393,7 @@ export function openRevision(options) {
     }
 
     function switchTo(next) {
-        if (next === mode || busy) return;
+        if (next === mode || busy || uncertain) return;
         sync();
         typing = false;
         // Words chosen in the editor (or the short passage it opened on)
@@ -444,6 +476,7 @@ export function openRevision(options) {
         render();
     }
     function replaceNow() {
+        if (busy || uncertain) return;
         const chosen = hits.filter(h => picked.has(h));
         if (!chosen.length || composing || replacement === query) return;
         sync();
@@ -490,7 +523,7 @@ export function openRevision(options) {
     }
     function requestClose() {
         if (busy) return;
-        if (uncertain || !dirty() || discard) return close();
+        if (!dirty() || discard) return close();
         discard = true;
         notice('有未保存的修订，再点一次关闭将放弃');
     }

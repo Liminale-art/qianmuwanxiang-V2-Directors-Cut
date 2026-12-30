@@ -237,6 +237,31 @@ test('年轮 is a per-chat switch, restores its value on failure and follows the
     assert.equal(growth.checked, false); assert.equal(growth.disabled, false);
 });
 
+test('年轮 settings keep the limit and injection local, disallow invalid counts and ask before trimming', async t => {
+    const f = fixture(); t.after(() => f.view.destroy());
+    const limit = f.get('自我痕迹上限'), inject = f.get('年轮随记忆带入正文');
+    assert.equal(limit.disabled, true);
+    assert.equal(limit.value, '300');
+    assert.equal(inject.checked, false);
+    const doc = {...f.state.document, enabled:true, growth:true, growthLimit:600, revision:5, configRevision:4,
+        heart:{selfTraces:[{},{}], impressions:[], thoughts:[], events:[]}};
+    f.render({document:doc});
+    const edit = async n => { limit.value=n; limit.emit('input'); limit.emit('change'); await f.flush(); };
+    await edit('3001');
+    assert.equal(f.calls.length,0);
+    assert.equal(limit.value,'600');
+    await edit('');
+    assert.deepEqual(f.calls.pop(), {type:'growthLimit',payload:{value:300,expectedRevision:4,errorPage:'settings'}});
+    f.document.defaultView.confirm = () => false;
+    await edit('1'); assert.equal(f.calls.length,0); assert.equal(limit.value,'600');
+    f.document.defaultView.confirm = () => true;
+    await edit('1'); assert.equal(f.calls.pop().payload.trimRevision,5);
+    inject.checked = true; inject.emit('change'); await f.flush();
+    assert.deepEqual(f.calls.pop(), {type:'growthInject',payload:{value:true,errorPage:'settings'}});
+    f.render({document:doc,manualJob:{done:0,total:1}});
+    assert.ok(limit.disabled && inject.disabled);
+});
+
 test('overview uses the 导览 label and memory page exposes bounded live summary output', t => {
     const f = fixture(); t.after(() => f.view.destroy());
     assert.ok(f.get('导览'));
@@ -1435,7 +1460,7 @@ test('the paired update notice is visible in settings without leaking a memory n
     view.render(state({document:{...state().document,entries:[entry({candidate:{text:'新稿'}})]},status:'两版记忆，请确认采用哪一版'}));
     d.get('设置').click();const notice=d.document.querySelector('.ym-status');assert.equal(notice.hidden,true);
     d.document.querySelector('.ym-version-tag').click();await d.flush();
-    assert.equal(notice.hidden,false);assert.equal(notice.textContent,'忆幕前端 v0.8.125 随千幕一起更新：在 ST 里更新千幕即可；服务端有变更时，设置页会提示用后端更新命令补齐。');assert.equal(requests.length,0);assert.deepEqual(actions,[]);
+    assert.equal(notice.hidden,false);assert.equal(notice.textContent,'忆幕前端 v0.8.126 随千幕一起更新：在 ST 里更新千幕即可；服务端有变更时，设置页会提示用后端更新命令补齐。');assert.equal(requests.length,0);assert.deepEqual(actions,[]);
     d.get('记忆').click();assert.equal(notice.hidden,true);d.get('设置').click();assert.equal(notice.hidden,false);
     view.render(state({document:{...state().document,entries:[entry({candidate:{text:'新稿'}})]},status:'两版记忆，请确认采用哪一版'}));
     assert.equal(notice.hidden,true);assert.doesNotMatch(notice.textContent,/两版/);
@@ -1568,7 +1593,7 @@ test('standalone manifest and styles stay within Yimu and include narrow-screen 
     const pkg = JSON.parse(await readFile(new URL('package.json', root), 'utf8'));
     const css = await readFile(new URL('style.css', root), 'utf8');
     assert.equal(manifest.generate_interceptor, 'yimuGenerationInterceptor');
-    assert.equal(manifest.js, `loader.mjs?v=${manifest.version}`); assert.equal(manifest.css, undefined, "样式表由入口按选中的那一份挂上"); assert.equal(manifest.version, '0.8.125'); assert.equal(pkg.version, '0.8.53');
+    assert.equal(manifest.js, `loader.mjs?v=${manifest.version}`); assert.equal(manifest.css, undefined, "样式表由入口按选中的那一份挂上"); assert.equal(manifest.version, '0.8.126'); assert.equal(pkg.version, '0.8.54');
     assert.match(css, /max-width: 480px/); assert.match(css, /100dvh/); assert.match(css, /overflow-wrap: anywhere/); assert.match(css, /prefers-reduced-motion/);
     assert.doesNotMatch(css, /(?:^|\n)(?:body|html|#chat|#send_form)\s*[{,]/);
     assert.match(css, /url\('\.\/logo\.svg'\)/);

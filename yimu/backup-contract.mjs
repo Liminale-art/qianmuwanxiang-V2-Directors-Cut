@@ -126,6 +126,7 @@ export function portableDocument(value) {
     const archived=companionArchive(value);if(archived.length)result.archivedCompanion=archived;
     if(Array.isArray(value.observations)&&value.observations.length)result.observations=validateObservations(value.observations);
     // Only the evidence, never permission to send a new character card.
+    if(value.growthLimit!==undefined)result.growthLimit=value.growthLimit;
     if(value.heart?.base)result.heart=growthFields(value.heart);
     // Validate cross-entry identity without retaining compatibility/runtime extras.
     validateDocument({...result,operations:[],receipts:{}});
@@ -240,6 +241,7 @@ export function restoreBackupDocument(value,{binding,mappings={}}={}) {
     document.entryOrder=[...portable.entryOrder];
     if(portable.archivedCompanion)document.archivedCompanion=structuredClone(portable.archivedCompanion);
     if(portable.observations)document.observations=structuredClone(portable.observations);
+    if(portable.growthLimit!==undefined)document.growthLimit=portable.growthLimit;
     if(portable.heart)document.heart=structuredClone(portable.heart);
     return {document:validateDocument(document),warnings};
 }

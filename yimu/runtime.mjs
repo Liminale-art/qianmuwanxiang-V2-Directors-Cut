@@ -728,7 +728,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 let recollect = batch.redo || recollectEvery(settings) ? null : recollectAsk(settings, people, jobDocument, { span: batch.end - batch.start + 1 });
                 const currentCard = () => host.growthCard?.(binding);
                 const compare = jobDocument.growth === true && equalBinding(live?.binding, binding);
-                let growth = compare ? await growthAsk(currentCard(), snapshot.name, jobDocument.heart) : null;
+                let growth = compare ? await growthAsk(currentCard(), snapshot.name) : null;
                 let growthNote = jobDocument.growth && !growth ? '未取得当前角色的描述或性格，本次未记录。' : '';
                 let prompt = summaryPrompt(snapshot.messages, batch, settings, { previousContext, names, chronicle, recollect, growth });
                 // A large card must not displace existing summary material or cause extra requests.
@@ -775,7 +775,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                     if (!equalBinding(after?.binding, binding) || !growth.matches(currentCard())) {
                         growthNote = '聊天或角色卡已变化，本次未记录。';
                     } else {
-                        compared = readGrowth(response, growth, batch, slices);
+                        compared = readGrowth(response, growth, batch, slices, snapshot.messages, settings.contextRules);
                         if (!compared) growthNote = '未收到有效对比，已保留原记录。';
                     }
                 }
@@ -1671,8 +1671,9 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         let operation = { id: id() };
         if (type === 'enable') {
             operation = { ...operation, type, enabled: payload.enabled, expectedRevision: payload.expectedRevision ?? doc.configRevision, range: payload.range };
-        } else if (type === 'growth') {
-            operation = { ...operation, type, value: payload.value, expectedRevision: doc.configRevision };
+        } else if (['growth', 'growthLimit', 'growthInject'].includes(type)) {
+            operation = { ...operation, type, value: payload.value, expectedRevision: payload.expectedRevision ?? doc.configRevision,
+                ...(type === 'growthLimit' && payload.trimRevision != null ? { trimRevision: payload.trimRevision } : {}) };
         } else if (type === 'autoSummary' || type === 'history') {
             operation = { ...operation, type, expectedRevision: payload.expectedRevision ?? doc.configRevision,
                 ...(type === 'autoSummary' ? { value: payload.value, range: payload.initialRange } : { range: payload.range }) };
@@ -1862,14 +1863,17 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             };
             // 不传 countTokens：ST 的分词器对 OpenAI 类连接要发网络请求，而这是每轮生成前都要跑的路径。
             // 记忆块大小用 estimateTokens 估算即可（只用于记忆调阅里显示「约多少 token」）。
-            const plan = await buildPlan(doc, defaults, snapshot, { type, semanticScores: host.connectionApi?.vectorChatOff?.(doc.binding) ? null : semanticScores, rerankScores, recalledAt: recallAtMap(snapshot.binding) });
+            const growth = doc.growth && doc.growthInject && doc.heart?.selfTraces?.length && ['', 'normal', 'swipe', 'regenerate'].includes(type || '')
+                ? await growthAsk(host.growthCard?.(doc.binding), snapshot.name) : null;
+            const plan = await buildPlan(doc, defaults, snapshot, { type, growth, semanticScores: host.connectionApi?.vectorChatOff?.(doc.binding) ? null : semanticScores, rerankScores, recalledAt: recallAtMap(snapshot.binding) });
             if (ticket !== generation || disposed || !state.document?.enabled || localStops.has(bindingKey(doc.binding)) || state.document?.epoch !== doc.epoch) return;
             if (type !== 'quiet') { rememberCandidates(doc.binding, plan.candidates); emit(); }
             // 隐藏不在这里做：ST 已按当前聊天装配好本轮消息，此刻再改聊天会让两边对不上，本轮反而丢掉记忆。
             // 隐藏统一在总结完成后与刷新时应用（见 syncHidden），下一轮装配时自然生效。
             const result = host.prepare(coreChat, plan, snapshot, type);
             // prepare 会先清注入槽，所以心迹的那一段放在它之后。后台静默生成不带。
-            if (type !== 'quiet') offerHeartRound(doc, defaults, snapshot, type, ticket);
+            if (type !== 'quiet') offerHeartRound(doc, defaults, snapshot, type, ticket,
+                plan.growthText && growth?.matches(host.growthCard?.(doc.binding)) ? plan.growthText : '');
             if (result.prepared) { prepared = { session: result.session, generation: ticket, binding: clone(doc.binding), revision: doc.revision, defaultsRevision: defaults.revision, epoch: doc.epoch, semantic: plan.semantic === true, semanticNote: plan.semantic === true ? '' : semanticNote, rerank: plan.rerank === true, rerankNote: plan.rerank === true ? '' : rerankNote, scores: plan.scores || {},
                 foreignIds: plan.entries.filter(entry => entry.origin).map(entry => entry.id) };
                 // 保底：把记忆写入持久注入槽，由 ST 烘焙进本轮 payload。若最终请求边界无法安全
@@ -1893,7 +1897,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
 
     // 心迹页与正文的两处接点，都走独立的注入槽：开了注入时带上出场的人的印象与一则心迹；
     // 到了该写心迹的时候，向主模型要一则（回复落定后由 finishThought 摘走）。
-    function offerHeartRound(doc, defaults, snapshot, type, ticket) {
+    function offerHeartRound(doc, defaults, snapshot, type, ticket, growthText) {
         if (typeof host.offerHeart !== 'function') return;
         try {
             const settings = effectiveSettings(doc, defaults), names = { char: String(snapshot.name || '').trim(), user: String(snapshot.userName || '').trim() };
@@ -1909,7 +1913,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             const askVariables = byMain ? variableRequest(doc, settings, snapshot, type) : '';
             const varState = varDue && !byMain ? variableState(doc, settings, snapshot, type) : '';
             const askedVariables = Boolean(askVariables) && askVariables.includes(`<${VARIABLE_TAG}>`);
-            const text = [carried.text, recalled.text, letterInjection(doc, { char: names.char, user: names.user || '用户' }, snapshot.messages.length), ask, askImpressions, askVariables || varState].filter(Boolean).join('\n\n');
+            const text = [carried.text, growthText, recalled.text, letterInjection(doc, { char: names.char, user: names.user || '用户' }, snapshot.messages.length), ask, askImpressions, askVariables || varState].filter(Boolean).join('\n\n');
             // 状态与要求都没有（还没记着什么、又不由主模型写）也要在回复落定后去记一次。
             if (!text) { if (varDue && !byMain) thoughtAsk = { binding: clone(snapshot.binding), floor: snapshot.messages.length + (type === 'swipe' ? 0 : 1), names, generation: ticket, thought: false, impressions: false, notes: [], variables: false, variablesByYimu: true }; return; }
             if (!host.offerHeart(text)) return;

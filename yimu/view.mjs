@@ -22,6 +22,7 @@ import { mountDayView } from './day-view.mjs';
 import { mountLetterView } from './letter-view.mjs';
 import { mountRecollectView } from './recollect-view.mjs';
 import { memoryWarmth, FADING, SUNKEN } from './decay.mjs';
+import { GROWTH_DEFAULT, GROWTH_MAX, validGrowthLimit } from './growth-contract.mjs';
 import { sourceRanges } from './budget.mjs';
 
 const SETTINGS = [
@@ -453,6 +454,43 @@ export function createView({ onAction, connectionApi, letterApi = null, onReadLe
     growthRow.append(field(growthLabel, growth));
     settingGroups.get('thoughtInject').append(growthRow);
     growth.addEventListener('change', () => dispatch('growth', { value: growth.checked, errorPage: 'settings' }, growth));
+    const growthLimit = el('input'), growthInject = el('input', 'ym-switch');
+    growthLimit.type = 'number';
+    growthLimit.min = '1'; growthLimit.max = String(GROWTH_MAX); growthLimit.step = '1';
+    growthLimit.placeholder = String(GROWTH_DEFAULT);
+    growthInject.type = 'checkbox';
+    for (const [control, label, kind] of [[growthLimit, '自我痕迹上限', 'numeric'], [growthInject, '年轮随记忆带入正文', 'boolean']]) {
+        const row = el('div', 'ym-setting-row ym-setting-' + kind);
+        control.setAttribute('aria-label', label);
+        row.append(field(label, control));
+        settingGroups.get('thoughtInject').append(row);
+    }
+    growthInject.addEventListener('change', () => dispatch('growthInject', { value: growthInject.checked, errorPage: 'settings' }, growthInject));
+    let limitEdit = null;
+    growthLimit.addEventListener('input', () => { limitEdit ??= state.document?.configRevision ?? 0; });
+    growthLimit.addEventListener('keydown', event => {
+        if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); growthLimit.blur(); }
+    });
+    growthLimit.addEventListener('change', () => {
+        const doc = state.document;
+        const expectedRevision = limitEdit ?? doc?.configRevision ?? 0;
+        limitEdit = null;
+        if (!doc || growthLimit.disabled) return updateControls();
+        const value = growthLimit.value.trim() === '' ? GROWTH_DEFAULT : Number(growthLimit.value);
+        if (growthLimit.validity?.badInput || !validGrowthLimit(value)) {
+            localError = `自我痕迹上限请填 1 到 ${GROWTH_MAX} 的整数`; localErrorPage = 'settings';
+            updateStatus(); updateControls(); return;
+        }
+        localError = ''; updateStatus();
+        if (value === (doc.growthLimit ?? GROWTH_DEFAULT)) return updateControls();
+        const count = doc.heart?.selfTraces?.length ?? 0;
+        const payload = { value, expectedRevision, errorPage: 'settings' };
+        if (count > value) {
+            if (!document.defaultView?.confirm?.(`只保留最近记录的 ${value} 条自我痕迹？较早的 ${count - value} 条将被删除，无法撤销。`)) return updateControls();
+            payload.trimRevision = doc.revision;
+        }
+        void dispatch('growthLimit', payload, growthLimit);
+    });
     async function saveChangedSettings() {
         clearTimeout(settingsTimer); settingsTimer = null;
         if (destroyed || settingsSaving || settingsSaveFailed || !state.document || !settingDraft.size) return;
@@ -889,6 +927,10 @@ export function createView({ onAction, connectionApi, letterApi = null, onReadLe
         automatic.disabled = !available || !enabled.checked || Boolean(manualJob);
         growth.checked = state.document?.growth === true;
         growth.disabled = !available || (!enabled.checked && !growth.checked) || Boolean(manualJob || state.busy || pendingButtons.has(growth));
+        const growthBusy = growth.disabled || !growth.checked || !enabled.checked || pendingButtons.has(growthInject) || pendingButtons.has(growthLimit);
+        growthLimit.disabled = growthInject.disabled = growthBusy;
+        growthInject.checked = growth.checked && state.document?.growthInject === true;
+        if (limitEdit === null && !pendingButtons.has(growthLimit)) growthLimit.value = String(state.document?.growthLimit ?? GROWTH_DEFAULT);
         // Older chats enabled before this version may still lack a starting point; switching
         // automatic summary on again records it (nothing is written without that click).
         automatic.title = manualJob ? '手动总结进行中，暂停或完成后可切换自动总结'
@@ -1428,7 +1470,7 @@ export function createView({ onAction, connectionApi, letterApi = null, onReadLe
         state = nextState || {};
         const key = JSON.stringify(state.snapshot?.binding || null);
         if (key !== scopeKey) {
-            scopeKey = key; scopeGeneration++;
+            scopeKey = key; scopeGeneration++; limitEdit = null;
             for (const item of cards.values()) item.node.remove();
             cards.clear(); edits.clear(); groups.clear(); settingDraft.clear(); settingsDraftRevision = null; settingsSaveFailed = false;
             clearTimeout(settingsTimer); settingsTimer = null;

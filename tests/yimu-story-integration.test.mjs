@@ -37,12 +37,14 @@ test('full isolated story loop uses real client routes, server creation, native-
     const api = createApi({fetcher, headers: () => ({})});
     await api.change(binding, {id: 'enable', type: 'enable', expectedRevision: 0, enabled: true, range: {start: 1, end: 12, total: 12}});
     await api.change(binding, {id: 'growth', type: 'growth', expectedRevision: 1, value: true});
-    await api.change(binding, {id: 'memory', type: 'append', expectedEpoch: 2,
+    await api.change(binding, {id: 'limit', type: 'growthLimit', expectedRevision: 2, value: 700});
+    await api.change(binding, {id: 'inject', type: 'growthInject', expectedRevision: 3, value: true});
+    await api.change(binding, {id: 'memory', type: 'append', expectedEpoch: 4,
         growth: {base: {text: '守约。', card: 'a'.repeat(64), at: 1}, at: 2, items: [{point: '守约', dir: 'keep', text: '按时赴约', floor: 1}]},
         entry: {id: 'early', kind: 'summary', text: '前七层的有效约定。', source: {start: 1, end: 7, hashes: (await fingerprintMessages(messages)).slice(0, 7)}}});
     const allHashes=await fingerprintMessages(messages);
     await api.change(binding,{id:'note',type:'append',entry:{id:'note',kind:'manual',text:'自定义约定同样保留',placement:{binding,fromFloor:1,hash:allHashes[0]}}});
-    await api.change(binding,{id:'suppressed',type:'append',expectedEpoch:2,entry:{id:'suppressed',kind:'summary',text:'屏蔽的片段不能注入',source:{start:8,end:9,hashes:allHashes.slice(7,9)}}});
+    await api.change(binding,{id:'suppressed',type:'append',expectedEpoch:4,entry:{id:'suppressed',kind:'summary',text:'屏蔽的片段不能注入',source:{start:8,end:9,hashes:allHashes.slice(7,9)}}});
     await api.change(binding,{id:'suppress',type:'entry',entryId:'suppressed',expectedRevision:1,action:'exclude'});
     let opens = 0;
     const context = {groupId: null, characterId: 0, characters: [{name: 'Actor', avatar: binding.avatar}], chatId: 'source', chatMetadata: metadata,
@@ -64,6 +66,8 @@ test('full isolated story loop uses real client routes, server creation, native-
     assert.deepEqual(context.chat.map(item => item.mes), messages.slice(7).map(item => item.mes));
     assert.equal(controller.state.document.enabled, true);
     assert.equal(controller.state.document.growth, undefined);
+    assert.equal(controller.state.document.growthInject, undefined);
+    assert.equal(controller.state.document.growthLimit, 700);
     assert.equal(controller.state.document.heart.selfTraces[0].inherited, true);
     assert.equal(controller.state.document.entries[0].originVerified, true);
     assert.ok(controller.state.document.entries.some(entry=>entry.text==='前七层的有效约定。'&&entry.status==='active'));
@@ -87,7 +91,7 @@ test('full isolated story loop uses real client routes, server creation, native-
     // invalidate the stage itself, not only the now-hidden manual children.
     const hashes=await fingerprintMessages(messages);
     for(const [entryId,floor]of[['custom-a',2],['custom-b',3]])await api.change(binding,{id:`add-${entryId}`,type:'append',entry:{id:entryId,kind:'manual',text:`人工背景 ${entryId}`,placement:{binding,fromFloor:floor,hash:hashes[floor-1]}}});
-    await api.change(binding,{id:'custom-stage',type:'append',expectedEpoch:2,expectedDefaultsRevision:0,entry:{id:'manual-stage',kind:'stage',text:'人工阶段不能越过最后核验',source:{parents:[{id:'custom-a',revision:1},{id:'custom-b',revision:1}]}}});
+    await api.change(binding,{id:'custom-stage',type:'append',expectedEpoch:4,expectedDefaultsRevision:0,entry:{id:'manual-stage',kind:'stage',text:'人工阶段不能越过最后核验',source:{parents:[{id:'custom-a',revision:1},{id:'custom-b',revision:1}]}}});
     const nextPlan=await api.planStory(binding,{cutoff:12}),nextStory=await api.createStory(binding,{id:'manual-branch',planId:nextPlan.planId,mode:nextPlan.mode,cutoff:nextPlan.cutoff,manualChoices:[],boundarySummaries:[]});
     await context.openCharacterChat(nextStory.binding.file);await controller.refresh();
     const inheritedStage=controller.state.document.entries.find(entry=>entry.kind==='stage');assert.ok(inheritedStage);assert.deepEqual(inheritedStage.source.ranges,[]);

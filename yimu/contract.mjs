@@ -8,7 +8,7 @@ import { normalizeEntryOrder, insertEntryOrder, validatePlacement, validateMemor
 import { DEFAULT_PROMPTS, validatePromptConfig, resolvePromptConfig } from './prompt-settings.mjs';
 import { DEFAULT_CONTEXT_RULES, validateContextRules } from './context-filter.mjs';
 import { validateHeart, applyHeartOperation, HEART_OPERATIONS, citedTraces, emptyHeart } from './heart-contract.mjs';
-import { recordGrowth } from './growth-contract.mjs';
+import { recordGrowth, validGrowthLimit, GROWTH_MAX } from './growth-contract.mjs';
 import { validateVariables, applyVariableOperation, VARIABLE_OPERATIONS, TEMP_FLOORS } from './variable-contract.mjs';
 import { validateRecollect, applyRecollectOperation, RECOLLECT_OPERATIONS, RECOLLECT_KEEP } from './recollect-contract.mjs';
 import { validateDays, applyDayOperation, DAY_OPERATIONS } from './day-contract.mjs';
@@ -19,8 +19,8 @@ export {recallBlockReason, excerptDependenciesValid} from './recall-contract.mjs
 // Shared contract file is copied to both sides. Keep VERSION as the legacy
 // service alias for existing data/tests; UI and packaging use the explicit
 // FRONTEND_VERSION/SERVICE_VERSION names below.
-export const FRONTEND_VERSION = '0.8.125';
-export const SERVICE_VERSION = '0.8.53';
+export const FRONTEND_VERSION = '0.8.126';
+export const SERVICE_VERSION = '0.8.54';
 export const VERSION = SERVICE_VERSION;
 // Floors are 1-based internally and in storage (floor N = messages[N - 1]); ST numbers
 // its messages from #0. Every floor number shown to the user goes through shownFloor so
@@ -198,6 +198,8 @@ export function validateDocument(raw) {
     requireThat([1, 2, 3, 4, 5, 6, 7, SCHEMA].includes(raw?.schema) && Number.isSafeInteger(raw.revision) && raw.revision >= 0 && Number.isSafeInteger(raw.epoch) && raw.epoch >= 0 && Number.isSafeInteger(raw.configRevision) && raw.configRevision >= 0 && typeof raw.enabled === 'boolean' && Array.isArray(raw.entries) && Array.isArray(raw.operations), '忆幕资料格式损坏，已停止写入');
     if (raw.schema !== SCHEMA) raw = {...clone(raw), schema: SCHEMA, autoSummary: raw.schema < 6 ? raw.enabled : raw.autoSummary};
     requireThat(typeof raw.autoSummary === 'boolean', '自动总结状态无效');
+    if (raw.growthLimit !== undefined) requireThat(validGrowthLimit(raw.growthLimit), '年轮痕迹上限无效');
+    if (raw.growthInject !== undefined) requireThat(typeof raw.growthInject === 'boolean', '年轮带入状态无效');
     if (raw.growth !== undefined) requireThat(typeof raw.growth === 'boolean', '年轮记录状态无效');
     raw = clone(raw);
     normalizeBinding(raw.binding); validateSettings(raw.settings);
@@ -459,7 +461,7 @@ export function applyOperation(current, operation, {excerpt = null} = {}) {
         }
     } else if (op.type === 'companion') {
         applyCompanionOperation(doc, op);
-    } else if (['enable', 'autoSummary', 'growth', 'history', 'settings'].includes(op.type)) {
+    } else if (['enable', 'autoSummary', 'growth', 'growthLimit', 'growthInject', 'history', 'settings'].includes(op.type)) {
         requireThat(op.expectedRevision === doc.configRevision, '此聊天设置已在另一设备修改，请刷新后再试');
         if (op.type === 'enable') {
             requireThat(typeof op.enabled === 'boolean', '启用状态无效');
@@ -468,6 +470,18 @@ export function applyOperation(current, operation, {excerpt = null} = {}) {
         } else if (op.type === 'growth') {
             requireThat(typeof op.value === 'boolean' && (!op.value || doc.enabled), '请先启用忆幕');
             doc.growth = op.value;
+            if (!op.value) delete doc.growthInject;
+        } else if (op.type === 'growthInject') {
+            requireThat(typeof op.value === 'boolean' && (!op.value || doc.enabled && doc.growth), '请先开启年轮');
+            doc.growthInject = op.value;
+        } else if (op.type === 'growthLimit') {
+            requireThat(doc.enabled && doc.growth, '请先开启年轮');
+            requireThat(validGrowthLimit(op.value), `自我痕迹上限请填 1 到 ${GROWTH_MAX} 的整数`);
+            if (doc.heart?.selfTraces?.length > op.value) {
+                requireThat(op.trimRevision === doc.revision, '自我痕迹已变化，请刷新后确认要保留的条数');
+                doc.heart.selfTraces = doc.heart.selfTraces.slice(-op.value);
+            }
+            doc.growthLimit = op.value;
         } else if (op.type === 'autoSummary') {
             requireThat(typeof op.value === 'boolean', '自动总结状态无效');
             requireThat(!op.value || doc.enabled, '请先启用忆幕');
@@ -511,7 +525,7 @@ export function applyOperation(current, operation, {excerpt = null} = {}) {
             edited: value.kind === 'manual',
             history: [], conflicts: [], candidate: null });
         insertEntryOrder(doc, value, Object.hasOwn(op, 'afterId') ? op.afterId : op.entry.afterId);
-        if (op.growth && doc.growth && value.kind === 'summary') recordGrowth(doc.heart ??= emptyHeart(), op.growth, value.source, id);
+        if (op.growth && doc.growth && value.kind === 'summary') recordGrowth(doc.heart ??= emptyHeart(), op.growth, value.source, id, doc.growthLimit);
     } else if (op.type === 'observe') {
         // 记下一批痕迹。同一段楼层重新总结时，旧的那批痕迹由新的一批替换，不会越记越多。
         requireThat(Array.isArray(op.items) && op.items.length <= OBSERVATION_BATCH, '痕迹数量无效');
@@ -619,7 +633,7 @@ export function applyOperation(current, operation, {excerpt = null} = {}) {
             entry.candidate = { id, ...values }; entry.revision++;
         } else if (op.type === 'redo') {
             revise(entry, { ...values, candidate: null });
-            if (op.growth && doc.growth && entry.kind === 'summary' && entry.status === 'active') recordGrowth(doc.heart ??= emptyHeart(), op.growth, entry.source, id);
+            if (op.growth && doc.growth && entry.kind === 'summary' && entry.status === 'active') recordGrowth(doc.heart ??= emptyHeart(), op.growth, entry.source, id, doc.growthLimit);
         }
         else {
             switch (op.action) {

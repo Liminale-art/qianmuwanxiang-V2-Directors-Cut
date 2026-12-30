@@ -140,7 +140,7 @@ export function mergeBackupDocument(current, incoming, {operationId, packageId} 
         if (extra.length) document.observations = [...(document.observations || []), ...structuredClone(extra)].slice(-OBSERVATION_LIMIT);
     }
     // 印象、心迹与年表同样按标识并进来。
-    if (imported.heart) document.heart = mergeHeart(document.heart, imported.heart);
+    if (imported.heart) document.heart = mergeHeart(document.heart, imported.heart, document.growthLimit);
     // 变量记录：同一项以当前这份为准，只补上没有的。
     if (imported.variables) { const merged = mergeVariables(document.variables, imported.variables); if (merged) document.variables = merged; }
     if (imported.recollect) { const merged = mergeRecollect(document.recollect, imported.recollect); if (merged) document.recollect = merged; }

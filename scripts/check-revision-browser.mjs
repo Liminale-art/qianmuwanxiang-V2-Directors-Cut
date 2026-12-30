@@ -167,6 +167,29 @@ try {
     assert.equal(await entry.evaluate(e => e.nextElementSibling?.matches('.qm-collection-star')), true, 'the entry sits right before the heart');
     await snap('entry', '.mes_buttons');
 
+    // Layout inserts two empty nodes after a soft break. Touch handles
+    // can include either edge, even with an inline quote in the paragraph.
+    for (const reverse of [false, true]) {
+        await page.evaluate(reverse => {
+            const text = '守门人只答了句「请进」，才侧身让客。';
+            const row = ctx.chat[1];
+            row.mes = row.swipes[1] = '开头。\n' + text + '\n末尾。';
+            window.disk = structuredClone([{chat_metadata:{}}, ...ctx.chat]);
+            const gap = '<br data-sd-prose-break="1"><span data-sd-prose-gap="1" aria-hidden="true"></span><span data-sd-prose-indent="1" aria-hidden="true"></span>';
+            const box = document.querySelector('.mes_text');
+            box.innerHTML = '<p>开头。' + gap + '\n守门人只答了句<q>「请进」</q>，才侧身让客。' + gap + '\n末尾。</p>';
+            const p = box.firstChild, start = 2, end = p.childNodes.length - 1;
+            getSelection().setBaseAndExtent(p, reverse ? end : start, p, reverse ? start : end);
+        }, reverse);
+        await chip.locator('[data-action="delete"]').click();
+        await confirmed();
+        assert.equal(await dialog.count(), 0);
+        assert.deepEqual(await page.evaluate(() => disk[2].swipes), ['另一页', '开头。\n末尾。']);
+        await press('撤销本次修订');
+        await dismissed();
+        await reset();
+    }
+
     // The chip holds 修订 and 收藏; 收藏 keeps the selected words at once.
     await choose([0, 0, 0], [0, 0, 3]);
     await chip.waitFor();
@@ -263,7 +286,7 @@ try {
     await viaChip([0,0,0], [0,0,3]);
     await textbox.fill('城里的');
     await press('保存');
-    await page.getByText(/未能核对聊天/).waitFor();
+    await page.getByRole('alert').filter({hasText:/未保存.*未能核对聊天/}).waitFor();
     assert.equal(await textbox.inputValue(), '城里的');
     assert.deepEqual(await page.evaluate(() => window.events), []);
     await page.keyboard.press('Escape'); await press('关闭');
@@ -533,17 +556,34 @@ try {
     await press('保存');
     await page.getByText(/保存未确认/).waitFor();
     await snap('unknown');
+    assert.equal(await textbox.isVisible(), true);
+    const locked = page.getByRole('tab', { name: '替换', exact: true });
+    assert.equal(await locked.isDisabled(), true);
+    await page.getByRole('tab', { name: '改写', exact: true }).press('ArrowRight');
+    assert.equal(await textbox.isVisible(), true);
+    const whole = '城外的风停了。\n**青禾**收好信，青禾站在檐下。\n<!--南枝-->\n远处传来一声呼唤，青禾回了头。';
+    assert.equal(await textbox.inputValue(), whole);
+    await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {configurable: true, value: undefined}));
+    await press('复制草稿');
+    assert.equal(await selected(), whole);
+    await page.evaluate(() => { delete navigator.clipboard; });
     assert.equal(await textbox.evaluate(e => e.readOnly), true);
     assert.equal(await page.getByRole('button', { name: '复制草稿', exact: true }).count(), 1);
     await press('关闭');
+    await press('关闭');
     await reset();
-    // A save the host skipped silently: the panel has closed, the read-back reports it.
+    // ST may swallow a failed request. Only read-back releases the draft.
     await page.evaluate(() => { window.fail = 'skip'; });
     await viaChip([1, 1, 0], [1, 1, 3]);
     await textbox.fill('收起信');
     await press('保存');
-    await saved();
-    await page.waitForFunction(() => window.events.some(e => /保存未确认/.test(e)));
+    await page.getByRole('alert').filter({hasText:/保存未确认/}).waitFor();
+    assert.equal(await textbox.inputValue(), (await page.evaluate(() => raw)).replace(/\r/g, '').replace('收好信', '收起信'));
+    assert.equal(await textbox.evaluate(e => e.readOnly), true);
+    assert.equal(await undoBar.count(), 0);
+    assert.equal(await page.evaluate(() => events.filter(x => x === 'save').length), 1);
+    await press('关闭');
+    await press('关闭');
     await page.evaluate(() => { window.fail = false; });
     await reset();
 
@@ -584,7 +624,14 @@ try {
             await snap([theme, mode, 'chip'].join('-'), '#chat');
             await chipRevise.click();
             await textbox.waitFor();
-            for (const screen of ['edit', 'replace']) {
+            for (const screen of ['edit', 'replace', 'failure']) {
+                if (screen === 'failure') {
+                    await tab('改写');
+                    await textbox.fill('修订草稿');
+                    readFailures.push(403);
+                    await press('保存');
+                    await page.getByRole('alert').filter({hasText:/未保存/}).waitFor();
+                }
                 if (screen === 'replace') {
                     await tab('替换');
                     await page.getByLabel('查找').fill('南枝');
@@ -602,6 +649,7 @@ try {
                     if (measure) results.push({ name, ...await page.evaluate('(' + audit + ')("dialog.qm-revision")') });
                 }
             }
+            await press('关闭');
             await press('关闭');
             await page.emulateMedia({reducedMotion:'no-preference'});
             await cut(3);

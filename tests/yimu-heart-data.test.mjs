@@ -242,7 +242,7 @@ async function fixture(t) {
 
 async function growthFixture(t) {
     const f = await fixture(t);
-    const card = Object.assign(f.context.characters[0], {description: '看守库房【仅卡片】', personality: '对生人戒备', scenario: '不发送的场景'});
+    const card = Object.assign(f.context.characters[0], {description: '看守库房【仅卡片】', personality: '对生人戒备，不轻易交出钥匙。', scenario: '不发送的场景'});
     f.context.getCharacterCardFields = () => { throw new Error('不可展开宏和人设'); };
     f.context.chat[1].mes = '他拒绝把钥匙交给陌生人。';
     f.context.chat[3].mes = '两人共患难后，他把钥匙交给了朋友。';
@@ -261,11 +261,11 @@ async function growthFixture(t) {
     return {...f, card, run, toggle: value => f.controller.action('growth', {value}), log: () => f.journal.list()[0]};
 }
 
-test('年轮 follows the summary request only by opt-in, reuses the baseline, and never injects a judgment', async t => {
+test('年轮 follows the summary request only by opt-in, uses the full card every time, and never injects a judgment', async t => {
     const f = await growthFixture(t);
     const base = '戒心重，钥匙自己保管。', point = '不轻易交出钥匙';
     const keep = {floor: 2, point, dir: 'keep', text: '拒绝把钥匙交给陌生人'};
-    const shift = {floor: 4, point, dir: 'shift', text: '把钥匙交给朋友', cause: '两人曾共患难', date: '二月初十', aware: true};
+    const shift = {floor: 4, point, dir: 'shift', text: '两人共患难后，他把钥匙交给了朋友。', cause: '两人曾共患难', date: '二月初十', aware: true};
     const off = await f.run(1, 2, {base, selves: [keep]});
     assert.equal(off.heart?.base, undefined);
     assert.doesNotMatch(f.sent[0], /仅卡片|selves|年轮/);
@@ -276,17 +276,19 @@ test('年轮 follows the summary request only by opt-in, reuses the baseline, an
     assert.match(f.sent[1], /仅卡片/);
     assert.match(f.sent[1], /对生人戒备/);
     assert.doesNotMatch(f.sent[1], /不发送的场景/);
-    assert.equal(doc.heart.base.text, base);
+    assert.equal(doc.heart.base.text, undefined);
+    assert.doesNotMatch(f.sent[1], /"base"/);
     assert.deepEqual(doc.heart.selfTraces.map(row => [row.floor, row.dir, row.observedAt]), [[2,'keep',2],[4,'shift',4]]);
-    assert.match(f.log().growth, /楼层 1 · 照旧[\s\S]*二月初十 · 与原设不同[\s\S]*两人曾共患难/);
+    assert.match(f.log().growth, /楼层 1[\s\S]*拒绝把钥匙交给陌生人[\s\S]*二月初十[\s\S]*两人曾共患难/);
     assert.doesNotMatch(JSON.stringify(f.log()), /仅卡片/);
-    const next = await f.run(5, 6, {selves: [{...shift, floor: 6, text: '把钥匙交给初见的人', cause: '', date: '', aware: null}]});
+    const next = await f.run(5, 6, {selves: [{...shift, floor: 6, text: '把钥匙交给了初见的人', cause: '', date: '', aware: null}]});
     assert.equal(f.sent.length, 3);
-    assert.ok(f.sent[2].includes(base));
-    assert.doesNotMatch(f.sent[2], /仅卡片/);
+    assert.ok(!f.sent[2].includes(base));
+    assert.match(f.sent[2], /仅卡片[\s\S]*对生人戒备/);
+    assert.doesNotMatch(JSON.stringify(f.log()), /仅卡片/);
     assert.equal(next.heart.selfTraces.at(-1).cause, '');
     assert.doesNotMatch(f.log().growth, /缘由|漂移|回拉/);
-    assert.deepEqual(next.heart.base, doc.heart.base);
+    assert.equal(next.heart.base.card, doc.heart.base.card);
     await f.round('normal', '无事。');
     assert.doesNotMatch([...f.prompts.values()].join(''), /仅卡片|戒心重，钥匙自己保管|不轻易交出钥匙|yimu_growth/);
     await f.toggle(false);
@@ -300,7 +302,7 @@ test('年轮 follows the summary request only by opt-in, reuses the baseline, an
 test('年轮 keeps the last confirmed slice on failed writes and does not resend its card after switching chats', async t => {
     const f = await growthFixture(t);
     await f.toggle(true);
-    const first = await f.run(1, 2, {base: '戒备。', selves: [{floor: 2, point: '戒备', dir: 'keep', text: '守着钥匙'}]});
+    const first = await f.run(1, 2, {base: '戒备。', selves: [{floor: 2, point: '戒备', dir: 'keep', text: '拒绝把钥匙交给陌生人'}]});
     const entryId = first.entries[0].id;
     const change = f.api.change;
     let attempts = 0;
@@ -328,7 +330,7 @@ test('年轮 keeps the last confirmed slice on failed writes and does not resend
 test('年轮 redo and range replacement distinguish missing, invalid and explicitly empty comparisons, and protect manual edits', async t => {
     const f = await growthFixture(t);
     await f.toggle(true);
-    const item = {floor: 2, point: '戒备', dir: 'keep', text: '不交钥匙'};
+    const item = {floor: 2, point: '戒备', dir: 'keep', text: '拒绝把钥匙交给陌生人'};
     const first = await f.run(1, 2, {base: '戒备。', selves: [item]});
     const id = first.entries[0].id;
     for (const extra of [{}, {selves: [{...item, floor: 3}]}]) {
@@ -336,8 +338,8 @@ test('年轮 redo and range replacement distinguish missing, invalid and explici
         assert.deepEqual(result.heart.selfTraces, first.heart.selfTraces);
         assert.match(f.log().growth, /已保留/);
     }
-    const changed = await f.run(1, 2, {selves: [{...item, text: '他握紧了钥匙'}]}, id);
-    assert.deepEqual(changed.heart.selfTraces.map(x => x.text), ['他握紧了钥匙']);
+    const changed = await f.run(1, 2, {selves: [{...item, text: '他拒绝把钥匙交给陌生人。'}]}, id);
+    assert.deepEqual(changed.heart.selfTraces.map(x => x.text), ['他拒绝把钥匙交给陌生人。']);
     const cleared = await f.run(1, 2, {selves: []}, id);
     assert.deepEqual(cleared.heart.selfTraces, []);
     assert.match(f.log().growth, /没有可记/);
@@ -356,7 +358,7 @@ test('年轮 redo and range replacement distinguish missing, invalid and explici
 test('年轮 observes card and source changes during generation and defers to the normal summary on a large card', async t => {
     const f = await growthFixture(t);
     await f.toggle(true);
-    const item = {floor: 2, point: '戒备', dir: 'keep', text: '不交钥匙'};
+    const item = {floor: 2, point: '戒备', dir: 'keep', text: '拒绝把钥匙交给陌生人'};
     const first = await f.run(1, 2, {base: '戒备。', selves: [item]});
     const entryId = first.entries[0].id;
     const during = async change => {
@@ -648,4 +650,23 @@ test('whole chain: an empty chat during a reload takes nothing back; an edited r
     for (let waited = 0; waited < 3000 && (await f.read()).heart.thoughts.length; waited += 50) { await new Promise(resolve => setTimeout(resolve, 50)); await f.flush(); }
     doc = await f.read();
     assert.deepEqual([doc.heart.thoughts.length, doc.heart.impressions.length], [0, 0], '删掉的那一层写下的撤回');
+});
+
+test('年轮 explicitly enables a local story excerpt through the heart slot and rechecks the card on each round', async t => {
+    const f = await growthFixture(t);
+    await f.toggle(true);
+    await f.controller.action('growthLimit',{value:600});
+    await f.controller.action('growthInject',{value:true});
+    const point = '不轻易交出钥匙';
+    const doc = await f.run(1,4,{selves:[{floor:2,point,dir:'keep',text:'他拒绝把钥匙交给陌生人。'},
+        {floor:4,point,dir:'shift',text:'两人共患难后，他把钥匙交给了朋友。'}]});
+    assert.equal(doc.growthLimit,600);
+    assert.equal(doc.growthInject,true);
+    const prompt = await f.round('normal','下一段。');
+    assert.match(prompt, /<yimu_growth>[\s\S]*拒绝把钥匙交给陌生人[\s\S]*交给了朋友/);
+    assert.doesNotMatch(prompt, /仅卡片|不轻易交出钥匙|keep|shift/);
+    f.card.description = '新的描述';
+    assert.doesNotMatch(await f.round('normal','后来。'), /yimu_growth/);
+    await f.toggle(false);
+    assert.equal((await f.read()).growthInject,undefined);
 });

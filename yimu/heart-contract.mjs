@@ -302,10 +302,10 @@ export function applyHeartOperation(doc, op, opId) {
 }
 
 /** 两份心迹资料合并（导入备份时用）：按标识去重，已有的不被覆盖。 */
-export function mergeHeart(current, imported) {
+export function mergeHeart(current, imported, growthLimit) {
     if (!imported) return current ? clone(current) : undefined;
     const base = current ? clone(current) : emptyHeart(), extra = validateHeart(imported);
-    mergeGrowth(base, extra);
+    mergeGrowth(base, extra, growthLimit);
     for (const key of ['impressions', 'thoughts', 'events']) {
         const have = new Set(base[key].map(item => item.id));
         base[key] = [...base[key], ...extra[key].filter(item => !have.has(item.id))].slice(-HEART_LIMITS[key]);
