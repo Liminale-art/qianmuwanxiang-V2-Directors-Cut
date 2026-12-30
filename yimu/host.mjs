@@ -358,6 +358,15 @@ export function createHost({
 
     /** 写信要用的设定：ST 按当前角色与人设解析好的那几栏。 */
     function cardFields() { try { return context().getCharacterCardFields?.() || {}; } catch { return {}; } }
+    // 年轮只取原卡两栏。ST 的通用取卡接口会展开人设等宏，不能拿它算原设指纹。
+    function growthCard(expected) {
+        try {
+            const ctx = context();
+            if (!sameBinding(bindingOf(ctx), expected)) return {};
+            const { description, personality } = ctx.characters[ctx.characterId];
+            return { description, personality };
+        } catch { return {}; }
+    }
     function profiles() {
         return connectionApi.qianmuProfiles();
     }
@@ -612,7 +621,7 @@ export function createHost({
         return body?.dataset ? body.dataset.generating === 'true' : null;
     }
 
-    return { floors, snapshot, generate, profiles, cardFields, busyGenerating, characters, clear, offer, offerHeart, lastReply, rewriteReply, veilHeart, stopHeartVeil, prepare, applyPrepared, setHidden, applyHidden, subscribe, openStory, openBackup, confirmStoryBoundary, branchOrigin, confirmBranch,
+    return { floors, snapshot, generate, profiles, cardFields, growthCard, busyGenerating, characters, clear, offer, offerHeart, lastReply, rewriteReply, veilHeart, stopHeartVeil, prepare, applyPrepared, setHidden, applyHidden, subscribe, openStory, openBackup, confirmStoryBoundary, branchOrigin, confirmBranch,
         connectionApi, letterApi,
         letterConnection: () => letterApi.effectiveConnection(),
         generateLetter: (prompt, options) => generate(prompt, { ...options, route: letterApi }),

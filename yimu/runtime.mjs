@@ -6,6 +6,7 @@ import { nextStage, parseStage, stagePrompt, planStageRange } from './layers.mjs
 import { stageSourceFromParents } from './stage-contract.mjs';
 import { recallCandidates } from './recall.mjs';
 import { heartOf } from './heart-contract.mjs';
+import { growthAsk, readGrowth, growthLog } from './growth-core.mjs';
 import { createStoryActions } from './story-runtime.mjs';
 import { createCompanionActions } from './companion-runtime.mjs';
 import { createBackupActions } from './backup-runtime.mjs';
@@ -276,8 +277,8 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         liveLog = note(() => journal.add({ status: 'loading', ...entry, ...(request !== undefined ? { request, requestTokens: estimateTokens(request) } : {}) })); return { id: liveLog, started: Date.now() }; };
     // 「发送」换成这次实际发出的整条请求（各条消息依次排开），「返回」另记渠道给的思考与用量：都由发请求的那一层报上来。
     const requestText = messages => messages.map(message => `[${message.role}]\n${message.content}`).join('\n\n');
-    const logHooks = log => log?.id ? {
-        onRequest: messages => note(() => { const request = requestText(messages); journal.update(log.id, { request, requestTokens: estimateTokens(request) }, { persist: false }); }),
+    const logHooks = (log, growth = null) => log?.id ? {
+        onRequest: messages => note(() => { const request = requestText(messages); journal.update(log.id, { request: growth ? growth.redact(request) : request, requestTokens: estimateTokens(request) }, { persist: false }); }),
         onReply: ({ reasoning, usage } = {}) => note(() => { const thought = typeof reasoning === 'string' ? reasoning : '';
             journal.update(log.id, { reasoning: thought, reasoningTokens: thought ? estimateTokens(thought) : 0, usage: modelUsageFacts(usage) }, { persist: false }); }),
     } : {};
@@ -293,10 +294,11 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         if (disposed || typeof onNotice !== 'function' || typeof message !== 'string' || !message) return;
         try { onNotice(message, tone); } catch { /* Notifications must never affect persistence. */ }
     };
-    async function generateWithRetries(prompt, options, { binding, label, start, end, retryState } = {}) {
+    async function generateWithRetries(prompt, options, { binding, label, start, end, retryState, stillCurrent } = {}) {
         let lastError;
         for (let retry = 0; retry <= 3; retry++) {
             if (options.signal?.aborted || disposed) throw lastError || new Error('本次整理已中止');
+            if (stillCurrent && !stillCurrent()) throw new Error('聊天或角色卡已变化，本次整理未发送。');
             try { return await host.generate(prompt, options); }
             catch (error) {
                 lastError = error;
@@ -724,7 +726,17 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 const people = { char: snapshot.name, user: snapshot.userName };
                 // 设了「每几层存录一次」时私忆单独存录（recordRecollect），总结里不再要。
                 let recollect = batch.redo || recollectEvery(settings) ? null : recollectAsk(settings, people, jobDocument, { span: batch.end - batch.start + 1 });
-                let prompt = summaryPrompt(snapshot.messages, batch, settings, { previousContext, names, chronicle, recollect });
+                const currentCard = () => host.growthCard?.(binding);
+                const compare = jobDocument.growth === true && equalBinding(live?.binding, binding);
+                let growth = compare ? await growthAsk(currentCard(), snapshot.name, jobDocument.heart) : null;
+                let growthNote = jobDocument.growth && !growth ? '未取得当前角色的描述或性格，本次未记录。' : '';
+                let prompt = summaryPrompt(snapshot.messages, batch, settings, { previousContext, names, chronicle, recollect, growth });
+                // A large card must not displace existing summary material or cause extra requests.
+                if (growth && (!run.fitsPrompt(prompt) || !growth.matches(currentCard()))) {
+                    growthNote = '容量不足或角色卡已变化，本次未记录。';
+                    growth = null;
+                    prompt = summaryPrompt(snapshot.messages, batch, settings, { previousContext, names, chronicle, recollect });
+                }
                 if (!run.fitsPrompt(prompt) && previousContext.length) { previousContext = []; prompt = summaryPrompt(snapshot.messages, batch, settings, { names, chronicle, recollect }); }
                 // 角色记忆、印象与年表是顺带要的：连接容量放不下时依次让路，不能因为它们让切片总结做不成。
                 if (!run.fitsPrompt(prompt) && recollect) { recollect = null; prompt = summaryPrompt(snapshot.messages, batch, settings, { names, chronicle }); }
@@ -734,10 +746,11 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 // 自动总结记下是怎么触发的（攒够楼层还是正文 token 先到），日志里可以核对。只记一轮的第一批。
                 const progress0 = !force && !manualPlan && !entryId && !processed && !batch.redo ? autoProgress(jobDocument, snapshot.messages) : null;
                 batchLog = openLog({ kind: 'summary', chat: chatLabel(binding), range: { start: batch.start, end: batch.end },
-                    manual: Boolean(manualPlan), batch: manualPlan ? `${manualIndex + 1}/${manualPlan.batches.length}` : '', redo: Boolean(batch.redo || batch.replaces?.length), prompt,
+                    manual: Boolean(manualPlan), batch: manualPlan ? `${manualIndex + 1}/${manualPlan.batches.length}` : '', redo: Boolean(batch.redo || batch.replaces?.length), prompt: growth ? growth.redact(prompt) : prompt,
                     ...(progress0 ? { trigger: { by: settings.triggerFloors > 0 && progress0.floors >= settings.triggerFloors ? 'floors' : 'tokens', floors: progress0.floors, tokens: progress0.tokens, floorsAt: settings.triggerFloors, tokensAt: settings.trigger } } : {}) });
-                const response = await generateWithRetries(prompt, { ...run.options, ...logHooks(batchLog), signal: controller.signal, onChunk: streamChunk(binding) },
-                    { binding, label: '切片总结', start: batch.start, end: batch.end, retryState });
+                const response = await generateWithRetries(prompt, { ...run.options, ...logHooks(batchLog, growth), signal: controller.signal, onChunk: streamChunk(binding) },
+                    { binding, label: '切片总结', start: batch.start, end: batch.end, retryState,
+                        stillCurrent: growth ? () => growth.matches(currentCard()) : null });
                 if (batchLog?.id) note(() => journal.update(batchLog.id, { raw: response, responseTokens: estimateTokens(response), durationMs: Date.now() - batchLog.started }));
                 if (isCurrent(binding)) { state.streamPreview = ''; state.streamSlices = []; emit(); }
                 if (controller.signal.aborted || disposed || localStops.has(key)) break;
@@ -757,6 +770,15 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                     slices = [{ kind: 'summary', title, text, scenes: slices.flatMap(s => s.scenes || []), source: frozenSource }];
                 }
                 slices.forEach(slice => validateGeneratedLength(slice, settings));
+                let compared = null;
+                if (growth) {
+                    if (!equalBinding(after?.binding, binding) || !growth.matches(currentCard())) {
+                        growthNote = '聊天或角色卡已变化，本次未记录。';
+                    } else {
+                        compared = readGrowth(response, growth, batch, slices);
+                        if (!compared) growthNote = '未收到有效对比，已保留原记录。';
+                    }
+                }
                 for (const slice of slices) {
                     if (controller.signal.aborted || disposed || localStops.has(key)) break;
                     const operation = { id: id(), type: batch.redo ? 'redo' : 'append', expectedEpoch: doc.epoch, expectedDefaultsRevision: defaults.revision,
@@ -769,13 +791,24 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                             && entry.source.start <= slice.source.end && entry.source.end >= slice.source.start));
                         if (discardedSources.length) operation.discardedSources = clone(discardedSources);
                     }
+                    if (compared) {
+                        if (growth.matches(currentCard())) {
+                            const { start, end } = slice.source;
+                            operation.growth = { ...compared, items: compared.items.filter(item => item.floor >= start && item.floor <= end) };
+                        } else { growthNote = '角色卡已变化，本次对比未完整记录。'; compared = null; }
+                    }
                     const result = await change(binding, operation); jobDocument = result.document; processed = true;
+                    if (compared && batch.redo) {
+                        const saved = jobDocument.entries.find(item => item.id === batch.redo.id);
+                        if (saved?.candidate || saved?.status !== 'active') { growthNote = '重做结果未替换当前切片，已保留原记录。'; compared = null; }
+                    }
                     if (!batch.redo) failedBatch.start = slice.source.end + 1;
                     if (result.outcome === 'conflict') {
                         if (isCurrent(binding)) state.status = '此条记忆存在另一版修订，两版均已保留，请在条目内选择。';
                         return;
                     }
                 }
+                if (controller.signal.aborted || disposed || localStops.has(key)) break;
                 // 印象（痕迹）单独存一笔，存不上只记一句，不影响已入库的切片。重新总结同一段时替换那一段原有的。
                 let observed = [];
                 if (names?.char && !controller.signal.aborted && !disposed && !localStops.has(key)) {
@@ -808,6 +841,8 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                         }
                     } catch (error) { remembered = 0; console.warn('[忆幕] 亲历片段未存入：', error?.message || error); }
                 }
+                if (compared) growthNote = growthLog(compared);
+                if (growthNote && batchLog?.id) note(() => journal.update(batchLog.id, { growth: growthNote }, { persist: false }));
                 failedBatch = null; failedSource = null;
                 closeLog(batchLog, { status: 'success', slices: slices.map(slice => ({ start: slice.source.start, end: slice.source.end, title: slice.title || '' })), ...(observed.length ? { observations: observed.map(item => ({ about: item.about, text: item.text, floor: item.floor })) } : {}), ...(chronicled.length ? { events: chronicled.length } : {}), ...(remembered ? { memories: remembered } : {}) }); batchLog = null;
                 notice(`本次总结已存至记忆，总结范围：${shownFloor(batch.start)}–${shownFloor(batch.end)}`, 'success');
@@ -1636,6 +1671,8 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         let operation = { id: id() };
         if (type === 'enable') {
             operation = { ...operation, type, enabled: payload.enabled, expectedRevision: payload.expectedRevision ?? doc.configRevision, range: payload.range };
+        } else if (type === 'growth') {
+            operation = { ...operation, type, value: payload.value, expectedRevision: doc.configRevision };
         } else if (type === 'autoSummary' || type === 'history') {
             operation = { ...operation, type, expectedRevision: payload.expectedRevision ?? doc.configRevision,
                 ...(type === 'autoSummary' ? { value: payload.value, range: payload.initialRange } : { range: payload.range }) };

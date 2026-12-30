@@ -844,7 +844,11 @@ export function createYimuStore({hostCwd = process.cwd(), io = fs, lockTimeoutMs
             const existing = await documentRead(ctx, target);
             if (existing.fingerprint) return {copied: false, exists: true};
             const document = {...clone(found.value), binding: target};
-            delete document.movedTo;
+            delete document.movedTo; delete document.growth;
+            if (target.avatar !== found.value.binding.avatar && document.heart) {
+                delete document.heart.base;
+                delete document.heart.selfTraces;
+            }
             contract.validateDocument(document);
             await writeFile(ctx, storage, document, null, contract.validateDocument);
             return {copied: true, slices: document.entries.filter(entry => entry.kind === 'summary' && entry.status !== 'deleted').length};
@@ -892,7 +896,7 @@ export function createYimuStore({hostCwd = process.cwd(), io = fs, lockTimeoutMs
             const existing = await documentRead(ctx, target);
             if (existing.fingerprint) return {copied: false, exists: true};
             const document = {...clone(from), binding: target, entries: clone(entries), revision: 1};
-            delete document.movedTo; delete document.creation;
+            delete document.movedTo; delete document.creation; delete document.growth;
             document.entryOrder = (from.entryOrder || []).filter(id => kept.has(id));
             const observations = (from.observations || []).filter(item => item.floor <= cutoff);
             if (observations.length) document.observations = clone(observations); else delete document.observations;

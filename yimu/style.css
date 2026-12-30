@@ -226,7 +226,7 @@
 .ym-dialog .ym-setting-select > .ym-field > select { text-align: center; text-align-last: center; }
 /* 记忆注入上限卡与其它分组（如切片总结）同一套排版：标题在上，设置行左标题、右输入框，间距一致。 */
 .ym-setting-boolean { align-items: center; }
-.ym-setting-boolean > .ym-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ym-setting-boolean > .ym-field { display: flex; align-items: center; justify-content: space-between; gap: var(--qm-space-150, 12px); min-height: var(--qm-size-hit, 32px); }
 .ym-setting-boolean > .ym-field > span { min-width: 0; overflow-wrap: anywhere; }
 .ym-follow { flex: 0 0 auto; }
 .ym-inline-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -673,10 +673,11 @@
 .ym-log-status.error, .ym-log-status.blocked { color: #c95e5e; }
 .ym-log-status.cancelled, .ym-log-status.loading { color: #a58035; }
 .ym-log-title { min-width: 0; overflow-wrap: anywhere; }
-.ym-log-meta { color: var(--ym-muted); font-size: .85em; }
-.ym-log-kind { margin-left: auto; padding: 1px 9px; border: 1px solid var(--ym-border); border-radius: 999px; font-size: .82em; color: var(--ym-muted); white-space: nowrap; }
+.ym-log-meta { color: var(--ym-muted); font-size: var(--ym-type-caption); }
+.ym-log-kind { margin-left: auto; padding: 0 var(--qm-space-100, 8px); border: 1px solid var(--ym-border); border-radius: var(--qm-radius-pill, 999px); font-size: var(--ym-type-caption); color: var(--ym-muted); white-space: nowrap; }
 .ym-log-detail { display: flex; flex-direction: column; gap: 4px; padding: 0 12px 12px; min-width: 0; }
-.ym-log-cap { margin-top: 6px; color: var(--ym-muted); font-size: .82em; letter-spacing: .04em; }
+.ym-log-cap { margin-top: var(--qm-space-075, 6px); color: var(--ym-muted); font-size: var(--ym-type-caption); letter-spacing: .04em; }
+.ym-log-detail .ym-term { font-size: var(--ym-type-body); }
 .ym-log-text { margin: 0; overflow-wrap: anywhere; line-height: 1.6; }
 .ym-log-error { color: var(--ym-danger); }
 .ym-term { margin: 0; padding: 10px 12px; max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid rgba(255, 255, 255, .08); border-radius: 9px; background: #14161a; color: #cdd6cf; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .84em; line-height: 1.55; }
@@ -739,8 +740,8 @@
 .ym-backup-compact .ym-backup-section > p { margin: 0; font-size: var(--ym-type-caption); }
 
 /* 日志（与千幕同一形式）：小标题后的 token 标签；失败原因用终端样式的红字。 */
-.ym-log-cap { display: flex; align-items: center; gap: 6px; }
-.ym-log-tag { padding: 0 7px; border: 1px solid var(--ym-border); border-radius: 999px; font-size: .92em; letter-spacing: 0; white-space: nowrap; }
+.ym-log-cap { display: flex; flex-wrap: wrap; align-items: center; gap: var(--qm-space-075, 6px); }
+.ym-log-tag { padding: 0 var(--qm-space-100, 8px); border: 1px solid var(--ym-border); border-radius: var(--qm-radius-pill, 999px); font-size: inherit; letter-spacing: 0; white-space: nowrap; }
 .ym-term.ym-term-error { color: #e0a8a8; }
 
 /* 心迹与观察日记：全屏的独立页面，盖住整个视口；里面是一份自带样式的主题页面。 */

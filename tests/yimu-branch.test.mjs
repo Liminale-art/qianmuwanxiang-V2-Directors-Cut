@@ -26,8 +26,10 @@ async function fixture(t) {
     await writeChat(main, mainMessages); await writeChat(branch, branchMessages, { main_chat: main.file });
     const hashes = await fingerprintMessages(mainMessages);
     await store.change(request, main, { id: 'enable', type: 'enable', enabled: true, expectedRevision: 0, range: { start: 1, end: 10, total: 10 } });
+    await store.change(request, main, { id: 'growth', type: 'growth', value: true, expectedRevision: 1 });
     const epoch = (await store.read(request, main)).document.epoch;
     for (const [id, start, end] of [['a', 1, 3], ['b', 4, 6], ['c', 7, 9]]) await store.change(request, main, { id: `add_${id}`, type: 'append', expectedEpoch: epoch,
+        growth: {base: {text: '谨慎。', card: 'b'.repeat(64), at: 1}, at: 2, items: [{floor: end, dir: 'keep', point: '谨慎', text: '先问来意'}]},
         entry: { id, kind: 'summary', text: `切片 ${id}`, source: { start, end, hashes: hashes.slice(start - 1, end) } } });
     await store.change(request, main, { id: 'mem', type: 'memRecord', range: { start: 1, end: 9 }, at: 5,
         items: [{ who: '甲', text: '第二层的雨。', strength: 3, floor: 2 }, { who: '甲', text: '第八层的灯。', strength: 3, floor: 8 }], later: [], seen: [] });
@@ -42,6 +44,9 @@ test('a dry run says how far the branch shares the story; carrying copies only w
     const doc = (await f.store.read(f.request, branch)).document;
     assert.deepEqual(doc.binding, branch);
     assert.equal(doc.enabled, true);
+    assert.equal(doc.growth, undefined);
+    assert.deepEqual(doc.heart.selfTraces.map(item => item.floor), [3, 6]);
+    assert.equal((await f.store.read(f.request, main)).document.growth, true);
     assert.deepEqual(doc.entries.map(entry => entry.id), ['a', 'b'], 'the slice after the branch point stays behind');
     assert.deepEqual(doc.recollect.fragments.map(item => item.floor), [2], 'private memories are cut at the branch point too');
     assert.equal((await f.store.read(f.request, main)).document.entries.length, 3, 'the main story is untouched');

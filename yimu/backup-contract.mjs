@@ -7,6 +7,7 @@ import {validateExcerpt} from './recall-contract.mjs';
 import {validateCompanion} from './companion-contract.mjs';
 import {validatePlacement, normalizeEntryOrder, validateMemoryTitle} from './timeline.mjs';
 import {validateScenes} from './scene-contract.mjs';
+import {growthFields} from './growth-contract.mjs';
 
 export const BACKUP_FORMAT = 'yimu-backup';
 export const BACKUP_VERSION = 1;
@@ -124,6 +125,8 @@ export function portableDocument(value) {
     if(value.lineage!=null)result.lineage=validateLineage(value.lineage);
     const archived=companionArchive(value);if(archived.length)result.archivedCompanion=archived;
     if(Array.isArray(value.observations)&&value.observations.length)result.observations=validateObservations(value.observations);
+    // Only the evidence, never permission to send a new character card.
+    if(value.heart?.base)result.heart=growthFields(value.heart);
     // Validate cross-entry identity without retaining compatibility/runtime extras.
     validateDocument({...result,operations:[],receipts:{}});
     return result;
@@ -237,5 +240,6 @@ export function restoreBackupDocument(value,{binding,mappings={}}={}) {
     document.entryOrder=[...portable.entryOrder];
     if(portable.archivedCompanion)document.archivedCompanion=structuredClone(portable.archivedCompanion);
     if(portable.observations)document.observations=structuredClone(portable.observations);
+    if(portable.heart)document.heart=structuredClone(portable.heart);
     return {document:validateDocument(document),warnings};
 }

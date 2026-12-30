@@ -218,6 +218,25 @@ test('first card has independent master and automatic switches, manual stays ava
     assert.equal(f.get('自动总结').closest('.ym-hero-switches'), master.closest('.ym-hero-switches'));
 });
 
+test('年轮 is a per-chat switch, restores its value on failure and follows the active chat', async t => {
+    const f = fixture({}, async () => { throw new Error('未能保存'); });
+    t.after(() => f.view.destroy());
+    const growth = f.get('年轮 · 记录本聊天的人物对比');
+    assert.equal(growth.disabled, true);
+    f.render({document: {...f.state.document, enabled: true}});
+    assert.equal(growth.disabled, false);
+    growth.checked = true; growth.emit('change');
+    assert.equal(growth.disabled, true);
+    await f.flush();
+    assert.deepEqual(f.calls, [{type: 'growth', payload: {value: true, errorPage: 'settings'}}]);
+    assert.equal(growth.checked, false);
+    f.render({document: {...f.state.document, growth: true}, manualJob: {done: 0, total: 2}});
+    assert.equal(growth.checked, true); assert.equal(growth.disabled, true);
+    const binding = {...f.state.snapshot.binding, file: 'other'};
+    f.render({snapshot: {...f.state.snapshot, binding}, document: {...state().document, binding, enabled: true}, manualJob: null});
+    assert.equal(growth.checked, false); assert.equal(growth.disabled, false);
+});
+
 test('overview uses the 导览 label and memory page exposes bounded live summary output', t => {
     const f = fixture(); t.after(() => f.view.destroy());
     assert.ok(f.get('导览'));
@@ -1416,7 +1435,7 @@ test('the paired update notice is visible in settings without leaking a memory n
     view.render(state({document:{...state().document,entries:[entry({candidate:{text:'新稿'}})]},status:'两版记忆，请确认采用哪一版'}));
     d.get('设置').click();const notice=d.document.querySelector('.ym-status');assert.equal(notice.hidden,true);
     d.document.querySelector('.ym-version-tag').click();await d.flush();
-    assert.equal(notice.hidden,false);assert.equal(notice.textContent,'忆幕前端 v0.8.124 随千幕一起更新：在 ST 里更新千幕即可；服务端有变更时，设置页会提示用后端更新命令补齐。');assert.equal(requests.length,0);assert.deepEqual(actions,[]);
+    assert.equal(notice.hidden,false);assert.equal(notice.textContent,'忆幕前端 v0.8.125 随千幕一起更新：在 ST 里更新千幕即可；服务端有变更时，设置页会提示用后端更新命令补齐。');assert.equal(requests.length,0);assert.deepEqual(actions,[]);
     d.get('记忆').click();assert.equal(notice.hidden,true);d.get('设置').click();assert.equal(notice.hidden,false);
     view.render(state({document:{...state().document,entries:[entry({candidate:{text:'新稿'}})]},status:'两版记忆，请确认采用哪一版'}));
     assert.equal(notice.hidden,true);assert.doesNotMatch(notice.textContent,/两版/);
@@ -1549,7 +1568,7 @@ test('standalone manifest and styles stay within Yimu and include narrow-screen 
     const pkg = JSON.parse(await readFile(new URL('package.json', root), 'utf8'));
     const css = await readFile(new URL('style.css', root), 'utf8');
     assert.equal(manifest.generate_interceptor, 'yimuGenerationInterceptor');
-    assert.equal(manifest.js, `loader.mjs?v=${manifest.version}`); assert.equal(manifest.css, undefined, "样式表由入口按选中的那一份挂上"); assert.equal(manifest.version, '0.8.124'); assert.equal(pkg.version, '0.8.52');
+    assert.equal(manifest.js, `loader.mjs?v=${manifest.version}`); assert.equal(manifest.css, undefined, "样式表由入口按选中的那一份挂上"); assert.equal(manifest.version, '0.8.125'); assert.equal(pkg.version, '0.8.53');
     assert.match(css, /max-width: 480px/); assert.match(css, /100dvh/); assert.match(css, /overflow-wrap: anywhere/); assert.match(css, /prefers-reduced-motion/);
     assert.doesNotMatch(css, /(?:^|\n)(?:body|html|#chat|#send_form)\s*[{,]/);
     assert.match(css, /url\('\.\/logo\.svg'\)/);

@@ -142,6 +142,7 @@ export function mountManageView({ document = globalThis.document, journal = null
         summary.append(status, el('span', 'ym-log-title', clock(item.at)), el('span', 'ym-log-meta', took), el('span', 'ym-log-kind', item.kind === 'stage' ? '阶段' : item.kind === 'diary' ? '存照' : item.kind === 'state' ? '变量' : item.kind === 'letter' ? '来信' : '切片'));
         const detail = el('div', 'ym-log-detail');
         if (item.error) detail.append(term(item.error, 'ym-term ym-term-error'));
+        if (item.growth) detail.append(cap('年轮'), term(item.growth));
         // 自动总结是怎么触发的：攒够了楼层，还是未总结正文的 token 先到了触发值。
         if (item.trigger) detail.append(el('p', 'ym-muted ym-log-trigger', item.trigger.by === 'tokens'
             ? `自动触发：未总结正文约 ${item.trigger.tokens} token，达到 ${item.trigger.tokensAt}（楼层 ${item.trigger.floors}／${item.trigger.floorsAt}）`

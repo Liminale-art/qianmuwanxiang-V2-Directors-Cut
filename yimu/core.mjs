@@ -397,7 +397,7 @@ const slicePromptLine = (settings, floors) => {
     const limit = sliceLimit(settings, floors);
     return !limit ? '' : limit === 1 ? '本次只返回 1 片。' : `本次通常 1 片；场景确实换了（换地点、隔了一段时间，或一件事已经结算）才另起一片，至多 ${limit} 片，不必凑满。`;
 };
-export function summaryPrompt(messages, batch, settings, { recallCandidates = [], previousContext = [], names = null, chronicle = null, impressions = null, recollect = null } = {}) {
+export function summaryPrompt(messages, batch, settings, { recallCandidates = [], previousContext = [], names = null, chronicle = null, impressions = null, recollect = null, growth = null } = {}) {
     const source = messages.slice(batch.start - 1, batch.end).map((message, i) => ({
         floor: batch.start + i, speaker: String(message.name || ''), role: message.is_user ? 'user' : 'character', text: filterContextText(message.mes || '', settings.contextRules),
     }));
@@ -407,8 +407,8 @@ slices必须依次完整覆盖第${batch.start}至${batch.end}层，不得越界
 切片数量取决于场景与结算点，不取决于楼层数；不得一层一片。${slicePromptLine(settings, batch.end - batch.start + 1)}
 ${SCENE_PROMPT}
 有据继承时 evidence 可另含 inheritedFrom:{id,revision}，只能引用本次提供的上文锚点，不得编造ID、版本或从当前排列推定日期。
-${recallCandidates.length ? '本批确有明确旧细节缺口时，可额外返回recallRequests:[{"parentId":"目录中的id","question":"具体问题"}]，最多一个；无需要省略或[]。' : ''}${observationProtocol(names) ? `\n${observationProtocol(names)}` : ''}${observationProtocol(names) && impressions?.protocol ? `\n${impressions.protocol}` : ''}${chronicle?.protocol ? `\n${chronicle.protocol}` : ''}${recollect?.protocol ? `\n${recollect.protocol}` : ''}`,
-        data: `来源有效的上文锚点：${JSON.stringify(previousContext)}\n原文：${JSON.stringify(source)}${recallCandidates.length ? `\n可回查的旧细摘要目录：${JSON.stringify(recallCandidates)}` : ''}${observationProtocol(names) && impressions?.data ? `\n${impressions.data}` : ''}${chronicle?.data ? `\n${chronicle.data}` : ''}${recollect?.data ? `\n${recollect.data}` : ''}`,
+${recallCandidates.length ? '本批确有明确旧细节缺口时，可额外返回recallRequests:[{"parentId":"目录中的id","question":"具体问题"}]，最多一个；无需要省略或[]。' : ''}${observationProtocol(names) ? `\n${observationProtocol(names)}` : ''}${observationProtocol(names) && impressions?.protocol ? `\n${impressions.protocol}` : ''}${chronicle?.protocol ? `\n${chronicle.protocol}` : ''}${recollect?.protocol ? `\n${recollect.protocol}` : ''}${growth?.protocol ? `\n${growth.protocol}` : ''}`,
+        data: `来源有效的上文锚点：${JSON.stringify(previousContext)}\n原文：${JSON.stringify(source)}${recallCandidates.length ? `\n可回查的旧细摘要目录：${JSON.stringify(recallCandidates)}` : ''}${observationProtocol(names) && impressions?.data ? `\n${impressions.data}` : ''}${chronicle?.data ? `\n${chronicle.data}` : ''}${recollect?.data ? `\n${recollect.data}` : ''}${growth?.data ? `\n${growth.data}` : ''}`,
     });
 }
 

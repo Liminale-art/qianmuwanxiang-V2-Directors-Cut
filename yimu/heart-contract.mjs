@@ -1,5 +1,6 @@
 // 心迹页的三样东西：印象（观察日记）、心迹、关系年表。只有数据规则，前后端共用。
 // 痕迹（document.observations）是原料：同一件事在不同的日子里被看见够多次，才凝成一条印象。
+import { growthFields, carryGrowth, mergeGrowth } from './growth-contract.mjs';
 const fail = message => { throw Object.assign(new Error(message), { status: 400, statusCode: 400 }); };
 const need = (ok, message) => { if (!ok) fail(message); };
 const clone = value => structuredClone(value);
@@ -87,7 +88,7 @@ export function validateHeart(value) {
     need(value && typeof value === 'object' && !Array.isArray(value), '心迹资料格式无效');
     const list = (key, check, label) => { const items = value[key] ?? []; need(Array.isArray(items) && items.length <= HEART_LIMITS[key], `${label}数量无效`); return unique(items.map(check), label); };
     const mark = key => { const number = value[key] ?? 0; need(Number.isSafeInteger(number) && number >= 0, '心迹的进度无效'); return number; };
-    return { impressions: list('impressions', validateImpression, '印象'), thoughts: list('thoughts', validateThought, '心迹'), events: list('events', validateEvent, '年表'),
+    return { ...growthFields(value), impressions: list('impressions', validateImpression, '印象'), thoughts: list('thoughts', validateThought, '心迹'), events: list('events', validateEvent, '年表'),
         eventFloor: mark('eventFloor'), thoughtFloor: mark('thoughtFloor'), ...(value.impressionFloor ? { impressionFloor: mark('impressionFloor') } : {}) };
 }
 export const emptyHeart = () => ({ impressions: [], thoughts: [], events: [], eventFloor: 0, thoughtFloor: 0 });
@@ -187,7 +188,8 @@ export function applyHeartOperation(doc, op, opId) {
     } else if (op.type === 'heartImport') {
         // 把一份导出的心迹页并进来：按条去重，已有的不覆盖。
         need(op.heart && typeof op.heart === 'object', '没有可并入的心迹资料');
-        const merged = mergeHeart(heart, op.heart);
+        const { impressions, thoughts, events, eventFloor, thoughtFloor } = op.heart;
+        const merged = mergeHeart(heart, { impressions, thoughts, events, eventFloor, thoughtFloor });
         doc.heart = merged;
         return;
     } else if (op.type === 'heartClear' && op.scope !== 'loose') {
@@ -303,6 +305,7 @@ export function applyHeartOperation(doc, op, opId) {
 export function mergeHeart(current, imported) {
     if (!imported) return current ? clone(current) : undefined;
     const base = current ? clone(current) : emptyHeart(), extra = validateHeart(imported);
+    mergeGrowth(base, extra);
     for (const key of ['impressions', 'thoughts', 'events']) {
         const have = new Set(base[key].map(item => item.id));
         base[key] = [...base[key], ...extra[key].filter(item => !have.has(item.id))].slice(-HEART_LIMITS[key]);
@@ -312,10 +315,11 @@ export function mergeHeart(current, imported) {
     return validateHeart(base);
 }
 /** 故事续接：印象整份带走（它不属于哪一层），心迹与年表只带续接点之前的。 */
-export function carryHeart(heart, cutoff) {
+export function carryHeart(heart, cutoff, { continuation = false } = {}) {
     if (!heart) return undefined;
     const value = validateHeart(heart);
-    const carried = { impressions: value.impressions, thoughts: value.thoughts.filter(item => item.floor <= cutoff), events: value.events.filter(item => item.floor <= cutoff),
+    const carried = { ...carryGrowth(value, cutoff, continuation),
+        impressions: value.impressions, thoughts: value.thoughts.filter(item => item.floor <= cutoff), events: value.events.filter(item => item.floor <= cutoff),
         eventFloor: Math.min(value.eventFloor, cutoff), thoughtFloor: Math.min(value.thoughtFloor, cutoff) };
-    return carried.impressions.length || carried.thoughts.length || carried.events.length ? carried : undefined;
+    return carried.base || carried.impressions.length || carried.thoughts.length || carried.events.length ? carried : undefined;
 }

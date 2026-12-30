@@ -443,6 +443,16 @@ export function createView({ onAction, connectionApi, letterApi = null, onReadLe
         settingGroups.get(key).append(row);
         controls.set(key, { input, type, min, label: labelNode.children[0] });
     }
+    // Recording requires a deliberate choice for this story. It must not be
+    // lifted into the account defaults along with the other summary settings.
+    const growth = el('input', 'ym-switch');
+    growth.type = 'checkbox';
+    const growthLabel = '年轮 · 记录本聊天的人物对比';
+    growth.setAttribute('aria-label', growthLabel);
+    const growthRow = el('div', 'ym-setting-row ym-setting-boolean ym-setting-divide');
+    growthRow.append(field(growthLabel, growth));
+    settingGroups.get('thoughtInject').append(growthRow);
+    growth.addEventListener('change', () => dispatch('growth', { value: growth.checked, errorPage: 'settings' }, growth));
     async function saveChangedSettings() {
         clearTimeout(settingsTimer); settingsTimer = null;
         if (destroyed || settingsSaving || settingsSaveFailed || !state.document || !settingDraft.size) return;
@@ -877,6 +887,8 @@ export function createView({ onAction, connectionApi, letterApi = null, onReadLe
         // running manual batch; keep it locked until the manual run pauses or ends.
         const manualJob = state.manualJob || null;
         automatic.disabled = !available || !enabled.checked || Boolean(manualJob);
+        growth.checked = state.document?.growth === true;
+        growth.disabled = !available || (!enabled.checked && !growth.checked) || Boolean(manualJob || state.busy || pendingButtons.has(growth));
         // Older chats enabled before this version may still lack a starting point; switching
         // automatic summary on again records it (nothing is written without that click).
         automatic.title = manualJob ? '手动总结进行中，暂停或完成后可切换自动总结'

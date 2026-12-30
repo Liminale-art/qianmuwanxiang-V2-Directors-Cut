@@ -24,8 +24,10 @@ async function fixture(t) {
     for (const binding of [original, copy, other]) await writeChat(binding);
     const hashes = await fingerprintMessages(messages);
     await store.change(request, original, { id: 'enable_o', type: 'enable', enabled: true, expectedRevision: 0, range: { start: 1, end: 8, total: 8 } });
+    await store.change(request, original, { id: 'opt_in', type: 'growth', value: true, expectedRevision: 1 });
     const epoch = (await store.read(request, original)).document.epoch;
     for (const [id, start, end] of [['a', 1, 2], ['b', 3, 4]]) await store.change(request, original, { id: `add_${id}`, type: 'append', expectedEpoch: epoch,
+        growth: { base: { text: '守信', card: 'a'.repeat(64), at: 1 }, items: [], at: 2 },
         entry: { id, kind: 'summary', text: `切片 ${id}`, source: { start, end, hashes: hashes.slice(start - 1, end) } } });
     return { store, request, chatFile };
 }
@@ -37,6 +39,8 @@ test('a recovered copy receives the original memory, sources intact; the origina
     const doc = (await f.store.read(f.request, copy)).document;
     assert.deepEqual(doc.binding, copy);
     assert.equal(doc.enabled, true);
+    assert.equal(doc.growth, undefined);
+    assert.equal(doc.heart.base.text, '守信');
     assert.deepEqual(doc.entries.map(entry => [entry.id, entry.source.start, entry.source.end]), [['a', 1, 2], ['b', 3, 4]]);
     assert.equal((await f.store.read(f.request, original)).document.entries.length, 2, '原记忆不动');
 });
@@ -45,6 +49,9 @@ test('works after the original chat file is gone, and into another character', a
     const f = await fixture(t);
     await fs.rm(f.chatFile(original));
     assert.equal((await f.store.manageFollow(f.request, { source: { integrity: original.integrity }, target: other })).copied, true);
+    const restored = (await f.store.read(f.request, other)).document;
+    assert.equal(restored.growth, undefined);
+    assert.equal(restored.heart?.base, undefined);
     assert.equal((await f.store.read(f.request, other)).document.entries.length, 2);
 });
 

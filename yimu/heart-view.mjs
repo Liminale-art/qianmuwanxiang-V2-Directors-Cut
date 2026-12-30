@@ -98,6 +98,8 @@ function heartFields(kind, raw = {}) {
 export const HEART_EXPORT_FORMAT = 'yimu-heart';
 /** 把当前主题的页面连同数据做成一份单独的网页：离线能看，日期筛选照常可用；里面带着原始资料，日后可以再导入。 */
 export function heartExportHtml(theme, data, heart = null, { at = Date.now(), film = null } = {}) {
+    // This shareable page only includes the three visible sections.
+    if (heart?.base) { heart = { ...heart }; delete heart.base; delete heart.selfTraces; }
     const payload = JSON.stringify({ format: HEART_EXPORT_FORMAT, version: 1, exportedAt: at, theme: theme.id, data, heart, ...(film?.some(Boolean) ? { film } : {}) }).replace(/</g, '\\u003c');
     const tail = `<script type="application/json" id="yimu-heart-export">${payload}</script>\n<script>document.body.dataset.standalone = '1'; { const saved = JSON.parse(document.getElementById('yimu-heart-export').textContent); if (saved.data.mode) document.documentElement.dataset.mode = saved.data.mode; window.yimuRender(saved.data); if (saved.film) window.yimuFilm?.(saved.film); }</script>\n`;
     const at2 = theme.html.lastIndexOf('</body>');

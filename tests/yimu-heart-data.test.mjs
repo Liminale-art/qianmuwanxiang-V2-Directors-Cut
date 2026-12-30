@@ -8,6 +8,7 @@ import {createYimuStore} from '../yimu/server-store.mjs';
 import {registerYimuRoutes} from '../yimu/server-plugin.mjs';
 import {createApi} from '../yimu/client.mjs';
 import {createController} from '../yimu/runtime.mjs';
+import {createJournal} from '../yimu/journal.mjs';
 import {createHost, HEART_PROMPT_KEY} from '../yimu/host.mjs';
 import {createDocument, applyOperation, validateDocument, DEFAULTS, validateSettings, fingerprintMessages} from '../yimu/contract.mjs';
 import {buildPlan} from '../yimu/core.mjs';
@@ -219,7 +220,8 @@ async function fixture(t) {
     const host = createHost({getContext: () => context});
     let nextId = 0;
     let noticed = () => {};
-    const controller = createController({host, api, defer: fn => tasks.push(fn), id: () => `heart_${++nextId}`, roundStore: null, onNotice: (...args) => noticed(...args)});
+    const journal = createJournal({storage: null});
+    const controller = createController({host, api, journal, defer: fn => tasks.push(fn), id: () => `heart_${++nextId}`, roundStore: null, onNotice: (...args) => noticed(...args)});
     t.after(async () => { controller.destroy(); await fs.rm(await fs.realpath(root), {recursive: true}); });
     const flush = async () => { for (let pass = 0; pass < 20; pass++) { while (tasks.length) await tasks.shift()(); await new Promise(resolve => setTimeout(resolve, 5)); if (!tasks.length) break; } };
     const round = async (type, reply) => {
@@ -235,8 +237,150 @@ async function fixture(t) {
         await flush();
         return asked;
     };
-    return {api, chats, context, controller, prompts, sent, flush, round, onNotice: fn => { noticed = fn; }, model: value => { model = value; }, read: async () => (await api.read(binding)).document};
+    return {api, chats, context, controller, journal, prompts, sent, flush, round, onNotice: fn => { noticed = fn; }, model: value => { model = value; }, read: async () => (await api.read(binding)).document};
 }
+
+async function growthFixture(t) {
+    const f = await fixture(t);
+    const card = Object.assign(f.context.characters[0], {description: '看守库房【仅卡片】', personality: '对生人戒备', scenario: '不发送的场景'});
+    f.context.getCharacterCardFields = () => { throw new Error('不可展开宏和人设'); };
+    f.context.chat[1].mes = '他拒绝把钥匙交给陌生人。';
+    f.context.chat[3].mes = '两人共患难后，他把钥匙交给了朋友。';
+    f.context.chat[5].mes = '他把钥匙交给了初见的人。';
+    await f.context.saveChat();
+    await f.controller.refresh();
+    await f.controller.action('enable', {enabled: true, range: {start: 1, end: 7, total: 7}});
+    const run = async (start, end, extra, entryId) => {
+        const range = {start, end};
+        f.model(async () => JSON.stringify({slices: [{...range, text: '合成切片。'}], ...extra}));
+        if (entryId) await f.controller.action('redo', {entryId});
+        else await f.controller.action('summarizeRange', {range, expectedRange: range, batchFloors: 10});
+        await f.flush();
+        return f.read();
+    };
+    return {...f, card, run, toggle: value => f.controller.action('growth', {value}), log: () => f.journal.list()[0]};
+}
+
+test('年轮 follows the summary request only by opt-in, reuses the baseline, and never injects a judgment', async t => {
+    const f = await growthFixture(t);
+    const base = '戒心重，钥匙自己保管。', point = '不轻易交出钥匙';
+    const keep = {floor: 2, point, dir: 'keep', text: '拒绝把钥匙交给陌生人'};
+    const shift = {floor: 4, point, dir: 'shift', text: '把钥匙交给朋友', cause: '两人曾共患难', date: '二月初十', aware: true};
+    const off = await f.run(1, 2, {base, selves: [keep]});
+    assert.equal(off.heart?.base, undefined);
+    assert.doesNotMatch(f.sent[0], /仅卡片|selves|年轮/);
+    await f.toggle(true);
+    const doc = await f.run(1, 4, {base, selves: [keep, shift], slices: [
+        {start: 1, end: 2, text: '甲'.repeat(1200)}, {start: 3, end: 4, text: '乙'.repeat(1200)}]});
+    assert.equal(f.sent.length, 2);
+    assert.match(f.sent[1], /仅卡片/);
+    assert.match(f.sent[1], /对生人戒备/);
+    assert.doesNotMatch(f.sent[1], /不发送的场景/);
+    assert.equal(doc.heart.base.text, base);
+    assert.deepEqual(doc.heart.selfTraces.map(row => [row.floor, row.dir, row.observedAt]), [[2,'keep',2],[4,'shift',4]]);
+    assert.match(f.log().growth, /楼层 1 · 照旧[\s\S]*二月初十 · 与原设不同[\s\S]*两人曾共患难/);
+    assert.doesNotMatch(JSON.stringify(f.log()), /仅卡片/);
+    const next = await f.run(5, 6, {selves: [{...shift, floor: 6, text: '把钥匙交给初见的人', cause: '', date: '', aware: null}]});
+    assert.equal(f.sent.length, 3);
+    assert.ok(f.sent[2].includes(base));
+    assert.doesNotMatch(f.sent[2], /仅卡片/);
+    assert.equal(next.heart.selfTraces.at(-1).cause, '');
+    assert.doesNotMatch(f.log().growth, /缘由|漂移|回拉/);
+    assert.deepEqual(next.heart.base, doc.heart.base);
+    await f.round('normal', '无事。');
+    assert.doesNotMatch([...f.prompts.values()].join(''), /仅卡片|戒心重，钥匙自己保管|不轻易交出钥匙|yimu_growth/);
+    await f.toggle(false);
+    const again = await f.run(5, 6, {selves: []});
+    assert.deepEqual(again.heart.selfTraces, next.heart.selfTraces);
+    assert.doesNotMatch(f.sent.at(-1), /年轮|selves|仅卡片/);
+    assert.equal(f.log().growth, undefined);
+    assert.equal(f.sent.length, 4);
+});
+
+test('年轮 keeps the last confirmed slice on failed writes and does not resend its card after switching chats', async t => {
+    const f = await growthFixture(t);
+    await f.toggle(true);
+    const first = await f.run(1, 2, {base: '戒备。', selves: [{floor: 2, point: '戒备', dir: 'keep', text: '守着钥匙'}]});
+    const entryId = first.entries[0].id;
+    const change = f.api.change;
+    let attempts = 0;
+    f.api.change = (target, operation) => {
+        if (operation.type === 'redo') { attempts++; throw new Error('模拟保存中断'); }
+        return change(target, operation);
+    };
+    const failed = await f.run(1, 2, {selves: []}, entryId);
+    assert.equal(attempts, 1);
+    assert.equal(f.log().status, 'error');
+    assert.equal(f.log().growth, undefined);
+    assert.deepEqual(failed.heart, first.heart);
+    assert.deepEqual(failed.entries, first.entries);
+    f.api.change = change;
+    f.card.description = '变更后的原卡';
+    f.model(async () => { f.context.chatId = 'other-chat'; throw new Error('模拟连接中断'); });
+    await f.controller.action('redo', {entryId}); await f.flush();
+    assert.equal(f.sent.length, 3);
+    assert.match(f.sent.at(-1), /变更后的原卡/);
+    assert.equal(f.log().status, 'error');
+    assert.match(f.log().error, /聊天或角色卡已变化/);
+    assert.deepEqual((await f.read()).heart, first.heart);
+});
+
+test('年轮 redo and range replacement distinguish missing, invalid and explicitly empty comparisons, and protect manual edits', async t => {
+    const f = await growthFixture(t);
+    await f.toggle(true);
+    const item = {floor: 2, point: '戒备', dir: 'keep', text: '不交钥匙'};
+    const first = await f.run(1, 2, {base: '戒备。', selves: [item]});
+    const id = first.entries[0].id;
+    for (const extra of [{}, {selves: [{...item, floor: 3}]}]) {
+        const result = await f.run(1, 2, extra, id);
+        assert.deepEqual(result.heart.selfTraces, first.heart.selfTraces);
+        assert.match(f.log().growth, /已保留/);
+    }
+    const changed = await f.run(1, 2, {selves: [{...item, text: '他握紧了钥匙'}]}, id);
+    assert.deepEqual(changed.heart.selfTraces.map(x => x.text), ['他握紧了钥匙']);
+    const cleared = await f.run(1, 2, {selves: []}, id);
+    assert.deepEqual(cleared.heart.selfTraces, []);
+    assert.match(f.log().growth, /没有可记/);
+    const revived = await f.run(1, 2, {selves: [item]});
+    assert.equal(revived.heart.selfTraces.length, 1);
+    const replaced = await f.run(1, 2, {selves: []});
+    assert.deepEqual(replaced.heart.selfTraces, []);
+    const entryId = replaced.entries.find(row => row.status === 'active' && !row.replacedBy).id;
+    await f.controller.action('edit', {entryId, text: '人工修订'});
+    const pending = await f.run(1, 2, {selves: [item]}, entryId);
+    assert.ok(pending.entries.find(x => x.id === entryId).candidate);
+    assert.deepEqual(pending.heart.selfTraces, []);
+    assert.match(f.log().growth, /未替换/);
+});
+
+test('年轮 observes card and source changes during generation and defers to the normal summary on a large card', async t => {
+    const f = await growthFixture(t);
+    await f.toggle(true);
+    const item = {floor: 2, point: '戒备', dir: 'keep', text: '不交钥匙'};
+    const first = await f.run(1, 2, {base: '戒备。', selves: [item]});
+    const entryId = first.entries[0].id;
+    const during = async change => {
+        f.model(async () => { change(); return JSON.stringify({slices: [{start: 1, end: 2, text: '新切片。'}], selves: []}); });
+        await f.controller.action('redo', {entryId}); await f.flush();
+        return f.read();
+    };
+    const stale = await during(() => { f.card.description = '新角色卡'; });
+    assert.deepEqual(stale.heart, first.heart);
+    assert.match(f.log().growth, /角色卡已变化/);
+    const updated = await f.run(1, 2, {base: '新设定。', selves: [item]}, entryId);
+    assert.notEqual(updated.heart.base.card, first.heart.base.card);
+    assert.equal(updated.heart.selfTraces[0].card, updated.heart.base.card);
+    f.card.description = '大'.repeat(200000);
+    const large = await f.run(1, 2, {selves: []}, entryId);
+    assert.doesNotMatch(f.sent.at(-1), /年轮|大{100}/);
+    assert.deepEqual(large.heart, updated.heart);
+    assert.match(f.log().growth, /容量/);
+    f.card.description = '新角色卡';
+    const changed = await during(() => { f.context.chat[1].mes = '整理时原文发生变化'; });
+    assert.deepEqual(changed.heart, updated.heart);
+    assert.equal(f.log().status, 'error');
+    assert.match(f.log().error, /原文已变化/);
+});
 
 test('whole chain: the summary picks 印象 and the chronicle; the main model writes heart notes and 心间存照 (citing 印象) at the end of its reply and both are lifted out', async t => {
     const f = await fixture(t);

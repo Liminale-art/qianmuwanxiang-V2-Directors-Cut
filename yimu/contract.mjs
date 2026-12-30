@@ -7,7 +7,8 @@ import { validateScenes } from './scene-contract.mjs';
 import { normalizeEntryOrder, insertEntryOrder, validatePlacement, validateMemoryTitle } from './timeline.mjs';
 import { DEFAULT_PROMPTS, validatePromptConfig, resolvePromptConfig } from './prompt-settings.mjs';
 import { DEFAULT_CONTEXT_RULES, validateContextRules } from './context-filter.mjs';
-import { validateHeart, applyHeartOperation, HEART_OPERATIONS, citedTraces } from './heart-contract.mjs';
+import { validateHeart, applyHeartOperation, HEART_OPERATIONS, citedTraces, emptyHeart } from './heart-contract.mjs';
+import { recordGrowth } from './growth-contract.mjs';
 import { validateVariables, applyVariableOperation, VARIABLE_OPERATIONS, TEMP_FLOORS } from './variable-contract.mjs';
 import { validateRecollect, applyRecollectOperation, RECOLLECT_OPERATIONS, RECOLLECT_KEEP } from './recollect-contract.mjs';
 import { validateDays, applyDayOperation, DAY_OPERATIONS } from './day-contract.mjs';
@@ -18,8 +19,8 @@ export {recallBlockReason, excerptDependenciesValid} from './recall-contract.mjs
 // Shared contract file is copied to both sides. Keep VERSION as the legacy
 // service alias for existing data/tests; UI and packaging use the explicit
 // FRONTEND_VERSION/SERVICE_VERSION names below.
-export const FRONTEND_VERSION = '0.8.124';
-export const SERVICE_VERSION = '0.8.52';
+export const FRONTEND_VERSION = '0.8.125';
+export const SERVICE_VERSION = '0.8.53';
 export const VERSION = SERVICE_VERSION;
 // Floors are 1-based internally and in storage (floor N = messages[N - 1]); ST numbers
 // its messages from #0. Every floor number shown to the user goes through shownFloor so
@@ -197,6 +198,7 @@ export function validateDocument(raw) {
     requireThat([1, 2, 3, 4, 5, 6, 7, SCHEMA].includes(raw?.schema) && Number.isSafeInteger(raw.revision) && raw.revision >= 0 && Number.isSafeInteger(raw.epoch) && raw.epoch >= 0 && Number.isSafeInteger(raw.configRevision) && raw.configRevision >= 0 && typeof raw.enabled === 'boolean' && Array.isArray(raw.entries) && Array.isArray(raw.operations), '忆幕资料格式损坏，已停止写入');
     if (raw.schema !== SCHEMA) raw = {...clone(raw), schema: SCHEMA, autoSummary: raw.schema < 6 ? raw.enabled : raw.autoSummary};
     requireThat(typeof raw.autoSummary === 'boolean', '自动总结状态无效');
+    if (raw.growth !== undefined) requireThat(typeof raw.growth === 'boolean', '年轮记录状态无效');
     raw = clone(raw);
     normalizeBinding(raw.binding); validateSettings(raw.settings);
     if (raw.lineage) raw.lineage = validateLineage(raw.lineage);
@@ -457,12 +459,15 @@ export function applyOperation(current, operation, {excerpt = null} = {}) {
         }
     } else if (op.type === 'companion') {
         applyCompanionOperation(doc, op);
-    } else if (['enable', 'autoSummary', 'history', 'settings'].includes(op.type)) {
+    } else if (['enable', 'autoSummary', 'growth', 'history', 'settings'].includes(op.type)) {
         requireThat(op.expectedRevision === doc.configRevision, '此聊天设置已在另一设备修改，请刷新后再试');
         if (op.type === 'enable') {
             requireThat(typeof op.enabled === 'boolean', '启用状态无效');
             if (!doc.initialRange && op.range) doc.initialRange = initialScope(op.range);
             doc.enabled = op.enabled;
+        } else if (op.type === 'growth') {
+            requireThat(typeof op.value === 'boolean' && (!op.value || doc.enabled), '请先启用忆幕');
+            doc.growth = op.value;
         } else if (op.type === 'autoSummary') {
             requireThat(typeof op.value === 'boolean', '自动总结状态无效');
             requireThat(!op.value || doc.enabled, '请先启用忆幕');
@@ -506,6 +511,7 @@ export function applyOperation(current, operation, {excerpt = null} = {}) {
             edited: value.kind === 'manual',
             history: [], conflicts: [], candidate: null });
         insertEntryOrder(doc, value, Object.hasOwn(op, 'afterId') ? op.afterId : op.entry.afterId);
+        if (op.growth && doc.growth && value.kind === 'summary') recordGrowth(doc.heart ??= emptyHeart(), op.growth, value.source, id);
     } else if (op.type === 'observe') {
         // 记下一批痕迹。同一段楼层重新总结时，旧的那批痕迹由新的一批替换，不会越记越多。
         requireThat(Array.isArray(op.items) && op.items.length <= OBSERVATION_BATCH, '痕迹数量无效');
@@ -611,7 +617,10 @@ export function applyOperation(current, operation, {excerpt = null} = {}) {
         if (op.type === 'edit') revise(entry, values);
         else if (op.type === 'redo' && (entry.edited || hasCustomParents(entry, doc))) {
             entry.candidate = { id, ...values }; entry.revision++;
-        } else if (op.type === 'redo') revise(entry, { ...values, candidate: null });
+        } else if (op.type === 'redo') {
+            revise(entry, { ...values, candidate: null });
+            if (op.growth && doc.growth && entry.kind === 'summary' && entry.status === 'active') recordGrowth(doc.heart ??= emptyHeart(), op.growth, entry.source, id);
+        }
         else {
             switch (op.action) {
                 case 'exclude': revise(entry, { status: 'excluded', pinned: undefined }); break;
@@ -704,15 +713,18 @@ export function applyDefaultsOperation(current, op) {
 // 自己的切片被判失效，手动总结的下一批随即报「此范围内的记忆已变化」。
 // 元组形状不变（该位恒为 false），所以楼层未隐藏时生成的旧指纹原样匹配，不需要兼容层。
 // 服务端 server-store.mjs 与 backup-store.mjs 各有一份同步实现，三处必须一致。
-const FINGERPRINT_MEMO = new Map(), FINGERPRINT_MEMO_LIMIT = 6000;
-export async function fingerprintMessages(messages) {
+export async function fingerprintText(key) {
     const subtle = globalThis.crypto?.subtle ?? (typeof process !== 'undefined' && process.versions?.node ? (await import('node:crypto')).webcrypto.subtle : null);
     requireThat(subtle, '当前页面缺少安全指纹能力，请使用 HTTPS 或本机地址');
+    return Array.from(new Uint8Array(await subtle.digest('SHA-256', new TextEncoder().encode(key))), x => x.toString(16).padStart(2, '0')).join('');
+}
+const FINGERPRINT_MEMO = new Map(), FINGERPRINT_MEMO_LIMIT = 6000;
+export async function fingerprintMessages(messages) {
     return Promise.all(messages.map(async message => {
         const key = JSON.stringify([String(message.name || ''), Boolean(message.is_user), false, String(message.mes || ''), String(message.send_date ?? '')]);
         const known = FINGERPRINT_MEMO.get(key);
         if (known) return known;
-        const hash = Array.from(new Uint8Array(await subtle.digest('SHA-256', new TextEncoder().encode(key))), x => x.toString(16).padStart(2, '0')).join('');
+        const hash = await fingerprintText(key);
         if (FINGERPRINT_MEMO.size >= FINGERPRINT_MEMO_LIMIT) FINGERPRINT_MEMO.clear();
         FINGERPRINT_MEMO.set(key, hash);
         return hash;

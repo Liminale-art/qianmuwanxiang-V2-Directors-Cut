@@ -167,7 +167,7 @@ export function createStoryHandlers({io, context, prepare, exclusive, documentRe
         const carried = (prepared.document.observations || []).filter(item => item.floor <= value.cutoff);
         if (carried.length) document.observations = clone(carried);
         // 印象整份带走，心迹与年表只带续接点之前的。
-        const heart = carryHeart(prepared.document.heart, value.cutoff);
+        const heart = carryHeart(prepared.document.heart, value.cutoff, { continuation: true });
         if (heart) document.heart = heart;
         // 变量记录带续接点那一刻的样子。
         const variables = carryVariables(prepared.document.variables, value.cutoff);
