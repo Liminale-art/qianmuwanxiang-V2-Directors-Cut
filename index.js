@@ -83,7 +83,7 @@ import { captureDirectorSaveSnapshot, confirmDirectorSave } from './features/dir
 import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair, ledgerUserPatch, normalizeLedger, storyRows, currentLedger, ledgerAnchor } from './features/director/qianmu-director-ledger.js?v=1.59.748';
 import { currentLongLine, longLineDue, longLineStageDue, parseLongLine, recordLongLine, longLineMarkStale, longLineVolumeText, longLinePromptSegment, longLineMessages, renderLongLineRow, personLongLine, LONGLINE_EVERY } from './features/director/qianmu-director-longline.js?v=1.59.748';
 import { ledgerWindow, renderLedgerGroups } from './features/director/qianmu-director-window.js?v=1.59.748';
-import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.748';
+import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, directorPromptWithGrowth, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.758';
 import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.748';
 import { createChatWriteGuard } from './features/chat/qianmu-chat-write-guard.js?v=1.59.477';
 import { forgetChatSettings, renameChatSettings } from './features/chat/qianmu-chat-scoped-settings.js?v=1.59.527';
@@ -379,7 +379,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.757';
+const VERSION = '1.59.758';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -2972,14 +2972,14 @@ function prepareDirectorWorldRun(store, chat) {
 
 // 推演与长线读的故事记忆（推演重构 4.2）：只读忆幕。这个聊天开着忆幕、且忆幕有记忆，选法与生成前注入正文相同（阶段总结在前、切片在后），
 // 和千幕带上的近期正文重叠的切片不带；没装或没开忆幕、或还没有记忆时不带记忆，只靠近期正文与幕后账本。
-async function directorMemoryRead(history = directorHistorySelection()) {
+async function directorMemoryRead(history = directorHistorySelection(), directorGrowth = false) {
   const none = { text: '', status: 'none', diagnostics: [] };
   const bridge = typeof yimuCompanionBridge === 'undefined' ? null : yimuCompanionBridge;
   if (typeof bridge?.consumeStory !== 'function') return none;
   const excludeFrom = settings.contextOptions?.includeChatHistory ? history.recentStartIndex + 1 : 0;
-  const yimu = await bridge.consumeStory({ query: history.text, excludeFrom });
+  const yimu = await bridge.consumeStory({ query: history.text, excludeFrom, ...(directorGrowth ? { directorGrowth: true } : {}) });
   const text = yimu?.active ? String(yimu.text || '').trim() : '';
-  return text ? { text, status: 'ready', diagnostics: [], source: 'yimu' } : none;
+  return text ? { text, status: 'ready', diagnostics: [], source: 'yimu', ...(directorGrowth && yimu.growth ? { growth: yimu.growth } : {}) } : none;
 }
 
 function directorSourceFingerprint() {
@@ -2990,6 +2990,7 @@ function directorSourceFingerprint() {
   const selectedEntries = (entries, flags) => (entries || []).filter((item, index) => flags?.[String(getContextItemId(item, index))] === true);
   return hashText(JSON.stringify({
     chat: (context.chat || []).map(message => [message?.name, message?.is_user, message?.is_system, message?.mes]),
+    directorGrowth: getChatStore().directorIntent?.growthReference === true,
     blueprint: getChatStore().blueprint, systemPrompt: settings.systemPrompt, outputSchemaText: settings.outputSchemaText,
     contextOptions: settings.contextOptions, name: getCharacterName(), persona: getPersonaName(),
     character: getCharacterDescription(), user: getPersonaDescription(),
@@ -3031,7 +3032,7 @@ async function buildPrompt(run = {}) {
   const worldText = await buildWorldContextText();
   const charName = await resolveMacro(getCharacterName()), personaName = await resolveMacro(getPersonaName());
   const history = directorHistorySelection();
-  const memory = await directorMemoryRead(history);
+  const memory = await directorMemoryRead(history, store.directorIntent?.growthReference === true);
   const references = ['【世界设定与人物资料】\n角色/群聊：' + charName + '\n用户：' + personaName + '\n' + worldText];
   const presetText = await buildPresetContextText();
   if (presetText) references.push('【选用预设参考】\n[Selected preset guidance]\n'
@@ -3085,8 +3086,11 @@ async function buildPrompt(run = {}) {
   }
   segments.push(createCreativeSchema(run.creativeOptions));
   segments.push('[Final output]\nReturn the complete result as JSON. Follow Laws of the Ensemble and the enabled sections for quantities and substantive content. Leave disabled sections empty; keep candidate developments and side stories within their respective boundaries.' + pastimeFinalNote(run.creativeOptions));
-  const prompt = segments.join('\n\n');
-  if (budget > 0 && estimateTokens(prompt + '\n' + (settings.systemPrompt || DEFAULT_SYSTEM_PROMPT)) > budget) throw new Error('完整创作资料超过当前上下文预算，请调整选取范围或预算后重试。未裁切、未提交。');
+  const system = settings.systemPrompt || DEFAULT_SYSTEM_PROMPT;
+  const fits = prompt => !(budget > 0 && estimateTokens(prompt + '\n' + system) > budget);
+  const { prompt, current } = directorPromptWithGrowth(segments, memory.growth, system, fits);
+  run.growthCurrent = current;
+  if (!fits(prompt)) throw new Error('完整创作资料超过当前上下文预算，请调整选取范围或预算后重试。未裁切、未提交。');
   return prompt;
 }
 
@@ -3413,6 +3417,7 @@ async function generateDirectorPlan(showSuccessToast = true, silentFailure = fal
     run.source?.assertCurrent();
     if (run.hostInterrupted) throw Object.assign(new Error('正文开始生成，本轮推演已停止。'), { name: 'AbortError' });
     host.assertIdle({ allowSaving: run.saveStarted === true });
+    if (run.growthCurrent && !run.growthCurrent()) throw new Error('年轮资料已变化，请重新推演。');
     if (run.sourceFingerprint && run.sourceFingerprint !== directorSourceFingerprint()) throw new Error(run.saved ? '正文、记忆或创作设置已变化，后续注入已停止。' : '正文、记忆或创作设置已变化，本次原文保留但未采用；请重新推演。');
     return true;
   };
@@ -8746,6 +8751,7 @@ function bindDirectorIntentEvents(root) {
       other.classList.toggle('active', active); other.setAttribute('aria-checked', String(active));
     });
   }));
+  root.querySelector('.sd-intent-growth')?.addEventListener('change', event => void saveDirectorIntent({ growthReference: event.target.checked }));
   root.querySelector('.sd-intent-spoiler')?.addEventListener('change', async event => { if (await saveDirectorIntent({ spoilerGuard: event.target.checked })) renderModal(); });
 }
 async function editLedgerAffair(id, change) {

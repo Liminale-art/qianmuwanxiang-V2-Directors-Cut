@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { applyOperation, createDocument, validateDocument } from '../yimu/contract.mjs';
 import { carryHeart } from '../yimu/heart-contract.mjs';
 import { fingerprintMessages } from '../yimu/contract.mjs';
+import { createGrowthLore } from '../yimu/growth-lore.mjs';
 import { growthAsk, growthPage, growthContext, growthLog, readGrowth } from '../yimu/growth-core.mjs';
 import { portableDocument, restoreBackupDocument } from '../yimu/backup-contract.mjs';
 import { mergeBackupDocument } from '../yimu/backup-merge.mjs';
@@ -167,6 +168,9 @@ test('年轮 brings past words in story order without the card, labels, conjectu
     doc.growthInject=true;
     assert.match(context(), /拒绝生人代管[\s\S]*朋友来时/);
     assert.doesNotMatch(context(), /原文标记|不交钥匙|不可外传|keep|shift|照旧|偏移/);
+    const retained = present => growthContext(doc,ask,doc.entries,messages,hashes,undefined,{present});
+    assert.equal(retained([messages[1].mes]),null);
+    assert.doesNotMatch(retained([messages[0].mes]).text,/拒绝生人代管/);
     assert.equal(context(doc,[]),'');
     for (const change of [{status:'excluded'},{edited:true},{origin:{}},{candidate:{}},{status:'deleted'}])
         assert.equal(context(doc,[{...doc.entries[0],...change}]),'');
@@ -278,7 +282,58 @@ test('年轮 protects decisions at capacity and refuses reductions that would er
     assert.deepEqual(more.heart.selfTraces.map(row=>row.text),['我的手记',keep.text]);
 });
 
-test('年轮 private view keeps the raw card, distinguishes sources and omits every assessment, including during an edit', async () => {
+test('年轮 follows the native character scan, checking actual inclusion, chat ownership and invalidation', async () => {
+    let current = binding;
+    const fields = {description:'',personality:'',world:'本卡'};
+    const capture = createGrowthLore(key => key.file === current.file ? {...fields} : null);
+    const world = {uid:0, world:'本卡', content:' {{char}}从不交钥匙。 '};
+    const other = {uid:1,world:'副册',content:'他从不饮酒。'};
+    const hidden = {uid:2,world:'副册',content:'禁用。',disable:true};
+    const missing = {uid:3,world:'副册',content:'已裁掉。'};
+    const notFired = {uid:4,world:'副册',content:'未触发。'};
+    const global = {uid:0,world:'全局',content:'别人的设定。'};
+    const trigger = () => {
+        capture.start(binding);
+        capture.event('WORLDINFO_ENTRIES_LOADED',[{characterLore:[other,hidden,missing,notFired],globalLore:[global,world]}]);
+        capture.event('WORLD_INFO_ACTIVATED',[[{...world,content:'阿澈从不交钥匙。'},other,hidden,missing,global]]);
+        capture.event('GENERATE_AFTER_DATA',[{prompt:'仅预览'},true]);
+        capture.event('CHAT_COMPLETION_SETTINGS_READY',[{messages:[{content:'阿澈从不交钥匙。禁用。未触发。别人的设定。'},{content:[{text:other.content}]}]}]);
+    };
+    assert.equal(await growthAsk(capture.read(binding),'阿澈'),null);
+    trigger();
+    assert.deepEqual(capture.read(binding).lore,[world.content,other.content]);
+    const ask = await growthAsk(capture.read(binding),'阿澈');
+    assert.ok(ask.contains('不交钥匙'));
+    assert.doesNotMatch(ask.data,/阿澈|禁用|未触发|别人的|裁掉/);
+    assert.doesNotMatch(ask.redact(ask.data),/钥匙|饮酒/);
+    current = {...binding,file:'别处'};
+    assert.equal(capture.read(current).lore,undefined);
+    current = binding;
+    for (const name of ['CHAT_CHANGED','WORLDINFO_SETTINGS_UPDATED','WORLDINFO_UPDATED']) {
+        trigger();
+        capture.event(name,[]);
+        assert.equal(ask.matches(capture.read(binding)),false);
+    }
+    trigger();
+    capture.start(binding);
+    capture.event('CHAT_COMPLETION_SETTINGS_READY',[{messages:[{content:world.content}]}]);
+    assert.equal(capture.read(binding).lore,undefined,'本轮没有激活记录，不能沿用旧轮');
+    trigger();fields.world='已换书';
+    assert.equal(capture.read(binding).lore,undefined);
+});
+
+test('年轮 keeps author literals once and rechecks the active passage without changing identity for unrelated entries', async () => {
+    const fields={description:'  不交钥匙。 ',personality:'不交钥匙。',lore:['不交钥匙。',' \n夜里巡街。','夜里巡街。','{{char}} 每逢朔日不出门。']};
+    const ask=await growthAsk(fields,'守库人');
+    for(const part of ['不交钥匙。','夜里巡街。','{{char}}']) assert.equal(ask.data.split(part).length,2);
+    const next=await growthAsk({...fields,lore:['夜里巡街。']},'守库人');
+    assert.equal(next.fingerprint,ask.fingerprint);
+    assert.equal(ask.matches({...fields,lore:[]}),false);
+    assert.equal(next.contains('每逢朔日'),false);
+    assert.equal(next.contains('夜里巡街。'),true);
+});
+
+test('年轮 private view omits the raw card, distinguishes sources and omits every assessment, including during an edit', async () => {
     const fields = {description:'  不交钥匙\n{{char}} <i>原设</i>  ',personality:'\t夜里不眠。'};
     const messages = [{mes:keep.text},{mes:'朋友来时他把钥匙交了出去'}], hashes = await fingerprintMessages(messages);
     const ask = await growthAsk(fields,'守库人'), op = add();
@@ -287,8 +342,7 @@ test('年轮 private view keeps the raw card, distinguishes sources and omits ev
     const doc = {...change(start(),op),growthInject:true};
     const page = (document,card=fields,source=messages) => growthPage({document,snapshot:{name:'守库人',messages:source}},card);
     const data = await page(doc);
-    assert.equal(data.description,fields.description);
-    assert.equal(data.personality,fields.personality);
+    assert.doesNotMatch(JSON.stringify(data), /description|personality|夜里不眠|{{char}}|<i>/);
     assert.equal(data.rows[0].date,'');
     assert.equal(data.rows[0].floor,0);
     assert.equal(data.rows[0].note,'');

@@ -715,7 +715,7 @@ export function rerankPool(document, lexicalQuery, semantic = null) {
 
 // 向量与重排的查询只取最近几层：层数多了话题就杂，最相近的反而不是眼下在说的事。
 const RETRIEVAL_QUERY_FLOORS = 3;
-export async function buildPlan(document, defaults, snapshot, { countTokens = null, type = '', semanticScores = null, rerankScores = null, queryText = '', recalledAt = null, holdback = null } = {}) {
+export async function buildPlan(document, defaults, snapshot, { countTokens = null, type = '', semanticScores = null, rerankScores = null, queryText = '', recalledAt = null, holdback = null, directorGrowth = false } = {}) {
     const empty = { prompt: '', coveredRanges: [], memoryIds: [], entries: [], tokens: 0, estimated: !countTokens };
     if (!document.enabled || document.movedTo) return empty;
     const settings = effectiveSettings(document, defaults);
@@ -741,7 +741,7 @@ export async function buildPlan(document, defaults, snapshot, { countTokens = nu
         }
     }
     // recalledAt：每条记忆上次被带进请求时的楼层（本机记录），「刚提过」冷却与回暖都靠它。
-    const related = document.growth && document.growthInject ? new Set() : null;
+    const related = document.growth && (document.growthInject || directorGrowth) ? new Set() : null;
     const selected = selectMemories(document, snapshot, holdback == null ? settings : { ...settings, holdback }, hashes, type, semantic, queryText, recalledAt, rerank, related);
     // 这一轮比较过的候选，供检索页「最近一次候选」查看：重排过的按重排分数，否则照两路候选的顺序。
     const chosen = new Set(selected.map(entry => entry.id)), round = value => Math.round(value * 1000) / 1000;
@@ -757,6 +757,6 @@ export async function buildPlan(document, defaults, snapshot, { countTokens = nu
     }
     const prompt = renderMemoryPrompt(selected, { entryOrder: document.entryOrder });
     // This is selection, not admission. Only the final-payload adapter may remove raw text.
-    return { prompt, ...(related ? { related } : {}), coveredRanges: selected.filter(entry => entry.kind !== 'excerpt' && !entry.origin).flatMap(sourceRanges), memoryIds: selected.map(e => e.id), entries: structuredClone(selected), entryOrder: [...(document.entryOrder || [])], settings, semantic: Boolean(semantic), rerank: Boolean(rerank), scores, candidates,
+    return { prompt, ...(related ? { related } : {}), ...(directorGrowth ? { hashes } : {}), coveredRanges: selected.filter(entry => entry.kind !== 'excerpt' && !entry.origin).flatMap(sourceRanges), memoryIds: selected.map(e => e.id), entries: structuredClone(selected), entryOrder: [...(document.entryOrder || [])], settings, semantic: Boolean(semantic), rerank: Boolean(rerank), scores, candidates,
         tokens: countTokens ? await countTokens(prompt) : estimateTokens(prompt), estimated: true };
 }

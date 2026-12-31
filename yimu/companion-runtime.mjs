@@ -2,6 +2,7 @@ import { bindingKey, fingerprintMessages } from './contract.mjs';
 import { validateCompanion, validateBookSnapshot, mergeCompanionBook, removeCompanionBook, linkedBook, sameCompanionContext } from './companion-contract.mjs';
 import { memoryMessage, byteBudget, sourceRanges } from './budget.mjs';
 import { buildPlan, filterCompanionEntries, narrativeTerms, renderMemoryPrompt } from './core.mjs';
+import { growthAsk, growthContext } from './growth-core.mjs';
 import { sourceLabel } from './source-scope.mjs';
 
 export const COMPANION_BRIDGE = Symbol.for('qianmu.yimu.companion.v1');
@@ -130,7 +131,9 @@ export function createCompanionActions({ state, api, change, emit, lifecycle, ho
         if (!state.snapshot || bindingKey(state.snapshot.binding) !== bindingKey(binding)) return empty();
         const document = structuredClone(fresh.document), invalid = new Set(fresh.invalidSourceIds || []);
         for (const entry of document.entries) if (invalid.has(entry.id) && entry.status === 'active') entry.status = 'invalid';
-        const plan = await buildPlan(document, fresh.defaults, snapshot, { queryText: typeof context.query === 'string' ? context.query.slice(0, 2000) : '' });
+        if (context.directorStory && bindingKey(context.directorStory) !== bindingKey(binding)) return empty();
+        const directorGrowth = !!context.directorStory && document.growth === true && !!document.heart?.selfTraces?.length;
+        const plan = await buildPlan(document, fresh.defaults, snapshot, { directorGrowth, queryText: typeof context.query === 'string' ? context.query.slice(0, 2000) : '' });
         const from = Number.isInteger(context.excludeFrom) && context.excludeFrom > 0 ? context.excludeFrom : Infinity;
         const overlaps = entry => sourceRanges(entry).some(range => range.end >= from);
         const kept = [];
@@ -139,7 +142,23 @@ export function createCompanionActions({ state, api, change, emit, lifecycle, ho
             if (!entry.origin && overlaps(entry)) continue;
             kept.push(entry);
         }
-        return { active: true, text: kept.length ? renderMemoryPrompt(kept, { entryOrder: document.entryOrder }) : '', consumedSliceIds: [] };
+        const memory = { active: true, text: kept.length ? renderMemoryPrompt(kept, { entryOrder: document.entryOrder }) : '', consumedSliceIds: [] };
+        // A separate, opt-in return field. Neither the shared memory text nor
+        // the main generation's recall/cooldown state includes this read.
+        if (directorGrowth && memory.text && plan.related?.size && host?.growthCard) {
+            const ask = await growthAsk(host.growthCard(binding), snapshot.name);
+            const current = () => !destroyed && !lifecycle().disposed && !lifecycle().paused
+                && state.sourceAvailable && state.document?.enabled && state.document.growth
+                && state.document.revision === document.revision && state.snapshot?.binding
+                && bindingKey(state.snapshot.binding) === bindingKey(binding) && ask.matches(host.growthCard(binding));
+            if (!ask || !current()) return memory;
+            const extra = growthContext(document, ask, kept, snapshot.messages, plan.hashes, plan.settings.contextRules,
+                { director: true, related: plan.related, present: [memory.text, context.query] });
+            const limit = plan.settings.budget || Math.floor(snapshot.maxContext / 8);
+            if (extra && byteBudget([{ role: 'system', content: memory.text + '\n\n' + extra.text }]) <= limit * 2)
+                memory.directorGrowth = { ...extra, current };
+        }
+        return memory;
     };
     // 故事成书按阶段分章：只给这个聊天自己的阶段的标题与起止楼层（从 1 数），不带总结文字，不请求服务端，不写入。
     // 首尾两层还对得上现在的聊天才给；屏蔽或待核对的阶段仍是故事的一段，照给。

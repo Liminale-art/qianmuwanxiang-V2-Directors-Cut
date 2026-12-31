@@ -2,6 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
+import { createYimuCompanionBridge } from '../qianmu-yimu-companion.js';
+import { createCompanionActions } from '../yimu/companion-runtime.mjs';
+import { createDocument, createDefaults, fingerprintMessages } from '../yimu/contract.mjs';
+import { growthAsk, growthContext } from '../yimu/growth-core.mjs';
 import { splitPastimeReply, pastimeCustomCard, pastimeCardFromJson, pastimeFinalNote } from '../features/creative/qianmu-creative-pastime.js';
 import { parseDirectorFinal, paintModelLog, renderDirectorLive, directorPreviewPlan, directorQualitySummary, modelFailureText, renderModelDiagnostics } from '../features/director/qianmu-director-live.js';
 import { callExternalModel } from '../features/model/qianmu-model-external.js';
@@ -1064,6 +1068,111 @@ test('the first saved run brings a separate long-line request; its result anchor
   e.context.chat.splice(1);
   assert.equal(longline.currentLongLine(e.store.longLine, e.context.chat), null, 'deleting floors before its point withdraws the long line');
   assert.doesNotMatch(e.c.directorVolumeLine(e.store), /LL_NAME/);
+});
+
+test('story consumers keep director wishes and private growth separate across four keeper scenes', async t => {
+  const longLineSource = between('// 长线（推演重构第 4 步下半）', '\nfunction getGenerateRaw(');
+  const theaterSource = between('function theaterHistoryFirstFloor()', '// 字数：') +
+    between('function getTheaterChatHistoryText()', '// processRandomMacros') +
+    between('async function buildTheaterBackgroundSegments(', '// 同一幕在');
+  for (const [direction, past] of [
+    ['keep', '他照例把钥匙收回腰间。'], ['shift', '大水退去，他把钥匙托给同伴。'],
+    ['shift', '他没说缘由，把钥匙放下。'], ['shift', '只这一次，他把钥匙借给客人。'],
+  ]) {
+    const wish = '想看交接时同伴迟到的情境';
+    const reply = JSON.stringify({ volume: { name: '换班', heading: '到了交接的时候。' }, people: [] });
+    const e = fixture({ settings: BASIC, responses: [JSON.stringify(fullPlan(BASIC)), reply] });
+    e.store.plan = null;
+    e.store.directorIntent = { wish };
+    const binding = { avatar: 'fixture.png', file: 'chat-one', integrity: 'keeper-story' };
+    e.context.chatMetadata.integrity = binding.integrity;
+    const messages = e.context.chat = [past, '库门紧闭。', '三更。', '守库人起身。', '灯还亮。', '外头传来脚步。', '已经到了换班的时候。', '钥匙呢？']
+      .map((mes,i) => ({ name: i === 7 ? '访客' : '守库人', is_user: i === 7, mes }));
+    const hashes = await fingerprintMessages(messages);
+    const ask = await growthAsk({ description: '原设仅供比对，钥匙不离身' }, '守库人');
+    const memory = { id: 'keeper', kind: 'summary', status: 'active', revision: 1, conflicts: [], history: [],
+      text: '旧库房的钥匙曾经遗失。', source: { start: 1, end: 2, hashes: hashes.slice(0, 2) } };
+    const document = { ...createDocument(binding), enabled: true, growth: true, growthInject: true, entries: [memory],
+      heart: { base: { card: ask.fingerprint, at: 1 }, selfTraces: [{ id: 'ring', card: ask.fingerprint, dir: direction,
+        point: '钥匙不离身', text: past, floor: 1, hash: hashes[0], validFrom: 1, observedAt: 2, at: 1 }] } };
+    assert.equal(!!growthContext(document,ask,[memory],messages,hashes),direction === 'shift');
+    const state = { document, snapshot: { binding, messages, name: '守库人', maxContext: 8192, maxResponse: 1024 }, sourceAvailable: true };
+    let story = binding;
+    const card = { description: '原设仅供比对，钥匙不离身' };
+    const bridge = createYimuCompanionBridge({ getState: () => ({ story }) });
+    const defaults = createDefaults();
+    const reader = createCompanionActions({ state, api: { read: async () => ({ document, defaults, sourceAvailable: true }) },
+      lifecycle: () => ({}), bridge: () => bridge.api, host: { growthCard: () => card } });
+    reader.connect();
+    t.after(() => reader.destroy());
+    const reads = [], theater = { yimuLink: true, historyDepth: 4 };
+    Object.assign(e.c, { getTheater: () => theater, capByBudget: lines => lines,
+      buildTheaterDefaultText: async () => '', buildTheaterPresetText: async () => '',
+      yimuCompanionBridge: { consumeStory: options => { reads.push(options); return bridge.consumeStory(options); } } });
+    vm.runInContext(longLineSource + '\n' + theaterSource, e.c);
+    await e.c.generateDirectorPlan();
+    for (let i = 0; i < 50 && e.requests.length < 2; i++) await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(e.requests.length, 2);
+    const check = text => {
+      assert.ok(text.includes(memory.text));
+      assert.ok(!text.includes(past));
+      assert.doesNotMatch(text, /yimu_growth|原设仅供比对|钥匙不离身/);
+    };
+    for (const request of e.requests) {
+      const text = request.messages.map(m => m.content).join('\n');
+      check(text);
+      assert.ok(text.includes(wish));
+    }
+    for (const query of ['换班', '换班\n敲门声']) {
+      const background = (await e.c.buildTheaterBackgroundSegments(query)).join('\n');
+      check(background);
+      assert.ok(!background.includes(wish));
+    }
+    assert.deepEqual(reads.map(r => r.excludeFrom), [4,4,5,5]);
+    assert.deepEqual(reads.slice(2).map(r => r.query), ['换班','换班\n敲门声']);
+    theater.yimuLink = false;
+    assert.ok(!(await e.c.buildTheaterBackgroundSegments('换班')).join('').includes(memory.text));
+    assert.equal(reads.length, 4);
+    // Consent belongs to the director alone. Reading is allowed even when
+    // bringing the same evidence back into the main story is switched off.
+    document.growthInject = false;
+    e.store.directorIntent.growthReference = true;
+    const run = {};
+    const enabled = await e.c.buildPrompt(run);
+    assert.equal(reads.at(-1).directorGrowth, true);
+    assert.equal(enabled.includes('<yimu_growth>'), direction === 'shift');
+    assert.equal(enabled.includes(past), direction === 'shift');
+    assert.doesNotMatch(enabled, /原设仅供比对|钥匙不离身|growthReference|directorGrowth/);
+    const longLine = await e.c.directorMemoryRead();
+    check(longLine.text);
+    assert.equal(longLine.growth, undefined);
+    theater.yimuLink = true;
+    check((await e.c.buildTheaterBackgroundSegments('换班')).join(''));
+    if (direction === 'shift') {
+      assert.equal(run.growthCurrent(), true);
+      story = { ...binding, file: 'chat-two' };
+      assert.equal(run.growthCurrent(), false);
+      assert.doesNotMatch(await e.c.buildPrompt({}), /yimu_growth/);
+      story = binding;
+      card.personality = '新设定';
+      assert.equal(run.growthCurrent(), false);
+      assert.doesNotMatch(await e.c.buildPrompt({}), /yimu_growth/);
+      delete card.personality;
+      document.growth = false;
+      assert.equal(run.growthCurrent(), false);
+      const disabled = await e.c.buildPrompt({});
+      check(disabled);
+      document.growth = true;
+      assert.equal(run.growthCurrent(), true);
+      document.heart.selfTraces[0].rejected = true;
+      document.revision++;
+      assert.equal(run.growthCurrent(), false);
+      assert.doesNotMatch(await e.c.buildPrompt({}),/yimu_growth/);
+      document.heart.selfTraces[0].rejected = false;
+      defaults.values.budget = 1;
+      assert.doesNotMatch(await e.c.buildPrompt({}),/yimu_growth/);
+    }
+  }
 });
 
 test('director and long line read Yimu memory; Yimu summary signals start an automatic run or an early long line only for this chat', async () => {

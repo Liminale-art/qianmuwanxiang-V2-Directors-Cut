@@ -1,5 +1,5 @@
 // 导演意图（推演重构第 4 步，方案第六节）：编剧卡最上面「这个故事」一段，按聊天存在 store.directorIntent。
-// 基调、长线愿望、不要的走向是给推演（以后也给长线）的文字；节奏、浮现频率、揭晓前不看是程序参数，不写进提示词。
+// 推演和长线都读三项文字。参考年轮只授权推演读取本聊天的往事，开关本身不写入提示词。
 // 纯函数：不读写 ST、不调模型。
 import { BEAT_INTERVALS } from './qianmu-director-beat.js?v=1.59.748';
 
@@ -19,7 +19,7 @@ export function normalizeIntent(raw) {
     tone: text(source.tone), wish: text(source.wish), avoid: text(source.avoid),
     pace: INTENT_PACES.includes(source.pace) ? source.pace : '适中',
     frequency: INTENT_FREQUENCIES.includes(source.frequency) ? source.frequency : '适中',
-    spoilerGuard: source.spoilerGuard === true,
+    spoilerGuard: source.spoilerGuard === true, growthReference: source.growthReference === true,
   };
 }
 
@@ -44,6 +44,15 @@ export function intentPromptSegment(raw) {
   return `【这个故事】\n用户写下的导演意图。它比下面的编剧方案优先；正文、用户的修正与剧组之律仍在它之上，不替 {{user}} 做决定，也不把愿望写成已经发生的事。「不要的走向」在推演里一律避开。\n${lines.join('\n')}`;
 }
 
+// Only the director gets this optional reference. All existing material
+// takes priority, including the full schema and output instructions.
+export function directorPromptWithGrowth(segments, growth, system, fits) {
+  const plain = segments.join('\n\n');
+  if (!growth?.text || !growth.current() || growth.quotes.some(quote => plain.includes(quote) || system.includes(quote))) return { prompt: plain };
+  const prompt = [segments[0] + '\n\n' + growth.text, ...segments.slice(1)].join('\n\n');
+  return fits(prompt) ? { prompt, current: growth.current } : { prompt: plain };
+}
+
 // 编剧卡最上面「这个故事」一段。esc：转义函数。
 export function renderIntentFields(raw, esc) {
   const intent = normalizeIntent(raw);
@@ -54,6 +63,7 @@ export function renderIntentFields(raw, esc) {
     ${TEXT_FIELDS.map(([key, label]) => area(key, label)).join('')}
     ${chips('pace', '节奏', INTENT_PACES)}
     ${chips('frequency', '浮现频率', INTENT_FREQUENCIES)}
+    <label class="checkbox_label sd-intent-guard"><input type="checkbox" class="sd-intent-growth" ${intent.growthReference ? 'checked' : ''}> 推演时参考年轮</label>
     <label class="checkbox_label sd-intent-guard"><input type="checkbox" class="sd-intent-spoiler" ${intent.spoilerGuard ? 'checked' : ''}> 揭晓前不看</label>
   </div>`;
 }

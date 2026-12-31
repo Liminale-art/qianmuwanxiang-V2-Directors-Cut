@@ -6,7 +6,6 @@ function paintGrowth() {
     const visible = !!data && !document.body.dataset.standalone;
     for (const el of document.querySelectorAll('[data-growth-nav]')) el.hidden = !visible;
     if (!visible) { growthHost.replaceChildren(); return; }
-    const expanded = growthHost.querySelector('details')?.open;
     const rejected = data.rows.filter(item => item.rejected).length;
     if (!rejected) growthReading.rejected = false;
     const rows = data.rows.filter(item => item.rejected === growthReading.rejected);
@@ -20,17 +19,12 @@ function paintGrowth() {
     const hint = !data.enabled ? '年轮已关闭。可在忆幕设置的「心迹脉络」里开启。'
         : data.full ? '手写、手改和已否决的记录已占满上限。调高自我痕迹上限或撤回部分记录后可继续。'
         : !rows.length ? '还没有记下经历。可以自己补记，也可以等下次整理切片。' : '';
-    growthHost.innerHTML = `<details ${expanded ? 'open' : ''}><summary>起初的他</summary>
-        ${data.description || data.personality ? ['description', 'personality'].map(key => data[key]
-            ? `<small>${key === 'description' ? '描述' : '性格'}</small><p data-card="${key}"></p>` : '').join('')
-            : '<p>当前角色卡没有可读的描述或性格。</p>'}</details>
-        <div class="ym-ring-tools">
+    growthHost.innerHTML = `<div class="ym-ring-tools">
         ${rejected ? `<button type="button" data-ring-toggle>${growthReading.rejected ? '返回经历' : '已否决 · ' + rejected}</button>` : ''}
         ${data.enabled && !data.full && !growthReading.rejected && YM.raw.tools.floors ? '<button type="button" data-ring-add>＋ 补记</button>' : ''}</div>
         ${hint ? `<p role="status">${hint}</p>` : ''}
         ${lines.length ? `<div class="ym-rings">${lines.join('')}</div>` : ''}
         ${remaining ? `<button type="button" data-ring-more>更多 · 还有 ${remaining} 条</button>` : ''}`;
-    for (const p of growthHost.querySelectorAll('[data-card]')) p.textContent = data[p.dataset.card];
 }
 
 function openGrowthSheet(item) {
@@ -106,13 +100,12 @@ growthHost.addEventListener('click', event => {
     paintGrowth();
 });
 window.yimuGrowthPosition = () => document.body.dataset.view === 'growth' ? {
-    ...growthReading, expanded: growthHost.querySelector('details')?.open,
+    ...growthReading,
     offset: growthHost.getBoundingClientRect().top - document.querySelector('.pin').getBoundingClientRect().bottom,
 } : null;
 window.yimuRestoreGrowth = position => {
     Object.assign(growthReading, position);
     paintGrowth();
-    growthHost.querySelector('details').open = position.expanded;
     const tab = document.querySelector('[data-view="growth"][role="tab"]');
     if (tab) tab.click();
     else document.body.dataset.view = 'growth';

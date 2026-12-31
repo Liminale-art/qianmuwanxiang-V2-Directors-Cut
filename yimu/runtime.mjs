@@ -740,7 +740,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 const currentCard = () => host.growthCard?.(binding);
                 const compare = jobDocument.growth === true && equalBinding(live?.binding, binding);
                 let growth = compare ? await growthAsk(currentCard(), snapshot.name) : null;
-                let growthNote = jobDocument.growth && !growth ? '未取得当前角色的描述或性格，本次未记录。' : '';
+                let growthNote = jobDocument.growth && !growth ? '未取得当前角色的原设，本次未记录。' : '';
                 let prompt = summaryPrompt(snapshot.messages, batch, settings, { previousContext, names, chronicle, recollect, growth });
                 // A large card must not displace existing summary material or cause extra requests.
                 if (growth && (!run.fitsPrompt(prompt) || !growth.matches(currentCard()))) {
@@ -1699,6 +1699,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             finally { if (isCurrent(binding)) { state.busy = false; emit(); } }
         }
         let operation = { id: id() };
+        if (type === 'growth' && !payload.value || type === 'enable' && !payload.enabled) host.growthLore?.clear();
         if (type === 'enable') {
             operation = { ...operation, type, enabled: payload.enabled, expectedRevision: payload.expectedRevision ?? doc.configRevision, range: payload.range };
         } else if (['growth', 'growthLimit', 'growthInject'].includes(type)) {
@@ -1893,8 +1894,10 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             };
             // 不传 countTokens：ST 的分词器对 OpenAI 类连接要发网络请求，而这是每轮生成前都要跑的路径。
             // 记忆块大小用 estimateTokens 估算即可（只用于记忆调阅里显示「约多少 token」）。
-            const growth = doc.growth && doc.growthInject && doc.heart?.selfTraces?.length && ['', 'normal', 'swipe', 'regenerate'].includes(type || '')
-                ? await growthAsk(host.growthCard?.(doc.binding), snapshot.name) : null;
+            const story = ['', 'normal', 'swipe', 'regenerate'].includes(type || '');
+            if (doc.growth && story) host.growthLore?.start(doc.binding);
+            const card = doc.growth && doc.growthInject && doc.heart?.selfTraces?.length && story
+                ? host.growthCard?.(doc.binding) : null;
             const recalledAt = recallAtMap(snapshot.binding);
             const plan = await buildPlan(doc, defaults, snapshot, { type, semanticScores: host.connectionApi?.vectorChatOff?.(doc.binding) ? null : semanticScores, rerankScores, recalledAt });
             if (ticket !== generation || disposed || !state.document?.enabled || localStops.has(bindingKey(doc.binding)) || state.document?.epoch !== doc.epoch) return;
@@ -1908,10 +1911,18 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             if (result.prepared) {
                 // 年轮不进预放槽。最终请求确认可用的切片和保留的原文后再取对照。
                 const end = snapshot.messages.length - (type === 'swipe' ? 1 : 0);
-                const current = () => growth.matches(host.growthCard?.(doc.binding));
-                const excerpts = growth && { current, end, pick: (entries, hashes, recentFloors) => current()
-                    ? growthContext(doc, growth, entries, snapshot.messages, hashes, plan.settings.contextRules,
-                        { recentFloors, recalledAt, end, related: plan.related, cooldown: recallCooldownOf(plan.settings) }) : null };
+                // ST activates world info *after* interception. Resolve against
+                // this request, while still rejecting a mid-round card change.
+                const excerpts = card && (async () => {
+                    const fields = host.growthCard(doc.binding);
+                    if (card.description !== fields?.description || card.personality !== fields?.personality || card.world !== fields?.world) return null;
+                    const growth = await growthAsk(fields, snapshot.name);
+                    if (!growth) return null;
+                    const current = () => growth.matches(host.growthCard(doc.binding));
+                    return { current, end, pick: (entries, hashes, recentFloors, present) => current()
+                        ? growthContext(doc, growth, entries, snapshot.messages, hashes, plan.settings.contextRules,
+                            { recentFloors, present, recalledAt, end, related: plan.related, cooldown: recallCooldownOf(plan.settings) }) : null };
+                });
                 prepared = { session: result.session, growth: excerpts, generation: ticket, binding: clone(doc.binding), revision: doc.revision, defaultsRevision: defaults.revision, epoch: doc.epoch, semantic: plan.semantic === true, semanticNote: plan.semantic === true ? '' : semanticNote, rerank: plan.rerank === true, rerankNote: plan.rerank === true ? '' : rerankNote, scores: plan.scores || {},
                     foreignIds: plan.entries.filter(entry => entry.origin).map(entry => entry.id) };
                 // 保底：把记忆写入持久注入槽，由 ST 烘焙进本轮 payload。若最终请求边界无法安全
@@ -1967,6 +1978,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
 
     async function event(name, args = []) {
         if (disposed) return;
+        try { host.growthLore?.event(name, args); } catch { host.growthLore?.clear(); }
         if (name === 'GENERATION_STARTED') {
             if (args[2]) return;
             generation++; generating = true; prepared = null; growthReply = null; offered = false; state.lastUsed = null; state.lastSkip = null; host.clear();
@@ -2008,7 +2020,8 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                     if (pending === prepared) { prepared = null; host.clear(); state.lastSkip = { stage: 'verify', reason: 'origin-reverify-failed', at: ++skipSeq }; emit(); } return;
                 }
             }
-            const result = await host.applyPrepared(args[0], pending.session, { isCurrent: isCurrentRequest, growth: pending.growth });
+            const growth = pending.growth ? await pending.growth() : null;
+            const result = await host.applyPrepared(args[0], pending.session, { isCurrent: isCurrentRequest, growth });
             if (!isCurrentRequest()) {
                 // 准备好之后状态又变了（文档修订、来源核对、停用…）：本轮不改写。同一轮内如实记下原因。
                 if (!disposed && pending === prepared && pending.generation === generation && isCurrent(pending.binding)) { state.lastSkip = { stage: 'apply', reason: 'source-or-route-changed', at: ++skipSeq, offered }; emit(); }
@@ -2021,7 +2034,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 state.lastSkip = null;
                 // 这一轮真正带进去的记忆都算「被想起」，从现在起重新计暖。
                 rememberRecall(pending.binding, result.entries);
-                if (result.growthIds) growthReply = { binding: pending.binding, generation, ids: result.growthIds, end: pending.growth.end };
+                if (result.growthIds) growthReply = { binding: pending.binding, generation, ids: result.growthIds, end: growth.end };
                 prepared = null; offered = false; emit();
             } else {
                 // 诊断：未能做原文替换/隐藏旧楼。但若已成功写入保底注入槽（offered），这段记忆

@@ -1,8 +1,8 @@
-@import url('./features/appearance/qianmu-tokens.css?v=1.59.757');
-@import url('./features/prose/qianmu-revision.css?v=1.59.757');
+@import url('./features/appearance/qianmu-tokens.css?v=1.59.758');
+@import url('./features/prose/qianmu-revision.css?v=1.59.758');
 @import url('./features/text-collection/qianmu-text-collection-floor.css');
-@import url('./features/creative/qianmu-creative-social.css?v=1.59.757');
-@import url('./features/font/qianmu-font-library.css?v=1.59.757');
+@import url('./features/creative/qianmu-creative-social.css?v=1.59.758');
+@import url('./features/font/qianmu-font-library.css?v=1.59.758');
 
 /* ============================================================
    千幕 (Qianmu)
@@ -14263,7 +14263,7 @@ html body :is(#story-director-modal, #sd-reader-portal, #qianmu-notes-panel-laye
 #story-director-modal .sd-intent-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 #story-director-modal .sd-intent-choice > span { flex: 0 0 4.5em; }
 #story-director-modal .sd-intent-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-#story-director-modal .sd-intent-guard { justify-self: start; }
+#story-director-modal .sd-intent .sd-intent-guard { justify-self: start; min-height: var(--qm-size-control); }
 /* 长线：审片页命运之脉卡上的一行；世界页一个人展开后最上面的一句。 */
 #story-director-modal .sd-longline { display: grid; gap: 2px; margin: 4px 0 10px; padding-left: 10px; border-left: 2px solid color-mix(in srgb, var(--sd-accent) 55%, transparent); }
 #story-director-modal .sd-longline > b { font-size: var(--qm-type-action-title); line-height: 1.4; }

@@ -3,6 +3,7 @@ import { DEFAULTS, shownFloor, fingerprintMessages } from './contract.mjs';
 import { buildBudgetedMessages, captureCore, payloadSupport, summaryRequestBudget, SUMMARY_SYSTEM } from './budget.mjs';
 import { createApiSettings } from './api-settings.mjs';
 import { ownFetch } from './own-fetch.mjs';
+import { createGrowthLore } from './growth-lore.mjs';
 import { createFloorCounter } from './floor-count.mjs';
 
 export const MEMORY_PROMPT_KEY = 'yimu-memory';
@@ -14,6 +15,7 @@ const EVENTS = [
     'MESSAGE_SENT', 'MESSAGE_RECEIVED', 'MESSAGE_EDITED', 'MESSAGE_UPDATED',
     'MESSAGE_DELETED', 'MESSAGE_SWIPED', 'MESSAGE_SWIPE_DELETED',
     'GENERATION_STARTED', 'GENERATION_AFTER_COMMANDS', 'GENERATION_STOPPED', 'GENERATION_ENDED',
+    'WORLDINFO_ENTRIES_LOADED', 'WORLD_INFO_ACTIVATED', 'WORLDINFO_UPDATED', 'WORLDINFO_SETTINGS_UPDATED',
     'GENERATE_AFTER_DATA', 'CHAT_COMPLETION_PROMPT_READY', 'CHAT_COMPLETION_SETTINGS_READY',
 ];
 const CLEAR_EVENTS = new Set(['CHAT_CHANGED', 'CHAT_LOADED', 'CHAT_DELETED', 'GENERATION_STARTED', 'GENERATION_STOPPED', 'GENERATION_ENDED']);
@@ -358,15 +360,16 @@ export function createHost({
 
     /** 写信要用的设定：ST 按当前角色与人设解析好的那几栏。 */
     function cardFields() { try { return context().getCharacterCardFields?.() || {}; } catch { return {}; } }
-    // 年轮只取原卡两栏。ST 的通用取卡接口会展开人设等宏，不能拿它算原设指纹。
-    function growthCard(expected) {
+    // Keep the author's fields verbatim. Only a native story generation
+    // can additionally establish which linked lore ST actually used.
+    const growthLore = createGrowthLore(expected => {
         try {
             const ctx = context();
-            if (!sameBinding(bindingOf(ctx), expected)) return {};
-            const { description, personality } = ctx.characters[ctx.characterId];
-            return { description, personality };
-        } catch { return {}; }
-    }
+            if (!sameBinding(bindingOf(ctx), expected)) return null;
+            const { description, personality, data } = ctx.characters[ctx.characterId];
+            return { description, personality, world: text(data?.extensions?.world) };
+        } catch { return null; }
+    });
     function profiles() {
         return connectionApi.qianmuProfiles();
     }
@@ -603,6 +606,7 @@ export function createHost({
             if (!active) return;
             active = false;
             observer?.disconnect();
+            growthLore.clear();
             recentStory = null;
             for (const [event, listener, promote] of subscriptions) {
                 remove(event, listener);
@@ -621,7 +625,7 @@ export function createHost({
         return body?.dataset ? body.dataset.generating === 'true' : null;
     }
 
-    return { floors, snapshot, generate, profiles, cardFields, growthCard, busyGenerating, characters, clear, offer, offerHeart, lastReply, rewriteReply, veilHeart, stopHeartVeil, prepare, applyPrepared, setHidden, applyHidden, subscribe, openStory, openBackup, confirmStoryBoundary, branchOrigin, confirmBranch,
+    return { floors, snapshot, generate, profiles, cardFields, growthCard: growthLore.read, growthLore, busyGenerating, characters, clear, offer, offerHeart, lastReply, rewriteReply, veilHeart, stopHeartVeil, prepare, applyPrepared, setHidden, applyHidden, subscribe, openStory, openBackup, confirmStoryBoundary, branchOrigin, confirmBranch,
         connectionApi, letterApi,
         letterConnection: () => letterApi.effectiveConnection(),
         generateLetter: (prompt, options) => generate(prompt, { ...options, route: letterApi }),

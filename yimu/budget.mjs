@@ -318,7 +318,7 @@ export async function buildBudgetedMessages(payload, {
         : measuredBudget(candidate, countTokens, countTimeoutMs);
     // 年轮只用最终入选切片，和记忆共用预算。不挤掉切片，也不借整条记忆的上浮额度。
     let counted, growthIds;
-    const extra = growth?.pick(admitted, sourceHashes, recentFloors);
+    const extra = growth?.pick(admitted, sourceHashes, recentFloors, candidate.map(message => message.content));
     if (extra?.text) {
         const base = bestFit.memory.content;
         bestFit.memory.content += '\n\n' + extra.text;

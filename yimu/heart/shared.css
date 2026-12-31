@@ -117,16 +117,14 @@ body[data-standalone] :is(.ym-stale-note, .ym-accept) { display: none !important
 :root { --ring-muted: color-mix(in srgb, var(--ymd-ink) 74%, var(--ymd-paper)); }
 :is(.switch, .jump) [data-growth-nav][hidden], section[data-growth-nav][hidden], body[data-view="growth"] #ym-date { display: none; }
 #ym-growth, .ym-ring-sheet { overflow-wrap: anywhere; }
-#ym-growth details { border-block: 1px solid var(--ymd-line); }
-#ym-growth summary, .ym-ring-sheet summary { display: flex; justify-content: space-between; align-items: center; min-height: 48px; cursor: pointer; font-size: var(--qm-type-body, 16px); letter-spacing: .12em; }
-#ym-growth summary::after, .ym-ring-sheet summary::after { content: '＋'; color: var(--ymd-accent); }
-#ym-growth [open] summary::after, .ym-ring-sheet [open] summary::after { content: '−'; }
-#ym-growth small { color: var(--ring-muted); font-size: var(--qm-type-label, 13px); letter-spacing: .16em; }
+.ym-ring-sheet summary { display: flex; justify-content: space-between; align-items: center; min-height: 48px; cursor: pointer; font-size: var(--qm-type-body, 16px); letter-spacing: .12em; }
+.ym-ring-sheet summary::after { content: '＋'; color: var(--ymd-accent); }
+.ym-ring-sheet [open] summary::after { content: '−'; }
 #ym-growth p, .ym-ring-sheet p { margin: 4px 0 16px; white-space: pre-wrap; font-size: var(--qm-type-body, 16px); line-height: 1.8; }
 #ym-growth [role="status"] { font-size: var(--qm-type-body, 15px); color: var(--ring-muted); }
 .ym-ring-tools, .ym-ring-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .ym-ring-tools { margin-block: 4px 12px; }
-.ym-ring-actions:empty { display: none; }
+.ym-ring-tools:empty, .ym-ring-actions:empty { display: none; }
 .ym-ring-tools button, [data-ring-more] { all: unset; display: block; min-height: 36px; cursor: pointer; font-size: var(--qm-type-body, 14px); color: var(--ring-muted); letter-spacing: .1em; }
 .ym-ring-tools [data-ring-add] { margin-left: auto; color: var(--ymd-ink); }
 [data-ring-more] { margin: 16px auto; }

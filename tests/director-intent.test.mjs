@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, renderIntentFields } from '../features/director/qianmu-director-intent.js';
+import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, renderIntentFields, directorPromptWithGrowth } from '../features/director/qianmu-director-intent.js';
 import { emptyLedger, prepareLedgerRun, applyLedgerDelta, ledgerAffairs, ledgerPromptSegment } from '../features/director/qianmu-director-ledger.js';
 import { scheduleBeat } from '../features/director/qianmu-director-beat.js';
 
@@ -10,7 +10,7 @@ const msg = (name, mes, is_user = false) => ({ name, is_user, is_system: false, 
 const chatOf = count => Array.from({ length: count }, (_, i) => i % 2 ? msg('林岚', `第${i}层`) : msg('阿远', `第${i}层`, true));
 
 test('intent defaults, unknown values and the program parameters each choice maps to', () => {
-  assert.deepEqual(normalizeIntent(null), { tone: '', wish: '', avoid: '', pace: '适中', frequency: '适中', spoilerGuard: false });
+  assert.deepEqual(normalizeIntent(null), { tone: '', wish: '', avoid: '', pace: '适中', frequency: '适中', spoilerGuard: false, growthReference: false });
   assert.equal(normalizeIntent({ pace: '飞快', frequency: '常常' }).pace, '适中');
   assert.deepEqual(intentParams({ pace: '慢热', frequency: '少' }), { stepsPerRun: 2, ripePerRun: 1, interval: 6, spoilerGuard: false });
   assert.deepEqual(intentParams({ pace: '紧凑', frequency: '多', spoilerGuard: true }), { stepsPerRun: 4, ripePerRun: 3, interval: 3, spoilerGuard: true });
@@ -35,7 +35,27 @@ test('the card escapes what the user wrote and marks the current choices', () =>
   assert.match(html, /data-intent="pace" data-value="慢热">慢热/);
   assert.match(html, /aria-checked="true" data-intent="pace" data-value="慢热"/);
   assert.match(html, /aria-checked="true" data-intent="frequency" data-value="适中"/);
+  assert.equal(normalizeIntent({growthReference: 'true'}).growthReference, false);
+  const selected = updateIntent({}, {growthReference: true});
+  assert.equal(selected.writing, false);
+  assert.equal(intentPromptSegment(selected.intent), '');
+  assert.doesNotMatch(html, /sd-intent-growth" checked/);
+  assert.match(renderIntentFields(selected.intent, esc), /sd-intent-growth" checked> 推演时参考年轮/);
   assert.match(html, /sd-intent-spoiler" checked/);
+});
+
+test('a director reference gives way to the full request budget and never duplicates other sources', () => {
+  const growth = {text: '<yimu_growth>交出钥匙。</yimu_growth>', quotes: ['交出钥匙。'], current: () => true};
+  const parts = ['参考资料','用户愿望','输出要求'];
+  const base = parts.join('\n\n');
+  const build = (system, limit) => directorPromptWithGrowth(parts, growth, system, text => text.length <= limit);
+  assert.deepEqual(build('',base.length),{prompt:base});
+  assert.deepEqual(build('交出钥匙。',100),{prompt:base});
+  const withGrowth = build('',100);
+  assert.equal(withGrowth.prompt.replace('\n\n'+growth.text,''),base);
+  assert.equal(withGrowth.current(),true);
+  growth.current = () => false;
+  assert.deepEqual(build('',100),{prompt:base});
 });
 
 test('pace caps how many affairs a run may newly mark 待浮现; the rest keep their state', () => {

@@ -204,18 +204,32 @@ export function createYimuCompanionBridge({getState, resolveAccount, listKeys, r
     // 提前备好：请忆幕先向本机服务端读一次并核对，不调用模型。没关联、没装都当作没事。
     const prepare = selection => consume(selection, 'prepare', {deadline: Date.now() + 15000}).then(() => undefined, () => undefined);
     // 幕外「联动忆幕」：向忆幕要当前故事聊天的记忆（只读）。没装、没开或超时都当作没有，不挡住生成。
-    async function consumeStory({query = '', excludeFrom = 0} = {}) {
+    async function consumeStory({query = '', excludeFrom = 0, directorGrowth = false} = {}) {
         const none = {active: false, text: ''};
         if (!consumer) return none;
         const callback = consumer;
         let timer;
         try {
-            return await Promise.race([
-                Promise.resolve().then(() => callback({version: 2, purpose: 'story', query: String(query || '').slice(0, 2000), excludeFrom: integer(excludeFrom) ? excludeFrom : 0}))
-                    .then(result => (result?.active === true ? {active: true, text: text(result.text)} : none)).catch(() => none),
-                new Promise(resolve => {timer = setTimeout(() => resolve(none), 3500);}),
+            const story = directorGrowth === true ? getState?.()?.story : null;
+            const requested = sameStory(story, story);
+            const context = {version: 2, purpose: 'story', query: String(query || '').slice(0, 2000),
+                excludeFrom: integer(excludeFrom) ? excludeFrom : 0, ...(requested ? { directorStory: clone(story) } : {})};
+            const result = await Promise.race([
+                Promise.resolve().then(() => callback(context)),
+                new Promise(resolve => { timer = setTimeout(() => resolve(null), 3500); }),
             ]);
-        } finally { clearTimeout(timer); }
+            if (result?.active !== true || callback !== consumer) return none;
+            const memory = {active: true, text: text(result.text)};
+            if (!requested) return memory;
+            const current = () => callback === consumer && sameStory(context.directorStory, getState()?.story);
+            if (!current()) return none;
+            const extra = result.directorGrowth;
+            if (extra?.text && Array.isArray(extra.quotes) && typeof extra.current === 'function') {
+                memory.growth = {text: extra.text, quotes: extra.quotes, current: () => current() && extra.current()};
+            }
+            return memory;
+        } catch { return none; }
+        finally { clearTimeout(timer); }
     }
     // 故事成书按阶段分章：当前聊天的阶段 [{title, start, end}]（楼层从 1 数，按先后排，互不重叠）。没装、没开、超时或不是同一个聊天都给空。
     async function storyStages() {

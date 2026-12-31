@@ -180,15 +180,18 @@ export function mountHeartView({ document = globalThis.document, storage = globa
                     const previous = session.page;
                     if (!previous || previous.doc !== state.document || previous.snapshot !== state.snapshot
                         || previous.defaults !== state.defaults || previous.invalid !== state.invalidSourceIds
-                        || previous.description !== fields?.description || previous.personality !== fields?.personality) {
+                        || previous.description !== fields?.description || previous.personality !== fields?.personality
+                        || previous.lore !== fields?.lore || previous.world !== fields?.world) {
                         session.page = { doc: state.document, snapshot: state.snapshot, defaults: state.defaults,
                             invalid: state.invalidSourceIds, description: fields?.description, personality: fields?.personality,
+                            lore: fields?.lore, world: fields?.world,
                             value: growthPage(state, fields) };
                     }
                     data.growth = await session.page.value;
                     if (!opened || target !== frame || request !== ticket) return;
                     const currentFields = getGrowthCard(binding);
-                    if (fields?.description !== currentFields?.description || fields?.personality !== currentFields?.personality) return feed();
+                    if (fields?.description !== currentFields?.description || fields?.personality !== currentFields?.personality
+                        || fields?.lore !== currentFields?.lore || fields?.world !== currentFields?.world) return feed();
                 }
             }
             const signature = JSON.stringify(data);
