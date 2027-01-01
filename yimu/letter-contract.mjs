@@ -42,6 +42,8 @@ export function applyLetterOperation(doc, op, opId) {
         need(!letters.done.includes(item.key), '这一天的信已经写过了');
         letters.items.push(item); letters.done = [...letters.done, item.key].slice(-LETTER_LIMITS.done);
     } else if (op.type === 'letterPin') {
+        need(doc.enabled && typeof op.pin === 'boolean', '请先在该聊天启用忆幕');
+        if (op.expectedPin !== undefined) need(op.expectedPin === (letters.pin === true), '来信选择已变化，请重新打开来信');
         if (op.pin === true) letters.pin = true; else delete letters.pin;
     } else {
         const item = letters.items.find(entry => entry.id === op.itemId);

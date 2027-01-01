@@ -47,15 +47,43 @@ export function mountLetterView({ document = globalThis.document, onAction = asy
         if (!sealed) node.append(el('p', 'ym-letter-peek', item.text.replace(/\s+/g, ' ').slice(0, 80)));
         return node;
     }
+    let expanded = false, lastChat = '';
+    function choices(chats) {
+        const box = el('details', 'ym-card ym-letter-chats');
+        box.open = expanded;
+        const summary = el('summary', '', '现实来信 · 选择聊天');
+        summary.append(el('span', 'ym-rec-meta', '已选 ' + chats.filter(c => c.pin).length), createYimuIcon('expand', { document }));
+        box.append(summary);
+        box.addEventListener('toggle', () => { if (box.isConnected) expanded = box.open; });
+        for (const chat of chats) {
+            const row = el('label', 'ym-chat-choice'), input = el('input');
+            input.type = 'checkbox'; input.checked = chat.pin;
+            const name = (chat.here ? '当前 · ' : '') + chat.binding.file;
+            input.setAttribute('aria-label', '现实来信 · ' + name);
+            input.addEventListener('change', async () => {
+                input.disabled = true;
+                const saved = await run('letterPin', { pin: input.checked, binding: chat.binding });
+                if (saved === false) input.checked = chat.pin;
+                input.disabled = false;
+            });
+            row.append(input, el('span', '', name)); box.append(row);
+        }
+        return box;
+    }
     function draw(force = false) {
-        const items = letterList(state, query), work = state.letterWork || {}, pinned = state.document?.letters?.pin === true, enabled = Boolean(state.document?.enabled), next = JSON.stringify([items, work, pinned, enabled, query]);
+        const items = letterList(state, query), work = state.letterWork || {}, binding = state.snapshot?.binding;
+        const key = JSON.stringify(binding);
+        if (key !== lastChat) { lastChat = key; expanded = false; }
+        const chats = binding && state.letterBox?.avatar === binding.avatar
+            ? (state.letterBox.chats || []).filter(c => c.binding.file !== binding.file || c.binding.integrity !== binding.integrity) : [];
+        if (binding && state.document?.enabled) chats.unshift({ binding, pin: state.document.letters?.pin === true, here: true });
+        const next = JSON.stringify([items, work, chats, query]);
         if (!force && next === signature) return;
         signature = next;
         const bar = el('div', 'ym-actions ym-letter-bar');
         if (work.writing) bar.append(el('span', 'ym-day-left', '正在写信'));
         if (work.failed) bar.append(button('重写没写成的信', node => { node.disabled = true; void run('letterRetry', {}); }));
-        if (enabled) { const pin = button(pinned ? '取消钉住' : '钉在这个聊天', node => { node.disabled = true; void run('letterPin', { pin: !pinned }).then(done => { if (done === false) node.disabled = false; }); }); pin.setAttribute('aria-pressed', String(pinned)); bar.append(pin); }
-        list.replaceChildren(...(bar.children.length ? [bar] : []), ...items.map(row));
+        list.replaceChildren(...(chats.length ? [choices(chats)] : []), ...(bar.children.length ? [bar] : []), ...items.map(row));
     }
     return {
         element,

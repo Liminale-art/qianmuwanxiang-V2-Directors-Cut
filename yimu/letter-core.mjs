@@ -1,5 +1,6 @@
 // 来信的前端逻辑：哪些日子该写信、写信时交给模型的资料、信带回正文。写法全在「形迹亲历」的三条提示词里（用户 2026-12-25 定稿），
 // 这里只给资料、落款日期与字数上限。数据规则在 letter-contract.mjs。
+import { variableContinuity } from './variable-core.mjs';
 import { letterKey } from './letter-contract.mjs';
 import { dayFromNumber, dayNumber, lunarText, toLunar, todayIn } from './calendar.mjs';
 import { nextOccurrence, storyDateNow, storyToday } from './day-contract.mjs';
@@ -53,9 +54,9 @@ export function letterMemories(document, invalid = []) {
 export function letterRequest({ due, document, snapshot, settings, names, card = {}, invalid = [], fits = () => true }) {
     const memories = letterMemories(document, invalid), heart = document?.heart || {}, plain = value => String(value || '').trim();
     const mine = (document?.recollect?.fragments || []).filter(item => plain(item.who) === names.char).slice(-10).map(item => item.text);
-    const state = (document?.variables?.records || []).map(item => ({ of: item.entity, item: item.key, now: item.value })).slice(0, 80);
+    const state = (settings.variables ? document?.variables?.records || [] : []).filter(variableContinuity(document, snapshot.messages.length + 1)).map(item => ({ of: item.entity, item: item.key, now: item.value })).slice(0, 80);
     const recent = snapshot.messages.slice(-RECENT_FLOORS).map(message => ({ speaker: message.name || '', text: filterContextText(message.mes || '', settings.contextRules) })).filter(row => row.text.trim());
-    // 隔界书简只在「角色记得来信」开着时交给以后的隔界书简；故事信件读不到它们，免得现实的事漏进故事。
+    // 隔界书简只在「写现实信时参考以往的现实来信」开着时交给以后的隔界书简；故事信件读不到它们，免得现实的事漏进故事。
     const old = (document?.letters?.items || []).filter(item => item.realm === 'story' ? !item.unsent && item.openedAt !== undefined : due.realm === 'real' && settings.letterMemory === true)
         .slice(-OLD_LETTERS).map(item => ({ date: item.date, text: item.text }));
     const section = (label, value) => (Array.isArray(value) ? value.length : value && Object.keys(value).length) ? `${label}：${JSON.stringify(value)}` : '';

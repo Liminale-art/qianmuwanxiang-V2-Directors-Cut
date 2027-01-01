@@ -6,7 +6,7 @@ export function mountApiView(container, { api, document = container?.ownerDocume
     modes = [['st', '跟随SillyTavern当前API'], ['qianmu', '千幕API预设'], ['external', '自定义API']] } = {}) {
     if (!container || !api?.read || !document?.createElement) throw new TypeError('忆幕 API 卡缺少连接接口');
     let disposed = false, busy = false, supplied = null;
-    let scope = '', operation = 0, activeKind = '';
+    let editingPreset = '', scope = '', operation = 0, activeKind = '';
     const el = (tag, cls = '', value = '') => { const node = document.createElement(tag); node.className = cls; node.textContent = value; return node; };
     const field = (label, node) => { const wrap = el('label', 'ym-field'); wrap.append(el('span', '', label), node); return wrap; };
     const input = (label, type = 'text') => { const node = el('input'); node.type = type; node.setAttribute('aria-label', label); return node; };
@@ -67,7 +67,7 @@ export function mountApiView(container, { api, document = container?.ownerDocume
     const saveConfirm = button('确认保存预设', 'save', async () => { await api.savePreset(name.value); nameRow.hidden = true; onNotice('预设已保存', 'success'); }, true);
     const saveCancel = button('取消保存预设', 'close', () => { nameRow.hidden = true; }, true);
     nameRow.append(name, saveConfirm, saveCancel); nameRow.hidden = true;
-    const save = button('保存预设', 'save', () => { nameRow.hidden = false; name.value = api.read().model || ''; name.focus(); });
+    const save = button('保存预设', 'save', () => { nameRow.hidden = false; const config = api.read(); name.value = config.presets.find(item => item.id === editingPreset)?.name || config.model || ''; name.focus(); });
     actions.append(test, fetch, save);
     external.append(presetRow, field('API URL', url), field('API Key', keyControl), field('模型', model), params, actions, nameRow);
     card.append(header, field('连接', mode), profileArea, external); container.append(card);
@@ -118,6 +118,7 @@ export function mountApiView(container, { api, document = container?.ownerDocume
         const selectedProfile = list.find(item => item.id === config.qianmuPresetId);
         if (config.qianmuPresetId && !selectedProfile) items.push([config.qianmuPresetId, '原千幕预设（当前不可用）']);
         options(profile, items, config.qianmuPresetId);
+        if (config.selectedPreset) editingPreset = config.selectedPreset;
         options(preset, [['', '载入预设'], ...config.presets.map(item => [item.id, item.name])], config.selectedPreset);
         const models = config.models.includes(config.model) || !config.model ? config.models : [config.model, ...config.models];
         options(model, [['', models.length ? '选择模型' : '先拉取模型列表'], ...models.map(value => [value, value])], config.model);

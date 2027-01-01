@@ -203,11 +203,11 @@ export function mountRetrievalView({ document = globalThis.document, vectorApi =
         if (topN) fields.append(field('保留候选数', topN));
 
         const actions = el('div', 'ym-api-actions');
-        let saveNameRow = null, saveName = null;
+        let saveNameRow = null, saveName = null, editingPreset = '', savingPreset = false;
         const save = runButton('保存预设', 'save', () => {
             if (!saveNameRow) return;
             const config = read?.() || {};
-            saveName.value = config.model || '';
+            saveName.value = config.presets?.find(item => item.id === editingPreset)?.name || config.model || '';
             saveNameRow.hidden = false; saveName.focus();
         });
         const test = runButton('测试连接', 'link', async () => {
@@ -232,8 +232,11 @@ export function mountRetrievalView({ document = globalThis.document, vectorApi =
         actions.append(test, fetch, save);
         saveName = input(`${title}预设名称`);
         const saveConfirm = runButton('确认保存预设', 'check', async () => {
-            try { await savePreset?.(saveName.value); saveNameRow.hidden = true; onNotice('预设已保存', 'success'); renderCard(read?.() || {}); }
+            if (savingPreset || !savePreset) return;
+            savingPreset = true; saveConfirm.disabled = true;
+            try { await savePreset(saveName.value); saveNameRow.hidden = true; onNotice('预设已保存', 'success'); renderCard(read?.() || {}); }
             catch (error) { onNotice(error?.message || '预设未保存', 'error'); }
+            finally { savingPreset = false; saveConfirm.disabled = false; }
         }, true);
         const saveCancel = runButton('取消保存预设', 'close', () => { saveNameRow.hidden = true; }, true);
         saveNameRow = el('div', 'ym-api-preset-name'); saveNameRow.append(saveName, saveConfirm, saveCancel); saveNameRow.hidden = true;
@@ -275,6 +278,7 @@ export function mountRetrievalView({ document = globalThis.document, vectorApi =
             options(model, modelItems, config.model || '');
             model.disabled = !update;
             renderSize(config);
+            if (config.selectedPreset) editingPreset = config.selectedPreset;
             options(preset, Array.isArray(config.presets) ? [['', '载入预设'], ...config.presets.map(item => [item.id, item.name])] : [['', '载入预设']], config.selectedPreset || '');
             for (const [node, value] of [[url, config.apiUrl], [key, config.apiKey], ...(topN ? [[topN, config.topN]] : [])]) {
                 if (document.activeElement !== node) node.value = value === undefined ? '' : String(value);
@@ -282,7 +286,7 @@ export function mountRetrievalView({ document = globalThis.document, vectorApi =
             }
             preset.disabled = !loadPreset; removePreset.disabled = !deletePreset || !config.selectedPreset;
             test.disabled = !testConnection; fetch.disabled = !fetchModels; save.disabled = !savePreset;
-            saveName.disabled = !savePreset; saveConfirm.disabled = !savePreset; saveCancel.disabled = !savePreset;
+            saveName.disabled = !savePreset; saveConfirm.disabled = !savePreset || savingPreset; saveCancel.disabled = !savePreset;
         };
         return {
             card, toggle,

@@ -530,19 +530,19 @@ test('whole chain: 变量记录 asks the main model every round, lifts the block
     await f.controller.refresh();
     await f.controller.action('enable', {enabled: true, range: {start: 1, end: 7, total: 7}}); await f.flush();
     await f.controller.action('settings', {values: {variables: true, variableBy: 'main', diary: false}}); await f.flush();
-    const asked = await f.round('normal', '她换了鞋出门。\n<忆幕之变量>\n小满｜鞋 = 白色帆布鞋\n钥匙｜位置 = 玄关抽屉\n</忆幕之变量>');
+    const asked = await f.round('normal', '她换了鞋出门。\n<忆幕之变量>\n小满｜鞋 = 防护靴\n钥匙｜位置 = 玄关抽屉\n</忆幕之变量>');
     assert.ok(asked.includes('<忆幕之变量>') && !asked.includes('<yimu_state>'), '还没有记录：只有要求');
     assert.equal(f.context.chat.at(-1).mes, '她换了鞋出门。', '那一段从正文里去掉了');
     let doc = await f.read();
     const floor = f.context.chat.length;
-    assert.deepEqual(doc.variables.records.map(item => [item.entity, item.key, item.value, item.from]), [['小满', '鞋', '白色帆布鞋', floor], ['钥匙', '位置', '玄关抽屉', floor]]);
+    assert.deepEqual(doc.variables.records.map(item => [item.entity, item.key, item.value, item.from]), [['小满', '鞋', '防护靴', floor], ['钥匙', '位置', '玄关抽屉', floor]]);
     // 下一轮带上当前状态；同一层重新生成只认最后留下的。
-    const again = await f.round('swipe', '她没出门。\n<忆幕之变量>\n小满｜鞋 = 拖鞋\n</忆幕之变量>');
-    assert.ok(again.includes('<忆幕之变量>') && !again.includes('白色帆布鞋'), '重随这一层时，上一版这一层写下的不当作现状带');
+    const again = await f.round('swipe', '她没出门。\n<忆幕之变量>\n小满｜鞋 = 防毒靴\n</忆幕之变量>');
+    assert.ok(again.includes('<忆幕之变量>') && !again.includes('防护靴'), '重随这一层时，上一版这一层写下的不当作现状带');
     const next = await f.round('normal', '好。');
-    assert.ok(next.includes('<yimu_state>') && next.includes('小满｜鞋：拖鞋') && next.includes('钥匙') === false, '下一层带的是最后留下的那一版');
+    assert.ok(next.includes('<yimu_state>') && next.includes('小满｜鞋：防毒靴') && next.includes('钥匙') === false, '下一层带的是最后留下的那一版');
     doc = await f.read();
-    assert.deepEqual(doc.variables.records.map(item => [item.entity, item.value]), [['小满', '拖鞋']], '上一版这一层写的撤回，只留这一版');
+    assert.deepEqual(doc.variables.records.map(item => [item.entity, item.value]), [['小满', '防毒靴']], '上一版这一层写的撤回，只留这一版');
     // 删掉这一层（连同之后的）：写下的变化撤回。
     f.context.chat.splice(floor - 1); await f.controller.event('MESSAGE_DELETED', [floor - 1]);
     for (let waited = 0; waited < 3000 && (await f.read()).variables; waited += 50) { await new Promise(resolve => setTimeout(resolve, 50)); await f.flush(); }
@@ -558,7 +558,7 @@ test('whole chain: deleting a middle floor keeps later variables on their reply 
     await f.round('normal', '她把钥匙放进抽屉。\n<忆幕之变量>\n钥匙｜位置 = 玄关抽屉\n</忆幕之变量>');
     const keyFloor = f.context.chat.length;
     f.context.chat.push({name: '小满', is_user: true, mes: '换双鞋吧。', send_date: '2026-11-02T11:00:00.000Z'});
-    await f.round('normal', '她换了鞋。\n<忆幕之变量>\n小满｜鞋 = 白色帆布鞋\n</忆幕之变量>');
+    await f.round('normal', '她换了鞋。\n<忆幕之变量>\n小满｜鞋 = 防护靴\n</忆幕之变量>');
     const shoeFloor = f.context.chat.length;
     let doc = await f.read();
     assert.deepEqual(doc.variables.records.map(item => [item.key, item.from, item.src.floor]), [['位置', keyFloor, keyFloor], ['鞋', shoeFloor, shoeFloor]], '主模型写下的记着出处');
@@ -566,9 +566,9 @@ test('whole chain: deleting a middle floor keeps later variables on their reply 
     f.context.chat.splice(keyFloor - 1, 1); await f.context.saveChat(); await f.controller.event('MESSAGE_DELETED', [keyFloor - 1]);
     for (let waited = 0; waited < 3000 && (await f.read()).variables.records.length > 1; waited += 50) { await new Promise(resolve => setTimeout(resolve, 50)); await f.flush(); }
     doc = await f.read();
-    assert.deepEqual(doc.variables.records.map(item => [item.key, item.value, item.from, item.src.floor]), [['鞋', '白色帆布鞋', shoeFloor - 1, shoeFloor - 1]]);
+    assert.deepEqual(doc.variables.records.map(item => [item.key, item.value, item.from, item.src.floor]), [['鞋', '防护靴', shoeFloor - 1, shoeFloor - 1]]);
     const asked = await f.round('normal', '好。');
-    assert.ok(asked.includes('小满｜鞋：白色帆布鞋') && !asked.includes('钥匙'), '下一轮带的是对过之后的状态');
+    assert.ok(asked.includes('小满｜鞋：防护靴') && !asked.includes('钥匙'), '下一轮带的是对过之后的状态');
 });
 
 test('whole chain: by default 忆幕 records the variables — the main model only gets the state, 忆幕 reads the landed floor afterwards; the editable prompt drives both requests', async t => {
@@ -576,8 +576,8 @@ test('whole chain: by default 忆幕 records the variables — the main model on
     const asks = [];
     f.model(async prompt => {
         asks.push(prompt);
-        assert.ok(prompt.includes('叙事基准级动态记录单元') && prompt.includes('<当前状态>'), '忆幕那次请求带上「形迹亲历·变量记录」与此刻的状态');
-        return prompt.includes('歇了口气') ? '小满｜状况 =' : '小满｜鞋 = 白色帆布鞋\n小满｜状况 ~= 喘着气';
+        assert.ok(prompt.includes('影响后续选择或需要计数') && prompt.includes('<当前状态>'), '忆幕那次请求带上「形迹亲历·变量记录」与此刻的状态');
+        return prompt.includes('歇了口气') ? '小满｜状况 =' : '小满｜鞋 = 防护靴\n小满｜状况 ~= 喘着气';
     });
     await f.controller.refresh();
     await f.controller.action('enable', {enabled: true, range: {start: 1, end: 7, total: 7}}); await f.flush();
@@ -587,9 +587,9 @@ test('whole chain: by default 忆幕 records the variables — the main model on
     const floor = f.context.chat.length;
     for (let waited = 0; waited < 3000 && !(await f.read()).variables; waited += 50) { await new Promise(resolve => setTimeout(resolve, 50)); await f.flush(); }
     assert.equal(asks.length, 1, '回复落定后忆幕记了一次');
-    assert.deepEqual((await f.read()).variables.records.map(item => [item.key, item.value, item.temp === true, item.from]), [['鞋', '白色帆布鞋', false, floor], ['状况', '喘着气', true, floor]]);
+    assert.deepEqual((await f.read()).variables.records.map(item => [item.key, item.value, item.temp === true, item.from]), [['鞋', '防护靴', false, floor], ['状况', '喘着气', true, floor]]);
     const second = await f.round('normal', '她停下来歇了口气。');
-    assert.ok(second.includes('<yimu_state>') && second.includes('小满｜鞋：白色帆布鞋') && !second.includes('<忆幕之变量>'), '下一轮主模型只拿到当前状态');
+    assert.ok(second.includes('<yimu_state>') && second.includes('小满｜鞋：防护靴') && !second.includes('<忆幕之变量>'), '下一轮主模型只拿到当前状态');
     for (let waited = 0; waited < 3000 && asks.length < 2; waited += 50) { await new Promise(resolve => setTimeout(resolve, 50)); await f.flush(); }
     for (let waited = 0; waited < 3000 && (await f.read()).variables.records.some(item => item.key === '状况' && item.value); waited += 50) { await new Promise(resolve => setTimeout(resolve, 50)); await f.flush(); }
     assert.deepEqual((await f.read()).variables.records.filter(item => item.value).map(item => item.key), ['鞋'], '一时的状态过去了，由忆幕清掉');

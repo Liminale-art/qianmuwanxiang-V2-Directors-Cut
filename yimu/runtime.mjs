@@ -282,14 +282,12 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
     let liveLog = null;
     const note = task => { if (!journal) return null; try { return task(); } catch { return null; } };
     const chatLabel = binding => String(binding?.file || '');
-    // 日志里存发出去的全文与它的 token 估算；返回的全文在收到后补上。
+    // 日志只展示整理输入。用量估算另计完整请求。
     const promptText = prompt => typeof prompt === 'string' ? prompt : JSON.stringify(prompt, null, 2);
     const openLog = ({ prompt, ...entry }) => { const request = prompt === undefined ? undefined : promptText(prompt);
         liveLog = note(() => journal.add({ status: 'loading', ...entry, ...(request !== undefined ? { request, requestTokens: estimateTokens(request) } : {}) })); return { id: liveLog, started: Date.now() }; };
-    // 「发送」换成这次实际发出的整条请求（各条消息依次排开），「返回」另记渠道给的思考与用量：都由发请求的那一层报上来。
-    const requestText = messages => messages.map(message => `[${message.role}]\n${message.content}`).join('\n\n');
-    const logHooks = (log, growth = null) => log?.id ? {
-        onRequest: messages => note(() => { const request = requestText(messages); journal.update(log.id, { request: growth ? growth.redact(request) : request, requestTokens: estimateTokens(request) }, { persist: false }); }),
+    const logHooks = log => log?.id ? {
+        onRequest: messages => note(() => journal.update(log.id, { requestTokens: estimateTokens(JSON.stringify(messages)) }, { persist: false })),
         onReply: ({ reasoning, usage } = {}) => note(() => { const thought = typeof reasoning === 'string' ? reasoning : '';
             journal.update(log.id, { reasoning: thought, reasoningTokens: thought ? estimateTokens(thought) : 0, usage: modelUsageFacts(usage) }, { persist: false }); }),
     } : {};
@@ -741,25 +739,27 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 const compare = jobDocument.growth === true && equalBinding(live?.binding, binding);
                 let growth = compare ? await growthAsk(currentCard(), snapshot.name) : null;
                 let growthNote = jobDocument.growth && !growth ? '未取得当前角色的原设，本次未记录。' : '';
-                let prompt = summaryPrompt(snapshot.messages, batch, settings, { previousContext, names, chronicle, recollect, growth });
+                const log = {};
+                const build = () => summaryPrompt(snapshot.messages, batch, settings, { previousContext, names, chronicle, recollect, growth, log });
+                let prompt = build();
                 // A large card must not displace existing summary material or cause extra requests.
                 if (growth && (!run.fitsPrompt(prompt) || !growth.matches(currentCard()))) {
                     growthNote = '容量不足或角色卡已变化，本次未记录。';
                     growth = null;
-                    prompt = summaryPrompt(snapshot.messages, batch, settings, { previousContext, names, chronicle, recollect });
+                    prompt = build();
                 }
-                if (!run.fitsPrompt(prompt) && previousContext.length) { previousContext = []; prompt = summaryPrompt(snapshot.messages, batch, settings, { names, chronicle, recollect }); }
+                if (!run.fitsPrompt(prompt) && previousContext.length) { previousContext = []; prompt = build(); }
                 // 角色记忆、印象与年表是顺带要的：连接容量放不下时依次让路，不能因为它们让切片总结做不成。
-                if (!run.fitsPrompt(prompt) && recollect) { recollect = null; prompt = summaryPrompt(snapshot.messages, batch, settings, { names, chronicle }); }
-                if (!run.fitsPrompt(prompt) && names) { names = null; prompt = summaryPrompt(snapshot.messages, batch, settings, { chronicle }); }
-                if (!run.fitsPrompt(prompt) && chronicle) { chronicle = null; prompt = summaryPrompt(snapshot.messages, batch, settings); }
+                if (!run.fitsPrompt(prompt) && recollect) { recollect = null; prompt = build(); }
+                if (!run.fitsPrompt(prompt) && names) { names = null; prompt = build(); }
+                if (!run.fitsPrompt(prompt) && chronicle) { chronicle = null; prompt = build(); }
                 if (!run.fitsPrompt(prompt)) throw new Error('完整切片与总结提示词超过此连接的可用输入容量，请选择容量足够的连接');
                 // 自动总结记下是怎么触发的（攒够楼层还是正文 token 先到），日志里可以核对。只记一轮的第一批。
                 const progress0 = !force && !manualPlan && !entryId && !processed && !batch.redo ? autoProgress(jobDocument, snapshot.messages) : null;
                 batchLog = openLog({ kind: 'summary', chat: chatLabel(binding), range: { start: batch.start, end: batch.end },
-                    manual: Boolean(manualPlan), batch: manualPlan ? `${manualIndex + 1}/${manualPlan.batches.length}` : '', redo: Boolean(batch.redo || batch.replaces?.length), prompt: growth ? growth.redact(prompt) : prompt,
+                    manual: Boolean(manualPlan), batch: manualPlan ? `${manualIndex + 1}/${manualPlan.batches.length}` : '', redo: Boolean(batch.redo || batch.replaces?.length), prompt: growth ? growth.redact(log.input) : log.input,
                     ...(progress0 ? { trigger: { by: settings.triggerFloors > 0 && progress0.floors >= settings.triggerFloors ? 'floors' : 'tokens', floors: progress0.floors, tokens: progress0.tokens, floorsAt: settings.triggerFloors, tokensAt: settings.trigger } } : {}) });
-                const response = await generateWithRetries(prompt, { ...run.options, ...logHooks(batchLog, growth), signal: controller.signal, onChunk: streamChunk(binding) },
+                const response = await generateWithRetries(prompt, { ...run.options, ...logHooks(batchLog), signal: controller.signal, onChunk: streamChunk(binding) },
                     { binding, label: '切片总结', start: batch.start, end: batch.end, retryState,
                         stillCurrent: growth ? () => growth.matches(currentCard()) : null });
                 if (batchLog?.id) note(() => journal.update(batchLog.id, { raw: response, responseTokens: estimateTokens(response), durationMs: Date.now() - batchLog.started }));
@@ -970,8 +970,8 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 notice(`忆幕阶段总结中：楼层${shownFloor(startFloor)}–${shownFloor(endFloor)}`, 'info');
                 if (group.parents.reduce((total, entry) => total + estimateTokens(entry.text), 0) > settings.inputCapacity || !settings.fitsStage(group.parents)) throw new Error('完整阶段超过此连接的可用输入容量，请选择容量足够的连接');
                 if (controller.signal.aborted) break;
-                const stageRequest = stagePrompt(group.parents, settings);
-                stageLog = openLog({ kind: 'stage', chat: chatLabel(binding), range: { start: startFloor, end: endFloor }, manual: Boolean(force), parents: group.parents.length, prompt: stageRequest });
+                const visible = {}, stageRequest = stagePrompt(group.parents, settings, visible);
+                stageLog = openLog({ kind: 'stage', chat: chatLabel(binding), range: { start: startFloor, end: endFloor }, manual: Boolean(force), parents: group.parents.length, prompt: visible.input });
                 const response = await generateWithRetries(stageRequest,
                     { ...run.options, ...logHooks(stageLog), signal: controller.signal, onChunk: streamChunk(binding) },
                     { binding, label: '阶段总结', start: startFloor, end: endFloor, retryState });
@@ -1039,13 +1039,14 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         try {
             const run = summaryRun(settings, state.snapshot);
             // 放不下时先少读几条记忆（剩下的留到下一次），再少看几条痕迹；一条都不截断。
-            let prompt = diaryPrompt(settings, names, work);
-            while (!run.fitsPrompt(prompt) && work.slices.length > 0) { work = { ...work, slices: work.slices.slice(0, Math.floor(work.slices.length / 2)) }; prompt = diaryPrompt(settings, names, work); }
-            while (!run.fitsPrompt(prompt) && work.traces.length > 1) { work = { ...work, traces: work.traces.slice(0, Math.ceil(work.traces.length / 2)) }; prompt = diaryPrompt(settings, names, work); }
+            const visible = {};
+            let prompt = diaryPrompt(settings, names, work, visible);
+            while (!run.fitsPrompt(prompt) && work.slices.length > 0) { work = { ...work, slices: work.slices.slice(0, Math.floor(work.slices.length / 2)) }; prompt = diaryPrompt(settings, names, work, visible); }
+            while (!run.fitsPrompt(prompt) && work.traces.length > 1) { work = { ...work, traces: work.traces.slice(0, Math.ceil(work.traces.length / 2)) }; prompt = diaryPrompt(settings, names, work, visible); }
             if (!run.fitsPrompt(prompt) || !work.traces.length && !work.slices.length) throw new Error('凝成存照的内容超过此连接的可用输入容量，请选择容量足够的连接');
             const start = work.slices[0]?.source.start ?? Math.min(...work.traces.map(item => item.floor)), end = work.slices.at(-1)?.source.end ?? Math.max(...work.traces.map(item => item.floor));
             if (isCurrent(binding)) { state.status = '正在凝成存照'; emit(); }
-            log = openLog({ kind: 'diary', chat: chatLabel(binding), range: { start, end }, manual: force, prompt });
+            log = openLog({ kind: 'diary', chat: chatLabel(binding), range: { start, end }, manual: force, prompt: visible.input });
             const response = await generateWithRetries(prompt, { ...run.options, ...logHooks(log), signal: controller.signal }, { binding, label: '凝成存照', start, end, retryState });
             if (log?.id) note(() => journal.update(log.id, { raw: response, responseTokens: estimateTokens(response), durationMs: Date.now() - log.started }));
             if (controller.signal.aborted || disposed || localStops.has(key)) return false;
@@ -1099,7 +1100,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                     const seen = (fresh.document.observations || []).some(item => item.floor >= batch.start && item.floor <= batch.end);
                     const observation = wantTraces && !seen ? observationProtocol(names) : '', chronicle = chronicleAsk(settings, names, fresh.document);
                     if (!observation && !chronicle) { controller.fill.done = index + 1; emit(); continue; }
-                    const prompt = fillPrompt(settings, sourceRows(snapshot.messages, batch, settings), { observation, chronicle });
+                    const visible = {}, prompt = fillPrompt(settings, sourceRows(snapshot.messages, batch, settings), { observation, chronicle, log: visible });
                     if (!run.fitsPrompt(prompt)) {
                         // 放不下就把这一批对半拆开；单层都放不下才算失败。
                         if (batch.end === batch.start) throw new Error(`第 ${shownFloor(batch.start)} 层超过此连接的可用输入容量，请选择容量足够的连接`);
@@ -1107,7 +1108,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                         plan.splice(index, 1, { start: batch.start, end: mid }, { start: mid + 1, end: batch.end }); controller.fill.total = plan.length; index--; continue;
                     }
                     if (isCurrent(binding)) { state.status = `正在补全第 ${shownFloor(batch.start)}—${shownFloor(batch.end)} 层的印象与年表`; emit(); }
-                    log = openLog({ kind: 'diary', chat: chatLabel(binding), range: { start: batch.start, end: batch.end }, manual: true, prompt });
+                    log = openLog({ kind: 'diary', chat: chatLabel(binding), range: { start: batch.start, end: batch.end }, manual: true, prompt: visible.input });
                     const response = await generateWithRetries(prompt, { ...run.options, ...logHooks(log), signal: controller.signal }, { binding, label: '补全', start: batch.start, end: batch.end, retryState });
                     if (log?.id) note(() => journal.update(log.id, { raw: response, responseTokens: estimateTokens(response), durationMs: Date.now() - log.started }));
                     if (stopped()) break;
@@ -1187,11 +1188,11 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         if (!equalBinding(snapshot?.binding, binding) || floor > snapshot.messages.length) return;
         const doc = state.document, settings = effectiveSettings(doc, state.defaults);
         if (settings.variables !== true || variableBy(settings) !== 'yimu') return;
-        const prompt = variableTaskPrompt(doc, settings, snapshot, floor);
+        const visible = {}, prompt = variableTaskPrompt(doc, settings, snapshot, floor, visible);
         if (!prompt) return;
         const run = summaryRun(settings, snapshot);
         if (!run.fitsPrompt(prompt)) throw new Error('这一层超过此连接的可用输入容量');
-        const log = openLog({ kind: 'state', chat: chatLabel(binding), range: { start: floor, end: floor }, prompt });
+        const log = openLog({ kind: 'state', chat: chatLabel(binding), range: { start: floor, end: floor }, prompt: visible.input });
         let response = '';
         try { response = await host.generate(prompt, { ...run.options, ...logHooks(log) }); }
         catch (error) { closeLog(log, { status: 'error', error: error?.message || '未知错误', ...failedReply(log, error) }); throw error; }
@@ -1250,11 +1251,11 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         const range = recollectDue(doc, settings, snapshot.messages.length);
         if (!range) return;
         const people = { char: snapshot.name, user: snapshot.userName };
-        const prompt = recollectTask(settings, people, doc, snapshot.messages, range);
+        const visible = {}, prompt = recollectTask(settings, people, doc, snapshot.messages, range, visible);
         if (!prompt) return;
         const run = summaryRun(settings, snapshot);
         if (!run.fitsPrompt(prompt)) throw new Error('这几层超过此连接的可用输入容量');
-        const log = openLog({ kind: 'state', chat: chatLabel(binding), range, prompt });
+        const log = openLog({ kind: 'state', chat: chatLabel(binding), range, prompt: visible.input });
         let response = '';
         try { response = await host.generate(prompt, { ...run.options, ...logHooks(log) }); }
         catch (error) { closeLog(log, { status: 'error', error: error?.message || '未知错误', ...failedReply(log, error) }); throw error; }
@@ -1272,9 +1273,13 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
     let letterJob = null;
     const lettersFailed = new Set(), calendarAsked = new Set();
     const letterMark = (binding, due) => `${bindingKey(binding)}|${due.key}`;
+    let mailboxRead = 0;
     async function loadLetters(avatar) {
+        const ticket = ++mailboxRead;
         const box = await api.letters(avatar);
-        if (!disposed) { state.letterBox = box; emit(); }
+        if (!disposed && ticket === mailboxRead && state.snapshot?.binding?.avatar === avatar && box.avatar === avatar) {
+            state.letterBox = box; emit();
+        }
         return box;
     }
     function queueLetters() {
@@ -1285,29 +1290,29 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             .finally(() => { letterJob = null; if (state.letterWork.writing) { state.letterWork = { ...state.letterWork, writing: false }; emit(); } });
     }
     async function dueLetters(binding, settings) {
-        if (!state.daybook) { const { daybook } = await api.days(); if (!state.daybook) state.daybook = daybook; }
-        const list = done => [storyLetterDue(state.document), ...realLettersDue(state.daybook, { catchup: settings.letterCatchup, done })].filter(Boolean);
-        if (!wantsLetter(state.document).length && !wantsLetter(state.daybook).length) return [];
-        const own = state.document.letters?.done || [];
-        let due = list(own);
+        const selected = state.document?.letters?.pin === true;
+        if (selected && !state.daybook) {
+            const { daybook } = await api.days();
+            if (!isCurrent(binding)) return [];
+            if (!state.daybook) state.daybook = daybook;
+        }
+        const list = () => [storyLetterDue(state.document), ...(selected && state.document.letters?.pin
+            ? realLettersDue(state.daybook, { catchup: settings.letterCatchup, done: state.document.letters.done }) : [])].filter(Boolean);
+        if (!wantsLetter(state.document).length && !(selected && wantsLetter(state.daybook).length)) return [];
+        let due = list();
         const years = wantedYears().filter(y => !calendarAsked.has(y)).slice(0, CALENDAR_BATCH);
-        if (years.length) { for (const y of years) calendarAsked.add(y); learnYears((await api.calendar(years)).years); if (!isCurrent(binding)) return []; due = list(own); }
-        if (!due.some(item => item.realm === 'real')) return due;
-        // 隔界书简：一个角色一天只来一封；钉了别的聊天就不在这里写。
-        const { chats } = await loadLetters(binding.avatar);
-        if (!isCurrent(binding)) return [];
-        const elsewhere = settings.letterEach !== true && chats.some(chat => chat.pin) && !chats.some(chat => chat.pin && equalBinding(chat.binding, binding));
-        const done = new Set(settings.letterEach === true ? own : chats.flatMap(chat => chat.done));
-        return due.filter(item => item.realm === 'story' || !elsewhere && !done.has(item.key));
+        if (years.length) { for (const y of years) calendarAsked.add(y); learnYears((await api.calendar(years)).years); if (!isCurrent(binding)) return []; due = list(); }
+        return due;
     }
     async function writeLetters(binding, signal) {
         const settings = effectiveSettings(state.document, state.defaults);
         for (const due of await dueLetters(binding, settings)) {
             const mark = letterMark(binding, due);
             if (signal.aborted || !isCurrent(binding) || !state.document?.enabled) return;
-            if (lettersFailed.has(mark)) continue;
+            if (lettersFailed.has(mark) || effectiveSettings(state.document, state.defaults).letters !== true) continue;
             const snapshot = await host.snapshot();
-            if (!equalBinding(snapshot?.binding, binding)) return;
+            if (!equalBinding(snapshot?.binding, binding) || !isCurrent(binding) || signal.aborted) return;
+            if (due.realm === 'real' && !state.document.letters?.pin) continue;
             const names = { char: String(snapshot.name || '').trim(), user: String(snapshot.userName || '').trim() || '用户' }, system = letterSystem(settings, due, names);
             if (!system || !names.char) continue;
             let log = null, response = '';
@@ -1657,11 +1662,19 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
         if (type === 'letterLoad') { await loadLetters(binding.avatar); return true; }
         if (type === 'letterRetry') { lettersFailed.clear(); state.letterWork = {}; emit(); queueLetters(); return true; }
         if (LETTER_OPERATIONS.includes(type) && type !== 'letterAdd') {
-            const target = type !== 'letterPin' && payload.binding ? clone(payload.binding) : binding, here = equalBinding(target, binding);
+            const target = payload.binding ? clone(payload.binding) : binding, here = equalBinding(target, binding);
+            if (target.avatar !== binding.avatar) throw new Error('请重新打开这个角色的来信');
+            if (type === 'letterPin') {
+                const option = here ? { pin: doc.letters?.pin === true } : state.letterBox?.chats?.find(row => equalBinding(row.binding, target));
+                if (!option || typeof payload.pin !== 'boolean') throw new Error('聊天列表已变化，请重新打开来信');
+                await change(target, { id: id(), type, at: Date.now(), pin: payload.pin, expectedPin: option.pin });
+                if (isCurrent(binding)) await loadLetters(binding.avatar);
+                return true;
+            }
             // 在别的聊天里拆故事信件时，算在那个聊天写这封信的那一层收到。
             const floor = here ? snapshot.messages.length : state.letterBox?.items.find(item => item.id === payload.itemId)?.floor ?? 0;
-            await change(target, { id: id(), type, at: Date.now(), ...(type === 'letterPin' ? { pin: payload.pin === true } : { itemId: payload.itemId }), ...(type === 'letterOpen' ? { floor } : {}) });
-            if (!here || type === 'letterPin') await loadLetters(binding.avatar);
+            await change(target, { id: id(), type, at: Date.now(), itemId: payload.itemId, ...(type === 'letterOpen' ? { floor } : {}) });
+            if (!here && isCurrent(binding)) await loadLetters(binding.avatar);
             return true;
         }
         if (DAY_OPERATIONS.includes(type)) { await change(binding, { id: id(), type, at: Date.now(), ...dayFields(type, payload) }); return true; }
@@ -1955,7 +1968,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             // 角色记忆：此刻在场的人各自记得的、被勾起或与心境相近的几条（用户 2026-11-30）。
             const recalled = recollectInjection(doc, settings, snapshot, { type, recalledAt });
             const plain = ['', 'normal', 'swipe', 'regenerate'].includes(type || '');
-            const due = plain ? thoughtDue(doc, settings, snapshot, type) : null, ask = due ? thoughtRequest(settings, names) : '';
+            const due = plain ? thoughtDue(doc, settings, snapshot, type) : null, ask = due ? thoughtRequest(settings, names, doc, snapshot, type) : '';
             const dueImpressions = plain ? impressionDue(doc, settings, snapshot, type) : null, notes = dueImpressions ? impressionNotes(doc) : [], askImpressions = dueImpressions ? impressionRequest(settings, names, doc, notes) : '';
             // 变量记录：开着就每一轮都带上当前状态（用户 2026-11-30）。由主模型来记时再带「写下变化」的要求；由忆幕来记时（默认，用户 2026-12-01）回复落定后另记。
             const varDue = plain && variableDue(settings, snapshot, type), byMain = varDue && variableBy(settings) === 'main';

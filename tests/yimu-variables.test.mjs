@@ -23,8 +23,8 @@ test('settings: off by default, a temp window of 20 floors, both bounded', () =>
 
 test('a change pushes the old value into history; a re-roll of that floor takes back only that floor; deleting floors takes back from there on', () => {
     let doc = set(fresh(), 3, [{ entity: '林夏', key: '鞋', op: 'set', value: '白色帆布鞋' }, { entity: '钥匙', key: '位置', op: 'set', value: '玄关抽屉' }]);
-    doc = set(doc, 7, [{ entity: '林夏', key: '鞋', op: 'set', value: '黑色短靴' }]);
-    assert.deepEqual([value(doc, '林夏', '鞋').value, value(doc, '林夏', '鞋').from, value(doc, '林夏', '鞋').history.map(item => [item.value, item.from])], ['黑色短靴', 7, [['白色帆布鞋', 3]]]);
+    doc = set(doc, 7, [{ entity: '林夏', key: '鞋', op: 'set', value: '防护靴' }]);
+    assert.deepEqual([value(doc, '林夏', '鞋').value, value(doc, '林夏', '鞋').from, value(doc, '林夏', '鞋').history.map(item => [item.value, item.from])], ['防护靴', 7, [['白色帆布鞋', 3]]]);
     // 第 7 层重新生成：这次写的是别的，先撤回第 7 层上一次写的。
     doc = set(doc, 7, [{ entity: '林 夏', key: '鞋', op: 'set', value: '赤脚' }]);
     assert.deepEqual([value(doc, '林夏', '鞋').value, value(doc, '林夏', '鞋').history.length], ['赤脚', 1], '同名不分空格，只认最后留下的回复');
@@ -138,16 +138,16 @@ test('the request lists live state (all of it while short) and asks for changes 
     big = set(big, 4, [...many.slice(32), { entity: '林夏', key: '鞋', op: 'set', value: '帆布鞋' }]);
     const spoken = { ...snapshot, messages: [...snapshot.messages, { mes: '她把物件3放回了柜子。' }] };
     assert.deepEqual(variableLines(big, settings, spoken).map(item => item.entity).sort(), ['林夏', '物件3'].sort());
-    const reply = `她换了鞋。\n\n<${VARIABLE_TAG}>\n林夏｜鞋 = 黑色短靴\n- 止痛药 | 数量 -= 1 片\n林夏｜状况 ~= 脸红（一时的）\n旧伞｜位置 =\n这一行不合格式\n</${VARIABLE_TAG}>`;
+    const reply = `她换了鞋。\n\n<${VARIABLE_TAG}>\n林夏｜鞋 = 防护靴\n- 止痛药 | 数量 -= 1 片\n林夏｜状况 ~= 脸红（一时的）\n旧伞｜位置 =\n这一行不合格式\n</${VARIABLE_TAG}>`;
     const taken = takeVariables(reply);
     assert.equal(taken.cleaned, '她换了鞋。');
-    assert.deepEqual(taken.changes, [{ entity: '林夏', key: '鞋', op: 'set', value: '黑色短靴' }, { entity: '止痛药', key: '数量', op: 'sub', value: '1' },
+    assert.deepEqual(taken.changes, [{ entity: '林夏', key: '鞋', op: 'set', value: '防护靴' }, { entity: '止痛药', key: '数量', op: 'sub', value: '1' },
         { entity: '林夏', key: '状况', op: 'temp', value: '脸红' }, { entity: '旧伞', key: '位置', op: 'set', value: '' }]);
     assert.deepEqual(takeVariables(`甲<${VARIABLE_TAG}>\n林夏｜鞋 = 半截`), { changes: [], cleaned: '甲' }, '截断在半段：不收，正文里照样去掉');
     assert.deepEqual(takeVariables('没有这一段。'), { changes: [], cleaned: '没有这一段。' });
     // 摘出来的变化直接能存。
     doc = set(doc, 6, taken.changes);
-    assert.deepEqual([value(doc, '林夏', '鞋').value, value(doc, '林夏', '状况').value, value(doc, '旧伞', '位置')], ['黑色短靴', '脸红', undefined], '本来就没有的，清空不新建');
+    assert.deepEqual([value(doc, '林夏', '鞋').value, value(doc, '林夏', '状况').value, value(doc, '旧伞', '位置')], ['防护靴', '脸红', undefined], '本来就没有的，清空不新建');
 });
 
 test('the 状态 page groups by object: the character and the user first, then the latest change; search filters', () => {
@@ -156,8 +156,25 @@ test('the 状态 page groups by object: the character and the user first, then t
     const state = { document: doc, snapshot: { name: '林夏', userName: '小满', messages: Array.from({ length: 40 }, () => ({})) } };
     const groups = variableGroups(state);
     assert.deepEqual(groups.map(group => group.entity), ['林夏', '小满', '猫', '钥匙']);
-    assert.deepEqual(groups[0].items.map(item => [item.key, item.live, item.expired]), [['鞋', true, false], ['状况', true, false]], '一时的状态由模型清掉，40 层时还在');
+    assert.deepEqual(groups[0].items.map(item => [item.key, item.live, item.expired]), [['鞋', false, true], ['状况', false, true]], '临时项及旧版普通衣着过期仍可查');
     const later = variableGroups({ ...state, snapshot: { ...state.snapshot, messages: Array.from({ length: 80 }, () => ({})) } });
-    assert.deepEqual(later[0].items.map(item => [item.key, item.live, item.expired]), [['鞋', true, false], ['状况', false, true]], '一直没被清掉的，60 层后兜底不再带');
+    assert.deepEqual(later[0].items.map(item => [item.key, item.live, item.expired]), [['鞋', false, true], ['状况', false, true]], '过期项不会在后续轮次复活');
     assert.deepEqual(variableGroups(state, '窗').map(group => group.entity), ['猫']);
+});
+
+test('日常穿搭不新记，显式清除保留。确认跨日或超过二十层后仅留历史，功能装备与数量不丢', () => {
+    const changes = takeVariables('<忆幕之变量>\n甲｜穿着 = 毛衣\n甲｜外套 = 防弹背心\n甲｜鞋 =\n药｜余量 -= 1\n</忆幕之变量>').changes;
+    assert.deepEqual(changes.map(c => [c.key,c.value]), [['外套','防弹背心'],['鞋',''],['余量','1']]);
+    const snapshot = { name:'甲', messages:Array(6).fill({mes:'清晨'}) };
+    let doc = set(fresh(), 1, [{entity:'世界',key:'日期',op:'set',value:'2026-12-30'},
+        {entity:'甲',key:'穿着',op:'set',value:'旧毛衣'}, changes[0], {entity:'药',key:'余量',op:'set',value:'2'},
+        {entity:'甲',key:'目盲',op:'temp',value:'看不清'}]);
+    const list = () => variableLines(doc, DEFAULTS, snapshot).map(r=>r.key);
+    assert.ok(list().includes('穿着'));
+    doc = set(doc, 5, [{entity:'世界',key:'日期',op:'set',value:'2026-12-31'}]);
+    assert.deepEqual(list(), ['日期','外套','余量']);
+    assert.equal(value(doc,'甲','穿着').value,'旧毛衣');
+    doc = apply(doc, {type:'varLock',itemId:value(doc,'甲','穿着').id,lock:true});
+    assert.ok(list().includes('穿着'));
+    assert.ok(variableLines(doc, DEFAULTS, {...snapshot,messages:Array(5).fill({})}, 'swipe').some(r=>r.key==='目盲'));
 });

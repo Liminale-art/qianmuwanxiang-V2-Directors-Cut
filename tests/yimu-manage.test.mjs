@@ -10,6 +10,13 @@ import { createYimuStore, chatStorageName } from '../yimu/server-store.mjs';
 
 const memoryStorage = () => { const map = new Map(); return { getItem: key => map.has(key) ? map.get(key) : null, setItem: (key, value) => { map.set(key, String(value)); }, removeItem: key => { map.delete(key); }, map }; };
 
+test('old journals drop the hidden system message and keep role labels inside the story', () => {
+    const storage = memoryStorage();
+    storage.setItem('yimu:journal:v1', JSON.stringify([{ id: 'a', kind: 'summary', status: 'success',
+        request: '[system]\n旧衔接\n\n[user]\n书里写着 [system]。' }]));
+    assert.equal(createJournal({ storage }).list()[0].request, '书里写着 [system]。');
+});
+
 test('the journal keeps only summaries, newest first, five at most, with the full request and reply, on this device only', () => {
     const storage = memoryStorage(); let clock = 1000;
     assert.equal(JOURNAL_LIMIT, 5);

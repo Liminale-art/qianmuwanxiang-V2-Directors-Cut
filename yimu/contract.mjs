@@ -19,8 +19,8 @@ export {recallBlockReason, excerptDependenciesValid} from './recall-contract.mjs
 // Shared contract file is copied to both sides. Keep VERSION as the legacy
 // service alias for existing data/tests; UI and packaging use the explicit
 // FRONTEND_VERSION/SERVICE_VERSION names below.
-export const FRONTEND_VERSION = '0.8.129';
-export const SERVICE_VERSION = '0.8.55';
+export const FRONTEND_VERSION = '0.8.130';
+export const SERVICE_VERSION = '0.8.56';
 export const VERSION = SERVICE_VERSION;
 // Floors are 1-based internally and in storage (floor N = messages[N - 1]); ST numbers
 // its messages from #0. Every floor number shown to the user goes through shownFloor so
@@ -43,6 +43,7 @@ export const DEFAULTS = Object.freeze({ recent: 5, trigger: 50000, triggerFloors
     // recollectKeep、recollectCooldown（用户 2026-12-11）：最多保留多少条（满了按非主角、难忘程度低的先删）；带入过的这么多层内不再带（0＝不冷却）。
     recollect: false, recollectMax: 3, recollectFloors: 0, recollectKeep: RECOLLECT_KEEP.fallback, recollectCooldown: 6,
     // 来信（用户 2026-12-25）：默认关。letterChars 一封信的字数上限；letterCatchup 补写前几天错过的（0＝不补）。写信用的连接存在 ST 设置里（yimu.letterApi），不在这里。
+    // letterEach 仅保留旧配置兼容。现实来信只认各聊天的明确选择。
     letters: false, letterChars: 800, letterMemory: false, letterEach: false, letterCatchup: 0,
     contextRules: DEFAULT_CONTEXT_RULES });
 const clone = value => structuredClone(value);

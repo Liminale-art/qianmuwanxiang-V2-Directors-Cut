@@ -200,7 +200,53 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
     const presetTickets = new Map();
     const presetSignature = profile => JSON.stringify([profile.id, profile.apiUrl, profile.apiKey, profile.model, profile.temperature]);
     const notify = () => { for (const listener of listeners) { try { listener(); } catch {} } };
-    const commit = transform => {
+    // ST queues settings writes. Only an explicit preset save needs a durable
+    // acknowledgement. An unrelated SETTINGS_UPDATED may arrive first.
+    async function persist(ctx, before, owned, key, confirm, errorMessage) {
+        const source = ctx.eventSource, event = (ctx.eventTypes || ctx.event_types)?.SETTINGS_UPDATED;
+        const off = source?.removeListener || source?.off;
+        const verify = confirm && event && source?.on && off;
+        if (!confirm) {
+            ctx.extensionSettings.yimu = owned;
+            try { await ctx.saveSettingsDebounced(); }
+            catch { if (ctx.extensionSettings.yimu === owned) ctx.extensionSettings.yimu = before; fail(errorMessage); }
+            return;
+        }
+        const controller = new AbortController();
+        let timer, acknowledge, checking = false, again = false;
+        const expected = owned[key];
+        const confirmed = new Promise(resolve => { acknowledge = resolve; });
+        const check = async () => {
+            if (checking) { again = true; return; }
+            checking = true;
+            try {
+                const response = await fetchImpl('/api/settings/get', { method: 'POST', headers: ctx.getRequestHeaders(),
+                    body: '{}', cache: 'no-store', signal: controller.signal });
+                if (!response.ok) return;
+                const saved = JSON.parse((await response.json()).settings)?.extension_settings?.yimu?.[key];
+                const id = expected.selectedPreset;
+                const stored = saved?.presets?.find(p => p.id === id), preset = expected.presets.find(p => p.id === id);
+                if (stored && preset && saved.selectedPreset === id && Object.keys(preset).every(field => preset[field] === stored[field])) acknowledge(true);
+            } catch { /* Never report success from local state or reveal connection details. */ }
+            finally { checking = false; if (again && !controller.signal.aborted) { again = false; void check(); } }
+        };
+        const changed = () => { void check(); };
+        if (verify) source.on(event, changed);
+        ctx.extensionSettings.yimu = owned;
+        try {
+            let pending;
+            try { pending = ctx.saveSettingsDebounced(); await pending; }
+            catch { if (ctx.extensionSettings.yimu === owned) ctx.extensionSettings.yimu = before; fail(errorMessage); }
+            if (verify) {
+                timer = setTimeout(() => acknowledge(false), 10000);
+                if (!await confirmed) fail('未能确认预设已保存，请保留当前页面并重试');
+            } else if (confirm && !pending?.then) fail('当前 ST 无法确认预设已保存，请稍后核对');
+        } finally {
+            clearTimeout(timer); controller.abort();
+            if (verify) off.call(source, event, changed);
+        }
+    }
+    const commit = (transform, confirm = false) => {
         const pending = saving.catch(() => {}).then(async () => {
             const ctx = context();
             if (!object(ctx.extensionSettings) || typeof ctx.saveSettingsDebounced !== 'function') fail('当前 ST 无法保存连接设置');
@@ -210,14 +256,12 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
             if (!next) return read();
             // Model discovery and saving a preset do not change the active connection.
             next.revision = current.revision + Number(CONNECTION_FIELDS.some(key => next[key] !== current[key]));
-            const owned = { ...previous, [slot]: next }; ctx.extensionSettings.yimu = owned;
-            try { await ctx.saveSettingsDebounced(); }
-            catch { if (ctx.extensionSettings.yimu === owned) ctx.extensionSettings.yimu = before; fail('连接设置未保存，请重试'); }
+            await persist(ctx, before, { ...previous, [slot]: next }, slot, confirm, '连接设置未保存，请重试');
             notify(); return read();
         });
         saving = pending; return pending;
     };
-    const commitVector = transform => {
+    const commitVector = (transform, confirm = false) => {
         const pending = saving.catch(() => {}).then(async () => {
             const ctx = context();
             if (!object(ctx.extensionSettings) || typeof ctx.saveSettingsDebounced !== 'function') fail('当前 ST 无法保存向量设置');
@@ -226,14 +270,12 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
             const current = savedVector(ctx), next = transform(current);
             if (!next) return vectorRead();
             next.revision = current.revision + Number(VECTOR_FIELDS.some(key => next[key] !== current[key]));
-            const owned = { ...previous, vector: next }; ctx.extensionSettings.yimu = owned;
-            try { await ctx.saveSettingsDebounced(); }
-            catch { if (ctx.extensionSettings.yimu === owned) ctx.extensionSettings.yimu = before; fail('向量设置未保存，请重试'); }
+            await persist(ctx, before, { ...previous, vector: next }, 'vector', confirm, '向量设置未保存，请重试');
             notify(); return vectorRead();
         });
         saving = pending; return pending;
     };
-    const commitRerank = transform => {
+    const commitRerank = (transform, confirm = false) => {
         const pending = saving.catch(() => {}).then(async () => {
             const ctx = context();
             if (!object(ctx.extensionSettings) || typeof ctx.saveSettingsDebounced !== 'function') fail('当前 ST 无法保存重排设置');
@@ -242,9 +284,7 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
             const current = savedRerank(ctx), next = transform(current);
             if (!next) return rerankRead();
             next.revision = current.revision + Number(RERANK_FIELDS.some(key => next[key] !== current[key]));
-            const owned = { ...previous, rerank: next }; ctx.extensionSettings.yimu = owned;
-            try { await ctx.saveSettingsDebounced(); }
-            catch { if (ctx.extensionSettings.yimu === owned) ctx.extensionSettings.yimu = before; fail('重排设置未保存，请重试'); }
+            await persist(ctx, before, { ...previous, rerank: next }, 'rerank', confirm, '重排设置未保存，请重试');
             notify(); return rerankRead();
         });
         saving = pending; return pending;
@@ -492,8 +532,8 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
         return commit(current => {
             const existing = current.presets.find(preset => preset.name === label), id = existing?.id || createId();
             const preset = { id, name: label, ...Object.fromEntries(FIELDS.map(key => [key, current[key]])) };
-            return { ...current, selectedPreset: id, presets: [...current.presets.filter(item => item.id !== id), preset] };
-        });
+            return { ...current, selectedPreset: id, presets: existing ? current.presets.map(item => item.id === id ? preset : item) : [...current.presets, preset] };
+        }, true);
     }
     const loadPreset = id => commit(current => {
         const preset = current.presets.find(item => item.id === id); if (!preset) fail('该连接预设已不存在');
@@ -512,8 +552,8 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
         return commitVector(current => {
             const existing = current.presets.find(item => item.name === label), id = existing?.id || createId();
             const preset = { id, name: label, ...Object.fromEntries(VECTOR_FIELDS.map(key => [key, current[key]])) };
-            return { ...current, selectedPreset: id, presets: [...current.presets.filter(item => item.id !== id), preset] };
-        });
+            return { ...current, selectedPreset: id, presets: existing ? current.presets.map(item => item.id === id ? preset : item) : [...current.presets, preset] };
+        }, true);
     };
     const loadVectorPreset = id => commitVector(current => {
         const preset = current.presets.find(item => item.id === id); if (!preset) fail('该向量预设已不存在');
@@ -525,8 +565,8 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
         return commitRerank(current => {
             const existing = current.presets.find(item => item.name === label), id = existing?.id || createId();
             const preset = { id, name: label, ...Object.fromEntries(RERANK_FIELDS.map(key => [key, current[key]])) };
-            return { ...current, selectedPreset: id, presets: [...current.presets.filter(item => item.id !== id), preset] };
-        });
+            return { ...current, selectedPreset: id, presets: existing ? current.presets.map(item => item.id === id ? preset : item) : [...current.presets, preset] };
+        }, true);
     };
     const loadRerankPreset = id => commitRerank(current => {
         const preset = current.presets.find(item => item.id === id); if (!preset) fail('该重排预设已不存在');

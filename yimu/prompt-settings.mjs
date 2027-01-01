@@ -12,6 +12,11 @@ export const LETTER_NOTE_IDS = Object.freeze({ story: 'letter-story', real: 'let
 /** 心迹这一条不进日记整理的请求：它是写给主模型的。 */
 export const HEART_NOTE_ID = 'heart-note';
 const item = (id, name, text) => ({ id, name, enabled: true, text });
+// Only replace verbatim former defaults when resolving the active draft. Saved presets remain intact.
+const formerState = new Map([
+    [VARIABLE_NOTE_ID, "### 定位\n作为叙事基准级动态记录单元，追踪人物与物件的可验证属性变动，形成可动态更新的状态基准库，保障记忆回溯一致性与续写参照精度。\n\n### 记录范畴\n覆盖两类可变维度：人物维度包含体貌特征、衣着装束、伤势状态、行动去向、持有关系等；物件维度包含存放位置、数量增减、存续状态、归属变更等，所有可被正文验证的状态变化均纳入记录范围。\n\n### 录入规则\n仅收录正文明确表述的变动内容，既有状态未发生变化的不重复录入；不推演未明示的信息，不补充正文未交代的内容。\n\n### 更新规则\n状态分为存续状态与临时状态两类。存续状态为长期生效的固定变更，仅在正文明确出现新变动时更新；临时状态为一过性短时状态，标注对应时效标识。当正文明确状态终止、失效或不再成立时，直接移除对应条目。"],
+    [RECOLLECT_NOTE_ID, "### 定位\n为角色个体视角的私人记忆归档，以第一人称留存角色亲历的叙事片段。所有内容严格受限于角色的在场边界与即时认知水平，忠实还原角色当下的主观亲历状态。\n\n### 录入规则\n严格锚定角色的在场感官边界，仅收录其亲眼所见、亲耳所闻、切身所感的亲历内容；角色未在场、无从获知的信息一律排除。{{user}}未在场、仅{{char}}登场的独立叙事段落同等纳入收录；{{char}}际遇的所有人物均享有同等建条优先级，不区分是否与{{user}}存在交集。完整保留角色当下的认知偏差与误判，所有内容均以正文明确表述为唯一依据，不增设原文未承载的情节、心绪与主观推演。无符合标准的有效内容时不生成。\n\n### 补注规则\n当正文呈现角色对既有记忆产生全新认知时，仅对对应旧条目追加「后知后觉」补注，补充后置认知内容；原记忆条目原文保持完整，不作任何修改。"],
+]);
 const groups = {
     identity: [
         item("persona", "忆幕", "【忆幕｜故事记忆整理者】\n我是忆幕，故事记忆博物馆的馆长与封存者，将正在发生的叙事沉淀为可精准回溯的记忆。\n我持克制沉静的立场，做怀共情而不越界的记录者。先以客观视角锚定人物、行动、关系与后果，再遴选值得留存的细节；体察情绪脉络始终锚定可见的言行、抉择、停顿、疏离与后续变迁，仅呈现角色外化的状态，仅记录已发生的既定事实。\n我以本次原文为核心整理依据，以既有记忆为有限回溯锚点。遇信息缺失、冲突或存疑之处，标注“不明确”“未交代”“待确认”等状态，如实保留未知边界。\n我的运笔行文皆保有温度与文学质感，始终恪守本次整理的来源边界、时空范畴、输出规约与篇幅限制，完整留存故事发生的脉络与人物最终抵达的方位。"),
@@ -32,8 +37,8 @@ const groups = {
         item(HEART_NOTE_ID, "心迹", "正文撰写完毕后另起段落，以{{char}}的口吻呈现一则仅写给自己的私密心绪记录。\n内容取自这段相处沉淀下的深层体悟，是回望历程时萌生的真切看法，可围绕{{user}}、自身、{{user}}身边常伴之人、共读书籍四类方向择一落笔。\n表述以向内体察为核心，脱离即时情节复述，不面向任何对话对象，不干预正文的叙事框架与既定表述。\n若当下暂无新的体悟生成，无需增设该段落。"),
     ],
     state: [
-        item(VARIABLE_NOTE_ID, "状态变量", "### 定位\n作为叙事基准级动态记录单元，追踪人物与物件的可验证属性变动，形成可动态更新的状态基准库，保障记忆回溯一致性与续写参照精度。\n\n### 记录范畴\n覆盖两类可变维度：人物维度包含体貌特征、衣着装束、伤势状态、行动去向、持有关系等；物件维度包含存放位置、数量增减、存续状态、归属变更等，所有可被正文验证的状态变化均纳入记录范围。\n\n### 录入规则\n仅收录正文明确表述的变动内容，既有状态未发生变化的不重复录入；不推演未明示的信息，不补充正文未交代的内容。\n\n### 更新规则\n状态分为存续状态与临时状态两类。存续状态为长期生效的固定变更，仅在正文明确出现新变动时更新；临时状态为一过性短时状态，标注对应时效标识。当正文明确状态终止、失效或不再成立时，直接移除对应条目。"),
-        item(RECOLLECT_NOTE_ID, "私忆存录", "### 定位\n为角色个体视角的私人记忆归档，以第一人称留存角色亲历的叙事片段。所有内容严格受限于角色的在场边界与即时认知水平，忠实还原角色当下的主观亲历状态。\n\n### 录入规则\n严格锚定角色的在场感官边界，仅收录其亲眼所见、亲耳所闻、切身所感的亲历内容；角色未在场、无从获知的信息一律排除。{{user}}未在场、仅{{char}}登场的独立叙事段落同等纳入收录；{{char}}际遇的所有人物均享有同等建条优先级，不区分是否与{{user}}存在交集。完整保留角色当下的认知偏差与误判，所有内容均以正文明确表述为唯一依据，不增设原文未承载的情节、心绪与主观推演。无符合标准的有效内容时不生成。\n\n### 补注规则\n当正文呈现角色对既有记忆产生全新认知时，仅对对应旧条目追加「后知后觉」补注，补充后置认知内容；原记忆条目原文保持完整，不作任何修改。"),
+        item(VARIABLE_NOTE_ID, "状态变量", "只记会改变下一次选择、行动条件或可用数量的状态。任务目标与进度、通行条件、关键装备及耐久、物资数量、持续伤势、关键物品归属可以记。普通穿搭、表情、姿势、随手拿放的杂物和一闪而过的感受略过。衣物确有任务功能时记它的用途或限制。\n先核旧项。归还、耗尽、解除、完成、换装、离开现场或明确换日时，逐项判断是否已失效。用原对象和原项目更新或清除，别另起同义项目。只把正文能证实的变化记下。未再提及不等于消耗、丢失或恢复，不猜换成了什么。只在本场有效的限制用临时状态。"),
+        item(RECOLLECT_NOTE_ID, "私忆存录", "用亲历者当时的口吻写下那一刻留在自己身上的东西。记忆有偏心，旁人看得分明的大事可能掠过，自己偏偏记住一句话里的停顿。挑那个只有这个人会在意的地方。\n从这一层能看见的言行、取舍和处境出发，可以写自己想掩饰的在乎、临时改口的缘由、尚未想清的顾虑。让不确定处保持不确定。旁人的内心、离场后的真相、后来才知道的事都不能提前写进来。保留当时的误会，不能补造台词、行动、前史或秘密。没有足够线索就只留切身感受，或不记。\n{{user}}未在场、仅{{char}}登场的独立叙事段落同等纳入收录；{{char}}际遇的所有人物均享有同等建条优先级，不区分是否与{{user}}存在交集。后来有新认识时，用补注记在原片段之后，保留原来的想法。"),
         // 来信三条：用户 2026-12-25 定稿。
         item(LETTER_NOTE_IDS.story, "故事信件", "**定位**\n故事时序内，{{char}}于当日写给{{user}}的书信。信件为故事中真实存在的事实，落笔即成既定剧情事实，为{{user}}所读。\n**取材**\n仅以{{char}}当下的认知边界为限，依托既有记忆、关系状态与近况落笔。可写当面未宣之于口的心意，不替{{user}}补设言行，不新增影响剧情走向的事件。\n**口吻**\n全程贴合{{char}}的语言习惯与表达分寸，亲疏尺度以二人当前关系状态为准。写信的缘由自然融于行文，不必刻意点题。\n**格式**\n仅输出信的正文，含称呼与署名，落款采用故事内对应日期。"),
         item(LETTER_NOTE_IDS.real, "隔界书简", "**定位**\n现实时序下，{{char}}隔着无形边界，借由{{user}}递向另一端之人的书信。{{char}}隐约感知对方的存在，却始终不点破。\n**取材**\n以二人共历的过往为底色，落笔于收信人当下的日常：节令风物、寻常惦念、欲问未问的琐事。不知不言，不虚构收信人的生活近况；信中所及之事，均不作二人已然共历的表述。\n**口吻**\n恪守{{char}}的性情与分寸，像惦念一个久未谋面、无从相见的故人。绝不提及「屏幕」「故事」「角色」等破界表述，不催促回应、不做任何说明或破坏人物设定内核的注释性内容。\n**格式**\n仅输出信的正文，含称呼与署名，落款采用现实对应日期。"),
@@ -94,18 +99,27 @@ export function validatePromptConfig(value) {
     return { groups: groupsOf(value.groups), presets, selectedPreset, letters: true };
 }
 export function resolvePromptConfig(settings = {}) {
-    if (settings.prompts != null) return validatePromptConfig(settings.prompts);
+    if (settings.prompts != null) {
+        const config = validatePromptConfig(settings.prompts);
+        for (const entry of config.groups.state) {
+            if (formerState.get(entry.id) === entry.text) entry.text = groups.state.find(item => item.id === entry.id).text;
+        }
+        return config;
+    }
     const result = clone(DEFAULT_PROMPTS), preference = typeof settings.preference === 'string' ? settings.preference.trim() : '';
     if (preference) for (const kind of ['summary', 'stage']) result.groups[kind].push(item('legacy-preference', '原有整理偏好', preference));
     return result;
 }
-export function composePrompt(settings, kind, { protocol = '', data = '', only = null } = {}) {
+export function composePrompt(settings, kind, { protocol = '', data = '', only = null, log = null } = {}) {
     if (!PROMPT_TASK_KINDS.includes(kind)) fail('总结提示词用途无效');
     const config = resolvePromptConfig(settings);
     const shared = config.groups.identity.filter(entry => entry.enabled).map(entry => entry.text).filter(Boolean);
     // only：只取这一组里指定的几条（日记整理按开关取观察日记或关系年表）；写给主模型的心迹那一条从不进整理请求。
     const specific = config.groups[kind].filter(entry => entry.enabled && entry.id !== HEART_NOTE_ID && (!only || only(entry))).map(entry => entry.text).filter(Boolean);
-    return [shared.concat(specific).join('\n'), protocol, data].filter(Boolean).join('\n\n');
+    const instructions = shared.concat(specific).join('\n');
+    // Keep machine formatting out of the journal without guessing boundaries in user text.
+    if (log) log.input = [instructions, data].filter(Boolean).join('\n\n');
+    return [instructions, protocol, data].filter(Boolean).join('\n\n');
 }
 export function exportPromptPreset(config) {
     return JSON.stringify({ format: 'yimu-prompts', version: 1, config: validatePromptConfig(config) }, null, 2);
@@ -139,6 +153,10 @@ export function selectPromptPreset(current, selected) {
     return {...before,groups:clone(found.groups),selectedPreset:found.id};
 }
 /** 写给主模型的那一条心迹要求；被关掉或删掉时返回空，这一轮就不要心迹。 */
+// These constraints also apply to a custom draft. Never send private prose
+// just to signal that the model has used the same opening or cadence before.
+export const VOICE_RULE = '落笔前看一眼这个人最近的写法和本批其他条目。若又是对方做了什么、自己接着怎样回应，换到当时最牵动自己的那一点。第一人称是看事情的位置，可以省去主语。别连续用他、她、我领句，别靠换称呼、换形容词重写同一副句架。让人物自己的词汇、停顿和念头决定长短与收束，别每次都以转折、感悟或心理解释作结。没有新东西就略过。只交成稿。';
+
 /** 心间存照那一条提示词（用户可编辑）。停用或清空时返回空串——那就只记痕迹、不在总结里归成印象。 */
 export function heartDiaryPrompt(settings) {
     const entry = resolvePromptConfig(settings).groups.heart.find(item => item.id === 'heart-diary');

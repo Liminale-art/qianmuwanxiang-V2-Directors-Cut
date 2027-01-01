@@ -1,6 +1,6 @@
 // 心迹页的前端逻辑：日记整理（痕迹归成印象、从记忆里拾出年表节点）的请求与解析，
 // 主模型顺带写的那则心迹的要求与摘取，以及开了注入时带进请求的那一小段。数据规则在 heart-contract.mjs。
-import { composePrompt, heartNotePrompt, heartChroniclePrompt, heartDiaryPrompt } from './prompt-settings.mjs';
+import { VOICE_RULE, composePrompt, heartNotePrompt, heartChroniclePrompt, heartDiaryPrompt } from './prompt-settings.mjs';
 import { heartOf, gradeOf, SURE_WORDS, HEART_LIMITS, citedTraces, sourceHash } from './heart-contract.mjs';
 import { recallCooldownOf, sceneDate, storyDateText } from './contract.mjs';
 
@@ -28,7 +28,7 @@ export function diaryWork(document, settings) {
     return traces.length || slices.length ? { traces, slices, heart } : null;
 }
 
-export function diaryPrompt(settings, names, work) {
+export function diaryPrompt(settings, names, work, log = null) {
     const limit = settings.diaryChars || 60, parts = [], data = [];
     if (work.traces.length) {
         parts.push(`"impressions":[{"id":"沿用已有印象时填它的编号，新印象省略","about":"人名","text":"一句话，不超过${limit}字","traces":[归入这条印象的新痕迹序号],"was":"改口时填原先的说法，否则省略"}]`);
@@ -44,7 +44,9 @@ export function diaryPrompt(settings, names, work) {
     if (work.traces.length) rules.push('每条新痕迹至多归入一条印象；归不进已有印象的可以新开一条，哪怕暂时只有它一条依据——它会先留着，等别的日子再看见。impressions 只列这次有新痕迹归入或需要改口的，没有就返回空数组。');
     if (work.slices.length) rules.push(`events 的 floor 必须落在所给记忆的楼层范围内；已有年表里写过的不再写；这次最多 ${CHRONICLE_ITEMS} 条，没有节点返回空数组。`);
     const only = entry => entry.id === 'heart-diary' ? work.traces.length > 0 : entry.id === 'heart-chronicle' ? work.slices.length > 0 : true;
-    return fill(composePrompt(settings, 'heart', { protocol: rules.join('\n'), data: data.join('\n'), only }), names);
+    const prompt = composePrompt(settings, 'heart', { protocol: rules.join('\n'), data: data.join('\n'), only, log });
+    if (log) log.input = fill(log.input, names);
+    return fill(prompt, names);
 }
 
 /** 关系年表跟着每一批切片总结走：总结请求里本来就带着这段正文，顺带让模型直接依据正文拾出节点（用户 2026-11-21）。
@@ -62,9 +64,9 @@ export function chronicleAsk(settings, names, document) {
     };
 }
 /** 从正文补全：只要痕迹与年表节点，不出切片。observation、chronicle 是切片总结里用的那两段输出要求，原样沿用。 */
-export function fillPrompt(settings, rows, { observation = '', chronicle = null } = {}) {
+export function fillPrompt(settings, rows, { observation = '', chronicle = null, log = null } = {}) {
     const fields = [observation ? '"traces":[]' : '', chronicle ? '"events":[]' : ''].filter(Boolean).join(',');
-    return composePrompt(settings, 'heart', { only: () => false,
+    return composePrompt(settings, 'heart', { log, only: () => false,
         protocol: [`输出一个JSON对象，不用Markdown：{${fields}}。`, observation, chronicle?.protocol].filter(Boolean).join('\n'),
         data: [`原文：${JSON.stringify(rows)}`, chronicle?.data].filter(Boolean).join('\n') });
 }
@@ -144,10 +146,24 @@ export function thoughtDue(document, settings, snapshot, type = '') {
     if (heart.thoughtFloor && floor === heart.thoughtFloor) return { floor };
     return floor - heart.thoughtFloor < (settings.thoughtCooldown || 10) ? null : { floor };
 }
-export function thoughtRequest(settings, names) {
+function recentStyle(document, snapshot, type) {
+    const messages = snapshot?.messages || [], end = messages.length - Number(type === 'swipe');
+    const rows = (document?.heart?.thoughts || []).filter(item => item.floor <= end && !item.own
+        && heartItemState(messages, item) === 'ok').slice(-4);
+    if (rows.length < 2) return '';
+    const habits = [];
+    const repeated = test => rows.filter(item => test(item.text.trim())).length >= 2;
+    if (repeated(text => /^[我你他她]/u.test(text))) habits.push('代词起笔');
+    if (repeated(text => /[，。；][我他她你]/u.test(text))) habits.push('两人的动作对写');
+    if (repeated(text => /(?:其实|可是|但是|却|反倒|才发现|原来|只是)/u.test(text))) habits.push('用转折揭底');
+    if (repeated(text => /[？?]$/u.test(text))) habits.push('问句收尾');
+    if (repeated(text => /[；;]/u.test(text))) habits.push('分号并句');
+    return habits.length ? '近期心迹常见' + habits.join('、') + '。这一则另找落笔处。' : '';
+}
+export function thoughtRequest(settings, names, document, snapshot, type = '') {
     const base = heartNotePrompt(settings);
     if (!base) return '';
-    return fill(`${base}\n格式：<${HEART_TAG} 对象="写的是谁：{{user}}、自己、某个人的名字，或书名" 日期="故事里的日期，不明确则留空">不超过 ${settings.thoughtChars || 150} 字</${HEART_TAG}>。这一段放在回复最末，只出现一次；没有就整段省略。`, names);
+    return fill(`${base}\n仅对这则心迹：${VOICE_RULE}${recentStyle(document, snapshot, type)}\n格式：<${HEART_TAG} 对象="写的是谁：{{user}}、自己、某个人的名字，或书名" 日期="故事里的日期，不明确则留空">不超过 ${settings.thoughtChars || 150} 字</${HEART_TAG}>。这一段放在回复最末，只出现一次；没有就整段省略。`, names);
 }
 const THOUGHT_BLOCK = new RegExp(`<${HEART_TAG}([^>]*)>([\\s\\S]*?)(?:</${HEART_TAG}>|$)`);
 /** 从回复里摘出心迹。返回 { item, cleaned }：item 为空表示这次没写；cleaned 是去掉这一段后的正文。 */

@@ -2,7 +2,7 @@
 // 可以补记、改（记为用户改的，删楼与重新生成不撤回）、锁定（模型改不动）、删除（点两下）。界面不带说明小字。
 import { createYimuIcon } from './icons.mjs';
 import { shownFloor } from './contract.mjs';
-import { variableLive, TEMP_SAFETY } from './variable-contract.mjs';
+import { variableContinuity } from './variable-core.mjs';
 
 const CONFIRM_MS = 4000;
 const plain = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
@@ -10,7 +10,7 @@ const plain = value => String(value || '').normalize('NFKC').toLowerCase().repla
 /** 页面要的分组：角色、用户在前，其余按最近一次变化排；每组里按最近变化排。清空了的放在组末。 */
 export function variableGroups(state = {}, query = '') {
     const records = state.document?.variables?.records || [], floor = (state.snapshot?.messages?.length || 0) + 1;
-    const temp = TEMP_SAFETY;
+    const isLive = variableContinuity(state.document, floor);
     const q = plain(query), self = [plain(state.snapshot?.name), plain(state.snapshot?.userName)];
     const groups = new Map();
     for (const record of records) {
@@ -19,11 +19,12 @@ export function variableGroups(state = {}, query = '') {
         if (!groups.has(name)) groups.set(name, { entity: record.entity, latest: 0, items: [] });
         const group = groups.get(name);
         group.latest = Math.max(group.latest, record.from);
-        group.items.push({ ...record, live: variableLive(record, floor, temp), expired: Boolean(record.value && record.temp && !variableLive(record, floor, temp)) });
+        const live = isLive(record);
+        group.items.push({ ...record, live, expired: Boolean(record.value && !live) });
     }
     const rank = group => { const index = self.indexOf(plain(group.entity)); return index < 0 ? 2 : index; };
     return [...groups.values()].sort((a, b) => rank(a) - rank(b) || b.latest - a.latest).map(group => ({ ...group,
-        items: group.items.sort((a, b) => Number(!a.value) - Number(!b.value) || b.from - a.from) }));
+        items: group.items.sort((a, b) => Number(!a.live) - Number(!b.live) || b.from - a.from) }));
 }
 
 export function mountVariableView({ document = globalThis.document, onAction = async () => false } = {}) {
@@ -75,7 +76,7 @@ export function mountVariableView({ document = globalThis.document, onAction = a
         node.setAttribute('role', 'button'); node.tabIndex = 0; node.setAttribute('aria-expanded', String(open.has(item.id)));
         const main = el('div', 'ym-var-main');
         main.append(el('span', 'ym-var-key', item.key), el('span', 'ym-var-value', item.value || '—'));
-        if (item.temp && item.value) main.append(el('span', 'ym-var-tag', item.expired ? '已过' : '临时'));
+        if ((item.temp || item.expired) && item.value) main.append(el('span', 'ym-var-tag', item.expired ? '已过' : '临时'));
         if (item.lock) main.append(el('span', 'ym-var-tag is-lock', '锁定'));
         if (item.from > 0) main.append(el('span', 'ym-var-from', `#${shownFloor(item.from)}`));
         const acts = el('div', 'ym-actions ym-var-acts');
@@ -105,7 +106,18 @@ export function mountVariableView({ document = globalThis.document, onAction = a
         const groups = variableGroups(state, query), next = JSON.stringify([groups, [...open], query]);
         if (!force && next === signature) return;
         signature = next;
-        list.replaceChildren(...groups.map(group => { const card = el('section', 'ym-card ym-var-group'); card.append(el('h3', 'ym-var-entity', group.entity), ...group.items.map(row)); return card; }));
+        list.replaceChildren(...groups.map(group => {
+            const card = el('section', 'ym-card ym-var-group');
+            card.append(el('h3', 'ym-var-entity', group.entity), ...group.items.filter(item => item.live).map(row));
+            const inactive = group.items.filter(item => !item.live);
+            if (inactive.length) {
+                const past = el('details', 'ym-inactive');
+                past.open = Boolean(query || inactive.some(item => open.has(item.id)));
+                past.append(el('summary', '', '已结束或过期 · ' + inactive.length), ...inactive.map(row));
+                card.append(past);
+            }
+            return card;
+        }));
     }
     return {
         element,

@@ -58,9 +58,8 @@ const SETTINGS = [
     ['recollectCooldown', '带入后冷却层数', 'number', 0],
     ['letters', '来信', 'checkbox'],
     ['letterChars', '信件字数上限', 'number', 50],
-    ['letterCatchup', '补写前几天的信', 'number', 0],
-    ['letterMemory', '角色记得来信', 'checkbox'],
-    ['letterEach', '每条故事线各写一封', 'checkbox'],
+    ['letterCatchup', '补写错过的现实来信（回溯天数）', 'number', 0],
+    ['letterMemory', '写现实信时参考以往的现实来信', 'checkbox'],
     ['companionShareCustom', '允许伴读使用自定义切片', 'checkbox'],
 ];
 // 私忆「每几层存录一次」留空（0）＝跟着自动总结一起存录。
@@ -395,7 +394,7 @@ export function createView({ onAction, getGrowthCard, getHeartState, connectionA
 
     const settings = el('section', 'ym-settings');
     const settingsForm = el('form', 'ym-settings-form'), controls = new Map();
-    const settingGroups = new Map();
+    const settingGroups = new Map(), titleSwitches = new Map();
     for (const [name, title, keys] of [
         ['budget', '记忆注入上限', ['budget', 'maxSlices', 'recallCooldownEnabled', 'recallCooldown']],
         ['basic', '切片总结', ['recent', 'trigger', 'triggerFloors', 'summarySlices', 'sliceChars']],
@@ -403,11 +402,13 @@ export function createView({ onAction, getGrowthCard, getHeartState, connectionA
         ['heart', '心迹脉络', ['diary', 'diaryChars', 'diaryInject', 'chronicle', 'chronicleChars', 'thoughts', 'thoughtChars', 'thoughtCooldown', 'thoughtInject']],
         ['variables', '变量记录', ['variables', 'variableBy']],
         ['recollect', '私忆存录', ['recollect', 'recollectFloors', 'recollectMax', 'recollectKeep', 'recollectCooldown']],
-        ['letters', '来信', ['letters', 'letterChars', 'letterCatchup', 'letterMemory', 'letterEach']],
+        ['letters', '来信', ['letters', 'letterChars', 'letterCatchup', 'letterMemory']],
         ['extra', '附加功能', ['companionShareCustom']],
     ]) {
         const group = el('section', `ym-card ym-settings-group${name === 'budget' ? ' ym-budget-group' : ''}${name === 'extra' ? ' ym-extra-settings' : ''}`);
-        group.append(el('h3', 'ym-setting-title', title));
+        const heading = el('h3', 'ym-setting-title', title);
+        group.append(heading);
+        if (name === 'recollect' || name === 'letters') titleSwitches.set(name, heading);
         const body = el('div', 'ym-settings-form'); group.append(body);
         settingsForm.append(group); for (const key of keys) settingGroups.set(key, body);
     }
@@ -435,6 +436,14 @@ export function createView({ onAction, getGrowthCard, getHeartState, connectionA
         input.addEventListener('input', readInput);
         input.addEventListener('change', readInput);
         input.addEventListener('blur', () => { clearTimeout(settingsTimer); void saveChangedSettings(); });
+        if (titleSwitches.has(key)) {
+            const heading = titleSwitches.get(key);
+            const toggle = el('label', 'ym-switch-row');
+            const text = el('span', '', label);
+            toggle.append(text, input); heading.replaceChildren(toggle);
+            controls.set(key, { input, type, min, label: text });
+            continue;
+        }
         const row = el('div', `ym-setting-row${type === 'checkbox' ? ' ym-setting-boolean' : type === 'number' ? ' ym-setting-numeric' : type === 'select' ? ' ym-setting-select' : ''}${key === 'chronicle' || key === 'thoughts' ? ' ym-setting-divide' : ''}`);
         const labelNode = field(label, input);
         // 卡片标题已是「记忆注入上限」，行内标题写明这一项是什么：与切片总结卡同样左标题、右输入框。
@@ -445,6 +454,8 @@ export function createView({ onAction, getGrowthCard, getHeartState, connectionA
         settingGroups.get(key).append(row);
         controls.set(key, { input, type, min, label: labelNode.children[0] });
     }
+    const chooseLetters = button('选择现实来信的聊天', () => showLetters(), 'ym-small ym-letter-link');
+    settingGroups.get('letterMemory').append(chooseLetters);
     // Recording requires a deliberate choice for this story. It must not be
     // lifted into the account defaults along with the other summary settings.
     const growth = el('input', 'ym-switch');
@@ -755,7 +766,9 @@ export function createView({ onAction, getGrowthCard, getHeartState, connectionA
     promptTitle.setAttribute('aria-expanded', 'false'); promptContainer.hidden = true; promptContainer.className += ' ym-tool-body';
     promptFolder.append(promptTitle, promptContainer);
     pages.get('overview').append(overview, enableCard, manualSummaryCard, stats, routes, promptFolder);
-    pages.get('memory').append(controlsRow, toolbar, selectBar, stageForm, streamPreview, list, noMatch, deleted, pager);
+    pages.get('memory').append(controlsRow, toolbar, selectBar, stageForm, streamPreview, list, noMatch, deleted);
+    const footer = el('div', 'ym-memory-footer');
+    footer.append(pager); shell.append(footer);
     pages.get('retrieval').append(retrieval.element);
     // 状态页：变量记录（用户 2026-11-30）。
     const variablesView = mountVariableView({ document, onAction: (type, payload) => dispatch(type, payload) });
@@ -821,6 +834,7 @@ export function createView({ onAction, getGrowthCard, getHeartState, connectionA
         else (pageParents[name] ? backButton : navButtons.get(name))?.focus();
     }
     function updateNavigation() {
+        footer.hidden = currentPage !== 'memory';
         for (const [name, page] of pages) page.hidden = name !== currentPage;
         for (const [name, item] of navButtons) {
             const selected = name === (pageParents[currentPage] || currentPage);
@@ -932,6 +946,7 @@ export function createView({ onAction, getGrowthCard, getHeartState, connectionA
         const manualJob = state.manualJob || null;
         automatic.disabled = !available || !enabled.checked || Boolean(manualJob);
         growth.checked = state.document?.growth === true;
+        chooseLetters.hidden = !state.snapshot?.binding;
         growth.disabled = !available || (!enabled.checked && !growth.checked) || Boolean(manualJob || state.busy || pendingButtons.has(growth));
         const growthBusy = growth.disabled || !growth.checked || !enabled.checked || pendingButtons.has(growthInject) || pendingButtons.has(growthLimit);
         growthLimit.disabled = growthInject.disabled = growthBusy;

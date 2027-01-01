@@ -18,6 +18,14 @@ export function createJournal({ storage = globalThis.localStorage ?? null, key =
         const saved = JSON.parse(storage?.getItem(key) || '[]');
         // 上次页面关闭时还在进行的条目，结果已无从得知：如实标成未完成，而不是一直显示「进行中」。
         if (Array.isArray(saved)) entries = saved.filter(item => item && typeof item === 'object' && typeof item.id === 'string' && KINDS.has(item.kind)).slice(0, limit)
+            .map(item => {
+                // Older journals saved the system message before the user prompt.
+                if (typeof item.request === 'string' && item.request.startsWith('[system]\n')) {
+                    const index = item.request.indexOf('\n\n[user]\n');
+                    item.request = index < 0 ? '' : item.request.slice(index + '\n\n[user]\n'.length);
+                }
+                return item;
+            })
             .map(item => item.status === 'loading' ? { ...item, status: 'cancelled', error: item.error || '页面关闭时尚未完成' } : item);
     } catch { entries = []; }
     const persist = () => {

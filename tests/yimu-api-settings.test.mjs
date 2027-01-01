@@ -518,3 +518,34 @@ test('vector dimensions are sent only when chosen, follow the model, and separat
     const tested = await f.api.testVectorConnection();
     assert.deepEqual([tested.dimensions, tested.requested], [3, 512], '接口没照办时如实报');
 });
+
+test('明确保存等待对应设置落盘，别的设置更新不能确认，四张卡同名覆盖后可重新读回', async () => {
+    const { EventEmitter } = await import('node:events');
+    for (const [key, change, save, read] of [
+        ['api','update','savePreset','read'], ['letterApi','update','savePreset','read'],
+        ['vector','updateVector','saveVectorPreset','vectorRead'], ['rerank','updateRerank','saveRerankPreset','rerankRead'],
+    ]) {
+        const events = new EventEmitter();
+        const ctx = {extensionSettings:{}, eventSource:events, eventTypes:{SETTINGS_UPDATED:'saved'},saveSettingsDebounced(){},getRequestHeaders:()=>({})};
+        let disk = {}, checks = 0;
+        const options = {getContext:()=>ctx,slot:key,fetchImpl:async path=>{
+            assert.equal(path,'/api/settings/get'); checks++;
+            return Response.json({settings:JSON.stringify({extension_settings:disk})});
+        }};
+        const api = createApiSettings(options);
+        for (const version of [1,2]) {
+            await api[change]({apiUrl:'https://example.test/v'+version, ...(save==='savePreset'?{stream: version===2}:{})});
+            let done = false;
+            const pending = api[save]('自用').then(()=>{ done=true; });
+            await new Promise(resolve=>setImmediate(resolve)); events.emit('saved');
+            await new Promise(resolve=>setImmediate(resolve)); assert.equal(done,false);
+            disk = structuredClone(ctx.extensionSettings); events.emit('saved'); await pending;
+            assert.equal(events.listenerCount('saved'),0);
+        }
+        ctx.extensionSettings = structuredClone(disk);
+        const config = createApiSettings(options)[read]();
+        assert.equal(config.presets.length,1); assert.equal(config.presets[0].apiUrl,'https://example.test/v2');
+        if (save==='savePreset') assert.equal(config.presets[0].stream,true);
+        assert.equal(checks,4);
+    }
+});

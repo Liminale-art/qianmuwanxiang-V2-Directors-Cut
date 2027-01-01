@@ -637,8 +637,8 @@ test('every summary batch leaves one journal entry: what was sent, what came bac
     assert.deepEqual(batches[0].slices.map(slice => [slice.start, slice.end]), [[1, 2]]);
     assert.ok(Number.isFinite(batches[0].durationMs));
     assert.equal(batches[0].chat, binding.file);
-    assert.match(batches[0].request, /完整覆盖第1至2层/, '发出去的全文留在日志里');
-    assert.match(batches[0].request, /^\[system\]\n【忆幕身份锚定[\s\S]*\n\n\[user\]\n/, '发送记整条请求：系统消息在前，用户消息在后');
+    assert.match(batches[0].request, /来源有效的上文锚点：[\s\S]*原文：/, '保留整理资料');
+    assert.doesNotMatch(batches[0].request, /\[system\]|\[user\]|忆幕身份锚定/, '日志只展示整理输入');
     assert.ok(batches[0].requestTokens > 0 && batches[0].responseTokens > 0, '发送与返回各有 token 估算');
     // 生成不再进日志：日志只记整理。
     await f.inject(); await f.controller.event('GENERATION_ENDED', []);
@@ -652,7 +652,7 @@ test('every summary batch leaves one journal entry: what was sent, what came bac
     assert.ok(!JSON.stringify(f.journal.list()).includes('synthetic-only'), '日志不含请求头里的凭据');
 });
 
-test('following ST\'s chat completion connection, Yimu sends its own two messages and the journal shows them with the reported reasoning and usage', async t => {
+test('following ST\'s chat completion connection, Yimu sends its own two messages and the journal separates visible input from the system message and reports usage', async t => {
     const f = await fixture(t, {hostChat: true}); await manualReady(f);
     await manualRange(f, 1, 2);
     assert.equal(f.generated(), 0, '不走 generateRaw（它会触发 ST 的全局提示词与请求参数钩子）');
@@ -662,7 +662,10 @@ test('following ST\'s chat completion connection, Yimu sends its own two message
     assert.equal(sent.stream, false); assert.equal(sent.max_tokens, 1024, '长度、采样照 ST 的设置');
     const [entry] = f.journal.list().filter(item => item.kind === 'summary');
     assert.equal(entry.status, 'success');
-    assert.equal(entry.request, sent.messages.map(message => `[${message.role}]\n${message.content}`).join('\n\n'), '日志的发送就是实际发出的那两条');
+    assert.match(sent.messages[0].content, /^【忆幕身份锚定】/);
+    assert.match(sent.messages[1].content, /输出一个JSON对象/);
+    assert.doesNotMatch(entry.request, /输出一个JSON对象|完整覆盖第1至2层/);
+    assert.equal(entry.request.split('原文：').at(-1), sent.messages[1].content.split('原文：').at(-1));
     assert.equal(entry.reasoning, '合成思考');
     assert.deepEqual(entry.usage, {input: 321, output: 54, reasoning: 12});
     assert.equal(f.controller.state.document.entries.filter(item => item.status === 'active').length, 1);

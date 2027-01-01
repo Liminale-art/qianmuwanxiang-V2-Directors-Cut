@@ -397,11 +397,11 @@ const slicePromptLine = (settings, floors) => {
     const limit = sliceLimit(settings, floors);
     return !limit ? '' : limit === 1 ? '本次只返回 1 片。' : `本次通常 1 片；场景确实换了（换地点、隔了一段时间，或一件事已经结算）才另起一片，至多 ${limit} 片，不必凑满。`;
 };
-export function summaryPrompt(messages, batch, settings, { recallCandidates = [], previousContext = [], names = null, chronicle = null, impressions = null, recollect = null, growth = null } = {}) {
+export function summaryPrompt(messages, batch, settings, { recallCandidates = [], previousContext = [], names = null, chronicle = null, impressions = null, recollect = null, growth = null, log = null } = {}) {
     const source = messages.slice(batch.start - 1, batch.end).map((message, i) => ({
         floor: batch.start + i, speaker: String(message.name || ''), role: message.is_user ? 'user' : 'character', text: filterContextText(message.mes || '', settings.contextRules),
     }));
-    return composePrompt(settings, 'summary', {
+    return composePrompt(settings, 'summary', { log,
         protocol: `输出一个JSON对象，不用Markdown：{"slices":[{"start":起始楼层整数,"end":结束楼层整数,"title":"不超过${MEMORY_TITLE_LIMIT}字的正文事件短名","text":"精炼、自足的记忆","scenes":[]}]}。title依据本片原文的主要事件起名，不超过${MEMORY_TITLE_LIMIT}个Unicode字符，不用楼层、时间或套话充当事件名，不新增正文没有的事实。
 slices必须依次完整覆盖第${batch.start}至${batch.end}层，不得越界、重叠或漏层；每片正文非空。每片正文及可见场景文字合计不得超过 ${settings.sliceChars ?? 2000} 字，按非空白Unicode字符计（标点、英文、数字各计一），不是输入token量；不得靠删除事实边界或截断原文规避。
 切片数量取决于场景与结算点，不取决于楼层数；不得一层一片。${slicePromptLine(settings, batch.end - batch.start + 1)}

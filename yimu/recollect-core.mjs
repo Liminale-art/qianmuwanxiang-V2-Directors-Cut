@@ -6,7 +6,7 @@
 //   褪色——久远的只带大意，强烈的褪得慢；后知后觉（原称「后来才明白」）——加注随片段一起带。
 // 数据规则在 recollect-contract.mjs。
 import { recollectOf, tracked, personKey, sameName, FEELS, FEELS_MAX, feelsOf, RECOLLECT_LIMITS, STEADY_BATCHES } from './recollect-contract.mjs';
-import { recollectPrompt, composePrompt } from './prompt-settings.mjs';
+import { recollectPrompt, composePrompt, VOICE_RULE } from './prompt-settings.mjs';
 import { filterContextText } from './context-filter.mjs';
 import { asksToRemember } from './decay.mjs';
 import { sceneDate, storyDateText } from './contract.mjs';
@@ -73,7 +73,7 @@ export function recollectDue(document, settings, total) {
 }
 
 /** 单独存录的整份请求：共用的身份提示词＋私忆存录要求＋这几层原文。没有可读的返回空串。 */
-export function recollectTask(settings, names, document, messages, range) {
+export function recollectTask(settings, names, document, messages, range, log = null) {
     const ask = recollectAsk(settings, names, document, { alone: true, span: range.end - range.start + 1 });
     if (!ask) return '';
     // 背景：最近一条切片的大意（只看不记），让这几层接得上前面的事。
@@ -84,7 +84,7 @@ export function recollectTask(settings, names, document, messages, range) {
         floor: range.start + i, speaker: String(message?.name || ''), role: message?.is_user ? 'user' : 'character', text: filterContextText(message?.mes || '', settings.contextRules),
     })).filter(row => String(row.text).trim());
     if (!source.length) return '';
-    return composePrompt(settings, 'state', { only: () => false, protocol: ask.protocol, data: [background, `原文：${JSON.stringify(source)}`, ask.data].filter(Boolean).join('\n') });
+    return composePrompt(settings, 'state', { log, only: () => false, protocol: ask.protocol, data: [background, `原文：${JSON.stringify(source)}`, ask.data].filter(Boolean).join('\n') });
 }
 
 /** 并进切片总结请求的两段文字；开关关着、没有角色名、或「形迹亲历·角色记忆」提示词被停用／清空时返回 null。alone：单独存录时整份只要这一项；span：这一段几层。 */
@@ -99,7 +99,7 @@ export function recollectAsk(settings, names, document, { alone = false, span = 
     const char = String(names.char).trim(), user = String(names.user || '').trim() || '用户';
     return {
         caps,
-        protocol: `${alone ? `输出一个JSON对象，不用Markdown：{"memories":[]${old.length ? ',"later":[]' : ''}}。\n"memories"` : '另外返回"memories"'}（私忆存录）：${guide}\n优先给这些人写：${JSON.stringify(people)}；本段里有名有姓、亲身在场的其他人也要写，不论当时和他在一起的是谁——${user}不在场、只有${char}在的段落里遇到的人同样算。这一段共 ${caps.floors} 层，每人至多 ${caps.each} 条、合计至多 ${caps.total} 条：按时间先后散在整段里，各写各的那一刻、各挂自己的楼层，不要都挑最后；平淡的段落可以少写，没有就返回空数组。${recent.length ? '下面「此前的私忆」是这个人最近记下的，接着他的心绪往下记，不要重复已记过的事。' : ''}格式：{"who":"名字","text":"第一人称，不超过60字","gist":"一句大意，不超过20字","feels":[此人当时的情绪，从${FEELS.join('、')}中选，按轻重排，心情复杂或矛盾时写几种，至多${FEELS_MAX}种],"strength":1到5的整数（越难忘越大）,"cues":["会勾起这段记忆的感官细节，如气味、声音、物件、天气，至多3个，每个不超过8字"],"with":["当时在场的人"],"date":"这一刻的故事日期与时间，照原文写（状态栏里写明的也算），原文没写就用空字符串","floor":依据所在楼层整数}。`
+        protocol: `${alone ? `输出一个JSON对象，不用Markdown：{"memories":[]${old.length ? ',"later":[]' : ''}}。\n"memories"` : '另外返回"memories"'}（私忆存录）：${guide}\n仅 memories 的 text 和 gist 用亲历者的眼光。共同身份及切片的客观规则仍用于事实记录。此处可从原文的动作、反差或欲言又止，体会自己没明说的缘由或错觉。缺乏把握不下断语，不读别人的心，也不将猜测写回切片、年表或变量。不要把切片换成人称再抄一遍。\n${VOICE_RULE}\n优先给这些人写：${JSON.stringify(people)}；本段里有名有姓、亲身在场的其他人也要写，不论当时和他在一起的是谁——${user}不在场、只有${char}在的段落里遇到的人同样算。这一段共 ${caps.floors} 层，每人至多 ${caps.each} 条、合计至多 ${caps.total} 条：按时间先后散在整段里，各写各的那一刻、各挂自己的楼层，不要都挑最后；平淡的段落可以少写，没有就返回空数组。${recent.length ? '下面「此前的私忆」是这个人最近记下的，只用来辨认旧事和惯用句式，不沿写原有句架，不重复旧事。' : ''}格式：{"who":"名字","text":"第一人称，不超过60字","gist":"一句大意，不超过20字","feels":[此人当时的情绪，从${FEELS.join('、')}中选，按轻重排，心情复杂或矛盾时写几种，至多${FEELS_MAX}种],"strength":1到5的整数（越难忘越大）,"cues":["会勾起这段记忆的感官细节，如气味、声音、物件、天气，至多3个，每个不超过8字"],"with":["当时在场的人"],"date":"这一刻的故事日期与时间，照原文写（状态栏里写明的也算），原文没写就用空字符串","floor":依据所在楼层整数}。`
             + (old.length ? `\n另外返回"later"：按补注规则为下面的旧条目追加的「后知后觉」补注，每条：{"id":"旧片段编号","text":"直接写此人后来明白的那件事，不要以「后知后觉」「后来才明白」开头，不超过40字"}；没有就返回空数组。` : ''),
         data: [recent.length ? `此前的私忆：${JSON.stringify(recent)}` : '', old.length ? `旧片段：${JSON.stringify(old)}` : ''].filter(Boolean).join('\n'),
     };
@@ -178,6 +178,6 @@ export function recollectInjection(document, settings, snapshot, { type = '', re
         return `【${head}】${body}${(item.later || []).map(note => `\n  后知后觉：${laterText(note.text)}`).join('')}`;
     });
     return { ids: picks.map(({ item }) => `rec:${item.id}`),
-        text: `<yimu_recall>\n以下是故事里的人各自亲身记得的片段：只是此人当时看到、听到、感到的，未必是全部真相；每个人只知道自己经历过的事，不知道别人的。只在自然的时候影响此人的言行与心绪，不照着复述。\n${lines.join('\n')}\n</yimu_recall>` };
+        text: `<yimu_recall>\n以下是故事里的人各自亲身记得的片段：包含此人的感受、猜想和误解，未必是全部真相；每个人只知道自己经历过的事，不知道别人的。只在自然的时候影响此人的言行与心绪，不照着复述。\n${lines.join('\n')}\n</yimu_recall>` };
 }
 export { STEADY_BATCHES, sameName, sceneDate };

@@ -97,7 +97,7 @@ test('带回正文的只有拆开的故事信件；重新生成到拆信之前�
 });
 
 /** 真的存储与控制器，只有模型是假的。 */
-async function chain(t, { book = [], defaults = {}, reply = '阿川：\n见信好。\n林夏' } = {}) {
+async function chain(t, { book = [], defaults = {}, selected = [binding], reply = '阿川：\n见信好。\n林夏' } = {}) {
     const root = await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()), 'yimu-letters-test-')), account = path.join(root, 'data', 'alpha'), chats = path.join(account, 'chats');
     await fs.mkdir(path.join(chats, 'Lin'), { recursive: true });
     const messages = Array.from({ length: 6 }, (_, i) => ({ name: i % 2 ? '林夏' : '阿川', is_user: i % 2 === 0, is_system: false, mes: `第${i}层` }));
@@ -105,6 +105,7 @@ async function chain(t, { book = [], defaults = {}, reply = '阿川：\n见信�
     const request = { user: { profile: { handle: 'alpha' }, directories: { root: account, chats } } }, store = createYimuStore({ hostCwd: root }), calls = [], notices = [];
     const api = { health: async () => ({}), read: value => store.read(request, value), change: (value, op) => store.change(request, value, op), defaults: op => store.defaults(request, op), days: op => store.days(request, op), letters: avatar => store.letters(request, avatar), calendar: years => store.calendar(request, years) };
     for (const item of [binding, other]) { const { document } = await store.read(request, item); await store.change(request, item, { id: `on_${item.integrity}`, type: 'enable', enabled: true, range: { start: 1, end: 6, total: 6 }, expectedRevision: document.configRevision }); }
+    for (const target of selected) await store.change(request, target, { id: 'select_' + target.integrity, type: 'letterPin', pin: true, at: 1 });
     const saved = (await store.defaults(request)).defaults; await store.defaults(request, { id: 'set', type: 'defaults', values: { letters: true, ...defaults }, expectedRevision: saved.revision });
     for (const [index, item] of book.entries()) await store.days(request, { id: `day_${index}`, type: 'daySet', at: Date.now(), item });
     let open = binding, answer = reply;
@@ -123,19 +124,33 @@ test('打开聊天那天正是写信日：写一封、存进这个聊天，再�
     await f.controller.refresh(); await f.until(async () => (await f.letters()).length === 1); await f.until(() => f.controller.state.letterWork.writing === false);
     assert.match(f.calls[0].options.systemPrompt, /隔着无形边界/); assert.match(f.calls[0].prompt, /不超过 300 字/); assert.deepEqual(f.notices, [], '来信由小信封告知，不另弹提示');
     await f.controller.refresh(); f.open(other); await f.controller.refresh(); await new Promise(resolve => setTimeout(resolve, 150)); assert.equal(f.calls.length, 1); assert.equal((await f.letters(other)).length, 0);
+    await f.controller.action('letterLoad');
     const [sealed] = letterList(f.controller.state); assert.deepEqual([sealed.here, sealed.openedAt], [undefined, undefined]);
     await f.controller.action('letterOpen', { itemId: sealed.id, binding: sealed.binding }); assert.equal(typeof letterList(f.controller.state)[0].openedAt, 'number'); assert.equal((await f.letters())[0].openedFloor, 6);
     assert.equal(letterList(f.controller.state, '见信').length, 1);
 });
 
-test('钉在别的聊天就不在这里写；「每条故事线各写一封」时各写各的', async t => {
-    const pinnedOther = await chain(t, { book: [day('相识', ...today())] });
-    await pinnedOther.store.change(pinnedOther.request, other, { id: 'pin', type: 'letterPin', pin: true, at: 1 });
-    await pinnedOther.controller.refresh(); await new Promise(resolve => setTimeout(resolve, 200)); assert.equal(pinnedOther.calls.length, 0);
-    pinnedOther.open(other); await pinnedOther.controller.refresh(); await pinnedOther.until(async () => (await pinnedOther.letters(other)).length === 1);
-    const each = await chain(t, { book: [day('相识', ...today())], defaults: { letterEach: true } });
-    await each.controller.refresh(); await each.until(async () => (await each.letters()).length === 1); await each.until(() => each.controller.state.letterWork.writing === false);
-    each.open(other); await each.controller.refresh(); await each.until(async () => (await each.letters(other)).length === 1);
+test('现实信只给同角色勾选的聊天，未勾选时旧版全开设置不能触发，选两条各写一次', async t => {
+    const f = await chain(t, { book: [day('相识', ...today())], defaults: { letterEach: true }, selected: [] });
+    await f.controller.refresh();
+    await f.controller.action('letterLoad');
+    await new Promise(resolve => setTimeout(resolve, 150));
+    assert.equal(f.calls.length, 0);
+    assert.equal(f.controller.state.letterBox.chats.length, 2, '从未收过信的聊天也可指定');
+    await assert.rejects(f.controller.action('letterPin', { pin: true, binding: { ...other, avatar: 'unrelated.png' } }), /角色/);
+    await f.controller.action('letterPin', { pin: true, binding: other });
+    await f.controller.refresh(); await new Promise(resolve => setTimeout(resolve, 150));
+    assert.equal(f.calls.length, 0, '不替别的聊天写信');
+    await f.controller.action('letterPin', { pin: true, binding });
+    await f.controller.refresh(); await f.until(async () => (await f.letters()).length === 1);
+    await f.until(() => !f.controller.state.letterWork.writing);
+    f.open(other); await f.controller.refresh(); await f.until(async () => (await f.letters(other)).length === 1);
+    await f.until(() => !f.controller.state.letterWork.writing);
+    await f.controller.refresh(); await new Promise(resolve => setTimeout(resolve, 150));
+    assert.equal(f.calls.length, 2);
+    await f.controller.action('letterPin', { pin: false, binding });
+    assert.equal((await f.letters()).length, 1);
+    assert.equal(f.controller.state.letterBox.chats.filter(chat => chat.pin).length, 1);
 });
 
 test('没写成只提示一次、不自动重发，点重写才再写；开关关着或没勾来信时一次请求都没有', async t => {

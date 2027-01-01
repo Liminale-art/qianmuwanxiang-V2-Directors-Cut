@@ -709,7 +709,7 @@ export function createYimuStore({hostCwd = process.cwd(), io = fs, lockTimeoutMs
         });
     }
 
-    // 信箱：一个角色在各个聊天里的信、写过哪些日子、钉在哪个聊天。
+    // 信箱：一个角色在各个聊天里的信、写过哪些日子、哪些聊天收现实来信。
     async function letters(request, avatar) {
         if (typeof avatar !== 'string' || !avatar || avatar.length > 240) fail('letters', '角色无效', 400);
         const ctx = context(request), items = [], chats = [];
@@ -719,9 +719,10 @@ export function createYimuStore({hostCwd = process.cwd(), io = fs, lockTimeoutMs
             ctx.guard();
             let value = null;
             try { ({value} = await readFile(ctx, name, contract.validateDocument, () => null)); } catch { continue; }
-            if (!value?.letters || value.movedTo || value.binding.avatar !== avatar) continue;
-            chats.push({binding: value.binding, done: value.letters.done, pin: value.letters.pin === true});
-            for (const item of value.letters.items) items.push({...item, binding: value.binding});
+            if (!value || value.movedTo || value.binding.avatar !== avatar || value.creation && value.creation.status !== 'complete') continue;
+            // Include eligible chats even before the first letter. Their story content stays local.
+            if (value.enabled) chats.push({binding: value.binding, done: value.letters?.done || [], pin: value.letters?.pin === true});
+            for (const item of value.letters?.items || []) items.push({...item, binding: value.binding});
         }
         return {avatar, items, chats};
     }

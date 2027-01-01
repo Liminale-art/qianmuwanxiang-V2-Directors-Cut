@@ -106,8 +106,8 @@ export function planStageRange(document, settings, { start, end, recentCutoff = 
         replaceStages: existing ? [] : owned.map(stage => ({ id: stage.id, revision: stage.revision })) };
 }
 
-export function stagePrompt(parents, settings) {
-    return composePrompt(settings, 'stage', {
+export function stagePrompt(parents, settings, log = null) {
+    return composePrompt(settings, 'stage', { log,
         protocol: `将按叙事顺序排列的切片整理为阶段摘要，原切片不删除。只输出JSON：{"title":"不超过${MEMORY_TITLE_LIMIT}字的主要事件短名","text":"自足、精炼的阶段摘要","scenes":[]}。title只概括本次有据内容，不新增事实。正文及可见场景文字合计不得超过 ${settings.stageChars ?? 3000} 字，按非空白Unicode字符计（标点、英文、数字各计一），不是输入token量。${SCENE_PROMPT}\n自定义切片属于用户明确写定内容，必须保留其含义与知情边界，不能把它当原文证据、虚构共同经历或用压缩改写其事实。自定义场景继承只用 evidence.inheritedFrom:{id,revision} 引用本次父切片，不将其适用楼层当作原文证据；没有有据时间则留空。不同场景、多视角同时异地事件不得合成同场。`,
         data: `切片：${JSON.stringify(parents.map(e => ({ id: e.id, revision: e.revision, kind: e.kind,
             start: startFloor(e), end: endFloor(e), scenes: e.scenes, text: e.text })))}`,

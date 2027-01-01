@@ -1,4 +1,4 @@
-// 「状态」页里的「日子」：故事里与现实里各一张卡，各按自己的今天排，近的在前；年表里写明了日子的列在后面，认下才算。
+// 「状态」页里的「日子」：年表候选按需展开，记下后才进入故事里的日子。
 // 故事里的存在这个聊天的记忆里，现实里的存在账户那一份。界面不带说明小字。
 import { createYimuIcon } from './icons.mjs';
 import { TERMS, todayIn, toLunar, lunarText, wantedYears } from './calendar.mjs';
@@ -15,7 +15,7 @@ export function leftText(next) {
     return next.left === 0 ? '今天' : next.left < 0 ? '已过' : `还有 ${next.left} 天`;
 }
 /** 页面要的两组：{ realm, today（写给人看的）, items: [{...record, next}] }，与年表里的候选。 */
-export function dayGroups(state = {}, query = '', now = Date.now()) {
+export function dayGroups(state = {}, query = '', now = Date.now(), includeCandidates = true) {
     const q = plain(query), hit = item => !q || plain(`${item.title}${item.who || ''}${item.note || ''}${whenText(item.when)}`).includes(q);
     const sorted = (records, place) => records.filter(hit).map(item => ({ ...item, next: place(item) }))
         .sort((a, b) => rank(a.next) - rank(b.next) || (a.next?.left ?? 0) - (b.next?.left ?? 0) || a.title.localeCompare(b.title, 'zh'));
@@ -24,7 +24,7 @@ export function dayGroups(state = {}, query = '', now = Date.now()) {
     return {
         story: { today: said, items: sorted(state.document?.days?.records || [], item => at?.knows(item) ? nextOccurrence(item, at.day) : null) },
         real: { today: `${real.m}月${real.d}日${lunar ? ` ${lunarText(lunar)}` : ''}`, items: sorted(state.daybook?.days?.records || [], item => nextOccurrence(item, real)) },
-        candidates: dayCandidates(state.document).filter(item => !q || plain(`${item.title}${item.date}`).includes(q)),
+        candidates: includeCandidates ? dayCandidates(state.document).filter(item => !q || plain(`${item.title}${item.date}`).includes(q)) : [],
     };
 }
 
@@ -100,9 +100,58 @@ export function mountDayView({ document = globalThis.document, onAction = async 
 
     const list = el('div', 'ym-var-list ym-rec-list');
     const zone = el('select', 'ym-day-zone'); zone.setAttribute('aria-label', '时区'); zone.title = '时区';
-    const zones = ['', ...(() => { try { return Intl.supportedValuesOf('timeZone'); } catch { return []; } })()];
-    for (const name of zones) { const option = el('option', '', name || '系统时区'); option.value = name; zone.append(option); }
-    zone.addEventListener('change', () => run('dayZone', { zone: zone.value }));
+    const zonePanel = el('div', 'ym-zone-panel'), zoneHead = el('div', 'ym-zone-head');
+    const auto = tick('自动设置时区'), status = el('span', 'ym-zone-status');
+    const zoneRow = box('时区', zone).wrap;
+    zoneRow.className += ' ym-zone-value';
+    const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    let lastZone = '', zoneBusy = false, folded = false;
+    const expand = button('展开时区选择', () => { folded = !folded; updateZone(); }, 'ym-zone-toggle', 'expand');
+    const switchWrap = el('div', 'ym-zone-action');
+    switchWrap.append(status, auto.input); auto.wrap.append(switchWrap);
+    zoneHead.append(auto.wrap, expand); zonePanel.append(zoneHead, zoneRow);
+    function updateZone() {
+        const saved = state.daybook?.zone || '';
+        if (saved) lastZone = saved;
+        auto.input.checked = !saved;
+        auto.input.disabled = zoneBusy;
+        status.textContent = saved ? '关' : '开';
+        expand.hidden = !saved;
+        expand.setAttribute('aria-expanded', String(!folded));
+        expand.setAttribute('aria-label', folded ? '展开时区选择' : '收起时区选择');
+        expand.title = expand.getAttribute('aria-label');
+        zoneRow.hidden = folded || !saved;
+        zone.disabled = zoneBusy || !saved;
+        if (!saved || folded) return;
+        if (!Array.from(zone.children).some(node => node.value === saved)) {
+            const cities = { 'Asia/Shanghai': '北京、上海', 'Asia/Taipei': '台北', 'Asia/Hong_Kong': '香港',
+                'Asia/Singapore': '新加坡', 'Asia/Kuala_Lumpur': '吉隆坡', 'Asia/Tokyo': '东京', 'Asia/Seoul': '首尔',
+                'Europe/London': '伦敦', 'America/Los_Angeles': '洛杉矶', 'America/New_York': '纽约', UTC: '协调世界时' };
+            let zones = [];
+            try { zones = Intl.supportedValuesOf('timeZone'); } catch { /* fallback to common zones */ }
+            const now = new Date();
+            const choices = [...new Set([saved, deviceZone(), ...Object.keys(cities), ...zones])].map(name => {
+                let offset = '';
+                try {
+                    offset = new Intl.DateTimeFormat('en', { timeZone: name, timeZoneName: 'longOffset' })
+                        .formatToParts(now).find(p => p.type === 'timeZoneName').value.replace('GMT', '') || '+00:00';
+                } catch { /* older hosts can still select by name */ }
+                const option = el('option', '', (offset ? '(UTC' + offset + ') ' : '') + (cities[name] || name.replaceAll('_', ' ')));
+                option.value = name;
+                return { option, order: Number(offset.replace(':', '')) };
+            });
+            zone.replaceChildren(...choices.sort((a,b) => a.order - b.order).map(row => row.option));
+        }
+        zone.value = saved;
+    }
+    async function saveZone(value) {
+        if (zoneBusy) return;
+        zoneBusy = true; auto.input.disabled = zone.disabled = true;
+        try { await run('dayZone', { zone: value }); }
+        finally { zoneBusy = false; folded = false; updateZone(); }
+    }
+    auto.input.addEventListener('change', () => saveZone(auto.input.checked ? '' : lastZone || deviceZone()));
+    zone.addEventListener('change', () => saveZone(zone.value));
     element.append(form, list);
 
     function removeButton(where, item) {
@@ -142,26 +191,47 @@ export function mountDayView({ document = globalThis.document, onAction = async 
         for (const y of years) asked.add(y);
         void run('dayYears', { years });
     }
+    const picker = el('details', 'ym-day-pick'), pickHead = el('summary', '', '从年表选择'), picked = el('div', 'ym-day-candidates');
+    pickHead.append(createYimuIcon('expand', { document }));
+    picker.append(pickHead, picked);
+    let shown = 6, chat;
+    function populate(candidates) {
+        const nodes = candidates.slice(0, shown).map(item => {
+            const node = el('div', 'ym-var-row ym-day-row'), main = el('div', 'ym-var-main'), body = el('div', 'ym-day-body'), acts = el('div', 'ym-actions ym-var-acts');
+            body.append(el('div', 'ym-day-title', item.title), el('div', 'ym-rec-meta', item.date));
+            acts.append(button('记下', () => showForm('story', { kind: 'anniversary', title: item.title, when: item.when }, { event: item.event, floor: item.floor }), '', 'check'),
+                button('略过', node => { node.disabled = true; void run('dayIgnore', { realm: 'story', event: item.event }).then(done => { if (done === false) node.disabled = false; }); }, '', 'close'));
+            main.append(body, acts); node.append(main); return node;
+        });
+        if (!candidates.length) nodes.push(el('p', 'ym-muted', query ? '没有匹配的日子' : '年表中没有可选的日子'));
+        if (candidates.length > shown) nodes.push(button('加载更多', () => { shown += 6; populate(candidates); }));
+        picked.replaceChildren(...nodes);
+    }
+    picker.addEventListener('toggle', () => {
+        shown = 6;
+        if (picker.open) populate(dayGroups(state, query).candidates);
+        else picked.replaceChildren();
+    });
     function draw(force = false) {
-        const groups = dayGroups(state, query), open = Boolean(state.document?.enabled), next = JSON.stringify([groups, open, query, state.daybook?.zone]);
+        const binding = JSON.stringify(state.snapshot?.binding);
+        if (chat !== binding) { chat = binding; picker.open = false; picked.replaceChildren(); hideForm(); }
+        const groups = dayGroups(state, query, Date.now(), picker.open), open = Boolean(state.document?.enabled);
+        const next = JSON.stringify([groups, open, query, state.daybook?.zone, binding]);
         askYears();
         if (!force && next === signature) return;
         signature = next;
-        zone.value = state.daybook?.zone || '';
+        updateZone();
+        if (picker.open) populate(groups.candidates);
+        const story = card('story', '故事里', groups.story.today, groups.story.items.map(item => row('story', item)));
+        if (open) story.append(picker);
         list.replaceChildren(...[
-            open || groups.story.items.length ? card('story', '故事里', groups.story.today, groups.story.items.map(item => row('story', item))) : null,
-            open && groups.candidates.length ? card('chronicle', '年表里的日子', '', groups.candidates.map(item => {
-                const node = el('div', 'ym-var-row ym-day-row'), main = el('div', 'ym-var-main'), body = el('div', 'ym-day-body'), acts = el('div', 'ym-actions ym-var-acts');
-                body.append(el('div', 'ym-day-title', item.title), el('div', 'ym-rec-meta', item.date));
-                acts.append(button('记下', () => showForm('story', { kind: 'anniversary', title: item.title, when: item.when }, { event: item.event, floor: item.floor }), '', 'check'), button('略过', node => { node.disabled = true; void run('dayIgnore', { realm: 'story', event: item.event }).then(done => { if (done === false) node.disabled = false; }); }, '', 'close'));
-                main.append(body, acts); node.append(main); return node;
-            })) : null,
-            state.daybook ? card('real', '现实里', groups.real.today, groups.real.items.map(item => row('real', item)), zone) : null,
+            open || groups.story.items.length ? story : null,
+            state.daybook ? card('real', '现实里', groups.real.today, [zonePanel, ...groups.real.items.map(item => row('real', item))]) : null,
         ].filter(Boolean));
     }
     return {
         element,
-        setQuery(value) { query = String(value || ''); draw(true); },
+        setQuery(value) { query = String(value || ''); shown = 6; draw(true); },
         add() { showForm(state.document?.enabled ? 'story' : 'real', null); },
         canAdd: () => Boolean(state.document?.enabled || state.daybook),
         /** 翻到这一段时才去读账户那一份。 */

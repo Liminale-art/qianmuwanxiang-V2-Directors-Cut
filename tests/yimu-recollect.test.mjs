@@ -251,3 +251,22 @@ test('sunken ones come back only on a touched detail or when someone asks to rem
     assert.equal(recollectInjection(doc, settings, snapshot, { recalledAt: new Map(first.ids.map(id => [id, 999])) }).text, '', '光说「以前」：不破冷却，也不捞沉底的');
     assert.equal(recollectInjection(doc, { ...settings, recollectCooldown: 0 }, snapshot, { recalledAt: new Map(first.ids.map(id => [id, 999])) }).text.includes('初见'), true, '冷却设 0：回暖后照心境带');
 });
+
+test('私忆两种整理入口和心迹共用表达约束，心迹只参考结构，不泄露旧条目内容', async () => {
+    const { thoughtRequest } = await import('../yimu/heart-core.mjs');
+    const { VOICE_RULE } = await import('../yimu/prompt-settings.mjs');
+    const settings = {...DEFAULTS, recollect:true};
+    const doc = fresh(), messages = [{mes:'她收起车票。'},{mes:'门响了。'}];
+    const ask = recollectAsk(settings, names, doc);
+    for (const prompt of [ask.protocol, recollectTask(settings,names,doc,messages,{start:1,end:2})]) {
+        assert.ok(prompt.includes(VOICE_RULE));
+        assert.match(prompt,/自己的|亲历者/);
+        assert.match(prompt,/不读别人的心/);
+        assert.doesNotMatch(prompt,/不增设原文未承载的情节、心绪与主观推演/);
+    }
+    doc.heart = {thoughts: [1,2].map(floor=>({floor,text:'她埋好秘密，我却又提到旧车票。'}))};
+    const thought = thoughtRequest(settings,names,doc,{messages});
+    assert.ok(thought.includes(VOICE_RULE)); assert.match(thought,/代词起笔.*两人的动作对写/);
+    assert.doesNotMatch(thought,/旧车票|秘密/);
+    assert.doesNotMatch(thoughtRequest(settings,names,doc,{messages},'swipe'),/近期心迹常见/);
+});
