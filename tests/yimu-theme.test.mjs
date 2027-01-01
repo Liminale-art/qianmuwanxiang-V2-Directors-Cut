@@ -208,6 +208,8 @@ test('surface CSS remains scoped, preserves hidden pages and supports three fami
     assert.doesNotMatch(css, /(?:^|\n)\s*(?:body|html|:root|input|button|textarea|select)\b/);
     assert.match(css, /\.ym-dialog-backdrop[\s\S]*?z-index: 2147482000[\s\S]*?align-items: center[\s\S]*?justify-content: center/);
     assert.match(css, /\.ym-dialog \{[\s\S]*?position: relative !important; inset: auto !important; left: auto !important; top: auto !important[\s\S]*?transform: none !important[\s\S]*?z-index: 1/);
+    assert.match(css, /\.ym-dialog \.ym-filter-box > select:disabled\s*\{[^}]*opacity:\s*0;/, '禁用时下拉文字仍完全透明');
+    assert.match(css, /\.ym-filter-box:has\(> select:disabled\)\s*\{[^}]*opacity:\s*\.45;/, '只淡化外层漏斗');
     assert.doesNotMatch(css, /@import|https?:\/\//);
     assert.match(css, /\.ym-dialog:not\(\[open\]\), \.ym-dialog \[hidden\]\s*\{\s*display: none !important/);
     assert.match(css, /data-ym-theme="editorial"/);

@@ -175,7 +175,36 @@ function summaryFailure(error, config) {
     return errorText(error, config);
 }
 
-export function createApiSettings({ getContext = () => globalThis.SillyTavern?.getContext?.(), fetchImpl = ownFetch,
+// 只记录宿主页面已加载的同源模块 URL。独立包不依赖 ST 的文件目录，
+// 不猜测带版本参数的入口，资源记录不可用时沿用上下文的保存队列。
+function settingsWriterLoader() {
+    const origin = globalThis.location?.origin;
+    if (!origin) return null;
+    const entry = Array.from(globalThis.document?.scripts || []).find(script =>
+        script.type === 'module' && script.src === origin + '/script.js')?.src;
+    const utils = globalThis.performance?.getEntriesByName?.(origin + '/scripts/utils.js', 'resource')
+        ?.find(resource => resource.initiatorType === 'script')?.name;
+    if (!entry || !utils) return null;
+    return async () => {
+        const [host, helpers] = await Promise.all([import(entry), import(utils)]);
+        return { saveSettings: host.saveSettings, saveSettingsDebounced: host.saveSettingsDebounced, cancelDebounce: helpers.cancelDebounce };
+    };
+}
+
+async function requestPresetSave(ctx, loadWriter, signal) {
+    let writer;
+    try { writer = await loadWriter?.(); } catch { /* 旧宿主仍走原有保存队列。 */ }
+    if (signal.aborted) return;
+    if (writer?.saveSettingsDebounced !== ctx.saveSettingsDebounced ||
+        typeof writer.saveSettings !== 'function' || typeof writer.cancelDebounce !== 'function') {
+        return ctx.saveSettingsDebounced();
+    }
+    // ST 立即保存会写入当前整份设置，合并仍在等待的输入，不再补发一次。
+    writer.cancelDebounce(ctx.saveSettingsDebounced);
+    return writer.saveSettings();
+}
+
+export function createApiSettings({ loadWriter = settingsWriterLoader(), getContext = () => globalThis.SillyTavern?.getContext?.(), fetchImpl = ownFetch,
     createId = () => globalThis.crypto.randomUUID(), statusTimeoutMs = 20000, retrievalTimeoutMs = undefined, relay = undefined, slot = 'api' } = {}) {
     // 直连向量／重排连不上（网络或跨域）时改经千幕同源服务中转；没装千幕或版本旧时中转报不可用，按直连的失败说。
     relay ??= createRetrievalRelay({ fetchImpl, headers: () => getContext()?.getRequestHeaders?.() || {} });
@@ -206,16 +235,22 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
         const source = ctx.eventSource, event = (ctx.eventTypes || ctx.event_types)?.SETTINGS_UPDATED;
         const off = source?.removeListener || source?.off;
         const verify = confirm && event && source?.on && off;
-        if (!confirm) {
+        const failed = () => {
+            if (ctx.extensionSettings.yimu === owned) ctx.extensionSettings.yimu = before;
+            fail(errorMessage);
+        };
+        if (!verify) {
             ctx.extensionSettings.yimu = owned;
-            try { await ctx.saveSettingsDebounced(); }
-            catch { if (ctx.extensionSettings.yimu === owned) ctx.extensionSettings.yimu = before; fail(errorMessage); }
+            let pending;
+            try { pending = ctx.saveSettingsDebounced(); await pending; }
+            catch { failed(); }
+            if (confirm && !pending?.then) fail('当前 ST 无法确认预设已保存，请稍后核对');
             return;
         }
         const controller = new AbortController();
-        let timer, acknowledge, checking = false, again = false;
+        let timer, acknowledge, rejectWrite, checking = false, again = false;
         const expected = owned[key];
-        const confirmed = new Promise(resolve => { acknowledge = resolve; });
+        const confirmed = new Promise((resolve, reject) => { acknowledge = resolve; rejectWrite = reject; });
         const check = async () => {
             if (checking) { again = true; return; }
             checking = true;
@@ -231,19 +266,15 @@ export function createApiSettings({ getContext = () => globalThis.SillyTavern?.g
             finally { checking = false; if (again && !controller.signal.aborted) { again = false; void check(); } }
         };
         const changed = () => { void check(); };
-        if (verify) source.on(event, changed);
+        source.on(event, changed);
         ctx.extensionSettings.yimu = owned;
         try {
-            let pending;
-            try { pending = ctx.saveSettingsDebounced(); await pending; }
-            catch { if (ctx.extensionSettings.yimu === owned) ctx.extensionSettings.yimu = before; fail(errorMessage); }
-            if (verify) {
-                timer = setTimeout(() => acknowledge(false), 10000);
-                if (!await confirmed) fail('未能确认预设已保存，请保留当前页面并重试');
-            } else if (confirm && !pending?.then) fail('当前 ST 无法确认预设已保存，请稍后核对');
+            timer = setTimeout(() => acknowledge(false), 10000);
+            requestPresetSave(ctx, loadWriter, controller.signal).catch(rejectWrite);
+            if (!await confirmed.catch(failed)) fail('未能确认预设已保存，请保留当前页面并重试');
         } finally {
             clearTimeout(timer); controller.abort();
-            if (verify) off.call(source, event, changed);
+            off.call(source, event, changed);
         }
     }
     const commit = (transform, confirm = false) => {

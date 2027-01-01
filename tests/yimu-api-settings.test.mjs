@@ -519,6 +519,53 @@ test('vector dimensions are sent only when chosen, follow the model, and separat
     assert.deepEqual([tested.dimensions, tested.requested], [3, 512], '接口没照办时如实报');
 });
 
+test('明确保存合并待写设置，只有匹配当前宿主的接口可跳过延迟', async () => {
+    const { EventEmitter } = await import('node:events');
+    for (const mode of ['immediate', 'otherHost', 'noCancel', 'unavailable', 'rejected']) {
+        const events = new EventEmitter(), calls = [];
+        const ctx = { extensionSettings: { yimu: { showShortcut: true } }, eventSource: events,
+            eventTypes: { SETTINGS_UPDATED: 'saved' }, getRequestHeaders: () => ({}),
+            saveSettingsDebounced() { calls.push('queue'); } };
+        const writer = {
+            saveSettingsDebounced: mode === 'otherHost' ? () => {} : ctx.saveSettingsDebounced,
+            cancelDebounce: mode === 'noCancel' ? undefined : fn => calls.push(fn === ctx.saveSettingsDebounced ? 'cancel' : 'wrong'),
+            async saveSettings() {
+                calls.push('write');
+                if (mode === 'rejected') throw new Error('private failure');
+                events.emit('saved');
+            },
+        };
+        const api = createApiSettings({ getContext: () => ctx, loadWriter: async () => {
+            calls.push('load');
+            if (mode === 'unavailable') throw new Error('unavailable');
+            return writer;
+        }, fetchImpl: async () => {
+            calls.push('verify');
+            return Response.json({ settings: JSON.stringify({ extension_settings: ctx.extensionSettings }) });
+        } });
+        await api.update(external);
+        assert.deepEqual(calls, ['queue']);
+        const before = ctx.extensionSettings.yimu;
+        const saving = api.savePreset('自用');
+        if (mode === 'rejected') {
+            await assert.rejects(saving, /^Error: 连接设置未保存，请重试$/);
+            assert.equal(ctx.extensionSettings.yimu, before);
+            assert.deepEqual(calls, ['queue', 'load', 'cancel', 'write']);
+        } else {
+            if (mode !== 'immediate') {
+                await new Promise(resolve => setImmediate(resolve));
+                assert.deepEqual(calls, ['queue', 'load', 'queue']);
+                events.emit('saved');
+            }
+            await saving;
+            if (mode === 'immediate') assert.deepEqual(calls, ['queue', 'load', 'cancel', 'write', 'verify']);
+            assert.equal(api.read().presets[0].apiUrl, external.apiUrl);
+            assert.equal(ctx.extensionSettings.yimu.showShortcut, true);
+        }
+        assert.equal(events.listenerCount('saved'), 0);
+    }
+});
+
 test('明确保存等待对应设置落盘，别的设置更新不能确认，四张卡同名覆盖后可重新读回', async () => {
     const { EventEmitter } = await import('node:events');
     for (const [key, change, save, read] of [
