@@ -5,6 +5,7 @@ import { chatFileTarget } from '../chat/qianmu-chat-file-target.js';
 import { canRevealNarrativeContext, matchingNarrativeContexts, normalizeNarrativeContext } from './qianmu-narrative-context.js';
 import { validateNarrativeLedgerEntry, canExposeNarrativeLedgerEntryToMainline } from './qianmu-narrative-ledger.js?v=1.59.202';
 import { causalOrder, reached, sceneWindows, storyCoordinate, storyTime } from './qianmu-universe-time.js';
+import { sourceRoundMatches, transferWindow } from './qianmu-universe-branches.js';
 
 export const UNIVERSE_LEDGER_SCHEMA = 'qianmu.universe-ledger.v1';
 const encoder = new TextEncoder();
@@ -32,12 +33,14 @@ function storyOf({ id, incarnation, binding: { avatar, file, integrity } }) {
 
 // An authoritative registration is separate from event data. No implied membership
 // from a shared avatar, book, parent, letter pin or filename.
+function viewerOf(viewer) {
+  check(viewer?.kind === 'reader' || (viewer?.kind === 'character' && valid(viewer.id, 160) && viewer.id !== 'reader'));
+  return viewer.kind === 'reader' ? { kind: 'reader' } : { kind: 'character', id: viewer.id };
+}
+
 function accessOf(value) {
   check(value?.schema === UNIVERSE_LEDGER_SCHEMA && value.enabled === true && positive(value.revision));
-  const { viewer } = value;
-  check(viewer?.kind === 'reader' || (viewer?.kind === 'character' && valid(viewer.id, 160) && viewer.id !== 'reader'));
-  const access = { scope: scopeOf(value.scope), revision: value.revision,
-    viewer: viewer.kind === 'reader' ? { kind: 'reader' } : { kind: 'character', id: viewer.id } };
+  const access = { scope: scopeOf(value.scope), revision: value.revision, viewer: viewerOf(value.viewer) };
   if (Object.hasOwn(value, 'scene')) {
     const scene = value.scene;
     check(equal(access.scope, scopeOf(scene.scope)) && scene.viewer?.kind === access.viewer.kind && scene.viewer.id === access.viewer.id);
@@ -269,10 +272,15 @@ function project(access, groups, lookup, reference, scene) {
     node.civil = storyTime(context.time.label, node.event.precision);
     node.when = node.event.when ? storyTime(node.event.when) : node.civil;
     if (scene) {
+      // Other registered stories can prove a parent, but cannot supply
+      // the transferred fact in place of the explicitly named story.
+      if (scene.source && !equal(scene.source, node.event.story)) continue;
       node.window = scene.windows.get(digest(node.event));
       if (!reached(node.when, node.window?.arrived)) continue;
+      if (node.window.cargo && node.window.cargo !== node.event.type) continue;
     }
-    node.reference = scene ? digest([viewer, node.event, scene.identity, node.window]) : digest([viewer, node.event]);
+    node.reference = node.window?.transfer ?? (scene
+      ? digest([viewer, node.event, scene.identity, node.window]) : digest([viewer, node.event]));
     node.show = (!reference || reference === node.reference) && (reader || canRevealNarrativeContext(context, viewer.id));
   }
   checkSources(nodes, viewer, lookup, Boolean(scene));
@@ -285,7 +293,10 @@ function project(access, groups, lookup, reference, scene) {
     if (reader && !reference && !scene) for (const item of readerHistory(rows, node, viewer, lookup)) history.push(item);
     if (reason) continue;
     if (reader && !scene) events.push({ ...event, reference: node.reference, previousVersion: event.version - 1 || null });
-    else {
+    else if (node.window?.cargo) {
+      // A carried document does not import the conditions at its origin.
+      events.push({ reference: node.reference, summary: event.summary, type: event.type, kind: 'history' });
+    } else {
       // "Present" belongs to the source story. Only pass the original
       // time label and the permitted use in the target scene.
       const { summary, location, type, precision, narrativeContext: { time } } = event;
@@ -296,10 +307,87 @@ function project(access, groups, lookup, reference, scene) {
   return { events, history };
 }
 
+function endpoint({ scope, story, viewer }) {
+  return { scope: scopeOf(scope), story: storyOf(story), viewer: viewerOf(viewer) };
+}
+
+function distinct(rows, field) {
+  const index = new Map();
+  for (const row of rows) {
+    const id = row?.[field];
+    index.set(id, index.has(id) ? null : row);
+  }
+  return index;
+}
+
+function destinationEvidence(snapshot) {
+  return digest([snapshot.scene.windows, snapshot.scene.transfers, snapshot.origin, snapshot.round]);
+}
+
+// Resolve only named source catalogs, never another scene or its transfers.
+// Group receipts so that multiple facts from one source share one graph.
+function transferred(snapshot, access, sourceFor, reference, active) {
+  const receipts = snapshot.scene.transfers;
+  if (typeof sourceFor !== 'function' || !Array.isArray(receipts) || !receipts.length) return [];
+  const routes = receipts.map(item => item?.route);
+  const byId = distinct(routes, 'id'), byFact = distinct(routes, 'eventDigest'), requests = new Map();
+  const target = { scope: access.scope, story: access.scene.story, viewer: access.viewer };
+  const identity = digest([access, snapshot.origin, snapshot.round]);
+  const pins = new Set(Array.isArray(snapshot.origin?.pins) ? snapshot.origin.pins : []);
+  for (const item of receipts) {
+    try {
+      const { route, window } = item;
+      if (byId.get(route.id) !== route || byFact.get(route.eventDigest) !== route || !equal(endpoint(route.to), target)) continue;
+      const from = endpoint(route.from);
+      const timing = transferWindow(snapshot, access, route, window, pins);
+      if (!timing) continue;
+      const transfer = digest([identity, route, window]);
+      if (reference && reference !== transfer) continue;
+      const key = JSON.stringify(from);
+      if (!requests.has(key)) requests.set(key, { from, items: [] });
+      requests.get(key).items.push({ route, timing: { ...timing, transfer } });
+    } catch { /* A malformed receipt cannot hide unrelated local facts. */ }
+  }
+  const batches = [];
+  for (const { from, items } of requests.values()) {
+    try {
+      check(active());
+      const provider = sourceFor(structuredClone(from));
+      const source = provider.current(), origin = accessOf(source);
+      check(!origin.scene && equal(origin.scope, from.scope) && equal(origin.viewer, from.viewer));
+      const members = registration(source.stories);
+      check(equal(members.get(from.story.id)?.story, from.story));
+      const grants = distinct(source.grants, 'id'), windows = new Map();
+      for (const { route, timing } of items) {
+        if (equal(grants.get(route.id), route) && sourceRoundMatches(source, route)) windows.set(route.eventDigest, timing);
+      }
+      if (!windows.size) continue;
+      const stamp = digest([source.stories, source.grants, source.round]);
+      // Check the live access revision and requested registration at each
+      // lookup. Compare the complete evidence once more before returning.
+      const unchanged = story => {
+        const live = provider.current();
+        if (!equal(accessOf(live), origin)) return false;
+        if (story) return equal(storyOf(live.stories[members.get(story.id).index]), story);
+        return digest([live.stories, live.grants, live.round]) === stamp;
+      };
+      const groups = groupRecords(source.records, origin, members);
+      const view = project(origin, groups, where => {
+        check(active() && unchanged(where.story));
+        return provider.lookup(where);
+      }, reference, { windows, source: from.story });
+      batches.push({ unchanged, events: view.events });
+    } catch { /* Missing or revoked source. */ }
+  }
+  return batches.flatMap(({ unchanged, events }) => {
+    try { return unchanged() ? events : []; } catch { return []; }
+  });
+}
+
 // Synchronous, in-memory snapshots only. The owner supplies the current viewer,
 // registrations and append-only journal together. Re-resolve before each use.
 // A host adapter must advance revision whenever its snapshot changes.
-export function createUniverseLedger({ current, lookup } = {}) {
+export function createUniverseLedger({ current, lookup, sourceFor } = {}) {
   function projectCurrent(reference, scoped = false) {
     try {
       const snapshot = current(), access = accessOf(snapshot);
@@ -312,8 +400,8 @@ export function createUniverseLedger({ current, lookup } = {}) {
         const target = access.scene.story;
         check(equal(members.get(target.id)?.story, target));
         const windows = sceneWindows(snapshot.scene, access.viewer, access.scene.at);
-        if (!windows?.size) return empty();
-        scene = { windows, identity: digest(access), evidence: digest(snapshot.scene.windows) };
+        if (!windows || (!windows.size && !snapshot.scene.transfers?.length)) return empty();
+        scene = { windows, identity: digest(access), evidence: destinationEvidence(snapshot) };
       }
       const groups = groupRecords(snapshot.records, access, members);
       const view = project(access, groups, where => {
@@ -321,9 +409,18 @@ export function createUniverseLedger({ current, lookup } = {}) {
         check(equal(accessOf(live), access) && equal(storyOf(live.stories[index]), where.story));
         return lookup(where);
       }, reference, scene);
+      if (scene && snapshot.scene.transfers?.length) {
+        const { story } = access.scene, { index } = members.get(story.id);
+        const active = () => {
+          const live = current();
+          return equal(accessOf(live), access) && equal(storyOf(live.stories[index]), story);
+        };
+        if (destinationEvidence(current()) !== scene.evidence) return empty();
+        for (const event of transferred(snapshot, access, sourceFor, reference, active)) view.events.push(event);
+      }
       const final = current();
       if (!equal(accessOf(final), access) || final.stories.length !== members.size) return empty();
-      if (scene && digest(final.scene.windows) !== scene.evidence) return empty();
+      if (scene && destinationEvidence(final) !== scene.evidence) return empty();
       for (const { index, story } of members.values()) if (!equal(storyOf(final.stories[index]), story)) return empty();
       return view;
     } catch { return empty(); }

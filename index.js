@@ -83,7 +83,7 @@ import { captureDirectorSaveSnapshot, confirmDirectorSave } from './features/dir
 import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair, ledgerUserPatch, normalizeLedger, storyRows, currentLedger, ledgerAnchor } from './features/director/qianmu-director-ledger.js?v=1.59.748';
 import { currentLongLine, longLineDue, longLineStageDue, parseLongLine, recordLongLine, longLineMarkStale, longLineVolumeText, longLinePromptSegment, longLineMessages, renderLongLineRow, personLongLine, LONGLINE_EVERY } from './features/director/qianmu-director-longline.js?v=1.59.748';
 import { ledgerWindow, renderLedgerGroups } from './features/director/qianmu-director-window.js?v=1.59.748';
-import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, directorPromptWithGrowth, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.762';
+import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, directorPromptWithGrowth, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.763';
 import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.748';
 import { createChatWriteGuard } from './features/chat/qianmu-chat-write-guard.js?v=1.59.477';
 import { forgetChatSettings, renameChatSettings } from './features/chat/qianmu-chat-scoped-settings.js?v=1.59.527';
@@ -379,7 +379,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.762';
+const VERSION = '1.59.763';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -706,7 +706,7 @@ const featureRuntime = createFeatureRuntime({
   },
   universeLedger: {
     label: '只读事件账本',
-    load: () => import('./features/narrative/qianmu-universe-ledger.js?v=1.59.762'),
+    load: () => import('./features/narrative/qianmu-universe-ledger.js?v=1.59.763'),
   },
   directorCandidates: {
     label: '导演候选评分',
