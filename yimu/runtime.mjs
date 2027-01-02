@@ -463,6 +463,9 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
                 if (ticket !== sequence || disposed) return;
                 const switched = !equalBinding(snapshot.binding, state.snapshot?.binding);
                 if (switched) {
+                    if (state.letterBox?.avatar !== snapshot.binding.avatar) {
+                        mailboxRead++; state.letterBox = null;
+                    }
                     host.clear(); prepared = null;
                     state.document = null; state.defaults = null; state.lastUsed = null; state.lastSkip = null; state.retrieval = { mode: 'lexical', vector: { status: 'planned' }, rerank: { status: 'planned' }, candidates: [], lastRun: null }; state.streamPreview = ''; state.status = ''; state.error = ''; state.sourceAvailable = false; state.busy = false; state.invalidSourceIds = []; state.backlogAsk = null;
                     state.story = storyActions.forBinding(snapshot.binding); state.companion = {};
@@ -1276,7 +1279,14 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
     let mailboxRead = 0;
     async function loadLetters(avatar) {
         const ticket = ++mailboxRead;
-        const box = await api.letters(avatar);
+        let box;
+        try { box = await api.letters(avatar); }
+        catch (error) {
+            if (!disposed && ticket === mailboxRead && state.letterBox?.avatar === avatar) {
+                state.letterBox = { ...state.letterBox, chats: [] }; emit();
+            }
+            throw error;
+        }
         if (!disposed && ticket === mailboxRead && state.snapshot?.binding?.avatar === avatar && box.avatar === avatar) {
             state.letterBox = box; emit();
         }
@@ -1665,7 +1675,7 @@ export function createController({ host, api, onChange = () => {}, onNotice = ()
             const target = payload.binding ? clone(payload.binding) : binding, here = equalBinding(target, binding);
             if (target.avatar !== binding.avatar) throw new Error('请重新打开这个角色的来信');
             if (type === 'letterPin') {
-                const option = here ? { pin: doc.letters?.pin === true } : state.letterBox?.chats?.find(row => equalBinding(row.binding, target));
+                const option = here ? { pin: doc.letters?.pin === true } : state.letterBox?.chats?.find(row => row.binding && equalBinding(row.binding, target));
                 if (!option || typeof payload.pin !== 'boolean') throw new Error('聊天列表已变化，请重新打开来信');
                 await change(target, { id: id(), type, at: Date.now(), pin: payload.pin, expectedPin: option.pin });
                 if (isCurrent(binding)) await loadLetters(binding.avatar);

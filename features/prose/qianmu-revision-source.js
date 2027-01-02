@@ -62,13 +62,32 @@ export function indexRevision(raw, rendered, decode = token => token) {
             line.pieces.push({ start: pos, text, display: projection(text, decode) });
         };
         while (at < marks.length && marks[at][1] <= start) at++;
-        for (let k = at; k < marks.length && marks[k][0] < end; k++) {
-            add(marks[k][0]);
-            pos = Math.max(pos, marks[k][1]);
+        let limit = at;
+        while (limit < marks.length && marks[limit][0] < end) {
+            const [x, y] = marks[limit++];
+            add(x);
+            pos = Math.max(pos, y);
         }
         add(end);
         const flat = line.pieces.map(p => p.display.value).join('');
         line.key = normal(flat);
+        // Keep outer comments and their separators outside a whole-line edit.
+        // Walk in from each edge, stopping at the first non-comment or prose.
+        if (line.key && limit > at) {
+            let before = start, after = end;
+            for (let k = at; k < limit; k++) {
+                const [x, y] = marks[k];
+                if (!raw.startsWith('<!--', x) || !raw.endsWith('-->', y) || raw.slice(before, x).trim()) break;
+                before = y;
+            }
+            for (let k = limit - 1; k >= at; k--) {
+                const [x, y] = marks[k];
+                if (!raw.startsWith('<!--', x) || !raw.endsWith('-->', y) || raw.slice(y, after).trim()) break;
+                after = x;
+            }
+            if (before > start) line.bodyStart = before + raw.slice(before, end).match(/^[ \t]*/)[0].length;
+            if (after < end) line.bodyEnd = after - raw.slice(start, after).match(/[ \t]*$/)[0].length;
+        }
         line.leading = Number(/^\s/u.test(flat));
         // Keep literal "5. " in ordinary paragraphs. Skip it in coordinates
         // only when an actual <ol> item matches everything after the marker.
@@ -84,6 +103,32 @@ export function indexRevision(raw, rendered, decode = token => token) {
         line.flat = projection(flat, t => t);
         lines.push(line);
         bucket(sources, line.key, line);
+    }
+    // Some Markdown renders show a literal edge of a comment (notably a
+    // multi-paragraph comment). Accept only an exact, unique source match
+    // including that fragment. Never map points inside the comment to prose.
+    const fragments = new Map();
+    for (const line of lines) {
+        if (!line.key || views.has(line.key) || sources.get(line.key).length !== 1) continue;
+        const left = line.bodyStart == null ? '' : normal(raw.slice(line.start, line.bodyStart));
+        const right = line.bodyEnd == null ? '' : normal(raw.slice(line.bodyEnd, line.end));
+        if (!left && !right) continue;
+        const candidates = [];
+        for (const prefix of left ? ['', left, left + ' '] : ['']) {
+            for (const suffix of right ? ['', right, ' ' + right] : ['']) {
+                const key = prefix + line.key + suffix;
+                if (views.has(key) && !sources.has(key)) candidates.push({key, skip: prefix.length});
+            }
+        }
+        for (const { key, skip } of candidates) bucket(fragments, key, { line, skip, unique: candidates.length === 1 });
+    }
+    for (const [key, matches] of fragments) {
+        if (matches.length !== 1 || !matches[0].unique || views.get(key).length !== 1) continue;
+        const [{ line, skip }] = matches;
+        line.proseLength = line.key.length;
+        line.skip = skip;
+        line.key = key;
+        bucket(sources, key, line);
     }
     const shown = lines.filter(l => l.key);
     shown.forEach((line, i) => {
@@ -110,7 +155,9 @@ export function indexRevision(raw, rendered, decode = token => token) {
         const line = lineOf(i), view = visible[i];
         if (!line) return null;
         const prefix = view.text.slice(0, n).trimStart().replace(/\s+/gu, ' ');
-        const a = line.flat.offsets[Math.min(prefix.length, view.key.length) + line.leading];
+        const offset = Math.min(prefix.length, view.key.length) - (line.skip || 0);
+        if (offset < 0 || offset > (line.proseLength ?? view.key.length)) return null;
+        const a = line.flat.offsets[offset + line.leading];
         if (a == null) return null;
         const runs = end ? line.pieces : [...line.pieces].reverse();
         let cursor = end ? 0 : line.pieces.reduce((sum, p) => sum + p.display.value.length, 0);
@@ -156,6 +203,10 @@ export function revisionWindow(index, a, b) {
     while (e > s && !raw.slice(lines[e].start, lines[e].end).trim()) e--;
     if (cutStart && cutEnd && from >= to) cutStart = cutEnd = false;
     let start = cutStart ? from : lines[s].start, end = cutEnd ? to : lines[e].end;
+    if (lineEdges && from != null && to != null) {
+        if (lines[s].bodyStart <= from) start = lines[s].bodyStart;
+        if (lines[e].bodyEnd >= to) end = lines[e].bodyEnd;
+    }
     const owner = n => lines.find(l => l.start <= n && n < l.after) || lines.at(-1);
     // Never cut a tag block, comment or fence in half. A cut at a character
     // moves only to the edge of that block; a line edge stays a line edge.
@@ -221,7 +272,12 @@ export function deletionWindow(index, a, b) {
     const body = raw.slice(start, end);
     if (!body.trim() || /[<>{}]/.test(body)) return null;
     const scope = { start, end, from: start, to: end };
-    return revisionText({ ...revisionDraft(raw, scope), body: '' }).trim() ? scope : null;
+    const remaining = revisionText({ ...revisionDraft(raw, scope), body: '' });
+    return hasRevisionBody(remaining) ? scope : null;
+}
+
+export function hasRevisionBody(text) {
+    return !!text.replace(/<!--[\s\S]*?(?:-->|$)/g, '').trim();
 }
 
 // The editor shows `body` with LF line breaks. Outside it, the raw text is

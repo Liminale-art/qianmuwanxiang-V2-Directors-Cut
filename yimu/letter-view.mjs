@@ -47,18 +47,24 @@ export function mountLetterView({ document = globalThis.document, onAction = asy
         if (!sealed) node.append(el('p', 'ym-letter-peek', item.text.replace(/\s+/g, ' ').slice(0, 80)));
         return node;
     }
-    let expanded = false, lastChat = '';
+    let picker = null, lastChat = '';
     function choices(chats) {
         const box = el('details', 'ym-card ym-letter-chats');
-        box.open = expanded;
+        box.open = picker?.open === true;
+        picker = box;
         const summary = el('summary', '', '现实来信 · 选择聊天');
         summary.append(el('span', 'ym-rec-meta', '已选 ' + chats.filter(c => c.pin).length), createYimuIcon('expand', { document }));
         box.append(summary);
-        box.addEventListener('toggle', () => { if (box.isConnected) expanded = box.open; });
         for (const chat of chats) {
             const row = el('label', 'ym-chat-choice'), input = el('input');
-            input.type = 'checkbox'; input.checked = chat.pin;
-            const name = (chat.here ? '当前 · ' : '') + chat.binding.file;
+            input.type = 'checkbox'; input.checked = chat.pin === true;
+            const name = (chat.here ? '当前 · ' : '') + (chat.binding?.file ?? chat.file);
+            if (chat.disabled) {
+                input.disabled = true;
+                input.setAttribute('aria-label', '现实来信 · ' + name + ' · ' + chat.disabled);
+                row.append(input, el('span', '', name), el('small', 'ym-chat-reason', chat.disabled));
+                box.append(row); continue;
+            }
             input.setAttribute('aria-label', '现实来信 · ' + name);
             input.addEventListener('change', async () => {
                 input.disabled = true;
@@ -73,10 +79,14 @@ export function mountLetterView({ document = globalThis.document, onAction = asy
     function draw(force = false) {
         const items = letterList(state, query), work = state.letterWork || {}, binding = state.snapshot?.binding;
         const key = JSON.stringify(binding);
-        if (key !== lastChat) { lastChat = key; expanded = false; }
-        const chats = binding && state.letterBox?.avatar === binding.avatar
-            ? (state.letterBox.chats || []).filter(c => c.binding.file !== binding.file || c.binding.integrity !== binding.integrity) : [];
-        if (binding && state.document?.enabled) chats.unshift({ binding, pin: state.document.letters?.pin === true, here: true });
+        if (key !== lastChat) { lastChat = key; picker = null; }
+        const chats = binding && state.letterBox?.avatar === binding.avatar ? [...(state.letterBox.chats || [])] : [];
+        const here = chats.findIndex(c => (c.binding?.file ?? c.file) === binding?.file);
+        if (here >= 0) {
+            const [row] = chats.splice(here, 1);
+            if (row.binding && row.binding.integrity !== binding.integrity) chats.unshift({file: binding.file, disabled: '请重新打开聊天', here: true});
+            else chats.unshift({ ...row, here: true });
+        }
         const next = JSON.stringify([items, work, chats, query]);
         if (!force && next === signature) return;
         signature = next;
@@ -89,7 +99,8 @@ export function mountLetterView({ document = globalThis.document, onAction = asy
         element,
         setQuery(value) { query = String(value || ''); draw(true); },
         add() {}, canAdd: () => false,
-        shown() { void run('letterLoad', {}); },
+        shown() { if (state.snapshot?.binding) void run('letterLoad', {}); },
+        collapse() { if (picker) picker.open = false; },
         render(next) { state = next || {}; draw(); },
         unread: () => letterList(state).filter(item => item.openedAt === undefined).length,
         destroy() { for (const timer of timers) clearTimeout(timer); timers.clear(); element.remove(); },

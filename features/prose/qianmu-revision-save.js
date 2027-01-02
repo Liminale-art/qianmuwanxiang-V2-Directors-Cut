@@ -1,4 +1,5 @@
-﻿import { captureCurrentChatSource } from '../../qianmu-current-chat-source.js';
+﻿import { hasRevisionBody } from './qianmu-revision-source.js';
+import { captureCurrentChatSource } from '../../qianmu-current-chat-source.js';
 
 const stop = (message, code = 'blocked') => { throw Object.assign(new Error(message), { code }); };
 const changed = () => stop('聊天或回复已变化，请核对原文');
@@ -39,7 +40,7 @@ export function substituteRevision(host, context, text) {
 
 // Only probe edit regexes when neither the text nor the rules could evaluate macros.
 export function checkRevisionTransform(context, message, floor, before, next, regex) {
-    if (!next.trim()) stop('请至少保留一段正文');
+    if (!hasRevisionBody(next)) stop('请至少保留一段正文');
     if (message.extra?.display_text != null || floor === 0 && macros(next) !== '[]') native();
     if (context.extensionSettings?.disabledExtensions?.includes('regex')) return;
     const placement = message.is_user ? 1 : message.extra?.type === 'narrator' ? 3 : 2;
@@ -152,7 +153,7 @@ export function openRevisionSession(options, floor, {
             // An unrelated host save may still be draining. Read a fresh
             // snapshot after it releases the lock, never reuse one across it.
             const guard = () => ensure(before, host);
-            const deadline = Date.now() + 900;
+            const deadline = Date.now() + 3000;
             let disk;
             do {
                 while (host.isChatSaving) {
@@ -167,7 +168,7 @@ export function openRevisionSession(options, floor, {
             // ST saves the chat as a unit. Refuse a stale tab even when only a
             // different floor changed on the server.
             if (disk.length !== context.chat.length || disk.some((row, i) => !sameReplies(row, context.chat[i]))) changed();
-            if (signal?.aborted) stop('已撤销本次修订', 'cancelled');
+            if (signal?.aborted) stop('已撤回本次修订', 'cancelled');
             setText(next);
             applied = true;
             context.chatMetadata.tainted = true;
@@ -202,7 +203,7 @@ export function openRevisionSession(options, floor, {
                 cancelPending = () => {
                     if (applied) return;
                     expired = true;
-                    reject(Object.assign(Error('已撤销本次修订'), { code: 'cancelled' }));
+                    reject(Object.assign(Error('已撤回本次修订'), { code: 'cancelled' }));
                 };
                 if (signal?.aborted) cancelPending();
                 else signal?.addEventListener('abort', cancelPending, { once: true });

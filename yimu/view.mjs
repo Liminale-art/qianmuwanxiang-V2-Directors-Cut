@@ -454,8 +454,6 @@ export function createView({ onAction, getGrowthCard, getHeartState, connectionA
         settingGroups.get(key).append(row);
         controls.set(key, { input, type, min, label: labelNode.children[0] });
     }
-    const chooseLetters = button('选择现实来信的聊天', () => showLetters(), 'ym-small ym-letter-link');
-    settingGroups.get('letterMemory').append(chooseLetters);
     // Recording requires a deliberate choice for this story. It must not be
     // lifted into the account defaults along with the other summary settings.
     const growth = el('input', 'ym-switch');
@@ -779,7 +777,7 @@ export function createView({ onAction, getGrowthCard, getHeartState, connectionA
     const daysView = mountDayView({ document, onAction: (type, payload) => dispatch(type, payload) });
     const lettersView = mountLetterView({ document, onRead: item => onReadLetter(item.id), onAction: (type, payload) => dispatch(type, payload) });
     const stateViews = { variables: variablesView, recollect: recollectView, days: daysView, letters: lettersView }, stateQuery = { variables: '', recollect: '', days: '', letters: '' };
-    let stateShown = 'recollect';
+    let stateShown = 'recollect', previousState = 'recollect';
     const stateBar = el('div', 'ym-memory-toolbar ym-state-toolbar');
     const stateSeg = el('div', 'ym-state-seg'); stateSeg.setAttribute('role', 'tablist'); stateSeg.setAttribute('aria-label', '状态页');
     const stateSearch = el('input'); stateSearch.type = 'search';
@@ -793,6 +791,8 @@ export function createView({ onAction, getGrowthCard, getHeartState, connectionA
         for (const tab of stateSeg.children) if (tab.dataset.view === 'letters') { if (waiting) tab.dataset.unread = 'true'; else delete tab.dataset.unread; }
     };
     const showState = name => {
+        if (stateShown === 'letters' && name !== 'letters') lettersView.collapse();
+        if (name !== 'letters') previousState = name;
         stateShown = name;
         for (const [key, view] of Object.entries(stateViews)) view.element.hidden = key !== name;
         for (const tab of stateSeg.children) tab.setAttribute('aria-selected', String(tab.dataset.view === name));
@@ -825,6 +825,7 @@ export function createView({ onAction, getGrowthCard, getHeartState, connectionA
     function showLetters() { navigate('state'); showState('letters'); lettersView.shown(); }
     function navigate(name) {
         if (!pages.has(name) || name === currentPage) return;
+        if (currentPage === 'state' && stateShown === 'letters') showState(previousState);
         pageScroll.set(currentPage, scroller.scrollTop || 0);
         pageFocus.set(currentPage, document.activeElement);
         currentPage = name; updateNavigation(); updateStatus(); scroller.scrollTop = pageScroll.get(name) || 0;
@@ -946,7 +947,6 @@ export function createView({ onAction, getGrowthCard, getHeartState, connectionA
         const manualJob = state.manualJob || null;
         automatic.disabled = !available || !enabled.checked || Boolean(manualJob);
         growth.checked = state.document?.growth === true;
-        chooseLetters.hidden = !state.snapshot?.binding;
         growth.disabled = !available || (!enabled.checked && !growth.checked) || Boolean(manualJob || state.busy || pendingButtons.has(growth));
         const growthBusy = growth.disabled || !growth.checked || !enabled.checked || pendingButtons.has(growthInject) || pendingButtons.has(growthLimit);
         growthLimit.disabled = growthInject.disabled = growthBusy;
@@ -1492,6 +1492,7 @@ export function createView({ onAction, getGrowthCard, getHeartState, connectionA
         const key = JSON.stringify(state.snapshot?.binding || null);
         if (key !== scopeKey) {
             scopeKey = key; scopeGeneration++; limitEdit = null;
+            if (stateShown === 'letters') showState(previousState);
             for (const item of cards.values()) item.node.remove();
             cards.clear(); edits.clear(); groups.clear(); settingDraft.clear(); settingsDraftRevision = null; settingsSaveFailed = false;
             clearTimeout(settingsTimer); settingsTimer = null;
@@ -1531,6 +1532,7 @@ export function createView({ onAction, getGrowthCard, getHeartState, connectionA
     function close() {
         if (!opened) return;
         opened = false;
+        if (stateShown === 'letters') showState(previousState);
         dialog.removeAttribute('open');
         backdrop.removeAttribute('data-open');
         backdrop.hidden = true;

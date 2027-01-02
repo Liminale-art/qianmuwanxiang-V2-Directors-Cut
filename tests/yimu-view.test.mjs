@@ -1460,7 +1460,7 @@ test('the paired update notice is visible in settings without leaking a memory n
     view.render(state({document:{...state().document,entries:[entry({candidate:{text:'新稿'}})]},status:'两版记忆，请确认采用哪一版'}));
     d.get('设置').click();const notice=d.document.querySelector('.ym-status');assert.equal(notice.hidden,true);
     d.document.querySelector('.ym-version-tag').click();await d.flush();
-    assert.equal(notice.hidden,false);assert.equal(notice.textContent,'忆幕前端 v0.8.131 随千幕一起更新：在 ST 里更新千幕即可；服务端有变更时，设置页会提示用后端更新命令补齐。');assert.equal(requests.length,0);assert.deepEqual(actions,[]);
+    assert.equal(notice.hidden,false);assert.equal(notice.textContent,'忆幕前端 v0.8.132 随千幕一起更新：在 ST 里更新千幕即可；服务端有变更时，设置页会提示用后端更新命令补齐。');assert.equal(requests.length,0);assert.deepEqual(actions,[]);
     d.get('记忆').click();assert.equal(notice.hidden,true);d.get('设置').click();assert.equal(notice.hidden,false);
     view.render(state({document:{...state().document,entries:[entry({candidate:{text:'新稿'}})]},status:'两版记忆，请确认采用哪一版'}));
     assert.equal(notice.hidden,true);assert.doesNotMatch(notice.textContent,/两版/);
@@ -1593,7 +1593,7 @@ test('standalone manifest and styles stay within Yimu and include narrow-screen 
     const pkg = JSON.parse(await readFile(new URL('package.json', root), 'utf8'));
     const css = await readFile(new URL('style.css', root), 'utf8');
     assert.equal(manifest.generate_interceptor, 'yimuGenerationInterceptor');
-    assert.equal(manifest.js, `loader.mjs?v=${manifest.version}`); assert.equal(manifest.css, undefined, "样式表由入口按选中的那一份挂上"); assert.equal(manifest.version, '0.8.131'); assert.equal(pkg.version, '0.8.56');
+    assert.equal(manifest.js, `loader.mjs?v=${manifest.version}`); assert.equal(manifest.css, undefined, "样式表由入口按选中的那一份挂上"); assert.equal(manifest.version, '0.8.132'); assert.equal(pkg.version, '0.8.57');
     assert.match(css, /max-width: 480px/); assert.match(css, /100dvh/); assert.match(css, /overflow-wrap: anywhere/); assert.match(css, /prefers-reduced-motion/);
     assert.doesNotMatch(css, /(?:^|\n)(?:body|html|#chat|#send_form)\s*[{,]/);
     assert.match(css, /url\('\.\/logo\.svg'\)/);
@@ -2015,6 +2015,31 @@ test('with newest on top, moving a slice up moves it later in the story and movi
         dragged.emit('dragstart', { dataTransfer: { setData() {} } }); list.children[0].emit('drop'); await f.flush();
         assert.deepEqual(f.calls.at(-1).payload.entryOrder, ['b', 'c', 'a']);
     }
+});
+
+test('来信选聊只在状态页，收起和关闭恢复此前页签且不改变已选聊天', async t => {
+    const binding = state().snapshot.binding;
+    const f = fixture({ document: { ...state().document, enabled: true }, letterBox: { avatar: binding.avatar, items: [],
+        chats: [{ file: '未开启', disabled: '未启用忆幕' }, { binding, pin: true }] } });
+    t.after(() => f.view.destroy()); f.view.open();
+    assert.equal(f.get('选择现实来信的聊天'), undefined);
+    const tab = name => f.all().find(n => n.dataset.view === name);
+    const picker = () => f.all().find(n => n.className.includes('ym-letter-chats'));
+    f.get('状态').click(); tab('days').click(); tab('letters').click();
+    picker().open = true;
+    assert.equal(f.get('现实来信 · 当前 · 聊天').checked, true);
+    assert.equal(f.get('现实来信 · 未开启 · 未启用忆幕').disabled, true);
+    f.view.close(); f.view.open(); f.get('状态').click();
+    assert.equal(tab('days').getAttribute('aria-selected'), 'true');
+    assert.equal(picker().open, false);
+    tab('letters').click(); picker().open = true; f.get('设置').click(); f.get('状态').click();
+    assert.equal(tab('days').getAttribute('aria-selected'), 'true');
+    assert.equal(picker().open, false);
+    tab('letters').click(); picker().open = true; tab('variables').click();
+    assert.equal(picker().open, false);
+    await f.flush();
+    assert.equal(f.calls.filter(c => c.type === 'letterLoad').length, 3);
+    assert.equal(f.calls.some(c => c.type === 'letterPin'), false);
 });
 
 test('state page opens on 私忆, which comes before 变量; scrollbars are hidden while panels still scroll', async t => {

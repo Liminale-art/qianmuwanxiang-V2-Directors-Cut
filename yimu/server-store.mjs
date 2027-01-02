@@ -638,7 +638,7 @@ export function createYimuStore({hostCwd = process.cwd(), io = fs, lockTimeoutMs
                 }
                 if (current.value.movedTo) fail('moved', '该聊天已改名，请重新打开当前聊天');
                 // A new file cannot claim an unverified chat path. Existing manual notes remain editable when originals go missing.
-                if (!current.fingerprint) await requireSource(ctx, binding);
+                if (!current.fingerprint || operation.type === 'letterPin') await requireSource(ctx, binding);
                 if (operation.type === 'heartGrowth' && operation.action === 'add') {
                     const {floor, hash} = operation;
                     await requireSource(ctx, binding, {start: floor, end: floor, hashes: [hash]});
@@ -711,7 +711,8 @@ export function createYimuStore({hostCwd = process.cwd(), io = fs, lockTimeoutMs
 
     // 信箱：一个角色在各个聊天里的信、写过哪些日子、哪些聊天收现实来信。
     async function letters(request, avatar) {
-        if (typeof avatar !== 'string' || !avatar || avatar.length > 240) fail('letters', '角色无效', 400);
+        if (!safeName(avatar) || !/\.png$/i.test(avatar) || !safeName(avatar.slice(0, -4)) || avatar.length > 240) fail('letters', '角色无效', 400);
+        const enabled = new Map();
         const ctx = context(request), items = [], chats = [];
         await prepare(ctx);
         for (const name of (await io.readdir(ctx.folder)).sort()) {
@@ -720,10 +721,39 @@ export function createYimuStore({hostCwd = process.cwd(), io = fs, lockTimeoutMs
             let value = null;
             try { ({value} = await readFile(ctx, name, contract.validateDocument, () => null)); } catch { continue; }
             if (!value || value.movedTo || value.binding.avatar !== avatar || value.creation && value.creation.status !== 'complete') continue;
-            // Include eligible chats even before the first letter. Their story content stays local.
-            if (value.enabled) chats.push({binding: value.binding, done: value.letters?.done || [], pin: value.letters?.pin === true});
+            // 保留旧信，包括聊天已移走的信件。可选聊天另按 ST 当前文件核对。
+            if (value.enabled && name === chatStorageName(value.binding)) {
+                enabled.set(value.binding.file, {binding: value.binding, done: value.letters?.done || [], pin: value.letters?.pin === true});
+            }
             for (const item of value.letters?.items || []) items.push({...item, binding: value.binding});
         }
+        await checkDirectory(ctx, ctx.chats);
+        const folder = path.join(ctx.chats, avatar.slice(0, -4));
+        let files;
+        try {
+            await checkDirectory(ctx, folder);
+            files = await io.readdir(folder, {withFileTypes: true});
+        } catch (caught) {
+            if (caught?.code !== 'ENOENT') throw caught;
+            ctx.guard();
+            return {avatar, items, chats};
+        }
+        for (const entry of files) {
+            if (!entry.isFile() || !entry.name.endsWith('.jsonl')) continue;
+            const file = entry.name.slice(0, -6), option = enabled.get(file);
+            if (!option) { chats.push({file, disabled: '未启用忆幕'}); continue; }
+            try {
+                // 只核对文件头，避免同名重建的聊天误用旧选择。写入时再次核对。
+                await verifySource(ctx, normalizeStoreBinding(option.binding));
+                chats.push(option);
+            } catch (caught) {
+                ctx.guard();
+                if (caught?.code !== 'ENOENT') chats.push({file, disabled: '请打开聊天核对'});
+            }
+        }
+        await checkDirectory(ctx, folder);
+        await checkDirectory(ctx, ctx.chats);
+        await checkRoot(ctx);
         return {avatar, items, chats};
     }
 

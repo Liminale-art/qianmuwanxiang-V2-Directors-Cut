@@ -527,7 +527,7 @@ export function openRevision(options) {
         discard = true;
         notice('有未保存的修订，再点一次关闭将放弃');
     }
-    // keep: a save just went through; the session stays open for 「撤销」.
+    // Keep the session open while the reader can still reverse the edit.
     function close(keep = false) {
         if (closed) return;
         closed = true;
@@ -543,17 +543,19 @@ export function openRevision(options) {
         }
         onClose();
     }
-    // After a save: a small bar at the foot of the chat offers 「撤销」 for a few
-    // seconds. It writes the original back through the same checked save, so a
-    // floor changed since (new edit, swipe, other tab) is refused, not overwritten.
+    // Keep the same target during preflight, the confirmed undo window and reversal.
     function offerUndo(writing, cancel) {
         const bar = node('div', null, 'qm-revision-undo');
         bar.setAttribute('role', 'status');
         bar.setAttribute('data-qianmu-transient', '');
         bar.setAttribute('aria-busy', 'true');
-        const back = node('button', bar, 'rev-undo-action', '撤销');
+        const back = node('button', bar, 'rev-undo-action');
         back.type = 'button';
-        back.setAttribute('aria-label', '撤销本次修订');
+        const saving = node('span', back, 'rev-saving');
+        for (const char of '保存中') node('span', saving, '', char);
+        const label = node('span', back, 'rev-back-label', '撤回');
+        back.setAttribute('aria-label', '保存中，点击撤回本次修订');
+        back.title = '撤回本次修订';
         const watch = new AbortController(), host = options.getContext(), types = host.eventTypes || host.event_types;
         const changes = [types?.CHAT_CHANGED, types?.MESSAGE_DELETED, types?.MESSAGE_SWIPED].filter(Boolean);
         let timer = 0, ended = false, unmount = null, motion = null;
@@ -586,6 +588,7 @@ export function openRevision(options) {
         }
         function startClock() {
             if (ended || back.disabled) return;
+            back.setAttribute('aria-label', '撤回本次修订');
             bar.removeAttribute('aria-busy');
             if (!win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
                 const ns = 'http://www.w3.org/2000/svg';
@@ -612,12 +615,16 @@ export function openRevision(options) {
         back.addEventListener('click', async () => {
             if (back.disabled || ended) return;
             back.disabled = true;
+            label.textContent = '撤回中';
+            back.setAttribute('aria-label', '撤回中');
+            back.title = '撤回中';
             undoing = true;
             options.onUndoChange?.();
             cancel.abort();
             bar.setAttribute('aria-busy', 'true');
             clearTimeout(timer);
             motion?.cancel();
+            bar.querySelector('.rev-undo-clock')?.remove();
             let started = false;
             try {
                 // A tap during preflight cancels the write. Once sent, wait for
@@ -629,7 +636,7 @@ export function openRevision(options) {
                 const undone = await session.commit(original, { verbatim: true, onPreview: preview });
                 await undone.confirmed;
             } catch (error) {
-                if (started) options.notify?.('未能撤销：' + (error?.message || '请核对本层正文'), 'warning');
+                if (started) options.notify?.('未能撤回：' + (error?.message || '请核对本层正文'), 'warning');
             } finally {
                 undoing = false;
                 options.onUndoChange?.();

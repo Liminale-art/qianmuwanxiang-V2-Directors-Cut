@@ -145,6 +145,38 @@ const deleted = (index, a, b) => {
     return scope && revisionText({ ...revisionDraft(index.raw, scope), body: '' });
 };
 
+test('whole prose edits keep adjacent, chained and multiline comments, formatting and CRLF verbatim', () => {
+    for (const [left, right] of [
+        ['<!--甲-->', '<!--乙-->'],
+        [' <!--甲--> \t<!--乙--> ', ' <!--丙--> <!--丁--> '],
+        ['<!--甲\r\n 乙 --> ', ' <!-- 丙\r\n丁-->'],
+        ['<!--甲-->\r\n', '\r\n<!--乙-->'],
+    ]) {
+        const head = '前文\r\n' + left, tail = right + '\r\n后文';
+        const index = build(head + '**门开了**' + tail, '前文\n门开了\n后文');
+        const part = slice(index, at(1, 0), at(1, 3));
+        assert.equal(part.text, '**门开了**');
+        assert.equal(part.picked, '门开了');
+        assert.equal(revisionText({ ...revisionDraft(index.raw, part), body: '风进来' }), head + '风进来' + tail);
+        assert.equal(deleted(index, at(1, 0), at(1, 3)), head.endsWith('\r\n') ? head + tail.slice(2) : head + tail);
+        assert.equal(slice(index, at(1, 1), at(1, 2)).text, '开');
+    }
+});
+
+test('only an exact, unambiguous visible comment edge may anchor a prose selection', () => {
+    const head = '前文\n<!--甲\n\n乙 -->', tail = '<!-- 丙\n\n丁-->\n后文';
+    const raw = head + '门开了' + tail;
+    const index = build(raw, '前文\n乙 -->门开了<!-- 丙\n后文');
+    assert.equal(slice(index, at(1, 5), at(1, 8)).text, '门开了');
+    assert.equal(deleted(index, at(1, 5), at(1, 8)), head + tail);
+    assert.equal(deleted(index, at(1, 0), at(1, 8)), null);
+    assert.equal(deleted(index, at(1, 5), at(1, 9)), null);
+    assert.equal(deleted(build(raw, '前文\n假 -->门开了\n后文'), at(1, 5), at(1, 8)), null);
+    assert.equal(deleted(build(raw + '\n' + raw, '乙 -->门开了'), at(0, 5), at(0, 8)), null);
+    assert.equal(deleted(build('<!--先-->门开了<!--后-->', '门开了'), at(0, 0), at(0, 3)), null);
+    assert.equal(deleted(build('前\n门<!--中-->开了', '前\n门开了'), at(1, 0), at(1, 3)), null);
+});
+
 test('ordered items map generated digits and complete bold headings back to the source', () => {
     const lines = [{text: '上项', ordered: true}, {text: '标题', ordered: true}, {text: '他说“风停了。”'}, {text: '下项', ordered: true}];
     const index = indexRevision('4. 上项\r\n  15.  **标题**  \r\n他说“风停了。”\r\n6. 下项', lines);

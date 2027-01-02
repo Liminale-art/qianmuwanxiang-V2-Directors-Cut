@@ -19,6 +19,18 @@ function fixture() {
     return { context, state, message, host, open, events };
 }
 
+test('a slow host autosave can drain before one checked write, never leaving only comments', async () => {
+    const f = fixture();
+    const session = f.open({timeout: 4500});
+    await assert.rejects(session.commit('<!-- 仅有注释 -->\r\n<!--注-->'), /请至少保留一段正文/);
+    f.host.isChatSaving = true;
+    setTimeout(() => { f.host.isChatSaving = false; }, 1050);
+    const text = '<!--起-->\r\n修订\r\n<!--止-->';
+    await (await session.commit(text)).confirmed;
+    assert.deepEqual(f.state.disk[1].swipes, ['备选', text]);
+    assert.equal(f.events.filter(e => e === 'save').length, 1);
+});
+
 test('only current swipe changes, editor lifecycle precedes one save and a checked undo', async () => {
     const { context, message, events, open, state } = fixture();
     const s = open();

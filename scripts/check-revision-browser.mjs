@@ -185,7 +185,7 @@ try {
         await confirmed();
         assert.equal(await dialog.count(), 0);
         assert.deepEqual(await page.evaluate(() => disk[2].swipes), ['另一页', '开头。\n末尾。']);
-        await press('撤销本次修订');
+        await press('撤回本次修订');
         await dismissed();
         await reset();
     }
@@ -211,7 +211,7 @@ try {
     await chip.getByRole('button', { name: '删除所选文字' }).click();
     await page.waitForFunction(() => window.disk[2].mes.startsWith('风停了'));
     assert.equal(await dialog.isVisible(), false);
-    await press('撤销本次修订');
+    await press('撤回本次修订');
     await dismissed();
     assert.deepEqual(await page.evaluate(() => window.events), ['edited','updated','save','edited','updated','save']);
     assert.equal(await page.evaluate(() => window.disk[2].mes === window.raw), true);
@@ -238,7 +238,7 @@ try {
         await page.waitForFunction(() => window.disk[2].mes === '4. 上一项\r\n6. 下一项');
         assert.equal(await dialog.isVisible(), false);
         assert.deepEqual(await page.evaluate(() => disk[2].swipes), ['另一页', '4. 上一项\r\n6. 下一项']);
-        await press('撤销本次修订');
+        await press('撤回本次修订');
         await dismissed();
         assert.deepEqual(await page.evaluate(() => disk[2].swipes), ['另一页', raw]);
         await reset();
@@ -269,7 +269,7 @@ try {
     await confirmed();
     assert.equal(await page.evaluate(() => disk[2].mes.split(/\r?\n/)[0]), '停了。');
     assert.deepEqual(await page.evaluate(() => window.events), Array(3).fill(['edited','updated','save']).flat());
-    await press('撤销本次修订');
+    await press('撤回本次修订');
     await dismissed();
     assert.ok(await page.evaluate(() => disk[2].mes.startsWith('雨停了')));
     await reset();
@@ -297,13 +297,18 @@ try {
     await cut(3);
     await page.waitForFunction(() => window.finish);
     const clock = undoBar.locator('rect');
-    const back = undoBar.getByRole('button', { name: '撤销本次修订' });
+    const back = undoBar.getByRole('button', { name: /撤回本次修订/ });
     await back.focus(); await back.blur();
-    assert.equal(await undoBar.textContent(), '撤销');
+    const savingBox = await undoBar.boundingBox();
+    assert.equal(await back.getAttribute('aria-label'), '保存中，点击撤回本次修订');
+    assert.equal(await undoBar.locator('.rev-saving').textContent(), '保存中');
+    assert.equal(await undoBar.locator('.rev-saving span').evaluateAll(nodes => nodes.filter(n => n.getAnimations().length).length), 3);
     assert.equal(await clock.count(), 0, 'no countdown until confirmed');
     await page.evaluate(() => { window.hold = false; window.finish(); });
     await confirmed();
     await clock.waitFor();
+    assert.deepEqual(await undoBar.boundingBox(), savingBox);
+    assert.equal(await back.getAttribute('aria-label'), '撤回本次修订');
     await page.waitForFunction(() => document.querySelector('.rev-undo-clock rect')?.getAnimations()[0]?.currentTime > 120);
     await back.focus();
     await page.waitForFunction(() => document.querySelector('.rev-undo-clock rect').getAnimations()[0].playState === 'paused');
@@ -326,7 +331,7 @@ try {
     await page.waitForFunction(() => window.finish);
     await back.tap();
     await page.waitForFunction(() => document.querySelector('.rev-undo-action')?.disabled);
-    await back.evaluate(button => button.click());
+    await undoBar.getByRole('button', { name: '撤回中' }).evaluate(button => button.click());
     assert.deepEqual(await page.evaluate(() => window.events), ['edited','updated','save']);
     await page.evaluate(() => { window.hold = false; window.finish(); });
     await dismissed();
@@ -397,7 +402,8 @@ try {
     await press('保存');
     await page.waitForFunction(() => window.finish);
     assert.equal(await dialog.isVisible(), false);
-    assert.equal(await undoBar.textContent(), '撤销');
+    assert.equal(await undoBar.locator('.rev-saving').textContent(), '保存中');
+    assert.equal(await undoBar.locator('.rev-saving span').evaluateAll(nodes => nodes.some(n => n.getAnimations().length)), false);
     assert.equal(await undoBar.getAttribute('aria-busy'), 'true');
     assert.equal(await undoBar.locator('svg').count(), 0);
     await snap('busy', 'body');
@@ -421,14 +427,15 @@ try {
     assert.deepEqual(result.swipes, ['另一页', result.mes]);
     await page.waitForTimeout(50);
     assert.deepEqual(await page.evaluate(() => window.events), ['edited', 'updated', 'save', '已收藏'], 'the read-back confirmed quietly');
-    // 保存后的「撤销」：贴着聊天区底部居中，点一下把本层原样写回。
+    // 保存后的「撤回」：贴着聊天区底部居中，点一下把本层原样写回。
     await confirmed();
-    assert.equal(await undoBar.textContent(), '撤销');
+    assert.equal(await undoBar.locator('.rev-back-label').textContent(), '撤回');
+    assert.equal(await undoBar.locator('.rev-back-label').evaluate(n => getComputedStyle(n).opacity), '1');
     assert.equal(await undoBar.locator('svg').count(), 0, 'reduced motion');
     const placedBar = await undoBar.boundingBox(), chatBox = await page.locator('#chat').boundingBox();
     assert.ok(Math.abs(placedBar.x + placedBar.width / 2 - (chatBox.x + chatBox.width / 2)) <= 2, JSON.stringify([placedBar, chatBox]));
     await snap('undo', 'body');
-    await undoBar.getByRole('button', { name: '撤销本次修订', exact: true }).click();
+    await undoBar.getByRole('button', { name: '撤回本次修订', exact: true }).click();
     await dismissed();
     assert.equal(await page.evaluate(() => disk[2].mes), await page.evaluate(() => raw));
     assert.equal(await undoBar.count(), 0);
@@ -652,11 +659,22 @@ try {
             await press('关闭');
             await press('关闭');
             await page.emulateMedia({reducedMotion:'no-preference'});
+            await page.evaluate(() => { window.finish = null; window.hold = true; });
             await cut(3);
+            await page.waitForFunction(() => window.finish);
+            for (const width of [390,1280]) {
+                const name = [theme, mode, 'saving', width].join('-');
+                await page.setViewportSize({width, height:844});
+                await page.waitForTimeout(200);
+                await snap(name, '.qm-revision-undo');
+                if (measure) results.push({ name, ...await page.evaluate('(' + audit + ')(".qm-revision-undo")') });
+            }
+            await page.evaluate(() => { window.hold = false; window.finish(); });
             await confirmed();
             await back.focus();
             await clock.waitFor();
             await clock.evaluate(rect => { rect.getAnimations()[0].currentTime = 1300; });
+            await undoBar.locator('.rev-saving').waitFor({state:'hidden'});
             for (const width of [320,390,768,1280,1440,740]) {
                 const name = [theme, mode, 'undo', width].join('-');
                 const height = width === 740 ? 310 : width === 320 ? 568 : 844;
@@ -667,7 +685,7 @@ try {
                     return Math.abs(r.left + r.right - chat.left - chat.right) < 4 && r.bottom <= innerHeight;
                 });
                 const box = await back.boundingBox(), frame = await clock.boundingBox(), outer = await undoBar.boundingBox();
-                assert.ok(box.width >= 44 && box.height >= 40 && ['x','y','width','height'].every(k => Math.abs(outer[k] - frame[k]) < 1), JSON.stringify({name, box, frame, outer}));
+                assert.ok(box.width >= 44 && box.height >= 44 && outer.height <= 32 && ['x','y','width','height'].every(k => Math.abs(outer[k] - frame[k]) < 1), JSON.stringify({name, box, frame, outer}));
                 if ([390,1280].includes(width)) await snap(name,'.qm-revision-undo');
                 if (measure) results.push({ name, ...await page.evaluate('(' + audit + ')(".qm-revision-undo")') });
             }

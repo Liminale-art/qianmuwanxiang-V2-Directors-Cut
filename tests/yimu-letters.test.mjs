@@ -130,6 +130,33 @@ test('打开聊天那天正是写信日：写一封、存进这个聊天，再�
     assert.equal(letterList(f.controller.state, '见信').length, 1);
 });
 
+test('现实来信按 ST 现有聊天列出，缺失的验收副本不占位置，同名重建不可沿用旧选择', async t => {
+    const f = await chain(t, { selected: [other] });
+    const folder = path.join(f.request.user.directories.chats, 'Lin');
+    const file = name => path.join(folder, name + '.jsonl');
+    const header = integrity => JSON.stringify({ chat_metadata: { integrity } }) + '\n';
+    for (const name of ['一', '二', '三', '四', '五-忆幕验收']) await fs.writeFile(file(name), header(name) + '{"mes":"未启用聊天原文"}');
+    for (const i of [1, 2]) {
+        const target = { ...binding, file: '临时-' + i + '-忆幕验收', integrity: 'fixture-' + i };
+        await fs.writeFile(file(target.file), header(target.integrity) + '{"mes":"旧副本"}');
+        await f.api.change(target, { id: 'enable_' + i, type: 'enable', enabled: true, expectedRevision: 0, range: { start: 1, end: 1, total: 1 } });
+        await fs.unlink(file(target.file));
+    }
+    const box = await f.api.letters(binding.avatar);
+    assert.equal(box.chats.length, 7);
+    assert.deepEqual(box.chats.filter(c => c.disabled).map(c => c.file).sort(), ['一', '二', '三', '四', '五-忆幕验收'].sort());
+    assert.equal(box.chats.find(c => c.binding?.file === other.file).pin, true);
+    assert.doesNotMatch(JSON.stringify(box), /临时-|未启用聊天原文|旧副本/);
+    await assert.rejects(f.api.letters('../Lin.png'), /角色无效/);
+    await fs.writeFile(file(other.file), header('recreated'));
+    const replaced = (await f.api.letters(binding.avatar)).chats.find(c => c.file === other.file);
+    assert.ok(replaced.disabled && !replaced.pin && !replaced.binding);
+    await assert.rejects(f.api.change(other, { id: 'stale', type: 'letterPin', expectedPin: true, pin: false, at: 2 }), /身份已变化/);
+    await fs.unlink(file(other.file));
+    assert.equal((await f.api.letters(binding.avatar)).chats.length, 6);
+    assert.equal(f.calls.length, 0);
+});
+
 test('现实信只给同角色勾选的聊天，未勾选时旧版全开设置不能触发，选两条各写一次', async t => {
     const f = await chain(t, { book: [day('相识', ...today())], defaults: { letterEach: true }, selected: [] });
     await f.controller.refresh();

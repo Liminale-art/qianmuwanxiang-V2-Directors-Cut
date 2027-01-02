@@ -34,7 +34,7 @@
 .ym-dialog[data-ym-mode="dark"] { color-scheme: dark; }
 .ym-dialog[data-ym-mode="light"] { color-scheme: light; }
 /* The classic translucent panel's secondary ink loses contrast on opaque paper. */
-.ym-dialog[data-ym-theme="classic"][data-ym-mode="light"] :is(.ym-nav, .ym-manage, .ym-retrieval-page) {
+.ym-dialog[data-ym-theme="classic"][data-ym-mode="light"] :is(.ym-nav, .ym-manage, .ym-retrieval-page, .ym-letter-chats, .ym-state-seg) {
     --ym-muted: color-mix(in srgb, var(--ym-ink) 80%, var(--ym-surface));
 }
 .ym-dialog * { box-sizing: border-box; }
@@ -889,7 +889,8 @@
 .ym-chat-choice { border-top: 1px solid var(--ym-border); cursor: pointer; padding-block: var(--qm-space-075, 6px); }
 .ym-chat-choice > span { overflow-wrap: anywhere; }
 .ym-dialog .ym-chat-choice > input[type="checkbox"] { flex: none; margin: 0; accent-color: var(--ym-accent); }
-.ym-dialog .ym-letter-link { justify-self: end; }
+.ym-chat-choice:has(> input:disabled) { cursor: default; }
+.ym-chat-reason { flex: none; color: var(--ym-muted); font-size: var(--ym-type-caption); margin-inline-start: auto; }
 .ym-day-row { cursor: default; }
 .ym-day-head + .ym-day-row { margin-top: 6px; }
 .ym-day-body { flex: 1 1 auto; min-width: 0; }

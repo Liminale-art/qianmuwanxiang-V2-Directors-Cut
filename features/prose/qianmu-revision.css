@@ -70,9 +70,9 @@
 }
 @keyframes qm-revision-chip-in { from { opacity: 0; transform: translateY(var(--qm-space-050)); } }
 
-/* 保存后的「撤销」：聊天区底部居中的一条小条，与浮钮同一种材质，几秒后自己收起。 */
+/* 保存和撤回共用聊天区底部的控件，确认保存后再启动倒计时。 */
 .qm-revision-undo {
-    --rev-undo-height: calc(var(--qm-size-control) + var(--qm-space-050));
+    --rev-undo-height: var(--qm-size-control-sm);
     --rev-undo-radius: var(--qm-button-radius, var(--qm-radius-md));
     position: fixed;
     z-index: 2147481900;
@@ -106,9 +106,12 @@
 }
 .qm-revision-undo .rev-undo-clock rect { rx: var(--rev-undo-radius); }
 .qm-revision-undo .rev-undo-action {
-    height: 100%;
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: var(--qm-size-hit);
     margin: 0;
-    padding: 0 var(--qm-space-250);
+    padding: 0 var(--qm-space-125);
     border: 0;
     border-radius: inherit;
     background: transparent;
@@ -118,10 +121,29 @@
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
 }
-.qm-revision-undo .rev-undo-action:hover { background: color-mix(in srgb, var(--sd-accent) 10%, var(--sd-sticky-bg)); }
+.qm-revision-undo .rev-undo-action > span {
+    grid-area: 1 / 1;
+    transition: visibility var(--qm-dur-fast), opacity var(--qm-dur-fast) var(--qm-ease-standard), transform var(--qm-dur-fast) var(--qm-ease-out);
+}
+.qm-revision-undo .rev-saving { color: var(--sd-text); visibility: hidden; opacity: 0; transform: translateY(-.2em); }
+.qm-revision-undo[aria-busy] .rev-undo-action:enabled .rev-saving { visibility: visible; opacity: 1; transform: none; }
+.qm-revision-undo[aria-busy] .rev-undo-action:enabled .rev-back-label { visibility: hidden; opacity: 0; transform: translateY(.2em); }
+@keyframes qm-rev-pulse { 0%, 70%, 100% { opacity: .82; } 35% { opacity: 1; } }
+@keyframes qm-rev-border { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+    .qm-revision-undo[aria-busy] .rev-saving span { animation: qm-rev-pulse calc(var(--qm-dur-slow) * 4) ease-in-out infinite; }
+    .qm-revision-undo .rev-saving span:nth-child(2) { animation-delay: var(--qm-dur-fast); }
+    .qm-revision-undo .rev-saving span:nth-child(3) { animation-delay: var(--qm-dur-slow); }
+    .qm-revision-undo .rev-undo-clock { animation: qm-rev-border var(--qm-dur-base) var(--qm-ease-out); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .qm-revision-undo .rev-undo-action > span { transition: none; }
+}
+.qm-revision-undo .rev-undo-action:hover { color: var(--sd-text); }
 .qm-revision-undo .rev-undo-action:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: -2px; }
-.qm-revision-undo .rev-undo-action:disabled { opacity: .45; cursor: progress; }
+.qm-revision-undo .rev-undo-action:disabled { opacity: 1; cursor: progress; }
 .qm-revision-undo[data-qm-theme="editorial"] { --rev-undo-radius: 0px; border-color: var(--qm-ink); background: var(--qm-bg); }
+.qm-revision-undo[data-qm-theme="editorial"] .rev-saving { color: var(--qm-ink); }
 .qm-revision-undo[data-qm-theme="editorial"] .rev-undo-clock { stroke: var(--qm-zhu); }
 .qm-revision-undo[data-qm-theme="editorial"] .rev-undo-action { color: color-mix(in srgb, var(--qm-zhu) 70%, var(--qm-ink)); }
 .qm-revision-undo[data-qm-theme="glass"] {
@@ -132,7 +154,8 @@
 }
 .qm-revision[data-qm-theme="editorial"] .rev-mirror .rev-done { background: color-mix(in srgb, var(--qm-zhu) 16%, transparent); }
 @media (pointer: coarse) {
-    .qm-revision-undo { --rev-undo-height: calc(var(--qm-size-control-lg) + var(--qm-space-050)); }
+    .qm-revision-undo { --rev-undo-height: var(--qm-size-control); }
+    .qm-revision-undo .rev-undo-action { height: var(--qm-size-hit-touch); }
 }
 
 /* 修订对话框：沿用聊天工具包的面板形式。可视区居中，四周留 14（窄屏 10），
