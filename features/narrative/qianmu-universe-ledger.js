@@ -6,6 +6,7 @@ import { canRevealNarrativeContext, matchingNarrativeContexts, normalizeNarrativ
 import { validateNarrativeLedgerEntry, canExposeNarrativeLedgerEntryToMainline } from './qianmu-narrative-ledger.js?v=1.59.202';
 import { causalOrder, reached, sceneWindows, storyCoordinate, storyTime } from './qianmu-universe-time.js';
 import { sourceRoundMatches, transferWindow } from './qianmu-universe-branches.js';
+import { audienceOf, sceneCast, sceneFocus } from './qianmu-universe-cast.js';
 
 export const UNIVERSE_LEDGER_SCHEMA = 'qianmu.universe-ledger.v1';
 const encoder = new TextEncoder();
@@ -35,6 +36,10 @@ function storyOf({ id, incarnation, binding: { avatar, file, integrity } }) {
 // from a shared avatar, book, parent, letter pin or filename.
 function viewerOf(viewer) {
   check(viewer?.kind === 'reader' || (viewer?.kind === 'character' && valid(viewer.id, 160) && viewer.id !== 'reader'));
+  if (Object.hasOwn(viewer, 'personId')) {
+    check(viewer.kind === 'character' && valid(viewer.personId, 160));
+    return { kind: 'character', id: viewer.id, personId: viewer.personId };
+  }
   return viewer.kind === 'reader' ? { kind: 'reader' } : { kind: 'character', id: viewer.id };
 }
 
@@ -43,8 +48,12 @@ function accessOf(value) {
   const access = { scope: scopeOf(value.scope), revision: value.revision, viewer: viewerOf(value.viewer) };
   if (Object.hasOwn(value, 'scene')) {
     const scene = value.scene;
-    check(equal(access.scope, scopeOf(scene.scope)) && scene.viewer?.kind === access.viewer.kind && scene.viewer.id === access.viewer.id);
+    check(equal(access.scope, scopeOf(scene.scope)) && equal(viewerOf(scene.viewer), access.viewer));
     access.scene = { story: storyOf(scene.story), revisionId: scene.revisionId, layer: scene.layer, at: storyTime(scene.at) };
+  }
+  if (Object.hasOwn(value, 'cast') || access.viewer.personId) {
+    check(access.scene && access.viewer.personId && equal(access.scope, scopeOf(value.cast.scope)));
+    access.castRevision = value.cast.revisionId;
   }
   return access;
 }
@@ -98,8 +107,11 @@ function factOf(raw) {
   });
   const when = Object.hasOwn(raw, 'when') ? storyCoordinate(raw.when) : undefined;
   check(when !== null);
+  const audience = Object.hasOwn(raw, 'audience') ? audienceOf(raw.audience) : undefined;
+  if (audience) check(!context.knowledge.knownBy.length && (visibility === 'public' || audience.kind === 'organization'));
+  if (audience?.kind === 'witness') check(audience.place === location);
   return { ...origin, state: 'confirmed', type, visibility, location, precision, participants: people, ...(when && { when }),
-    summary, parents: causes, narrativeContext: context, source: sourceOf(raw.source) };
+    ...(audience && { audience }), summary, parents: causes, narrativeContext: context, source: sourceOf(raw.source) };
 }
 
 // This is a comparison value for an independently supplied confirmation.
@@ -124,7 +136,7 @@ function readerAllowed(value) {
     && (value.scope === 'mainline' || (value.viewerIds ?? value.viewer_ids).includes('reader'));
 }
 
-function proseEvidence(event, proof, viewer) {
+function proseEvidence(event, proof, viewer, permission) {
   const { floor, fingerprint, swipeId, offset, recordId, revisionId } = event.source;
   const { message, entry: raw } = proof;
   if (!message || proof.floor !== floor) return 'source_deleted';
@@ -139,6 +151,7 @@ function proseEvidence(event, proof, viewer) {
   const { ok, entry } = validateNarrativeLedgerEntry(raw, event.story.binding.file);
   if (!ok || raw.entryId !== event.source.entryId || raw.owner?.chatKey !== event.story.binding.file || raw.source?.kind !== 'prose'
     || !equal(event.when, Object.hasOwn(proof, 'when') ? storyCoordinate(proof.when) : undefined)
+    || !equal(event.audience, Object.hasOwn(proof, 'audience') ? audienceOf(proof.audience) : undefined)
     || raw.source.recordId !== recordId || raw.source.revisionId !== revisionId || raw.source.floor !== floor
     || !matchingNarrativeContexts(event, raw.source) || raw.fact?.summary !== event.summary
     || raw.confidence?.state !== 'confirmed' || !equal(entry.fact.subjectIds, event.participants)
@@ -147,10 +160,19 @@ function proseEvidence(event, proof, viewer) {
     const cause = entry.continuity.invalidatedBy[0]?.split(':')[0];
     return reasons.includes(cause) ? cause : 'unconfirmed';
   }
+  if (permission) {
+    const { scope, hiddenFrom, viewerIds } = entry.readerVisibility;
+    if (hiddenFrom.some(id => permission.identities.includes(id))) return 'hidden';
+    if (scope === 'limited' && !viewerIds.some(id => permission.sourceIds.includes(id))) return 'hidden';
+    // The original and the independent contact must both authorize a
+    // dispatch. Personal records still require a known source identity.
+    if (event.audience) return entry.source.authority === 'canon' ? '' : 'hidden';
+    return permission.sourceIds.some(id => canExposeNarrativeLedgerEntryToMainline(entry, id)) ? '' : 'hidden';
+  }
   return viewer.kind === 'reader' || canExposeNarrativeLedgerEntryToMainline(entry, viewer.id) ? '' : 'hidden';
 }
 
-function verify(event, viewer, lookup, auditOnly = false) {
+function verify(event, viewer, lookup, auditOnly = false, permission) {
   const { scope, story, source } = event;
   const { kind, recordId, revisionId } = source;
   const where = { scope, story, kind, recordId, revisionId };
@@ -165,7 +187,7 @@ function verify(event, viewer, lookup, auditOnly = false) {
       || proof.entry.source?.narrativeContext?.knowledge?.hiddenFrom?.includes('reader'))) return 'hidden';
   if (auditOnly) return '';
   if (proof.revisionId !== revisionId) return 'revision_changed';
-  if (kind === 'prose') return proseEvidence(event, proof, viewer);
+  if (kind === 'prose') return proseEvidence(event, proof, viewer, permission);
   return proof.decision === 'confirm_fact' && proof.digest === digest(event) ? '' : 'unconfirmed';
 }
 
@@ -220,7 +242,7 @@ function checkSources(nodes, viewer, lookup, scoped) {
   }
   for (const id of ready) {
     const node = nodes.get(id);
-    try { node.reason = verify(node.event, viewer, lookup); }
+    try { node.reason = verify(node.event, viewer, lookup, false, node.permission); }
     catch { node.reason = 'source_unavailable'; }
     if (node.reason === 'hidden') {
       node.show = false;
@@ -271,17 +293,26 @@ function project(access, groups, lookup, reference, scene) {
     const context = node.event.narrativeContext;
     node.civil = storyTime(context.time.label, node.event.precision);
     node.when = node.event.when ? storyTime(node.event.when) : node.civil;
+    let eventDigest;
     if (scene) {
       // Other registered stories can prove a parent, but cannot supply
       // the transferred fact in place of the explicitly named story.
       if (scene.source && !equal(scene.source, node.event.story)) continue;
-      node.window = scene.windows.get(digest(node.event));
+      eventDigest = digest(node.event);
+      if (scene.focus && !scene.focus.includes(eventDigest)) continue;
+      node.window = scene.windows.get(eventDigest);
       if (!reached(node.when, node.window?.arrived)) continue;
       if (node.window.cargo && node.window.cargo !== node.event.type) continue;
+      if (scene.cast) {
+        node.permission = scene.cast.permission(node.event, node.window, eventDigest);
+        if (!node.permission) continue;
+      }
     }
     node.reference = node.window?.transfer ?? (scene
       ? digest([viewer, node.event, scene.identity, node.window]) : digest([viewer, node.event]));
-    node.show = (!reference || reference === node.reference) && (reader || canRevealNarrativeContext(context, viewer.id));
+    node.show = (!reference || reference === node.reference)
+      && (reader || Boolean(node.permission) || canRevealNarrativeContext(context, viewer.id));
+    if (node.show) scene?.focus?.bind(node.reference, eventDigest);
   }
   checkSources(nodes, viewer, lookup, Boolean(scene));
   const { events, history } = empty();
@@ -321,26 +352,28 @@ function distinct(rows, field) {
 }
 
 function destinationEvidence(snapshot) {
-  return digest([snapshot.scene.windows, snapshot.scene.transfers, snapshot.origin, snapshot.round]);
+  return digest([snapshot.scene.windows, snapshot.scene.transfers, snapshot.origin, snapshot.round, snapshot.cast, snapshot.scene.focus]);
 }
 
 // Resolve only named source catalogs, never another scene or its transfers.
 // Group receipts so that multiple facts from one source share one graph.
-function transferred(snapshot, access, sourceFor, reference, active) {
+function transferred(snapshot, access, sourceFor, reference, active, scene) {
   const receipts = snapshot.scene.transfers;
   if (typeof sourceFor !== 'function' || !Array.isArray(receipts) || !receipts.length) return [];
   const routes = receipts.map(item => item?.route);
   const byId = distinct(routes, 'id'), byFact = distinct(routes, 'eventDigest'), requests = new Map();
   const target = { scope: access.scope, story: access.scene.story, viewer: access.viewer };
-  const identity = digest([access, snapshot.origin, snapshot.round]);
+  const identity = digest([scene.identity, snapshot.origin, snapshot.round]);
   const pins = new Set(Array.isArray(snapshot.origin?.pins) ? snapshot.origin.pins : []);
   for (const item of receipts) {
     try {
       const { route, window } = item;
       if (byId.get(route.id) !== route || byFact.get(route.eventDigest) !== route || !equal(endpoint(route.to), target)) continue;
+      if (scene.focus && !scene.focus.includes(route.eventDigest)) continue;
       const from = endpoint(route.from);
       const timing = transferWindow(snapshot, access, route, window, pins);
       if (!timing) continue;
+      if (scene.cast && !scene.cast.receivedTransfer(route, storyTime(window.learned?.at))) continue;
       const transfer = digest([identity, route, window]);
       if (reference && reference !== transfer) continue;
       const key = JSON.stringify(from);
@@ -375,7 +408,7 @@ function transferred(snapshot, access, sourceFor, reference, active) {
       const view = project(origin, groups, where => {
         check(active() && unchanged(where.story));
         return provider.lookup(where);
-      }, reference, { windows, source: from.story });
+      }, reference, { windows, source: from.story, focus: scene.focus });
       batches.push({ unchanged, events: view.events });
     } catch { /* Missing or revoked source. */ }
   }
@@ -399,16 +432,22 @@ export function createUniverseLedger({ current, lookup, sourceFor } = {}) {
       if (scoped) {
         const target = access.scene.story;
         check(equal(members.get(target.id)?.story, target));
-        const windows = sceneWindows(snapshot.scene, access.viewer, access.scene.at);
+        const cast = access.viewer.personId ? sceneCast(snapshot.cast, access) : null;
+        const windows = sceneWindows(snapshot.scene, access.viewer, access.scene.at, cast);
         if (!windows || (!windows.size && !snapshot.scene.transfers?.length)) return empty();
-        scene = { windows, identity: digest(access), evidence: destinationEvidence(snapshot) };
+        const focus = Object.hasOwn(snapshot.scene, 'focus') ? sceneFocus(snapshot.scene.focus) : null;
+        const evidence = destinationEvidence(snapshot);
+        scene = { windows, cast, focus, identity: digest([access, evidence]), evidence };
       }
+      // A previously hidden higher-priority item may now fill the slot.
+      // Reapply the same selection before resolving a budgeted reference.
+      const wanted = scene?.focus ? undefined : reference;
       const groups = groupRecords(snapshot.records, access, members);
       const view = project(access, groups, where => {
         const live = current(), index = members.get(where.story.id).index;
         check(equal(accessOf(live), access) && equal(storyOf(live.stories[index]), where.story));
         return lookup(where);
-      }, reference, scene);
+      }, wanted, scene);
       if (scene && snapshot.scene.transfers?.length) {
         const { story } = access.scene, { index } = members.get(story.id);
         const active = () => {
@@ -416,8 +455,9 @@ export function createUniverseLedger({ current, lookup, sourceFor } = {}) {
           return equal(accessOf(live), access) && equal(storyOf(live.stories[index]), story);
         };
         if (destinationEvidence(current()) !== scene.evidence) return empty();
-        for (const event of transferred(snapshot, access, sourceFor, reference, active)) view.events.push(event);
+        for (const event of transferred(snapshot, access, sourceFor, wanted, active, scene)) view.events.push(event);
       }
+      if (scene?.focus) view.events = scene.focus.select(view.events).filter(item => !reference || item.reference === reference);
       const final = current();
       if (!equal(accessOf(final), access) || final.stories.length !== members.size) return empty();
       if (scene && destinationEvidence(final) !== scene.evidence) return empty();

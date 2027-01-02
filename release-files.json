@@ -949,6 +949,7 @@
     "features/narrative/qianmu-narrative-ledger.js",
     "features/narrative/qianmu-narrative-context.js",
     "features/narrative/qianmu-universe-branches.js",
+    "features/narrative/qianmu-universe-cast.js",
     "features/narrative/qianmu-universe-ledger.js",
     "features/narrative/qianmu-universe-time.js",
     "features/notes/qianmu-notes.js",

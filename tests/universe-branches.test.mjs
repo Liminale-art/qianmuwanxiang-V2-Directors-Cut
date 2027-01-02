@@ -368,3 +368,28 @@ test('facts from one provider share a graph, resolving one receipt checks only t
   assert.deepEqual(f.resolveScene(rows[1].reference), rows[1]);
   assert.deepEqual(f.calls.map(c => c.recordId), [undefined, 'second']);
 });
+
+test('a transferred letter also requires contact by this particular recipient before their life cutoff', () => {
+  const f = fixture('passage');
+  const { story, viewer } = f.scene;
+  viewer.personId = 'courier-B';
+  const who = { personId: viewer.personId, storyId: story.id, incarnation: story.incarnation };
+  const actor = { ...who, id: viewer.id, continuityId: 'life-B', from: tick(1), through: tick(8) };
+  const receipt = { ...who, id: 'read-1', kind: 'transfer', eventDigest: f.route.eventDigest,
+    routeId: f.route.id, routeRevision: f.route.revisionId, evidenceId: f.window.evidenceId, at: tick(8) };
+  f.target.cast = { scope: clone(f.target.scope), revisionId: 'v1', people: [actor], contacts: [receipt] };
+  f.scene.focus = { items: [{ eventDigest: receipt.eventDigest, reason: 'participant' }], limit: 1 };
+  assert.deepEqual(f.readScene(), none);
+  f.grant();
+  const [event] = f.readScene().events;
+  assert.equal(event.summary, f.fact.summary);
+  actor.through = tick(7);
+  assert.equal(f.resolveScene(event.reference), null);
+  assert.deepEqual(f.readScene(), none);
+  actor.through = tick(8);
+  receipt.routeRevision = 'old';
+  assert.deepEqual(f.readScene(), none);
+  receipt.routeRevision = f.route.revisionId;
+  receipt.personId = 'counterpart';
+  assert.deepEqual(f.readScene(), none);
+});

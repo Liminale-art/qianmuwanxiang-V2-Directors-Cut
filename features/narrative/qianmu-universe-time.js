@@ -62,7 +62,7 @@ export function reached(earlier, later) {
 
 // Windows are independently evidenced for the target story. Physical
 // effects, reports and personal receipt need not travel together.
-export function sceneWindows(scene, viewer, now) {
+export function sceneWindows(scene, viewer, now, cast) {
   if (!now || !validId(scene.revisionId) || !['present', 'recollection'].includes(scene.layer)
     || !Array.isArray(scene.windows)) return null;
   const windows = new Map();
@@ -79,8 +79,11 @@ export function sceneWindows(scene, viewer, now) {
     if (expires === Object.hasOwn(row, 'through')) continue;
     const end = storyTime(expires ? row.until : row.through);
     if (expires ? causalOrder(now, end) !== 'before' : !reached(now, end)) continue;
-    const learned = viewer.kind === 'character' ? storyTime(row.learned?.at) : null;
-    if (viewer.kind === 'character') {
+    // Cast scenes check each person's independent receipt against the
+    // source fact in project(). Never substitute a legacy local-id match.
+    const personal = viewer.kind === 'character' && !cast;
+    const learned = personal ? storyTime(row.learned?.at) : null;
+    if (personal) {
       if (row.learned?.id !== viewer.id || !reached(arrived, learned) || !reached(learned, now)) continue;
     }
     // An expired closure can be followed by a historical account. If two
