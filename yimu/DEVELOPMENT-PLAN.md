@@ -6,6 +6,8 @@
 
 ## 当前结论与已确认缺口
 
+**跨聊天推演 5-A · 2027-01-02**　千幕 1.59.760、忆幕前端 0.8.133、服务端 0.8.57，schema 8。两个前端配套更新。推演、长线、幕外取用当前聊天记忆时，双方核对同一份聊天身份。缺少身份或回执不符时跳过这份记忆。服务端与存档格式未变。来源核对见下文 P4／P5-B，跨聊天取材仍未开放。
+
 **使用反馈修订 · 2027-01-02**　前端 0.8.132、服务端 0.8.57，schema 8，配套千幕 1.59.759。保留现有存档。下列行为优先于早期节点的描述。
 
 - [私忆](recollect-core.mjs)和[心迹](heart-core.mjs)共用行文规则。私忆允许基于当时可知信息的个人理解，事实记录仍需出处。心迹只提供近期重复的写法提示。内置私忆、变量旧文仅逐字相同时替换，用户手改内容保留。新日志在组装整理输入时分离格式协议，保留实际用量统计。
@@ -145,7 +147,24 @@ P0-B 现场清单每项分别记“通过／未验证／阻塞”及版本：
 - [ ] 未安装忆幕时入口隐藏、伴读独立可用：已实现，真实环境验收未做。
 - [x] 从正文侧发起关联伴读的入口已实现。
 
-### P4／P5-B：统一故事宇宙与现有页面——提案，未实现
+### P4／P5-B　5-A 来源核查与默认隔离
+
+单聊入口从 [千幕](../index.js) 的 `directorMemoryRead` 进入 [consumeStory](../qianmu-yimu-companion.js)，由 [忆幕](companion-runtime.mjs) 按当前快照读取。发起前、读回后均核对聊天。普通推演与长线在准备资料和送交模型时还要核对操作所属聊天。长线、幕外只取普通故事记忆。年轮仍由「这个故事」单独授权给本线推演。
+
+| 核查对象 | 可用凭据 | 失效条件与使用边界 |
+|---|---|---|
+| [宿主会话](../qianmu-current-chat-source.js) | `ownerKey`、`chatKey`、`target`、`integrity`、聊天、元数据和推演存储对象的引用、切换事件 | 切聊、替换、有关的改名或删除使本次操作失效。重新打开要重新定位。`getChatKey()` 可能只给文件名，不能跨聊天唯一定位。 |
+| [单聊身份](host.mjs)与[存档](server-store.mjs) | 当前 ST 账户目录内的 `binding = {avatar, file, integrity}`。文件名按头像与聊天文件寻址，服务端核对存档绑定与原聊天文件头 | 群聊不走忆幕故事读取。缺项、同名换标记、快照或回执不符、停用、迁移或原件不可用时跳过。复制聊天可能沿用标记。相同角色、世界书、来信多选或同一标记均不授予共享权限。 |
+| [正文与切片](contract.mjs) | `sourceAvailable`、`sourceFingerprint`、`sourceFloorCount`、`invalidSourceIds`，再核 `document.revision`、条目 `id/revision` 与各段 `start/end/hashes`。从 1 数楼层，指纹覆盖姓名、发言方、正文和发送时间，忽略隐藏标记 | 改文、删楼或换回复后重查对应原件与父项。正文变化时存档修订号可能不变。整篇指纹改变需复核相关楼层，不能仅凭摘要认定事实。[本线选片](core.mjs)允许旧摘要作背景，这类失效来源不可新继承。 |
+| [显式分支与续接](story-store.mjs) | 创建时核 `planId`、`sourceBinding`、`sourceRevision`、`sourceFingerprint`、`defaultsRevision`。保留 `lineage.cutoff/offset/bridgeCount/bridgeHashes` 与 `origin.binding/offset` | 计划变更需重新预览。继承项按原坐标回查父聊天并核过渡段，要求当次响应的 [originVerified](source-scope.mjs) 为真。`unresolved`、原件或过渡段失配均停用该证明。此处是既有显式继承。计划指纹和普通读取指纹计算口径不同，不互比。 |
+| [推演记录](../features/director/qianmu-director-ledger.js)与[正文提示](../features/director/qianmu-director-beat.js) | `ledgerAnchor` 只核正文行数与当时末行指纹。提案、预览、生成时给出的一拍、[制作授权](../features/director/qianmu-director-decision.js)分别记录 | 相同落点不能证明同一故事或早期正文未变。给过提示也不能证明正文采纳。否决后停止调度。私忆、年轮摘录、未采纳提案均不提供跨线事实。 |
+| [叙事上下文](../features/narrative/qianmu-narrative-context.js)与[已有本线契约](../features/narrative/qianmu-narrative-ledger.js) | 核正文 `recordId/floor/revisionId`、分支及分叉点、时间、知情与不可见范围、连续性和查看者 | 在契约测试中，`message_revised`、`source_deleted`、`swipe_changed`、`manual`、`superseded` 按对应来源或记录失效并保留历史。当前没有跨聊天事件订阅，也没有由正文自动判定采纳的机制。 |
+
+[三线夹具](../tests/helpers/story-lines.mjs)只在测试里给出 A→B→C 关系。[隔离测试](../tests/director-story-isolation.test.mjs)对照本线成功读取、同名异线、错回执、迟到通知、派生分支、否决和撤回。[生成入口](../tests/creative-index-integration.test.mjs)还核对两种连接在实际发送前切聊时停止提交。
+
+#### 5-B 至 5-D　后续提案，未接入
+
+5-B 需要独立核对明确授权的宇宙、时间线、故事身份与权限版本。事件需有可复核的正文版本或明确的用户事实确认，记录叙事时间和精度、地点、参与者、事件类型、作用域、因果父项与撤回关系。分别判断用户可见与人物可知。授权撤销、原件不可核或同名重建时停止引用，保留失效原因。现有提示文本和本线契约不能单独充当这份账本。
 
 P4 的 `relationship_edge`、`universe_event`、`narrative_hook`、`impact_candidate` 尚未形成当前实现，已有 `narrative-ledger` 的名称不能替代证明。提案边界：聊天默认隔离、显式关系边、跨线最多一跳、高影响事件确认；事实、候选影响、未兑现钩子和公共背景分开，未采用推演与私密记忆不自动传播。
 

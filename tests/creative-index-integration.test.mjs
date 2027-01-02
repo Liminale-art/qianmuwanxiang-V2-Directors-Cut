@@ -1175,8 +1175,60 @@ test('story consumers keep director wishes and private growth separate across fo
   }
 });
 
+test('a chat switch while preparing director material stops the next read and any long-line submission', async () => {
+  for (const phase of ['director', 'longline', 'before-submit']) {
+    const e = fixture({ settings: BASIC });
+    vm.runInContext(between('// 长线（推演重构第 4 步下半）', '\nfunction getGenerateRaw('), e.c);
+    let reads = 0;
+    const switchChat = () => {
+      e.context.chat = structuredClone(e.context.chat);
+      e.context.chatMetadata = { integrity: 'another-story' };
+    };
+    e.c.yimuCompanionBridge.consumeStory = async () => { reads++; return { active: false }; };
+    if (phase === 'director') e.c.buildWorldContextText = async () => { switchChat(); return ''; };
+    if (phase === 'longline') e.c.resolveMacro = async value => { switchChat(); return value; };
+    if (phase === 'before-submit') e.c.buildWorldContextText = async () => { switchChat(); return ''; };
+    if (phase === 'director') await e.c.generateDirectorPlan();
+    else await e.c.generateDirectorLongLine('manual');
+    assert.equal(reads, phase === 'before-submit' ? 1 : 0, phase);
+    assert.equal(e.requests.length, 0, phase);
+    assert.equal(e.settings.logHistory[0].request, '', phase);
+  }
+});
+
+for (const providerMode of ['external', 'sillytavern']) test('long line rejects a switch during model preparation before sending via ' + providerMode, async () => {
+  const e = fixture({ settings: { ...BASIC, providerMode } });
+  vm.runInContext(between('// 长线（推演重构第 4 步下半）', '\nfunction getGenerateRaw('), e.c);
+  let sent = 0, switched = false;
+  const switchChat = () => { switched = true; e.context.chatMetadata = { integrity: 'rebuilt' }; };
+  const fetchImpl = async () => { sent++; throw new Error('Unexpected model submission'); };
+  e.c.callExternalApi = async (messages, delta, config, controller) => {
+    await Promise.resolve();
+    switchChat();
+    return callExternalModel(messages, delta, { ...config, apiUrl: 'https://offline.invalid', apiKey: 'fixture', model: 'fixture' },
+      controller, { settings: e.settings }, fetchImpl);
+  };
+  e.c.callSillyTavernModel = (user, system, delta, config) => callHostChatModel({
+    context: { mainApi: 'openai', chatCompletionSettings: { chat_completion_source: 'openai' },
+      getChatCompletionModel: () => 'fixture', getRequestHeaders: () => ({}),
+      ChatCompletionService: { presetToGeneratePayload: async (settings, unused, overrides) => {
+        switchChat();
+        return { ...settings, ...overrides };
+      } } },
+    messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+    signal: config.controller.signal, guard: config.guard, fetchImpl,
+  });
+  await e.c.generateDirectorLongLine('manual');
+  assert.equal(switched, true);
+  assert.equal(sent, 0);
+  assert.equal(e.settings.logHistory[0].status, 'cancelled');
+  assert.equal(e.saves, 0);
+  assert.equal(e.injects, 0);
+});
+
 test('director and long line read Yimu memory; Yimu summary signals start an automatic run or an early long line only for this chat', async () => {
-  const longLineSource = between('// 长线（推演重构第 4 步下半）', '\nfunction getGenerateRaw(');
+  const longLineSource = between('function currentYimuStory(', 'function coreadAssistantConfig(')
+    + between('// 长线（推演重构第 4 步下半）', '\nfunction getGenerateRaw(');
   const reply = JSON.stringify({ volume: { name: 'LL', heading: 'LL_HEADING：旧账要算清。' }, people: [] });
   const e = fixture({ settings: BASIC, responses: [JSON.stringify(fullPlan(BASIC)), reply, JSON.stringify(fullPlan(BASIC)), reply] });
   e.store.plan = null;

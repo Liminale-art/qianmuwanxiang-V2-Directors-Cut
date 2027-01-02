@@ -559,6 +559,23 @@ test('an older Qianmu bridge is not attached, so neither side offers a half-work
     assert.equal(f.bridge.linkAvailable(),false,'detaching withdrew the link handlers from the real bridge');
 });
 
+test('a story read from an old or mismatched caller stops before contacting the store', async t => {
+    const f = await fixture(t);
+    let consumer;
+    f.attached({ ...f.bridge.api, setConsumer(fn) { consumer = fn; } });
+    const before = f.apiReads;
+    const request = { version: 2, purpose: 'story', query: '上游' };
+    for (const patch of [{}, { directorStory: f.binding }, { story: {} }, { story: { ...f.binding, avatar: 'Other.png' } }]) {
+        assert.equal((await consumer({ ...request, ...patch })).active, false);
+    }
+    assert.equal(f.apiReads, before);
+    const current = await consumer({ ...request, story: f.binding });
+    assert.equal(current.active, true);
+    assert.deepEqual(current.story, f.binding);
+    assert.equal(f.apiReads, before + 1);
+    assert.equal(f.writes, 0);
+});
+
 test('theater story read: off without a consumer, reads the open story like injection, drops slices overlapping the referenced floors, writes nothing',async t=>{
     const f=await fixture(t);
     f.state.document.entries=[entry('early','早先的故事总结',{start:1,end:3,hashes:f.hashes.slice(0,3)}),entry('late','近处的故事总结',{start:4,end:6,hashes:f.hashes.slice(3,6)}),entry('manual','人工写的关系记忆')];

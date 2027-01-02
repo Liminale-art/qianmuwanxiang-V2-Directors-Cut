@@ -83,7 +83,7 @@ import { captureDirectorSaveSnapshot, confirmDirectorSave } from './features/dir
 import { prepareLedgerRun, applyLedgerDelta, ledgerSections, ledgerPromptSegment, ledgerAffairs, isOpenAffair, ledgerUserPatch, normalizeLedger, storyRows, currentLedger, ledgerAnchor } from './features/director/qianmu-director-ledger.js?v=1.59.748';
 import { currentLongLine, longLineDue, longLineStageDue, parseLongLine, recordLongLine, longLineMarkStale, longLineVolumeText, longLinePromptSegment, longLineMessages, renderLongLineRow, personLongLine, LONGLINE_EVERY } from './features/director/qianmu-director-longline.js?v=1.59.748';
 import { ledgerWindow, renderLedgerGroups } from './features/director/qianmu-director-window.js?v=1.59.748';
-import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, directorPromptWithGrowth, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.759';
+import { normalizeIntent, updateIntent, intentParams, intentPromptSegment, directorPromptWithGrowth, renderIntentFields } from './features/director/qianmu-director-intent.js?v=1.59.760';
 import { scheduleBeat } from './features/director/qianmu-director-beat.js?v=1.59.748';
 import { createChatWriteGuard } from './features/chat/qianmu-chat-write-guard.js?v=1.59.477';
 import { forgetChatSettings, renameChatSettings } from './features/chat/qianmu-chat-scoped-settings.js?v=1.59.527';
@@ -379,7 +379,7 @@ import {
 const MODULE_EXECUTION_STARTED_AT = globalThis.performance?.now?.() ?? Date.now();
 const MODULE_NAME = 'story_director_liminale';
 const EXTENSION_NAME = '千幕';
-const VERSION = '1.59.759';
+const VERSION = '1.59.760';
 let storyboardVibeLibraryController=null,storyboardVibeControllerContext=null,storyboardVibeSelection=null;
 let storyboardEnsembleController=null,storyboardEnsembleContext=null,storyboardEnsembleRevision=0;
 let storyboardBundleReview = null;
@@ -441,7 +441,7 @@ const ttsFavoritesSync=createTtsFavoritesSync({blobStore,resolveNamespace:resolv
 const sidecars=createSettingsSidecars({resolveNamespace:resolveImageAccountNamespace,requestSave:()=>saveSettings(),notify:message=>toast(message,'info'),onRestored:()=>rerenderIfOpen()}),fontFaces=sidecars.fontFaces;
 const fontLibrary=fontFaces.gate(createFontLibrary({getOwner:()=>settings,save:()=>saveSettings(),resolveNamespace:resolveImageAccountNamespace,isCurrent:()=>initialized&&isRuntimeOwner(),builtinReader:readBuiltinFont,notify:toast,download:ttsDownloadBlob,confirm:confirmDialog,closePanel:()=>closeFloorNavigator(),beforeApply:()=>initialized?proseLayoutCaptureViewport():null,afterApply:snapshot=>{if(initialized)proseLayoutScheduleViewportRestore(snapshot);}}),()=>settings);
 const yimuCompanionBridge = createYimuCompanionBridge({
-  getState: coreadYimuState, resolveAccount: resolveImageAccountNamespace,
+  getState: coreadYimuState, getStory: currentYimuStory, resolveAccount: resolveImageAccountNamespace,
   listKeys: () => blobStore.createReaderPackageReader().listReaderChatKeys(),
   readRecord: async key => {
     // IDB stores an archive as one value. Only persisted slice fields leave this adapter;
@@ -2798,8 +2798,15 @@ function directorVolumeLine(store) {
 async function directorInjectionText(type = 'normal', record = false) {
   const store = getChatStore();
   if (directorPendingSave(store)) return '';
+  const { chat, chatId, chatMetadata, characterId, characters, groupId } = ctx();
+  const integrity = chatMetadata?.integrity, avatar = characters?.[characterId]?.avatar;
   const charName = await resolveMacro(getCharacterName()), personaName = await resolveMacro(getPersonaName());
-  const beat = scheduleBeat(store.ledger, ctx().chat, {
+  const now = ctx();
+  // A late result must neither record a beat nor clear a newer chat's prompt.
+  if (now.chat !== chat || now.chatId !== chatId || now.chatMetadata !== chatMetadata
+      || now.chatMetadata?.integrity !== integrity || now.characterId !== characterId || now.groupId !== groupId
+      || now.characters?.[characterId]?.avatar !== avatar) return null;
+  const beat = scheduleBeat(store.ledger, chat, {
     type, characterNames: directorCastNames(charName), personaNames: [personaName, ctx().name1].filter(Boolean),
     date: store.plan?.story_status?.cycle, at: new Date().toISOString(), interval: intentParams(store.directorIntent).interval,
   });
@@ -2829,6 +2836,7 @@ async function applyDirectorInjection({ strict = false } = {}) {
   if (!setter) return;
   try {
     const text = settings?.enabled && settings.injectEnabled ? await directorInjectionText() : '';
+    if (text === null) return;
     setter(MODULE_NAME, text, position, directorInjectDepth(), false, role);
     directorInjectionShown = text;
   } catch (error) {
@@ -2847,6 +2855,7 @@ async function qianmuDirectorInterceptor(chat, _contextSize, _abort, type) {
   try {
     if (!initialized || !settings?.enabled || !settings.injectEnabled) return;
     const text = await directorInjectionText(type || 'normal', true);
+    if (text === null) return;
     directorInjectionShown = text;
     const { setter, position, role } = getInjectApi();
     if (setter) { setter(MODULE_NAME, text, position, directorInjectDepth(), false, role); return; }
@@ -3031,8 +3040,10 @@ async function buildPrompt(run = {}) {
   }
   const worldText = await buildWorldContextText();
   const charName = await resolveMacro(getCharacterName()), personaName = await resolveMacro(getPersonaName());
+  run.source?.assertCurrent();
   const history = directorHistorySelection();
   const memory = await directorMemoryRead(history, store.directorIntent?.growthReference === true);
+  run.source?.assertCurrent();
   const references = ['【世界设定与人物资料】\n角色/群聊：' + charName + '\n用户：' + personaName + '\n' + worldText];
   const presetText = await buildPresetContextText();
   if (presetText) references.push('【选用预设参考】\n[Selected preset guidance]\n'
@@ -3129,9 +3140,17 @@ async function generateDirectorLongLine(reason = 'manual', { quiet = false } = {
   const log = pushLog({ id: uid('log'), kind: 'longline', status: 'loading', time: new Date().toLocaleString(), duration: '', request: '', response: '', error: '' });
   rerenderIfOpen();
   try {
+    run.source = captureCurrentChatSource({ getContext: () => ({ ...ctx(), eventTypes: ctx().event_types }), epoch: () => 0 });
     const anchor = ledgerAnchor(chat);
+    const ensure = () => {
+      if (!run.source.isCurrent() || !alive()) throw Object.assign(new Error('聊天已切换，长线已停止。'), { name: 'AbortError' });
+    };
     const charName = await resolveMacro(getCharacterName()), personaName = await resolveMacro(getPersonaName());
-    const history = directorHistorySelection(), memory = await directorMemoryRead(history), worldText = await buildWorldContextText();
+    ensure();
+    const history = directorHistorySelection(), memory = await directorMemoryRead(history);
+    ensure();
+    const worldText = await buildWorldContextText();
+    ensure();
     const reference = ['【世界设定与人物资料】\n角色/群聊：' + charName + '\n用户：' + personaName + '\n' + worldText,
       memory.text ? '【已保存的故事记忆】\n' + memory.text : '', history.text ? '【近期正文】\n' + history.text : ''].filter(Boolean).join('\n\n');
     const { ledger } = currentLedger(store.ledger, chat);
@@ -3139,15 +3158,15 @@ async function generateDirectorLongLine(reason = 'manual', { quiet = false } = {
       ledger, previous: currentLongLine(store.longLine, chat) });
     log.request = messages.map(message => `[${message.role}]\n${message.content}`).join('\n\n');
     const raw = settings.providerMode === 'sillytavern'
-      ? await callSillyTavernModel(messages[1].content, messages[0].content, null, { directorRequest: true, controller })
-      : await callExternalApi(messages, null, { stream: false }, controller);
+      ? await callSillyTavernModel(messages[1].content, messages[0].content, null, { directorRequest: true, controller, guard: ensure })
+      : await callExternalApi(messages, null, { stream: false, guard: ensure }, controller);
     log.response = String(raw || '');
-    if (!alive()) throw Object.assign(new Error('聊天已切换，长线未写入。'), { name: 'AbortError' });
+    ensure();
     const parsed = parseLongLine(raw, { ledgerIds: ledgerAffairs(ledger).map(view => view.id), personaNames: [personaName, ctx().name1] });
     if (parsed.problem) throw new Error(parsed.problem);
     store.longLine = recordLongLine(store.longLine, chat, parsed.value, { anchor, at: new Date().toISOString(), reason });
     await saveMetadata();
-    await applyDirectorInjection();
+    if (run.source.isCurrent() && alive()) await applyDirectorInjection();
     log.status = 'success';
     if (!quiet) toast('长线已重整。', 'success');
   } catch (error) {
@@ -3156,6 +3175,7 @@ async function generateDirectorLongLine(reason = 'manual', { quiet = false } = {
     if (log.status === 'error') toast(`长线未重整：${log.error}`, 'warning');
   } finally {
     log.duration = `${((Date.now() - startedAt) / 1000).toFixed(1)}s`;
+    run.source?.close();
     if (directorLongLineRun === run) directorLongLineRun = null;
     saveSettings();
     rerenderIfOpen();
@@ -3165,9 +3185,8 @@ async function generateDirectorLongLine(reason = 'manual', { quiet = false } = {
 // 自动切片 → 自动推演（开着时）隔 3 层就跑；手动整理与重做不算，补整旧楼时不连着推演。
 // 阶段（新的一段，重做不算；手动整的也算）→ 这一版长线之后推演过才提前重整一次；长线设成只手动时不整；推演进行中先记过时，推演存好后再整。
 function directorSummaryIsCurrent(story) {
-  const context = ctx();
-  const file = String(context.chatId || context.getCurrentChatId?.() || ''), integrity = String(context.chatMetadata?.integrity || '');
-  return !!file && !!integrity && story?.file === file && story?.integrity === integrity;
+  const current = currentYimuStory();
+  return !!current && story?.avatar === current.avatar && story.file === current.file && story.integrity === current.integrity;
 }
 function directorSummarySignal(event) {
   if (!settings.enabled || !event || !directorSummaryIsCurrent(event.story)) return;
@@ -24850,9 +24869,7 @@ function coread() {
 
 // Metadata-only view for the optional 忆幕 link. It does not open or migrate a book.
 function coreadYimuState() {
-  const context = ctx(), character = context.characters?.[context.characterId];
-  const story = !context.groupId && character?.avatar && context.chatId && context.chatMetadata?.integrity
-    ? {avatar:character.avatar, file:context.chatId, integrity:context.chatMetadata.integrity} : null;
+  const context = ctx(), story = currentYimuStory(context);
   const personas = coreadPersonaChoices().map(persona => ({key:persona.key, name:persona.name}));
   const hostPersona = coreadHostPersona();
   if (!personas.some(persona => persona.key === hostPersona.key)) personas.push({key:hostPersona.key, name:hostPersona.name});
@@ -24868,6 +24885,14 @@ function coreadYimuState() {
   return {available:initialized && isRuntimeOwner() && !!settings?.enabled && context.extensionSettings?.[MODULE_NAME] === settings, owner:settings, coread:settings?.coread,
     characters:Object.values(context.characters || {}).map(ch => ({avatar:ch?.avatar || ch?.data?.avatar, name:ch?.name || ch?.data?.name})),
     personas, boundaries, story, currentKey:readerView ? `${readerView.companionScope}::${readerView.bookId}` : ''};
+}
+
+function currentYimuStory(context = ctx()) {
+  if (context.groupId != null && context.groupId !== '') return null;
+  const character = context.characters?.[context.characterId], avatar = character?.avatar;
+  const file = context.chatId || context.getCurrentChatId?.(), integrity = context.chatMetadata?.integrity;
+  if (character?.chat && character.chat !== file) return null;
+  return avatar && file && integrity ? { avatar, file, integrity } : null;
 }
 
 function coreadAssistantConfig() {

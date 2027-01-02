@@ -118,21 +118,23 @@ export function createCompanionActions({ state, api, change, emit, lifecycle, ho
             vector: plan.semantic === true, rerank: plan.rerank === true,
             vectorNote: plan.semantic ? '' : notes.vector, rerankNote: plan.rerank ? '' : notes.rerank };
     };
-    // 千幕幕外「联动忆幕」：只读当前打开的故事聊天的记忆，选法与生成前注入正文时相同（同一份设置、同一个预算）。
+    // 推演、长线、幕外只读当前聊天。先核对请求方绑定，再接触正文或读取存档。
     // excludeFrom：千幕自己带上的参考楼层从第几层起；与这些楼层有重叠的切片不带，以那几层的原文为准。不写入任何东西。
     const story = async context => {
-        if (destroyed || lifecycle().disposed || lifecycle().paused || !state.document?.enabled || !state.sourceAvailable || !state.snapshot?.binding) return empty();
-        const binding = structuredClone(state.snapshot.binding), snapshot = structuredClone(state.snapshot);
-        if (state.document.movedTo || bindingKey(state.document.binding) !== bindingKey(binding)) return empty();
+        if (!context.story) return empty();
+        const key = bindingKey(context.story);
+        const currentStory = () => !destroyed && !lifecycle().disposed && !lifecycle().paused
+            && state.sourceAvailable && state.document?.enabled && !state.document.movedTo
+            && state.snapshot?.binding && bindingKey(state.snapshot.binding) === key && bindingKey(state.document.binding) === key;
+        if (!currentStory()) return empty();
+        const snapshot = structuredClone(state.snapshot), binding = snapshot.binding;
         let timer;
-        const fresh = await Promise.race([Promise.resolve().then(() => api.read(binding)).catch(() => null), new Promise(resolve => {timer = setTimeout(() => resolve(null), 2000);})]);
+        const fresh = await Promise.race([Promise.resolve(api.read(binding)).catch(() => null), new Promise(resolve => {timer = setTimeout(() => resolve(null), 2000);})]);
         clearTimeout(timer);
-        if (!fresh?.sourceAvailable || !fresh.document.enabled || fresh.document.movedTo || bindingKey(fresh.document.binding) !== bindingKey(binding)) return empty();
-        if (!state.snapshot || bindingKey(state.snapshot.binding) !== bindingKey(binding)) return empty();
+        if (!currentStory() || !fresh?.sourceAvailable || !fresh.document.enabled || fresh.document.movedTo || bindingKey(fresh.document.binding) !== key) return empty();
         const document = structuredClone(fresh.document), invalid = new Set(fresh.invalidSourceIds || []);
         for (const entry of document.entries) if (invalid.has(entry.id) && entry.status === 'active') entry.status = 'invalid';
-        if (context.directorStory && bindingKey(context.directorStory) !== bindingKey(binding)) return empty();
-        const directorGrowth = !!context.directorStory && document.growth === true && !!document.heart?.selfTraces?.length;
+        const directorGrowth = context.directorGrowth === true && document.growth === true && !!document.heart?.selfTraces?.length;
         const plan = await buildPlan(document, fresh.defaults, snapshot, { directorGrowth, queryText: typeof context.query === 'string' ? context.query.slice(0, 2000) : '' });
         const from = Number.isInteger(context.excludeFrom) && context.excludeFrom > 0 ? context.excludeFrom : Infinity;
         const overlaps = entry => sourceRanges(entry).some(range => range.end >= from);
@@ -142,15 +144,15 @@ export function createCompanionActions({ state, api, change, emit, lifecycle, ho
             if (!entry.origin && overlaps(entry)) continue;
             kept.push(entry);
         }
-        const memory = { active: true, text: kept.length ? renderMemoryPrompt(kept, { entryOrder: document.entryOrder }) : '', consumedSliceIds: [] };
+        if (!currentStory()) return empty();
+        const memory = { active: true, story: binding, text: kept.length ? renderMemoryPrompt(kept, { entryOrder: document.entryOrder }) : '', consumedSliceIds: [] };
         // A separate, opt-in return field. Neither the shared memory text nor
         // the main generation's recall/cooldown state includes this read.
         if (directorGrowth && memory.text && plan.related?.size && host?.growthCard) {
             const ask = await growthAsk(host.growthCard(binding), snapshot.name);
-            const current = () => !destroyed && !lifecycle().disposed && !lifecycle().paused
-                && state.sourceAvailable && state.document?.enabled && state.document.growth
-                && state.document.revision === document.revision && state.snapshot?.binding
-                && bindingKey(state.snapshot.binding) === bindingKey(binding) && ask.matches(host.growthCard(binding));
+            if (!currentStory()) return empty();
+            const current = () => currentStory() && state.document.growth
+                && state.document.revision === document.revision && ask.matches(host.growthCard(binding));
             if (!ask || !current()) return memory;
             const extra = growthContext(document, ask, kept, snapshot.messages, plan.hashes, plan.settings.contextRules,
                 { director: true, related: plan.related, present: [memory.text, context.query] });

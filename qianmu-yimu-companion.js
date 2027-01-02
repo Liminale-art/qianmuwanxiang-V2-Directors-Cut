@@ -20,7 +20,7 @@ function identity(item) {
 }
 
 /** getState returns a live settings owner plus metadata only; readRecord is called solely after consent and returns {bookId, slices, dictBound?}. */
-export function createYimuCompanionBridge({getState, resolveAccount, listKeys, readRecord, readDictionary = () => null, hash = fingerprint} = {}) {
+export function createYimuCompanionBridge({getState, getStory = () => getState()?.story, resolveAccount, listKeys, readRecord, readDictionary = () => null, hash = fingerprint} = {}) {
     let mounted = null, epoch = 0, consumer = null, link = null;
     const summaryHandlers = new Set();
     const accountName = async () => {
@@ -210,19 +210,19 @@ export function createYimuCompanionBridge({getState, resolveAccount, listKeys, r
         const callback = consumer;
         let timer;
         try {
-            const story = directorGrowth === true ? getState?.()?.story : null;
-            const requested = sameStory(story, story);
-            const context = {version: 2, purpose: 'story', query: String(query || '').slice(0, 2000),
-                excludeFrom: integer(excludeFrom) ? excludeFrom : 0, ...(requested ? { directorStory: clone(story) } : {})};
+            // Story identity is required for every read. Growth is a separate opt-in.
+            const story = clone(getStory());
+            if (!sameStory(story, story)) return none;
+            const current = () => callback === consumer && sameStory(story, getStory());
+            const context = {version: 2, purpose: 'story', story: clone(story), query: String(query || '').slice(0, 2000),
+                excludeFrom: integer(excludeFrom) ? excludeFrom : 0, directorGrowth: directorGrowth === true};
             const result = await Promise.race([
-                Promise.resolve().then(() => callback(context)),
+                Promise.resolve().then(() => current() ? callback(context) : null),
                 new Promise(resolve => { timer = setTimeout(() => resolve(null), 3500); }),
             ]);
-            if (result?.active !== true || callback !== consumer) return none;
+            if (result?.active !== true || !sameStory(story, result.story) || !current()) return none;
             const memory = {active: true, text: text(result.text)};
-            if (!requested) return memory;
-            const current = () => callback === consumer && sameStory(context.directorStory, getState()?.story);
-            if (!current()) return none;
+            if (directorGrowth !== true) return memory;
             const extra = result.directorGrowth;
             if (extra?.text && Array.isArray(extra.quotes) && typeof extra.current === 'function') {
                 memory.growth = {text: extra.text, quotes: extra.quotes, current: () => current() && extra.current()};
