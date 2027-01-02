@@ -50,6 +50,283 @@ const upstream = () => sample('A', { binding: { avatar: 'Lin.png', file: '上游
 const bytes = lines => Promise.all(lines.flatMap(line => [line.source, line.memory].map(file => readFile(file, 'utf8'))));
 const reason = ledger => ledger.read().history.at(-1)?.reason;
 
+function dated(item, label, when) {
+  item.proof.entry.source.narrativeContext.time.label = item.record.narrativeContext.time.label = label;
+  if (when !== undefined) {
+    item.record.when = clone(when);
+    item.proof.when = clone(when);
+  }
+  return item;
+}
+
+function sceneFor(f, target, at, ...windows) {
+  const { state } = f;
+  state.revision++;
+  state.scene = { scope: clone(state.scope), story: clone(target.record.story), viewer: clone(state.viewer),
+    revisionId: 'scene-' + state.revision, layer: 'present', at, windows };
+  return state.scene;
+}
+
+function arrival(item, target, arrived, until, extra = {}) {
+  const { id: storyId, incarnation } = target.record.story;
+  return { eventDigest: universeEventDigest(item.record), storyId, incarnation, evidenceId: 'notice-1',
+    kind: 'effect', arrived, until, ...extra };
+}
+
+test('the later cause from 2027 cannot explain 1727, even if the prequel was recorded last', async t => {
+  const { A, B, C } = await storyLines(t);
+  const a = dated(await sample('A', A), '公元2027年六月初三');
+  const b = dated(await sample('B', B), '公元1727年六月初三');
+  const c = dated(await sample('C', C), '公元2028年');
+  b.record.parents = [parent(a.record)];
+  c.record.parents = [parent(b.record)];
+  const f = fixture(c, a, b);
+  assert.deepEqual(f.read().events.map(e => e.story.id), ['A']);
+  assert.equal(reason(f), 'cause_after_effect');
+  sceneFor(f, c, '2030', arrival(c, c, '2029', '2031'));
+  assert.deepEqual(f.readScene(), none);
+  dated(a, '公元1627年');
+  assert.equal(f.readScene().events.length, 1);
+});
+
+test('the shoal appears before the notice, and a delivered notice is not automatically read', async t => {
+  const { A, B, C, trace } = await storyLines(t);
+  const a = dated(await sample('A', A, ['boatman']), '1727-06-03T19:00');
+  const b = dated(await sample('B', B, ['boatman']), '1727-06-03T21:00');
+  b.record.parents = [parent(a.record)];
+  const c = dated(await sample('C', C), '1727-06-03T20:00');
+  const f = fixture(c, a, b);
+  f.state.viewer = character('boatman');
+  const catalog = f.read().events;
+  f.reads.length = 0;
+  assert.deepEqual(f.readScene(), none);
+  const water = arrival(b, b, '1727-06-03T21:00', '1727-06-04T09:00',
+    { learned: { id: 'boatman', at: '1727-06-03T21:00' } });
+  const notice = arrival(a, b, '1727-06-04T06:00', '1727-06-05T00:00',
+    { kind: 'history', learned: { id: 'boatman', at: '1727-06-04T08:00' } });
+  const at = time => {
+    sceneFor(f, b, time, water, notice);
+    return f.readScene().events;
+  };
+  assert.deepEqual(at('1727-06-03T20:00'), []);
+  assert.deepEqual(f.reads, []);
+  const [visible] = at('1727-06-03T21:00');
+  assert.equal(visible.summary, B.fact);
+  assert.equal(visible.kind, 'effect');
+  assert.doesNotMatch(JSON.stringify(visible), /闸门|上游|parents|entryId|knownBy|notice-1|gatekeeper/);
+  assert.deepEqual(f.read(), none);
+  assert.equal(f.resolve(catalog[0].reference), null);
+  assert.equal(f.resolveScene(catalog[0].reference), null);
+  assert.deepEqual(f.resolveScene(visible.reference), visible);
+  assert.deepEqual(at('1727-06-04T06:00').map(e => e.summary), [B.fact]);
+  assert.equal(f.resolveScene(visible.reference), null);
+  assert.equal(at('1727-06-04T08:00').length, 2);
+  assert.deepEqual(at('1727-06-04T09:00').map(e => [e.kind, e.summary]), [['history', A.fact]]);
+  assert.deepEqual(at('1727-06-05T00:00'), []);
+  assert.deepEqual(at('1727-06-03T21:00').map(e => e.summary), [B.fact]);
+  assert.deepEqual([trace.requests, trace.writes, trace.reads], [[], [], []]);
+});
+
+test('a shared eclipse establishes relative order without converting different local calendars', async t => {
+  const { A, B } = await storyLines(t);
+  const offset = (earliest, latest = earliest) => ({ anchor: 'eclipse', revisionId: 'eclipse-v1', unit: 'night', earliest, latest });
+  const a = dated(await sample('A', A), '永和十二年夏', offset(-4, -1));
+  const b = dated(await sample('B', B), '围城第三夜', offset(2));
+  b.record.parents = [parent(a.record)];
+  const f = fixture(b, a);
+  const window = arrival(b, b, offset(3), offset(7));
+  const scene = sceneFor(f, b, offset(4, 5), window);
+  const [event] = f.readScene().events;
+  assert.equal(event.summary, B.fact);
+  assert.doesNotMatch(JSON.stringify(event), /闸门|eclipse|parents/);
+  for (const change of [{ unit: 'year' }, { anchor: 'another eclipse' }, { revisionId: 'eclipse-v2' },
+    { earliest: 6 }, { latest: 7 }, { latest: 4.5 }, { calendar: 'other' }]) {
+    scene.at = { ...offset(4, 5), ...change };
+    assert.deepEqual(f.readScene(), none);
+  }
+  scene.at = offset(4, 5);
+  for (const change of [{ anchor: 'different' }, { revisionId: 'eclipse-v2' }, { latest: 2 }, { earliest: 3, latest: 3 }]) {
+    dated(a, '永和十二年夏', { ...offset(-4, -1), ...change });
+    assert.equal(f.resolveScene(event.reference), null);
+  }
+  dated(a, '永和十二年夏', offset(-4, -1));
+  a.proof.when.revisionId = 'withdrawn';
+  assert.deepEqual(f.readScene(), none);
+  delete a.proof.when;
+  assert.deepEqual(f.readScene(), none);
+});
+
+test('a surviving source allows a historical reading but cannot keep a short closure in force', async t => {
+  const { A, B, C } = await storyLines(t);
+  const a = dated(await sample('A', A), '1727-06-03T19:00');
+  const b = dated(await sample('B', B), '旧朝末年');
+  const c = dated(await sample('C', C), '2027-06-05');
+  const f = fixture(a, b, c);
+  const closure = arrival(a, b, '1727-06-03T20:00', '1727-06-04T06:00');
+  const ancient = sceneFor(f, b, '1727-06-03T22:00', closure);
+  const [effect] = f.readScene().events;
+  assert.equal(effect.kind, 'effect');
+  const trace = arrival(a, c, '2027-06-03', '2027-07', { kind: 'history', evidenceId: 'inscription' });
+  const modern = sceneFor(f, c, '2027-06-02', closure, trace);
+  assert.deepEqual(f.readScene(), none);
+  modern.at = '2027-06-05';
+  const [past] = f.readScene().events;
+  assert.equal(past.kind, 'history');
+  assert.deepEqual(past.time, { label: '1727-06-03T19:00' });
+  assert.equal(f.resolveScene(effect.reference), null);
+  assert.deepEqual(f.resolveScene(past.reference), past);
+  f.state.scene = ancient;
+  assert.equal(f.resolveScene(past.reference), null);
+  assert.equal(f.readScene().events[0].kind, 'effect');
+  ancient.at = '1727-06-04T06:00';
+  assert.deepEqual(f.readScene(), none);
+  delete f.state.scene;
+  assert.equal(f.read().events.length, 3);
+  assert.deepEqual(f.read().history, []);
+});
+
+test('imprecise dates and missing or invalid times cannot establish arrival, including unsupported scene layers', async () => {
+  const a = dated(await upstream(), '2024-02'), f = fixture(a);
+  const window = arrival(a, a, '2024-02-03', '2024-04');
+  const scene = sceneFor(f, a, '2024-03-05', window);
+  assert.deepEqual(f.readScene(), none);
+  window.arrived = '2024-03-01';
+  assert.equal(f.readScene().events.length, 1);
+  for (const time of ['2024-02-29', '2024-03', '2024', '2023-02-29', '2024-03-32',
+    '2024-03-02T24:00', '2024-03-02T00:60', '2024-03-02Z', '昨日', '六月', null, 1000]) {
+    scene.at = time;
+    assert.deepEqual(f.readScene(), none, String(time));
+  }
+  scene.at = '2024-03-05';
+  for (const layer of ['dream', 'hypothesis', 'future', 'parallel', null]) {
+    scene.layer = layer;
+    assert.deepEqual(f.readScene(), none);
+  }
+  scene.layer = 'recollection';
+  assert.equal(f.readScene().events.length, 1);
+  scene.at = '2024-02-28';
+  assert.deepEqual(f.readScene(), none);
+  scene.at = '2024-03-05';
+  dated(a, '三年前');
+  window.eventDigest = universeEventDigest(a.record);
+  assert.deepEqual(f.readScene(), none);
+  assert.deepEqual(f.read(), none);
+});
+
+test('a dated original, the scene and its provenance must remain current throughout lookup', async () => {
+  for (const change of [
+    (s, row) => { row.storyId = 'elsewhere'; }, (s, row) => { row.incarnation = 'new'; },
+    (s, row) => { row.eventDigest = '0'.repeat(64); }, (s, row) => { delete row.evidenceId; },
+    (s, row) => { delete row.until; }, (s, row) => { row.through = '2030'; },
+    (s, row) => { row.kind = 'rumour'; }, (s, row) => { s.windows.push(clone(row)); },
+    s => { s.story.binding.integrity = 'other'; }, s => { s.scope.timelineId = 'other'; },
+    s => { s.scope.permissionRevision++; }, s => { s.viewer = character('stranger'); },
+    s => { delete s.revisionId; }, s => { s.layer = 'dream'; },
+  ]) {
+    const a = dated(await upstream(), '1727'), f = fixture(a);
+    const row = arrival(a, a, '1728', '1730');
+    const s = sceneFor(f, a, '1729', row);
+    const [event] = f.readScene().events;
+    f.reads.length = 0;
+    change(s, row);
+    assert.equal(f.resolveScene(event.reference), null);
+    assert.deepEqual(f.readScene(), none);
+    assert.deepEqual(f.reads, []);
+  }
+  for (const change of [s => { s.at = '1600'; }, s => { s.layer = 'recollection'; },
+    s => { s.revisionId = 'rewritten'; }, s => { s.windows = []; }, s => { s.story.incarnation = 'other'; }]) {
+    const a = dated(await upstream(), '1727'), f = fixture(a);
+    const scene = sceneFor(f, a, '1729', arrival(a, a, '1728', '1730'));
+    const dynamic = createUniverseLedger({ current: () => f.state, lookup: where => {
+      change(scene);
+      return f.lookup(where);
+    } });
+    assert.deepEqual(dynamic.readScene(), none);
+  }
+});
+
+test('a character needs their own receipt as well as source visibility and a verified time limit', async () => {
+  const a = dated(await upstream(), '2000-02-29'), f = fixture(a);
+  f.state.viewer = character('gatekeeper');
+  const row = arrival(a, a, '2000-03-01T05:00', '2000-03-02');
+  const s = sceneFor(f, a, '2000-03-01T07:00', row);
+  for (const learned of [null, { id: 'another', at: s.at }, { id: 'gatekeeper', at: '2000-03-01T04:00' },
+    { id: 'gatekeeper', at: '2000-03-01T08:00' }, { id: 'gatekeeper', at: '2000-03' }]) {
+    row.learned = learned;
+    assert.deepEqual(f.readScene(), none);
+  }
+  delete row.until;
+  row.through = s.at;
+  row.learned = { id: 'gatekeeper', at: s.at };
+  const [event] = f.readScene().events;
+  assert.equal(event.summary, a.record.summary);
+  s.at = '2000-03-01T07:01';
+  assert.deepEqual(f.readScene(), none);
+  s.at = row.through;
+  a.proof.entry.readerVisibility = { scope: 'limited', viewerIds: ['reader'] };
+  assert.equal(f.resolveScene(event.reference), null);
+  a.proof.entry.readerVisibility = { scope: 'mainline' };
+  a.proof.message.mes += '改文';
+  assert.deepEqual(f.readScene(), none);
+  a.proof.message.mes = a.record.summary;
+  f.state.records.push({ scope, story: a.record.story, id: 'news', version: 2, state: 'withdrawn', reason: 'manual' });
+  assert.deepEqual(f.readScene(), none);
+});
+
+test('a user confirmation binds the independent chronology, and an edit cannot reuse its digest', async () => {
+  const point = value => ({ calendar: '永和纪年', revisionId: 'v1', unit: 'day', earliest: value, latest: value });
+  const a = dated(await upstream(), '永和三年立秋', point(5));
+  a.record.source = { kind: 'user_confirmation', recordId: 'day-review', revisionId: 'date-1' };
+  a.proof = { scope, story: a.record.story, ...a.record.source, decision: 'confirm_fact', digest: universeEventDigest(a.record) };
+  const f = fixture(a);
+  const window = arrival(a, a, point(7), point(10));
+  sceneFor(f, a, point(8), window);
+  assert.equal(f.readScene().events.length, 1);
+  a.record.when = point(6);
+  assert.deepEqual(f.readScene(), none);
+  window.eventDigest = universeEventDigest(a.record);
+  assert.notEqual(window.eventDigest, a.proof.digest);
+  assert.deepEqual(f.readScene(), none);
+  a.proof.digest = window.eventDigest;
+  assert.equal(f.readScene().events.length, 1);
+});
+
+test('time precision cannot be silently narrowed or a past closure used as present after reopening', async () => {
+  const a = dated(await upstream(), '公元1727年6月3日'), f = fixture(a);
+  const end = '1727-06-05T06:00';
+  const current = arrival(a, a, '1727-06-04', end);
+  const history = arrival(a, a, '1727-06-06', '1728', { kind: 'history', evidenceId: 'local-archive' });
+  const scene = sceneFor(f, a, '1727-06-05T05:59', history, current);
+  assert.equal(f.readScene().events[0].kind, 'effect');
+  scene.at = end;
+  assert.deepEqual(f.readScene(), none);
+  scene.at = '1727-06-07';
+  assert.equal(f.readScene().events[0].kind, 'history');
+  for (const precision of ['month', 'year', 'relative', 'unknown']) {
+    a.record.precision = precision;
+    history.eventDigest = universeEventDigest(a.record);
+    assert.deepEqual(f.readScene(), none);
+  }
+});
+
+test('withdrawing an explanation leaves an independently witnessed consequence intact', async t => {
+  const { A, B } = await storyLines(t);
+  const a = dated(await sample('A', A), '1727-06-03T20:00');
+  const b = dated(await sample('B', B), '1727-06-03T21:00');
+  const f = fixture(a, b);
+  const at = '1727-06-04T06:00';
+  sceneFor(f, b, at, arrival(a, b, at, '1727-06-05', { kind: 'history' }),
+    arrival(b, b, '1727-06-03T21:00', '1727-06-05', { evidenceId: 'witness' }));
+  const [explanation, sight] = f.readScene().events;
+  assert.equal(explanation.summary, A.fact);
+  assert.equal(sight.summary, B.fact);
+  f.state.records.push({ scope, story: a.record.story, id: 'news', version: 2, state: 'withdrawn', reason: 'manual' });
+  f.state.revision++;
+  assert.equal(f.resolveScene(explanation.reference), null);
+  assert.deepEqual(f.readScene().events.map(event => event.summary), [B.fact]);
+  assert.deepEqual(f.readScene().history, []);
+});
+
 test('only expressly registered stories are consulted, even for shared filenames, letter pins and identical ledger anchors', async t => {
   const { A, B, C, trace, open, save, read } = await storyLines(t);
   await open(A);
